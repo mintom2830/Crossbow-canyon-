@@ -176,15 +176,18 @@ const GFX = (() => {
   const COVER = ['#5b8def', '#e63946', '#2fbf5f', '#ffb02e'], NOTE = ['#ffe45c', '#ff9ec4', '#9fd8ff', '#b5ea9f'];
   const padMeshes = [];
   for (const b of MAP.boxes) {
-    if (b.kind === 'book') {
-      const cover = toon(COVER[b.q]), pages = toon('#fff', { map: pagesTex }), spine = toon(new THREE.Color(COVER[b.q]).multiplyScalar(0.8));
+    if (b.kind === 'tower2') {
+      // the second tier: a smaller pad of paper on top of the notebook tower
+      add(shadowy(inked(new THREE.Mesh(new THREE.BoxGeometry(b.w, b.top - b.bottom, b.d), [toon('#fff', { map: paperSide }), toon('#fff', { map: paperSide }), toon('#fff', { map: paperTop }), toon('#fff'), toon('#fff', { map: paperSide }), toon('#fff', { map: paperSide })]), 0.05)), 0, (b.top + b.bottom) / 2, 0);
+    } else if (b.kind === 'book') {
+      const cover = toon(b.bottom > 0 ? ['#ff8fb1', '#7fb3ff', '#ffd93d', '#b5ea9f'][b.q] : COVER[b.q]), pages = toon('#fff', { map: pagesTex }), spine = toon(new THREE.Color(COVER[b.q]).multiplyScalar(0.8));
       const longX = b.w > b.d, mats = longX ? [pages, pages, cover, cover, pages, spine] : [pages, spine, cover, cover, pages, pages];
-      add(shadowy(inked(new THREE.Mesh(new THREE.BoxGeometry(b.w, b.top, b.d), mats))), b.cx, b.top / 2, b.cz);
+      add(shadowy(inked(new THREE.Mesh(new THREE.BoxGeometry(b.w, b.top - b.bottom, b.d), mats))), b.cx, (b.top + b.bottom) / 2, b.cz);
       const band = add(new THREE.Mesh(new THREE.BoxGeometry(b.w * 1.004, 0.08, b.d * 1.004), toon('#fffdf4')), b.cx, b.top - 0.12, b.cz);
     } else if (b.kind === 'notebook') {
       // a spiral notebook: cover on top, wire rings down one long side
       const cover = toon(['#ffffff', '#ffe45c', '#b9dbf8', '#ffc7d4'][b.q]), pages = toon('#fff', { map: pagesTex });
-      add(shadowy(inked(new THREE.Mesh(new THREE.BoxGeometry(b.w, b.top, b.d), [pages, pages, cover, cover, pages, pages]))), b.cx, b.top / 2, b.cz);
+      add(shadowy(inked(new THREE.Mesh(new THREE.BoxGeometry(b.w, b.top - b.bottom, b.d), [pages, pages, cover, cover, pages, pages]))), b.cx, (b.top + b.bottom) / 2, b.cz);
       const long = b.d > b.w, n = 11, ring = new THREE.TorusGeometry(0.34, 0.07, 6, 14), rings = new THREE.InstancedMesh(ring, toon('#c3c9d4'), n), m4 = new THREE.Matrix4();
       const qr = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, long ? 0 : Math.PI / 2, 0)), side = Math.sign(b.cx + b.cz) || 1;
       for (let i = 0; i < n; i++) { const f = -0.42 + i * 0.84 / (n - 1); m4.compose(new THREE.Vector3(long ? b.cx - side * b.w / 2 : b.cx + f * b.w, b.top, long ? b.cz + f * b.d : b.cz - side * b.d / 2), qr, new THREE.Vector3(1, 1, 1)); rings.setMatrixAt(i, m4); }
@@ -228,7 +231,7 @@ const GFX = (() => {
       const ol = Math.hypot(b.cx, b.cz) || 1, ux = b.cx / ol, uz = b.cz / ol;
       for (const k of [1.3 * SC, 4.5 * SC]) add(inked(new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, b.bottom, 8), toon('#c3c9d4')), 0.025), b.cx + ux * k, b.bottom / 2, b.cz + uz * k);
     } else if (b.kind === 'pad') {
-      const g = new THREE.Group(); g.position.set(b.cx, 0, b.cz); scene.add(g);
+      const g = new THREE.Group(); g.position.set(b.cx, b.bottom, b.cz); scene.add(g);
       const pr = b.w / 2;
       const base = shadowy(inked(new THREE.Mesh(new THREE.CylinderGeometry(pr * 1.01, pr * 1.06, 0.14, 28), toon('#f7a8bb')), 0.03)); base.position.y = 0.07;
       const top = new THREE.Mesh(new THREE.CylinderGeometry(pr * 0.87, pr * 0.92, 0.07, 28), [toon('#7fb3ff'), toon('#fff', { map: arrowTex }), toon('#7fb3ff')]); top.position.y = 0.17;
@@ -238,8 +241,8 @@ const GFX = (() => {
   }
   const liftMeshes = MAP.lifts.map((l, i) => {
     const geo = new THREE.BoxGeometry(l.w, 1, l.d); geo.translate(0, 0.5, 0);
-    const m = add(shadowy(inked(new THREE.Mesh(geo, toon(NOTE[i])), 0.03)), l.cx, 0, l.cz);
-    const lines = new THREE.Mesh(new THREE.BoxGeometry(l.w * 1.006, 0.02, l.d * 1.006), toon(new THREE.Color(NOTE[i]).multiplyScalar(0.85)));
+    const m = add(shadowy(inked(new THREE.Mesh(geo, toon(NOTE[i % 4])), 0.03)), l.cx, 0, l.cz);
+    const lines = new THREE.Mesh(new THREE.BoxGeometry(l.w * 1.006, 0.02, l.d * 1.006), toon(new THREE.Color(NOTE[i % 4]).multiplyScalar(0.85)));
     m.add(lines); m.userData.lines = lines;
     return m;
   });
@@ -282,7 +285,7 @@ const GFX = (() => {
     fragmentShader: `uniform float uTime; varying vec2 vUv; void main() { float s = step(0.5, fract(vUv.x * 60.0 + vUv.y * 3.0 - uTime * 0.8)); float a = (0.25 + 0.35 * s) * (1.0 - vUv.y * 0.7); gl_FragColor = vec4(mix(vec3(0.42, 0.18, 0.62), vec3(0.85, 0.2, 0.4), s), a); }`,
   });
   zoneMat.uniforms = { uTime: timeU };
-  const zone = add(new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 10, 96, 1, true), zoneMat), 0, 4.6, 0); zone.visible = false;
+  const zone = add(new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 16, 96, 1, true), zoneMat), 0, 7.6, 0); zone.visible = false;
 
   // ---- items: plinths with the item floating above
   function itemMesh(k) {

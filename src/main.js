@@ -103,11 +103,10 @@ function loop(now) {
   const lockT = App.lock && playing && meV.alive ? view.players[App.lock.slot] : null;
   GFX.setLock(lockT ? App.lock.slot : -1);
   if (lockT && cur === 'game') {
-    // only once they drift well off to one side (about 35 degrees), then back to nearly centred
-    if (now - GFX.cam.manualT > 1200) {
-      const want = Math.atan2(meV.x - lockT.x, meV.z - lockT.z), off = angDiff(GFX.cam.yaw, want);
-      if (Math.abs(off) > 0.6) App.lock.turn = true;
-      if (App.lock.turn) { GFX.cam.yaw += off * Math.min(1, dt * 3); if (Math.abs(off) < 0.12) App.lock.turn = false; }
+    // the camera keeps that rival in front of you wherever they go (a quick drag of your own still wins for a moment)
+    if (now - GFX.cam.manualT > 800) {
+      const want = Math.atan2(meV.x - lockT.x, meV.z - lockT.z);
+      GFX.cam.yaw += angDiff(GFX.cam.yaw, want) * Math.min(1, dt * 6);
     }
     if (!aim) aim = { x: lockT.x, z: lockT.z };
   }

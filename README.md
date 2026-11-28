@@ -11,4 +11,5 @@ A 4-player free-for-all on a huge 130 m page of notebook paper, starring the Cla
 
 Source lives in `src/` (`core.js` rules, physics, bots; `gfx.js` 3D; `app.js` input, HUD, networking; `main.js` loop; `page.html` layout). Run `python3 tools/build.py` to rebuild `index.html`.
 - The camera stays where you put it (drag, right-drag or Z/C to turn it). Following your doodle can be switched on in the pause menu.
-- Lock-on: a rival who shoots you, or whom you hit, gets locked. Your shots aim at them, the camera keeps them in front of you and your doodle faces them. Q (or the lock button on phones) locks on or lets go.
+- Lock-on: a rival who shoots you, or whom you hit, gets locked. Your shots aim at them, the camera keeps them in front of you wherever they go and your doodle faces them. Q (or the lock button on phones) locks on or lets go.
+- Tall pieces: the tower has a second tier at 9 m (ground pad to the roof, roof pad to the top), the big books and notebooks have a second level, a lift beside each big book rides from the ground to the top, and the corner pencil cups stand 6.3 m tall.

@@ -199,7 +199,7 @@ const HUD = (() => {
   // the minimap: the whole page, turned so that up is where the camera looks
   const mm = $('#minimap'), mg = mm.getContext('2d');
   let mmT = 0;
-  const KIND_FILL = { tower: '#ffffff', notebook: '#ffffff', cup: '#b9dbf8', book: '#9fc1f5', bridge: '#ffe680', eraser: '#f7a8bb', pbox: '#7fa6ef', book2: '#b5ea9f', book3: '#ffc7a8', pad: '#f7a8bb' };
+  const KIND_FILL = { tower: '#ffffff', tower2: '#ffe45c', notebook: '#ffffff', cup: '#b9dbf8', book: '#9fc1f5', bridge: '#ffe680', eraser: '#f7a8bb', pbox: '#7fa6ef', book2: '#b5ea9f', book3: '#ffc7a8', pad: '#f7a8bb' };
   function drawMap(v) {
     const W = mm.width, S = W / (HALF * 2 + 6), c = W / 2, cs = Math.cos(GFX.cam.yaw), sn = Math.sin(GFX.cam.yaw);
     const P = (x, z) => [c + (x * cs - z * sn) * S, c + (x * sn + z * cs) * S];
@@ -578,8 +578,8 @@ const App = {
     const v = this.lastView; if (!v || slot < 0 || slot === v.localSlot) return;
     if (!manual && this.letGo && this.letGo.slot === slot && performance.now() - this.letGo.at < 3000) return; // you just let go of them
     const p = v.players[slot], me = v.players[v.localSlot]; if (!p || !p.alive || p.out || !me || !me.alive) return;
-    if (this.lock && this.lock.slot === slot) { this.lock.t = 8; return; }
-    this.lock = { slot, t: 8, unseen: 0 }; SFX.play('lock');
+    if (this.lock && this.lock.slot === slot) { this.lock.t = 15; return; }
+    this.lock = { slot, t: 15, unseen: 0 }; SFX.play('lock');
   },
   unlock() { this.lock = null; },
   toggleLock() {
@@ -595,9 +595,10 @@ const App = {
     if (!me || !me.alive || !p || !p.alive || p.out || v.state === 'ended' || v.state === 'lobby') { this.unlock(); return; }
     const vis = !segBlocked(this.W, me.x, me.y + 1.1, me.z, p.x, p.y + 1, p.z);
     L.unseen = vis ? 0 : L.unseen + dt;
-    if (vis && (Input.st.mouseL || Input.st.touchFire)) L.t = Math.max(L.t, 4); // still shooting at them: keep the lock
+    if (vis && (Input.st.mouseL || Input.st.touchFire)) L.t = Math.max(L.t, 8); // still shooting at them: keep the lock
     L.t -= dt;
-    if (L.t <= 0 || L.unseen > 2.5 || Math.hypot(p.x - me.x, p.z - me.z) > 42) this.unlock();
+    // the lock follows them wherever they go: it only lets go after a long time out of sight, very far away, or a long lull
+    if (L.t <= 0 || L.unseen > 6 || Math.hypot(p.x - me.x, p.z - me.z) > 75) this.unlock();
   },
   // ---- starting things
   startOffline() { this.leaveAll(); this.mode = 'offline'; this.match = new Match({ mode: 'ffa', roster: [{ name: this.name }, ...botRoster(3, this.diff, this.name)] }); this.localSlot = 0; this.enterGame(); },

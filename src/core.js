@@ -38,50 +38,66 @@ const MAP = (() => {
   };
   // the layout is drawn at 1x and scaled by SC: positions, widths and heights alike
   const k = v => v * SC;
-  const TOWER = k(3.6), MID = k(1.9);
+  const TOWER = k(3.6), TOP = k(6), MID = k(1.9), BOOK2 = k(3.2), NOTE2 = k(3.0), CUP = k(4.2);
   boxes.push(box(0, 0, k(8), k(8), 0, TOWER, 'tower'));
-  // a pad launch: up from the pad, landing at (tx, tz) on a top at height `land`
-  const padLaunch = (vy, land) => { const dh = land - 0.2; return (vy + Math.sqrt(vy * vy - 2 * GRAV * dh)) / GRAV; };
+  boxes.push(box(0, 0, k(4), k(4), TOWER, TOP, 'tower2')); // the tower's second tier: the highest point on the page
+  // a pad launch from a pad at height `from`, landing on a top at height `land`
+  const padLaunch = (vy, land, from = 0.2) => { const dh = land - from; return (vy + Math.sqrt(vy * vy - 2 * GRAV * dh)) / GRAV; };
+  const groundPads = [], roofPads = [];
+  const pad = (cx, cz, tx, tz, q, base, vy, land, extra = {}) => {
+    const [x, z] = rq(k(cx), k(cz), q), [ttx, ttz] = rq(k(tx), k(tz), q);
+    pads.push({ x, z, r: k(0.85), top: base + 0.2, tx: ttx, tz: ttz, q, vy, tt: padLaunch(vy, land, base + 0.2), ...extra });
+    boxes.push(box(k(cx), k(cz), k(1.7), k(1.7), base, base + 0.2, 'pad', q));
+    return pads.length - 1;
+  };
+  const cupPads = [];
   for (let q = 0; q < 4; q++) {
-    // along each axis: a sticky-note lift beside the tower, a long ruler bridge (you can walk under it), a big book at the far end
+    // along each axis: a sticky-note lift beside the tower, a long ruler bridge (you can walk under it), a big book with a taller book on top
     lifts.push(box(k(5), 0, k(2), k(2), 0, MID, 'lift', q, { lo: MID, hi: TOWER }));
     boxes.push(box(k(11), 0, k(10), k(1.5), k(1.6), MID, 'bridge', q));
     boxes.push(box(k(18), 0, k(4), k(5), 0, MID, 'book', q));
-    // in each quarter: the spawn, a pad up to the tower, crates, eraser cover, a pencil box, a stack of books, trees, a teleporter
+    boxes.push(box(k(18), 0, k(2.4), k(3.4), MID, BOOK2, 'book', q)); // smaller than the book under it, so there's a ledge to hop up from on every side
+    lifts.push(box(k(18), k(3.5), k(2), k(2), 0, 0.3, 'lift', q, { lo: 0.3, hi: BOOK2 })); // rides from the ground to the top book
+    // on the tower's roof: a pad up to the second tier
+    roofPads.push(pad(3.1, 0, 0.7, 0, q, TOWER, 13, TOP));
+    // in each quarter: the spawn, a pad up to the tower roof, crates, eraser cover, a pencil box, a stack of books, trees, a teleporter
     { const [x, z] = rq(k(19), k(19), q); spawns.push({ x, z, yaw: Math.atan2(-x, -z) }); }
-    { const [x, z] = rq(k(7.4), k(7.4), q), [tx, tz] = rq(k(2.2), k(2.2), q); pads.push({ x, z, r: k(0.85), top: 0.2, tx, tz, q, vy: 16, tt: padLaunch(16, TOWER) }); boxes.push(box(k(7.4), k(7.4), k(1.7), k(1.7), 0, 0.2, 'pad', q)); }
+    groundPads.push(pad(7.4, 7.4, 3.1, 3.1, q, 0, 16, TOWER));
     for (const [cx, cz] of [[12.6, 5.6], [13.8, 5.6], [5.6, 12.6], [5.6, 13.8], [11.4, 11.4]]) crates.push(box(k(cx), k(cz), k(1.0), k(1.0), 0, k(1.0), 'crate', q));
     boxes.push(box(k(15.2), k(12.2), k(1.4), k(2.6), 0, k(1.1), 'eraser', q));
     boxes.push(box(k(12.2), k(15.2), k(2.6), k(1.4), 0, k(1.1), 'eraser', q));
-    boxes.push(box(k(24.5), k(13), k(2), k(6), 0, k(1.4), 'pbox', q));
+    boxes.push(box(k(24.5), k(13), k(2), k(6), 0, k(1.8), 'pbox', q));
     boxes.push(box(k(12.5), k(23.5), k(4.2), k(3.2), 0, k(1.0), 'book2', q));
     boxes.push(box(k(12.8), k(23.8), k(3), k(2.2), k(1.0), k(2.0), 'book3', q));
-    { const [x, z] = rq(k(17.5), k(7.5), q); trees.push({ x, z, r: k(0.38), s: k(1.2) }); }
-    for (const [cx, cz, s] of [[27.2, 3.5, 1.1], [26.5, 26.5, 1.3], [7, 27.2, 1.0]]) { const [x, z] = rq(k(cx), k(cz), q); trees.push({ x, z, r: k(0.34), s: k(s) }); }
+    boxes.push(box(k(12.6), k(23.6), k(2), k(1.6), k(2.0), k(2.8), 'book3', q));
+    { const [x, z] = rq(k(17.5), k(7.5), q); trees.push({ x, z, r: k(0.38), s: k(1.55) }); }
+    for (const [cx, cz, s] of [[27.2, 3.5, 1.45], [26.5, 26.5, 1.7], [7, 27.2, 1.3]]) { const [x, z] = rq(k(cx), k(cz), q); trees.push({ x, z, r: k(0.34), s: k(s) }); }
     { const [x, z] = rq(k(26), k(8.5), q); tps.push({ x, z, r: k(0.75), q, ring: 0 }); }
-    // the outer ring: a second ruler bridge out to a big notebook, a tall pencil cup in the corner (a pad gets you up), more cover
+    // the outer ring: a second ruler bridge out to a big notebook (two levels), a tall pencil cup in the corner (a pad gets you up), more cover
     boxes.push(box(k(25.5), 0, k(11), k(1.5), k(1.6), MID, 'bridge', q));
     boxes.push(box(k(34), 0, k(6), k(8), 0, MID, 'notebook', q));
-    boxes.push(box(k(35), k(35), k(5), k(5), 0, k(3), 'cup', q));
-    { const [x, z] = rq(k(30.5), k(30.5), q), [tx, tz] = rq(k(35), k(35), q); pads.push({ x, z, r: k(0.85), top: 0.2, tx, tz, q, vy: 15, tt: padLaunch(15, k(3)), cup: true }); boxes.push(box(k(30.5), k(30.5), k(1.7), k(1.7), 0, 0.2, 'pad', q)); }
+    boxes.push(box(k(34), 0, k(4), k(5), MID, NOTE2, 'notebook', q));
+    boxes.push(box(k(35), k(35), k(5), k(5), 0, CUP, 'cup', q));
+    cupPads.push(pad(30.5, 30.5, 35, 35, q, 0, 17.5, CUP, { cup: true }));
     for (const [cx, cz] of [[33, 18], [34.2, 18], [18, 33], [18, 34.2], [29.5, 25.5]]) crates.push(box(k(cx), k(cz), k(1.0), k(1.0), 0, k(1.0), 'crate', q));
     boxes.push(box(k(38), k(22), k(1.4), k(2.6), 0, k(1.1), 'eraser', q));
     boxes.push(box(k(22), k(38), k(2.6), k(1.4), 0, k(1.1), 'eraser', q));
-    for (const [cx, cz, s] of [[38.5, 9, 1.2], [41, 41, 1.4], [9, 38.5, 1.1], [41, 28, 1.0], [28, 41, 1.0]]) { const [x, z] = rq(k(cx), k(cz), q); trees.push({ x, z, r: k(0.34), s: k(s) }); }
+    for (const [cx, cz, s] of [[38.5, 9, 1.55], [41, 41, 1.8], [9, 38.5, 1.45], [41, 28, 1.3], [28, 41, 1.3]]) { const [x, z] = rq(k(cx), k(cz), q); trees.push({ x, z, r: k(0.34), s: k(s) }); }
     { const [x, z] = rq(k(41), k(15), q); tps.push({ x, z, r: k(0.75), q, ring: 1 }); }
     { const [x, z] = rq(k(27), k(21), q); spawners.push({ x, y: 0, z, kinds: 'h', every: 12 }); }
-    { const [x, z] = rq(k(34), 0, q); spawners.push({ x, y: MID, z, kinds: 'tb', every: 15 }); }
-    { const [x, z] = rq(k(35), k(35), q); spawners.push({ x, y: k(3), z, kinds: 'pt', every: 18, pads: [pads.length - 1] }); }
+    { const [x, z] = rq(k(34), 0, q); spawners.push({ x, y: NOTE2, z, kinds: 'tb', every: 15 }); }
+    { const [x, z] = rq(k(35), k(35), q); spawners.push({ x, y: CUP, z, kinds: 'pt', every: 18, stages: [{ below: CUP - 0.5, pads: [cupPads[q]] }] }); }
     { const [x, z] = rq(k(15), k(19.5), q); spawners.push({ x, y: 0, z, kinds: 'h', every: 12 }); }
-    { const [x, z] = rq(k(18), 0, q); spawners.push({ x, y: MID, z, kinds: 'stb', every: 14 }); }
-    { const [x, z] = rq(k(12.8), k(23.8), q); spawners.push({ x, y: k(2.0), z, kinds: 'sb', every: 16 }); }
+    { const [x, z] = rq(k(18), 0, q); spawners.push({ x, y: BOOK2, z, kinds: 'stb', every: 14 }); }
+    { const [x, z] = rq(k(12.6), k(23.6), q); spawners.push({ x, y: k(2.8), z, kinds: 'sb', every: 16 }); }
   }
   // each teleporter sends you to the one across the page in its own ring
   tps.forEach(t => { t.to = tps.findIndex(o => o.ring === t.ring && o.q === (t.q + 2) % 4); });
-  spawners.push({ x: 0, y: TOWER, z: 0, kinds: 'pt', every: 16, big: true, pads: pads.map((p, i) => p.cup ? -1 : i).filter(i => i >= 0) });
-  for (const [x, y, z] of [[8, 0, -9.5], [-10, 0, 7.5], [0, 3.6, 2.6], [18, 1.9, 1.6], [-18, 1.9, -1.6], [4, 0, 21], [-21, 0, -8], [24.5, 1.4, 13], [-12.8, 2.0, -23.8], [34, 1.9, 2.5], [-35, 3, -35], [30, 0, -30]]) targets.push({ x: k(x), y: k(y), z: k(z) });
+  // the best power-up sits on the top tier: a ground pad to the roof, then a roof pad to the top
+  spawners.push({ x: 0, y: TOP, z: 0, kinds: 'pt', every: 16, big: true, stages: [{ below: TOWER - 0.5, pads: groundPads }, { below: TOP - 0.5, pads: roofPads }] });
+  for (const [x, y, z] of [[8, 0, -9.5], [-10, 0, 7.5], [0, 6, 1.2], [5, 3.6, -5], [18, 3.2, 1.6], [-18, 1.9, -3.4], [4, 0, 21], [-21, 0, -8], [24.5, 1.8, 13], [-12.6, 2.8, -23.6], [34, 3.0, 1.5], [-35, 4.2, -35], [30, 0, -30]]) targets.push({ x: k(x), y: k(y), z: k(z) });
   for (const t of trees) boxes.push({ minX: t.x - t.r, maxX: t.x + t.r, minZ: t.z - t.r, maxZ: t.z + t.r, bottom: 0, top: 2.3 * t.s, kind: 'trunk', bulletOnly: true });
-  return { boxes, lifts, pads, tps, spawns, spawners, crates, trees, decor, targets, rq, TOWER, MID };
+  return { boxes, lifts, pads, tps, spawns, spawners, crates, trees, decor, targets, rq, TOWER, TOP, MID };
 })();
 const TP_COLOR = t => [['#a05cff', '#3ad1c4'], ['#ff8a1f', '#2fbf5f']][t.ring][t.q % 2];
 const onPage = (x, z, m = 0) => Math.abs(x) < HALF + m && Math.abs(z) < HALF + m;
@@ -599,14 +615,15 @@ function botInput(m, p, W) {
       let gi = -1, gs = 1e9;
       m.spawners.forEach((s, i) => {
         const S2 = MAP.spawners[i]; if (!s.k || s.k === 'h') return;
-        if (S2.pads && p.hp < 45) return;
-        const d = Math.hypot(S2.x - p.x, S2.z - p.z), lim = S2.big ? 30 : S2.pads ? 34 : S2.y > 2 ? 24 : 13;
+        if (S2.stages && p.hp < 45) return;
+        const d = Math.hypot(S2.x - p.x, S2.z - p.z), lim = S2.big ? 30 : S2.stages ? 34 : S2.y > 2 ? 24 : 13;
         if (d > lim) return;
         const sc = d - (S2.big ? 8 : 0); if (sc < gs) { gs = sc; gi = i; }
       });
       if (gi >= 0) {
         const S2 = MAP.spawners[gi];
-        if (S2.pads && p.y < S2.y - 0.5) { let bd = 1e9; for (const pi of S2.pads) { const pd = MAP.pads[pi], d = Math.hypot(pd.x - p.x, pd.z - p.z); if (d < bd) { bd = d; B.goal = { x: pd.x, z: pd.z, y: 0.2, pad: true }; } } }
+        const st = S2.stages && S2.stages.find(x => p.y < x.below);
+        if (st) { let bd = 1e9; for (const pi of st.pads) { const pd = MAP.pads[pi], d = Math.hypot(pd.x - p.x, pd.z - p.z); if (d < bd) { bd = d; B.goal = { x: pd.x, z: pd.z, y: pd.top, pad: true }; } } }
         else B.goal = { x: S2.x, z: S2.z, y: S2.y };
       }
     }
