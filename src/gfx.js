@@ -455,8 +455,20 @@ const GFX = (() => {
       this.tagCanvas = document.createElement('canvas'); this.tagCanvas.width = 256; this.tagCanvas.height = 72;
       this.tagTex = new THREE.CanvasTexture(this.tagCanvas); this.tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tagTex, depthWrite: false, transparent: true })); this.tag.scale.set(1.7, 0.48, 1); this.tag.position.y = 2.05; this.root.add(this.tag);
       this.tagKey = ''; this.yaw = 0; this.flip = 0; this.landT = 0; this.aimW = 0; this.kick = 0; this.fallT = 0; this.wasAlive = true; this.pos = new THREE.Vector3(); this.seen = false;
+      this.head = this.model.getObjectByName('Head');
+      // the pen blaster and pencil rifle in this doodle's hand (the finger gun is the hand itself)
+      this.guns = [null, VM.weaponMesh(1), VM.weaponMesh(2)];
+      for (const g of this.guns) if (g) { g.visible = false; scene.add(g); }
+      this.wp = 0; this.swT = 0; this.crouchW = 0; this.flT = 0; this.flX = 0; this.flZ = 0; this.fp = false; this.relSpin = 0;
       this.play('idle', 0);
     }
+    // in first person your own doodle is drawn only into the shadows (you still see your shadow; the body never blocks the view)
+    setFP(on) {
+      if (on === this.fp) return; this.fp = on;
+      this.model.traverse(o => { if (!o.isMesh) return; if (o.userData.outline) o.visible = !on; else o.material = on ? shadowOnly : slotMats[this.slot]; });
+      this.ring.visible = !on;
+    }
+    flinch(fx, fz) { const d = Math.hypot(fx, fz) || 1; this.flX = fx / d; this.flZ = fz / d; this.flT = 0.28; }
     play(name, fade = 0.18) {
       if (!this.acts[name] || this.current === name) return;
       const next = this.acts[name], prev = this.acts[this.current];
@@ -489,6 +501,9 @@ const GFX = (() => {
       this.root.position.set(p.x, p.y, p.z);
       this.yaw += angDiff(this.yaw, p.yaw) * Math.min(1, dt * (local ? 30 : 16));
       this.root.rotation.set(0, this.yaw, 0);
+      // crouching: a cartoon squash that keeps the feet on the ground
+      this.crouchW += ((p.crouch && !dead ? 1 : 0) - this.crouchW) * Math.min(1, dt * 12);
+      const cw = this.crouchW; this.spin.scale.set(1 + 0.1 * cw, 1 - 0.3 * cw, 1 + 0.1 * cw); this.spin.position.y = H / 2 * (1 - 0.3 * cw);
       const sp = Math.hypot(p.vx, p.vz);
       let anim;
       if (dead || p.emote === 2) anim = 'hurt';
@@ -506,8 +521,12 @@ const GFX = (() => {
       this.mixer.update(dt);
       // falling over (eliminated or the flop emote), the double-jump flip, landing squash
       const fallen = dead || p.emote === 2;
-      const target = fallen ? -Math.PI / 2 : 0;
-      this.tip.rotation.x += (target - this.tip.rotation.x) * Math.min(1, dt * (fallen ? 7 : 9));
+      // a flinch away from whoever hit this doodle
+      let flx = 0, flz = 0;
+      if (this.flT > 0) { this.flT -= dt; const k = Math.sin(Math.max(0, this.flT) / 0.28 * Math.PI) * 0.3, c = Math.cos(this.yaw), s = Math.sin(this.yaw); flz = (this.flX * s + this.flZ * c) * k; flx = (this.flX * c - this.flZ * s) * k; }
+      const target = fallen ? -Math.PI / 2 : flz;
+      this.tip.rotation.x += (target - this.tip.rotation.x) * Math.min(1, dt * (fallen ? 7 : 14));
+      this.tip.rotation.z += (-flx - this.tip.rotation.z) * Math.min(1, dt * 14);
       let flipA = 0;
       if (this.flip > 0) { this.flip += dt; flipA = Math.min(1, this.flip / 0.36); if (this.flip > 0.36 || p.ground) this.flip = 0; }
       this.spin.rotation.x = flipA ? -smooth(flipA) * TAU : 0;
@@ -516,13 +535,36 @@ const GFX = (() => {
       this.root.scale.set(1 + sq * 0.5, 1 - sq, 1 + sq * 0.5);
       // the finger gun: the right arm points at the aim
       this.kick = Math.max(0, this.kick - dt * 8);
-      this.aimW += ((p.aim && !fallen ? 1 : 0) - this.aimW) * Math.min(1, dt * 14);
+      const aimTo = p.aim && !fallen && !p.sprinting ? (p.reloadT > 0 ? 0.35 : 1) : 0;
+      this.aimW += (aimTo - this.aimW) * Math.min(1, dt * 14);
       if (this.armR && this.aimW > 0.01) {
         this.root.updateMatrixWorld(true);
         const sh = this.armR.getWorldPosition(_v), dir = _s.set(p.ax, p.ay, p.az).sub(sh).normalize();
         dir.y += this.kick * 0.35; dir.normalize();
         this.armR.parent.getWorldQuaternion(_q).invert(); dir.applyQuaternion(_q);
         this.armR.quaternion.slerp(new THREE.Quaternion().setFromUnitVectors(ARM_DIR, dir), this.aimW);
+      }
+      // the head looks up and down with the aim
+      if (this.head && p.aim && !fallen) {
+        const pitch = clamp(Math.atan2(p.ay - (p.y + 1.3), Math.hypot(p.ax - p.x, p.az - p.z)), -0.9, 0.9);
+        this.head.quaternion.premultiply(_q.setFromAxisAngle(X1, -pitch * 0.55 * this.aimW));
+      }
+      // the weapon in hand: along the arm, popping in after a switch, spun about during a reload
+      const wp = p.wp | 0;
+      if (wp !== this.wp) { this.wp = wp; this.swT = 0.3; }
+      if (this.swT > 0) this.swT -= dt;
+      this.relSpin = p.reloadT > 0 ? this.relSpin + dt * 9 : this.relSpin * Math.exp(-dt * 10);
+      for (let i = 1; i < 3; i++) {
+        const g = this.guns[i]; if (!g) continue;
+        g.visible = i === wp && show && !fallen && !this.fp && !!this.handR;
+        if (!g.visible) continue;
+        this.root.updateMatrixWorld(true);
+        const hp = this.handR.getWorldPosition(_s);
+        this.armR.getWorldQuaternion(_q); const dir = _v.copy(ARM_DIR).applyQuaternion(_q).normalize();
+        _m4.lookAt(hp, _v.add(hp), Y1); g.quaternion.setFromRotationMatrix(_m4);
+        if (this.relSpin > 0.01) g.quaternion.multiply(_q.setFromAxisAngle(Z1, Math.sin(this.relSpin) * 0.8));
+        g.position.copy(hp);
+        g.scale.setScalar(1.45 * (this.swT > 0 ? smooth(1 - this.swT / 0.3) : 1)); // a little big, so it reads from across the page
       }
       this.bubble.visible = p.alive && (p.shield > 0 || (p.inv && Math.floor(rt * 8) % 2 === 0));
       if (this.bubble.visible) this.bubble.material.color.set(p.shield > 0 ? '#9fe6ff' : '#ffffff');
@@ -538,12 +580,16 @@ const GFX = (() => {
     }
     hand(out) { this.root.updateMatrixWorld(true); return this.handR ? this.handR.getWorldPosition(out) : out.set(this.pos.x, this.pos.y + 1.1, this.pos.z); }
   }
-  const ARM_DIR = new THREE.Vector3(-1, 0, 0);
+  const ARM_DIR = new THREE.Vector3(-1, 0, 0), X1 = new THREE.Vector3(1, 0, 0), Y1 = new THREE.Vector3(0, 1, 0), Z1 = new THREE.Vector3(0, 0, 1);
+  const shadowOnly = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
   let rigs = [];
 
   // ---- ink shots: drawn from the shot events, moving in a straight line until their end event
   const shots = new Map();
-  function addShot(id, ox, oy, oz, dx, dy, dz, big, t0, own) { if (shots.size < SHOT_N) shots.set(id, { ox, oy, oz, dx, dy, dz, big, t0, end: null, own, slot: -1, trail: 0 }); }
+  function addShot(id, ox, oy, oz, dx, dy, dz, big, t0, own, wp, off) {
+    const W = WEAPONS[wp] || WEAPONS[0];
+    if (shots.size < SHOT_N) shots.set(id, { ox, oy, oz, dx, dy, dz, big, t0, end: null, own, slot: -1, trail: 0, v: W.speed, life: W.life, wp, off });
+  }
   function endShot(id, x, y, z, kind, t) { const s = shots.get(id); if (s) s.end = { x, y, z, kind, t }; else if (kind) splat(x, y, z, kind); }
   function splat(x, y, z, kind) {
     const c = kind === 2 ? '#c98b4b' : kind === 6 ? '#bff3ff' : kind === 3 ? '#2b2d4a' : '#3a3c5a';
@@ -554,9 +600,13 @@ const GFX = (() => {
     for (const [id, s] of shots) {
       const t = (s.own ? rtOwn : rtShots) - s.t0;
       if (s.end && (s.own ? rtOwn : rtShots) >= s.end.t - 0.001) { splat(s.end.x, s.end.y, s.end.z, s.end.kind); shots.delete(id); continue; }
-      if (t > BULLET_LIFE + 0.3) { shots.delete(id); continue; }
+      if (t > s.life + 0.3) { shots.delete(id); continue; }
       if (t < 0) continue;
-      const x = s.ox + s.dx * BULLET_V * t, y = s.oy + s.dy * BULLET_V * t, z = s.oz + s.dz * BULLET_V * t, sz = s.big ? 0.16 : 0.1;
+      let x = s.ox + s.dx * s.v * t, y = s.oy + s.dy * s.v * t, z = s.oz + s.dz * s.v * t;
+      let sz = s.big ? 0.16 : s.wp === 2 ? 0.075 : s.wp === 1 ? 0.075 : 0.1;
+      // your own first-person shots leave the muzzle and join the crosshair line, small while they're close to your eye
+      if (s.off) { const k = Math.max(0, 1 - t / 0.14); x += s.off.x * k; y += s.off.y * k; z += s.off.z * k; sz *= Math.min(1, 0.2 + t / 0.25); }
+      if (s.off && t < 0.2) { s.trail = 0; }
       _m4.makeScale(sz, sz, sz).setPosition(x, y, z); shotMesh.setMatrixAt(i++, _m4);
       if ((s.trail += dt) > 0.03) { s.trail = 0; puff(x, y, z, { c: '#565878', s0: sz * 0.8, s1: sz * 0.3, life: 0.22, drag: 0 }); }
     }
@@ -619,6 +669,12 @@ const GFX = (() => {
     if (cam.shake > 0 && !REDUCED) { camera.position.x += (Math.random() - 0.5) * cam.shake; camera.position.y += (Math.random() - 0.5) * cam.shake; cam.shake = Math.max(0, cam.shake - dt * 1.5); }
     camera.lookAt(cam.look);
   }
+  function rayDist(ox, oy, oz, dx, dy, dz, len) {
+    let t = 1; const ex = dx * len, ey = dy * len, ez = dz * len;
+    for (const b of camBoxes) { if (b.bottom > Math.max(oy, oy + ey) + 0.3 || b.top < Math.min(oy, oy + ey) - 0.3) continue; const k = segBox(ox, oy, oz, ex, ey, ez, b, 0); if (k < t) t = k; }
+    for (const l of MAP.lifts) { Object.assign(_cl, l); _cl.top = liftTop(l, cam.t); const k = segBox(ox, oy, oz, ex, ey, ez, _cl, 0); if (k < t) t = k; }
+    return t >= 1 ? Infinity : t * len;
+  }
   const ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   // where the mouse points: a doodle near the cursor first (aim assist), otherwise a flat sheet at chest height
   function aimAt(nx, ny, me, view, out) {
@@ -640,23 +696,31 @@ const GFX = (() => {
   function onEvent(e, view, t) {
     const [, type] = e, a = e.slice(2), P = view.players;
     const near = (x, z) => !view.focus || Math.hypot(x - view.focus.x, z - view.focus.z) < 30;
+    if (type === 'reload' || type === 'switch' || type === 'jump' || type === 'jump2') VM.onEvent(e, view);
     switch (type) {
       case 'shot': {
-        const [id, slot, ox, oy, oz, dx, dy, dz, big, t0] = a;
-        addShot(id, ox, oy, oz, dx, dy, dz, big, t0, slot === view.localSlot);
+        const [id, slot, ox, oy, oz, dx, dy, dz, big, t0, wp0] = a, wp = wp0 | 0, own = slot === view.localSlot;
+        let off = null;
+        if (own && VM.active) { const m = VM.muzzleWorld(_v); off = { x: m.x - ox, y: m.y - oy, z: m.z - oz }; puff(m.x, m.y, m.z, { vx: rand(-0.15, 0.15), vy: rand(0.2, 0.5), vz: rand(-0.15, 0.15), c: '#e7e3d6', s0: 0.008, s1: 0.03, life: 0.35, drag: 2 }); }
+        else if (near(ox, oz)) puff(ox + dx * 0.15, oy + dy * 0.15, oz + dz * 0.15, { c: '#ffd93d', s0: 0.12, s1: wp === 2 ? 0.4 : 0.25, life: 0.12 });
+        addShot(id, ox, oy, oz, dx, dy, dz, big, t0, own, wp, off);
         const r = rigs[slot]; if (r) r.kick = 1;
-        if (near(ox, oz)) puff(ox + dx * 0.15, oy + dy * 0.15, oz + dz * 0.15, { c: '#ffd93d', s0: 0.12, s1: 0.25, life: 0.12 });
-        if (slot === view.localSlot) SFX.play('shot'); else if (near(ox, oz)) SFX.play('shot', 0.35);
+        if (own) { if (!(App.net && App.net.role === 'client')) VM.fire(wp); }
+        else if (near(ox, oz)) SFX.play(['shot', 'pen', 'rifle'][wp] || 'shot', 0.35);
         break;
       }
+      case 'reload': if (a[0] !== view.localSlot) { const p = P[a[0]]; if (p && near(p.x, p.z)) SFX.play('magout', 0.3); } break;
+      case 'switch': if (a[0] !== view.localSlot) { const p = P[a[0]]; if (p && near(p.x, p.z)) SFX.play('swap', 0.3); } break;
       case 'bend': endShot(a[0], a[1], a[2], a[3], a[4], t); break;
       case 'hit': {
         const [v, by, amt, x, y, z, env] = a;
         const color = v === view.localSlot ? '#ff4d5e' : by === view.localSlot ? '#ffd23f' : '#ffffff';
         dmgText(x, y + 0.4, z, `-${amt}`, color);
         for (let k = 0; k < 6; k++) puff(x, y, z, { vx: rand(-3, 3), vy: rand(0, 3), vz: rand(-3, 3), c: k % 2 ? '#2b2d4a' : COLORS[v].hex, s0: 0.07, s1: 0.16, life: 0.4, g: 6 });
-        if (v === view.localSlot) { cam.shake = Math.max(cam.shake, 0.18 + amt / 120); HUD.flash(); SFX.play('hurt'); }
-        else if (by === view.localSlot) SFX.play('hit');
+        const att = by >= 0 ? P[by] : null;
+        if (att && rigs[v]) rigs[v].flinch(x - att.x, z - att.z);
+        if (v === view.localSlot) { cam.shake = Math.max(cam.shake, 0.18 + amt / 120); HUD.flash(); SFX.play('hurt'); if (att) { HUD.hurtFrom(by); VM.hurt(att.x, att.z, P[v], amt); } }
+        else if (by === view.localSlot) { SFX.play('hit'); HUD.hitMark(false); }
         break;
       }
       case 'block': { const p = P[a[0]]; if (p) dmgText(p.x, p.y + 1.6, p.z, 'blocked', '#7fd3ff'); break; }
@@ -666,7 +730,7 @@ const GFX = (() => {
         for (let k = 0; k < 16; k++) puff(x, y + 0.8, z, { vx: rand(-4, 4), vy: rand(1, 6), vz: rand(-4, 4), c: k % 3 ? '#2b2d4a' : COLORS[v].hex, s0: 0.12, s1: 0.32, life: 0.7, g: 9 });
         debris(x, y + 0.8, z, COLORS[v].hex, 6, 0.14, 4);
         HUD.feed(v, by, cause);
-        if (by === view.localSlot) { SFX.play('kill'); cam.shake = Math.max(cam.shake, 0.15); }
+        if (by === view.localSlot) { SFX.play('kill'); cam.shake = Math.max(cam.shake, 0.15); if (v !== by) HUD.hitMark(true); }
         else if (v === view.localSlot) SFX.play('down');
         break;
       }
@@ -684,15 +748,19 @@ const GFX = (() => {
       case 'arm': { const p = P[a[0]]; if (p) { for (let k = 0; k < 8; k++) puff(p.x, p.y + 0.5, p.z, { vx: rand(-3, 3), vy: rand(1, 4), vz: rand(-3, 3), c: '#ffcf3a', s0: 0.08, s1: 0.2, life: 0.4 }); dmgText(p.x, p.y + 1.8, p.z, 'BONK!', '#ffb02e'); } if (a[0] === view.localSlot) SFX.play('bonk'); break; }
       case 'tgt': { const tv = targetViews[a[0]]; if (tv) { const T = MAP.targets[a[0]]; for (let k = 0; k < 8; k++) puff(T.x, T.y + 1.35, T.z, { vx: rand(-2, 2), vy: rand(0, 2), vz: rand(-2, 2), c: k % 2 ? '#e63946' : '#ffffff', s0: 0.06, s1: 0.16, life: 0.4 }); } if (a[1] === view.localSlot) { SFX.play('hit'); HUD.note('Bullseye!', 0.8); } break; }
       case 'emote': if (a[1] === 1) { const p = P[a[0]]; if (p) for (let k = 0; k < 10; k++) puff(p.x, p.y + 2, p.z, { vx: rand(-2, 2), vy: rand(1, 3), vz: rand(-2, 2), c: ['#ffd93d', '#ff8fb1', '#7fb3ff'][k % 3], s0: 0.06, s1: 0.12, life: 0.7, g: 5 }); } break;
-      case 'spawn': { const p = P[a[0]]; if (p && view.state !== 'countdown') for (let k = 0; k < 10; k++) puff(p.x + rand(-0.4, 0.4), rand(0.1, 1.6), p.z + rand(-0.4, 0.4), { vy: rand(1, 2.5), c: COLORS[a[0]].hex, s0: 0.06, s1: 0.16, life: 0.6 }); break; }
+      case 'spawn': {
+        if (a[0] === view.localSlot) VM.onEvent(e, view); const p = P[a[0]]; if (p && view.state !== 'countdown') for (let k = 0; k < 10; k++) puff(p.x + rand(-0.4, 0.4), rand(0.1, 1.6), p.z + rand(-0.4, 0.4), { vy: rand(1, 2.5), c: COLORS[a[0]].hex, s0: 0.06, s1: 0.16, life: 0.6 }); break; }
     }
   }
 
   // ---- per frame
   let qualityT = 0, qualityN = 0, qualitySum = 0;
-  function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.fov = camera.aspect < 1 ? 66 : 50; camera.updateProjectionMatrix(); pollen.uniforms.uScale.value = innerHeight / 800 * pixelRatio; }
+  const tpLens = () => { const a = innerWidth / innerHeight, f = a < 1 ? 66 : 50; if (camera.fov !== f || camera.aspect !== a || camera.near !== 0.1) { camera.fov = f; camera.aspect = a; camera.near = 0.1; camera.updateProjectionMatrix(); } };
+  function resize() { renderer.setSize(innerWidth, innerHeight, false); tpLens(); pollen.uniforms.uScale.value = innerHeight / 800 * pixelRatio; }
   addEventListener('resize', resize); resize();
-  function frame(view, dt, rt, focus, aim) {
+  renderer.info.autoReset = false;
+  function frame(view, dt, rt, focus, aim, fp) {
+    renderer.info.reset();
     timeU.value += dt;
     const t = view.t;
     // structures that move
@@ -742,8 +810,15 @@ const GFX = (() => {
     }
     updateShots(view.shotTime ?? t, view.ownShotTime ?? t, dt);
     updateFx(dt);
-    if (focus) { cam.t = t; updateCamera(focus, aim, dt); const lr = rigs[view.localSlot]; if (lr && cam.eff < 1.1) lr.model.visible = false; sun.position.set(focus.x + 13, 26, focus.z + 9); sun.target.position.set(focus.x, 0, focus.z); }
+    rigs.forEach((r, i) => r.setFP(!!fp && i === view.localSlot));
+    if (focus) {
+      cam.t = t;
+      sun.position.set(focus.x + 13, 26, focus.z + 9); sun.target.position.set(focus.x, 0, focus.z);
+      if (fp) VM.place(focus, view, dt);
+      else { tpLens(); updateCamera(focus, aim, dt); const lr = rigs[view.localSlot]; if (lr && cam.eff < 1.1) lr.model.visible = false; }
+    }
     renderer.render(scene, camera);
+    if (fp) VM.render();
     updateDmg(dt);
     // keep it smooth: if frames run long for a few seconds, render fewer pixels
     qualityT += dt; qualitySum += dt; qualityN++;
@@ -753,5 +828,6 @@ const GFX = (() => {
   function hand(slot, out) { return rigs[slot] ? rigs[slot].hand(out) : out; }
   function screenOf(x, y, z, out) { _v.set(x, y, z).project(camera); out.x = (_v.x * 0.5 + 0.5) * innerWidth; out.y = (-_v.y * 0.5 + 0.5) * innerHeight; out.z = _v.z; return out; }
   function clearShots() { shots.clear(); }
-  return { setLock, info: () => ({ ...renderer.info.render, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures, pr: pixelRatio }), setupModel, buildRigs, frame, onEvent, aimAt, cam, camera, hand, screenOf, clearShots, rigs: () => rigs, LOW, get fps() { return qualityN / Math.max(1e-6, qualitySum); } };
+  const fpParts = { renderer, camera, toon, sun, ray: (...a) => rayDist(...a), puff };
+  return { fp: fpParts, rayDist, setLock, info: () => ({ ...renderer.info.render, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures, pr: pixelRatio }), setupModel, buildRigs, frame, onEvent, aimAt, cam, camera, hand, screenOf, clearShots, rigs: () => rigs, LOW, get fps() { return qualityN / Math.max(1e-6, qualitySum); } };
 })();

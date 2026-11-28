@@ -111,11 +111,48 @@ kbd { font-family: var(--display); font-size: 13px; border: 1.5px solid var(--in
 #bShoot { width: 88px; height: 88px; right: max(132px, calc(env(safe-area-inset-right, 0px) + 122px)); bottom: calc(118px + env(safe-area-inset-bottom, 0px)); background: #f4a6b7; font-size: 22px; }
 #bJump { width: 94px; height: 94px; right: max(24px, calc(env(safe-area-inset-right, 0px) + 14px)); bottom: calc(24px + env(safe-area-inset-bottom, 0px)); background: var(--marker); font-size: 22px; }
 #bDash { width: 82px; height: 82px; right: max(136px, calc(env(safe-area-inset-right, 0px) + 126px)); bottom: calc(22px + env(safe-area-inset-bottom, 0px)); background: #b9dbf8; }
-#bCheer { width: 66px; height: 66px; font-size: 18px; right: max(36px, calc(env(safe-area-inset-right, 0px) + 26px)); bottom: calc(134px + env(safe-area-inset-bottom, 0px)); background: #b5ea9f; }
-#bLock { width: 60px; height: 60px; font-size: 17px; right: max(122px, calc(env(safe-area-inset-right, 0px) + 112px)); bottom: calc(226px + env(safe-area-inset-bottom, 0px)); background: #fff; }
+#bCheer { width: 50px; height: 50px; font-size: 15px; left: max(28px, calc(env(safe-area-inset-left, 0px) + 18px)); bottom: calc(168px + env(safe-area-inset-bottom, 0px)); background: #b5ea9f; }
+#bLock { width: 56px; height: 56px; font-size: 16px; right: max(40px, calc(env(safe-area-inset-right, 0px) + 30px)); bottom: calc(216px + env(safe-area-inset-bottom, 0px)); background: #fff; }
 #bLock.on { background: #ff4d5e; color: #fffdf4; }
 #lockChip { position: fixed; left: 50%; bottom: calc(58px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--paper); border: 3px solid var(--red); border-radius: 8px 5px 9px 6px; padding: 0 12px 1px; font-family: var(--display); font-size: 18px; white-space: nowrap; }
-#bFlop { width: 60px; height: 60px; font-size: 17px; right: max(44px, calc(env(safe-area-inset-right, 0px) + 34px)); bottom: calc(212px + env(safe-area-inset-bottom, 0px)); background: #e6e2d6; }
+#bFlop { width: 50px; height: 50px; font-size: 15px; left: max(88px, calc(env(safe-area-inset-left, 0px) + 78px)); bottom: calc(176px + env(safe-area-inset-bottom, 0px)); background: #e6e2d6; }
+/* first person: crosshair, hit marker, damage arcs, weapon card, scope, mouse hint */
+#xhair { position: fixed; left: 50%; top: 50%; width: 0; height: 0; --g: 6px; pointer-events: none; }
+#xhair i { position: absolute; background: var(--ink); box-shadow: 0 0 0 1.5px rgba(255, 253, 244, 0.85); border-radius: 2px; }
+#xhair i:nth-child(1), #xhair i:nth-child(2) { width: 2.5px; height: 9px; left: -1.25px; }
+#xhair i:nth-child(3), #xhair i:nth-child(4) { width: 9px; height: 2.5px; top: -1.25px; }
+#xhair i:nth-child(1) { bottom: var(--g); } #xhair i:nth-child(2) { top: var(--g); } #xhair i:nth-child(3) { right: var(--g); } #xhair i:nth-child(4) { left: var(--g); }
+#xhair b { position: absolute; left: -2px; top: -2px; width: 4px; height: 4px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 1.5px rgba(255, 253, 244, 0.85); }
+#xhair.on i, #xhair.on b { background: var(--red); }
+#hitm { position: fixed; left: 50%; top: 50%; width: 0; height: 0; opacity: 0; pointer-events: none; }
+#hitm i { position: absolute; width: 3px; height: 10px; left: -1.5px; top: -5px; background: #fffdf4; box-shadow: 0 0 0 1.5px var(--ink); border-radius: 2px; }
+#hitm i:nth-child(1) { transform: rotate(45deg) translateY(-13px); } #hitm i:nth-child(2) { transform: rotate(135deg) translateY(-13px); } #hitm i:nth-child(3) { transform: rotate(225deg) translateY(-13px); } #hitm i:nth-child(4) { transform: rotate(315deg) translateY(-13px); }
+#hitm.on { animation: hitm 0.28s ease-out; } #hitm.kill i { background: var(--red); }
+@keyframes hitm { from { opacity: 1; transform: scale(1.3); } to { opacity: 0; transform: scale(1); } }
+#hurtDir i { position: fixed; left: 50%; top: 50%; width: 230px; height: 230px; border-radius: 50%; border: 7px solid transparent; border-top-color: rgba(255, 77, 94, 0.9); pointer-events: none; filter: drop-shadow(0 0 1.5px var(--ink)); }
+#ammo { position: fixed; left: max(16px, env(safe-area-inset-left, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); padding: 4px 12px 6px; min-width: 150px; display: grid; gap: 1px; transform: rotate(0.6deg); }
+#wSlots { display: flex; gap: 4px; font-size: 13px; color: var(--soft); }
+#wSlots span { border: 1.5px solid rgba(30, 29, 43, 0.35); border-radius: 4px; padding: 0 5px; } #wSlots span.on { background: var(--marker); color: var(--ink); border-color: var(--ink); }
+#wName { font-family: var(--display); font-size: 18px; line-height: 1.1; }
+#wAmmo { font-variant-numeric: tabular-nums; line-height: 1; } #wCount { font-family: var(--display); font-weight: 400; font-size: 30px; } #wCount.low { color: #c8102e; } #wMag { color: var(--soft); font-size: 16px; }
+#wReload { height: 7px; border: 1.5px solid var(--ink); border-radius: 4px; overflow: hidden; background: #fffdf4; } #wReload i { display: block; height: 100%; width: 0; background: #5b8def; }
+#scope { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 50%, transparent 0, transparent calc(min(42vh, 42vw) - 2px), var(--ink) min(42vh, 42vw)); z-index: 2; }
+#scope::before, #scope::after { content: ""; position: absolute; left: 50%; top: 50%; background: var(--ink); transform: translate(-50%, -50%); }
+#scope::before { width: min(84vh, 84vw); height: 2px; } #scope::after { width: 2px; height: min(84vh, 84vw); }
+#scope b { position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--red); box-shadow: 0 0 0 2px var(--ink); }
+#clickHint { position: fixed; left: 50%; top: calc(50% + 34px); transform: translateX(-50%); background: var(--paper); border: 2px solid var(--ink); border-radius: 6px; padding: 0 10px; font-size: 16px; white-space: nowrap; pointer-events: none; }
+body[data-screen="game"].fp #view { cursor: none; }
+.rng input[type="range"] { flex: 1; min-width: 120px; accent-color: #3b7bff; }
+.rng output { min-width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; }
+#bAim { width: 70px; height: 70px; font-size: 18px; right: max(238px, calc(env(safe-area-inset-right, 0px) + 228px)); bottom: calc(126px + env(safe-area-inset-bottom, 0px)); background: #fff; }
+#bCrouch { width: 62px; height: 62px; font-size: 16px; right: max(238px, calc(env(safe-area-inset-right, 0px) + 228px)); bottom: calc(28px + env(safe-area-inset-bottom, 0px)); background: #e6e2d6; }
+#bReload { width: 60px; height: 60px; font-size: 16px; right: max(36px, calc(env(safe-area-inset-right, 0px) + 26px)); bottom: calc(134px + env(safe-area-inset-bottom, 0px)); background: #b5ea9f; }
+#bSwap { width: 56px; height: 56px; font-size: 15px; right: max(128px, calc(env(safe-area-inset-right, 0px) + 118px)); bottom: calc(222px + env(safe-area-inset-bottom, 0px)); background: #ffe680; }
+#bAim.on, #bCrouch.on { background: var(--marker); }
+/* in first person the thumb buttons let the hands show through */
+body.fp #touch .pad { opacity: 0.74; }
+body.fp #touch .stick { opacity: 0.8; }
+@media (hover: none), (pointer: coarse) { #ammo { right: auto; left: max(168px, calc(env(safe-area-inset-left, 0px) + 158px)); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); min-width: 128px; } #wSlots { display: none; } }
 @media (max-height: 460px) { #minimap { width: 96px; height: 96px; } #feed { top: calc(166px + env(safe-area-inset-top, 0px)); } .screen { padding: 12px 18px 14px; gap: 8px; } .screen h1 { font-size: 34px; } #board { min-width: 180px; } #board .row { font-size: 15px; } #timer { font-size: 23px; } #power { bottom: calc(8px + env(safe-area-inset-bottom, 0px)); } }
 @media (max-width: 640px) { .row2 { grid-template-columns: 1fr; } }
 @media (hover: none), (pointer: coarse) { #keys { display: none; } #power { bottom: calc(26px + env(safe-area-inset-bottom, 0px)); } #spec { bottom: calc(70px + env(safe-area-inset-bottom, 0px)); } }
@@ -144,7 +181,25 @@ kbd { font-family: var(--display); font-size: 13px; border: 1.5px solid var(--in
       <button class="btn ghost" id="bPractice" type="button" disabled>Practice range</button>
     </div>
     <div class="field"><span class="lbl">Bot skill</span><div class="seg" id="diffSeg" role="group" aria-label="Bot skill"><button type="button" data-v="easy">Easy</button><button type="button" data-v="normal">Normal</button><button type="button" data-v="hard">Hard</button></div></div>
+    <button class="btn ghost" id="bMenuSettings" type="button">Settings: view, field of view, look speed</button>
   </div>
+</section>
+
+<section class="screen card" id="settings" hidden aria-labelledby="setTitle">
+  <h2 id="setTitle">Settings</h2>
+  <div class="stack">
+    <div class="field"><span class="lbl">View</span><div class="seg" id="setView" role="group" aria-label="View"><button type="button" data-v="fp">First person</button><button type="button" data-v="tp">Third person</button></div></div>
+    <label class="field rng"><span class="lbl">Field of view</span><input type="range" id="setFov" min="70" max="110" step="1"><output for="setFov"></output></label>
+    <label class="field rng"><span class="lbl">Hands view</span><input type="range" id="setVm" min="45" max="80" step="1"><output for="setVm"></output></label>
+    <label class="field rng"><span class="lbl">Look speed</span><input type="range" id="setSens" min="0.2" max="3" step="0.05"><output for="setSens"></output></label>
+    <label class="field rng"><span class="lbl">Head bob, sway</span><input type="range" id="setMotion" min="0" max="1" step="0.05"><output for="setMotion"></output></label>
+    <label class="field rng"><span class="lbl">Screen shake</span><input type="range" id="setShake" min="0" max="1" step="0.05"><output for="setShake"></output></label>
+    <div class="field"><span class="lbl">Invert look</span><div class="seg" id="setInvert" role="group" aria-label="Invert look up and down"><button type="button" data-v="off">Off</button><button type="button" data-v="on">On</button></div></div>
+    <div class="field"><span class="lbl">Aim assist</span><div class="seg" id="setAssist" role="group" aria-label="Aim assist on touch and controllers"><button type="button" data-v="on">On</button><button type="button" data-v="off">Off</button></div><span class="hint">touch and controllers</span></div>
+    <div class="field"><span class="lbl">Lock-on</span><div class="seg" id="setLockTurn" role="group" aria-label="Lock-on turns your view"><button type="button" data-v="on">Turns your view</button><button type="button" data-v="off">Marker only</button></div></div>
+    <button class="btn" id="bFollow" type="button" aria-pressed="false">Camera follows your doodle: off</button>
+  </div>
+  <div class="btnrow"><button class="btn primary" id="bSetDone" type="button">Done</button></div>
 </section>
 
 <section class="screen card" id="connecting" hidden><h2>Finding a room…</h2><p class="hint">Connecting to the other players.</p><div class="btnrow"><button class="btn ghost" id="bCancel" type="button">Cancel</button></div></section>
@@ -172,7 +227,7 @@ kbd { font-family: var(--display); font-size: 13px; border: 1.5px solid var(--in
 <section class="screen card" id="pause" hidden aria-labelledby="pauseTitle">
   <h2 id="pauseTitle">Paused</h2>
   <p class="hint" id="pauseNote" hidden>The online match keeps going while this is open.</p>
-  <div class="stack"><button class="btn primary" id="bResume" type="button">Resume</button><button class="btn" id="bFollow" type="button" aria-pressed="false">Camera follows your doodle: off</button><button class="btn" id="bHelp" type="button">Show or hide controls</button><button class="btn ghost" id="bQuit" type="button">Leave match</button></div>
+  <div class="stack"><button class="btn primary" id="bResume" type="button">Resume</button><button class="btn" id="bSettings" type="button">Settings</button><button class="btn" id="bHelp" type="button">Show or hide controls</button><button class="btn ghost" id="bQuit" type="button">Leave match</button></div>
 </section>
 
 <div id="hud" hidden>
@@ -188,7 +243,31 @@ kbd { font-family: var(--display); font-size: 13px; border: 1.5px solid var(--in
   <div id="big" hidden></div>
   <div id="note" role="status" hidden></div>
   <div id="netBadge" hidden>Reconnecting…</div>
-  <aside class="card" id="keys" aria-label="Controls"><dl>
+  <div id="xhair" hidden><i></i><i></i><i></i><i></i><b></b></div>
+  <div id="hitm"><i></i><i></i><i></i><i></i></div>
+  <div id="hurtDir"><i hidden></i><i hidden></i><i hidden></i><i hidden></i></div>
+  <div id="scope" hidden><b></b></div>
+  <div id="clickHint" hidden>Click to look around</div>
+  <div class="card" id="ammo" hidden aria-label="Weapon">
+    <div id="wSlots"><span>1 finger</span><span>2 pen</span><span>3 pencil</span></div>
+    <div id="wName">Finger gun</div>
+    <div id="wAmmo"><b id="wCount">∞</b><small id="wMag"></small></div>
+    <div id="wReload" hidden><i></i></div>
+  </div>
+  <aside class="card" id="keys" aria-label="Controls"><dl id="keysFP">
+    <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Move (<kbd>Shift</kbd> sprints)</dd>
+    <dt>Mouse</dt><dd>Look; click to shoot (the first click grabs the mouse)</dd>
+    <dt>Right mouse</dt><dd>Aim down the sights</dd>
+    <dt><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></dt><dd>Finger gun, pen blaster, pencil rifle (or the wheel)</dd>
+    <dt><kbd>R</kbd> <kbd>F</kbd></dt><dd>Reload, look at your weapon</dd>
+    <dt><kbd>C</kbd></dt><dd>Crouch (hold)</dd>
+    <dt><kbd>Space</kbd></dt><dd>Jump, twice to double jump</dd>
+    <dt><kbd>E</kbd> <kbd>K</kbd></dt><dd>Dash (shoves rivals)</dd>
+    <dt><kbd>Q</kbd> <kbd>J</kbd></dt><dd>Lock on or let go, quick shot</dd>
+    <dt><kbd>T</kbd></dt><dd>First or third person</dd>
+    <dt><kbd>V</kbd> <kbd>X</kbd></dt><dd>Cheer, fall over</dd>
+    <dt><kbd>Tab</kbd> <kbd>H</kbd></dt><dd>Spectate next, hide this</dd>
+  </dl><dl id="keysTP" hidden>
     <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Run (<kbd>Shift</kbd> walks)</dd>
     <dt>Mouse</dt><dd>Aim, click or hold to shoot</dd>
     <dt>Right mouse</dt><dd>Drag to turn the camera, hold still for steady aim</dd>
@@ -199,6 +278,8 @@ kbd { font-family: var(--display); font-size: 13px; border: 1.5px solid var(--in
     <dt><kbd>K</kbd> <kbd>E</kbd></dt><dd>Dash (shoves rivals)</dd>
     <dt><kbd>V</kbd> <kbd>X</kbd></dt><dd>Cheer, fall over</dd>
     <dt><kbd>Z</kbd> <kbd>C</kbd></dt><dd>Turn the camera too, wheel zooms</dd>
+    <dt><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>R</kbd></dt><dd>Weapons, reload</dd>
+    <dt><kbd>T</kbd></dt><dd>First or third person</dd>
     <dt><kbd>Tab</kbd> <kbd>H</kbd></dt><dd>Spectate next, hide this</dd>
   </dl></aside>
   <div id="fps"></div>
@@ -214,6 +295,10 @@ kbd { font-family: var(--display); font-size: 13px; border: 1.5px solid var(--in
   <button class="pad" id="bCheer" type="button">yay!</button>
   <button class="pad" id="bFlop" type="button">oof</button>
   <button class="pad" id="bLock" type="button" aria-label="Lock on to the nearest rival">lock</button>
+  <button class="pad" id="bAim" type="button" aria-label="Aim down the sights">aim</button>
+  <button class="pad" id="bReload" type="button">reload</button>
+  <button class="pad" id="bSwap" type="button" aria-label="Next weapon">swap</button>
+  <button class="pad" id="bCrouch" type="button">duck</button>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>

@@ -4,8 +4,9 @@ function newDemo() { demo.m = new Match({ mode: 'ffa', roster: botRoster(4, 'nor
 newDemo();
 const pv = (p, x, y, z, W) => ({
   slot: p.slot, name: p.name, bot: p.bot, x, y, z, vx: p.vx, vy: p.vy, vz: p.vz, yaw: p.yaw, hp: p.hp, lives: p.lives, alive: p.alive, out: p.out, ground: p.ground,
-  dash: p.dashT > 0, stun: p.stunT > 0, aim: p.aiming || p.locked || p.aimT > 0, ax: p.ax, ay: p.ay, az: p.az, inv: p.inv > 0, shield: p.shield, pw: p.pw, pwT: p.pwT, emote: p.emote,
+  dash: p.dashT > 0, stun: p.stunT > 0, aim: p.aiming || p.locked || p.aimT > 0 || p.fp, ax: p.ax, ay: p.ay, az: p.az, inv: p.inv > 0, shield: p.shield, pw: p.pw, pwT: p.pwT, emote: p.emote,
   kills: p.kills, score: p.score, dmg: p.dmg, respawnT: p.respawnT, place: p.place, floor: support(W, x, z, y + 0.05),
+  wp: p.wp, ammo: p.ammo, reloadT: p.reloadT, switchT: p.switchT, crouch: p.crouch, sprinting: p.sprinting, fp: p.fp, aiming: p.aiming,
 });
 function matchView(m, alpha, localSlot) {
   const t = m.t + alpha * DT, W = App.W.update(t, m.crateFlags());
@@ -49,7 +50,7 @@ function clientView(net, dt) {
   if (P && ls >= 0 && players[ls]) {
     net.vOff.multiplyScalar(Math.exp(-dt * 12));
     const x = P.x + net.vOff.x, y = P.y + net.vOff.y, z = P.z + net.vOff.z, inp = Input.st;
-    Object.assign(players[ls], { x, y, z, vx: P.vx, vy: P.vy, vz: P.vz, yaw: P.yaw, ground: P.ground, dash: P.dashT > 0, alive: P.alive && players[ls].alive, emote: P.emote, aim: !!(Input.st.mouseR || P.aimT > 0 || (inp.mouseL && Input.enabled)), ax: inp.aim.x, ay: inp.aim.y, az: inp.aim.z, floor: support(W, x, z, y + 0.05) });
+    Object.assign(players[ls], { x, y, z, vx: P.vx, vy: P.vy, vz: P.vz, yaw: P.yaw, ground: P.ground, dash: P.dashT > 0, alive: P.alive && players[ls].alive, emote: P.emote, aim: !!(Input.st.mouseR || P.aimT > 0 || (inp.mouseL && Input.enabled) || VM.active), ax: inp.aim.x, ay: inp.aim.y, az: inp.aim.z, floor: support(W, x, z, y + 0.05), crouch: P.crouch, sprinting: P.sprinting, fp: VM.active });
   }
   return { t: est, state: c.state, sd: c.sd, zone: zoneRadius(est), practice: c.practice, players, localSlot: ls, crates: c.crates, spawners: c.spawners, drops: c.drops, targets: c.targets, ranking: c.ranking, shotTime: rt, ownShotTime: est };
 }
@@ -72,7 +73,7 @@ function loop(now) {
   lastFrame = now;
   const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now;
   if (!GFX.ready) return;
-  Input.poll();
+  Input.poll(dt);
   let view;
   const net = App.net;
   if (App.mode === 'online' && net && net.role === 'client') {
@@ -86,7 +87,11 @@ function loop(now) {
   const meV = view.players[view.localSlot];
   const playing = App.mode !== 'menu' && meV;
   let focus = null, aim = null; // (aim: where the camera leans toward)
-  if (playing && meV.alive) { focus = meV; Input.updateMouseAim(meV, view); aim = TOUCH ? null : Input.st.aim; view.spectating = 0; }
+  // first person while you're alive and in the match (your doodle shows in third person while it cheers, falls over or is out)
+  const fpOn = SET.view === 'fp' && !!playing && meV.alive && !meV.out && !meV.emote && (cur === 'game' || cur === 'pause' || cur === 'settings');
+  VM.setActive(fpOn, meV); if (fpOn) VM.setSlot(view.localSlot);
+  document.body.classList.toggle('fp', fpOn);
+  if (playing && meV.alive) { focus = meV; Input.updateMouseAim(meV, view); aim = TOUCH || fpOn ? null : Input.st.aim; view.spectating = 0; }
   else if (playing && !meV.out) { focus = meV; view.spectating = 0; }
   else if (App.mode !== 'menu' && view.players.length) {
     const alive = view.players.filter(p => p.alive && !p.out);
@@ -97,12 +102,18 @@ function loop(now) {
   }
   view.focus = focus;
   // after a respawn, face the middle of the page
-  if (App.reorient && playing && meV.alive) { App.reorient = false; GFX.cam.yaw = Math.atan2(meV.x, meV.z); GFX.cam.init = false; }
+  if (App.reorient && playing && meV.alive) { App.reorient = false; GFX.cam.yaw = Math.atan2(meV.x, meV.z); GFX.cam.init = false; VM.pitch = 0; }
   // locked on: the camera swings round so the rival stays in front of you
   if (App.mode !== 'menu') App.updateLock(dt);
   const lockT = App.lock && playing && meV.alive ? view.players[App.lock.slot] : null;
   GFX.setLock(lockT ? App.lock.slot : -1);
-  if (lockT && cur === 'game') {
+  if (lockT && cur === 'game' && fpOn) {
+    // first person: your view turns to keep that rival on the crosshair, leading where they run (moving the mouse yourself wins for a moment)
+    if (SET.lockTurn && now - GFX.cam.manualT > 800) {
+      const d = Math.hypot(lockT.x - meV.x, lockT.z - meV.z), lead = d / WEAPONS[meV.wp | 0].speed, sp = Math.hypot(lockT.vx, lockT.vz), k = sp > RUN ? RUN / sp : 1;
+      VM.face(lockT.x + lockT.vx * k * lead, lockT.y + (lockT.crouch ? 0.6 : 0.95), lockT.z + lockT.vz * k * lead, meV, Math.min(1, dt * 9));
+    }
+  } else if (lockT && cur === 'game') {
     // the camera keeps that rival in front of you wherever they go (a quick drag of your own still wins for a moment)
     if (now - GFX.cam.manualT > 800) {
       const want = Math.atan2(meV.x - lockT.x, meV.z - lockT.z);
@@ -123,7 +134,7 @@ function loop(now) {
     GFX.cam.yaw += dt * 0.05; GFX.cam.dist += (48 - GFX.cam.dist) * Math.min(1, dt * 2); GFX.cam.pitch += (0.48 - GFX.cam.pitch) * Math.min(1, dt * 2);
     focus = { x: 0, y: 0, z: 0 };
   } else if (GFX.cam.dist > 15.5) { GFX.cam.dist = camGame.dist; GFX.cam.pitch = camGame.pitch; GFX.cam.init = false; }
-  GFX.frame(view, dt, now / 1000, focus, aim);
+  GFX.frame(view, dt, now / 1000, focus, aim, fpOn ? VM : null);
   if (App.mode !== 'menu') {
     HUD.update(view, dt);
     if (view.state === 'ended' && !App.resultsShown) { if (!App.endT) App.endT = now; if (now - App.endT > 2400) App.showResults(view); }
@@ -170,6 +181,24 @@ function loop(now) {
   $('#bResume').onclick = click(() => App.togglePause());
   $('#bQuit').onclick = click(() => App.toMenu());
   $('#bHelp').onclick = click(() => { $('#keys').hidden = !$('#keys').hidden; });
+  // settings: from the menu or the pause card, back to where you came from
+  let setFrom = 'menu';
+  const openSettings = () => { setFrom = cur; show('settings'); paintSettings(); };
+  $('#bMenuSettings').onclick = click(openSettings);
+  $('#bSettings').onclick = click(openSettings);
+  $('#bSetDone').onclick = click(() => { SET.save(); if (setFrom === 'pause') show('pause'); else show(setFrom === 'settings' ? 'menu' : setFrom); });
+  const keysFor = () => { $('#keysFP').hidden = SET.view !== 'fp'; $('#keysTP').hidden = SET.view === 'fp'; };
+  const setView = v => { SET.view = v; SET.save(); keysFor(); paintSettings(); };
+  const segs = [
+    seg($('#setView'), () => SET.view, setView),
+    seg($('#setInvert'), () => SET.invert ? 'on' : 'off', v => { SET.invert = v === 'on'; SET.save(); }),
+    seg($('#setAssist'), () => SET.assist ? 'on' : 'off', v => { SET.assist = v === 'on'; SET.save(); }),
+    seg($('#setLockTurn'), () => SET.lockTurn ? 'on' : 'off', v => { SET.lockTurn = v === 'on'; SET.save(); }),
+  ];
+  const ranges = [['#setFov', 'fov', v => `${v}°`], ['#setVm', 'vmFov', v => `${v}°`], ['#setSens', 'sens', v => `${(+v).toFixed(2)}×`], ['#setMotion', 'motion', v => `${Math.round(v * 100)}%`], ['#setShake', 'shake', v => `${Math.round(v * 100)}%`]];
+  for (const [id, k, fmt] of ranges) { const el = $(id), out = el.nextElementSibling; el.addEventListener('input', () => { SET[k] = clamp(+el.value, SET.range[k][0], SET.range[k][1]); out.textContent = fmt(SET[k]); }); el.addEventListener('change', () => SET.save()); }
+  function paintSettings() { segs.forEach(f => f()); for (const [id, k, fmt] of ranges) { const el = $(id); el.value = SET[k]; el.nextElementSibling.textContent = fmt(SET[k]); } }
+  keysFor();
   try { GFX.cam.follow = localStorage.getItem('dp.camfollow2') === 'on'; } catch { /* */ } // off unless you switch it on
   const paintFollow = () => { $('#bFollow').textContent = `Camera follows your doodle: ${GFX.cam.follow ? 'on' : 'off'}`; $('#bFollow').setAttribute('aria-pressed', String(GFX.cam.follow)); };
   paintFollow();
@@ -185,6 +214,7 @@ function loop(now) {
     if (e.code === 'Tab' && cur === 'game') { e.preventDefault(); spec(e.shiftKey ? -1 : 1); }
     if (e.code === 'KeyH' && cur === 'game') $('#keys').hidden = !$('#keys').hidden;
     if (e.code === 'KeyQ' && cur === 'game' && !e.repeat) App.toggleLock();
+    if (e.code === 'KeyT' && cur === 'game' && !e.repeat) { setView(SET.view === 'fp' ? 'tp' : 'fp'); HUD.note(SET.view === 'fp' ? 'First person' : 'Third person', 1); if (SET.view === 'fp') Input.lockPointer(); else if (Input.locked()) { Input.st.wasLocked = false; document.exitPointerLock(); } }
     if (e.code === 'KeyM' && !e.repeat) mute();
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden && cur === 'game' && App.mode !== 'online') App.togglePause(); });
@@ -213,4 +243,4 @@ function loop(now) {
   }, err => { $('#loading').textContent = 'The doodle model could not load: ' + (err && err.message || err); });
   requestAnimationFrame(loop);
 })();
-if (DEBUG) window.DP = { App, Match, MAP, GFX, Input, HUD, Net, demo, get view() { return App.lastView; } };
+if (DEBUG) window.DP = { App, Match, MAP, GFX, Input, HUD, Net, VM, SET, demo, support, segBlocked, WEAPONS, get view() { return App.lastView; } };

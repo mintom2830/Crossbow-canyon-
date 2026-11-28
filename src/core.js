@@ -2,8 +2,16 @@
 // Shared by the offline game, the online host (the authority) and the online clients (for prediction).
 const DT = 1 / 60, H = 1.5, RAD = 0.33, STEP = 0.36, SC = 1.5, HALF = 65, GRAV = 20;  // the page is 130 m by 130 m; SC scales the pieces on it, the doodles stay their size
 const MAXHP = 100, LIVES = 3, COUNTDOWN = 3, SD_T = 130, END_T = 240, ZONE_R0 = 70, ZONE_R1 = 6, ZONE_DUR = 70;
-const RUN = 6.2, WALK = 2.5, ACC = 36, AIR_ACC = 14, JUMP = 7.4, JUMP2 = 6.6, DASH = 14;
-const BULLET_V = 26, BULLET_LIFE = 1.3, DMG = 13, FIRE_EVERY = 0.2;
+const RUN = 6.2, WALK = 2.5, SPRINT = 8.6, CROUCH = 2.8, ACC = 36, AIR_ACC = 14, JUMP = 7.4, JUMP2 = 6.6, DASH = 14;
+const H_CROUCH = 1.05, EYE = 1.32, EYE_CROUCH = 0.92; // standing and crouching heights; where the first-person camera sits
+// The weapons. Every doodle carries all three; 1/2/3 (or the swap button) switches. mag 0 = never needs reloading.
+// spread: radians of wobble from the hip and when aiming down the sights; kick: how far a shot pushes you back; zoom: aim-down-sights zoom
+const WEAPONS = [
+  { id: 'finger', name: 'Finger gun', every: 0.2, dmg: 13, speed: 26, life: 1.3, hip: 0.035, ads: 0.006, mag: 0, reload: 0, kick: 1.8, size: 1, zoom: 1.15 },
+  { id: 'pen', name: 'Pen blaster', every: 0.09, dmg: 7, speed: 32, life: 1.1, hip: 0.055, ads: 0.016, mag: 24, reload: 1.4, kick: 0.7, size: 0.75, zoom: 1.35 },
+  { id: 'pencil', name: 'Pencil rifle', every: 0.9, dmg: 38, speed: 60, life: 1.1, hip: 0.07, ads: 0, mag: 4, reload: 2.1, kick: 3.2, size: 1.3, zoom: 2.6 },
+];
+const BULLET_V = 26, BULLET_LIFE = 1.3, DMG = 13, FIRE_EVERY = 0.2; // (the finger gun's numbers; see WEAPONS)
 const COLORS = [
   { name: 'Blue', hex: '#3b7bff', hue: null },
   { name: 'Red', hex: '#ff4d5e', hue: 354 },
@@ -132,7 +140,7 @@ function support(W, x, z, y) {
 }
 function pushOut(p, W) {
   for (const b of W.boxes) {
-    if (p.y >= b.top - STEP || p.y + H <= b.bottom + 0.02) continue;
+    if (p.y >= b.top - STEP || p.y + (p.h || H) <= b.bottom + 0.02) continue;
     const cx = clamp(p.x, b.minX, b.maxX), cz = clamp(p.z, b.minZ, b.maxZ), dx = p.x - cx, dz = p.z - cz, d2 = dx * dx + dz * dz;
     if (d2 >= RAD * RAD) continue;
     if (d2 > 1e-8) {
@@ -153,10 +161,16 @@ function pushOut(p, W) {
     if (d < m && d > 1e-6) { p.x = t.x + dx / d * m; p.z = t.z + dz / d * m; const nx = dx / d, nz = dz / d, vn = p.vx * nx + p.vz * nz; if (vn < 0) { p.vx -= vn * nx; p.vz -= vn * nz; } }
   }
 }
+function headroom(p, W) {
+  const m = RAD * 0.7;
+  for (const b of W.boxes) if (b.bottom > p.y + H_CROUCH - 0.05 && b.bottom < p.y + H + 0.02 && p.x > b.minX - m && p.x < b.maxX + m && p.z > b.minZ - m && p.z < b.maxZ + m) return false;
+  return true;
+}
 function headBump(p, W) {
   if (p.vy <= 0) return;
   const m = RAD * 0.6;
-  for (const b of W.boxes) if (b.bottom > p.y + 0.3 && p.y + H > b.bottom && p.x > b.minX - m && p.x < b.maxX + m && p.z > b.minZ - m && p.z < b.maxZ + m) { p.y = b.bottom - H; p.vy = 0; }
+  const h = p.h || H;
+  for (const b of W.boxes) if (b.bottom > p.y + 0.3 && p.y + h > b.bottom && p.x > b.minX - m && p.x < b.maxX + m && p.z > b.minZ - m && p.z < b.maxZ + m) { p.y = b.bottom - h; p.vy = 0; }
 }
 
 // One fixed step of one doodle. Pure in (p, inp, W) so a client predicts its own doodle with the same code the host runs.
@@ -176,7 +190,14 @@ function stepPlayer(p, inp, W, fx) {
   if (flop || p.frozen) { mx = mz = 0; ml = 0; }
   if (ml > 0.15 && p.emote === 1) { p.emote = 0; p.emoteT = 0; }
   const ctrl = p.stunT > 0 ? 0.2 : 1;
-  const spd = (inp.aim || inp.walk ? WALK : RUN) * (p.pw === 's' ? 1.35 : 1);
+  // crouch while held; stand up again only where there's headroom
+  if (inp.crouch && !flop) p.crouch = true;
+  else if (p.crouch && headroom(p, W)) p.crouch = false;
+  p.h = p.crouch ? H_CROUCH : H;
+  // sprint: held, moving roughly forward, not aiming, crouching or shooting
+  const fwd = ml > 0.15 ? (mx * Math.sin(p.yaw) + mz * Math.cos(p.yaw)) / ml : 0;
+  p.sprinting = !!inp.sprint && ml > 0.15 && fwd > 0.35 && !inp.aim && !p.crouch && !inp.fire;
+  const spd = (p.crouch ? CROUCH : inp.aim || inp.walk ? WALK : p.sprinting ? SPRINT : RUN) * (p.pw === 's' ? 1.35 : 1);
   if (inp.dashE && p.dashCd <= 0 && !flop && p.stunT <= 0) {
     let dx = mx, dz = mz;
     if (ml < 0.15) { dx = Math.sin(p.yaw); dz = Math.cos(p.yaw); }
@@ -233,7 +254,7 @@ function stepPlayer(p, inp, W, fx) {
     break;
   }
   // which way the doodle faces: where it aims while aiming or shooting, otherwise where it goes
-  const faceAim = inp.aim || inp.lock || p.aimT > 0;
+  const faceAim = inp.aim || inp.lock || inp.fp || p.aimT > 0; // in first person you always face where you look
   if (faceAim) { const d = angDiff(p.yaw, Math.atan2(num(inp.ax, p.x) - p.x, num(inp.az, p.z) - p.z)); p.yaw += d * Math.min(1, dt * 20); }
   else if (Math.hypot(p.vx, p.vz) > 0.4 && !flop) { const d = angDiff(p.yaw, Math.atan2(p.vx, p.vz)); p.yaw += d * Math.min(1, dt * 14); }
 }
@@ -254,8 +275,8 @@ function segBox(ax, ay, az, dx, dy, dz, b, pad) {
   return t0;
 }
 // closest approach between the shot's path and a doodle's body (a vertical capsule): returns the path fraction, or 2 for a miss
-function segCapsule(ax, ay, az, dx, dy, dz, px, py, pz, r) {
-  const y0 = py + 0.3, y1 = py + 1.25;
+function segCapsule(ax, ay, az, dx, dy, dz, px, py, pz, r, crouch) {
+  const y0 = py + 0.3, y1 = py + (crouch ? 0.82 : 1.25);
   const L = dx * dx + dy * dy + dz * dz;
   let best = 2, bestD = r * r;
   // sample along the path: shots move ~0.4 per tick so 6 samples are finer than a doodle
@@ -279,12 +300,12 @@ function newPlayer(slot, r) {
     slot, name: r.name, bot: !!r.bot, diff: r.diff || 'normal', peer: r.peer || '',
     x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, hp: MAXHP, lives: LIVES, alive: false, out: false,
     ground: true, airJumps: 1, coyote: 0, padT: 0, dashT: 0, dashCd: 0, stunT: 0, tpCd: 0, armCd: 0, inv: 0, shield: 0, pw: '', pwT: 0,
-    fireCd: 0, quickBuf: 0, aimT: 0, aiming: false, ax: 0, ay: 1, az: 0, emote: 0, emoteT: 0,
+    fireCd: 0, quickBuf: 0, aimT: 0, aiming: false, wp: 0, ammo: WEAPONS.map(w => w.mag), reloadT: 0, switchT: 0, crouch: false, sprinting: false, fp: false, h: H, lrc: 0, ax: 0, ay: 1, az: 0, emote: 0, emoteT: 0,
     kills: 0, deaths: 0, score: 0, dmg: 0, hits: 0, shots: 0, place: 0, respawnT: 0, lastBy: -1, lastByT: -99,
     ack: 0, ljc: 0, ldc: 0, lec: 0, lqc: 0, brain: null,
   };
 }
-const IDLE = { mx: 0, mz: 0, walk: false, aim: false, fire: false, jh: false, ax: 0, ay: 1, az: 0, jc: 0, dc: 0, ec: 0, et: 0, qc: 0, seq: 0 };
+const IDLE = { mx: 0, mz: 0, walk: false, aim: false, fire: false, jh: false, ax: 0, ay: 1, az: 0, jc: 0, dc: 0, ec: 0, et: 0, qc: 0, seq: 0, wi: -1, rc: 0 };
 
 class Match {
   constructor(o) {
@@ -312,7 +333,7 @@ class Match {
   drain() { const e = this.events; this.events = []; return e; }
   crateFlags() { return this.crates.map(c => c.alive); }
   spawnAt(p, s) {
-    Object.assign(p, { x: s.x, y: 0, z: s.z, vx: 0, vy: 0, vz: 0, yaw: s.yaw, alive: true, hp: MAXHP, ground: true, airJumps: 1, dashT: 0, dashCd: 0, stunT: 0, tpCd: 0.5, armCd: 0, inv: 1.6, shield: 0, pw: '', pwT: 0, fireCd: 0.3, aimT: 0, emote: 0, emoteT: 0, respawnT: 0, ax: 0, ay: 1, az: 0 });
+    Object.assign(p, { x: s.x, y: 0, z: s.z, vx: 0, vy: 0, vz: 0, yaw: s.yaw, alive: true, hp: MAXHP, ground: true, airJumps: 1, dashT: 0, dashCd: 0, stunT: 0, tpCd: 0.5, armCd: 0, inv: 1.6, shield: 0, pw: '', pwT: 0, fireCd: 0.3, aimT: 0, emote: 0, emoteT: 0, respawnT: 0, ax: 0, ay: 1, az: 0, ammo: WEAPONS.map(w => w.mag), reloadT: 0, switchT: 0, crouch: false, h: H, sprinting: false });
     this.ev('spawn', p.slot);
   }
   respawn(p) {
@@ -347,12 +368,13 @@ class Match {
         const raw = this.inputs[p.slot] || IDLE;
         inp = {
           mx: clamp(num(raw.mx), -1, 1), mz: clamp(num(raw.mz), -1, 1), walk: !!raw.walk, aim: !!raw.aim, lock: !!raw.lock, fire: !!raw.fire, jh: !!raw.jh,
-          ax: clamp(num(raw.ax, p.x), p.x - 60, p.x + 60), ay: clamp(num(raw.ay, p.y + 1), -5, 30), az: clamp(num(raw.az, p.z), p.z - 60, p.z + 60),
+          ax: clamp(num(raw.ax, p.x), p.x - 60, p.x + 60), ay: clamp(num(raw.ay, p.y + 1), -30, 70), az: clamp(num(raw.az, p.z), p.z - 60, p.z + 60),
           jumpE: raw.jc !== p.ljc, dashE: raw.dc !== p.ldc, quickE: raw.qc !== p.lqc, emoteE: raw.ec !== p.lec ? (raw.et | 0) : 0,
+          sprint: !!raw.sprint, crouch: !!raw.crouch, fp: !!raw.fp, wi: raw.wi === undefined ? -1 : clamp(num(raw.wi, -1) | 0, -1, WEAPONS.length - 1), reloadE: (raw.rc | 0) !== (p.lrc | 0),
         };
-        p.ljc = raw.jc; p.ldc = raw.dc; p.lqc = raw.qc; p.lec = raw.ec; p.ack = raw.seq | 0;
+        p.ljc = raw.jc; p.ldc = raw.dc; p.lqc = raw.qc; p.lec = raw.ec; p.lrc = raw.rc | 0; p.ack = raw.seq | 0;
       }
-      if (this.state === 'countdown' || this.state === 'ended') { inp = { ...inp, mx: 0, mz: 0, dashE: false, fire: false, quickE: false }; if (this.state === 'ended') inp.jumpE = false; }
+      if (this.state === 'countdown' || this.state === 'ended') { inp = { ...inp, mx: 0, mz: 0, dashE: false, fire: false, quickE: false, sprint: false }; if (this.state === 'ended') inp.jumpE = false; }
       this.applyInput(p, inp, W, fight, fx);
     }
     this.separate(fight);
@@ -371,31 +393,50 @@ class Match {
     p.aiming = !!inp.aim; p.locked = !!inp.lock; p.ax = inp.ax; p.ay = inp.ay; p.az = inp.az;
     if (inp.emoteE && p.alive && p.ground && !p.emote) { p.emote = inp.emoteE; p.emoteT = inp.emoteE === 1 ? 1.6 : 1.5; this.ev('emote', p.slot, inp.emoteE); }
     if (p.pwT > 0) { p.pwT -= DT; if (p.pwT <= 0) { p.pw = ''; p.pwT = 0; } }
+    p.fp = !!inp.fp;
     if (p.fireCd > 0) p.fireCd -= DT;
+    // switching weapons: a short moment with the new one coming up, which cancels a reload
+    const wi = inp.wi;
+    if (wi >= 0 && wi !== p.wp && p.alive) { p.wp = wi; p.switchT = 0.45; p.reloadT = 0; this.ev('switch', p.slot, wi); }
+    if (p.switchT > 0) p.switchT -= DT;
+    const Wp = WEAPONS[p.wp];
+    if (p.reloadT > 0) { p.reloadT -= DT; if (p.reloadT <= 0) { p.reloadT = 0; p.ammo[p.wp] = Wp.mag; this.ev('reloaded', p.slot, p.wp); } }
+    const startReload = () => { if (Wp.mag && p.ammo[p.wp] < Wp.mag && p.reloadT <= 0 && p.switchT <= 0 && p.alive) { p.reloadT = Wp.reload; this.ev('reload', p.slot, p.wp); } };
+    if (inp.reloadE) startReload();
     if (inp.quickE) p.quickBuf = 0.25;
-    if (p.alive && p.emote !== 2 && this.state !== 'countdown' && this.state !== 'ended' && (inp.fire || p.quickBuf > 0) && p.fireCd <= 0) { this.fire(p); p.quickBuf = 0; }
+    const wants = inp.fire || p.quickBuf > 0;
+    if (p.alive && p.emote !== 2 && this.state !== 'countdown' && this.state !== 'ended' && wants && p.fireCd <= 0 && p.switchT <= 0 && p.reloadT <= 0) {
+      if (Wp.mag && p.ammo[p.wp] <= 0) startReload(); // out of ink: reload on the trigger
+      else { this.fire(p); p.quickBuf = 0; }
+    }
     if (p.quickBuf > 0) p.quickBuf -= DT;
     stepPlayer(p, inp, W, fx);
   }
   fire(p) {
+    const Wp = WEAPONS[p.wp];
     const fwx = Math.sin(p.yaw), fwz = Math.cos(p.yaw), rx = -Math.cos(p.yaw), rz = Math.sin(p.yaw);
-    const ox = p.x + rx * 0.22 + fwx * 0.3, oy = p.y + 1.1, oz = p.z + rz * 0.22 + fwz * 0.3;
+    // first person: the shot leaves from your eye along the crosshair; third person: from your hand
+    const eye = p.fp ? p.y + (p.crouch ? EYE_CROUCH : EYE) : 0;
+    let ox = p.x + rx * 0.22 + fwx * 0.3, oy = p.y + 1.1, oz = p.z + rz * 0.22 + fwz * 0.3;
     let dx = p.ax - ox, dy = p.ay - oy, dz = p.az - oz, l = Math.hypot(dx, dy, dz);
-    if (l < 0.8) { dx = fwx; dy = 0; dz = fwz; l = 1; }
+    if (p.fp) { dx = p.ax - p.x; dy = p.ay - eye; dz = p.az - p.z; l = Math.hypot(dx, dy, dz); if (l < 0.05) { dx = fwx; dy = 0; dz = fwz; l = 1; } ox = p.x + dx / l * 0.3; oy = eye + dy / l * 0.3; oz = p.z + dz / l * 0.3; }
+    else if (l < 0.8) { dx = fwx; dy = 0; dz = fwz; l = 1; }
     dx /= l; dy /= l; dz /= l;
-    if (dy < -0.7) dy = -0.7;
-    const spread = p.aiming ? 0.006 : 0.035, big = p.pw === 'p', dmg = DMG * (big ? 1.6 : 1);
+    if (dy < -0.7 && !p.fp) dy = -0.7;
+    const spread = (p.aiming ? Wp.ads : Wp.hip) * (p.crouch ? 0.7 : 1) * (p.sprinting ? 1.6 : 1), big = p.pw === 'p', dmg = Wp.dmg * (big ? 1.6 : 1);
     const offs = p.pw === 't' ? [-0.16, 0, 0.16] : [0];
     for (const o of offs) {
       const a = Math.atan2(dx, dz) + o + (Math.random() - 0.5) * spread, hl = Math.hypot(dx, dz), ey = dy + (Math.random() - 0.5) * spread;
       const vx = Math.sin(a) * hl, vz = Math.cos(a) * hl, id = this.nextB++;
-      this.bullets.push({ id, o: p.slot, x: ox, y: oy, z: oz, vx: vx * BULLET_V, vy: ey * BULLET_V, vz: vz * BULLET_V, life: BULLET_LIFE, dmg, big });
-      this.ev('shot', id, p.slot, r2(ox), r2(oy), r2(oz), r2(vx), r2(ey), r2(vz), big ? 1 : 0, r2(this.t));
+      const V = Wp.speed;
+      this.bullets.push({ id, o: p.slot, x: ox, y: oy, z: oz, vx: vx * V, vy: ey * V, vz: vz * V, life: Wp.life, dmg, big: big || p.wp === 2 });
+      this.ev('shot', id, p.slot, r2(ox), r2(oy), r2(oz), r2(vx), r2(ey), r2(vz), big ? 1 : 0, r2(this.t), p.wp);
     }
     p.shots++;
-    p.fireCd = p.pw === 't' ? 0.26 : FIRE_EVERY;
+    if (Wp.mag) p.ammo[p.wp]--;
+    p.fireCd = Wp.every * (p.pw === 't' ? 1.3 : 1);
     p.aimT = 0.6;
-    const rk = p.aiming ? 0.8 : 1.8;
+    const rk = Wp.kick * (p.aiming ? 0.45 : 1) * (p.crouch ? 0.5 : 1);
     p.vx -= dx * rk; p.vz -= dz * rk; if (!p.ground) p.vy -= dy * 1.2;
   }
   separate(fight) {
@@ -466,7 +507,7 @@ class Match {
       let victim = null;
       for (const p of this.players) {
         if (!p.alive || p.slot === b.o) continue;
-        const t = segCapsule(b.x, b.y, b.z, dx, dy, dz, p.x, p.y, p.z, b.big ? 0.5 : 0.42);
+        const t = segCapsule(b.x, b.y, b.z, dx, dy, dz, p.x, p.y, p.z, b.big ? 0.5 : 0.42, p.crouch);
         if (t < hitT) { hitT = t; victim = p; kind = 3; }
       }
       let tgt = -1;
@@ -557,8 +598,8 @@ class Match {
   snapshot(lobbyExtra) {
     const st = { lobby: 0, countdown: 1, playing: 2, ended: 3 }[this.state];
     const p = this.players.map(q => {
-      const f = (q.alive ? 1 : 0) | (q.ground ? 2 : 0) | (q.out ? 4 : 0) | (q.dashT > 0 ? 8 : 0) | (q.stunT > 0 ? 16 : 0) | (q.aiming || q.locked || q.aimT > 0 ? 32 : 0) | (q.inv > 0 ? 64 : 0) | (q.emote === 1 ? 128 : 0) | (q.emote === 2 ? 256 : 0) | (q.bot ? 512 : 0) | (q.aiming ? 1024 : 0);
-      return [r2(q.x), r2(q.y), r2(q.z), r1(q.vx), r1(q.vy), r1(q.vz), r2(q.yaw), Math.ceil(q.hp), q.lives, f, PW_CODES.indexOf(q.pw), r1(q.pwT), Math.ceil(q.shield), q.kills, q.score, q.ack, r1(q.ax), r1(q.ay), r1(q.az), r1(q.respawnT), q.place, Math.round(q.dmg), r1(q.emoteT), r1(q.stunT), r1(q.dashCd), q.airJumps];
+      const f = (q.alive ? 1 : 0) | (q.ground ? 2 : 0) | (q.out ? 4 : 0) | (q.dashT > 0 ? 8 : 0) | (q.stunT > 0 ? 16 : 0) | (q.aiming || q.locked || q.aimT > 0 ? 32 : 0) | (q.inv > 0 ? 64 : 0) | (q.emote === 1 ? 128 : 0) | (q.emote === 2 ? 256 : 0) | (q.bot ? 512 : 0) | (q.aiming ? 1024 : 0) | (q.crouch ? 2048 : 0) | (q.sprinting ? 4096 : 0) | (q.fp ? 8192 : 0);
+      return [r2(q.x), r2(q.y), r2(q.z), r1(q.vx), r1(q.vy), r1(q.vz), r2(q.yaw), Math.ceil(q.hp), q.lives, f, PW_CODES.indexOf(q.pw), r1(q.pwT), Math.ceil(q.shield), q.kills, q.score, q.ack, r1(q.ax), r1(q.ay), r1(q.az), r1(q.respawnT), q.place, Math.round(q.dmg), r1(q.emoteT), r1(q.stunT), r1(q.dashCd), q.airJumps, q.wp, q.ammo[1], q.ammo[2], r2(q.reloadT), r2(q.switchT)];
     });
     const ro = this.players.map(q => [q.name, q.bot ? 1 : 0, q.peer || '', q.diff]);
     let cr = 0; this.crates.forEach((c, i) => { if (c.alive) cr |= 1 << i; });
@@ -574,7 +615,7 @@ class Match {
     m.spawners.forEach((sp, i) => { const k = (s.sp || '')[i]; sp.k = k && k !== '.' && POWERS[k] ? k : ''; sp.t = 4; });
     (s.p || []).forEach((a, i) => {
       const q = m.players[i]; if (!q || !Array.isArray(a)) return;
-      Object.assign(q, { x: num(a[0]), y: num(a[1]), z: num(a[2]), vx: num(a[3]), vy: num(a[4]), vz: num(a[5]), yaw: num(a[6]), hp: num(a[7], MAXHP), lives: num(a[8], LIVES), alive: !!(a[9] & 1), out: !!(a[9] & 4), pw: PW_CODES[a[10]] || '', pwT: num(a[11]), shield: num(a[12]), kills: num(a[13]), score: num(a[14]), respawnT: num(a[19], 1), place: num(a[20]), dmg: num(a[21]) });
+      Object.assign(q, { x: num(a[0]), y: num(a[1]), z: num(a[2]), vx: num(a[3]), vy: num(a[4]), vz: num(a[5]), yaw: num(a[6]), hp: num(a[7], MAXHP), lives: num(a[8], LIVES), alive: !!(a[9] & 1), out: !!(a[9] & 4), pw: PW_CODES[a[10]] || '', pwT: num(a[11]), shield: num(a[12]), kills: num(a[13]), score: num(a[14]), respawnT: num(a[19], 1), place: num(a[20]), dmg: num(a[21]), wp: clamp(num(a[26]) | 0, 0, WEAPONS.length - 1), ammo: [0, num(a[27], WEAPONS[1].mag), num(a[28], WEAPONS[2].mag)], crouch: !!(a[9] & 2048) });
     });
     m.ranking = Array.isArray(s.rk) ? s.rk.slice(0, 4) : [];
     m.evId = 0;
@@ -586,7 +627,7 @@ class Match {
 function botInput(m, p, W) {
   const C = BOT[p.diff] || BOT.normal;
   const B = p.brain || (p.brain = { dodged: 0, think: 0, tgt: -1, strafe: Math.random() < 0.5 ? 1 : -1, strafeT: 1, goal: null, seen: 0, stuck: 0, detour: 0, dx: 0, dz: 0, nx: 0, ny: 0, nz: 0, noiseT: 0, fireOn: false, kills: 0, mx: 0, mz: 0 });
-  const inp = { mx: 0, mz: 0, walk: false, aim: false, fire: false, jh: false, ax: p.x, ay: p.y + 1, az: p.z, jumpE: false, dashE: false, quickE: false, emoteE: 0 };
+  const inp = { mx: 0, mz: 0, walk: false, aim: false, fire: false, jh: false, ax: p.x, ay: p.y + 1, az: p.z, jumpE: false, dashE: false, quickE: false, emoteE: 0, wi: p.brain && p.brain.wi !== undefined ? p.brain.wi : -1 };
   if (!p.alive || m.state === 'lobby') return inp;
   const enemies = m.players.filter(o => o !== p && o.alive);
   B.think -= DT; B.strafeT -= DT; B.noiseT -= DT;
@@ -626,6 +667,11 @@ function botInput(m, p, W) {
         if (st) { let bd = 1e9; for (const pi of st.pads) { const pd = MAP.pads[pi], d = Math.hypot(pd.x - p.x, pd.z - p.z); if (d < bd) { bd = d; B.goal = { x: pd.x, z: pd.z, y: pd.top, pad: true }; } } }
         else B.goal = { x: S2.x, z: S2.z, y: S2.y };
       }
+    }
+    // pick a weapon for the range: the rifle far away (not easy bots), the pen blaster up close, the finger gun between
+    if (best) {
+      const bd2 = Math.hypot(best.x - p.x, best.z - p.z);
+      if ((B.wiT = (B.wiT || 0) - 0.15) <= 0) { B.wiT = 2 + Math.random() * 2; B.wi = bd2 > 20 && p.diff !== 'easy' ? 2 : bd2 < 10 ? 1 : 0; }
     }
     // celebrate a fresh elimination when nobody is near
     if (p.kills > B.kills) { B.kills = p.kills; if (!enemies.some(o => Math.hypot(o.x - p.x, o.z - p.z) < 9) && Math.random() < 0.5) inp.emoteE = 1; }
@@ -708,9 +754,9 @@ function botInput(m, p, W) {
   // aim with a lead and a human-sized wobble; shoot once the target has been in view for the reaction time
   if (T && T.alive) {
     if (B.noiseT <= 0) { B.noiseT = 0.25 + Math.random() * 0.2; const e = C.err * (0.3 + d / 16); B.nx = (Math.random() - 0.5) * e; B.ny = (Math.random() - 0.5) * e * 0.6; B.nz = (Math.random() - 0.5) * e; }
-    const ts = Math.hypot(T.vx, T.vz), tk = ts > RUN ? RUN / ts : 1, lead = (d / BULLET_V) * C.lead * tk;
+    const ts = Math.hypot(T.vx, T.vz), tk = ts > RUN ? RUN / ts : 1, lead = (d / WEAPONS[p.wp].speed) * C.lead * tk;
     inp.ax = T.x + T.vx * lead + B.nx; inp.ay = T.y + 1.0 + B.ny; inp.az = T.z + T.vz * lead + B.nz;
-    inp.fire = vis && d < C.range && B.seen > C.react && B.fireOn && T.inv <= 0;
+    inp.fire = vis && d < C.range * (p.wp === 2 ? 1.7 : 1) && B.seen > C.react && B.fireOn && T.inv <= 0;
   }
   return inp;
 }

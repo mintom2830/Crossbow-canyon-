@@ -23,6 +23,13 @@ const SFX = (() => {
   }
   const S = {
     shot: (v, p) => { tone(760 * p, 260 * p, 0.07, 'square', 0.09 * v); noise(0.05, 0.12 * v, 2400, 900); },
+    pen: (v, p) => { tone(1300 * p, 520 * p, 0.045, 'square', 0.06 * v); noise(0.035, 0.1 * v, 3400, 1500); },
+    rifle: (v, p) => { tone(240 * p, 55 * p, 0.24, 'sawtooth', 0.11 * v); noise(0.28, 0.24 * v, 2200, 160); tone(1500 * p, 380 * p, 0.07, 'triangle', 0.07 * v); },
+    magout: v => { noise(0.06, 0.14 * v, 1600, 700); tone(520, 300, 0.05, 'square', 0.05 * v); },
+    magin: (v, p) => { tone(320 * p, 760 * p, 0.05, 'square', 0.07 * v); noise(0.05, 0.18 * v, 2600, 1200, 0.03); },
+    crank: v => { noise(0.05, 0.12 * v, 3200, 1900); tone(900, 700, 0.03, 'square', 0.03 * v); },
+    swap: v => { noise(0.09, 0.09 * v, 900, 2300); },
+    dry: v => { tone(1600, 1500, 0.025, 'square', 0.05 * v); },
     hit: v => { tone(520, 880, 0.06, 'triangle', 0.18 * v); },
     hurt: v => { tone(300, 120, 0.16, 'sawtooth', 0.13 * v); noise(0.08, 0.15 * v, 900, 300); },
     kill: v => { [660, 880, 1320].forEach((f, i) => tone(f, f, 0.12, 'triangle', 0.17 * v, i * 0.06)); },
@@ -58,9 +65,28 @@ const SFX = (() => {
 // ===================================================================== input: keyboard + mouse, touch sticks, gamepad
 const Input = (() => {
   const keys = {};
-  const st = { jc: 0, dc: 0, ec: 0, et: 0, qc: 0, seq: 0, mouseL: false, mouseR: false, nx: 0, ny: 0, mouseSeen: false,
-    stick: { x: 0, y: 0, id: null }, touchJump: false, touchFire: false, touchCam: null, rDrag: null,
-    aim: new THREE.Vector3(0, 1, 0), override: null, overrideT: 0, pad: null, padPrev: {}, enabled: false, quickWanted: false, camDrag: null };
+  const st = { jc: 0, dc: 0, ec: 0, et: 0, qc: 0, seq: 0, rc: 0, wi: -1, mouseL: false, mouseR: false, nx: 0, ny: 0, mouseSeen: false,
+    stick: { x: 0, y: 0, id: null }, touchJump: false, touchFire: false, touchCam: null, rDrag: null, touchAds: false, touchCrouch: false, padSprint: false, padT: -1e9,
+    aim: new THREE.Vector3(0, 1, 0), override: null, overrideT: 0, pad: null, padPrev: {}, enabled: false, quickWanted: false, camDrag: null, plFailed: false, wasLocked: false, wheelT: 0 };
+  const canvas = $('#view');
+  // first person on a computer: the page captures the mouse so it can turn you all the way round
+  const locked = () => document.pointerLockElement === canvas;
+  function lockPointer() {
+    if (TOUCH || st.plFailed || locked() || !canvas.requestPointerLock) return;
+    try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => { st.plFailed = true; }); } catch { st.plFailed = true; }
+  }
+  document.addEventListener('pointerlockerror', () => { st.plFailed = true; HUD.note('Move the mouse to look (push it to the edge to keep turning).', 3); });
+  document.addEventListener('pointerlockchange', () => {
+    if (locked()) { st.wasLocked = true; return; }
+    st.mouseL = st.mouseR = false;
+    // Esc let go of the mouse: pause, like any shooter (Resume captures it again)
+    if (st.wasLocked && VM.active && cur === 'game') App.togglePause();
+    st.wasLocked = false;
+  });
+  // weapons: 1/2/3, the wheel or a button cycles
+  const curWeapon = () => st.wi >= 0 ? st.wi : (App.lastView && App.lastView.players[App.lastView.localSlot] ? App.lastView.players[App.lastView.localSlot].wp | 0 : 0);
+  function pick(i) { if (!st.enabled) return; i = ((i % WEAPONS.length) + WEAPONS.length) % WEAPONS.length; if (i === curWeapon()) return; st.wi = i; VM.startSwitch(i); }
+  const cycle = d => pick(curWeapon() + d);
   const inField = e => e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA');
   addEventListener('keydown', e => {
     if (inField(e)) return;
@@ -72,31 +98,42 @@ const Input = (() => {
       if (e.code === 'KeyV') { st.ec++; st.et = 1; }
       if (e.code === 'KeyX') { st.ec++; st.et = 2; }
       if (e.code === 'KeyJ') st.quickWanted = true;
+      if (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3') pick(+e.code[5] - 1);
+      if (e.code === 'KeyR') st.rc++;
+      if (e.code === 'KeyF') VM.inspect();
     }
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
   });
   addEventListener('keyup', e => { keys[e.code] = false; });
   addEventListener('blur', () => { for (const k in keys) keys[k] = false; st.mouseL = st.mouseR = false; });
-  const canvas = $('#view');
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   let lastTouch = -1e9;
   addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') lastTouch = performance.now(); }, true);
   canvas.addEventListener('mousedown', e => {
     SFX.unlock();
     if (performance.now() - lastTouch < 1000) return;
+    // the first click in first person only captures the mouse
+    if (VM.active && !locked() && !st.plFailed && cur === 'game') { lockPointer(); if (!st.plFailed) return; }
+    if (VM.active) { if (e.button === 0) st.mouseL = true; else if (e.button === 2) st.mouseR = true; return; }
     if (e.button === 0) st.mouseL = true;
     else if (e.button === 2) { st.mouseR = true; st.rDrag = { x: e.clientX, y: e.clientY, moved: 0, drag: false }; }
     else if (e.button === 1) { st.camDrag = { x: e.clientX, y: e.clientY }; e.preventDefault(); }
   });
   addEventListener('mouseup', e => { if (e.button === 0) st.mouseL = false; else if (e.button === 2) { st.mouseR = false; st.rDrag = null; } else if (e.button === 1) st.camDrag = null; });
   addEventListener('mousemove', e => {
-    st.nx = e.clientX / innerWidth * 2 - 1; st.ny = -(e.clientY / innerHeight) * 2 + 1; st.mouseSeen = true;
+    if (!locked()) { st.nx = e.clientX / innerWidth * 2 - 1; st.ny = -(e.clientY / innerHeight) * 2 + 1; }
+    st.mouseSeen = true;
+    if (VM.active) { if ((locked() || st.plFailed) && st.enabled && performance.now() - lastTouch > 1000) VM.lookDelta(e.movementX || 0, e.movementY || 0); return; }
     // right-drag turns the camera (a right-click held still is steady aim)
     const rd = st.rDrag;
     if (rd) { const dx = e.clientX - rd.x, dy = e.clientY - rd.y; rd.moved += Math.abs(dx) + Math.abs(dy); if (rd.moved > 8) rd.drag = true; if (rd.drag) { GFX.cam.manualT = performance.now(); GFX.cam.yaw -= dx * 0.006; GFX.cam.pitch = clamp(GFX.cam.pitch + dy * 0.004, 0.12, 1.2); } rd.x = e.clientX; rd.y = e.clientY; }
     if (st.camDrag) { GFX.cam.manualT = performance.now(); GFX.cam.yaw -= (e.clientX - st.camDrag.x) * 0.006; GFX.cam.pitch = clamp(GFX.cam.pitch + (e.clientY - st.camDrag.y) * 0.004, 0.12, 1.2); st.camDrag.x = e.clientX; st.camDrag.y = e.clientY; }
   });
-  canvas.addEventListener('wheel', e => { e.preventDefault(); GFX.cam.dist = clamp(GFX.cam.dist * (1 + Math.sign(e.deltaY) * 0.08), 3.5, 15); }, { passive: false });
+  canvas.addEventListener('wheel', e => {
+    e.preventDefault();
+    if (VM.active) { const now = performance.now(); if (now - st.wheelT > 140 && Math.abs(e.deltaY) > 2) { st.wheelT = now; cycle(Math.sign(e.deltaY)); } return; }
+    GFX.cam.dist = clamp(GFX.cam.dist * (1 + Math.sign(e.deltaY) * 0.08), 3.5, 15);
+  }, { passive: false });
   // touch: the move stick on the left, buttons on the right; drag anywhere else to turn the camera
   const bindStick = (el, knob, S, onEnd) => {
     const move = e => { const r = el.getBoundingClientRect(), R = r.width / 2; let dx = e.clientX - (r.left + R), dy = e.clientY - (r.top + R); const l = Math.hypot(dx, dy); if (l > R) { dx *= R / l; dy *= R / l; } S.x = dx / R; S.y = dy / R; if (l > R * 0.3) S.moved = true; knob.style.transform = `translate(${dx}px, ${dy}px)`; };
@@ -107,7 +144,12 @@ const Input = (() => {
   };
   bindStick($('#stick'), $('#knob'), st.stick);
   canvas.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' || st.touchCam) return; st.touchCam = { id: e.pointerId, x: e.clientX, y: e.clientY }; });
-  canvas.addEventListener('pointermove', e => { const c = st.touchCam; if (!c || c.id !== e.pointerId) return; GFX.cam.manualT = performance.now(); GFX.cam.yaw -= (e.clientX - c.x) * 0.008; GFX.cam.pitch = clamp(GFX.cam.pitch + (e.clientY - c.y) * 0.005, 0.12, 1.2); c.x = e.clientX; c.y = e.clientY; });
+  canvas.addEventListener('pointermove', e => {
+    const c = st.touchCam; if (!c || c.id !== e.pointerId) return;
+    if (VM.active) { if (st.enabled) VM.lookDelta((e.clientX - c.x) * 1.6, (e.clientY - c.y) * 1.6); }
+    else { GFX.cam.manualT = performance.now(); GFX.cam.yaw -= (e.clientX - c.x) * 0.008; GFX.cam.pitch = clamp(GFX.cam.pitch + (e.clientY - c.y) * 0.005, 0.12, 1.2); }
+    c.x = e.clientX; c.y = e.clientY;
+  });
   const endCam = e => { if (st.touchCam && st.touchCam.id === e.pointerId) st.touchCam = null; };
   canvas.addEventListener('pointerup', endCam); canvas.addEventListener('pointercancel', endCam);
   const tap = (id, fn, up) => { const el = $(id); el.addEventListener('pointerdown', e => { e.preventDefault(); SFX.unlock(); fn(); }); if (up) { el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('pointerleave', up); } };
@@ -117,18 +159,41 @@ const Input = (() => {
   tap('#bFlop', () => { st.ec++; st.et = 2; });
   tap('#bShoot', () => { st.touchFire = true; }, () => { st.touchFire = false; });
   tap('#bLock', () => { App.toggleLock(); });
+  tap('#bAim', () => { st.touchAds = !st.touchAds; $('#bAim').classList.toggle('on', st.touchAds); });
+  tap('#bReload', () => { st.rc++; });
+  tap('#bSwap', () => { cycle(1); });
+  tap('#bCrouch', () => { st.touchCrouch = !st.touchCrouch; $('#bCrouch').classList.toggle('on', st.touchCrouch); });
+  // in first person, the shoot button also turns you while you hold it
+  (() => { const b = $('#bShoot'); let id = null, x = 0, y = 0;
+    b.addEventListener('pointerdown', e => { id = e.pointerId; x = e.clientX; y = e.clientY; try { b.setPointerCapture(e.pointerId); } catch { /* */ } });
+    b.addEventListener('pointermove', e => { if (e.pointerId !== id) return; if (VM.active && st.enabled) VM.lookDelta((e.clientX - x) * 1.6, (e.clientY - y) * 1.6); x = e.clientX; y = e.clientY; });
+    const end = e => { if (e.pointerId === id) id = null; }; b.addEventListener('pointerup', end); b.addEventListener('pointercancel', end);
+  })();
   // gamepad (polled)
-  function poll() {
+  function poll(dt = 0) {
+    // first person with the mouse but no capture: keep turning while the pointer sits at the edge
+    if (VM.active && st.plFailed && st.mouseSeen && !TOUCH && st.enabled) { const ex = Math.abs(st.nx) > 0.86 ? (st.nx - Math.sign(st.nx) * 0.86) / 0.14 : 0, ey = Math.abs(st.ny) > 0.9 ? (st.ny - Math.sign(st.ny) * 0.9) / 0.1 : 0; if (ex || ey) VM.lookDelta(ex * 700 * dt, -ey * 400 * dt); }
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     const g = pads && [...pads].find(p => p && p.connected);
     st.pad = null;
     if (!g) return;
     const dz = v => Math.abs(v) < 0.18 ? 0 : v, b = i => !!(g.buttons[i] && g.buttons[i].pressed), pv = st.padPrev;
-    const P = { lx: dz(g.axes[0] || 0), ly: dz(g.axes[1] || 0), rx: dz(g.axes[2] || 0), ry: dz(g.axes[3] || 0), a: b(0), b: b(1), x: b(2), y: b(3), lt: b(6), rt: b(7), start: b(9) };
+    const P = { lx: dz(g.axes[0] || 0), ly: dz(g.axes[1] || 0), rx: dz(g.axes[2] || 0), ry: dz(g.axes[3] || 0), a: b(0), b: b(1), x: b(2), y: b(3), lb: b(4), rb: b(5), lt: b(6), rt: b(7), start: b(9), l3: b(10), r3: b(11), up: b(12), down: b(13), left: b(14), right: b(15) };
+    if (P.lx || P.ly || P.rx || P.ry || P.a || P.b || P.x || P.y || P.lt || P.rt || P.lb || P.rb) st.padT = performance.now();
+    const fp = VM.active;
     if (st.enabled) {
       if (P.a && !pv.a) st.jc++;
-      if ((P.b || P.x) && !(pv.b || pv.x)) st.dc++;
-      if (P.y && !pv.y) { st.ec++; st.et = 1; }
+      if (fp) { if (P.x && !pv.x) st.rc++; if (P.y && !pv.y) cycle(1); if (P.l3 && !pv.l3) st.padSprint = !st.padSprint; if (P.r3 && !pv.r3) VM.inspect(); }
+      else { if ((P.b || P.x) && !(pv.b || pv.x)) st.dc++; if (P.y && !pv.y) { st.ec++; st.et = 1; } }
+      if (P.lb && !pv.lb) st.dc++;
+      if (P.rb && !pv.rb) App.toggleLock();
+      if (P.up && !pv.up) { st.ec++; st.et = 1; }
+      if (P.down && !pv.down) { st.ec++; st.et = 2; }
+      if (P.left && !pv.left) cycle(-1);
+      if (P.right && !pv.right) cycle(1);
+      if (Math.hypot(P.lx, P.ly) < 0.3) st.padSprint = false;
+      // the right stick looks around, faster the further you push it
+      if (fp && (P.rx || P.ry)) { const c = v => Math.sign(v) * Math.pow(Math.abs(v), 1.7); VM.lookDelta(c(P.rx) * 1150 * dt, c(P.ry) * 750 * dt); }
     }
     if (P.start && !pv.start) App.togglePause();
     st.padPrev = P; st.pad = P;
@@ -136,18 +201,28 @@ const Input = (() => {
   function camRel(x, z) { const s = Math.sin(GFX.cam.yaw), c = Math.cos(GFX.cam.yaw); return [x * c + z * s, -x * s + z * c]; }
   function build(me, dt) {
     let x = 0, z = 0;
+    const fp = VM.active;
     if (st.enabled) {
       if (keys.KeyA || keys.ArrowLeft) x -= 1; if (keys.KeyD || keys.ArrowRight) x += 1;
       if (keys.KeyW || keys.ArrowUp) z -= 1; if (keys.KeyS || keys.ArrowDown) z += 1;
       x += st.stick.x; z += st.stick.y;
       if (st.pad) { x += st.pad.lx; z += st.pad.ly; }
-      if (keys.KeyZ || keys.KeyC) { GFX.cam.yaw += dt * 1.8 * (keys.KeyZ ? 1 : -1); GFX.cam.manualT = performance.now(); }
+      if (!fp && (keys.KeyZ || keys.KeyC)) { GFX.cam.yaw += dt * 1.8 * (keys.KeyZ ? 1 : -1); GFX.cam.manualT = performance.now(); }
     }
     const l = Math.hypot(x, z); if (l > 1) { x /= l; z /= l; }
     const [mx, mz] = camRel(x, z);
-    let fire = st.enabled && (st.mouseL || false), aimMode = st.enabled && st.mouseR && !(st.rDrag && st.rDrag.drag);
+    let fire = st.enabled && (st.mouseL || false), aimMode = st.enabled && (fp ? st.mouseR : st.mouseR && !(st.rDrag && st.rDrag.drag));
+    if (st.enabled && st.touchAds) aimMode = true;
     const A = st.aim;
-    if (me) {
+    if (me && fp) {
+      // first person: the shot goes along the crosshair; J and the lock-on turn you toward a rival first
+      if (st.quickWanted) { st.quickWanted = false; if (App.quickTarget(me, A)) VM.face(A.x, A.y, A.z, me, 1); st.qc++; }
+      VM.aimPoint(me, A);
+      const pad = st.pad;
+      if (st.touchFire && st.enabled) fire = true;
+      if (pad && pad.rt) fire = st.enabled;
+      if (pad && pad.lt) aimMode = st.enabled;
+    } else if (me) {
       const pad = st.pad;
       if (st.overrideT > 0) { st.overrideT -= dt; A.copy(st.override); }
       else if (st.touchFire && st.enabled) {
@@ -161,24 +236,34 @@ const Input = (() => {
       } else if (pad && pad.rt) fire = st.enabled;
       if (pad && pad.lt) aimMode = st.enabled;
     }
-    // locked on: every shot aims at that rival, leading where they're running
+    // locked on: every shot aims at that rival, leading where they're running (first person: the view turns to them instead)
     let lock = false;
     const L = App.lock, tp = L && me && App.lastView ? App.lastView.players[L.slot] : null;
-    if (tp && tp.alive && !tp.out && st.enabled) {
+    if (fp) lock = !!(tp && tp.alive && !tp.out && st.enabled);
+    else if (tp && tp.alive && !tp.out && st.enabled) {
       // lead where they're running (a dash is too short to lead, so cap it at running speed)
-      const d = Math.hypot(tp.x - me.x, tp.z - me.z), lead = d / BULLET_V, sp = Math.hypot(tp.vx, tp.vz), k = sp > RUN ? RUN / sp : 1;
+      const d = Math.hypot(tp.x - me.x, tp.z - me.z), lead = d / WEAPONS[me.wp | 0].speed, sp = Math.hypot(tp.vx, tp.vz), k = sp > RUN ? RUN / sp : 1;
       A.set(tp.x + tp.vx * k * lead, tp.y + 1.0, tp.z + tp.vz * k * lead); lock = true; st.overrideT = 0;
       if (st.touchFire) fire = true;
     }
     if (st.quickWanted) { st.quickWanted = false; if (!lock && me && App.quickTarget(me, A)) { st.override = A.clone(); st.overrideT = 0.35; } st.qc++; }
+    const shift = keys.ShiftLeft || keys.ShiftRight;
+    // sprint: Shift in first person, a click of the left stick, or the touch stick pushed all the way forward
+    const sprint = st.enabled && (fp ? shift || st.padSprint : st.padSprint) || (st.enabled && fp && st.stick.y < -0.86 && Math.abs(st.stick.x) < 0.5);
+    const crouch = st.enabled && ((fp && keys.KeyC) || st.touchCrouch || (fp && st.pad && st.pad.b));
     return {
-      mx, mz, walk: !!(st.enabled && (keys.ShiftLeft || keys.ShiftRight)), aim: !!aimMode, lock, fire: !!fire,
+      mx, mz, walk: !!(st.enabled && !fp && shift), aim: !!aimMode, lock, fire: !!fire,
       jh: !!(st.enabled && (keys.Space || st.touchJump || (st.pad && st.pad.a))),
       ax: A.x, ay: A.y, az: A.z, jc: st.jc, dc: st.dc, ec: st.ec, et: st.et, qc: st.qc, seq: ++st.seq,
+      sprint: !!sprint, crouch: !!crouch, fp: !!fp, wi: st.wi, rc: st.rc,
     };
   }
-  function updateMouseAim(me, view) { if (!App.lock && st.mouseSeen && !TOUCH && st.overrideT <= 0 && !st.touchFire && !(st.pad && Math.hypot(st.pad.rx, st.pad.ry) > 0.3)) GFX.aimAt(st.nx, st.ny, me, view, st.aim); }
-  return { st, keys, build, poll, updateMouseAim, set enabled(v) { st.enabled = v; if (!v) { st.mouseL = st.mouseR = false; } }, get enabled() { return st.enabled; } };
+  function updateMouseAim(me, view) { if (VM.active) return; if (!App.lock && st.mouseSeen && !TOUCH && st.overrideT <= 0 && !st.touchFire && !(st.pad && Math.hypot(st.pad.rx, st.pad.ry) > 0.3)) GFX.aimAt(st.nx, st.ny, me, view, st.aim); }
+  return { st, keys, build, poll, updateMouseAim, lockPointer, locked, pick, cycle,
+    get ads() { return st.enabled && (st.mouseR || st.touchAds || !!(st.pad && st.pad.lt)); },
+    get firing() { return st.enabled && (st.mouseL || st.touchFire || !!(st.pad && st.pad.rt)); },
+    get padActive() { return performance.now() - st.padT < 4000; },
+    set enabled(v) { st.enabled = v; if (!v) { st.mouseL = st.mouseR = false; } }, get enabled() { return st.enabled; } };
 })();
 
 // ===================================================================== HUD and screens
@@ -303,16 +388,62 @@ const HUD = (() => {
       else note(`${nameOf(s)} is out!`, 1.5);
     } else if (type === 'end') { const w = a[0]; big(w === local ? 'You win!' : `${nameOf(w)} wins!`, 2); SFX.play(w === local ? 'win' : 'lose'); }
   }
-  return { update, feed, note, big, flash, onEvent, clearFeed() { feedEl.textContent = ''; } };
+  // ---- first person: crosshair, hit marker, damage direction, weapon and ink, the rifle scope, the mouse hint
+  const xh = $('#xhair'), hm = $('#hitm'), scopeEl = $('#scope'), ammoEl = $('#ammo'), clickEl = $('#clickHint');
+  const wName = $('#wName'), wCount = $('#wCount'), wMag = $('#wMag'), wBar = $('#wReload i'), wSlots = [...document.querySelectorAll('#wSlots span')];
+  const hurtEls = [...document.querySelectorAll('#hurtDir i')], hurtT = [0, 0, 0, 0];
+  let ammoKey = '', scopeOn = false, xhKey = '';
+  function hitMark(kill) { hm.classList.remove('on', 'kill'); void hm.offsetWidth; hm.classList.add('on'); if (kill) hm.classList.add('kill'); }
+  function hurtFrom(slot) { if (slot >= 0 && slot < 4) hurtT[slot] = 1.4; }
+  function scope(on) { if (on === scopeOn) return; scopeOn = on; scopeEl.hidden = !on; }
+  function fpHud(v, dt) {
+    const me = v.players[v.localSlot], fp = VM.active && me && me.alive;
+    // crosshair: opens with the weapon's spread, red on a rival
+    xh.hidden = !fp || scopeOn || VM.ads > 0.6;
+    if (!xh.hidden) {
+      const W = WEAPONS[VM.wp], spread = (VM.ads > 0.3 ? W.ads : W.hip) * (me.crouch ? 0.7 : 1) * (me.sprinting ? 1.6 : 1) + VM.st.kick * 0.5;
+      const gap = Math.round(5 + spread / Math.tan(GFX.camera.fov * Math.PI / 360) * innerHeight / 2);
+      const key = gap + '|' + VM.st.onTarget;
+      if (key !== xhKey) { xhKey = key; xh.style.setProperty('--g', gap + 'px'); xh.classList.toggle('on', VM.st.onTarget); }
+    }
+    // weapons and ink (shown in third person too, for the weapon you hold)
+    ammoEl.hidden = !(me && me.alive && !me.out);
+    if (!ammoEl.hidden) {
+      const wp = me.wp | 0, W = WEAPONS[wp], n = W.mag ? (me.ammo ? me.ammo[wp] : W.mag) : -1, rel = me.reloadT > 0;
+      const key = `${wp}|${n}|${rel}|${VM.wp}`;
+      if (key !== ammoKey) {
+        ammoKey = key; wName.textContent = W.name;
+        wCount.textContent = n < 0 ? '∞' : String(n); wMag.textContent = n < 0 ? '' : ` / ${W.mag}`;
+        wCount.classList.toggle('low', n >= 0 && n <= Math.ceil(W.mag / 4));
+        wSlots.forEach((el, i) => el.classList.toggle('on', i === VM.wp));
+      }
+      wBar.parentElement.hidden = !rel;
+      if (rel) wBar.style.width = `${(1 - me.reloadT / W.reload) * 100}%`;
+    }
+    // where hits came from: an arc around the crosshair pointing at the shooter
+    const yaw = GFX.cam.yaw, fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+    hurtEls.forEach((el, i) => {
+      if (hurtT[i] > 0) hurtT[i] -= dt;
+      const on = hurtT[i] > 0 && me && me.alive && v.players[i];
+      el.hidden = !on; if (!on) return;
+      const a = v.players[i], dx = a.x - me.x, dz = a.z - me.z;
+      const ang = Math.atan2(dx * -fz + dz * fx, dx * fx + dz * fz);
+      el.style.transform = `translate(-50%, -50%) rotate(${ang}rad)`; el.style.opacity = Math.min(1, hurtT[i] / 0.5).toFixed(2);
+    });
+    clickEl.hidden = !(fp && !TOUCH && !Input.locked() && !Input.st.plFailed && cur === 'game' && !Input.padActive);
+  }
+  return { update: (v, dt) => { update(v, dt); fpHud(v, dt); }, feed, note, big, flash, onEvent, hitMark, hurtFrom, scope, clearFeed() { feedEl.textContent = ''; } };
 })();
 
 // ===================================================================== networking: one host is the authority, everyone else sends input
 const INTERP = 0.12;
-const encInput = i => [i.seq, Math.round(i.mx * 100), Math.round(i.mz * 100), (i.walk ? 1 : 0) | (i.aim ? 2 : 0) | (i.fire ? 4 : 0) | (i.jh ? 8 : 0) | (i.lock ? 16 : 0), Math.round(i.ax * 10), Math.round(i.ay * 10), Math.round(i.az * 10), i.jc, i.dc, i.ec, i.et, i.qc];
+const encInput = i => [i.seq, Math.round(i.mx * 100), Math.round(i.mz * 100), (i.walk ? 1 : 0) | (i.aim ? 2 : 0) | (i.fire ? 4 : 0) | (i.jh ? 8 : 0) | (i.lock ? 16 : 0), Math.round(i.ax * 10), Math.round(i.ay * 10), Math.round(i.az * 10), i.jc, i.dc, i.ec, i.et, i.qc,
+  (i.sprint ? 1 : 0) | (i.crouch ? 2 : 0) | (i.fp ? 4 : 0), i.wi, i.rc];
 const decInput = a => {
   if (!Array.isArray(a)) return IDLE;
   const n = k => num(a[k]);
-  return { seq: n(0) | 0, mx: clamp(n(1) / 100, -1, 1), mz: clamp(n(2) / 100, -1, 1), walk: !!(n(3) & 1), aim: !!(n(3) & 2), fire: !!(n(3) & 4), jh: !!(n(3) & 8), lock: !!(n(3) & 16), ax: n(4) / 10, ay: n(5) / 10, az: n(6) / 10, jc: n(7) | 0, dc: n(8) | 0, ec: n(9) | 0, et: clamp(n(10) | 0, 0, 2), qc: n(11) | 0 };
+  return { seq: n(0) | 0, mx: clamp(n(1) / 100, -1, 1), mz: clamp(n(2) / 100, -1, 1), walk: !!(n(3) & 1), aim: !!(n(3) & 2), fire: !!(n(3) & 4), jh: !!(n(3) & 8), lock: !!(n(3) & 16), ax: n(4) / 10, ay: n(5) / 10, az: n(6) / 10, jc: n(7) | 0, dc: n(8) | 0, ec: n(9) | 0, et: clamp(n(10) | 0, 0, 2), qc: n(11) | 0,
+    sprint: !!(n(12) & 1), crouch: !!(n(12) & 2), fp: !!(n(12) & 4), wi: a[13] === undefined ? -1 : clamp(num(a[13], -1) | 0, -1, WEAPONS.length - 1), rc: n(14) | 0 };
 };
 const CODE_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ';
 const newCode = () => Array.from({ length: 4 }, () => CODE_ABC[(Math.random() * CODE_ABC.length) | 0]).join('');
@@ -321,7 +452,8 @@ const decodePlayers = s => (s.p || []).map((a, i) => {
   const f = num(a[9]) | 0;
   return { slot: i, name: cleanName(r[0]) || 'Doodler', bot: !!r[1], peer: typeof r[2] === 'string' ? r[2] : '', x: num(a[0]), y: num(a[1]), z: num(a[2]), vx: num(a[3]), vy: num(a[4]), vz: num(a[5]), yaw: num(a[6]), hp: num(a[7]), lives: num(a[8]),
     alive: !!(f & 1), ground: !!(f & 2), out: !!(f & 4), dash: !!(f & 8), stun: !!(f & 16), aim: !!(f & 32), inv: !!(f & 64), emote: f & 128 ? 1 : f & 256 ? 2 : 0, aiming: !!(f & 1024),
-    pw: PW_CODES[num(a[10]) | 0] || '', pwT: num(a[11]), shield: num(a[12]), kills: num(a[13]) | 0, score: num(a[14]) | 0, ack: num(a[15]) | 0, ax: num(a[16]), ay: num(a[17]), az: num(a[18]), respawnT: num(a[19]), place: num(a[20]) | 0, dmg: num(a[21]) | 0, emoteT: num(a[22]), stunT: num(a[23]), dashCd: num(a[24]), airJumps: num(a[25], 1) };
+    pw: PW_CODES[num(a[10]) | 0] || '', pwT: num(a[11]), shield: num(a[12]), kills: num(a[13]) | 0, score: num(a[14]) | 0, ack: num(a[15]) | 0, ax: num(a[16]), ay: num(a[17]), az: num(a[18]), respawnT: num(a[19]), place: num(a[20]) | 0, dmg: num(a[21]) | 0, emoteT: num(a[22]), stunT: num(a[23]), dashCd: num(a[24]), airJumps: num(a[25], 1),
+    wp: clamp(num(a[26]) | 0, 0, WEAPONS.length - 1), ammo: [0, num(a[27], WEAPONS[1].mag), num(a[28], WEAPONS[2].mag)], reloadT: num(a[29]), switchT: num(a[30]), crouch: !!(f & 2048), sprinting: !!(f & 4096), fp: !!(f & 8192) };
 });
 
 class Net {
@@ -479,12 +611,17 @@ class Net {
   adopt(sv, hard) {
     const P = this.pred;
     const wasAlive = P.alive;
+    this.me = sv;
     Object.assign(P, { hp: sv.hp, lives: sv.lives, out: sv.out, shield: sv.shield, pw: sv.pw, pwT: sv.pwT, kills: sv.kills, score: sv.score, inv: sv.inv ? Math.max(P.inv, 0.1) : 0, name: sv.name });
     if (sv.stun) P.stunT = Math.max(P.stunT, Math.min(0.2, sv.stunT));
     if (!sv.alive) { P.alive = false; Object.assign(P, { x: sv.x, y: sv.y, z: sv.z, vx: 0, vy: 0, vz: 0, respawnT: sv.respawnT }); this.hist = []; return; }
     if (hard || !wasAlive) { P.alive = true; Object.assign(P, { x: sv.x, y: sv.y, z: sv.z, vx: sv.vx, vy: sv.vy, vz: sv.vz, yaw: sv.yaw, ground: sv.ground, airJumps: sv.airJumps }); this.hist = []; this.vOff.set(0, 0, 0); return; }
     const h = this.hist.find(e => e.seq === sv.ack);
-    if (!h) return;
+    if (!h) {
+      // the host's answer is older than anything remembered (a long stall): if we've drifted, take the host's word
+      if (this.hist.length && sv.ack < this.hist[0].seq && Math.hypot(sv.x - P.x, sv.z - P.z) > 1.5) { Object.assign(P, { x: sv.x, y: sv.y, z: sv.z, vx: sv.vx, vy: sv.vy, vz: sv.vz }); this.hist = []; this.vOff.set(0, 0, 0); }
+      return;
+    }
     const dx = sv.x - h.x, dy = sv.y - h.y, dz = sv.z - h.z, d = Math.hypot(dx, dy, dz);
     if (d > 2.5) { Object.assign(P, { x: sv.x, y: sv.y, z: sv.z, vx: sv.vx, vy: sv.vy, vz: sv.vz }); this.hist = []; this.vOff.set(0, 0, 0); return; }
     if (d > 0.02) {
@@ -507,10 +644,14 @@ class Net {
       if (inp.ec !== P.lec) { P.lec = inp.ec; if (P.ground && !P.emote) { P.emote = inp.et; P.emoteT = inp.et === 1 ? 1.6 : 1.5; } }
       // the shot itself is the host's; here only the facing, the recoil and the arm kick, so it feels instant
       if (this.fireCd > 0) this.fireCd -= DT;
-      if ((inp.fire || inp.qc !== P.lqc) && this.fireCd <= 0 && st !== 'countdown' && P.emote !== 2) {
+      const wp = VM.wp, Wp = WEAPONS[wp], sv = this.me;
+      // not while switching or reloading, nor with an empty cartridge (the host starts the reload)
+      const busy = VM.st.sw || (VM.st.act && VM.st.act.kind === 'reload') || (sv && (sv.reloadT > 0 || sv.switchT > 0.05 || (Wp.mag && sv.wp === wp && sv.ammo[wp] <= 0)));
+      if ((inp.fire || inp.qc !== P.lqc) && this.fireCd <= 0 && st !== 'countdown' && P.emote !== 2 && !busy) {
         const dx0 = inp.ax - P.x, dz0 = inp.az - P.z, l = Math.hypot(dx0, inp.ay - P.y - 1.1, dz0) || 1;
-        const rk = inp.aim ? 0.8 : 1.8; P.vx -= dx0 / l * rk; P.vz -= dz0 / l * rk; P.aimT = 0.6;
-        this.fireCd = P.pw === 't' ? 0.26 : FIRE_EVERY; const r = GFX.rigs()[P.slot]; if (r) r.kick = 1;
+        const rk = Wp.kick * (inp.aim ? 0.45 : 1) * (P.crouch ? 0.5 : 1); P.vx -= dx0 / l * rk; P.vz -= dz0 / l * rk; P.aimT = 0.6;
+        this.fireCd = Wp.every * (P.pw === 't' ? 1.3 : 1); const r = GFX.rigs()[P.slot]; if (r) r.kick = 1;
+        VM.fire(wp);
       }
       P.lqc = inp.qc;
       const fx = (type, ...a) => { if (App.lastView) GFX.onEvent([0, type, ...a], App.lastView, 0); };
@@ -631,7 +772,8 @@ const App = {
     const s = MAP.spawns[Math.max(0, this.localSlot)] || MAP.spawns[0];
     // the controls card shows for the first seconds of each match (H brings it back)
     clearTimeout(this.keysT); $('#keys').hidden = TOUCH; this.keysT = setTimeout(() => { $('#keys').hidden = true; }, 12000);
-    GFX.cam.yaw = Math.atan2(s.x, s.z);
+    GFX.cam.yaw = Math.atan2(s.x, s.z); VM.pitch = 0; Input.st.touchAds = Input.st.touchCrouch = false;
+    if (SET.view === 'fp') Input.lockPointer();
     SFX.unlock();
   },
   leaveAll() { this.unlock(); if (this.net) { this.net.leave(); this.net = null; } this.match = null; this.client = null; this.mode = 'menu'; this.paused = false; Input.enabled = false; },
@@ -639,7 +781,7 @@ const App = {
   netError(msg) { if (this.net) { this.net.leave(); this.net = null; } this.match = null; this.client = null; this.mode = 'menu'; Input.enabled = false; show('menu'); $('#netHint').textContent = msg; },
   togglePause() {
     if (this.mode === 'menu') return;
-    if (!$('#pause').hidden) { show('game'); this.paused = false; Input.enabled = true; if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); return; }
+    if (!$('#pause').hidden || cur === 'settings') { show('game'); this.paused = false; Input.enabled = true; if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); if (SET.view === 'fp') Input.lockPointer(); return; }
     if (cur !== 'game') return;
     this.paused = this.mode !== 'online'; Input.enabled = false; $('#pauseNote').hidden = this.mode !== 'online'; show('pause');
   },
@@ -708,8 +850,9 @@ const App = {
 let cur = 'menu';
 function show(name) {
   cur = name;
-  for (const id of ['menu', 'lobby', 'results', 'pause', 'connecting']) $('#' + id).hidden = id !== name;
-  const inGame = name === 'game' || name === 'pause' || name === 'results';
+  for (const id of ['menu', 'lobby', 'results', 'pause', 'connecting', 'settings']) $('#' + id).hidden = id !== name;
+  const inGame = name === 'game' || name === 'pause' || name === 'results' || (name === 'settings' && App.mode !== 'menu');
+  if (name !== 'game' && Input.locked()) { Input.st.wasLocked = false; try { document.exitPointerLock(); } catch { /* */ } }
   $('#hud').hidden = !inGame;
   $('#touch').hidden = !(name === 'game' && TOUCH);
   document.body.dataset.screen = name;

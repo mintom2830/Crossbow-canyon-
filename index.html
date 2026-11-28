@@ -111,11 +111,48 @@ kbd { font-family: var(--display); font-size: 13px; border: 1.5px solid var(--in
 #bShoot { width: 88px; height: 88px; right: max(132px, calc(env(safe-area-inset-right, 0px) + 122px)); bottom: calc(118px + env(safe-area-inset-bottom, 0px)); background: #f4a6b7; font-size: 22px; }
 #bJump { width: 94px; height: 94px; right: max(24px, calc(env(safe-area-inset-right, 0px) + 14px)); bottom: calc(24px + env(safe-area-inset-bottom, 0px)); background: var(--marker); font-size: 22px; }
 #bDash { width: 82px; height: 82px; right: max(136px, calc(env(safe-area-inset-right, 0px) + 126px)); bottom: calc(22px + env(safe-area-inset-bottom, 0px)); background: #b9dbf8; }
-#bCheer { width: 66px; height: 66px; font-size: 18px; right: max(36px, calc(env(safe-area-inset-right, 0px) + 26px)); bottom: calc(134px + env(safe-area-inset-bottom, 0px)); background: #b5ea9f; }
-#bLock { width: 60px; height: 60px; font-size: 17px; right: max(122px, calc(env(safe-area-inset-right, 0px) + 112px)); bottom: calc(226px + env(safe-area-inset-bottom, 0px)); background: #fff; }
+#bCheer { width: 50px; height: 50px; font-size: 15px; left: max(28px, calc(env(safe-area-inset-left, 0px) + 18px)); bottom: calc(168px + env(safe-area-inset-bottom, 0px)); background: #b5ea9f; }
+#bLock { width: 56px; height: 56px; font-size: 16px; right: max(40px, calc(env(safe-area-inset-right, 0px) + 30px)); bottom: calc(216px + env(safe-area-inset-bottom, 0px)); background: #fff; }
 #bLock.on { background: #ff4d5e; color: #fffdf4; }
 #lockChip { position: fixed; left: 50%; bottom: calc(58px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--paper); border: 3px solid var(--red); border-radius: 8px 5px 9px 6px; padding: 0 12px 1px; font-family: var(--display); font-size: 18px; white-space: nowrap; }
-#bFlop { width: 60px; height: 60px; font-size: 17px; right: max(44px, calc(env(safe-area-inset-right, 0px) + 34px)); bottom: calc(212px + env(safe-area-inset-bottom, 0px)); background: #e6e2d6; }
+#bFlop { width: 50px; height: 50px; font-size: 15px; left: max(88px, calc(env(safe-area-inset-left, 0px) + 78px)); bottom: calc(176px + env(safe-area-inset-bottom, 0px)); background: #e6e2d6; }
+/* first person: crosshair, hit marker, damage arcs, weapon card, scope, mouse hint */
+#xhair { position: fixed; left: 50%; top: 50%; width: 0; height: 0; --g: 6px; pointer-events: none; }
+#xhair i { position: absolute; background: var(--ink); box-shadow: 0 0 0 1.5px rgba(255, 253, 244, 0.85); border-radius: 2px; }
+#xhair i:nth-child(1), #xhair i:nth-child(2) { width: 2.5px; height: 9px; left: -1.25px; }
+#xhair i:nth-child(3), #xhair i:nth-child(4) { width: 9px; height: 2.5px; top: -1.25px; }
+#xhair i:nth-child(1) { bottom: var(--g); } #xhair i:nth-child(2) { top: var(--g); } #xhair i:nth-child(3) { right: var(--g); } #xhair i:nth-child(4) { left: var(--g); }
+#xhair b { position: absolute; left: -2px; top: -2px; width: 4px; height: 4px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 1.5px rgba(255, 253, 244, 0.85); }
+#xhair.on i, #xhair.on b { background: var(--red); }
+#hitm { position: fixed; left: 50%; top: 50%; width: 0; height: 0; opacity: 0; pointer-events: none; }
+#hitm i { position: absolute; width: 3px; height: 10px; left: -1.5px; top: -5px; background: #fffdf4; box-shadow: 0 0 0 1.5px var(--ink); border-radius: 2px; }
+#hitm i:nth-child(1) { transform: rotate(45deg) translateY(-13px); } #hitm i:nth-child(2) { transform: rotate(135deg) translateY(-13px); } #hitm i:nth-child(3) { transform: rotate(225deg) translateY(-13px); } #hitm i:nth-child(4) { transform: rotate(315deg) translateY(-13px); }
+#hitm.on { animation: hitm 0.28s ease-out; } #hitm.kill i { background: var(--red); }
+@keyframes hitm { from { opacity: 1; transform: scale(1.3); } to { opacity: 0; transform: scale(1); } }
+#hurtDir i { position: fixed; left: 50%; top: 50%; width: 230px; height: 230px; border-radius: 50%; border: 7px solid transparent; border-top-color: rgba(255, 77, 94, 0.9); pointer-events: none; filter: drop-shadow(0 0 1.5px var(--ink)); }
+#ammo { position: fixed; left: max(16px, env(safe-area-inset-left, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); padding: 4px 12px 6px; min-width: 150px; display: grid; gap: 1px; transform: rotate(0.6deg); }
+#wSlots { display: flex; gap: 4px; font-size: 13px; color: var(--soft); }
+#wSlots span { border: 1.5px solid rgba(30, 29, 43, 0.35); border-radius: 4px; padding: 0 5px; } #wSlots span.on { background: var(--marker); color: var(--ink); border-color: var(--ink); }
+#wName { font-family: var(--display); font-size: 18px; line-height: 1.1; }
+#wAmmo { font-variant-numeric: tabular-nums; line-height: 1; } #wCount { font-family: var(--display); font-weight: 400; font-size: 30px; } #wCount.low { color: #c8102e; } #wMag { color: var(--soft); font-size: 16px; }
+#wReload { height: 7px; border: 1.5px solid var(--ink); border-radius: 4px; overflow: hidden; background: #fffdf4; } #wReload i { display: block; height: 100%; width: 0; background: #5b8def; }
+#scope { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 50%, transparent 0, transparent calc(min(42vh, 42vw) - 2px), var(--ink) min(42vh, 42vw)); z-index: 2; }
+#scope::before, #scope::after { content: ""; position: absolute; left: 50%; top: 50%; background: var(--ink); transform: translate(-50%, -50%); }
+#scope::before { width: min(84vh, 84vw); height: 2px; } #scope::after { width: 2px; height: min(84vh, 84vw); }
+#scope b { position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--red); box-shadow: 0 0 0 2px var(--ink); }
+#clickHint { position: fixed; left: 50%; top: calc(50% + 34px); transform: translateX(-50%); background: var(--paper); border: 2px solid var(--ink); border-radius: 6px; padding: 0 10px; font-size: 16px; white-space: nowrap; pointer-events: none; }
+body[data-screen="game"].fp #view { cursor: none; }
+.rng input[type="range"] { flex: 1; min-width: 120px; accent-color: #3b7bff; }
+.rng output { min-width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; }
+#bAim { width: 70px; height: 70px; font-size: 18px; right: max(238px, calc(env(safe-area-inset-right, 0px) + 228px)); bottom: calc(126px + env(safe-area-inset-bottom, 0px)); background: #fff; }
+#bCrouch { width: 62px; height: 62px; font-size: 16px; right: max(238px, calc(env(safe-area-inset-right, 0px) + 228px)); bottom: calc(28px + env(safe-area-inset-bottom, 0px)); background: #e6e2d6; }
+#bReload { width: 60px; height: 60px; font-size: 16px; right: max(36px, calc(env(safe-area-inset-right, 0px) + 26px)); bottom: calc(134px + env(safe-area-inset-bottom, 0px)); background: #b5ea9f; }
+#bSwap { width: 56px; height: 56px; font-size: 15px; right: max(128px, calc(env(safe-area-inset-right, 0px) + 118px)); bottom: calc(222px + env(safe-area-inset-bottom, 0px)); background: #ffe680; }
+#bAim.on, #bCrouch.on { background: var(--marker); }
+/* in first person the thumb buttons let the hands show through */
+body.fp #touch .pad { opacity: 0.74; }
+body.fp #touch .stick { opacity: 0.8; }
+@media (hover: none), (pointer: coarse) { #ammo { right: auto; left: max(168px, calc(env(safe-area-inset-left, 0px) + 158px)); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); min-width: 128px; } #wSlots { display: none; } }
 @media (max-height: 460px) { #minimap { width: 96px; height: 96px; } #feed { top: calc(166px + env(safe-area-inset-top, 0px)); } .screen { padding: 12px 18px 14px; gap: 8px; } .screen h1 { font-size: 34px; } #board { min-width: 180px; } #board .row { font-size: 15px; } #timer { font-size: 23px; } #power { bottom: calc(8px + env(safe-area-inset-bottom, 0px)); } }
 @media (max-width: 640px) { .row2 { grid-template-columns: 1fr; } }
 @media (hover: none), (pointer: coarse) { #keys { display: none; } #power { bottom: calc(26px + env(safe-area-inset-bottom, 0px)); } #spec { bottom: calc(70px + env(safe-area-inset-bottom, 0px)); } }
@@ -144,7 +181,25 @@ kbd { font-family: var(--display); font-size: 13px; border: 1.5px solid var(--in
       <button class="btn ghost" id="bPractice" type="button" disabled>Practice range</button>
     </div>
     <div class="field"><span class="lbl">Bot skill</span><div class="seg" id="diffSeg" role="group" aria-label="Bot skill"><button type="button" data-v="easy">Easy</button><button type="button" data-v="normal">Normal</button><button type="button" data-v="hard">Hard</button></div></div>
+    <button class="btn ghost" id="bMenuSettings" type="button">Settings: view, field of view, look speed</button>
   </div>
+</section>
+
+<section class="screen card" id="settings" hidden aria-labelledby="setTitle">
+  <h2 id="setTitle">Settings</h2>
+  <div class="stack">
+    <div class="field"><span class="lbl">View</span><div class="seg" id="setView" role="group" aria-label="View"><button type="button" data-v="fp">First person</button><button type="button" data-v="tp">Third person</button></div></div>
+    <label class="field rng"><span class="lbl">Field of view</span><input type="range" id="setFov" min="70" max="110" step="1"><output for="setFov"></output></label>
+    <label class="field rng"><span class="lbl">Hands view</span><input type="range" id="setVm" min="45" max="80" step="1"><output for="setVm"></output></label>
+    <label class="field rng"><span class="lbl">Look speed</span><input type="range" id="setSens" min="0.2" max="3" step="0.05"><output for="setSens"></output></label>
+    <label class="field rng"><span class="lbl">Head bob, sway</span><input type="range" id="setMotion" min="0" max="1" step="0.05"><output for="setMotion"></output></label>
+    <label class="field rng"><span class="lbl">Screen shake</span><input type="range" id="setShake" min="0" max="1" step="0.05"><output for="setShake"></output></label>
+    <div class="field"><span class="lbl">Invert look</span><div class="seg" id="setInvert" role="group" aria-label="Invert look up and down"><button type="button" data-v="off">Off</button><button type="button" data-v="on">On</button></div></div>
+    <div class="field"><span class="lbl">Aim assist</span><div class="seg" id="setAssist" role="group" aria-label="Aim assist on touch and controllers"><button type="button" data-v="on">On</button><button type="button" data-v="off">Off</button></div><span class="hint">touch and controllers</span></div>
+    <div class="field"><span class="lbl">Lock-on</span><div class="seg" id="setLockTurn" role="group" aria-label="Lock-on turns your view"><button type="button" data-v="on">Turns your view</button><button type="button" data-v="off">Marker only</button></div></div>
+    <button class="btn" id="bFollow" type="button" aria-pressed="false">Camera follows your doodle: off</button>
+  </div>
+  <div class="btnrow"><button class="btn primary" id="bSetDone" type="button">Done</button></div>
 </section>
 
 <section class="screen card" id="connecting" hidden><h2>Finding a room…</h2><p class="hint">Connecting to the other players.</p><div class="btnrow"><button class="btn ghost" id="bCancel" type="button">Cancel</button></div></section>
@@ -172,7 +227,7 @@ kbd { font-family: var(--display); font-size: 13px; border: 1.5px solid var(--in
 <section class="screen card" id="pause" hidden aria-labelledby="pauseTitle">
   <h2 id="pauseTitle">Paused</h2>
   <p class="hint" id="pauseNote" hidden>The online match keeps going while this is open.</p>
-  <div class="stack"><button class="btn primary" id="bResume" type="button">Resume</button><button class="btn" id="bFollow" type="button" aria-pressed="false">Camera follows your doodle: off</button><button class="btn" id="bHelp" type="button">Show or hide controls</button><button class="btn ghost" id="bQuit" type="button">Leave match</button></div>
+  <div class="stack"><button class="btn primary" id="bResume" type="button">Resume</button><button class="btn" id="bSettings" type="button">Settings</button><button class="btn" id="bHelp" type="button">Show or hide controls</button><button class="btn ghost" id="bQuit" type="button">Leave match</button></div>
 </section>
 
 <div id="hud" hidden>
@@ -188,7 +243,31 @@ kbd { font-family: var(--display); font-size: 13px; border: 1.5px solid var(--in
   <div id="big" hidden></div>
   <div id="note" role="status" hidden></div>
   <div id="netBadge" hidden>Reconnecting…</div>
-  <aside class="card" id="keys" aria-label="Controls"><dl>
+  <div id="xhair" hidden><i></i><i></i><i></i><i></i><b></b></div>
+  <div id="hitm"><i></i><i></i><i></i><i></i></div>
+  <div id="hurtDir"><i hidden></i><i hidden></i><i hidden></i><i hidden></i></div>
+  <div id="scope" hidden><b></b></div>
+  <div id="clickHint" hidden>Click to look around</div>
+  <div class="card" id="ammo" hidden aria-label="Weapon">
+    <div id="wSlots"><span>1 finger</span><span>2 pen</span><span>3 pencil</span></div>
+    <div id="wName">Finger gun</div>
+    <div id="wAmmo"><b id="wCount">∞</b><small id="wMag"></small></div>
+    <div id="wReload" hidden><i></i></div>
+  </div>
+  <aside class="card" id="keys" aria-label="Controls"><dl id="keysFP">
+    <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Move (<kbd>Shift</kbd> sprints)</dd>
+    <dt>Mouse</dt><dd>Look; click to shoot (the first click grabs the mouse)</dd>
+    <dt>Right mouse</dt><dd>Aim down the sights</dd>
+    <dt><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></dt><dd>Finger gun, pen blaster, pencil rifle (or the wheel)</dd>
+    <dt><kbd>R</kbd> <kbd>F</kbd></dt><dd>Reload, look at your weapon</dd>
+    <dt><kbd>C</kbd></dt><dd>Crouch (hold)</dd>
+    <dt><kbd>Space</kbd></dt><dd>Jump, twice to double jump</dd>
+    <dt><kbd>E</kbd> <kbd>K</kbd></dt><dd>Dash (shoves rivals)</dd>
+    <dt><kbd>Q</kbd> <kbd>J</kbd></dt><dd>Lock on or let go, quick shot</dd>
+    <dt><kbd>T</kbd></dt><dd>First or third person</dd>
+    <dt><kbd>V</kbd> <kbd>X</kbd></dt><dd>Cheer, fall over</dd>
+    <dt><kbd>Tab</kbd> <kbd>H</kbd></dt><dd>Spectate next, hide this</dd>
+  </dl><dl id="keysTP" hidden>
     <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Run (<kbd>Shift</kbd> walks)</dd>
     <dt>Mouse</dt><dd>Aim, click or hold to shoot</dd>
     <dt>Right mouse</dt><dd>Drag to turn the camera, hold still for steady aim</dd>
@@ -199,6 +278,8 @@ kbd { font-family: var(--display); font-size: 13px; border: 1.5px solid var(--in
     <dt><kbd>K</kbd> <kbd>E</kbd></dt><dd>Dash (shoves rivals)</dd>
     <dt><kbd>V</kbd> <kbd>X</kbd></dt><dd>Cheer, fall over</dd>
     <dt><kbd>Z</kbd> <kbd>C</kbd></dt><dd>Turn the camera too, wheel zooms</dd>
+    <dt><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>R</kbd></dt><dd>Weapons, reload</dd>
+    <dt><kbd>T</kbd></dt><dd>First or third person</dd>
     <dt><kbd>Tab</kbd> <kbd>H</kbd></dt><dd>Spectate next, hide this</dd>
   </dl></aside>
   <div id="fps"></div>
@@ -214,6 +295,10 @@ kbd { font-family: var(--display); font-size: 13px; border: 1.5px solid var(--in
   <button class="pad" id="bCheer" type="button">yay!</button>
   <button class="pad" id="bFlop" type="button">oof</button>
   <button class="pad" id="bLock" type="button" aria-label="Lock on to the nearest rival">lock</button>
+  <button class="pad" id="bAim" type="button" aria-label="Aim down the sights">aim</button>
+  <button class="pad" id="bReload" type="button">reload</button>
+  <button class="pad" id="bSwap" type="button" aria-label="Next weapon">swap</button>
+  <button class="pad" id="bCrouch" type="button">duck</button>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -241,8 +326,16 @@ const cleanName = s => String(s || '').replace(/[\u0000-\u001f\u007f-\u009f­​
 // Shared by the offline game, the online host (the authority) and the online clients (for prediction).
 const DT = 1 / 60, H = 1.5, RAD = 0.33, STEP = 0.36, SC = 1.5, HALF = 65, GRAV = 20;  // the page is 130 m by 130 m; SC scales the pieces on it, the doodles stay their size
 const MAXHP = 100, LIVES = 3, COUNTDOWN = 3, SD_T = 130, END_T = 240, ZONE_R0 = 70, ZONE_R1 = 6, ZONE_DUR = 70;
-const RUN = 6.2, WALK = 2.5, ACC = 36, AIR_ACC = 14, JUMP = 7.4, JUMP2 = 6.6, DASH = 14;
-const BULLET_V = 26, BULLET_LIFE = 1.3, DMG = 13, FIRE_EVERY = 0.2;
+const RUN = 6.2, WALK = 2.5, SPRINT = 8.6, CROUCH = 2.8, ACC = 36, AIR_ACC = 14, JUMP = 7.4, JUMP2 = 6.6, DASH = 14;
+const H_CROUCH = 1.05, EYE = 1.32, EYE_CROUCH = 0.92; // standing and crouching heights; where the first-person camera sits
+// The weapons. Every doodle carries all three; 1/2/3 (or the swap button) switches. mag 0 = never needs reloading.
+// spread: radians of wobble from the hip and when aiming down the sights; kick: how far a shot pushes you back; zoom: aim-down-sights zoom
+const WEAPONS = [
+  { id: 'finger', name: 'Finger gun', every: 0.2, dmg: 13, speed: 26, life: 1.3, hip: 0.035, ads: 0.006, mag: 0, reload: 0, kick: 1.8, size: 1, zoom: 1.15 },
+  { id: 'pen', name: 'Pen blaster', every: 0.09, dmg: 7, speed: 32, life: 1.1, hip: 0.055, ads: 0.016, mag: 24, reload: 1.4, kick: 0.7, size: 0.75, zoom: 1.35 },
+  { id: 'pencil', name: 'Pencil rifle', every: 0.9, dmg: 38, speed: 60, life: 1.1, hip: 0.07, ads: 0, mag: 4, reload: 2.1, kick: 3.2, size: 1.3, zoom: 2.6 },
+];
+const BULLET_V = 26, BULLET_LIFE = 1.3, DMG = 13, FIRE_EVERY = 0.2; // (the finger gun's numbers; see WEAPONS)
 const COLORS = [
   { name: 'Blue', hex: '#3b7bff', hue: null },
   { name: 'Red', hex: '#ff4d5e', hue: 354 },
@@ -371,7 +464,7 @@ function support(W, x, z, y) {
 }
 function pushOut(p, W) {
   for (const b of W.boxes) {
-    if (p.y >= b.top - STEP || p.y + H <= b.bottom + 0.02) continue;
+    if (p.y >= b.top - STEP || p.y + (p.h || H) <= b.bottom + 0.02) continue;
     const cx = clamp(p.x, b.minX, b.maxX), cz = clamp(p.z, b.minZ, b.maxZ), dx = p.x - cx, dz = p.z - cz, d2 = dx * dx + dz * dz;
     if (d2 >= RAD * RAD) continue;
     if (d2 > 1e-8) {
@@ -392,10 +485,16 @@ function pushOut(p, W) {
     if (d < m && d > 1e-6) { p.x = t.x + dx / d * m; p.z = t.z + dz / d * m; const nx = dx / d, nz = dz / d, vn = p.vx * nx + p.vz * nz; if (vn < 0) { p.vx -= vn * nx; p.vz -= vn * nz; } }
   }
 }
+function headroom(p, W) {
+  const m = RAD * 0.7;
+  for (const b of W.boxes) if (b.bottom > p.y + H_CROUCH - 0.05 && b.bottom < p.y + H + 0.02 && p.x > b.minX - m && p.x < b.maxX + m && p.z > b.minZ - m && p.z < b.maxZ + m) return false;
+  return true;
+}
 function headBump(p, W) {
   if (p.vy <= 0) return;
   const m = RAD * 0.6;
-  for (const b of W.boxes) if (b.bottom > p.y + 0.3 && p.y + H > b.bottom && p.x > b.minX - m && p.x < b.maxX + m && p.z > b.minZ - m && p.z < b.maxZ + m) { p.y = b.bottom - H; p.vy = 0; }
+  const h = p.h || H;
+  for (const b of W.boxes) if (b.bottom > p.y + 0.3 && p.y + h > b.bottom && p.x > b.minX - m && p.x < b.maxX + m && p.z > b.minZ - m && p.z < b.maxZ + m) { p.y = b.bottom - h; p.vy = 0; }
 }
 
 // One fixed step of one doodle. Pure in (p, inp, W) so a client predicts its own doodle with the same code the host runs.
@@ -415,7 +514,14 @@ function stepPlayer(p, inp, W, fx) {
   if (flop || p.frozen) { mx = mz = 0; ml = 0; }
   if (ml > 0.15 && p.emote === 1) { p.emote = 0; p.emoteT = 0; }
   const ctrl = p.stunT > 0 ? 0.2 : 1;
-  const spd = (inp.aim || inp.walk ? WALK : RUN) * (p.pw === 's' ? 1.35 : 1);
+  // crouch while held; stand up again only where there's headroom
+  if (inp.crouch && !flop) p.crouch = true;
+  else if (p.crouch && headroom(p, W)) p.crouch = false;
+  p.h = p.crouch ? H_CROUCH : H;
+  // sprint: held, moving roughly forward, not aiming, crouching or shooting
+  const fwd = ml > 0.15 ? (mx * Math.sin(p.yaw) + mz * Math.cos(p.yaw)) / ml : 0;
+  p.sprinting = !!inp.sprint && ml > 0.15 && fwd > 0.35 && !inp.aim && !p.crouch && !inp.fire;
+  const spd = (p.crouch ? CROUCH : inp.aim || inp.walk ? WALK : p.sprinting ? SPRINT : RUN) * (p.pw === 's' ? 1.35 : 1);
   if (inp.dashE && p.dashCd <= 0 && !flop && p.stunT <= 0) {
     let dx = mx, dz = mz;
     if (ml < 0.15) { dx = Math.sin(p.yaw); dz = Math.cos(p.yaw); }
@@ -472,7 +578,7 @@ function stepPlayer(p, inp, W, fx) {
     break;
   }
   // which way the doodle faces: where it aims while aiming or shooting, otherwise where it goes
-  const faceAim = inp.aim || inp.lock || p.aimT > 0;
+  const faceAim = inp.aim || inp.lock || inp.fp || p.aimT > 0; // in first person you always face where you look
   if (faceAim) { const d = angDiff(p.yaw, Math.atan2(num(inp.ax, p.x) - p.x, num(inp.az, p.z) - p.z)); p.yaw += d * Math.min(1, dt * 20); }
   else if (Math.hypot(p.vx, p.vz) > 0.4 && !flop) { const d = angDiff(p.yaw, Math.atan2(p.vx, p.vz)); p.yaw += d * Math.min(1, dt * 14); }
 }
@@ -493,8 +599,8 @@ function segBox(ax, ay, az, dx, dy, dz, b, pad) {
   return t0;
 }
 // closest approach between the shot's path and a doodle's body (a vertical capsule): returns the path fraction, or 2 for a miss
-function segCapsule(ax, ay, az, dx, dy, dz, px, py, pz, r) {
-  const y0 = py + 0.3, y1 = py + 1.25;
+function segCapsule(ax, ay, az, dx, dy, dz, px, py, pz, r, crouch) {
+  const y0 = py + 0.3, y1 = py + (crouch ? 0.82 : 1.25);
   const L = dx * dx + dy * dy + dz * dz;
   let best = 2, bestD = r * r;
   // sample along the path: shots move ~0.4 per tick so 6 samples are finer than a doodle
@@ -518,12 +624,12 @@ function newPlayer(slot, r) {
     slot, name: r.name, bot: !!r.bot, diff: r.diff || 'normal', peer: r.peer || '',
     x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, hp: MAXHP, lives: LIVES, alive: false, out: false,
     ground: true, airJumps: 1, coyote: 0, padT: 0, dashT: 0, dashCd: 0, stunT: 0, tpCd: 0, armCd: 0, inv: 0, shield: 0, pw: '', pwT: 0,
-    fireCd: 0, quickBuf: 0, aimT: 0, aiming: false, ax: 0, ay: 1, az: 0, emote: 0, emoteT: 0,
+    fireCd: 0, quickBuf: 0, aimT: 0, aiming: false, wp: 0, ammo: WEAPONS.map(w => w.mag), reloadT: 0, switchT: 0, crouch: false, sprinting: false, fp: false, h: H, lrc: 0, ax: 0, ay: 1, az: 0, emote: 0, emoteT: 0,
     kills: 0, deaths: 0, score: 0, dmg: 0, hits: 0, shots: 0, place: 0, respawnT: 0, lastBy: -1, lastByT: -99,
     ack: 0, ljc: 0, ldc: 0, lec: 0, lqc: 0, brain: null,
   };
 }
-const IDLE = { mx: 0, mz: 0, walk: false, aim: false, fire: false, jh: false, ax: 0, ay: 1, az: 0, jc: 0, dc: 0, ec: 0, et: 0, qc: 0, seq: 0 };
+const IDLE = { mx: 0, mz: 0, walk: false, aim: false, fire: false, jh: false, ax: 0, ay: 1, az: 0, jc: 0, dc: 0, ec: 0, et: 0, qc: 0, seq: 0, wi: -1, rc: 0 };
 
 class Match {
   constructor(o) {
@@ -551,7 +657,7 @@ class Match {
   drain() { const e = this.events; this.events = []; return e; }
   crateFlags() { return this.crates.map(c => c.alive); }
   spawnAt(p, s) {
-    Object.assign(p, { x: s.x, y: 0, z: s.z, vx: 0, vy: 0, vz: 0, yaw: s.yaw, alive: true, hp: MAXHP, ground: true, airJumps: 1, dashT: 0, dashCd: 0, stunT: 0, tpCd: 0.5, armCd: 0, inv: 1.6, shield: 0, pw: '', pwT: 0, fireCd: 0.3, aimT: 0, emote: 0, emoteT: 0, respawnT: 0, ax: 0, ay: 1, az: 0 });
+    Object.assign(p, { x: s.x, y: 0, z: s.z, vx: 0, vy: 0, vz: 0, yaw: s.yaw, alive: true, hp: MAXHP, ground: true, airJumps: 1, dashT: 0, dashCd: 0, stunT: 0, tpCd: 0.5, armCd: 0, inv: 1.6, shield: 0, pw: '', pwT: 0, fireCd: 0.3, aimT: 0, emote: 0, emoteT: 0, respawnT: 0, ax: 0, ay: 1, az: 0, ammo: WEAPONS.map(w => w.mag), reloadT: 0, switchT: 0, crouch: false, h: H, sprinting: false });
     this.ev('spawn', p.slot);
   }
   respawn(p) {
@@ -586,12 +692,13 @@ class Match {
         const raw = this.inputs[p.slot] || IDLE;
         inp = {
           mx: clamp(num(raw.mx), -1, 1), mz: clamp(num(raw.mz), -1, 1), walk: !!raw.walk, aim: !!raw.aim, lock: !!raw.lock, fire: !!raw.fire, jh: !!raw.jh,
-          ax: clamp(num(raw.ax, p.x), p.x - 60, p.x + 60), ay: clamp(num(raw.ay, p.y + 1), -5, 30), az: clamp(num(raw.az, p.z), p.z - 60, p.z + 60),
+          ax: clamp(num(raw.ax, p.x), p.x - 60, p.x + 60), ay: clamp(num(raw.ay, p.y + 1), -30, 70), az: clamp(num(raw.az, p.z), p.z - 60, p.z + 60),
           jumpE: raw.jc !== p.ljc, dashE: raw.dc !== p.ldc, quickE: raw.qc !== p.lqc, emoteE: raw.ec !== p.lec ? (raw.et | 0) : 0,
+          sprint: !!raw.sprint, crouch: !!raw.crouch, fp: !!raw.fp, wi: raw.wi === undefined ? -1 : clamp(num(raw.wi, -1) | 0, -1, WEAPONS.length - 1), reloadE: (raw.rc | 0) !== (p.lrc | 0),
         };
-        p.ljc = raw.jc; p.ldc = raw.dc; p.lqc = raw.qc; p.lec = raw.ec; p.ack = raw.seq | 0;
+        p.ljc = raw.jc; p.ldc = raw.dc; p.lqc = raw.qc; p.lec = raw.ec; p.lrc = raw.rc | 0; p.ack = raw.seq | 0;
       }
-      if (this.state === 'countdown' || this.state === 'ended') { inp = { ...inp, mx: 0, mz: 0, dashE: false, fire: false, quickE: false }; if (this.state === 'ended') inp.jumpE = false; }
+      if (this.state === 'countdown' || this.state === 'ended') { inp = { ...inp, mx: 0, mz: 0, dashE: false, fire: false, quickE: false, sprint: false }; if (this.state === 'ended') inp.jumpE = false; }
       this.applyInput(p, inp, W, fight, fx);
     }
     this.separate(fight);
@@ -610,31 +717,50 @@ class Match {
     p.aiming = !!inp.aim; p.locked = !!inp.lock; p.ax = inp.ax; p.ay = inp.ay; p.az = inp.az;
     if (inp.emoteE && p.alive && p.ground && !p.emote) { p.emote = inp.emoteE; p.emoteT = inp.emoteE === 1 ? 1.6 : 1.5; this.ev('emote', p.slot, inp.emoteE); }
     if (p.pwT > 0) { p.pwT -= DT; if (p.pwT <= 0) { p.pw = ''; p.pwT = 0; } }
+    p.fp = !!inp.fp;
     if (p.fireCd > 0) p.fireCd -= DT;
+    // switching weapons: a short moment with the new one coming up, which cancels a reload
+    const wi = inp.wi;
+    if (wi >= 0 && wi !== p.wp && p.alive) { p.wp = wi; p.switchT = 0.45; p.reloadT = 0; this.ev('switch', p.slot, wi); }
+    if (p.switchT > 0) p.switchT -= DT;
+    const Wp = WEAPONS[p.wp];
+    if (p.reloadT > 0) { p.reloadT -= DT; if (p.reloadT <= 0) { p.reloadT = 0; p.ammo[p.wp] = Wp.mag; this.ev('reloaded', p.slot, p.wp); } }
+    const startReload = () => { if (Wp.mag && p.ammo[p.wp] < Wp.mag && p.reloadT <= 0 && p.switchT <= 0 && p.alive) { p.reloadT = Wp.reload; this.ev('reload', p.slot, p.wp); } };
+    if (inp.reloadE) startReload();
     if (inp.quickE) p.quickBuf = 0.25;
-    if (p.alive && p.emote !== 2 && this.state !== 'countdown' && this.state !== 'ended' && (inp.fire || p.quickBuf > 0) && p.fireCd <= 0) { this.fire(p); p.quickBuf = 0; }
+    const wants = inp.fire || p.quickBuf > 0;
+    if (p.alive && p.emote !== 2 && this.state !== 'countdown' && this.state !== 'ended' && wants && p.fireCd <= 0 && p.switchT <= 0 && p.reloadT <= 0) {
+      if (Wp.mag && p.ammo[p.wp] <= 0) startReload(); // out of ink: reload on the trigger
+      else { this.fire(p); p.quickBuf = 0; }
+    }
     if (p.quickBuf > 0) p.quickBuf -= DT;
     stepPlayer(p, inp, W, fx);
   }
   fire(p) {
+    const Wp = WEAPONS[p.wp];
     const fwx = Math.sin(p.yaw), fwz = Math.cos(p.yaw), rx = -Math.cos(p.yaw), rz = Math.sin(p.yaw);
-    const ox = p.x + rx * 0.22 + fwx * 0.3, oy = p.y + 1.1, oz = p.z + rz * 0.22 + fwz * 0.3;
+    // first person: the shot leaves from your eye along the crosshair; third person: from your hand
+    const eye = p.fp ? p.y + (p.crouch ? EYE_CROUCH : EYE) : 0;
+    let ox = p.x + rx * 0.22 + fwx * 0.3, oy = p.y + 1.1, oz = p.z + rz * 0.22 + fwz * 0.3;
     let dx = p.ax - ox, dy = p.ay - oy, dz = p.az - oz, l = Math.hypot(dx, dy, dz);
-    if (l < 0.8) { dx = fwx; dy = 0; dz = fwz; l = 1; }
+    if (p.fp) { dx = p.ax - p.x; dy = p.ay - eye; dz = p.az - p.z; l = Math.hypot(dx, dy, dz); if (l < 0.05) { dx = fwx; dy = 0; dz = fwz; l = 1; } ox = p.x + dx / l * 0.3; oy = eye + dy / l * 0.3; oz = p.z + dz / l * 0.3; }
+    else if (l < 0.8) { dx = fwx; dy = 0; dz = fwz; l = 1; }
     dx /= l; dy /= l; dz /= l;
-    if (dy < -0.7) dy = -0.7;
-    const spread = p.aiming ? 0.006 : 0.035, big = p.pw === 'p', dmg = DMG * (big ? 1.6 : 1);
+    if (dy < -0.7 && !p.fp) dy = -0.7;
+    const spread = (p.aiming ? Wp.ads : Wp.hip) * (p.crouch ? 0.7 : 1) * (p.sprinting ? 1.6 : 1), big = p.pw === 'p', dmg = Wp.dmg * (big ? 1.6 : 1);
     const offs = p.pw === 't' ? [-0.16, 0, 0.16] : [0];
     for (const o of offs) {
       const a = Math.atan2(dx, dz) + o + (Math.random() - 0.5) * spread, hl = Math.hypot(dx, dz), ey = dy + (Math.random() - 0.5) * spread;
       const vx = Math.sin(a) * hl, vz = Math.cos(a) * hl, id = this.nextB++;
-      this.bullets.push({ id, o: p.slot, x: ox, y: oy, z: oz, vx: vx * BULLET_V, vy: ey * BULLET_V, vz: vz * BULLET_V, life: BULLET_LIFE, dmg, big });
-      this.ev('shot', id, p.slot, r2(ox), r2(oy), r2(oz), r2(vx), r2(ey), r2(vz), big ? 1 : 0, r2(this.t));
+      const V = Wp.speed;
+      this.bullets.push({ id, o: p.slot, x: ox, y: oy, z: oz, vx: vx * V, vy: ey * V, vz: vz * V, life: Wp.life, dmg, big: big || p.wp === 2 });
+      this.ev('shot', id, p.slot, r2(ox), r2(oy), r2(oz), r2(vx), r2(ey), r2(vz), big ? 1 : 0, r2(this.t), p.wp);
     }
     p.shots++;
-    p.fireCd = p.pw === 't' ? 0.26 : FIRE_EVERY;
+    if (Wp.mag) p.ammo[p.wp]--;
+    p.fireCd = Wp.every * (p.pw === 't' ? 1.3 : 1);
     p.aimT = 0.6;
-    const rk = p.aiming ? 0.8 : 1.8;
+    const rk = Wp.kick * (p.aiming ? 0.45 : 1) * (p.crouch ? 0.5 : 1);
     p.vx -= dx * rk; p.vz -= dz * rk; if (!p.ground) p.vy -= dy * 1.2;
   }
   separate(fight) {
@@ -705,7 +831,7 @@ class Match {
       let victim = null;
       for (const p of this.players) {
         if (!p.alive || p.slot === b.o) continue;
-        const t = segCapsule(b.x, b.y, b.z, dx, dy, dz, p.x, p.y, p.z, b.big ? 0.5 : 0.42);
+        const t = segCapsule(b.x, b.y, b.z, dx, dy, dz, p.x, p.y, p.z, b.big ? 0.5 : 0.42, p.crouch);
         if (t < hitT) { hitT = t; victim = p; kind = 3; }
       }
       let tgt = -1;
@@ -796,8 +922,8 @@ class Match {
   snapshot(lobbyExtra) {
     const st = { lobby: 0, countdown: 1, playing: 2, ended: 3 }[this.state];
     const p = this.players.map(q => {
-      const f = (q.alive ? 1 : 0) | (q.ground ? 2 : 0) | (q.out ? 4 : 0) | (q.dashT > 0 ? 8 : 0) | (q.stunT > 0 ? 16 : 0) | (q.aiming || q.locked || q.aimT > 0 ? 32 : 0) | (q.inv > 0 ? 64 : 0) | (q.emote === 1 ? 128 : 0) | (q.emote === 2 ? 256 : 0) | (q.bot ? 512 : 0) | (q.aiming ? 1024 : 0);
-      return [r2(q.x), r2(q.y), r2(q.z), r1(q.vx), r1(q.vy), r1(q.vz), r2(q.yaw), Math.ceil(q.hp), q.lives, f, PW_CODES.indexOf(q.pw), r1(q.pwT), Math.ceil(q.shield), q.kills, q.score, q.ack, r1(q.ax), r1(q.ay), r1(q.az), r1(q.respawnT), q.place, Math.round(q.dmg), r1(q.emoteT), r1(q.stunT), r1(q.dashCd), q.airJumps];
+      const f = (q.alive ? 1 : 0) | (q.ground ? 2 : 0) | (q.out ? 4 : 0) | (q.dashT > 0 ? 8 : 0) | (q.stunT > 0 ? 16 : 0) | (q.aiming || q.locked || q.aimT > 0 ? 32 : 0) | (q.inv > 0 ? 64 : 0) | (q.emote === 1 ? 128 : 0) | (q.emote === 2 ? 256 : 0) | (q.bot ? 512 : 0) | (q.aiming ? 1024 : 0) | (q.crouch ? 2048 : 0) | (q.sprinting ? 4096 : 0) | (q.fp ? 8192 : 0);
+      return [r2(q.x), r2(q.y), r2(q.z), r1(q.vx), r1(q.vy), r1(q.vz), r2(q.yaw), Math.ceil(q.hp), q.lives, f, PW_CODES.indexOf(q.pw), r1(q.pwT), Math.ceil(q.shield), q.kills, q.score, q.ack, r1(q.ax), r1(q.ay), r1(q.az), r1(q.respawnT), q.place, Math.round(q.dmg), r1(q.emoteT), r1(q.stunT), r1(q.dashCd), q.airJumps, q.wp, q.ammo[1], q.ammo[2], r2(q.reloadT), r2(q.switchT)];
     });
     const ro = this.players.map(q => [q.name, q.bot ? 1 : 0, q.peer || '', q.diff]);
     let cr = 0; this.crates.forEach((c, i) => { if (c.alive) cr |= 1 << i; });
@@ -813,7 +939,7 @@ class Match {
     m.spawners.forEach((sp, i) => { const k = (s.sp || '')[i]; sp.k = k && k !== '.' && POWERS[k] ? k : ''; sp.t = 4; });
     (s.p || []).forEach((a, i) => {
       const q = m.players[i]; if (!q || !Array.isArray(a)) return;
-      Object.assign(q, { x: num(a[0]), y: num(a[1]), z: num(a[2]), vx: num(a[3]), vy: num(a[4]), vz: num(a[5]), yaw: num(a[6]), hp: num(a[7], MAXHP), lives: num(a[8], LIVES), alive: !!(a[9] & 1), out: !!(a[9] & 4), pw: PW_CODES[a[10]] || '', pwT: num(a[11]), shield: num(a[12]), kills: num(a[13]), score: num(a[14]), respawnT: num(a[19], 1), place: num(a[20]), dmg: num(a[21]) });
+      Object.assign(q, { x: num(a[0]), y: num(a[1]), z: num(a[2]), vx: num(a[3]), vy: num(a[4]), vz: num(a[5]), yaw: num(a[6]), hp: num(a[7], MAXHP), lives: num(a[8], LIVES), alive: !!(a[9] & 1), out: !!(a[9] & 4), pw: PW_CODES[a[10]] || '', pwT: num(a[11]), shield: num(a[12]), kills: num(a[13]), score: num(a[14]), respawnT: num(a[19], 1), place: num(a[20]), dmg: num(a[21]), wp: clamp(num(a[26]) | 0, 0, WEAPONS.length - 1), ammo: [0, num(a[27], WEAPONS[1].mag), num(a[28], WEAPONS[2].mag)], crouch: !!(a[9] & 2048) });
     });
     m.ranking = Array.isArray(s.rk) ? s.rk.slice(0, 4) : [];
     m.evId = 0;
@@ -825,7 +951,7 @@ class Match {
 function botInput(m, p, W) {
   const C = BOT[p.diff] || BOT.normal;
   const B = p.brain || (p.brain = { dodged: 0, think: 0, tgt: -1, strafe: Math.random() < 0.5 ? 1 : -1, strafeT: 1, goal: null, seen: 0, stuck: 0, detour: 0, dx: 0, dz: 0, nx: 0, ny: 0, nz: 0, noiseT: 0, fireOn: false, kills: 0, mx: 0, mz: 0 });
-  const inp = { mx: 0, mz: 0, walk: false, aim: false, fire: false, jh: false, ax: p.x, ay: p.y + 1, az: p.z, jumpE: false, dashE: false, quickE: false, emoteE: 0 };
+  const inp = { mx: 0, mz: 0, walk: false, aim: false, fire: false, jh: false, ax: p.x, ay: p.y + 1, az: p.z, jumpE: false, dashE: false, quickE: false, emoteE: 0, wi: p.brain && p.brain.wi !== undefined ? p.brain.wi : -1 };
   if (!p.alive || m.state === 'lobby') return inp;
   const enemies = m.players.filter(o => o !== p && o.alive);
   B.think -= DT; B.strafeT -= DT; B.noiseT -= DT;
@@ -865,6 +991,11 @@ function botInput(m, p, W) {
         if (st) { let bd = 1e9; for (const pi of st.pads) { const pd = MAP.pads[pi], d = Math.hypot(pd.x - p.x, pd.z - p.z); if (d < bd) { bd = d; B.goal = { x: pd.x, z: pd.z, y: pd.top, pad: true }; } } }
         else B.goal = { x: S2.x, z: S2.z, y: S2.y };
       }
+    }
+    // pick a weapon for the range: the rifle far away (not easy bots), the pen blaster up close, the finger gun between
+    if (best) {
+      const bd2 = Math.hypot(best.x - p.x, best.z - p.z);
+      if ((B.wiT = (B.wiT || 0) - 0.15) <= 0) { B.wiT = 2 + Math.random() * 2; B.wi = bd2 > 20 && p.diff !== 'easy' ? 2 : bd2 < 10 ? 1 : 0; }
     }
     // celebrate a fresh elimination when nobody is near
     if (p.kills > B.kills) { B.kills = p.kills; if (!enemies.some(o => Math.hypot(o.x - p.x, o.z - p.z) < 9) && Math.random() < 0.5) inp.emoteE = 1; }
@@ -947,9 +1078,9 @@ function botInput(m, p, W) {
   // aim with a lead and a human-sized wobble; shoot once the target has been in view for the reaction time
   if (T && T.alive) {
     if (B.noiseT <= 0) { B.noiseT = 0.25 + Math.random() * 0.2; const e = C.err * (0.3 + d / 16); B.nx = (Math.random() - 0.5) * e; B.ny = (Math.random() - 0.5) * e * 0.6; B.nz = (Math.random() - 0.5) * e; }
-    const ts = Math.hypot(T.vx, T.vz), tk = ts > RUN ? RUN / ts : 1, lead = (d / BULLET_V) * C.lead * tk;
+    const ts = Math.hypot(T.vx, T.vz), tk = ts > RUN ? RUN / ts : 1, lead = (d / WEAPONS[p.wp].speed) * C.lead * tk;
     inp.ax = T.x + T.vx * lead + B.nx; inp.ay = T.y + 1.0 + B.ny; inp.az = T.z + T.vz * lead + B.nz;
-    inp.fire = vis && d < C.range && B.seen > C.react && B.fireOn && T.inv <= 0;
+    inp.fire = vis && d < C.range * (p.wp === 2 ? 1.7 : 1) && B.seen > C.react && B.fireOn && T.inv <= 0;
   }
   return inp;
 }
@@ -1411,8 +1542,20 @@ const GFX = (() => {
       this.tagCanvas = document.createElement('canvas'); this.tagCanvas.width = 256; this.tagCanvas.height = 72;
       this.tagTex = new THREE.CanvasTexture(this.tagCanvas); this.tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tagTex, depthWrite: false, transparent: true })); this.tag.scale.set(1.7, 0.48, 1); this.tag.position.y = 2.05; this.root.add(this.tag);
       this.tagKey = ''; this.yaw = 0; this.flip = 0; this.landT = 0; this.aimW = 0; this.kick = 0; this.fallT = 0; this.wasAlive = true; this.pos = new THREE.Vector3(); this.seen = false;
+      this.head = this.model.getObjectByName('Head');
+      // the pen blaster and pencil rifle in this doodle's hand (the finger gun is the hand itself)
+      this.guns = [null, VM.weaponMesh(1), VM.weaponMesh(2)];
+      for (const g of this.guns) if (g) { g.visible = false; scene.add(g); }
+      this.wp = 0; this.swT = 0; this.crouchW = 0; this.flT = 0; this.flX = 0; this.flZ = 0; this.fp = false; this.relSpin = 0;
       this.play('idle', 0);
     }
+    // in first person your own doodle is drawn only into the shadows (you still see your shadow; the body never blocks the view)
+    setFP(on) {
+      if (on === this.fp) return; this.fp = on;
+      this.model.traverse(o => { if (!o.isMesh) return; if (o.userData.outline) o.visible = !on; else o.material = on ? shadowOnly : slotMats[this.slot]; });
+      this.ring.visible = !on;
+    }
+    flinch(fx, fz) { const d = Math.hypot(fx, fz) || 1; this.flX = fx / d; this.flZ = fz / d; this.flT = 0.28; }
     play(name, fade = 0.18) {
       if (!this.acts[name] || this.current === name) return;
       const next = this.acts[name], prev = this.acts[this.current];
@@ -1445,6 +1588,9 @@ const GFX = (() => {
       this.root.position.set(p.x, p.y, p.z);
       this.yaw += angDiff(this.yaw, p.yaw) * Math.min(1, dt * (local ? 30 : 16));
       this.root.rotation.set(0, this.yaw, 0);
+      // crouching: a cartoon squash that keeps the feet on the ground
+      this.crouchW += ((p.crouch && !dead ? 1 : 0) - this.crouchW) * Math.min(1, dt * 12);
+      const cw = this.crouchW; this.spin.scale.set(1 + 0.1 * cw, 1 - 0.3 * cw, 1 + 0.1 * cw); this.spin.position.y = H / 2 * (1 - 0.3 * cw);
       const sp = Math.hypot(p.vx, p.vz);
       let anim;
       if (dead || p.emote === 2) anim = 'hurt';
@@ -1462,8 +1608,12 @@ const GFX = (() => {
       this.mixer.update(dt);
       // falling over (eliminated or the flop emote), the double-jump flip, landing squash
       const fallen = dead || p.emote === 2;
-      const target = fallen ? -Math.PI / 2 : 0;
-      this.tip.rotation.x += (target - this.tip.rotation.x) * Math.min(1, dt * (fallen ? 7 : 9));
+      // a flinch away from whoever hit this doodle
+      let flx = 0, flz = 0;
+      if (this.flT > 0) { this.flT -= dt; const k = Math.sin(Math.max(0, this.flT) / 0.28 * Math.PI) * 0.3, c = Math.cos(this.yaw), s = Math.sin(this.yaw); flz = (this.flX * s + this.flZ * c) * k; flx = (this.flX * c - this.flZ * s) * k; }
+      const target = fallen ? -Math.PI / 2 : flz;
+      this.tip.rotation.x += (target - this.tip.rotation.x) * Math.min(1, dt * (fallen ? 7 : 14));
+      this.tip.rotation.z += (-flx - this.tip.rotation.z) * Math.min(1, dt * 14);
       let flipA = 0;
       if (this.flip > 0) { this.flip += dt; flipA = Math.min(1, this.flip / 0.36); if (this.flip > 0.36 || p.ground) this.flip = 0; }
       this.spin.rotation.x = flipA ? -smooth(flipA) * TAU : 0;
@@ -1472,13 +1622,36 @@ const GFX = (() => {
       this.root.scale.set(1 + sq * 0.5, 1 - sq, 1 + sq * 0.5);
       // the finger gun: the right arm points at the aim
       this.kick = Math.max(0, this.kick - dt * 8);
-      this.aimW += ((p.aim && !fallen ? 1 : 0) - this.aimW) * Math.min(1, dt * 14);
+      const aimTo = p.aim && !fallen && !p.sprinting ? (p.reloadT > 0 ? 0.35 : 1) : 0;
+      this.aimW += (aimTo - this.aimW) * Math.min(1, dt * 14);
       if (this.armR && this.aimW > 0.01) {
         this.root.updateMatrixWorld(true);
         const sh = this.armR.getWorldPosition(_v), dir = _s.set(p.ax, p.ay, p.az).sub(sh).normalize();
         dir.y += this.kick * 0.35; dir.normalize();
         this.armR.parent.getWorldQuaternion(_q).invert(); dir.applyQuaternion(_q);
         this.armR.quaternion.slerp(new THREE.Quaternion().setFromUnitVectors(ARM_DIR, dir), this.aimW);
+      }
+      // the head looks up and down with the aim
+      if (this.head && p.aim && !fallen) {
+        const pitch = clamp(Math.atan2(p.ay - (p.y + 1.3), Math.hypot(p.ax - p.x, p.az - p.z)), -0.9, 0.9);
+        this.head.quaternion.premultiply(_q.setFromAxisAngle(X1, -pitch * 0.55 * this.aimW));
+      }
+      // the weapon in hand: along the arm, popping in after a switch, spun about during a reload
+      const wp = p.wp | 0;
+      if (wp !== this.wp) { this.wp = wp; this.swT = 0.3; }
+      if (this.swT > 0) this.swT -= dt;
+      this.relSpin = p.reloadT > 0 ? this.relSpin + dt * 9 : this.relSpin * Math.exp(-dt * 10);
+      for (let i = 1; i < 3; i++) {
+        const g = this.guns[i]; if (!g) continue;
+        g.visible = i === wp && show && !fallen && !this.fp && !!this.handR;
+        if (!g.visible) continue;
+        this.root.updateMatrixWorld(true);
+        const hp = this.handR.getWorldPosition(_s);
+        this.armR.getWorldQuaternion(_q); const dir = _v.copy(ARM_DIR).applyQuaternion(_q).normalize();
+        _m4.lookAt(hp, _v.add(hp), Y1); g.quaternion.setFromRotationMatrix(_m4);
+        if (this.relSpin > 0.01) g.quaternion.multiply(_q.setFromAxisAngle(Z1, Math.sin(this.relSpin) * 0.8));
+        g.position.copy(hp);
+        g.scale.setScalar(1.45 * (this.swT > 0 ? smooth(1 - this.swT / 0.3) : 1)); // a little big, so it reads from across the page
       }
       this.bubble.visible = p.alive && (p.shield > 0 || (p.inv && Math.floor(rt * 8) % 2 === 0));
       if (this.bubble.visible) this.bubble.material.color.set(p.shield > 0 ? '#9fe6ff' : '#ffffff');
@@ -1494,12 +1667,16 @@ const GFX = (() => {
     }
     hand(out) { this.root.updateMatrixWorld(true); return this.handR ? this.handR.getWorldPosition(out) : out.set(this.pos.x, this.pos.y + 1.1, this.pos.z); }
   }
-  const ARM_DIR = new THREE.Vector3(-1, 0, 0);
+  const ARM_DIR = new THREE.Vector3(-1, 0, 0), X1 = new THREE.Vector3(1, 0, 0), Y1 = new THREE.Vector3(0, 1, 0), Z1 = new THREE.Vector3(0, 0, 1);
+  const shadowOnly = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
   let rigs = [];
 
   // ---- ink shots: drawn from the shot events, moving in a straight line until their end event
   const shots = new Map();
-  function addShot(id, ox, oy, oz, dx, dy, dz, big, t0, own) { if (shots.size < SHOT_N) shots.set(id, { ox, oy, oz, dx, dy, dz, big, t0, end: null, own, slot: -1, trail: 0 }); }
+  function addShot(id, ox, oy, oz, dx, dy, dz, big, t0, own, wp, off) {
+    const W = WEAPONS[wp] || WEAPONS[0];
+    if (shots.size < SHOT_N) shots.set(id, { ox, oy, oz, dx, dy, dz, big, t0, end: null, own, slot: -1, trail: 0, v: W.speed, life: W.life, wp, off });
+  }
   function endShot(id, x, y, z, kind, t) { const s = shots.get(id); if (s) s.end = { x, y, z, kind, t }; else if (kind) splat(x, y, z, kind); }
   function splat(x, y, z, kind) {
     const c = kind === 2 ? '#c98b4b' : kind === 6 ? '#bff3ff' : kind === 3 ? '#2b2d4a' : '#3a3c5a';
@@ -1510,9 +1687,13 @@ const GFX = (() => {
     for (const [id, s] of shots) {
       const t = (s.own ? rtOwn : rtShots) - s.t0;
       if (s.end && (s.own ? rtOwn : rtShots) >= s.end.t - 0.001) { splat(s.end.x, s.end.y, s.end.z, s.end.kind); shots.delete(id); continue; }
-      if (t > BULLET_LIFE + 0.3) { shots.delete(id); continue; }
+      if (t > s.life + 0.3) { shots.delete(id); continue; }
       if (t < 0) continue;
-      const x = s.ox + s.dx * BULLET_V * t, y = s.oy + s.dy * BULLET_V * t, z = s.oz + s.dz * BULLET_V * t, sz = s.big ? 0.16 : 0.1;
+      let x = s.ox + s.dx * s.v * t, y = s.oy + s.dy * s.v * t, z = s.oz + s.dz * s.v * t;
+      let sz = s.big ? 0.16 : s.wp === 2 ? 0.075 : s.wp === 1 ? 0.075 : 0.1;
+      // your own first-person shots leave the muzzle and join the crosshair line, small while they're close to your eye
+      if (s.off) { const k = Math.max(0, 1 - t / 0.14); x += s.off.x * k; y += s.off.y * k; z += s.off.z * k; sz *= Math.min(1, 0.2 + t / 0.25); }
+      if (s.off && t < 0.2) { s.trail = 0; }
       _m4.makeScale(sz, sz, sz).setPosition(x, y, z); shotMesh.setMatrixAt(i++, _m4);
       if ((s.trail += dt) > 0.03) { s.trail = 0; puff(x, y, z, { c: '#565878', s0: sz * 0.8, s1: sz * 0.3, life: 0.22, drag: 0 }); }
     }
@@ -1575,6 +1756,12 @@ const GFX = (() => {
     if (cam.shake > 0 && !REDUCED) { camera.position.x += (Math.random() - 0.5) * cam.shake; camera.position.y += (Math.random() - 0.5) * cam.shake; cam.shake = Math.max(0, cam.shake - dt * 1.5); }
     camera.lookAt(cam.look);
   }
+  function rayDist(ox, oy, oz, dx, dy, dz, len) {
+    let t = 1; const ex = dx * len, ey = dy * len, ez = dz * len;
+    for (const b of camBoxes) { if (b.bottom > Math.max(oy, oy + ey) + 0.3 || b.top < Math.min(oy, oy + ey) - 0.3) continue; const k = segBox(ox, oy, oz, ex, ey, ez, b, 0); if (k < t) t = k; }
+    for (const l of MAP.lifts) { Object.assign(_cl, l); _cl.top = liftTop(l, cam.t); const k = segBox(ox, oy, oz, ex, ey, ez, _cl, 0); if (k < t) t = k; }
+    return t >= 1 ? Infinity : t * len;
+  }
   const ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   // where the mouse points: a doodle near the cursor first (aim assist), otherwise a flat sheet at chest height
   function aimAt(nx, ny, me, view, out) {
@@ -1596,23 +1783,31 @@ const GFX = (() => {
   function onEvent(e, view, t) {
     const [, type] = e, a = e.slice(2), P = view.players;
     const near = (x, z) => !view.focus || Math.hypot(x - view.focus.x, z - view.focus.z) < 30;
+    if (type === 'reload' || type === 'switch' || type === 'jump' || type === 'jump2') VM.onEvent(e, view);
     switch (type) {
       case 'shot': {
-        const [id, slot, ox, oy, oz, dx, dy, dz, big, t0] = a;
-        addShot(id, ox, oy, oz, dx, dy, dz, big, t0, slot === view.localSlot);
+        const [id, slot, ox, oy, oz, dx, dy, dz, big, t0, wp0] = a, wp = wp0 | 0, own = slot === view.localSlot;
+        let off = null;
+        if (own && VM.active) { const m = VM.muzzleWorld(_v); off = { x: m.x - ox, y: m.y - oy, z: m.z - oz }; puff(m.x, m.y, m.z, { vx: rand(-0.15, 0.15), vy: rand(0.2, 0.5), vz: rand(-0.15, 0.15), c: '#e7e3d6', s0: 0.008, s1: 0.03, life: 0.35, drag: 2 }); }
+        else if (near(ox, oz)) puff(ox + dx * 0.15, oy + dy * 0.15, oz + dz * 0.15, { c: '#ffd93d', s0: 0.12, s1: wp === 2 ? 0.4 : 0.25, life: 0.12 });
+        addShot(id, ox, oy, oz, dx, dy, dz, big, t0, own, wp, off);
         const r = rigs[slot]; if (r) r.kick = 1;
-        if (near(ox, oz)) puff(ox + dx * 0.15, oy + dy * 0.15, oz + dz * 0.15, { c: '#ffd93d', s0: 0.12, s1: 0.25, life: 0.12 });
-        if (slot === view.localSlot) SFX.play('shot'); else if (near(ox, oz)) SFX.play('shot', 0.35);
+        if (own) { if (!(App.net && App.net.role === 'client')) VM.fire(wp); }
+        else if (near(ox, oz)) SFX.play(['shot', 'pen', 'rifle'][wp] || 'shot', 0.35);
         break;
       }
+      case 'reload': if (a[0] !== view.localSlot) { const p = P[a[0]]; if (p && near(p.x, p.z)) SFX.play('magout', 0.3); } break;
+      case 'switch': if (a[0] !== view.localSlot) { const p = P[a[0]]; if (p && near(p.x, p.z)) SFX.play('swap', 0.3); } break;
       case 'bend': endShot(a[0], a[1], a[2], a[3], a[4], t); break;
       case 'hit': {
         const [v, by, amt, x, y, z, env] = a;
         const color = v === view.localSlot ? '#ff4d5e' : by === view.localSlot ? '#ffd23f' : '#ffffff';
         dmgText(x, y + 0.4, z, `-${amt}`, color);
         for (let k = 0; k < 6; k++) puff(x, y, z, { vx: rand(-3, 3), vy: rand(0, 3), vz: rand(-3, 3), c: k % 2 ? '#2b2d4a' : COLORS[v].hex, s0: 0.07, s1: 0.16, life: 0.4, g: 6 });
-        if (v === view.localSlot) { cam.shake = Math.max(cam.shake, 0.18 + amt / 120); HUD.flash(); SFX.play('hurt'); }
-        else if (by === view.localSlot) SFX.play('hit');
+        const att = by >= 0 ? P[by] : null;
+        if (att && rigs[v]) rigs[v].flinch(x - att.x, z - att.z);
+        if (v === view.localSlot) { cam.shake = Math.max(cam.shake, 0.18 + amt / 120); HUD.flash(); SFX.play('hurt'); if (att) { HUD.hurtFrom(by); VM.hurt(att.x, att.z, P[v], amt); } }
+        else if (by === view.localSlot) { SFX.play('hit'); HUD.hitMark(false); }
         break;
       }
       case 'block': { const p = P[a[0]]; if (p) dmgText(p.x, p.y + 1.6, p.z, 'blocked', '#7fd3ff'); break; }
@@ -1622,7 +1817,7 @@ const GFX = (() => {
         for (let k = 0; k < 16; k++) puff(x, y + 0.8, z, { vx: rand(-4, 4), vy: rand(1, 6), vz: rand(-4, 4), c: k % 3 ? '#2b2d4a' : COLORS[v].hex, s0: 0.12, s1: 0.32, life: 0.7, g: 9 });
         debris(x, y + 0.8, z, COLORS[v].hex, 6, 0.14, 4);
         HUD.feed(v, by, cause);
-        if (by === view.localSlot) { SFX.play('kill'); cam.shake = Math.max(cam.shake, 0.15); }
+        if (by === view.localSlot) { SFX.play('kill'); cam.shake = Math.max(cam.shake, 0.15); if (v !== by) HUD.hitMark(true); }
         else if (v === view.localSlot) SFX.play('down');
         break;
       }
@@ -1640,15 +1835,19 @@ const GFX = (() => {
       case 'arm': { const p = P[a[0]]; if (p) { for (let k = 0; k < 8; k++) puff(p.x, p.y + 0.5, p.z, { vx: rand(-3, 3), vy: rand(1, 4), vz: rand(-3, 3), c: '#ffcf3a', s0: 0.08, s1: 0.2, life: 0.4 }); dmgText(p.x, p.y + 1.8, p.z, 'BONK!', '#ffb02e'); } if (a[0] === view.localSlot) SFX.play('bonk'); break; }
       case 'tgt': { const tv = targetViews[a[0]]; if (tv) { const T = MAP.targets[a[0]]; for (let k = 0; k < 8; k++) puff(T.x, T.y + 1.35, T.z, { vx: rand(-2, 2), vy: rand(0, 2), vz: rand(-2, 2), c: k % 2 ? '#e63946' : '#ffffff', s0: 0.06, s1: 0.16, life: 0.4 }); } if (a[1] === view.localSlot) { SFX.play('hit'); HUD.note('Bullseye!', 0.8); } break; }
       case 'emote': if (a[1] === 1) { const p = P[a[0]]; if (p) for (let k = 0; k < 10; k++) puff(p.x, p.y + 2, p.z, { vx: rand(-2, 2), vy: rand(1, 3), vz: rand(-2, 2), c: ['#ffd93d', '#ff8fb1', '#7fb3ff'][k % 3], s0: 0.06, s1: 0.12, life: 0.7, g: 5 }); } break;
-      case 'spawn': { const p = P[a[0]]; if (p && view.state !== 'countdown') for (let k = 0; k < 10; k++) puff(p.x + rand(-0.4, 0.4), rand(0.1, 1.6), p.z + rand(-0.4, 0.4), { vy: rand(1, 2.5), c: COLORS[a[0]].hex, s0: 0.06, s1: 0.16, life: 0.6 }); break; }
+      case 'spawn': {
+        if (a[0] === view.localSlot) VM.onEvent(e, view); const p = P[a[0]]; if (p && view.state !== 'countdown') for (let k = 0; k < 10; k++) puff(p.x + rand(-0.4, 0.4), rand(0.1, 1.6), p.z + rand(-0.4, 0.4), { vy: rand(1, 2.5), c: COLORS[a[0]].hex, s0: 0.06, s1: 0.16, life: 0.6 }); break; }
     }
   }
 
   // ---- per frame
   let qualityT = 0, qualityN = 0, qualitySum = 0;
-  function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.fov = camera.aspect < 1 ? 66 : 50; camera.updateProjectionMatrix(); pollen.uniforms.uScale.value = innerHeight / 800 * pixelRatio; }
+  const tpLens = () => { const a = innerWidth / innerHeight, f = a < 1 ? 66 : 50; if (camera.fov !== f || camera.aspect !== a || camera.near !== 0.1) { camera.fov = f; camera.aspect = a; camera.near = 0.1; camera.updateProjectionMatrix(); } };
+  function resize() { renderer.setSize(innerWidth, innerHeight, false); tpLens(); pollen.uniforms.uScale.value = innerHeight / 800 * pixelRatio; }
   addEventListener('resize', resize); resize();
-  function frame(view, dt, rt, focus, aim) {
+  renderer.info.autoReset = false;
+  function frame(view, dt, rt, focus, aim, fp) {
+    renderer.info.reset();
     timeU.value += dt;
     const t = view.t;
     // structures that move
@@ -1698,8 +1897,15 @@ const GFX = (() => {
     }
     updateShots(view.shotTime ?? t, view.ownShotTime ?? t, dt);
     updateFx(dt);
-    if (focus) { cam.t = t; updateCamera(focus, aim, dt); const lr = rigs[view.localSlot]; if (lr && cam.eff < 1.1) lr.model.visible = false; sun.position.set(focus.x + 13, 26, focus.z + 9); sun.target.position.set(focus.x, 0, focus.z); }
+    rigs.forEach((r, i) => r.setFP(!!fp && i === view.localSlot));
+    if (focus) {
+      cam.t = t;
+      sun.position.set(focus.x + 13, 26, focus.z + 9); sun.target.position.set(focus.x, 0, focus.z);
+      if (fp) VM.place(focus, view, dt);
+      else { tpLens(); updateCamera(focus, aim, dt); const lr = rigs[view.localSlot]; if (lr && cam.eff < 1.1) lr.model.visible = false; }
+    }
     renderer.render(scene, camera);
+    if (fp) VM.render();
     updateDmg(dt);
     // keep it smooth: if frames run long for a few seconds, render fewer pixels
     qualityT += dt; qualitySum += dt; qualityN++;
@@ -1709,7 +1915,598 @@ const GFX = (() => {
   function hand(slot, out) { return rigs[slot] ? rigs[slot].hand(out) : out; }
   function screenOf(x, y, z, out) { _v.set(x, y, z).project(camera); out.x = (_v.x * 0.5 + 0.5) * innerWidth; out.y = (-_v.y * 0.5 + 0.5) * innerHeight; out.z = _v.z; return out; }
   function clearShots() { shots.clear(); }
-  return { setLock, info: () => ({ ...renderer.info.render, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures, pr: pixelRatio }), setupModel, buildRigs, frame, onEvent, aimAt, cam, camera, hand, screenOf, clearShots, rigs: () => rigs, LOW, get fps() { return qualityN / Math.max(1e-6, qualitySum); } };
+  const fpParts = { renderer, camera, toon, sun, ray: (...a) => rayDist(...a), puff };
+  return { fp: fpParts, rayDist, setLock, info: () => ({ ...renderer.info.render, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures, pr: pixelRatio }), setupModel, buildRigs, frame, onEvent, aimAt, cam, camera, hand, screenOf, clearShots, rigs: () => rigs, LOW, get fps() { return qualityN / Math.max(1e-6, qualitySum); } };
+})();
+
+// ===================================================================== first person: your settings, the camera at your eyes, your own hands and weapon
+const SET = (() => {
+  const D = { view: 'fp', fov: 90, vmFov: 52, sens: 1, invert: false, motion: 1, shake: 1, assist: true, lockTurn: true };
+  const R = { fov: [70, 110], vmFov: [45, 80], sens: [0.2, 3], motion: [0, 1], shake: [0, 1] };
+  const s = { ...D };
+  try { const j = JSON.parse(localStorage.getItem('dp.settings') || '{}'); for (const k in D) if (typeof j[k] === typeof D[k]) s[k] = R[k] ? clamp(j[k], R[k][0], R[k][1]) : j[k]; } catch { /* first visit */ }
+  if (s.view !== 'fp' && s.view !== 'tp') s.view = 'fp';
+  Object.defineProperty(s, 'save', { value() { try { localStorage.setItem('dp.settings', JSON.stringify(s)); } catch { /* private window */ } } });
+  Object.defineProperty(s, 'range', { value: R });
+  return s;
+})();
+
+const VM = (() => {
+  const { renderer, camera: wcam, toon, sun, ray, puff } = GFX.fp;
+  const INK = '#1e1d2b', GLOVE = '#fbfbf6', CUFF = '#c9cfdc';
+  const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+  const Q = () => new THREE.Quaternion();
+  const smooth = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
+  const seg = (t, a, b) => smooth((t - a) / (b - a));                     // 0 before a, 1 after b, eased between
+  const env = (t, a, b, c, d) => seg(t, a, b) * (1 - seg(t, c, d));       // rises a→b, holds, falls c→d
+  const ease = (rate, dt) => 1 - Math.exp(-rate * dt);                    // frame-rate independent approach
+  const hfovToV = (h, aspect) => 2 * Math.atan(Math.tan(h * Math.PI / 360) / aspect) * 180 / Math.PI;
+
+  // ---- the viewmodel scene: drawn after the world, over a cleared depth buffer, so it never pokes into walls
+  const scene = new THREE.Scene();
+  const vcam = new THREE.PerspectiveCamera(58, 1, 0.01, 4);
+  const hemi = new THREE.HemisphereLight('#ffffff', '#e4dac4', 0.82);
+  const key = new THREE.DirectionalLight('#fff1d8', 0.6);
+  scene.add(hemi, key, key.target);
+  const root = new THREE.Group(); scene.add(root);
+
+  // ---- building toon meshes with ink outlines out of simple round parts (one draw for the colours, one for the ink)
+  const lathe = (prof, n = 12) => new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(Math.max(r, 1e-4), y)), n);
+  function capsule(L, r0, r1 = r0, n = 12, k = 4) {   // along +y from 0 to L, round at both ends
+    const p = [];
+    for (let i = 0; i <= k; i++) { const a = -Math.PI / 2 + i / k * Math.PI / 2; p.push([Math.cos(a) * r0, Math.sin(a) * r0]); }
+    for (let i = 0; i <= k; i++) { const a = i / k * Math.PI / 2; p.push([Math.cos(a) * r1, L + Math.sin(a) * r1]); }
+    return lathe(p, n);
+  }
+  const ball = (rx, ry = rx, rz = rx, n = 14) => new THREE.SphereGeometry(1, n, Math.max(6, n - 4)).scale(rx, ry, rz);
+  const box = (x, y, z) => new THREE.BoxGeometry(x, y, z);
+  const toZ = g => g.rotateX(Math.PI / 2);    // +y becomes +z
+  const toNZ = g => g.rotateX(-Math.PI / 2);  // +y becomes -z (forward)
+  const M = (x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => new THREE.Matrix4().compose(V3(x, y, z), Q().setFromEuler(new THREE.Euler(rx, ry, rz)), V3(1, 1, 1));
+  const _c = new THREE.Color();
+  // parts: { g: geometry in its own frame, c: colour, m: where it goes, b: bone, fat: 'n' along normals (round parts) or 's' scaled (boxes, prisms) }
+  function merge(parts, w, skinned) {
+    const list = parts.map(pt => { const g = pt.g.index ? pt.g.toNonIndexed() : pt.g; if (!g.attributes.normal) g.computeVertexNormals(); return [pt, g]; });
+    let n = 0; for (const [, g] of list) n += g.attributes.position.count;
+    const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3), fat = new Float32Array(n * 3), mask = new Uint8Array(n);
+    const si = skinned ? new Uint16Array(n * 4) : null, sw = skinned ? new Float32Array(n * 4) : null;
+    const v = V3(), nn = V3(), f = V3(), nm = new THREE.Matrix3(), bb = new THREE.Box3(), ctr = V3(), sz = V3();
+    let o = 0;
+    for (const [pt, g] of list) {
+      const P = g.attributes.position, N = g.attributes.normal, m = pt.m || new THREE.Matrix4();
+      nm.getNormalMatrix(m); _c.set(pt.c);
+      if (pt.fat === 's') { bb.setFromBufferAttribute(P); bb.getCenter(ctr); bb.getSize(sz); }
+      const ww = w * (pt.wk ?? 1);
+      for (let i = 0; i < P.count; i++, o++) {
+        v.fromBufferAttribute(P, i); nn.fromBufferAttribute(N, i);
+        if (pt.fat === 's') f.set(ctr.x + (v.x - ctr.x) * (1 + 2 * ww / Math.max(sz.x, 0.004)), ctr.y + (v.y - ctr.y) * (1 + 2 * ww / Math.max(sz.y, 0.004)), ctr.z + (v.z - ctr.z) * (1 + 2 * ww / Math.max(sz.z, 0.004)));
+        else f.copy(v).addScaledVector(nn, ww);
+        v.applyMatrix4(m); f.applyMatrix4(m); nn.applyMatrix3(nm).normalize();
+        pos[o * 3] = v.x; pos[o * 3 + 1] = v.y; pos[o * 3 + 2] = v.z;
+        nor[o * 3] = nn.x; nor[o * 3 + 1] = nn.y; nor[o * 3 + 2] = nn.z;
+        fat[o * 3] = f.x; fat[o * 3 + 1] = f.y; fat[o * 3 + 2] = f.z;
+        col[o * 3] = _c.r; col[o * 3 + 1] = _c.g; col[o * 3 + 2] = _c.b; mask[o] = pt.tag || 0;
+        if (skinned) { si[o * 4] = pt.b || 0; sw[o * 4] = 1; }
+      }
+    }
+    const G = new THREE.BufferGeometry(), F = new THREE.BufferGeometry();
+    G.setAttribute('position', new THREE.BufferAttribute(pos, 3)); G.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); G.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    F.setAttribute('position', new THREE.BufferAttribute(fat, 3));
+    if (skinned) for (const X of [G, F]) { X.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); X.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4)); }
+    G.userData.mask = mask;
+    return [G, F];
+  }
+  // the hands and weapons here have their own materials (the world's have fog; these don't)
+  // a softer toon ramp for the hands (they're close, and lit from wherever you look)
+  const vmRamp = (() => { const t = new THREE.DataTexture(new Uint8Array([150, 196, 236, 255]), 4, 1, THREE.LuminanceFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
+  const vcMat = new THREE.MeshToonMaterial({ color: '#ffffff', gradientMap: vmRamp, vertexColors: true }), vcSkin = new THREE.MeshToonMaterial({ color: '#ffffff', gradientMap: vmRamp, vertexColors: true, skinning: true });
+  const inkMat = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide }), inkSkin = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide, skinning: true });
+  const worldMat = toon('#ffffff', { vertexColors: true }), worldInk = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
+  function solid(parts, w, world) {
+    const [G, F] = merge(parts, w, false), g = new THREE.Group();
+    const a = new THREE.Mesh(G, world ? worldMat : vcMat), b = new THREE.Mesh(F, world ? worldInk : inkMat);
+    a.castShadow = !!world; b.raycast = a.raycast = () => {};
+    g.add(a, b); return g;
+  }
+
+  // ---- hands: a cartoon glove on a sleeve, one skinned mesh per arm (upper arm, forearm, hand, three fingers and a thumb)
+  // Hand frame: the wrist at 0, fingers along +z, the back of the hand +y, the thumb on +x for the right hand and -x for the left.
+  const UP_L = 0.3, FO_L = 0.29, KN_Z = 0.088, P_L = 0.034, D_L = 0.028;
+  const POSES = {  // curl of each finger [index, middle, ring, thumb] x [base, tip], radians
+    open: [0.2, 0.15, 0.25, 0.2, 0.3, 0.25, 0.15, 0.1],
+    grip: [1.35, 1.25, 1.5, 1.35, 1.6, 1.4, 0.7, 0.5],
+    trigger: [0.75, 0.85, 1.5, 1.35, 1.6, 1.4, 0.7, 0.5],
+    point: [0, 0.02, 1.65, 1.55, 1.7, 1.55, -0.05, 0],
+    hammer: [0, 0.02, 1.65, 1.55, 1.7, 1.55, 0.75, 0.5],
+    cup: [0.85, 0.75, 1.0, 0.85, 1.15, 0.9, 0.35, 0.25],
+    hold: [1.05, 0.95, 1.2, 1.05, 1.35, 1.1, 0.45, 0.4],
+    pinch: [0.95, 0.7, 1.15, 0.9, 1.35, 1.1, 0.85, 0.45],
+    flat: [0.05, 0.05, 0.05, 0.05, 0.1, 0.05, 0.1, 0.05],
+  };
+  const _q = Q(), _q2 = Q(), _v = V3(), _v2 = V3(), _v3 = V3(), _m = new THREE.Matrix4(), X_AX = V3(1, 0, 0), Y_AX = V3(0, 1, 0), Z_AX = V3(0, 0, 1);
+  function basis(f, u, out) {  // a quaternion whose +z is f and +y is (as near as possible) u
+    const z = _v.copy(f).normalize(), y = _v2.copy(u).addScaledVector(z, -u.dot(z)).normalize(), x = _v3.crossVectors(y, z);
+    _m.makeBasis(x, y, z); return out.setFromRotationMatrix(_m);
+  }
+  class Arm {
+    constructor(side) {
+      this.side = side;
+      const B = Array.from({ length: 11 }, () => new THREE.Bone());
+      const [up, fo, ha, i0, i1, m0, m1, r0, r1, t0, t1] = B;
+      this.B = B; this.up = up; this.fo = fo; this.ha = ha;
+      this.fingers = [[i0, i1], [m0, m1], [r0, r1], [t0, t1]];
+      const fx = [0.026 * side, 0, -0.026 * side];
+      [[i0, i1], [m0, m1], [r0, r1]].forEach(([a, b], k) => { ha.add(a); a.add(b); a.position.set(fx[k], 0.003, KN_Z - Math.abs(k - 1) * 0.004); b.position.set(0, 0, P_L); a.quaternion.setFromAxisAngle(Y_AX, (1 - k) * 0.07 * side); });
+      ha.add(t0); t0.add(t1); t0.position.set(0.036 * side, -0.008, 0.03); t1.position.set(0, 0, 0.03);
+      const td = V3(0.62 * side, -0.3, 0.72), bend = V3(-side, -0.55, 0.35);
+      basis(td, bend.clone().multiplyScalar(-1), t0.quaternion);
+      this.rest = B.map(b => b.quaternion.clone());
+      this.curl = POSES.open.slice();
+      const holder = new THREE.Group(); holder.add(up, fo, ha); holder.updateMatrixWorld(true);
+      const W = (b) => b.matrixWorld.clone();
+      const parts = [
+        { g: capsule(UP_L, 0.044, 0.04), c: '#3b7bff', b: 0, m: W(up), tag: 1 },
+        { g: capsule(FO_L, 0.04, 0.032), c: '#3b7bff', b: 1, m: W(fo), tag: 1 },
+        { g: toZ(lathe([[0, -0.034], [0.036, -0.034], [0.047, -0.016], [0.051, -0.003], [0.043, 0.012], [0, 0.012]], 14)), c: CUFF, b: 2, m: W(ha) },
+        { g: ball(0.044, 0.025, 0.049), c: GLOVE, b: 2, m: W(ha).multiply(M(0, 0.001, 0.048)), fat: 's' },
+      ];
+      const fb = [3, 4, 5, 6, 7, 8, 9, 10];
+      [[i0, i1], [m0, m1], [r0, r1], [t0, t1]].forEach(([a, b], k) => {
+        const th = k === 3, r = th ? 0.0138 : 0.0128;
+        parts.push({ g: toZ(capsule(th ? 0.03 : P_L, r, r * 0.95, 10, 3)), c: GLOVE, b: fb[k * 2], m: W(a) });
+        parts.push({ g: toZ(capsule(th ? 0.024 : D_L, r * 0.95, r * 0.9, 10, 3)), c: GLOVE, b: fb[k * 2 + 1], m: W(b) });
+      });
+      const [G, F] = merge(parts, 0.0042, true);
+      this.geo = G;
+      this.mesh = new THREE.SkinnedMesh(G, vcSkin); this.ink = new THREE.SkinnedMesh(F, inkSkin);
+      this.mesh.add(up, fo, ha); root.add(this.mesh, this.ink);
+      this.mesh.updateMatrixWorld(true);
+      const sk = new THREE.Skeleton(B);
+      this.mesh.bind(sk); this.ink.bind(sk, this.mesh.matrixWorld);
+      this.mesh.frustumCulled = this.ink.frustumCulled = false;
+      this.S = V3(); this.E = V3();
+    }
+    color(hex) { _c.set(hex); const C = this.geo.attributes.color, mk = this.geo.userData.mask; for (let i = 0; i < mk.length; i++) if (mk[i] === 1) C.setXYZ(i, _c.r, _c.g, _c.b); C.needsUpdate = true; }
+    // place the hand (wrist position + orientation), bend the elbow to reach it, and pose the fingers
+    pose(S, Wp, Qh, pole, dt, target) {
+      const c = this.curl, k = ease(18, dt);
+      for (let i = 0; i < 8; i++) c[i] += (target[i] - c[i]) * k;
+      const d = _v.subVectors(Wp, S); let L = d.length();
+      // out of comfortable reach: the shoulder (off screen) comes forward so the elbow keeps a bend and the hand never lets go
+      const max = (UP_L + FO_L) * 0.9;
+      const sh = this.S.copy(S);
+      if (L > max) { sh.addScaledVector(d, (L - max) / L); L = max; }
+      if (L < 0.12) L = 0.12;
+      const dir = _v.subVectors(Wp, sh).normalize();
+      const ca = clamp((UP_L * UP_L + L * L - FO_L * FO_L) / (2 * UP_L * L), -1, 1), sa = Math.sqrt(1 - ca * ca);
+      const pl = _v2.copy(pole).addScaledVector(dir, -pole.dot(dir)).normalize();
+      const E = this.E.copy(sh).addScaledVector(dir, UP_L * ca).addScaledVector(pl, UP_L * sa);
+      this.up.position.copy(sh); this.up.quaternion.setFromUnitVectors(Y_AX, _v3.subVectors(E, sh).normalize());
+      this.fo.position.copy(E); this.fo.quaternion.setFromUnitVectors(Y_AX, _v3.subVectors(Wp, E).normalize());
+      this.ha.position.copy(Wp); this.ha.quaternion.copy(Qh);
+      this.fingers.forEach(([a, b], f) => {
+        a.quaternion.copy(this.rest[3 + f * 2]).multiply(_q.setFromAxisAngle(X_AX, c[f * 2]));
+        b.quaternion.copy(this.rest[4 + f * 2]).multiply(_q.setFromAxisAngle(X_AX, c[f * 2 + 1]));
+      });
+    }
+  }
+  const armR = new Arm(1), armL = new Arm(-1);
+
+  // ---- weapons. Weapon frame: forward -z, up +y, the right hand's grip near 0.
+  const PINK = '#f7a8bb', BLUE = '#3b6ff0', STEEL = '#b9c0cf', DARK = '#3a3c5a', PAPER = '#f6f3ea', YEL = '#ffcf3a', WOOD = '#e9c08a';
+  function penParts() {
+    return [
+      { g: toNZ(capsule(0.3, 0.026, 0.026, 16)), c: PAPER, m: M(0, 0, 0.11) },
+      { g: toNZ(lathe([[0.0262, 0], [0.024, 0.02], [0.016, 0.05], [0.011, 0.066], [0, 0.07]], 16)), c: STEEL, m: M(0, 0, -0.185) },
+      { g: toNZ(lathe([[0, 0], [0.0285, 0.004], [0.0285, 0.05], [0, 0.054]], 16)), c: BLUE, m: M(0, 0, -0.1) },
+      { g: box(0.012, 0.009, 0.17), c: BLUE, m: M(0, 0.03, -0.005), fat: 's' },
+      { g: box(0.007, 0.036, 0.009), c: BLUE, m: M(0, 0.048, -0.082), fat: 's' },
+      { g: ball(0.0055), c: '#ff4d5e', m: M(0, 0.067, -0.082) },
+      { g: box(0.008, 0.034, 0.01), c: BLUE, m: M(-0.008, 0.049, 0.07), fat: 's' },
+      { g: box(0.008, 0.034, 0.01), c: BLUE, m: M(0.008, 0.049, 0.07), fat: 's' },
+      { g: box(0.032, 0.095, 0.04), c: PINK, m: M(0, -0.068, 0.032, -0.25), fat: 's' },
+      { g: box(0.008, 0.024, 0.009), c: DARK, m: M(0, -0.036, -0.006, 0.3), fat: 's' },
+      { g: toNZ(lathe([[0.03, 0], [0.03, 0.006], [0.0, 0.007]], 16)), c: BLUE, m: M(0, 0, 0.115) },
+    ];
+  }
+  function penMag() { return [{ g: capsule(0.07, 0.012, 0.012, 12, 3), c: '#5b8def', m: M(0, -0.07, 0) }, { g: lathe([[0, 0], [0.0135, 0], [0.0135, 0.012], [0, 0.013]], 12), c: PAPER, m: M(0, -0.082, 0) }]; }
+  function penButton() { return [{ g: toZ(capsule(0.022, 0.012, 0.011, 12, 3)), c: BLUE, m: M(0, 0, 0) }]; }
+  function pencilParts() {
+    const hex = new THREE.CylinderGeometry(0.022, 0.022, 0.6, 6, 1); hex.rotateX(Math.PI / 2); hex.rotateZ(Math.PI / 6);
+    return [
+      { g: hex, c: YEL, m: M(0, 0, -0.1), fat: 's' },
+      { g: toNZ(lathe([[0.022, 0], [0.014, 0.04], [0.007, 0.075], [0, 0.077]], 12)), c: WOOD, m: M(0, 0, -0.4) },
+      { g: toNZ(lathe([[0.0075, 0], [0.004, 0.012], [0, 0.02]], 10)), c: DARK, m: M(0, 0, -0.472) },
+      { g: toNZ(lathe([[0, 0], [0.0242, 0.002], [0.0242, 0.036], [0, 0.038]], 14)), c: STEEL, m: M(0, 0, 0.236) },
+      { g: toZ(capsule(0.03, 0.023, 0.026, 14)), c: PINK, m: M(0, 0, 0.24) },
+      { g: ball(0.03, 0.05, 0.028), c: PINK, m: M(0, -0.012, 0.29), fat: 's' },
+      { g: toNZ(lathe([[0, 0], [0.019, 0.002], [0.019, 0.19], [0, 0.192]], 16)), c: '#5b8def', m: M(0, 0.055, 0.075) },
+      { g: toNZ(lathe([[0, 0], [0.0225, 0], [0.0225, 0.022], [0, 0.023]], 16)), c: BLUE, m: M(0, 0.055, 0.08) },
+      { g: toNZ(lathe([[0, 0], [0.0225, 0], [0.0225, 0.022], [0, 0.023]], 16)), c: BLUE, m: M(0, 0.055, -0.1) },
+      { g: toNZ(lathe([[0, 0], [0.016, 0.001], [0, 0.002]], 14)), c: '#cdefff', m: M(0, 0.055, -0.123) },
+      { g: box(0.012, 0.026, 0.05), c: DARK, m: M(0, 0.033, -0.01), fat: 's' },
+      { g: box(0.03, 0.095, 0.04), c: DARK, m: M(0, -0.066, 0.11, -0.25), fat: 's' },
+      { g: box(0.008, 0.024, 0.009), c: STEEL, m: M(0, -0.034, 0.072, 0.3), fat: 's' },
+    ];
+  }
+  // the sharpener crank on the left side works the action: an arm that turns about the x axis, a pink knob for the left hand
+  function crankParts() { return [{ g: box(0.006, 0.05, 0.009), c: STEEL, m: M(-0.008, -0.025, 0), fat: 's' }, { g: ball(0.011), c: PINK, m: M(-0.016, -0.05, 0) }, { g: capsule(0.012, 0.008, 0.008, 10, 2).rotateZ(Math.PI / 2), c: STEEL, m: M(0.004, 0, 0) }]; }
+  // grips: where a hand's anchor point (hand frame) lands on the weapon, which way the fingers point (f) and the back of the hand faces (u)
+  const PALM = V3(0, -0.026, 0.047), KNUCK = V3(0.026, 0.003, KN_Z);
+  const WDEF = [
+    { // the finger gun: the right hand is the gun, the left hand cups under it
+      hip: [0.36, -0.5, 0.52], ads: { sight: V3(0, 0.024, -0.06), dist: 0.62 }, adsRate: 8, muzzle: V3(0, 0.004, -0.074),
+      R: { at: V3(0, 0, 0), anchor: KNUCK, f: V3(0, 0.08, -1), u: V3(1, 0.2, 0), pose: 'point' },
+      L: { at: V3(-0.004, -0.05, 0.05), anchor: PALM, f: V3(0.75, 0.15, -0.55), u: V3(-0.25, -1, -0.15), pose: 'cup' },
+      kick: { z: 0.045, rx: 0.3, ry: 0.03, rz: 0.04, cam: 0.009 }, flash: 0.045, sprint: 1,
+    },
+    { // the pen blaster: pistol grip, the left hand under the blue band
+      hip: [0.4, -0.52, 0.6], ads: { sight: V3(0, 0.066, 0.07), dist: 0.44 }, adsRate: 7, muzzle: V3(0, 0, -0.26),
+      R: { at: V3(0.018, -0.062, 0.03), anchor: PALM, f: V3(0, -0.25, -0.97), u: V3(1, 0, 0), pose: 'trigger' },
+      L: { at: V3(0, -0.028, -0.125), anchor: PALM, f: V3(0.5, 0.05, -0.85), u: V3(-0.2, -1, 0), pose: 'hold' },
+      kick: { z: 0.028, rx: 0.07, ry: 0.025, rz: 0.03, cam: 0.0055 }, flash: 0.05, sprint: 1,
+      magAt: V3(0, -0.026, -0.072), buttonAt: V3(0, 0, 0.118),
+    },
+    { // the pencil rifle: a long pencil with a scope, the sharpener crank works the action
+      hip: [0.38, -0.5, 0.66], ads: { sight: V3(0, 0.055, 0.09), dist: 0.14 }, adsRate: 4.5, muzzle: V3(0, 0, -0.495),
+      R: { at: V3(0.018, -0.06, 0.108), anchor: PALM, f: V3(0, -0.25, -0.97), u: V3(1, 0, 0), pose: 'trigger' },
+      L: { at: V3(0, -0.024, -0.2), anchor: PALM, f: V3(0.5, 0.05, -0.85), u: V3(-0.2, -1, 0), pose: 'hold' },
+      kick: { z: 0.07, rx: 0.2, ry: 0.04, rz: 0.06, cam: 0.03 }, flash: 0.08, sprint: 1,
+      crankAt: V3(-0.022, 0.0, 0.17), scope: true,
+    },
+  ];
+  const guns = [null, solid(penParts(), 0.0034), solid(pencilParts(), 0.0034)];
+  const mag = solid(penMag(), 0.003), button = solid(penButton(), 0.003), crank = solid(crankParts(), 0.003);
+  for (const g of [guns[1], guns[2], mag, button, crank]) { g.visible = false; root.add(g); }
+  // the cartoon muzzle flash: an inked yellow star
+  const star = (r0, r1, n) => { const s = new THREE.Shape(); for (let i = 0; i <= n * 2; i++) { const a = i / (n * 2) * TAU, r = i % 2 ? r1 : r0; if (i) s.lineTo(Math.cos(a) * r, Math.sin(a) * r); else s.moveTo(r, 0); } return new THREE.ShapeGeometry(s); };
+  const flash = new THREE.Group();
+  const flashInk = new THREE.Mesh(star(1.18, 0.5, 7), new THREE.MeshBasicMaterial({ color: INK, depthWrite: false, transparent: true }));
+  const flashCol = new THREE.Mesh(star(1, 0.42, 7), new THREE.MeshBasicMaterial({ color: '#ffd93d', depthWrite: false, transparent: true }));
+  const flashCore = new THREE.Mesh(new THREE.CircleGeometry(0.34, 14), new THREE.MeshBasicMaterial({ color: '#fffdf4', depthWrite: false, transparent: true }));
+  flashCol.position.z = 0.001; flashCore.position.z = 0.002; flash.add(flashInk, flashCol, flashCore); flash.renderOrder = 10; flash.visible = false; root.add(flash);
+  // the same weapons for everyone else's doodles out in the world
+  function weaponMesh(i) {
+    if (i === 1) { const g = solid([...penParts(), ...penMag().map(p => ({ ...p, m: M(0, -0.026, -0.072).multiply(p.m) }))], 0.006, true); return g; }
+    if (i === 2) return solid([...pencilParts(), ...crankParts().map(p => ({ ...p, m: M(-0.022, 0, 0.17, 0.6).multiply(p.m) }))], 0.006, true);
+    return null;
+  }
+
+  // ---- springs, stepped at a fixed rate so the motion is the same at any frame rate
+  class Spr {
+    constructor(k, z) { this.k = k; this.d = 2 * z * Math.sqrt(k); this.x = V3(); this.v = V3(); }
+    step(t, h) { const x = this.x, v = this.v, k = this.k, d = this.d; v.x += (k * (t.x - x.x) - d * v.x) * h; v.y += (k * (t.y - x.y) - d * v.y) * h; v.z += (k * (t.z - x.z) - d * v.z) * h; x.addScaledVector(v, h); }
+    reset() { this.x.set(0, 0, 0); this.v.set(0, 0, 0); }
+  }
+  const S = {
+    swayR: new Spr(110, 0.72), swayP: new Spr(110, 0.72),       // weapon lag behind your look (rotation and position)
+    kickP: new Spr(240, 0.5), kickR: new Spr(200, 0.48),        // recoil (position and rotation)
+    bounce: new Spr(160, 0.55),                                 // jumping, falling and landing (weapon)
+    head: new Spr(120, 0.6), punch: new Spr(170, 0.5),          // landing dip and hit/shot punches (camera)
+  };
+  const ZERO = V3(), _t1 = V3(), _t2 = V3();
+  let acc = 0;
+
+  // ---- state
+  const st = {
+    on: false, pitch: 0, kick: 0, eyeH: EYE, camY: 0, snap: true, bobT: 0, bobA: 0, wasGround: true, minVy: 0, t: 0,
+    ads: 0, adsT: 0, sprint: 0, crouch: 0, wall: 0, wp: 0, sw: null, act: null, lastYaw: 0, lastPitch: 0, lvY: 0, lvP: 0,
+    fov: 90, flashT: 0, shake: 0, shakeT: 0, slot: -1, friction: 1, assistT: null, onTarget: false, scope: false, crankA: 0, magHand: false, btn: 0, lastShot: 0,
+  };
+  const look = V3(), eye = V3(), fwd = V3(), right = V3(), camQ = Q(), invQ = Q();
+  const gunPos = V3(), gunQ = Q(), hipPos = V3(), hipQ = Q(), adsPos = V3(), offR = new THREE.Euler(0, 0, 0, 'YXZ'), offQ = Q();
+  const muzzle = V3(), muzzleW = V3();
+
+  function dirOf(yaw, pitch, out) { const cp = Math.cos(pitch); return out.set(-Math.sin(yaw) * cp, Math.sin(pitch), -Math.cos(yaw) * cp); }
+  function lookDelta(dx, dy) {  // dx, dy in mouse pixels (other inputs scale to the same units)
+    if (!st.on || (Math.abs(dx) < 0.01 && Math.abs(dy) < 0.01)) return;   // (a captured mouse can report moves of nothing)
+    const W = WEAPONS[st.wp], zoom = 1 + (W.zoom - 1) * st.ads;
+    const k = 0.0022 * SET.sens * st.friction / Math.pow(zoom, 0.85);
+    GFX.cam.yaw -= dx * k;
+    st.pitch = clamp(st.pitch - dy * k * (SET.invert ? -1 : 1), -1.45, 1.45);
+    if (Math.abs(dx) + Math.abs(dy) > 1.5) GFX.cam.manualT = performance.now();   // a real turn of your own pauses the lock-on's turning for a moment
+  }
+  function face(x, y, z, me, rate) {  // turn toward a point (the lock-on and quick shot)
+    const ey = me.y + st.eyeH, dx = x - me.x, dz = z - me.z;
+    const yaw = Math.atan2(-dx, -dz), pitch = Math.atan2(y - ey, Math.hypot(dx, dz));
+    GFX.cam.yaw += angDiff(GFX.cam.yaw, yaw) * rate; st.pitch += (clamp(pitch, -1.45, 1.45) - st.pitch) * rate;
+  }
+  // where your shots go: along the crosshair (recoil climb included)
+  function aimPoint(me, out) {
+    const ey = me.y + (me.crouch ? EYE_CROUCH : EYE);
+    dirOf(GFX.cam.yaw, st.pitch + st.kick, _t1);
+    return out.set(me.x + _t1.x * 40, ey + _t1.y * 40, me.z + _t1.z * 40);
+  }
+  function setActive(on, me) {
+    if (on === st.on) return;
+    st.on = on;
+    if (on) { st.snap = true; for (const k in S) S[k].reset(); st.ads = st.adsT = 0; st.sw = null; st.act = null; st.kick = 0; if (me) st.wp = me.wp | 0; st.pitch = clamp(st.pitch, -0.6, 0.6); }
+    else { GFX.cam.init = false; HUD && HUD.scope(false); }
+  }
+  function reset(me) { st.snap = true; st.pitch = 0; st.kick = 0; st.act = null; st.sw = null; for (const k in S) S[k].reset(); if (me) st.wp = me.wp | 0; }
+  // the local doodle fired (offline and on the host from the shot event; on a client straight from your input)
+  function fire(wp) {
+    const W = WDEF[wp] || WDEF[0], K = W.kick, side = Math.random() < 0.5 ? -1 : 1;
+    SFX.play(['shot', 'pen', 'rifle'][wp] || 'shot', 1, 0.95 + Math.random() * 0.1);
+    if (!st.on) return;
+    const ads = 1 - st.ads * 0.55, mo = 0.5 + SET.motion * 0.5;
+    S.kickP.v.z += K.z * 30 * ads; S.kickP.v.y += K.z * 4 * ads;
+    S.kickR.v.x += K.rx * 28 * ads * mo; S.kickR.v.y += K.ry * 30 * side * mo; S.kickR.v.z += K.rz * 30 * side * mo;
+    st.kick += K.cam * (st.crouch > 0.5 ? 0.6 : 1);
+    S.punch.v.x += K.cam * 30 * SET.shake;
+    st.flashT = 0.055; flash.rotation.z = Math.random() * TAU; const fs = W.flash * (0.85 + Math.random() * 0.3); flash.scale.set(fs, fs, fs);
+    st.btn = 1; if (st.act && st.act.kind === 'inspect') st.act = null;
+    st.lastShot = performance.now();
+  }
+  function startSwitch(to) {
+    if (!st.on) { st.wp = to; return; }
+    const from = st.sw ? st.sw.to : st.wp;
+    if (to === from) return;
+    st.sw = { t: 0, from: st.sw ? st.sw.from : st.wp, to }; st.act = null;
+    SFX.play('swap', 0.7);
+  }
+  function startReload(wp) { if (!st.on || !WEAPONS[wp].mag) return; st.act = { kind: 'reload', wp, t: 0, dur: WEAPONS[wp].reload, s1: false, s2: false }; }
+  function inspect() { if (!st.on || st.sw || (st.act && st.act.kind === 'reload')) return; st.act = { kind: 'inspect', wp: st.wp, t: 0, dur: st.wp === 0 ? 2 : 2.4 }; }
+  function hurt(fromX, fromZ, me, amt) {
+    if (!st.on || !me) return;
+    const a = Math.atan2(fromX - me.x, fromZ - me.z), rel = angDiff(Math.atan2(-Math.sin(GFX.cam.yaw), -Math.cos(GFX.cam.yaw)), a);
+    const k = (0.6 + amt / 30) * SET.shake;
+    S.punch.v.z += Math.sin(rel) * 1.4 * k; S.punch.v.x -= Math.cos(rel) * 0.9 * k;
+    S.swayR.v.z += Math.sin(rel) * 2 * k;
+  }
+  function onEvent(e, view) {
+    const [, type] = e, a = e.slice(2), me = view.players[view.localSlot];
+    if (a[0] !== view.localSlot) return;
+    if (type === 'reload') startReload(a[1]);
+    else if (type === 'switch' && st.on && (st.sw ? st.sw.to : st.wp) !== a[1]) startSwitch(a[1]);
+    else if (type === 'spawn') reset(me);
+    else if (type === 'jump' || type === 'jump2') { S.bounce.v.y -= 0.5; S.head.v.y += 0.25 * SET.motion; }
+  }
+
+  // ---- every frame in first person: the camera, then the hands and weapon
+  function place(me, view, dt) {
+    st.t += dt;
+    const W = WEAPONS[st.wp], D = WDEF[st.wp];
+    const aspect = innerWidth / innerHeight;
+    // eyes: crouch lowers them smoothly; steps up and lifts are eased, falls and jumps are exact
+    const crouching = !!me.crouch;
+    st.eyeH += ((crouching ? EYE_CROUCH : EYE) - st.eyeH) * ease(14, dt);
+    const ty = me.y + st.eyeH;
+    if (st.snap || Math.abs(ty - st.camY) > 1.2 || !me.ground) st.camY = ty; else st.camY += (ty - st.camY) * ease(24, dt);
+    // landing: the bigger the fall, the deeper the dip
+    if (!me.ground) st.minVy = Math.min(st.minVy, me.vy);
+    if (me.ground && !st.wasGround && !st.snap) { const imp = clamp(-st.minVy / 14, 0, 1.2); S.head.v.y -= imp * 1.6 * SET.motion; S.bounce.v.y -= imp * 1.2; }
+    if (me.ground) st.minVy = 0;
+    st.wasGround = me.ground;
+    // walking bob: a figure eight timed to your real speed
+    const sp = Math.hypot(me.vx, me.vz), sprinting = !!me.sprinting && me.ground;
+    st.sprint += ((sprinting ? 1 : 0) - st.sprint) * ease(9, dt);
+    st.crouch += ((crouching ? 1 : 0) - st.crouch) * ease(10, dt);
+    st.bobT += dt * TAU * (0.2 * sp + 0.15) * (me.ground ? 1 : 0.3);
+    st.bobA += ((me.ground ? clamp(sp / RUN, 0, 1.4) : 0) - st.bobA) * ease(8, dt);
+    // aiming down the sights
+    const wantAds = Input.ads && !sprinting && !st.sw && !(st.act && st.act.kind === 'reload') && !me.stun;
+    st.adsT = clamp(st.adsT + dt * D.adsRate * (wantAds ? 1 : -1.3), 0, 1); st.ads = smooth(st.adsT);
+    // look speed (for the sway)
+    const dYaw = angDiff(st.lastYaw, GFX.cam.yaw), dPit = st.pitch - st.lastPitch; st.lastYaw = GFX.cam.yaw; st.lastPitch = st.pitch;
+    if (dt > 0) { st.lvY += (clamp(dYaw / dt, -12, 12) - st.lvY) * ease(22, dt); st.lvP += (clamp(dPit / dt, -12, 12) - st.lvP) * ease(22, dt); }
+    st.kick *= Math.exp(-dt * 6.5);
+    // the camera
+    const mo = SET.motion, bob = st.bobA * mo * (1 - st.ads * 0.8) * (1 + st.sprint * 0.5) * (1 - st.crouch * 0.4);
+    const bx = Math.sin(st.bobT) * 0.018 * bob, by = (Math.cos(st.bobT * 2) - 1) * 0.5 * 0.03 * bob;
+    let shk = 0;
+    if (GFX.cam.shake > 0) { shk = GFX.cam.shake * SET.shake; GFX.cam.shake = Math.max(0, GFX.cam.shake - dt * 1.5); }
+    if (REDUCED) shk = 0;
+    const T = st.t, sx = (Math.sin(T * 47) + Math.sin(T * 71 + 1.3)) * 0.5 * shk * 0.12, sy = (Math.sin(T * 53 + 2.1) + Math.sin(T * 89)) * 0.5 * shk * 0.12;
+    // step the springs
+    acc += Math.min(dt, 0.1);
+    const breathe = Math.sin(T * 1.7) * (1 - st.ads * 0.7);
+    while (acc >= 1 / 240) {
+      const h = 1 / 240;
+      S.head.step(ZERO, h); S.punch.step(ZERO, h); S.kickP.step(ZERO, h); S.kickR.step(ZERO, h); S.bounce.step(_t1.set(0, clamp(me.ground ? 0 : -me.vy * 0.004, -0.045, 0.04), 0), h);
+      const sw = (1 - st.ads * 0.75) * (0.4 + mo * 0.6);
+      S.swayR.step(_t2.set(clamp(st.lvP * 0.03, -0.2, 0.2) * sw, clamp(st.lvY * 0.035, -0.25, 0.25) * sw, clamp(st.lvY * 0.02, -0.12, 0.12) * sw), h);
+      S.swayP.step(_t2.set(clamp(-st.lvY * 0.006, -0.03, 0.03) * sw, clamp(-st.lvP * 0.005, -0.025, 0.025) * sw, 0), h);
+      acc -= h;
+    }
+    dirOf(GFX.cam.yaw, 0, fwd); right.set(-fwd.z, 0, fwd.x);
+    const vr = me.vx * right.x + me.vz * right.z, vf = me.vx * fwd.x + me.vz * fwd.z;
+    const roll = clamp(-vr * 0.004, -0.03, 0.03) * mo + S.punch.x.z * 0.05 + Math.sin(st.bobT) * 0.004 * bob + sx * 0.3;
+    eye.set(me.x, st.camY, me.z).addScaledVector(right, bx).add(_t1.set(0, by + S.head.x.y * 0.06, 0));
+    wcam.position.copy(eye);
+    offR.set(st.pitch + st.kick + S.punch.x.x * 0.04 + breathe * 0.0018 + sy, GFX.cam.yaw, roll, 'YXZ');
+    wcam.quaternion.setFromEuler(offR);
+    camQ.copy(wcam.quaternion); invQ.copy(camQ).invert();
+    // lens: your field of view, wider when sprinting, zoomed by the sights
+    const zoom = 1 + (W.zoom - 1) * st.ads, hf = SET.fov * (1 + st.sprint * 0.06);
+    const v = Math.min(hfovToV(hf, aspect), 100), fov = 2 * Math.atan(Math.tan(v * Math.PI / 360) / zoom) * 180 / Math.PI;
+    if (Math.abs(wcam.fov - fov) > 0.01 || wcam.near !== 0.05 || wcam.aspect !== aspect) { wcam.fov = fov; wcam.near = 0.05; wcam.aspect = aspect; wcam.updateProjectionMatrix(); }
+    const vf2 = Math.min(SET.vmFov, 85) * (1 - st.ads * 0.06);
+    if (vcam.fov !== vf2 || vcam.aspect !== aspect) { vcam.fov = vf2; vcam.aspect = aspect; vcam.updateProjectionMatrix(); }
+    // the scene's light, seen from where you look, so the hands are lit like the world around them
+    key.position.copy(sun.position).sub(sun.target.position).normalize().applyQuaternion(invQ);
+    hemi.position.set(0, 1, 0).applyQuaternion(invQ);
+    // keep the gun down when you're right up against a wall
+    dirOf(GFX.cam.yaw, st.pitch, look);
+    const wd = ray(eye.x, eye.y, eye.z, look.x, look.y, look.z, 1.0);
+    st.wall += ((wd < 1 ? clamp(1 - (wd - 0.35) / 0.55, 0, 1) : 0) - st.wall) * ease(10, dt);
+    // aim assist for touch and controllers: a little stickiness near rivals in sight
+    assist(me, view, dt);
+    // weapon switching: down, swap, up
+    if (st.sw) { st.sw.t += dt / 0.45; if (st.sw.t >= 0.5 && st.wp !== st.sw.to) { st.wp = st.sw.to; st.act = null; } if (st.sw.t >= 1) st.sw = null; }
+    else if ((me.wp | 0) !== st.wp && (me.switchT || 0) <= 0) st.wp = me.wp | 0;   // the host says otherwise: follow it
+    if (st.act) { st.act.t += dt / st.act.dur; if (st.act.t >= 1 || (st.act.kind === 'reload' && st.act.wp !== st.wp)) st.act = null; }
+    if (st.act && st.act.kind === 'reload' && me.reloadT <= 0 && st.act.t > 0.25 && !(App.net && App.net.role === 'client')) st.act = null;
+    pose(me, dt, W);
+    // the muzzle flash
+    if (st.flashT > 0) { st.flashT -= dt; flash.visible = st.flashT > 0 && !st.scope; flash.position.copy(muzzle).addScaledVector(Z_AX, -0.01); flash.quaternion.identity(); }
+    else flash.visible = false;
+    st.scope = !!D.scope && st.ads > 0.93 && !st.sw;
+    root.visible = !st.scope;
+    HUD.scope(st.scope);
+  }
+  // where a near rival sits relative to the crosshair (for aim assist and the crosshair colour)
+  const _tp = V3();
+  function assist(me, view, dt) {
+    st.friction = 1; st.onTarget = false;
+    dirOf(GFX.cam.yaw, st.pitch, look);
+    let best = null, bestA = 1;
+    for (const p of view.players) {
+      if (p.slot === view.localSlot || !p.alive || p.out) continue;
+      _tp.set(p.x, p.y + (p.crouch ? 0.6 : 0.95), p.z).sub(eye);
+      const d = _tp.length(); if (d > 70 || d < 0.5) continue;
+      const ang = Math.acos(clamp(_tp.dot(look) / d, -1, 1)), lim = Math.atan(0.42 / d);
+      if (ang < lim * 1.15 && ray(eye.x, eye.y, eye.z, _tp.x / d, _tp.y / d, _tp.z / d, d) >= d) st.onTarget = true;
+      const zone = Math.atan(1.3 / d) + 0.02;
+      if (ang < zone && ang / zone < bestA) { bestA = ang / zone; best = p; }
+    }
+    const useAssist = SET.assist && (TOUCH || Input.padActive) && best;
+    if (!useAssist) return;
+    _tp.set(best.x, best.y + (best.crouch ? 0.6 : 0.95), best.z).sub(eye); const d = _tp.length();
+    if (ray(eye.x, eye.y, eye.z, _tp.x / d, _tp.y / d, _tp.z / d, d) < d) return;
+    st.friction = 0.5 + 0.5 * bestA;
+    const moving = Math.hypot(me.vx, me.vz) > 1 || Input.firing;
+    if (moving) face(best.x, best.y + (best.crouch ? 0.6 : 0.95), best.z, me, Math.min(1, dt * 2.2) * (1 - bestA) * 0.6);
+  }
+
+  // ---- the weapon's pose in camera space, then the hands on it
+  const hipE = new THREE.Euler(), tmpQ = Q(), gripQ = Q(), wristP = V3(), shoulderR = V3(0.21, -0.36, -0.02), shoulderL = V3(-0.21, -0.36, -0.06);
+  const poleR = V3(0.8, -1, 0.15), poleL = V3(-0.8, -1, 0.15), _a = V3(), _b = V3();
+  const lCurl = POSES.open.slice(), rCurl = POSES.open.slice();
+  function mixPose(out, a, b, k) { const A = POSES[a], B = POSES[b]; for (let i = 0; i < 8; i++) out[i] = A[i] + (B[i] - A[i]) * k; return out; }
+  function pose(me, dt, Wd) {
+    const D = WDEF[st.wp], aspect = vcam.aspect, th = Math.tan(vcam.fov * Math.PI / 360);
+    // hip: a point low and to the right of the screen, at a fixed depth (so it sits in the same place on any screen)
+    const [nx, ny, dz] = D.hip;
+    hipPos.set(nx * th * aspect * dz, ny * th * dz, -dz);
+    hipQ.setFromEuler(hipE.set(0.03, 0.02, -0.025));
+    // aiming: the sight sits exactly on the line through the crosshair
+    adsPos.set(0, 0, -D.ads.dist).sub(D.ads.sight);
+    gunPos.lerpVectors(hipPos, adsPos, st.ads); gunQ.copy(hipQ).slerp(tmpQ.identity(), st.ads);
+    // the procedural layers: bob, breathing, sway, recoil, jumps and landings, sprint, crouch, walls, switching, actions
+    const mo = SET.motion, bob = st.bobA * mo * (1 - st.ads * 0.85) * (1 + st.sprint * 0.7);
+    const t = st.t, br = (1 - st.ads * 0.8) * (0.6 + 0.4 * mo);
+    let px = Math.sin(st.bobT) * 0.011 * bob + S.swayP.x.x + S.kickP.x.x;
+    let py = -Math.abs(Math.sin(st.bobT)) * 0.012 * bob + Math.sin(t * 1.7) * 0.0022 * br + S.swayP.x.y + S.bounce.x.y + S.kickP.x.y - S.head.x.y * 0.012;
+    let pz = S.kickP.x.z * (1 - st.ads * 0.4);
+    let rx = Math.cos(st.bobT * 2) * 0.012 * bob + Math.sin(t * 1.7 + 0.6) * 0.006 * br + S.swayR.x.x + S.kickR.x.x - S.bounce.x.y * 1.4;
+    let ry = Math.sin(st.bobT) * 0.012 * bob + S.swayR.x.y + S.kickR.x.y;
+    let rz = Math.sin(st.bobT) * 0.02 * bob + S.swayR.x.z + S.kickR.x.z;
+    dirOf(GFX.cam.yaw, 0, fwd); right.set(-fwd.z, 0, fwd.x);
+    const vr = me.vx * right.x + me.vz * right.z;
+    rz += clamp(-vr * 0.012, -0.08, 0.08) * mo * (1 - st.ads * 0.7); px += clamp(-vr * 0.0025, -0.015, 0.015) * mo;
+    const spw = st.sprint * (1 - st.ads);
+    rx += -0.38 * spw; ry += 0.28 * spw * D.sprint; rz += 0.3 * spw; px += -0.02 * spw; py += -0.06 * spw; pz += 0.03 * spw;
+    rz += -0.07 * st.crouch * (1 - st.ads); py += -0.008 * st.crouch;
+    const ww = st.wall * (1 - st.ads * 0.5);
+    rx += -0.75 * ww; ry += 0.25 * ww; py += -0.07 * ww; pz += 0.1 * ww;
+    if (st.sw) { const s = st.sw.t < 0.5 ? smooth(st.sw.t * 2) : 1 - smooth((st.sw.t - 0.5) * 2); rx += -1.0 * s; py += -0.24 * s; px += 0.04 * s; }
+    // actions: reloading and inspecting
+    let lOverride = null; st.magHand = false; st.crankA = 0;
+    const A = st.act;
+    if (A) {
+      const k = A.t;
+      if (A.kind === 'reload' && A.wp === 1) {
+        const w = env(k, 0, 0.12, 0.85, 1); rz += -0.55 * w; rx += 0.05 * w; px += -0.045 * w; py += -0.01 * w; ry += 0.1 * w;
+        const hit = env(k, 0.7, 0.75, 0.75, 0.85); rx += 0.08 * hit; py += 0.012 * hit;
+        lOverride = penReload(k);
+        if (!A.s1 && k > 0.24) { A.s1 = true; SFX.play('magout'); }
+        if (!A.s2 && k > 0.74) { A.s2 = true; SFX.play('magin'); }
+      } else if (A.kind === 'reload' && A.wp === 2) {
+        const w = env(k, 0, 0.14, 0.86, 1); rz += -0.45 * w; rx += 0.04 * w; px += -0.06 * w; py += 0.01 * w; ry += 0.14 * w;
+        const turn = seg(k, 0.2, 0.78); st.crankA = turn * TAU * 2;
+        lOverride = 'crank';
+        if (!A.s1 && k > 0.22) { A.s1 = true; SFX.play('crank'); A.c = 1; }
+        if (A.c && Math.floor(turn * 6) >= A.c && A.c < 6) { A.c++; SFX.play('crank', 0.7); }
+        if (!A.s2 && k > 0.82) { A.s2 = true; SFX.play('magin', 0.8, 0.8); }
+      } else if (A.kind === 'inspect') {
+        const a1 = env(k, 0.05, 0.3, 0.5, 0.65), a2 = env(k, 0.5, 0.65, 0.85, 1);
+        ry += 0.95 * a1 - 0.55 * a2; rz += 0.55 * a1 - 0.25 * a2; rx += 0.25 * a1 + 0.15 * a2; px += -0.1 * a1 - 0.06 * a2; py += 0.06 * a1 + 0.05 * a2; pz += -0.02 * a1;
+        if (st.wp === 0) { rx += 0.6 * a2; ry += -0.5 * a2; }
+      }
+    }
+    offQ.setFromEuler(offR.set(rx, ry, rz, 'YXZ'));
+    gunQ.premultiply(offQ); gunPos.x += px; gunPos.y += py; gunPos.z += pz;
+    // show the right weapon
+    for (let i = 1; i < 3; i++) if (guns[i]) guns[i].visible = st.wp === i;
+    const G = guns[st.wp];
+    if (G) { G.position.copy(gunPos); G.quaternion.copy(gunQ); }
+    // the pen blaster's click button and ink cartridge, the rifle's crank
+    button.visible = st.wp === 1; crank.visible = st.wp === 2;
+    st.btn = Math.max(0, st.btn - dt * 14);
+    if (st.wp === 1) { _a.copy(D.buttonAt).add(_b.set(0, 0, -0.012 * st.btn)).applyQuaternion(gunQ).add(gunPos); button.position.copy(_a); button.quaternion.copy(gunQ); }
+    if (st.wp === 2) { _a.copy(D.crankAt).applyQuaternion(gunQ).add(gunPos); crank.position.copy(_a); crank.quaternion.copy(gunQ).multiply(tmpQ.setFromAxisAngle(X_AX, 0.6 + st.crankA)); }
+    muzzle.copy(D.muzzle).applyQuaternion(gunQ).add(gunPos);
+    // hands
+    const fireAge = (performance.now() - st.lastShot) / 1000;
+    // right hand: on the grip (or it is the finger gun)
+    const R = D.R;
+    basis(_a.copy(R.f), _b.copy(R.u), gripQ); gripQ.premultiply(gunQ);
+    wristP.copy(R.anchor).applyQuaternion(gripQ).negate().add(_a.copy(R.at).applyQuaternion(gunQ).add(gunPos));
+    if (st.wp === 0) mixPose(rCurl, 'point', 'hammer', fireAge < 0.12 ? 1 - fireAge / 0.12 : A && A.kind === 'inspect' ? env(A.t, 0.7, 0.8, 0.9, 1) : 0);
+    else mixPose(rCurl, R.pose, 'grip', st.sprint * 0.7);
+    armR.pose(shoulderR, wristP, gripQ, poleR, dt, rCurl);
+    // left hand: on the front, or busy with a reload
+    const L = D.L;
+    basis(_a.copy(L.f), _b.copy(L.u), gripQ); gripQ.premultiply(gunQ);
+    wristP.copy(L.anchor).applyQuaternion(gripQ).negate().add(_a.copy(L.at).applyQuaternion(gunQ).add(gunPos));
+    let lp = L.pose;
+    if (lOverride === 'crank') {
+      const k = A.t, toK = env(k, 0.04, 0.2, 0.8, 0.96);
+      // the palm on the knob as it goes round, fingers forward, the back of the hand to the left
+      _a.set(-0.016, -0.05, 0).applyAxisAngle(X_AX, 0.6 + st.crankA).add(D.crankAt).add(_b.set(-0.014, 0, 0)).applyQuaternion(gunQ).add(gunPos);
+      basis(_b.set(0.05, -0.1, -1).applyQuaternion(gunQ), _v3.set(-1, 0.15, 0).applyQuaternion(gunQ), tmpQ);
+      _b.copy(PALM).applyQuaternion(tmpQ); _a.sub(_b);
+      wristP.lerp(_a, toK); gripQ.slerp(tmpQ, toK); lp = toK > 0.5 ? 'pinch' : L.pose;
+    } else if (lOverride) {
+      wristP.lerp(lOverride.p, lOverride.k); gripQ.slerp(lOverride.q, lOverride.k); lp = lOverride.pose;
+    }
+    armL.pose(shoulderL, wristP, gripQ, poleL, dt, lp === L.pose && st.sprint > 0.5 ? POSES.grip : POSES[lp]);
+    // the ink cartridge: in the gun, or in your left hand while you reload
+    mag.visible = st.wp === 1 && !(lOverride && lOverride.hidden);
+    if (st.wp === 1) {
+      if (lOverride && lOverride.inHand) { _a.set(0, -0.11, 0.05).applyQuaternion(armL.ha.quaternion).add(armL.ha.position); mag.position.copy(_a); mag.quaternion.copy(armL.ha.quaternion).multiply(tmpQ.setFromAxisAngle(X_AX, Math.PI)); }
+      else { mag.position.copy(D.magAt).applyQuaternion(gunQ).add(gunPos); mag.quaternion.copy(gunQ); }
+    }
+  }
+  // the pen blaster's reload, for the left hand: grab the cartridge, pull it out, bring a fresh one, push it in, slap it, back to the band
+  const RL = { p: V3(), q: Q(), k: 0, pose: 'hold', inHand: false, hidden: false };
+  function penReload(k) {
+    const D = WDEF[1];
+    const magBottom = _a.copy(D.magAt).add(_b.set(0, -0.085, 0));
+    const away = V3(-0.06, -0.32, 0.05);
+    let p, pose = 'pinch', inHand = false, hidden = false, w = 1;
+    if (k < 0.14) { p = magBottom.clone(); w = seg(k, 0, 0.14); pose = k > 0.08 ? 'pinch' : 'hold'; }
+    else if (k < 0.36) { inHand = true; p = magBottom.clone().lerp(away, seg(k, 0.17, 0.36)); }
+    else if (k < 0.5) { hidden = true; p = away.clone(); }
+    else if (k < 0.7) { inHand = true; p = away.clone().lerp(magBottom, seg(k, 0.5, 0.7)).add(_b.set(0, -0.02 * (1 - seg(k, 0.62, 0.7)), 0)); }
+    else if (k < 0.78) { inHand = true; p = magBottom.clone(); pose = 'flat'; }
+    else { p = magBottom.clone(); w = 1 - seg(k, 0.78, 1); pose = k > 0.86 ? 'hold' : 'flat'; }
+    // the palm comes up under the cartridge, fingers forward
+    basis(_b.set(0.35, 0.2, -0.9), _v3.set(-0.1, -1, 0.1), RL.q); RL.q.premultiply(gunQ);
+    RL.p.copy(p).applyQuaternion(gunQ).add(gunPos).sub(_b.copy(PALM).applyQuaternion(RL.q)).sub(_v3.set(0, 0.012, 0).applyQuaternion(RL.q));
+    if (k >= 0.36 && k < 0.7) { const d = k < 0.5 ? 1 : 1 - seg(k, 0.5, 0.7); RL.p.y -= 0.05 * d; }
+    RL.k = w; RL.pose = pose; RL.inHand = inHand; RL.hidden = hidden;
+    return RL;
+  }
+  function render() {
+    if (!st.on || !root.visible) return;
+    renderer.autoClear = false; renderer.clearDepth(); renderer.render(scene, vcam); renderer.autoClear = true;
+  }
+  // the muzzle, seen in the world (for the ink shot leaving it and the smoke)
+  function muzzleWorld(out) {
+    _v.copy(muzzle).applyMatrix4(vcam.projectionMatrix);
+    const tw = Math.tan(wcam.fov * Math.PI / 360);
+    _v2.set(_v.x * tw * wcam.aspect, _v.y * tw, -1).normalize().multiplyScalar(0.7).applyQuaternion(camQ);
+    return out.copy(wcam.position).add(_v2);
+  }
+  function setSlot(slot) { if (slot === st.slot || slot < 0) return; st.slot = slot; armR.color(COLORS[slot].hex); armL.color(COLORS[slot].hex); }
+  return {
+    st, SET, place, render, fire, startSwitch, startReload, inspect, hurt, onEvent, setActive, reset, lookDelta, face, aimPoint, muzzleWorld, weaponMesh, setSlot,
+    get active() { return st.on; }, get ads() { return st.ads; }, get pitch() { return st.pitch; }, set pitch(v) { st.pitch = v; },
+    get wp() { return st.sw ? st.sw.to : st.wp; }, puffAt: puff,
+    dbg: { guns, armL, armR, mag, crank, scene, vcam, root, WDEF, S },
+  };
 })();
 
 // ===================================================================== sound: small synthesized effects, no files
@@ -1737,6 +2534,13 @@ const SFX = (() => {
   }
   const S = {
     shot: (v, p) => { tone(760 * p, 260 * p, 0.07, 'square', 0.09 * v); noise(0.05, 0.12 * v, 2400, 900); },
+    pen: (v, p) => { tone(1300 * p, 520 * p, 0.045, 'square', 0.06 * v); noise(0.035, 0.1 * v, 3400, 1500); },
+    rifle: (v, p) => { tone(240 * p, 55 * p, 0.24, 'sawtooth', 0.11 * v); noise(0.28, 0.24 * v, 2200, 160); tone(1500 * p, 380 * p, 0.07, 'triangle', 0.07 * v); },
+    magout: v => { noise(0.06, 0.14 * v, 1600, 700); tone(520, 300, 0.05, 'square', 0.05 * v); },
+    magin: (v, p) => { tone(320 * p, 760 * p, 0.05, 'square', 0.07 * v); noise(0.05, 0.18 * v, 2600, 1200, 0.03); },
+    crank: v => { noise(0.05, 0.12 * v, 3200, 1900); tone(900, 700, 0.03, 'square', 0.03 * v); },
+    swap: v => { noise(0.09, 0.09 * v, 900, 2300); },
+    dry: v => { tone(1600, 1500, 0.025, 'square', 0.05 * v); },
     hit: v => { tone(520, 880, 0.06, 'triangle', 0.18 * v); },
     hurt: v => { tone(300, 120, 0.16, 'sawtooth', 0.13 * v); noise(0.08, 0.15 * v, 900, 300); },
     kill: v => { [660, 880, 1320].forEach((f, i) => tone(f, f, 0.12, 'triangle', 0.17 * v, i * 0.06)); },
@@ -1772,9 +2576,28 @@ const SFX = (() => {
 // ===================================================================== input: keyboard + mouse, touch sticks, gamepad
 const Input = (() => {
   const keys = {};
-  const st = { jc: 0, dc: 0, ec: 0, et: 0, qc: 0, seq: 0, mouseL: false, mouseR: false, nx: 0, ny: 0, mouseSeen: false,
-    stick: { x: 0, y: 0, id: null }, touchJump: false, touchFire: false, touchCam: null, rDrag: null,
-    aim: new THREE.Vector3(0, 1, 0), override: null, overrideT: 0, pad: null, padPrev: {}, enabled: false, quickWanted: false, camDrag: null };
+  const st = { jc: 0, dc: 0, ec: 0, et: 0, qc: 0, seq: 0, rc: 0, wi: -1, mouseL: false, mouseR: false, nx: 0, ny: 0, mouseSeen: false,
+    stick: { x: 0, y: 0, id: null }, touchJump: false, touchFire: false, touchCam: null, rDrag: null, touchAds: false, touchCrouch: false, padSprint: false, padT: -1e9,
+    aim: new THREE.Vector3(0, 1, 0), override: null, overrideT: 0, pad: null, padPrev: {}, enabled: false, quickWanted: false, camDrag: null, plFailed: false, wasLocked: false, wheelT: 0 };
+  const canvas = $('#view');
+  // first person on a computer: the page captures the mouse so it can turn you all the way round
+  const locked = () => document.pointerLockElement === canvas;
+  function lockPointer() {
+    if (TOUCH || st.plFailed || locked() || !canvas.requestPointerLock) return;
+    try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => { st.plFailed = true; }); } catch { st.plFailed = true; }
+  }
+  document.addEventListener('pointerlockerror', () => { st.plFailed = true; HUD.note('Move the mouse to look (push it to the edge to keep turning).', 3); });
+  document.addEventListener('pointerlockchange', () => {
+    if (locked()) { st.wasLocked = true; return; }
+    st.mouseL = st.mouseR = false;
+    // Esc let go of the mouse: pause, like any shooter (Resume captures it again)
+    if (st.wasLocked && VM.active && cur === 'game') App.togglePause();
+    st.wasLocked = false;
+  });
+  // weapons: 1/2/3, the wheel or a button cycles
+  const curWeapon = () => st.wi >= 0 ? st.wi : (App.lastView && App.lastView.players[App.lastView.localSlot] ? App.lastView.players[App.lastView.localSlot].wp | 0 : 0);
+  function pick(i) { if (!st.enabled) return; i = ((i % WEAPONS.length) + WEAPONS.length) % WEAPONS.length; if (i === curWeapon()) return; st.wi = i; VM.startSwitch(i); }
+  const cycle = d => pick(curWeapon() + d);
   const inField = e => e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA');
   addEventListener('keydown', e => {
     if (inField(e)) return;
@@ -1786,31 +2609,42 @@ const Input = (() => {
       if (e.code === 'KeyV') { st.ec++; st.et = 1; }
       if (e.code === 'KeyX') { st.ec++; st.et = 2; }
       if (e.code === 'KeyJ') st.quickWanted = true;
+      if (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3') pick(+e.code[5] - 1);
+      if (e.code === 'KeyR') st.rc++;
+      if (e.code === 'KeyF') VM.inspect();
     }
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
   });
   addEventListener('keyup', e => { keys[e.code] = false; });
   addEventListener('blur', () => { for (const k in keys) keys[k] = false; st.mouseL = st.mouseR = false; });
-  const canvas = $('#view');
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   let lastTouch = -1e9;
   addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') lastTouch = performance.now(); }, true);
   canvas.addEventListener('mousedown', e => {
     SFX.unlock();
     if (performance.now() - lastTouch < 1000) return;
+    // the first click in first person only captures the mouse
+    if (VM.active && !locked() && !st.plFailed && cur === 'game') { lockPointer(); if (!st.plFailed) return; }
+    if (VM.active) { if (e.button === 0) st.mouseL = true; else if (e.button === 2) st.mouseR = true; return; }
     if (e.button === 0) st.mouseL = true;
     else if (e.button === 2) { st.mouseR = true; st.rDrag = { x: e.clientX, y: e.clientY, moved: 0, drag: false }; }
     else if (e.button === 1) { st.camDrag = { x: e.clientX, y: e.clientY }; e.preventDefault(); }
   });
   addEventListener('mouseup', e => { if (e.button === 0) st.mouseL = false; else if (e.button === 2) { st.mouseR = false; st.rDrag = null; } else if (e.button === 1) st.camDrag = null; });
   addEventListener('mousemove', e => {
-    st.nx = e.clientX / innerWidth * 2 - 1; st.ny = -(e.clientY / innerHeight) * 2 + 1; st.mouseSeen = true;
+    if (!locked()) { st.nx = e.clientX / innerWidth * 2 - 1; st.ny = -(e.clientY / innerHeight) * 2 + 1; }
+    st.mouseSeen = true;
+    if (VM.active) { if ((locked() || st.plFailed) && st.enabled && performance.now() - lastTouch > 1000) VM.lookDelta(e.movementX || 0, e.movementY || 0); return; }
     // right-drag turns the camera (a right-click held still is steady aim)
     const rd = st.rDrag;
     if (rd) { const dx = e.clientX - rd.x, dy = e.clientY - rd.y; rd.moved += Math.abs(dx) + Math.abs(dy); if (rd.moved > 8) rd.drag = true; if (rd.drag) { GFX.cam.manualT = performance.now(); GFX.cam.yaw -= dx * 0.006; GFX.cam.pitch = clamp(GFX.cam.pitch + dy * 0.004, 0.12, 1.2); } rd.x = e.clientX; rd.y = e.clientY; }
     if (st.camDrag) { GFX.cam.manualT = performance.now(); GFX.cam.yaw -= (e.clientX - st.camDrag.x) * 0.006; GFX.cam.pitch = clamp(GFX.cam.pitch + (e.clientY - st.camDrag.y) * 0.004, 0.12, 1.2); st.camDrag.x = e.clientX; st.camDrag.y = e.clientY; }
   });
-  canvas.addEventListener('wheel', e => { e.preventDefault(); GFX.cam.dist = clamp(GFX.cam.dist * (1 + Math.sign(e.deltaY) * 0.08), 3.5, 15); }, { passive: false });
+  canvas.addEventListener('wheel', e => {
+    e.preventDefault();
+    if (VM.active) { const now = performance.now(); if (now - st.wheelT > 140 && Math.abs(e.deltaY) > 2) { st.wheelT = now; cycle(Math.sign(e.deltaY)); } return; }
+    GFX.cam.dist = clamp(GFX.cam.dist * (1 + Math.sign(e.deltaY) * 0.08), 3.5, 15);
+  }, { passive: false });
   // touch: the move stick on the left, buttons on the right; drag anywhere else to turn the camera
   const bindStick = (el, knob, S, onEnd) => {
     const move = e => { const r = el.getBoundingClientRect(), R = r.width / 2; let dx = e.clientX - (r.left + R), dy = e.clientY - (r.top + R); const l = Math.hypot(dx, dy); if (l > R) { dx *= R / l; dy *= R / l; } S.x = dx / R; S.y = dy / R; if (l > R * 0.3) S.moved = true; knob.style.transform = `translate(${dx}px, ${dy}px)`; };
@@ -1821,7 +2655,12 @@ const Input = (() => {
   };
   bindStick($('#stick'), $('#knob'), st.stick);
   canvas.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' || st.touchCam) return; st.touchCam = { id: e.pointerId, x: e.clientX, y: e.clientY }; });
-  canvas.addEventListener('pointermove', e => { const c = st.touchCam; if (!c || c.id !== e.pointerId) return; GFX.cam.manualT = performance.now(); GFX.cam.yaw -= (e.clientX - c.x) * 0.008; GFX.cam.pitch = clamp(GFX.cam.pitch + (e.clientY - c.y) * 0.005, 0.12, 1.2); c.x = e.clientX; c.y = e.clientY; });
+  canvas.addEventListener('pointermove', e => {
+    const c = st.touchCam; if (!c || c.id !== e.pointerId) return;
+    if (VM.active) { if (st.enabled) VM.lookDelta((e.clientX - c.x) * 1.6, (e.clientY - c.y) * 1.6); }
+    else { GFX.cam.manualT = performance.now(); GFX.cam.yaw -= (e.clientX - c.x) * 0.008; GFX.cam.pitch = clamp(GFX.cam.pitch + (e.clientY - c.y) * 0.005, 0.12, 1.2); }
+    c.x = e.clientX; c.y = e.clientY;
+  });
   const endCam = e => { if (st.touchCam && st.touchCam.id === e.pointerId) st.touchCam = null; };
   canvas.addEventListener('pointerup', endCam); canvas.addEventListener('pointercancel', endCam);
   const tap = (id, fn, up) => { const el = $(id); el.addEventListener('pointerdown', e => { e.preventDefault(); SFX.unlock(); fn(); }); if (up) { el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('pointerleave', up); } };
@@ -1831,18 +2670,41 @@ const Input = (() => {
   tap('#bFlop', () => { st.ec++; st.et = 2; });
   tap('#bShoot', () => { st.touchFire = true; }, () => { st.touchFire = false; });
   tap('#bLock', () => { App.toggleLock(); });
+  tap('#bAim', () => { st.touchAds = !st.touchAds; $('#bAim').classList.toggle('on', st.touchAds); });
+  tap('#bReload', () => { st.rc++; });
+  tap('#bSwap', () => { cycle(1); });
+  tap('#bCrouch', () => { st.touchCrouch = !st.touchCrouch; $('#bCrouch').classList.toggle('on', st.touchCrouch); });
+  // in first person, the shoot button also turns you while you hold it
+  (() => { const b = $('#bShoot'); let id = null, x = 0, y = 0;
+    b.addEventListener('pointerdown', e => { id = e.pointerId; x = e.clientX; y = e.clientY; try { b.setPointerCapture(e.pointerId); } catch { /* */ } });
+    b.addEventListener('pointermove', e => { if (e.pointerId !== id) return; if (VM.active && st.enabled) VM.lookDelta((e.clientX - x) * 1.6, (e.clientY - y) * 1.6); x = e.clientX; y = e.clientY; });
+    const end = e => { if (e.pointerId === id) id = null; }; b.addEventListener('pointerup', end); b.addEventListener('pointercancel', end);
+  })();
   // gamepad (polled)
-  function poll() {
+  function poll(dt = 0) {
+    // first person with the mouse but no capture: keep turning while the pointer sits at the edge
+    if (VM.active && st.plFailed && st.mouseSeen && !TOUCH && st.enabled) { const ex = Math.abs(st.nx) > 0.86 ? (st.nx - Math.sign(st.nx) * 0.86) / 0.14 : 0, ey = Math.abs(st.ny) > 0.9 ? (st.ny - Math.sign(st.ny) * 0.9) / 0.1 : 0; if (ex || ey) VM.lookDelta(ex * 700 * dt, -ey * 400 * dt); }
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     const g = pads && [...pads].find(p => p && p.connected);
     st.pad = null;
     if (!g) return;
     const dz = v => Math.abs(v) < 0.18 ? 0 : v, b = i => !!(g.buttons[i] && g.buttons[i].pressed), pv = st.padPrev;
-    const P = { lx: dz(g.axes[0] || 0), ly: dz(g.axes[1] || 0), rx: dz(g.axes[2] || 0), ry: dz(g.axes[3] || 0), a: b(0), b: b(1), x: b(2), y: b(3), lt: b(6), rt: b(7), start: b(9) };
+    const P = { lx: dz(g.axes[0] || 0), ly: dz(g.axes[1] || 0), rx: dz(g.axes[2] || 0), ry: dz(g.axes[3] || 0), a: b(0), b: b(1), x: b(2), y: b(3), lb: b(4), rb: b(5), lt: b(6), rt: b(7), start: b(9), l3: b(10), r3: b(11), up: b(12), down: b(13), left: b(14), right: b(15) };
+    if (P.lx || P.ly || P.rx || P.ry || P.a || P.b || P.x || P.y || P.lt || P.rt || P.lb || P.rb) st.padT = performance.now();
+    const fp = VM.active;
     if (st.enabled) {
       if (P.a && !pv.a) st.jc++;
-      if ((P.b || P.x) && !(pv.b || pv.x)) st.dc++;
-      if (P.y && !pv.y) { st.ec++; st.et = 1; }
+      if (fp) { if (P.x && !pv.x) st.rc++; if (P.y && !pv.y) cycle(1); if (P.l3 && !pv.l3) st.padSprint = !st.padSprint; if (P.r3 && !pv.r3) VM.inspect(); }
+      else { if ((P.b || P.x) && !(pv.b || pv.x)) st.dc++; if (P.y && !pv.y) { st.ec++; st.et = 1; } }
+      if (P.lb && !pv.lb) st.dc++;
+      if (P.rb && !pv.rb) App.toggleLock();
+      if (P.up && !pv.up) { st.ec++; st.et = 1; }
+      if (P.down && !pv.down) { st.ec++; st.et = 2; }
+      if (P.left && !pv.left) cycle(-1);
+      if (P.right && !pv.right) cycle(1);
+      if (Math.hypot(P.lx, P.ly) < 0.3) st.padSprint = false;
+      // the right stick looks around, faster the further you push it
+      if (fp && (P.rx || P.ry)) { const c = v => Math.sign(v) * Math.pow(Math.abs(v), 1.7); VM.lookDelta(c(P.rx) * 1150 * dt, c(P.ry) * 750 * dt); }
     }
     if (P.start && !pv.start) App.togglePause();
     st.padPrev = P; st.pad = P;
@@ -1850,18 +2712,28 @@ const Input = (() => {
   function camRel(x, z) { const s = Math.sin(GFX.cam.yaw), c = Math.cos(GFX.cam.yaw); return [x * c + z * s, -x * s + z * c]; }
   function build(me, dt) {
     let x = 0, z = 0;
+    const fp = VM.active;
     if (st.enabled) {
       if (keys.KeyA || keys.ArrowLeft) x -= 1; if (keys.KeyD || keys.ArrowRight) x += 1;
       if (keys.KeyW || keys.ArrowUp) z -= 1; if (keys.KeyS || keys.ArrowDown) z += 1;
       x += st.stick.x; z += st.stick.y;
       if (st.pad) { x += st.pad.lx; z += st.pad.ly; }
-      if (keys.KeyZ || keys.KeyC) { GFX.cam.yaw += dt * 1.8 * (keys.KeyZ ? 1 : -1); GFX.cam.manualT = performance.now(); }
+      if (!fp && (keys.KeyZ || keys.KeyC)) { GFX.cam.yaw += dt * 1.8 * (keys.KeyZ ? 1 : -1); GFX.cam.manualT = performance.now(); }
     }
     const l = Math.hypot(x, z); if (l > 1) { x /= l; z /= l; }
     const [mx, mz] = camRel(x, z);
-    let fire = st.enabled && (st.mouseL || false), aimMode = st.enabled && st.mouseR && !(st.rDrag && st.rDrag.drag);
+    let fire = st.enabled && (st.mouseL || false), aimMode = st.enabled && (fp ? st.mouseR : st.mouseR && !(st.rDrag && st.rDrag.drag));
+    if (st.enabled && st.touchAds) aimMode = true;
     const A = st.aim;
-    if (me) {
+    if (me && fp) {
+      // first person: the shot goes along the crosshair; J and the lock-on turn you toward a rival first
+      if (st.quickWanted) { st.quickWanted = false; if (App.quickTarget(me, A)) VM.face(A.x, A.y, A.z, me, 1); st.qc++; }
+      VM.aimPoint(me, A);
+      const pad = st.pad;
+      if (st.touchFire && st.enabled) fire = true;
+      if (pad && pad.rt) fire = st.enabled;
+      if (pad && pad.lt) aimMode = st.enabled;
+    } else if (me) {
       const pad = st.pad;
       if (st.overrideT > 0) { st.overrideT -= dt; A.copy(st.override); }
       else if (st.touchFire && st.enabled) {
@@ -1875,24 +2747,34 @@ const Input = (() => {
       } else if (pad && pad.rt) fire = st.enabled;
       if (pad && pad.lt) aimMode = st.enabled;
     }
-    // locked on: every shot aims at that rival, leading where they're running
+    // locked on: every shot aims at that rival, leading where they're running (first person: the view turns to them instead)
     let lock = false;
     const L = App.lock, tp = L && me && App.lastView ? App.lastView.players[L.slot] : null;
-    if (tp && tp.alive && !tp.out && st.enabled) {
+    if (fp) lock = !!(tp && tp.alive && !tp.out && st.enabled);
+    else if (tp && tp.alive && !tp.out && st.enabled) {
       // lead where they're running (a dash is too short to lead, so cap it at running speed)
-      const d = Math.hypot(tp.x - me.x, tp.z - me.z), lead = d / BULLET_V, sp = Math.hypot(tp.vx, tp.vz), k = sp > RUN ? RUN / sp : 1;
+      const d = Math.hypot(tp.x - me.x, tp.z - me.z), lead = d / WEAPONS[me.wp | 0].speed, sp = Math.hypot(tp.vx, tp.vz), k = sp > RUN ? RUN / sp : 1;
       A.set(tp.x + tp.vx * k * lead, tp.y + 1.0, tp.z + tp.vz * k * lead); lock = true; st.overrideT = 0;
       if (st.touchFire) fire = true;
     }
     if (st.quickWanted) { st.quickWanted = false; if (!lock && me && App.quickTarget(me, A)) { st.override = A.clone(); st.overrideT = 0.35; } st.qc++; }
+    const shift = keys.ShiftLeft || keys.ShiftRight;
+    // sprint: Shift in first person, a click of the left stick, or the touch stick pushed all the way forward
+    const sprint = st.enabled && (fp ? shift || st.padSprint : st.padSprint) || (st.enabled && fp && st.stick.y < -0.86 && Math.abs(st.stick.x) < 0.5);
+    const crouch = st.enabled && ((fp && keys.KeyC) || st.touchCrouch || (fp && st.pad && st.pad.b));
     return {
-      mx, mz, walk: !!(st.enabled && (keys.ShiftLeft || keys.ShiftRight)), aim: !!aimMode, lock, fire: !!fire,
+      mx, mz, walk: !!(st.enabled && !fp && shift), aim: !!aimMode, lock, fire: !!fire,
       jh: !!(st.enabled && (keys.Space || st.touchJump || (st.pad && st.pad.a))),
       ax: A.x, ay: A.y, az: A.z, jc: st.jc, dc: st.dc, ec: st.ec, et: st.et, qc: st.qc, seq: ++st.seq,
+      sprint: !!sprint, crouch: !!crouch, fp: !!fp, wi: st.wi, rc: st.rc,
     };
   }
-  function updateMouseAim(me, view) { if (!App.lock && st.mouseSeen && !TOUCH && st.overrideT <= 0 && !st.touchFire && !(st.pad && Math.hypot(st.pad.rx, st.pad.ry) > 0.3)) GFX.aimAt(st.nx, st.ny, me, view, st.aim); }
-  return { st, keys, build, poll, updateMouseAim, set enabled(v) { st.enabled = v; if (!v) { st.mouseL = st.mouseR = false; } }, get enabled() { return st.enabled; } };
+  function updateMouseAim(me, view) { if (VM.active) return; if (!App.lock && st.mouseSeen && !TOUCH && st.overrideT <= 0 && !st.touchFire && !(st.pad && Math.hypot(st.pad.rx, st.pad.ry) > 0.3)) GFX.aimAt(st.nx, st.ny, me, view, st.aim); }
+  return { st, keys, build, poll, updateMouseAim, lockPointer, locked, pick, cycle,
+    get ads() { return st.enabled && (st.mouseR || st.touchAds || !!(st.pad && st.pad.lt)); },
+    get firing() { return st.enabled && (st.mouseL || st.touchFire || !!(st.pad && st.pad.rt)); },
+    get padActive() { return performance.now() - st.padT < 4000; },
+    set enabled(v) { st.enabled = v; if (!v) { st.mouseL = st.mouseR = false; } }, get enabled() { return st.enabled; } };
 })();
 
 // ===================================================================== HUD and screens
@@ -2017,16 +2899,62 @@ const HUD = (() => {
       else note(`${nameOf(s)} is out!`, 1.5);
     } else if (type === 'end') { const w = a[0]; big(w === local ? 'You win!' : `${nameOf(w)} wins!`, 2); SFX.play(w === local ? 'win' : 'lose'); }
   }
-  return { update, feed, note, big, flash, onEvent, clearFeed() { feedEl.textContent = ''; } };
+  // ---- first person: crosshair, hit marker, damage direction, weapon and ink, the rifle scope, the mouse hint
+  const xh = $('#xhair'), hm = $('#hitm'), scopeEl = $('#scope'), ammoEl = $('#ammo'), clickEl = $('#clickHint');
+  const wName = $('#wName'), wCount = $('#wCount'), wMag = $('#wMag'), wBar = $('#wReload i'), wSlots = [...document.querySelectorAll('#wSlots span')];
+  const hurtEls = [...document.querySelectorAll('#hurtDir i')], hurtT = [0, 0, 0, 0];
+  let ammoKey = '', scopeOn = false, xhKey = '';
+  function hitMark(kill) { hm.classList.remove('on', 'kill'); void hm.offsetWidth; hm.classList.add('on'); if (kill) hm.classList.add('kill'); }
+  function hurtFrom(slot) { if (slot >= 0 && slot < 4) hurtT[slot] = 1.4; }
+  function scope(on) { if (on === scopeOn) return; scopeOn = on; scopeEl.hidden = !on; }
+  function fpHud(v, dt) {
+    const me = v.players[v.localSlot], fp = VM.active && me && me.alive;
+    // crosshair: opens with the weapon's spread, red on a rival
+    xh.hidden = !fp || scopeOn || VM.ads > 0.6;
+    if (!xh.hidden) {
+      const W = WEAPONS[VM.wp], spread = (VM.ads > 0.3 ? W.ads : W.hip) * (me.crouch ? 0.7 : 1) * (me.sprinting ? 1.6 : 1) + VM.st.kick * 0.5;
+      const gap = Math.round(5 + spread / Math.tan(GFX.camera.fov * Math.PI / 360) * innerHeight / 2);
+      const key = gap + '|' + VM.st.onTarget;
+      if (key !== xhKey) { xhKey = key; xh.style.setProperty('--g', gap + 'px'); xh.classList.toggle('on', VM.st.onTarget); }
+    }
+    // weapons and ink (shown in third person too, for the weapon you hold)
+    ammoEl.hidden = !(me && me.alive && !me.out);
+    if (!ammoEl.hidden) {
+      const wp = me.wp | 0, W = WEAPONS[wp], n = W.mag ? (me.ammo ? me.ammo[wp] : W.mag) : -1, rel = me.reloadT > 0;
+      const key = `${wp}|${n}|${rel}|${VM.wp}`;
+      if (key !== ammoKey) {
+        ammoKey = key; wName.textContent = W.name;
+        wCount.textContent = n < 0 ? '∞' : String(n); wMag.textContent = n < 0 ? '' : ` / ${W.mag}`;
+        wCount.classList.toggle('low', n >= 0 && n <= Math.ceil(W.mag / 4));
+        wSlots.forEach((el, i) => el.classList.toggle('on', i === VM.wp));
+      }
+      wBar.parentElement.hidden = !rel;
+      if (rel) wBar.style.width = `${(1 - me.reloadT / W.reload) * 100}%`;
+    }
+    // where hits came from: an arc around the crosshair pointing at the shooter
+    const yaw = GFX.cam.yaw, fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+    hurtEls.forEach((el, i) => {
+      if (hurtT[i] > 0) hurtT[i] -= dt;
+      const on = hurtT[i] > 0 && me && me.alive && v.players[i];
+      el.hidden = !on; if (!on) return;
+      const a = v.players[i], dx = a.x - me.x, dz = a.z - me.z;
+      const ang = Math.atan2(dx * -fz + dz * fx, dx * fx + dz * fz);
+      el.style.transform = `translate(-50%, -50%) rotate(${ang}rad)`; el.style.opacity = Math.min(1, hurtT[i] / 0.5).toFixed(2);
+    });
+    clickEl.hidden = !(fp && !TOUCH && !Input.locked() && !Input.st.plFailed && cur === 'game' && !Input.padActive);
+  }
+  return { update: (v, dt) => { update(v, dt); fpHud(v, dt); }, feed, note, big, flash, onEvent, hitMark, hurtFrom, scope, clearFeed() { feedEl.textContent = ''; } };
 })();
 
 // ===================================================================== networking: one host is the authority, everyone else sends input
 const INTERP = 0.12;
-const encInput = i => [i.seq, Math.round(i.mx * 100), Math.round(i.mz * 100), (i.walk ? 1 : 0) | (i.aim ? 2 : 0) | (i.fire ? 4 : 0) | (i.jh ? 8 : 0) | (i.lock ? 16 : 0), Math.round(i.ax * 10), Math.round(i.ay * 10), Math.round(i.az * 10), i.jc, i.dc, i.ec, i.et, i.qc];
+const encInput = i => [i.seq, Math.round(i.mx * 100), Math.round(i.mz * 100), (i.walk ? 1 : 0) | (i.aim ? 2 : 0) | (i.fire ? 4 : 0) | (i.jh ? 8 : 0) | (i.lock ? 16 : 0), Math.round(i.ax * 10), Math.round(i.ay * 10), Math.round(i.az * 10), i.jc, i.dc, i.ec, i.et, i.qc,
+  (i.sprint ? 1 : 0) | (i.crouch ? 2 : 0) | (i.fp ? 4 : 0), i.wi, i.rc];
 const decInput = a => {
   if (!Array.isArray(a)) return IDLE;
   const n = k => num(a[k]);
-  return { seq: n(0) | 0, mx: clamp(n(1) / 100, -1, 1), mz: clamp(n(2) / 100, -1, 1), walk: !!(n(3) & 1), aim: !!(n(3) & 2), fire: !!(n(3) & 4), jh: !!(n(3) & 8), lock: !!(n(3) & 16), ax: n(4) / 10, ay: n(5) / 10, az: n(6) / 10, jc: n(7) | 0, dc: n(8) | 0, ec: n(9) | 0, et: clamp(n(10) | 0, 0, 2), qc: n(11) | 0 };
+  return { seq: n(0) | 0, mx: clamp(n(1) / 100, -1, 1), mz: clamp(n(2) / 100, -1, 1), walk: !!(n(3) & 1), aim: !!(n(3) & 2), fire: !!(n(3) & 4), jh: !!(n(3) & 8), lock: !!(n(3) & 16), ax: n(4) / 10, ay: n(5) / 10, az: n(6) / 10, jc: n(7) | 0, dc: n(8) | 0, ec: n(9) | 0, et: clamp(n(10) | 0, 0, 2), qc: n(11) | 0,
+    sprint: !!(n(12) & 1), crouch: !!(n(12) & 2), fp: !!(n(12) & 4), wi: a[13] === undefined ? -1 : clamp(num(a[13], -1) | 0, -1, WEAPONS.length - 1), rc: n(14) | 0 };
 };
 const CODE_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ';
 const newCode = () => Array.from({ length: 4 }, () => CODE_ABC[(Math.random() * CODE_ABC.length) | 0]).join('');
@@ -2035,7 +2963,8 @@ const decodePlayers = s => (s.p || []).map((a, i) => {
   const f = num(a[9]) | 0;
   return { slot: i, name: cleanName(r[0]) || 'Doodler', bot: !!r[1], peer: typeof r[2] === 'string' ? r[2] : '', x: num(a[0]), y: num(a[1]), z: num(a[2]), vx: num(a[3]), vy: num(a[4]), vz: num(a[5]), yaw: num(a[6]), hp: num(a[7]), lives: num(a[8]),
     alive: !!(f & 1), ground: !!(f & 2), out: !!(f & 4), dash: !!(f & 8), stun: !!(f & 16), aim: !!(f & 32), inv: !!(f & 64), emote: f & 128 ? 1 : f & 256 ? 2 : 0, aiming: !!(f & 1024),
-    pw: PW_CODES[num(a[10]) | 0] || '', pwT: num(a[11]), shield: num(a[12]), kills: num(a[13]) | 0, score: num(a[14]) | 0, ack: num(a[15]) | 0, ax: num(a[16]), ay: num(a[17]), az: num(a[18]), respawnT: num(a[19]), place: num(a[20]) | 0, dmg: num(a[21]) | 0, emoteT: num(a[22]), stunT: num(a[23]), dashCd: num(a[24]), airJumps: num(a[25], 1) };
+    pw: PW_CODES[num(a[10]) | 0] || '', pwT: num(a[11]), shield: num(a[12]), kills: num(a[13]) | 0, score: num(a[14]) | 0, ack: num(a[15]) | 0, ax: num(a[16]), ay: num(a[17]), az: num(a[18]), respawnT: num(a[19]), place: num(a[20]) | 0, dmg: num(a[21]) | 0, emoteT: num(a[22]), stunT: num(a[23]), dashCd: num(a[24]), airJumps: num(a[25], 1),
+    wp: clamp(num(a[26]) | 0, 0, WEAPONS.length - 1), ammo: [0, num(a[27], WEAPONS[1].mag), num(a[28], WEAPONS[2].mag)], reloadT: num(a[29]), switchT: num(a[30]), crouch: !!(f & 2048), sprinting: !!(f & 4096), fp: !!(f & 8192) };
 });
 
 class Net {
@@ -2193,12 +3122,17 @@ class Net {
   adopt(sv, hard) {
     const P = this.pred;
     const wasAlive = P.alive;
+    this.me = sv;
     Object.assign(P, { hp: sv.hp, lives: sv.lives, out: sv.out, shield: sv.shield, pw: sv.pw, pwT: sv.pwT, kills: sv.kills, score: sv.score, inv: sv.inv ? Math.max(P.inv, 0.1) : 0, name: sv.name });
     if (sv.stun) P.stunT = Math.max(P.stunT, Math.min(0.2, sv.stunT));
     if (!sv.alive) { P.alive = false; Object.assign(P, { x: sv.x, y: sv.y, z: sv.z, vx: 0, vy: 0, vz: 0, respawnT: sv.respawnT }); this.hist = []; return; }
     if (hard || !wasAlive) { P.alive = true; Object.assign(P, { x: sv.x, y: sv.y, z: sv.z, vx: sv.vx, vy: sv.vy, vz: sv.vz, yaw: sv.yaw, ground: sv.ground, airJumps: sv.airJumps }); this.hist = []; this.vOff.set(0, 0, 0); return; }
     const h = this.hist.find(e => e.seq === sv.ack);
-    if (!h) return;
+    if (!h) {
+      // the host's answer is older than anything remembered (a long stall): if we've drifted, take the host's word
+      if (this.hist.length && sv.ack < this.hist[0].seq && Math.hypot(sv.x - P.x, sv.z - P.z) > 1.5) { Object.assign(P, { x: sv.x, y: sv.y, z: sv.z, vx: sv.vx, vy: sv.vy, vz: sv.vz }); this.hist = []; this.vOff.set(0, 0, 0); }
+      return;
+    }
     const dx = sv.x - h.x, dy = sv.y - h.y, dz = sv.z - h.z, d = Math.hypot(dx, dy, dz);
     if (d > 2.5) { Object.assign(P, { x: sv.x, y: sv.y, z: sv.z, vx: sv.vx, vy: sv.vy, vz: sv.vz }); this.hist = []; this.vOff.set(0, 0, 0); return; }
     if (d > 0.02) {
@@ -2221,10 +3155,14 @@ class Net {
       if (inp.ec !== P.lec) { P.lec = inp.ec; if (P.ground && !P.emote) { P.emote = inp.et; P.emoteT = inp.et === 1 ? 1.6 : 1.5; } }
       // the shot itself is the host's; here only the facing, the recoil and the arm kick, so it feels instant
       if (this.fireCd > 0) this.fireCd -= DT;
-      if ((inp.fire || inp.qc !== P.lqc) && this.fireCd <= 0 && st !== 'countdown' && P.emote !== 2) {
+      const wp = VM.wp, Wp = WEAPONS[wp], sv = this.me;
+      // not while switching or reloading, nor with an empty cartridge (the host starts the reload)
+      const busy = VM.st.sw || (VM.st.act && VM.st.act.kind === 'reload') || (sv && (sv.reloadT > 0 || sv.switchT > 0.05 || (Wp.mag && sv.wp === wp && sv.ammo[wp] <= 0)));
+      if ((inp.fire || inp.qc !== P.lqc) && this.fireCd <= 0 && st !== 'countdown' && P.emote !== 2 && !busy) {
         const dx0 = inp.ax - P.x, dz0 = inp.az - P.z, l = Math.hypot(dx0, inp.ay - P.y - 1.1, dz0) || 1;
-        const rk = inp.aim ? 0.8 : 1.8; P.vx -= dx0 / l * rk; P.vz -= dz0 / l * rk; P.aimT = 0.6;
-        this.fireCd = P.pw === 't' ? 0.26 : FIRE_EVERY; const r = GFX.rigs()[P.slot]; if (r) r.kick = 1;
+        const rk = Wp.kick * (inp.aim ? 0.45 : 1) * (P.crouch ? 0.5 : 1); P.vx -= dx0 / l * rk; P.vz -= dz0 / l * rk; P.aimT = 0.6;
+        this.fireCd = Wp.every * (P.pw === 't' ? 1.3 : 1); const r = GFX.rigs()[P.slot]; if (r) r.kick = 1;
+        VM.fire(wp);
       }
       P.lqc = inp.qc;
       const fx = (type, ...a) => { if (App.lastView) GFX.onEvent([0, type, ...a], App.lastView, 0); };
@@ -2345,7 +3283,8 @@ const App = {
     const s = MAP.spawns[Math.max(0, this.localSlot)] || MAP.spawns[0];
     // the controls card shows for the first seconds of each match (H brings it back)
     clearTimeout(this.keysT); $('#keys').hidden = TOUCH; this.keysT = setTimeout(() => { $('#keys').hidden = true; }, 12000);
-    GFX.cam.yaw = Math.atan2(s.x, s.z);
+    GFX.cam.yaw = Math.atan2(s.x, s.z); VM.pitch = 0; Input.st.touchAds = Input.st.touchCrouch = false;
+    if (SET.view === 'fp') Input.lockPointer();
     SFX.unlock();
   },
   leaveAll() { this.unlock(); if (this.net) { this.net.leave(); this.net = null; } this.match = null; this.client = null; this.mode = 'menu'; this.paused = false; Input.enabled = false; },
@@ -2353,7 +3292,7 @@ const App = {
   netError(msg) { if (this.net) { this.net.leave(); this.net = null; } this.match = null; this.client = null; this.mode = 'menu'; Input.enabled = false; show('menu'); $('#netHint').textContent = msg; },
   togglePause() {
     if (this.mode === 'menu') return;
-    if (!$('#pause').hidden) { show('game'); this.paused = false; Input.enabled = true; if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); return; }
+    if (!$('#pause').hidden || cur === 'settings') { show('game'); this.paused = false; Input.enabled = true; if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); if (SET.view === 'fp') Input.lockPointer(); return; }
     if (cur !== 'game') return;
     this.paused = this.mode !== 'online'; Input.enabled = false; $('#pauseNote').hidden = this.mode !== 'online'; show('pause');
   },
@@ -2422,8 +3361,9 @@ const App = {
 let cur = 'menu';
 function show(name) {
   cur = name;
-  for (const id of ['menu', 'lobby', 'results', 'pause', 'connecting']) $('#' + id).hidden = id !== name;
-  const inGame = name === 'game' || name === 'pause' || name === 'results';
+  for (const id of ['menu', 'lobby', 'results', 'pause', 'connecting', 'settings']) $('#' + id).hidden = id !== name;
+  const inGame = name === 'game' || name === 'pause' || name === 'results' || (name === 'settings' && App.mode !== 'menu');
+  if (name !== 'game' && Input.locked()) { Input.st.wasLocked = false; try { document.exitPointerLock(); } catch { /* */ } }
   $('#hud').hidden = !inGame;
   $('#touch').hidden = !(name === 'game' && TOUCH);
   document.body.dataset.screen = name;
@@ -2436,8 +3376,9 @@ function newDemo() { demo.m = new Match({ mode: 'ffa', roster: botRoster(4, 'nor
 newDemo();
 const pv = (p, x, y, z, W) => ({
   slot: p.slot, name: p.name, bot: p.bot, x, y, z, vx: p.vx, vy: p.vy, vz: p.vz, yaw: p.yaw, hp: p.hp, lives: p.lives, alive: p.alive, out: p.out, ground: p.ground,
-  dash: p.dashT > 0, stun: p.stunT > 0, aim: p.aiming || p.locked || p.aimT > 0, ax: p.ax, ay: p.ay, az: p.az, inv: p.inv > 0, shield: p.shield, pw: p.pw, pwT: p.pwT, emote: p.emote,
+  dash: p.dashT > 0, stun: p.stunT > 0, aim: p.aiming || p.locked || p.aimT > 0 || p.fp, ax: p.ax, ay: p.ay, az: p.az, inv: p.inv > 0, shield: p.shield, pw: p.pw, pwT: p.pwT, emote: p.emote,
   kills: p.kills, score: p.score, dmg: p.dmg, respawnT: p.respawnT, place: p.place, floor: support(W, x, z, y + 0.05),
+  wp: p.wp, ammo: p.ammo, reloadT: p.reloadT, switchT: p.switchT, crouch: p.crouch, sprinting: p.sprinting, fp: p.fp, aiming: p.aiming,
 });
 function matchView(m, alpha, localSlot) {
   const t = m.t + alpha * DT, W = App.W.update(t, m.crateFlags());
@@ -2481,7 +3422,7 @@ function clientView(net, dt) {
   if (P && ls >= 0 && players[ls]) {
     net.vOff.multiplyScalar(Math.exp(-dt * 12));
     const x = P.x + net.vOff.x, y = P.y + net.vOff.y, z = P.z + net.vOff.z, inp = Input.st;
-    Object.assign(players[ls], { x, y, z, vx: P.vx, vy: P.vy, vz: P.vz, yaw: P.yaw, ground: P.ground, dash: P.dashT > 0, alive: P.alive && players[ls].alive, emote: P.emote, aim: !!(Input.st.mouseR || P.aimT > 0 || (inp.mouseL && Input.enabled)), ax: inp.aim.x, ay: inp.aim.y, az: inp.aim.z, floor: support(W, x, z, y + 0.05) });
+    Object.assign(players[ls], { x, y, z, vx: P.vx, vy: P.vy, vz: P.vz, yaw: P.yaw, ground: P.ground, dash: P.dashT > 0, alive: P.alive && players[ls].alive, emote: P.emote, aim: !!(Input.st.mouseR || P.aimT > 0 || (inp.mouseL && Input.enabled) || VM.active), ax: inp.aim.x, ay: inp.aim.y, az: inp.aim.z, floor: support(W, x, z, y + 0.05), crouch: P.crouch, sprinting: P.sprinting, fp: VM.active });
   }
   return { t: est, state: c.state, sd: c.sd, zone: zoneRadius(est), practice: c.practice, players, localSlot: ls, crates: c.crates, spawners: c.spawners, drops: c.drops, targets: c.targets, ranking: c.ranking, shotTime: rt, ownShotTime: est };
 }
@@ -2504,7 +3445,7 @@ function loop(now) {
   lastFrame = now;
   const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now;
   if (!GFX.ready) return;
-  Input.poll();
+  Input.poll(dt);
   let view;
   const net = App.net;
   if (App.mode === 'online' && net && net.role === 'client') {
@@ -2518,7 +3459,11 @@ function loop(now) {
   const meV = view.players[view.localSlot];
   const playing = App.mode !== 'menu' && meV;
   let focus = null, aim = null; // (aim: where the camera leans toward)
-  if (playing && meV.alive) { focus = meV; Input.updateMouseAim(meV, view); aim = TOUCH ? null : Input.st.aim; view.spectating = 0; }
+  // first person while you're alive and in the match (your doodle shows in third person while it cheers, falls over or is out)
+  const fpOn = SET.view === 'fp' && !!playing && meV.alive && !meV.out && !meV.emote && (cur === 'game' || cur === 'pause' || cur === 'settings');
+  VM.setActive(fpOn, meV); if (fpOn) VM.setSlot(view.localSlot);
+  document.body.classList.toggle('fp', fpOn);
+  if (playing && meV.alive) { focus = meV; Input.updateMouseAim(meV, view); aim = TOUCH || fpOn ? null : Input.st.aim; view.spectating = 0; }
   else if (playing && !meV.out) { focus = meV; view.spectating = 0; }
   else if (App.mode !== 'menu' && view.players.length) {
     const alive = view.players.filter(p => p.alive && !p.out);
@@ -2529,12 +3474,18 @@ function loop(now) {
   }
   view.focus = focus;
   // after a respawn, face the middle of the page
-  if (App.reorient && playing && meV.alive) { App.reorient = false; GFX.cam.yaw = Math.atan2(meV.x, meV.z); GFX.cam.init = false; }
+  if (App.reorient && playing && meV.alive) { App.reorient = false; GFX.cam.yaw = Math.atan2(meV.x, meV.z); GFX.cam.init = false; VM.pitch = 0; }
   // locked on: the camera swings round so the rival stays in front of you
   if (App.mode !== 'menu') App.updateLock(dt);
   const lockT = App.lock && playing && meV.alive ? view.players[App.lock.slot] : null;
   GFX.setLock(lockT ? App.lock.slot : -1);
-  if (lockT && cur === 'game') {
+  if (lockT && cur === 'game' && fpOn) {
+    // first person: your view turns to keep that rival on the crosshair, leading where they run (moving the mouse yourself wins for a moment)
+    if (SET.lockTurn && now - GFX.cam.manualT > 800) {
+      const d = Math.hypot(lockT.x - meV.x, lockT.z - meV.z), lead = d / WEAPONS[meV.wp | 0].speed, sp = Math.hypot(lockT.vx, lockT.vz), k = sp > RUN ? RUN / sp : 1;
+      VM.face(lockT.x + lockT.vx * k * lead, lockT.y + (lockT.crouch ? 0.6 : 0.95), lockT.z + lockT.vz * k * lead, meV, Math.min(1, dt * 9));
+    }
+  } else if (lockT && cur === 'game') {
     // the camera keeps that rival in front of you wherever they go (a quick drag of your own still wins for a moment)
     if (now - GFX.cam.manualT > 800) {
       const want = Math.atan2(meV.x - lockT.x, meV.z - lockT.z);
@@ -2555,7 +3506,7 @@ function loop(now) {
     GFX.cam.yaw += dt * 0.05; GFX.cam.dist += (48 - GFX.cam.dist) * Math.min(1, dt * 2); GFX.cam.pitch += (0.48 - GFX.cam.pitch) * Math.min(1, dt * 2);
     focus = { x: 0, y: 0, z: 0 };
   } else if (GFX.cam.dist > 15.5) { GFX.cam.dist = camGame.dist; GFX.cam.pitch = camGame.pitch; GFX.cam.init = false; }
-  GFX.frame(view, dt, now / 1000, focus, aim);
+  GFX.frame(view, dt, now / 1000, focus, aim, fpOn ? VM : null);
   if (App.mode !== 'menu') {
     HUD.update(view, dt);
     if (view.state === 'ended' && !App.resultsShown) { if (!App.endT) App.endT = now; if (now - App.endT > 2400) App.showResults(view); }
@@ -2602,6 +3553,24 @@ function loop(now) {
   $('#bResume').onclick = click(() => App.togglePause());
   $('#bQuit').onclick = click(() => App.toMenu());
   $('#bHelp').onclick = click(() => { $('#keys').hidden = !$('#keys').hidden; });
+  // settings: from the menu or the pause card, back to where you came from
+  let setFrom = 'menu';
+  const openSettings = () => { setFrom = cur; show('settings'); paintSettings(); };
+  $('#bMenuSettings').onclick = click(openSettings);
+  $('#bSettings').onclick = click(openSettings);
+  $('#bSetDone').onclick = click(() => { SET.save(); if (setFrom === 'pause') show('pause'); else show(setFrom === 'settings' ? 'menu' : setFrom); });
+  const keysFor = () => { $('#keysFP').hidden = SET.view !== 'fp'; $('#keysTP').hidden = SET.view === 'fp'; };
+  const setView = v => { SET.view = v; SET.save(); keysFor(); paintSettings(); };
+  const segs = [
+    seg($('#setView'), () => SET.view, setView),
+    seg($('#setInvert'), () => SET.invert ? 'on' : 'off', v => { SET.invert = v === 'on'; SET.save(); }),
+    seg($('#setAssist'), () => SET.assist ? 'on' : 'off', v => { SET.assist = v === 'on'; SET.save(); }),
+    seg($('#setLockTurn'), () => SET.lockTurn ? 'on' : 'off', v => { SET.lockTurn = v === 'on'; SET.save(); }),
+  ];
+  const ranges = [['#setFov', 'fov', v => `${v}°`], ['#setVm', 'vmFov', v => `${v}°`], ['#setSens', 'sens', v => `${(+v).toFixed(2)}×`], ['#setMotion', 'motion', v => `${Math.round(v * 100)}%`], ['#setShake', 'shake', v => `${Math.round(v * 100)}%`]];
+  for (const [id, k, fmt] of ranges) { const el = $(id), out = el.nextElementSibling; el.addEventListener('input', () => { SET[k] = clamp(+el.value, SET.range[k][0], SET.range[k][1]); out.textContent = fmt(SET[k]); }); el.addEventListener('change', () => SET.save()); }
+  function paintSettings() { segs.forEach(f => f()); for (const [id, k, fmt] of ranges) { const el = $(id); el.value = SET[k]; el.nextElementSibling.textContent = fmt(SET[k]); } }
+  keysFor();
   try { GFX.cam.follow = localStorage.getItem('dp.camfollow2') === 'on'; } catch { /* */ } // off unless you switch it on
   const paintFollow = () => { $('#bFollow').textContent = `Camera follows your doodle: ${GFX.cam.follow ? 'on' : 'off'}`; $('#bFollow').setAttribute('aria-pressed', String(GFX.cam.follow)); };
   paintFollow();
@@ -2617,6 +3586,7 @@ function loop(now) {
     if (e.code === 'Tab' && cur === 'game') { e.preventDefault(); spec(e.shiftKey ? -1 : 1); }
     if (e.code === 'KeyH' && cur === 'game') $('#keys').hidden = !$('#keys').hidden;
     if (e.code === 'KeyQ' && cur === 'game' && !e.repeat) App.toggleLock();
+    if (e.code === 'KeyT' && cur === 'game' && !e.repeat) { setView(SET.view === 'fp' ? 'tp' : 'fp'); HUD.note(SET.view === 'fp' ? 'First person' : 'Third person', 1); if (SET.view === 'fp') Input.lockPointer(); else if (Input.locked()) { Input.st.wasLocked = false; document.exitPointerLock(); } }
     if (e.code === 'KeyM' && !e.repeat) mute();
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden && cur === 'game' && App.mode !== 'online') App.togglePause(); });
@@ -2645,7 +3615,7 @@ function loop(now) {
   }, err => { $('#loading').textContent = 'The doodle model could not load: ' + (err && err.message || err); });
   requestAnimationFrame(loop);
 })();
-if (DEBUG) window.DP = { App, Match, MAP, GFX, Input, HUD, Net, demo, get view() { return App.lastView; } };
+if (DEBUG) window.DP = { App, Match, MAP, GFX, Input, HUD, Net, VM, SET, demo, support, segBlocked, WEAPONS, get view() { return App.lastView; } };
 
 })();
 </script>
