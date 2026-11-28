@@ -102,20 +102,7 @@ kbd { font-family: var(--display); font-size: 13px; border: 1.5px solid var(--in
 /* touch controls */
 #touch { position: fixed; inset: 0; pointer-events: none; z-index: 4; }
 #touch > * { pointer-events: auto; }
-.stick { position: fixed; width: 128px; height: 128px; border-radius: 50%; border: 2.5px dashed rgba(30, 29, 43, 0.5); background: rgba(255, 255, 255, 0.45); touch-action: none; }
-.knob { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%; border: 2.5px solid var(--ink); pointer-events: none; }
-#stick { left: max(22px, calc(env(safe-area-inset-left, 0px) + 12px)); bottom: calc(22px + env(safe-area-inset-bottom, 0px)); }
-#knob { background: var(--marker); }
-.pad { position: fixed; border-radius: 50%; border: 2.5px solid var(--ink); background: #fff; font-family: var(--display); font-size: 20px; box-shadow: 2px 3px 0 var(--ink); touch-action: none; }
-.pad:active { transform: translate(1px, 2px); box-shadow: 1px 1px 0 var(--ink); }
-#bShoot { width: 88px; height: 88px; right: max(132px, calc(env(safe-area-inset-right, 0px) + 122px)); bottom: calc(118px + env(safe-area-inset-bottom, 0px)); background: #f4a6b7; font-size: 22px; }
-#bJump { width: 94px; height: 94px; right: max(24px, calc(env(safe-area-inset-right, 0px) + 14px)); bottom: calc(24px + env(safe-area-inset-bottom, 0px)); background: var(--marker); font-size: 22px; }
-#bDash { width: 82px; height: 82px; right: max(136px, calc(env(safe-area-inset-right, 0px) + 126px)); bottom: calc(22px + env(safe-area-inset-bottom, 0px)); background: #b9dbf8; }
-#bCheer { width: 50px; height: 50px; font-size: 15px; left: max(28px, calc(env(safe-area-inset-left, 0px) + 18px)); bottom: calc(168px + env(safe-area-inset-bottom, 0px)); background: #b5ea9f; }
-#bLock { width: 56px; height: 56px; font-size: 16px; right: max(40px, calc(env(safe-area-inset-right, 0px) + 30px)); bottom: calc(216px + env(safe-area-inset-bottom, 0px)); background: #fff; }
-#bLock.on { background: #ff4d5e; color: #fffdf4; }
 #lockChip { position: fixed; left: 50%; bottom: calc(58px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--paper); border: 3px solid var(--red); border-radius: 8px 5px 9px 6px; padding: 0 12px 1px; font-family: var(--display); font-size: 18px; white-space: nowrap; }
-#bFlop { width: 50px; height: 50px; font-size: 15px; left: max(88px, calc(env(safe-area-inset-left, 0px) + 78px)); bottom: calc(176px + env(safe-area-inset-bottom, 0px)); background: #e6e2d6; }
 /* first person: crosshair, hit marker, damage arcs, weapon card, scope, mouse hint */
 #xhair { position: fixed; left: 50%; top: 50%; width: 0; height: 0; --g: 6px; pointer-events: none; }
 #xhair i { position: absolute; background: var(--ink); box-shadow: 0 0 0 1.5px rgba(255, 253, 244, 0.85); border-radius: 2px; }
@@ -144,18 +131,76 @@ kbd { font-family: var(--display); font-size: 13px; border: 1.5px solid var(--in
 body[data-screen="game"].fp #view { cursor: none; }
 .rng input[type="range"] { flex: 1; min-width: 120px; accent-color: #3b7bff; }
 .rng output { min-width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; }
-#bAim { width: 70px; height: 70px; font-size: 18px; right: max(238px, calc(env(safe-area-inset-right, 0px) + 228px)); bottom: calc(126px + env(safe-area-inset-bottom, 0px)); background: #fff; }
-#bCrouch { width: 62px; height: 62px; font-size: 16px; right: max(238px, calc(env(safe-area-inset-right, 0px) + 228px)); bottom: calc(28px + env(safe-area-inset-bottom, 0px)); background: #e6e2d6; }
-#bReload { width: 60px; height: 60px; font-size: 16px; right: max(36px, calc(env(safe-area-inset-right, 0px) + 26px)); bottom: calc(134px + env(safe-area-inset-bottom, 0px)); background: #b5ea9f; }
-#bSwap { width: 56px; height: 56px; font-size: 15px; right: max(128px, calc(env(safe-area-inset-right, 0px) + 118px)); bottom: calc(222px + env(safe-area-inset-bottom, 0px)); background: #ffe680; }
-#bAim.on, #bCrouch.on { background: var(--marker); }
-/* in first person the thumb buttons let the hands show through */
-body.fp #touch .pad { opacity: 0.74; }
-body.fp #touch .stick { opacity: 0.8; }
-@media (hover: none), (pointer: coarse) { #ammo { right: auto; left: max(168px, calc(env(safe-area-inset-left, 0px) + 158px)); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); min-width: 128px; } #wSlots { display: none; } }
-@media (max-height: 460px) { #minimap { width: 96px; height: 96px; } #feed { top: calc(166px + env(safe-area-inset-top, 0px)); } .screen { padding: 12px 18px 14px; gap: 8px; } .screen h1 { font-size: 34px; } #board { min-width: 180px; } #board .row { font-size: 15px; } #timer { font-size: 23px; } #power { bottom: calc(8px + env(safe-area-inset-bottom, 0px)); } }
+@media (max-height: 460px) { .screen { padding: 12px 18px 14px; gap: 8px; } .screen h1 { font-size: 34px; } }
+/* ---- HUD and thumb controls: one tidy layout whose sizes follow the screen's height, so a short phone screen never stacks buttons on the scoreboard or the map */
+body { --u: min(calc((100vh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) / 100), 1.7vw); --top: max(8px, env(safe-area-inset-top, 0px)); --L: max(12px, env(safe-area-inset-left, 0px)); --R: max(12px, env(safe-area-inset-right, 0px)); --B: max(10px, env(safe-area-inset-bottom, 0px)); --mm: clamp(76px, calc(var(--u) * 26), 132px); }
+#hpPill { position: fixed; top: var(--top); left: var(--L); display: flex; align-items: center; }
+#hpAv { position: relative; z-index: 1; flex: none; width: 40px; height: 40px; border-radius: 50%; border: 3px solid var(--ink); background: var(--c, #3b7bff); overflow: hidden; box-shadow: 2px 3px 0 rgba(30, 29, 43, 0.25); }
+#hpAv::before { content: ""; position: absolute; left: 50%; bottom: -3px; width: 74%; height: 64%; transform: translateX(-50%); background: #fbe9c6; border: 2px solid var(--ink); border-radius: 50% 50% 42% 42%; }
+#hpAv::after { content: ""; position: absolute; left: 36%; top: 54%; width: 4px; height: 7px; border-radius: 50%; background: var(--ink); box-shadow: 8px 0 0 var(--ink); }
+#hpBar { position: relative; margin-left: -10px; width: clamp(118px, 24vw, 190px); height: 22px; border: 3px solid var(--ink); border-left: 0; border-radius: 0 12px 12px 0; background: #fffdf4; overflow: hidden; box-shadow: 2px 3px 0 rgba(30, 29, 43, 0.25); }
+#hpBar i { position: absolute; left: 10px; top: 0; bottom: 0; width: 100%; background: #3bc45c; border-radius: 0 9px 9px 0; }
+#hpBar b { position: absolute; left: 10px; top: 0; height: 5px; width: 0; background: rgba(110, 210, 255, 0.95); }
+#hpBar span { position: absolute; right: 8px; top: 0; font-family: var(--display); font-size: 16px; line-height: 16px; font-variant-numeric: tabular-nums; color: var(--ink); }
+#board { top: calc(var(--top) + 48px); left: var(--L); padding: 3px 7px 4px; gap: 0; min-width: 0; width: clamp(148px, 23vw, 220px); max-width: none; transform: none; border-radius: 10px 8px 11px 9px; }
+#board .row { font-size: clamp(12px, calc(var(--u) * 3.6), 16px); gap: 6px; line-height: 1.28; padding: 0 3px; }
+#board .lives { font-size: 0.78em; letter-spacing: 0; }
+#board .k { font-size: 1em; min-width: 2.7em; }
+#board .nm small { font-size: 0.72em; }
+#board .dot { width: 11px; height: 11px; }
+#timer { top: var(--top); font-size: clamp(20px, calc(var(--u) * 6.4), 28px); padding: 0 14px 1px; border-radius: 12px 9px 13px 10px; }
+#modeChip { position: fixed; left: 50%; top: calc(var(--top) + clamp(32px, calc(var(--u) * 9.4), 44px)); transform: translateX(-50%); background: var(--marker); border: 2.5px solid var(--ink); border-radius: 999px; padding: 0 12px; font-family: var(--display); font-size: clamp(12px, calc(var(--u) * 3.5), 16px); line-height: 1.35; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; }
+#modeChip.sd { background: #ffd1da; color: #a3122e; }
+#minimap { top: var(--top); right: calc(var(--R) + 48px); width: var(--mm); height: var(--mm); border: 3px solid var(--ink); border-radius: 50%; background: #efe4c9; }
+.iconbtn { top: var(--top); width: 40px; height: 40px; font-size: 18px; }
+#bPause { right: var(--R); }
+#bMute { right: var(--R); top: calc(var(--top) + 48px); }
+#feed { top: calc(var(--top) + var(--mm) + 10px); right: var(--R); }
+#ammo { left: var(--L); bottom: var(--B); padding: 3px 12px 4px 8px; min-width: 0; gap: 2px; transform: none; border-radius: 12px 9px 13px 10px; }
+#wRow { display: flex; align-items: center; gap: 8px; }
+#wIcon { display: inline-flex; width: 26px; height: 22px; } #wIcon svg { width: 100%; height: 100%; }
+#wName { font-family: var(--display); font-size: clamp(14px, calc(var(--u) * 4.2), 18px); letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; }
+#wAmmo { border-left: 2px solid rgba(30, 29, 43, 0.3); padding-left: 8px; white-space: nowrap; }
+#wCount { font-size: clamp(20px, calc(var(--u) * 6.4), 28px); }
+body { --J: clamp(58px, calc(var(--u) * 23), 94px); --F: calc(var(--J) * 1.14); --D: calc(var(--J) * 0.82); --S: clamp(36px, calc(var(--u) * 11.4), 50px); --g: clamp(6px, calc(var(--u) * 2.2), 12px); --stick: clamp(94px, calc(var(--u) * 32), 130px); --fx: calc(var(--R) + var(--J) * 0.05 + var(--F) + var(--g)); }
+.pad { position: fixed; padding: 0; border-radius: 50%; border: 3px solid var(--ink); background: #fffdf4; color: var(--ink); box-shadow: 0 4px 0 var(--ink); display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: var(--display); touch-action: none; -webkit-tap-highlight-color: transparent; }
+.pad svg { width: 56%; height: 56%; fill: none; stroke: var(--ink); stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+.pad.big svg { width: 44%; height: 44%; }
+.pad .lb { font-size: clamp(11px, calc(var(--J) * 0.185), 18px); line-height: 1; letter-spacing: 0.05em; text-transform: uppercase; margin-top: 1px; }
+.pad:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+.pad.on { background: var(--marker); }
+#bJump { width: var(--J); height: var(--J); right: var(--R); bottom: var(--B); background: var(--marker); }
+#bDash { width: var(--D); height: var(--D); right: calc(var(--R) + var(--J) + var(--g)); bottom: var(--B); background: #9fcdfb; }
+#bCrouch { width: var(--S); height: var(--S); right: calc(var(--R) + var(--J) + var(--D) + var(--g) * 2); bottom: var(--B); }
+#bShoot { width: var(--F); height: var(--F); right: calc(var(--R) + var(--J) * 0.05); bottom: calc(var(--B) + var(--J) + var(--g)); background: #ff6b6b; }
+#bAim { width: var(--S); height: var(--S); right: var(--fx); bottom: calc(var(--B) + var(--J) + var(--g)); }
+#bLock { width: var(--S); height: var(--S); right: calc(var(--fx) + var(--S) + var(--g)); bottom: calc(var(--B) + var(--J) + var(--g)); }
+#bLock.on { background: #ff4d5e; } #bLock.on svg { stroke: #fffdf4; }
+#bSwap { width: var(--S); height: var(--S); right: var(--fx); bottom: calc(var(--B) + var(--J) + var(--g) + var(--F) - var(--S)); }
+#bReload { width: var(--S); height: var(--S); right: calc(var(--fx) + var(--S) + var(--g)); bottom: calc(var(--B) + var(--J) + var(--g) + var(--F) - var(--S)); }
+.stick { position: fixed; width: var(--stick); height: var(--stick); border-radius: 50%; border: 3px solid rgba(30, 29, 43, 0.55); background: rgba(30, 29, 43, 0.16); touch-action: none; }
+#stick { left: var(--L); bottom: var(--B); }
+.knob { position: absolute; left: 28%; top: 28%; width: 44%; height: 44%; border-radius: 50%; border: 3px solid var(--ink); background: #fffdf4; box-shadow: 0 3px 0 rgba(30, 29, 43, 0.45); pointer-events: none; }
+.chev { position: absolute; width: 9px; height: 9px; border: solid rgba(255, 253, 244, 0.95); border-width: 3px 3px 0 0; pointer-events: none; }
+.chev.u { left: 50%; top: 8%; transform: translateX(-50%) rotate(-45deg); } .chev.d { left: 50%; bottom: 8%; transform: translateX(-50%) rotate(135deg); }
+.chev.l { top: 50%; left: 8%; transform: translateY(-50%) rotate(-135deg); } .chev.r { top: 50%; right: 8%; transform: translateY(-50%) rotate(45deg); }
+#bEmote { width: var(--S); height: var(--S); left: var(--L); bottom: calc(var(--B) + var(--stick) + var(--g)); }
+#emotes { position: fixed; left: calc(var(--L) + var(--S) + var(--g)); bottom: calc(var(--B) + var(--stick) + var(--g)); display: flex; gap: var(--g); }
+#emotes .pad { position: static; width: auto; min-width: calc(var(--S) * 1.3); height: var(--S); padding: 0 10px; border-radius: 999px; font-size: 16px; }
+#swipeHint { position: fixed; left: 50%; bottom: calc(var(--B) + 6px); transform: translateX(-50%); font-family: var(--hand); font-style: italic; font-size: 15px; color: rgba(30, 29, 43, 0.72); white-space: nowrap; pointer-events: none; text-shadow: 0 0 4px #fffdf4; }
+#lockChip { position: fixed; left: 50%; bottom: calc(var(--B) + 48px); transform: translateX(-50%); background: var(--paper); border: 3px solid var(--red); border-radius: 8px 5px 9px 6px; padding: 0 12px 1px; font-family: var(--display); font-size: 18px; white-space: nowrap; }
+@media (hover: none), (pointer: coarse) {
+  #keys, #bMute, #wSlots, #bHelp { display: none; }
+  #ammo { left: calc(var(--L) + var(--stick) + 12px); }
+  #power { bottom: calc(var(--B) + 26px); font-size: 17px; }
+  #lockChip { bottom: calc(var(--B) + 60px); font-size: 16px; }
+  #spec { bottom: calc(var(--B) + 60px); }
+  #feed { left: 50%; right: auto; transform: translateX(-50%); top: calc(var(--top) + clamp(56px, calc(var(--u) * 16), 74px)); justify-items: center; max-width: 42%; }
+  #feed .f { font-size: 13px; } #feed .f:nth-child(n+4) { display: none; }
+  #note { top: 26%; font-size: 18px; }
+}
+@media (max-width: 640px) and (pointer: coarse) { #board { display: none; } }
 @media (max-width: 640px) { .row2 { grid-template-columns: 1fr; } }
-@media (hover: none), (pointer: coarse) { #keys { display: none; } #power { bottom: calc(26px + env(safe-area-inset-bottom, 0px)); } #spec { bottom: calc(70px + env(safe-area-inset-bottom, 0px)); } }
 #turn { display: none; }
 @media (orientation: portrait) and (pointer: coarse) { body[data-screen="game"] #turn { display: block; position: fixed; left: 50%; top: calc(54px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); background: var(--paper); border: 2px solid var(--ink); border-radius: 6px; padding: 0 10px; font-size: 14px; z-index: 3; white-space: nowrap; pointer-events: none; } body[data-screen="game"] #timer { top: calc(150px + env(safe-area-inset-top, 0px)); } }
 @media (prefers-reduced-motion: reduce) { #timer.sd, #big.pop, #flash.on { animation: none; } }
@@ -227,12 +272,14 @@ body.fp #touch .stick { opacity: 0.8; }
 <section class="screen card" id="pause" hidden aria-labelledby="pauseTitle">
   <h2 id="pauseTitle">Paused</h2>
   <p class="hint" id="pauseNote" hidden>The online match keeps going while this is open.</p>
-  <div class="stack"><button class="btn primary" id="bResume" type="button">Resume</button><button class="btn" id="bSettings" type="button">Settings</button><button class="btn" id="bHelp" type="button">Show or hide controls</button><button class="btn ghost" id="bQuit" type="button">Leave match</button></div>
+  <div class="stack"><button class="btn primary" id="bResume" type="button">Resume</button><button class="btn" id="bSettings" type="button">Settings</button><button class="btn" id="bSound" type="button" aria-pressed="true">Sound: on</button><button class="btn" id="bHelp" type="button">Show or hide controls</button><button class="btn ghost" id="bQuit" type="button">Leave match</button></div>
 </section>
 
 <div id="hud" hidden>
+  <div id="hpPill" hidden><span id="hpAv" aria-hidden="true"></span><div id="hpBar" role="meter" aria-label="Health" aria-valuemin="0" aria-valuemax="100"><i></i><b></b><span id="hpTxt">100</span></div></div>
   <div class="card" id="board" aria-label="Scoreboard"></div>
   <div id="timer" aria-live="off">3:00</div>
+  <div id="modeChip">Free for all</div>
   <canvas id="minimap" width="264" height="264" aria-label="Map of the page"></canvas>
   <div id="feed" aria-live="polite"></div>
   <button class="iconbtn" id="bPause" type="button" aria-label="Pause">II</button>
@@ -250,8 +297,7 @@ body.fp #touch .stick { opacity: 0.8; }
   <div id="clickHint" hidden>Click to look around</div>
   <div class="card" id="ammo" hidden aria-label="Weapon">
     <div id="wSlots"><span>1 finger</span><span>2 pen</span><span>3 pencil</span></div>
-    <div id="wName">Finger gun</div>
-    <div id="wAmmo"><b id="wCount">∞</b><small id="wMag"></small></div>
+    <div id="wRow"><span id="wIcon" aria-hidden="true"></span><span id="wName">Finger gun</span><span id="wAmmo"><b id="wCount">∞</b><small id="wMag"></small></span></div>
     <div id="wReload" hidden><i></i></div>
   </div>
   <aside class="card" id="keys" aria-label="Controls"><dl id="keysFP">
@@ -288,17 +334,18 @@ body.fp #touch .stick { opacity: 0.8; }
 <div id="flash"></div>
 <div id="dmgLayer"></div>
 <div id="touch" hidden aria-hidden="true">
-  <div class="stick" id="stick"><div class="knob" id="knob"></div></div>
-  <button class="pad" id="bShoot" type="button">shoot</button>
-  <button class="pad" id="bDash" type="button">dash</button>
-  <button class="pad" id="bJump" type="button">jump</button>
-  <button class="pad" id="bCheer" type="button">yay!</button>
-  <button class="pad" id="bFlop" type="button">oof</button>
-  <button class="pad" id="bLock" type="button" aria-label="Lock on to the nearest rival">lock</button>
-  <button class="pad" id="bAim" type="button" aria-label="Aim down the sights">aim</button>
-  <button class="pad" id="bReload" type="button">reload</button>
-  <button class="pad" id="bSwap" type="button" aria-label="Next weapon">swap</button>
-  <button class="pad" id="bCrouch" type="button">duck</button>
+  <div class="stick" id="stick"><span class="chev u"></span><span class="chev d"></span><span class="chev l"></span><span class="chev r"></span><div class="knob" id="knob"></div></div>
+  <button class="pad big" id="bShoot" type="button" aria-label="Fire"><svg viewBox="0 0 26 24"><path d="M3 7.5h17v4.5H10l-1.4 7.5H4.2l1.5-7.5H3z" fill="#fffdf4"/><path d="M10 12c0 2 1.3 3.2 3.2 3.2"/><path d="M22.6 5.2l1.6-1.6M23 9.6h2"/></svg><span class="lb">fire</span></button>
+  <button class="pad big" id="bJump" type="button" aria-label="Jump"><svg viewBox="0 0 24 24"><circle cx="12" cy="4.2" r="2.3"/><path d="M12 7v6.5M12 9.2l-4.2-3M12 9.2l4.2-3M12 13.5l-3.4 2.8 1.2 3.6M12 13.5l3.4 2.8-1.2 3.6"/><path d="M6 22.5h12" stroke-dasharray="2 3"/></svg><span class="lb">jump</span></button>
+  <button class="pad big" id="bDash" type="button" aria-label="Dash"><svg viewBox="0 0 24 24"><circle cx="15.5" cy="4.2" r="2.3"/><path d="M14.8 7l-2.3 6.3M14.2 8.8l3.6 2M14.2 8.8l-3.4-1.2M12.5 13.3l3.4 2.6-1.1 4.4M12.5 13.3l-2.7 3.7-3.4.4M1.5 8.5h5M1 12.5h4.5M2.5 16.5h3"/></svg><span class="lb">dash</span></button>
+  <button class="pad" id="bCrouch" type="button" aria-label="Duck"><svg viewBox="0 0 24 24"><circle cx="9" cy="7.5" r="2.3"/><path d="M10 10l3.4 4.3M11.2 11.6l4-.6M13.4 14.3l-4 2.3 2.4 3.6M13.4 14.3l3 3.4h3.4"/><path d="M3.5 22h17"/></svg></button>
+  <button class="pad" id="bAim" type="button" aria-label="Aim down the sights"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.8"/><path d="M12 2.2v4.4M12 17.4v4.4M2.2 12h4.4M17.4 12h4.4"/><circle cx="12" cy="12" r="1.2" fill="#1e1d2b"/></svg></button>
+  <button class="pad" id="bLock" type="button" aria-label="Lock on to the nearest rival"><svg viewBox="0 0 24 24"><path d="M3 8.5V3h5.5M15.5 3H21v5.5M21 15.5V21h-5.5M8.5 21H3v-5.5"/><circle cx="12" cy="12" r="3.3"/></svg></button>
+  <button class="pad" id="bReload" type="button" aria-label="Reload"><svg viewBox="0 0 24 24"><path d="M5.2 10A7.2 7.2 0 0 1 18 7.4M18.4 3.4v4.4H14M18.8 14A7.2 7.2 0 0 1 6 16.6M5.6 20.6v-4.4H10"/></svg></button>
+  <button class="pad" id="bSwap" type="button" aria-label="Next weapon"><svg viewBox="0 0 24 24"><path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/></svg></button>
+  <button class="pad" id="bEmote" type="button" aria-label="Cheer or fall over"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9.6v1.4M15 9.6v1.4M7.8 14.4c2.2 3 6.2 3 8.4 0"/></svg></button>
+  <div id="emotes" hidden><button class="pad" id="bCheer" type="button">yay!</button><button class="pad" id="bFlop" type="button">oof</button></div>
+  <div id="swipeHint" hidden>← Swipe to look →</div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -2377,7 +2424,7 @@ const VM = (() => {
   function pose(me, dt, Wd) {
     const D = WDEF[st.wp], aspect = vcam.aspect, th = Math.tan(vcam.fov * Math.PI / 360);
     // hip: a point low and to the right of the screen, at a fixed depth (so it sits in the same place on any screen)
-    const [nx, ny, dz] = D.hip;
+    const [nx0, ny, dz] = D.hip, nx = nx0 - (TOUCH ? 0.13 : 0);   // on phones a little toward the middle, clear of the thumb buttons
     hipPos.set(nx * th * aspect * dz, ny * th * dz, -dz);
     hipQ.setFromEuler(hipE.set(0.03, 0.02, -0.025));
     // aiming: the sight sits exactly on the line through the crosshair
@@ -2666,8 +2713,9 @@ const Input = (() => {
   const tap = (id, fn, up) => { const el = $(id); el.addEventListener('pointerdown', e => { e.preventDefault(); SFX.unlock(); fn(); }); if (up) { el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('pointerleave', up); } };
   tap('#bJump', () => { st.jc++; st.touchJump = true; }, () => { st.touchJump = false; });
   tap('#bDash', () => { st.dc++; });
-  tap('#bCheer', () => { st.ec++; st.et = 1; });
-  tap('#bFlop', () => { st.ec++; st.et = 2; });
+  tap('#bEmote', () => { $('#emotes').hidden = !$('#emotes').hidden; });
+  tap('#bCheer', () => { st.ec++; st.et = 1; $('#emotes').hidden = true; });
+  tap('#bFlop', () => { st.ec++; st.et = 2; $('#emotes').hidden = true; });
   tap('#bShoot', () => { st.touchFire = true; }, () => { st.touchFire = false; });
   tap('#bLock', () => { App.toggleLock(); });
   tap('#bAim', () => { st.touchAds = !st.touchAds; $('#bAim').classList.toggle('on', st.touchAds); });
@@ -2788,19 +2836,23 @@ const HUD = (() => {
     const k = document.createElement('span'); k.className = 'k';
     r.append(dot, name, lives, k); board.appendChild(r); rows.push({ r, name, lives, k, key: '' });
   }
-  const hpRow = document.createElement('div'); hpRow.className = 'hp';
-  const hpBar = document.createElement('i'), hpShield = document.createElement('b'), hpTxt = document.createElement('span');
-  hpRow.append(hpBar, hpShield, hpTxt); board.appendChild(hpRow);
-  let hpKey = '';
-  // the minimap: the whole page, turned so that up is where the camera looks
+  // your health: a pill with your doodle's face, top left
+  const hpRow = $('#hpPill'), hpBar = $('#hpBar i'), hpShield = $('#hpBar b'), hpTxt = $('#hpTxt'), hpAv = $('#hpAv'), hpMeter = $('#hpBar');
+  let hpKey = '', avSlot = -1;
+  const modeEl = $('#modeChip');
+  let modeKey = '';
+  // the minimap: a round window on the page around you, turned so that up is where you look
   const mm = $('#minimap'), mg = mm.getContext('2d');
   let mmT = 0;
   const KIND_FILL = { tower: '#ffffff', tower2: '#ffe45c', notebook: '#ffffff', cup: '#b9dbf8', book: '#9fc1f5', bridge: '#ffe680', eraser: '#f7a8bb', pbox: '#7fa6ef', book2: '#b5ea9f', book3: '#ffc7a8', pad: '#f7a8bb' };
   function drawMap(v) {
-    const W = mm.width, S = W / (HALF * 2 + 6), c = W / 2, cs = Math.cos(GFX.cam.yaw), sn = Math.sin(GFX.cam.yaw);
-    const P = (x, z) => [c + (x * cs - z * sn) * S, c + (x * sn + z * cs) * S];
+    const W = mm.width, c = W / 2, S = c / 58, cs = Math.cos(GFX.cam.yaw), sn = Math.sin(GFX.cam.yaw);
+    const f = v.focus || v.players[v.localSlot] || { x: 0, z: 0 }, fx = f.x || 0, fz = f.z || 0;
+    const P = (x, z) => { x -= fx; z -= fz; return [c + (x * cs - z * sn) * S, c + (x * sn + z * cs) * S]; };
     const poly = (b, fill) => { const pts = [P(b.minX, b.minZ), P(b.maxX, b.minZ), P(b.maxX, b.maxZ), P(b.minX, b.maxZ)]; mg.beginPath(); pts.forEach(([x, y], i) => i ? mg.lineTo(x, y) : mg.moveTo(x, y)); mg.closePath(); mg.fillStyle = fill; mg.fill(); mg.stroke(); };
-    mg.clearRect(0, 0, W, W); mg.lineWidth = 2; mg.strokeStyle = '#1e1d2b';
+    mg.clearRect(0, 0, W, W); mg.save(); mg.beginPath(); mg.arc(c, c, c, 0, TAU); mg.clip();
+    mg.fillStyle = '#efe4c9'; mg.fillRect(0, 0, W, W);
+    mg.lineWidth = 2; mg.strokeStyle = '#1e1d2b';
     poly({ minX: -HALF, maxX: HALF, minZ: -HALF, maxZ: HALF }, '#fbf8ee');
     mg.lineWidth = 1.5;
     for (const b of MAP.boxes) if (KIND_FILL[b.kind]) poly(b, KIND_FILL[b.kind]);
@@ -2812,10 +2864,14 @@ const HUD = (() => {
     mg.lineWidth = 2.5;
     for (const p of v.players) {
       if (!p.alive || p.out) continue;
-      const [x, y] = P(p.x, p.z), me = p.slot === v.localSlot;
-      mg.fillStyle = COLORS[p.slot].hex; mg.beginPath(); mg.arc(x, y, me ? 9 : 7, 0, TAU); mg.fill(); mg.stroke();
-      if (me) { const [fx, fy] = P(p.x + Math.sin(p.yaw) * 4, p.z + Math.cos(p.yaw) * 4); mg.beginPath(); mg.moveTo(x, y); mg.lineTo(fx, fy); mg.stroke(); }
+      let [x, y] = P(p.x, p.z); const me = p.slot === v.localSlot;
+      // rivals beyond the window sit on its rim, pointing the way
+      const dx = x - c, dy = y - c, d = Math.hypot(dx, dy), far = d > c - 10;
+      if (far) { x = c + dx / d * (c - 10); y = c + dy / d * (c - 10); }
+      mg.fillStyle = COLORS[p.slot].hex; mg.beginPath(); mg.arc(x, y, me ? 10 : far ? 6 : 8, 0, TAU); mg.fill(); mg.stroke();
+      if (me) { const [ax, ay] = P(p.x + Math.sin(p.yaw) * 5, p.z + Math.cos(p.yaw) * 5); mg.beginPath(); mg.moveTo(x, y); mg.lineTo(ax, ay); mg.stroke(); }
     }
+    mg.restore();
   }
   const lockChip = $('#lockChip');
   const timer = $('#timer'), feedEl = $('#feed'), noteEl = $('#note'), bigEl = $('#big'), powerEl = $('#power'), specEl = $('#spec'), flashEl = $('#flash');
@@ -2839,9 +2895,13 @@ const HUD = (() => {
     const mine = v.players[local];
     hpRow.hidden = !mine || !mine.alive;
     if (mine && mine.alive) {
+      if (avSlot !== local) { avSlot = local; hpAv.style.setProperty('--c', COLORS[local].hex); }
       const key = `${Math.ceil(mine.hp)}|${Math.ceil(mine.shield)}`;
-      if (key !== hpKey) { hpKey = key; const f = clamp(mine.hp / MAXHP, 0, 1); hpBar.style.width = `${f * 100}%`; hpBar.style.background = f > 0.5 ? '#3bc45c' : f > 0.25 ? '#ffc23d' : '#ff4d5e'; hpShield.style.width = `${clamp(mine.shield / 50, 0, 1) * 100}%`; hpTxt.textContent = mine.shield > 0 ? `${Math.ceil(mine.hp)} + ${Math.ceil(mine.shield)} shield` : `${Math.ceil(mine.hp)} health`; }
+      if (key !== hpKey) { hpKey = key; const f = clamp(mine.hp / MAXHP, 0, 1); hpBar.style.width = `calc(${f * 100}% - 10px)`; hpBar.style.background = f > 0.5 ? '#3bc45c' : f > 0.25 ? '#ffc23d' : '#ff4d5e'; hpShield.style.width = `calc(${clamp(mine.shield / 50, 0, 1) * 100}% - 10px)`; hpTxt.textContent = mine.shield > 0 ? `${Math.ceil(mine.hp)} +${Math.ceil(mine.shield)}` : `${Math.ceil(mine.hp)}`; hpMeter.setAttribute('aria-valuenow', String(Math.ceil(mine.hp))); }
     }
+    // what kind of match this is, under the clock
+    const mode = v.practice ? 'Practice range' : v.state === 'lobby' ? 'Warm-up' : v.sd ? 'Sudden death' : 'Free for all';
+    if (mode !== modeKey) { modeKey = mode; modeEl.textContent = mode; modeEl.classList.toggle('sd', !!v.sd); }
     // clock
     let txt;
     if (v.practice) txt = 'Practice';
@@ -2901,7 +2961,14 @@ const HUD = (() => {
   }
   // ---- first person: crosshair, hit marker, damage direction, weapon and ink, the rifle scope, the mouse hint
   const xh = $('#xhair'), hm = $('#hitm'), scopeEl = $('#scope'), ammoEl = $('#ammo'), clickEl = $('#clickHint');
-  const wName = $('#wName'), wCount = $('#wCount'), wMag = $('#wMag'), wBar = $('#wReload i'), wSlots = [...document.querySelectorAll('#wSlots span')];
+  const wName = $('#wName'), wCount = $('#wCount'), wMag = $('#wMag'), wBar = $('#wReload i'), wSlots = [...document.querySelectorAll('#wSlots span')], wIcon = $('#wIcon');
+  const INK = 'stroke="#1e1d2b" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"';
+  const W_ICONS = [
+    `<svg viewBox="0 0 26 22"><path d="M2.5 9.5h4l2-2h12.5a1.6 1.6 0 0 1 0 3.2H13v1.6h1.6a1.5 1.5 0 0 1 0 3h-1.3a1.4 1.4 0 0 1 0 2.8H7.5A5 5 0 0 1 2.5 13z" fill="#fffdf4" ${INK}/><path d="M21.5 4l1.8-1.8M24 7h1.8" stroke="#ffb02e" stroke-width="2" stroke-linecap="round"/></svg>`,
+    `<svg viewBox="0 0 26 22"><path d="M2.5 15.5l14-9 3 4.6-14 9-3.6.6z" fill="#fffdf4" ${INK}/><path d="M13.6 8.3l3 4.6" stroke="#3b6ff0" stroke-width="3"/><path d="M16.5 6.5l2.6-1.7 3 4.6-2.6 1.7" fill="#3b6ff0" ${INK}/></svg>`,
+    `<svg viewBox="0 0 26 22"><path d="M4.5 17.5L18 4l4 4L8.5 21.5H4.5z" fill="#ffcf3a" ${INK}/><path d="M4.5 17.5l4 4M6.2 19.8l-1.7 1.7" ${INK} fill="none"/><path d="M18 4l1.7-1.7a1.6 1.6 0 0 1 2.3 0l1.7 1.7a1.6 1.6 0 0 1 0 2.3L22 8z" fill="#f7a8bb" ${INK}/></svg>`,
+  ];
+  let wIconI = -1;
   const hurtEls = [...document.querySelectorAll('#hurtDir i')], hurtT = [0, 0, 0, 0];
   let ammoKey = '', scopeOn = false, xhKey = '';
   function hitMark(kill) { hm.classList.remove('on', 'kill'); void hm.offsetWidth; hm.classList.add('on'); if (kill) hm.classList.add('kill'); }
@@ -2924,6 +2991,7 @@ const HUD = (() => {
       const key = `${wp}|${n}|${rel}|${VM.wp}`;
       if (key !== ammoKey) {
         ammoKey = key; wName.textContent = W.name;
+        if (wIconI !== wp) { wIconI = wp; wIcon.innerHTML = W_ICONS[wp] || ''; }
         wCount.textContent = n < 0 ? '∞' : String(n); wMag.textContent = n < 0 ? '' : ` / ${W.mag}`;
         wCount.classList.toggle('low', n >= 0 && n <= Math.ceil(W.mag / 4));
         wSlots.forEach((el, i) => el.classList.toggle('on', i === VM.wp));
@@ -3285,6 +3353,8 @@ const App = {
     clearTimeout(this.keysT); $('#keys').hidden = TOUCH; this.keysT = setTimeout(() => { $('#keys').hidden = true; }, 12000);
     GFX.cam.yaw = Math.atan2(s.x, s.z); VM.pitch = 0; Input.st.touchAds = Input.st.touchCrouch = false;
     if (SET.view === 'fp') Input.lockPointer();
+    // phones: a reminder that dragging the screen looks around, for the first seconds
+    clearTimeout(this.swipeT); $('#swipeHint').hidden = !(TOUCH && SET.view === 'fp'); $('#emotes').hidden = true; this.swipeT = setTimeout(() => { $('#swipeHint').hidden = true; }, 8000);
     SFX.unlock();
   },
   leaveAll() { this.unlock(); if (this.net) { this.net.leave(); this.net = null; } this.match = null; this.client = null; this.mode = 'menu'; this.paused = false; Input.enabled = false; },
@@ -3575,7 +3645,10 @@ function loop(now) {
   const paintFollow = () => { $('#bFollow').textContent = `Camera follows your doodle: ${GFX.cam.follow ? 'on' : 'off'}`; $('#bFollow').setAttribute('aria-pressed', String(GFX.cam.follow)); };
   paintFollow();
   $('#bFollow').onclick = click(() => { GFX.cam.follow = !GFX.cam.follow; try { localStorage.setItem('dp.camfollow2', GFX.cam.follow ? 'on' : 'off'); } catch { /* */ } paintFollow(); });
-  const mute = () => { const on = SFX.toggle(); $('#bMute').setAttribute('aria-pressed', String(!on)); $('#bMute').textContent = on ? '♪' : '♪̸'; };
+  const paintSound = () => { $('#bSound').textContent = `Sound: ${SFX.on ? 'on' : 'off'}`; $('#bSound').setAttribute('aria-pressed', String(SFX.on)); };
+  const mute = () => { const on = SFX.toggle(); $('#bMute').setAttribute('aria-pressed', String(!on)); $('#bMute').textContent = on ? '♪' : '♪̸'; paintSound(); };
+  $('#bSound').onclick = () => { SFX.unlock(); mute(); };
+  paintSound();
   $('#bMute').onclick = () => { SFX.unlock(); mute(); };
   if (!SFX.on) { $('#bMute').setAttribute('aria-pressed', 'true'); $('#bMute').textContent = '♪̸'; }
   const spec = d => { const v = App.lastView; if (!v) return; const alive = v.players.filter(p => p.alive && !p.out); if (!alive.length) return; const i = alive.findIndex(p => p.slot === App.specSlot); App.specSlot = alive[(i + d + alive.length) % alive.length].slot; };

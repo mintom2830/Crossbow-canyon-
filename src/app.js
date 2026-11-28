@@ -155,8 +155,9 @@ const Input = (() => {
   const tap = (id, fn, up) => { const el = $(id); el.addEventListener('pointerdown', e => { e.preventDefault(); SFX.unlock(); fn(); }); if (up) { el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('pointerleave', up); } };
   tap('#bJump', () => { st.jc++; st.touchJump = true; }, () => { st.touchJump = false; });
   tap('#bDash', () => { st.dc++; });
-  tap('#bCheer', () => { st.ec++; st.et = 1; });
-  tap('#bFlop', () => { st.ec++; st.et = 2; });
+  tap('#bEmote', () => { $('#emotes').hidden = !$('#emotes').hidden; });
+  tap('#bCheer', () => { st.ec++; st.et = 1; $('#emotes').hidden = true; });
+  tap('#bFlop', () => { st.ec++; st.et = 2; $('#emotes').hidden = true; });
   tap('#bShoot', () => { st.touchFire = true; }, () => { st.touchFire = false; });
   tap('#bLock', () => { App.toggleLock(); });
   tap('#bAim', () => { st.touchAds = !st.touchAds; $('#bAim').classList.toggle('on', st.touchAds); });
@@ -277,19 +278,23 @@ const HUD = (() => {
     const k = document.createElement('span'); k.className = 'k';
     r.append(dot, name, lives, k); board.appendChild(r); rows.push({ r, name, lives, k, key: '' });
   }
-  const hpRow = document.createElement('div'); hpRow.className = 'hp';
-  const hpBar = document.createElement('i'), hpShield = document.createElement('b'), hpTxt = document.createElement('span');
-  hpRow.append(hpBar, hpShield, hpTxt); board.appendChild(hpRow);
-  let hpKey = '';
-  // the minimap: the whole page, turned so that up is where the camera looks
+  // your health: a pill with your doodle's face, top left
+  const hpRow = $('#hpPill'), hpBar = $('#hpBar i'), hpShield = $('#hpBar b'), hpTxt = $('#hpTxt'), hpAv = $('#hpAv'), hpMeter = $('#hpBar');
+  let hpKey = '', avSlot = -1;
+  const modeEl = $('#modeChip');
+  let modeKey = '';
+  // the minimap: a round window on the page around you, turned so that up is where you look
   const mm = $('#minimap'), mg = mm.getContext('2d');
   let mmT = 0;
   const KIND_FILL = { tower: '#ffffff', tower2: '#ffe45c', notebook: '#ffffff', cup: '#b9dbf8', book: '#9fc1f5', bridge: '#ffe680', eraser: '#f7a8bb', pbox: '#7fa6ef', book2: '#b5ea9f', book3: '#ffc7a8', pad: '#f7a8bb' };
   function drawMap(v) {
-    const W = mm.width, S = W / (HALF * 2 + 6), c = W / 2, cs = Math.cos(GFX.cam.yaw), sn = Math.sin(GFX.cam.yaw);
-    const P = (x, z) => [c + (x * cs - z * sn) * S, c + (x * sn + z * cs) * S];
+    const W = mm.width, c = W / 2, S = c / 58, cs = Math.cos(GFX.cam.yaw), sn = Math.sin(GFX.cam.yaw);
+    const f = v.focus || v.players[v.localSlot] || { x: 0, z: 0 }, fx = f.x || 0, fz = f.z || 0;
+    const P = (x, z) => { x -= fx; z -= fz; return [c + (x * cs - z * sn) * S, c + (x * sn + z * cs) * S]; };
     const poly = (b, fill) => { const pts = [P(b.minX, b.minZ), P(b.maxX, b.minZ), P(b.maxX, b.maxZ), P(b.minX, b.maxZ)]; mg.beginPath(); pts.forEach(([x, y], i) => i ? mg.lineTo(x, y) : mg.moveTo(x, y)); mg.closePath(); mg.fillStyle = fill; mg.fill(); mg.stroke(); };
-    mg.clearRect(0, 0, W, W); mg.lineWidth = 2; mg.strokeStyle = '#1e1d2b';
+    mg.clearRect(0, 0, W, W); mg.save(); mg.beginPath(); mg.arc(c, c, c, 0, TAU); mg.clip();
+    mg.fillStyle = '#efe4c9'; mg.fillRect(0, 0, W, W);
+    mg.lineWidth = 2; mg.strokeStyle = '#1e1d2b';
     poly({ minX: -HALF, maxX: HALF, minZ: -HALF, maxZ: HALF }, '#fbf8ee');
     mg.lineWidth = 1.5;
     for (const b of MAP.boxes) if (KIND_FILL[b.kind]) poly(b, KIND_FILL[b.kind]);
@@ -301,10 +306,14 @@ const HUD = (() => {
     mg.lineWidth = 2.5;
     for (const p of v.players) {
       if (!p.alive || p.out) continue;
-      const [x, y] = P(p.x, p.z), me = p.slot === v.localSlot;
-      mg.fillStyle = COLORS[p.slot].hex; mg.beginPath(); mg.arc(x, y, me ? 9 : 7, 0, TAU); mg.fill(); mg.stroke();
-      if (me) { const [fx, fy] = P(p.x + Math.sin(p.yaw) * 4, p.z + Math.cos(p.yaw) * 4); mg.beginPath(); mg.moveTo(x, y); mg.lineTo(fx, fy); mg.stroke(); }
+      let [x, y] = P(p.x, p.z); const me = p.slot === v.localSlot;
+      // rivals beyond the window sit on its rim, pointing the way
+      const dx = x - c, dy = y - c, d = Math.hypot(dx, dy), far = d > c - 10;
+      if (far) { x = c + dx / d * (c - 10); y = c + dy / d * (c - 10); }
+      mg.fillStyle = COLORS[p.slot].hex; mg.beginPath(); mg.arc(x, y, me ? 10 : far ? 6 : 8, 0, TAU); mg.fill(); mg.stroke();
+      if (me) { const [ax, ay] = P(p.x + Math.sin(p.yaw) * 5, p.z + Math.cos(p.yaw) * 5); mg.beginPath(); mg.moveTo(x, y); mg.lineTo(ax, ay); mg.stroke(); }
     }
+    mg.restore();
   }
   const lockChip = $('#lockChip');
   const timer = $('#timer'), feedEl = $('#feed'), noteEl = $('#note'), bigEl = $('#big'), powerEl = $('#power'), specEl = $('#spec'), flashEl = $('#flash');
@@ -328,9 +337,13 @@ const HUD = (() => {
     const mine = v.players[local];
     hpRow.hidden = !mine || !mine.alive;
     if (mine && mine.alive) {
+      if (avSlot !== local) { avSlot = local; hpAv.style.setProperty('--c', COLORS[local].hex); }
       const key = `${Math.ceil(mine.hp)}|${Math.ceil(mine.shield)}`;
-      if (key !== hpKey) { hpKey = key; const f = clamp(mine.hp / MAXHP, 0, 1); hpBar.style.width = `${f * 100}%`; hpBar.style.background = f > 0.5 ? '#3bc45c' : f > 0.25 ? '#ffc23d' : '#ff4d5e'; hpShield.style.width = `${clamp(mine.shield / 50, 0, 1) * 100}%`; hpTxt.textContent = mine.shield > 0 ? `${Math.ceil(mine.hp)} + ${Math.ceil(mine.shield)} shield` : `${Math.ceil(mine.hp)} health`; }
+      if (key !== hpKey) { hpKey = key; const f = clamp(mine.hp / MAXHP, 0, 1); hpBar.style.width = `calc(${f * 100}% - 10px)`; hpBar.style.background = f > 0.5 ? '#3bc45c' : f > 0.25 ? '#ffc23d' : '#ff4d5e'; hpShield.style.width = `calc(${clamp(mine.shield / 50, 0, 1) * 100}% - 10px)`; hpTxt.textContent = mine.shield > 0 ? `${Math.ceil(mine.hp)} +${Math.ceil(mine.shield)}` : `${Math.ceil(mine.hp)}`; hpMeter.setAttribute('aria-valuenow', String(Math.ceil(mine.hp))); }
     }
+    // what kind of match this is, under the clock
+    const mode = v.practice ? 'Practice range' : v.state === 'lobby' ? 'Warm-up' : v.sd ? 'Sudden death' : 'Free for all';
+    if (mode !== modeKey) { modeKey = mode; modeEl.textContent = mode; modeEl.classList.toggle('sd', !!v.sd); }
     // clock
     let txt;
     if (v.practice) txt = 'Practice';
@@ -390,7 +403,14 @@ const HUD = (() => {
   }
   // ---- first person: crosshair, hit marker, damage direction, weapon and ink, the rifle scope, the mouse hint
   const xh = $('#xhair'), hm = $('#hitm'), scopeEl = $('#scope'), ammoEl = $('#ammo'), clickEl = $('#clickHint');
-  const wName = $('#wName'), wCount = $('#wCount'), wMag = $('#wMag'), wBar = $('#wReload i'), wSlots = [...document.querySelectorAll('#wSlots span')];
+  const wName = $('#wName'), wCount = $('#wCount'), wMag = $('#wMag'), wBar = $('#wReload i'), wSlots = [...document.querySelectorAll('#wSlots span')], wIcon = $('#wIcon');
+  const INK = 'stroke="#1e1d2b" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"';
+  const W_ICONS = [
+    `<svg viewBox="0 0 26 22"><path d="M2.5 9.5h4l2-2h12.5a1.6 1.6 0 0 1 0 3.2H13v1.6h1.6a1.5 1.5 0 0 1 0 3h-1.3a1.4 1.4 0 0 1 0 2.8H7.5A5 5 0 0 1 2.5 13z" fill="#fffdf4" ${INK}/><path d="M21.5 4l1.8-1.8M24 7h1.8" stroke="#ffb02e" stroke-width="2" stroke-linecap="round"/></svg>`,
+    `<svg viewBox="0 0 26 22"><path d="M2.5 15.5l14-9 3 4.6-14 9-3.6.6z" fill="#fffdf4" ${INK}/><path d="M13.6 8.3l3 4.6" stroke="#3b6ff0" stroke-width="3"/><path d="M16.5 6.5l2.6-1.7 3 4.6-2.6 1.7" fill="#3b6ff0" ${INK}/></svg>`,
+    `<svg viewBox="0 0 26 22"><path d="M4.5 17.5L18 4l4 4L8.5 21.5H4.5z" fill="#ffcf3a" ${INK}/><path d="M4.5 17.5l4 4M6.2 19.8l-1.7 1.7" ${INK} fill="none"/><path d="M18 4l1.7-1.7a1.6 1.6 0 0 1 2.3 0l1.7 1.7a1.6 1.6 0 0 1 0 2.3L22 8z" fill="#f7a8bb" ${INK}/></svg>`,
+  ];
+  let wIconI = -1;
   const hurtEls = [...document.querySelectorAll('#hurtDir i')], hurtT = [0, 0, 0, 0];
   let ammoKey = '', scopeOn = false, xhKey = '';
   function hitMark(kill) { hm.classList.remove('on', 'kill'); void hm.offsetWidth; hm.classList.add('on'); if (kill) hm.classList.add('kill'); }
@@ -413,6 +433,7 @@ const HUD = (() => {
       const key = `${wp}|${n}|${rel}|${VM.wp}`;
       if (key !== ammoKey) {
         ammoKey = key; wName.textContent = W.name;
+        if (wIconI !== wp) { wIconI = wp; wIcon.innerHTML = W_ICONS[wp] || ''; }
         wCount.textContent = n < 0 ? '∞' : String(n); wMag.textContent = n < 0 ? '' : ` / ${W.mag}`;
         wCount.classList.toggle('low', n >= 0 && n <= Math.ceil(W.mag / 4));
         wSlots.forEach((el, i) => el.classList.toggle('on', i === VM.wp));
@@ -774,6 +795,8 @@ const App = {
     clearTimeout(this.keysT); $('#keys').hidden = TOUCH; this.keysT = setTimeout(() => { $('#keys').hidden = true; }, 12000);
     GFX.cam.yaw = Math.atan2(s.x, s.z); VM.pitch = 0; Input.st.touchAds = Input.st.touchCrouch = false;
     if (SET.view === 'fp') Input.lockPointer();
+    // phones: a reminder that dragging the screen looks around, for the first seconds
+    clearTimeout(this.swipeT); $('#swipeHint').hidden = !(TOUCH && SET.view === 'fp'); $('#emotes').hidden = true; this.swipeT = setTimeout(() => { $('#swipeHint').hidden = true; }, 8000);
     SFX.unlock();
   },
   leaveAll() { this.unlock(); if (this.net) { this.net.leave(); this.net = null; } this.match = null; this.client = null; this.mode = 'menu'; this.paused = false; Input.enabled = false; },

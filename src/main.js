@@ -203,7 +203,10 @@ function loop(now) {
   const paintFollow = () => { $('#bFollow').textContent = `Camera follows your doodle: ${GFX.cam.follow ? 'on' : 'off'}`; $('#bFollow').setAttribute('aria-pressed', String(GFX.cam.follow)); };
   paintFollow();
   $('#bFollow').onclick = click(() => { GFX.cam.follow = !GFX.cam.follow; try { localStorage.setItem('dp.camfollow2', GFX.cam.follow ? 'on' : 'off'); } catch { /* */ } paintFollow(); });
-  const mute = () => { const on = SFX.toggle(); $('#bMute').setAttribute('aria-pressed', String(!on)); $('#bMute').textContent = on ? '♪' : '♪̸'; };
+  const paintSound = () => { $('#bSound').textContent = `Sound: ${SFX.on ? 'on' : 'off'}`; $('#bSound').setAttribute('aria-pressed', String(SFX.on)); };
+  const mute = () => { const on = SFX.toggle(); $('#bMute').setAttribute('aria-pressed', String(!on)); $('#bMute').textContent = on ? '♪' : '♪̸'; paintSound(); };
+  $('#bSound').onclick = () => { SFX.unlock(); mute(); };
+  paintSound();
   $('#bMute').onclick = () => { SFX.unlock(); mute(); };
   if (!SFX.on) { $('#bMute').setAttribute('aria-pressed', 'true'); $('#bMute').textContent = '♪̸'; }
   const spec = d => { const v = App.lastView; if (!v) return; const alive = v.players.filter(p => p.alive && !p.out); if (!alive.length) return; const i = alive.findIndex(p => p.slot === App.specSlot); App.specSlot = alive[(i + d + alive.length) % alive.length].slot; };

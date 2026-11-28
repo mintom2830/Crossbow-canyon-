@@ -456,7 +456,7 @@ const VM = (() => {
   function pose(me, dt, Wd) {
     const D = WDEF[st.wp], aspect = vcam.aspect, th = Math.tan(vcam.fov * Math.PI / 360);
     // hip: a point low and to the right of the screen, at a fixed depth (so it sits in the same place on any screen)
-    const [nx, ny, dz] = D.hip;
+    const [nx0, ny, dz] = D.hip, nx = nx0 - (TOUCH ? 0.13 : 0);   // on phones a little toward the middle, clear of the thumb buttons
     hipPos.set(nx * th * aspect * dz, ny * th * dz, -dz);
     hipQ.setFromEuler(hipE.set(0.03, 0.02, -0.025));
     // aiming: the sight sits exactly on the line through the crosshair
