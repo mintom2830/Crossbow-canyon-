@@ -108,10 +108,12 @@ function loop(now) {
   const lockT = App.lock && playing && meV.alive ? view.players[App.lock.slot] : null;
   GFX.setLock(lockT ? App.lock.slot : -1);
   if (lockT && cur === 'game' && fpOn) {
-    // first person: your view turns to keep that rival on the crosshair, leading where they run (moving the mouse yourself wins for a moment)
-    if (SET.lockTurn && now - GFX.cam.manualT > 800) {
+    // first person: auto aim. Your view keeps that rival on the crosshair wherever they go, leading where they run.
+    // Swiping or the shoot button can't pull it off them; a big mouse move of your own pauses it for a moment (Q or lock lets go).
+    const paused = !TOUCH && !Input.padActive && now - GFX.cam.manualT < 450 && !Input.firing;
+    if (SET.lockTurn && !paused) {
       const d = Math.hypot(lockT.x - meV.x, lockT.z - meV.z), lead = d / WEAPONS[meV.wp | 0].speed, sp = Math.hypot(lockT.vx, lockT.vz), k = sp > RUN ? RUN / sp : 1;
-      VM.face(lockT.x + lockT.vx * k * lead, lockT.y + (lockT.crouch ? 0.6 : 0.95), lockT.z + lockT.vz * k * lead, meV, Math.min(1, dt * 9));
+      VM.face(lockT.x + lockT.vx * k * lead, lockT.y + (lockT.crouch ? 0.6 : 0.95), lockT.z + lockT.vz * k * lead, meV, Math.min(1, dt * 12));
     }
   } else if (lockT && cur === 'game') {
     // the camera keeps that rival in front of you wherever they go (a quick drag of your own still wins for a moment)

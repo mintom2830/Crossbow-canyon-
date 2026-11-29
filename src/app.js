@@ -240,14 +240,20 @@ const Input = (() => {
     // locked on: every shot aims at that rival, leading where they're running (first person: the view turns to them instead)
     let lock = false;
     const L = App.lock, tp = L && me && App.lastView ? App.lastView.players[L.slot] : null;
-    if (fp) lock = !!(tp && tp.alive && !tp.out && st.enabled);
-    else if (tp && tp.alive && !tp.out && st.enabled) {
+    if (fp && tp && tp.alive && !tp.out && st.enabled) {
+      lock = true;
+      const ey = me.y + (me.crouch ? EYE_CROUCH : EYE), d = Math.hypot(tp.x - me.x, tp.z - me.z), lead = d / WEAPONS[me.wp | 0].speed, sp = Math.hypot(tp.vx, tp.vz), k = sp > RUN ? RUN / sp : 1;
+      if (!segBlocked(App.W, me.x, ey, me.z, tp.x, tp.y + 0.9, tp.z)) A.set(tp.x + tp.vx * k * lead, tp.y + (tp.crouch ? 0.6 : 0.95), tp.z + tp.vz * k * lead);
+      if (st.touchFire) fire = true;
+    } else if (tp && tp.alive && !tp.out && st.enabled) {
       // lead where they're running (a dash is too short to lead, so cap it at running speed)
       const d = Math.hypot(tp.x - me.x, tp.z - me.z), lead = d / WEAPONS[me.wp | 0].speed, sp = Math.hypot(tp.vx, tp.vz), k = sp > RUN ? RUN / sp : 1;
       A.set(tp.x + tp.vx * k * lead, tp.y + 1.0, tp.z + tp.vz * k * lead); lock = true; st.overrideT = 0;
       if (st.touchFire) fire = true;
     }
     if (st.quickWanted) { st.quickWanted = false; if (!lock && me && App.quickTarget(me, A)) { st.override = A.clone(); st.overrideT = 0.35; } st.qc++; }
+    if (fire && !st.fireWas && me && !App.lock) App.autoLock(me, A, fp);
+    st.fireWas = !!fire;
     const shift = keys.ShiftLeft || keys.ShiftRight;
     // sprint: Shift in first person, a click of the left stick, or the touch stick pushed all the way forward
     const sprint = st.enabled && (fp ? shift || st.padSprint : st.padSprint) || (st.enabled && fp && st.stick.y < -0.86 && Math.abs(st.stick.x) < 0.5);
@@ -299,7 +305,7 @@ const HUD = (() => {
     mg.lineWidth = 1.5;
     for (const b of MAP.boxes) if (KIND_FILL[b.kind]) poly(b, KIND_FILL[b.kind]);
     for (const l of MAP.lifts) poly(l, '#ffe45c');
-    MAP.crates.forEach((b, i) => { if (!v.crates || v.crates[i]) poly(b, '#c98b4b'); });
+    MAP.crates.forEach((b, i) => { if (!v.crates || v.crates[i]) poly(b, b.kind === 'eraser' ? '#f7a8bb' : '#c98b4b'); });
     for (const t of MAP.tps) { const [x, y] = P(t.x, t.z); mg.fillStyle = TP_COLOR(t); mg.beginPath(); mg.arc(x, y, 5, 0, TAU); mg.fill(); }
     (v.spawners || []).forEach((k, i) => { if (!k) return; const S2 = MAP.spawners[i], [x, y] = P(S2.x, S2.z); mg.fillStyle = ({ h: '#ff6b81', s: '#5b8def', b: '#6fd3ff', t: '#ffc23d', p: '#ff8a1f' })[k]; mg.beginPath(); mg.arc(x, y, 5, 0, TAU); mg.fill(); mg.stroke(); });
     if (v.sd) { const [x, y] = P(0, 0); mg.strokeStyle = 'rgba(160, 40, 120, 0.9)'; mg.lineWidth = 3; mg.beginPath(); mg.arc(x, y, Math.min(v.zone, 60) * S, 0, TAU); mg.stroke(); mg.strokeStyle = '#1e1d2b'; }
@@ -607,7 +613,7 @@ class Net {
     if (this.snaps.length > 30) this.snaps.shift();
     const mySlot = players.findIndex(p => p.peer && p.peer === this.myPeer);
     App.localSlot = mySlot;
-    App.client = { state: ['lobby', 'countdown', 'playing', 'ended'][s.st] || 'lobby', t, sd: !!s.sd, practice: !!s.m, crates: MAP.crates.map((_, i) => !!(num(s.cr) & (1 << i))), spawners: String(s.sp || '').split('').map(c => c === '.' || !POWERS[c] ? '' : c),
+    App.client = { state: ['lobby', 'countdown', 'playing', 'ended'][s.st] || 'lobby', t, sd: !!s.sd, practice: !!s.m, crates: MAP.crates.map((_, i) => crateUp(s.cr, i)), spawners: String(s.sp || '').split('').map(c => c === '.' || !POWERS[c] ? '' : c),
       drops: Array.isArray(s.dr) ? s.dr.map(d => ({ id: num(d[0]), x: num(d[1]), z: num(d[2]) })) : [], targets: MAP.targets.map((_, i) => !!(num(s.tg) & (1 << i))), ranking: Array.isArray(s.rk) ? s.rk.map(x => num(x)) : [], players, lob: s.lob || {} };
     // events since the last snapshot
     const evs = Array.isArray(s.ev) ? s.ev : [];
@@ -734,8 +740,21 @@ const App = {
     const lead = bd / BULLET_V; A.set(best.x + (best.vx || 0) * lead, best.y + 1, best.z + (best.vz || 0) * lead);
     return true;
   },
-  // ---- lock-on: a rival who hits you, or whom you hit, gets locked (Q or the lock button to lock or let go yourself)
+  // ---- lock-on: a rival who hits you, whom you hit, or whom you shoot at gets locked (Q or the lock button to lock or let go yourself)
   lock: null,
+  autoLock(me, A, fp) {
+    const v = this.lastView; if (!v) return;
+    const ey = me.y + (fp ? (me.crouch ? EYE_CROUCH : EYE) : 1.1), ax = A.x - me.x, az = A.z - me.z, da = Math.atan2(ax, az);
+    let best = -1, bs = 1e9;
+    for (const p of v.players) {
+      if (p.slot === v.localSlot || !p.alive || p.out) continue;
+      const d = Math.hypot(p.x - me.x, p.z - me.z); if (d > 60) continue;
+      const off = Math.abs(angDiff(da, Math.atan2(p.x - me.x, p.z - me.z)));
+      if (off > (fp ? 0.7 : 0.8) || segBlocked(this.W, me.x, ey, me.z, p.x, p.y + 1, p.z)) continue;
+      const sc = off * 12 + d * 0.15; if (sc < bs) { bs = sc; best = p.slot; }
+    }
+    if (best >= 0) this.lockOn(best);
+  },
   lockOn(slot, manual) {
     const v = this.lastView; if (!v || slot < 0 || slot === v.localSlot) return;
     if (!manual && this.letGo && this.letGo.slot === slot && performance.now() - this.letGo.at < 3000) return; // you just let go of them

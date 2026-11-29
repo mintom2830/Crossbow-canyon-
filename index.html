@@ -371,6 +371,7 @@ const num = (v, d = 0) => (typeof v === 'number' && isFinite(v)) ? v : d;
 const cleanName = s => String(s || '').replace(/[\u0000-\u001f\u007f-\u009f­​-‏‪-‮⁠-⁯﻿]/g, '').trim().slice(0, 14);
 // ===================================================================== core: rules, map, physics, match, bots
 // Shared by the offline game, the online host (the authority) and the online clients (for prediction).
+const BREAK_HP = { crate: 30, eraser: 75 }, BREAK_BACK = { crate: 18, eraser: 22 };   // breakable pieces: how much they take, how long until they're back
 const DT = 1 / 60, H = 1.5, RAD = 0.33, STEP = 0.36, SC = 1.5, HALF = 65, GRAV = 20;  // the page is 130 m by 130 m; SC scales the pieces on it, the doodles stay their size
 const MAXHP = 100, LIVES = 3, COUNTDOWN = 3, SD_T = 130, END_T = 240, ZONE_R0 = 70, ZONE_R1 = 6, ZONE_DUR = 70;
 const RUN = 6.2, WALK = 2.5, SPRINT = 8.6, CROUCH = 2.8, ACC = 36, AIR_ACC = 14, JUMP = 7.4, JUMP2 = 6.6, DASH = 14;
@@ -443,8 +444,8 @@ const MAP = (() => {
     { const [x, z] = rq(k(19), k(19), q); spawns.push({ x, z, yaw: Math.atan2(-x, -z) }); }
     groundPads.push(pad(7.4, 7.4, 3.1, 3.1, q, 0, 16, TOWER));
     for (const [cx, cz] of [[12.6, 5.6], [13.8, 5.6], [5.6, 12.6], [5.6, 13.8], [11.4, 11.4]]) crates.push(box(k(cx), k(cz), k(1.0), k(1.0), 0, k(1.0), 'crate', q));
-    boxes.push(box(k(15.2), k(12.2), k(1.4), k(2.6), 0, k(1.1), 'eraser', q));
-    boxes.push(box(k(12.2), k(15.2), k(2.6), k(1.4), 0, k(1.1), 'eraser', q));
+    crates.push(box(k(15.2), k(12.2), k(1.4), k(2.6), 0, k(1.1), 'eraser', q));
+    crates.push(box(k(12.2), k(15.2), k(2.6), k(1.4), 0, k(1.1), 'eraser', q));
     boxes.push(box(k(24.5), k(13), k(2), k(6), 0, k(1.8), 'pbox', q));
     boxes.push(box(k(12.5), k(23.5), k(4.2), k(3.2), 0, k(1.0), 'book2', q));
     boxes.push(box(k(12.8), k(23.8), k(3), k(2.2), k(1.0), k(2.0), 'book3', q));
@@ -459,8 +460,8 @@ const MAP = (() => {
     boxes.push(box(k(35), k(35), k(5), k(5), 0, CUP, 'cup', q));
     cupPads.push(pad(30.5, 30.5, 35, 35, q, 0, 17.5, CUP, { cup: true }));
     for (const [cx, cz] of [[33, 18], [34.2, 18], [18, 33], [18, 34.2], [29.5, 25.5]]) crates.push(box(k(cx), k(cz), k(1.0), k(1.0), 0, k(1.0), 'crate', q));
-    boxes.push(box(k(38), k(22), k(1.4), k(2.6), 0, k(1.1), 'eraser', q));
-    boxes.push(box(k(22), k(38), k(2.6), k(1.4), 0, k(1.1), 'eraser', q));
+    crates.push(box(k(38), k(22), k(1.4), k(2.6), 0, k(1.1), 'eraser', q));
+    crates.push(box(k(22), k(38), k(2.6), k(1.4), 0, k(1.1), 'eraser', q));
     for (const [cx, cz, s] of [[38.5, 9, 1.55], [41, 41, 1.8], [9, 38.5, 1.45], [41, 28, 1.3], [28, 41, 1.3]]) { const [x, z] = rq(k(cx), k(cz), q); trees.push({ x, z, r: k(0.34), s: k(s) }); }
     { const [x, z] = rq(k(41), k(15), q); tps.push({ x, z, r: k(0.75), q, ring: 1 }); }
     { const [x, z] = rq(k(27), k(21), q); spawners.push({ x, y: 0, z, kinds: 'h', every: 12 }); }
@@ -665,6 +666,8 @@ function segBlocked(W, ax, ay, az, bx, by, bz) {
   return false;
 }
 
+// standing flags from a snapshot (a string of 1s and 0s; older hosts sent a number)
+const crateUp = (cr, i) => typeof cr === 'string' ? cr[i] !== '0' : !!(num(cr) & (1 << i));
 // ---- one match: the authority. Offline it runs here; online it runs on the host's page.
 function newPlayer(slot, r) {
   return {
@@ -690,7 +693,7 @@ class Match {
     this.state = state || (this.mode === 'practice' ? 'playing' : 'countdown');
     this.t = this.state === 'countdown' ? -COUNTDOWN : 0; this.tick = 0; this.sd = false;
     this.bullets = []; this.nextB = 1; this.ranking = [];
-    this.crates = MAP.crates.map(() => ({ alive: true, hp: 30, t: 0 }));
+    this.crates = MAP.crates.map(C => ({ alive: true, hp: BREAK_HP[C.kind], t: 0 }));
     this.spawners = MAP.spawners.map(s => ({ k: s.big ? '' : s.kinds[(Math.random() * s.kinds.length) | 0], t: s.big ? 6 : 0 }));
     this.drops = []; this.nextDrop = 1;
     this.targets = this.mode === 'practice' ? MAP.targets.map(() => ({ down: false, t: 0 })) : [];
@@ -873,7 +876,7 @@ class Match {
       const b = B[i];
       const dx = b.vx * DT, dy = b.vy * DT, dz = b.vz * DT;
       let hitT = 2, hit = null, kind = 0;
-      for (const bx of W.boxes) { const t = segBox(b.x, b.y, b.z, dx, dy, dz, bx, b.big ? 0.06 : 0.03); if (t < hitT) { hitT = t; hit = bx; kind = bx.kind === 'crate' ? 2 : 1; } }
+      for (const bx of W.boxes) { const t = segBox(b.x, b.y, b.z, dx, dy, dz, bx, b.big ? 0.06 : 0.03); if (t < hitT) { hitT = t; hit = bx; kind = BREAK_HP[bx.kind] ? 2 : 1; } }
       for (const bx of MAP.boxes) if (bx.bulletOnly) { const t = segBox(b.x, b.y, b.z, dx, dy, dz, bx, 0.02); if (t < hitT) { hitT = t; hit = bx; kind = 1; } }
       let victim = null;
       for (const p of this.players) {
@@ -897,7 +900,7 @@ class Match {
           this.hurt(victim, b.dmg, b.o, b.vx / l * (b.big ? 4.4 : 3.2), 1.2, b.vz / l * (b.big ? 4.4 : 3.2), 0.1, 'shot');
         } else if (kind === 2 && fight) {
           const ci = MAP.crates.indexOf(hit), c = this.crates[ci];
-          if (c && c.alive) { c.hp -= b.dmg; if (c.hp <= 0) this.breakCrate(ci, b.o); else this.ev('cratehit', ci); }
+          if (c && c.alive) { c.hp -= b.dmg; if (c.hp <= 0) this.breakCrate(ci, b.o); else this.ev('cratehit', ci, Math.round(c.hp)); }
         } else if (kind === 4) {
           const tg = this.targets[tgt]; tg.down = true; tg.t = 0; const sh = this.players[b.o]; if (sh) { sh.hits++; sh.score += 10; }
           this.ev('tgt', tgt, b.o);
@@ -911,9 +914,9 @@ class Match {
     }
   }
   breakCrate(i, by) {
-    const c = this.crates[i]; c.alive = false; c.t = 18; c.hp = 0;
+    const c = this.crates[i], C = MAP.crates[i]; c.alive = false; c.t = BREAK_BACK[C.kind]; c.hp = 0;
     this.ev('crate', i, by);
-    if (Math.random() < 0.35) { const C = MAP.crates[i]; this.drops.push({ id: this.nextDrop++, x: C.cx, z: C.cz, life: 12 }); }
+    if (C.kind === 'crate' && Math.random() < 0.35) this.drops.push({ id: this.nextDrop++, x: C.cx, z: C.cz, life: 12 });
   }
   updateItems(fight) {
     for (let i = 0; i < this.spawners.length; i++) {
@@ -937,7 +940,7 @@ class Match {
       if (c.t > 0) continue;
       const C = MAP.crates[i];
       if (this.players.some(p => p.alive && p.x > C.minX - RAD && p.x < C.maxX + RAD && p.z > C.minZ - RAD && p.z < C.maxZ + RAD && p.y < 1.1)) { c.t = 1; continue; }
-      c.alive = true; c.hp = 30; this.ev('crateback', i);
+      c.alive = true; c.hp = BREAK_HP[C.kind]; this.ev('crateback', i);
     }
     for (const tg of this.targets) if (tg.down) { tg.t += DT; if (tg.t > 3) { tg.down = false; tg.t = 0; } }
   }
@@ -973,7 +976,7 @@ class Match {
       return [r2(q.x), r2(q.y), r2(q.z), r1(q.vx), r1(q.vy), r1(q.vz), r2(q.yaw), Math.ceil(q.hp), q.lives, f, PW_CODES.indexOf(q.pw), r1(q.pwT), Math.ceil(q.shield), q.kills, q.score, q.ack, r1(q.ax), r1(q.ay), r1(q.az), r1(q.respawnT), q.place, Math.round(q.dmg), r1(q.emoteT), r1(q.stunT), r1(q.dashCd), q.airJumps, q.wp, q.ammo[1], q.ammo[2], r2(q.reloadT), r2(q.switchT)];
     });
     const ro = this.players.map(q => [q.name, q.bot ? 1 : 0, q.peer || '', q.diff]);
-    let cr = 0; this.crates.forEach((c, i) => { if (c.alive) cr |= 1 << i; });
+    const cr = this.crates.map(c => c.alive ? '1' : '0').join('');
     let tg = 0; this.targets.forEach((t, i) => { if (t.down) tg |= 1 << i; });
     return { v: 1, k: this.tick, t: r2(this.t), st, sd: this.sd ? 1 : 0, m: this.mode === 'practice' ? 1 : 0, p, ro, cr, tg,
       sp: this.spawners.map(s => s.k || '.').join(''), dr: this.drops.map(d => [d.id, r1(d.x), r1(d.z)]), rk: this.ranking, ...lobbyExtra };
@@ -982,7 +985,7 @@ class Match {
   static fromSnapshot(s, roster) {
     const m = new Match({ mode: s.m ? 'practice' : 'ffa', roster });
     m.state = ['lobby', 'countdown', 'playing', 'ended'][s.st] || 'lobby'; m.t = num(s.t); m.sd = !!s.sd; m.tick = s.k | 0;
-    m.crates.forEach((c, i) => { c.alive = !!(s.cr & (1 << i)); c.t = c.alive ? 0 : 8; });
+    m.crates.forEach((c, i) => { c.alive = crateUp(s.cr, i); c.t = c.alive ? 0 : 8; });
     m.spawners.forEach((sp, i) => { const k = (s.sp || '')[i]; sp.k = k && k !== '.' && POWERS[k] ? k : ''; sp.t = 4; });
     (s.p || []).forEach((a, i) => {
       const q = m.players[i]; if (!q || !Array.isArray(a)) return;
@@ -1340,12 +1343,6 @@ const GFX = (() => {
       const c = b.kind === 'book2' ? ['#2fbf5f', '#a05cff', '#ff9a1f', '#3ad1c4'][b.q] : ['#ff8fb1', '#ffd93d', '#7fb3ff', '#e63946'][b.q];
       const cover = toon(c), pages = toon('#fff', { map: pagesTex }), h = b.top - b.bottom;
       add(shadowy(inked(new THREE.Mesh(new THREE.BoxGeometry(b.w, h, b.d), [pages, toon(new THREE.Color(c).multiplyScalar(0.8)), cover, cover, pages, pages]))), b.cx, b.bottom + h / 2, b.cz);
-    } else if (b.kind === 'eraser') {
-      const long = b.w > b.d, h = b.top, L = long ? b.w : b.d, S = long ? b.d : b.w;
-      const pk = add(shadowy(inked(new THREE.Mesh(new THREE.BoxGeometry(long ? L * 0.68 : S, h, long ? S : L * 0.68), toon('#f7a8bb')))), 0, h / 2, 0);
-      const bl = add(shadowy(inked(new THREE.Mesh(new THREE.BoxGeometry(long ? L * 0.32 : S, h, long ? S : L * 0.32), toon('#7fb3ff')))), 0, h / 2, 0);
-      const ox = long ? L * 0.16 : 0, oz = long ? 0 : L * 0.16;
-      pk.position.set(b.cx - ox, h / 2, b.cz - oz); bl.position.set(b.cx + (long ? L * 0.34 : 0), h / 2, b.cz + (long ? 0 : L * 0.34));
     } else if (b.kind === 'pbox') {
       const h = b.top;
       add(shadowy(inked(new THREE.Mesh(new THREE.BoxGeometry(b.w, h, b.d), toon('#5b8def')))), b.cx, h / 2, b.cz);
@@ -1398,6 +1395,17 @@ const GFX = (() => {
   crateInst.instanceMatrix.setUsage(THREE.DynamicDrawUsage); crateHull.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   scene.add(crateInst, crateHull);
   const crateState = MAP.crates.map(() => ({ pop: 1, wob: 0 }));
+  // the big erasers are breakable cover too: shots wear them down until they crumble, then they're back a while later
+  const eraserMats = [toon('#f7a8bb'), toon('#7fb3ff')];
+  const eraserViews = MAP.crates.map(b => {
+    if (b.kind !== 'eraser') return null;
+    const long = b.w > b.d, h = b.top, L = long ? b.w : b.d, S = long ? b.d : b.w, g = new THREE.Group();
+    const pk = shadowy(inked(new THREE.Mesh(new THREE.BoxGeometry(long ? L * 0.68 : S, h, long ? S : L * 0.68), eraserMats[0])));
+    const bl = shadowy(inked(new THREE.Mesh(new THREE.BoxGeometry(long ? L * 0.32 : S, h, long ? S : L * 0.32), eraserMats[1])));
+    pk.position.set(long ? -L * 0.16 : 0, h / 2, long ? 0 : -L * 0.16); bl.position.set(long ? L * 0.34 : 0, h / 2, long ? 0 : L * 0.34);
+    g.add(pk, bl); add(g, b.cx, 0, b.cz); return g;
+  });
+  let crateNow = MAP.crates.map(() => true);   // which breakable pieces stand, as of the last frame
 
   // ---- the sweeping pencil (a hazard: jump it)
   const arm = new THREE.Group(); scene.add(arm);
@@ -1725,15 +1733,92 @@ const GFX = (() => {
     if (shots.size < SHOT_N) shots.set(id, { ox, oy, oz, dx, dy, dz, big, t0, end: null, own, slot: -1, trail: 0, v: W.speed, life: W.life, wp, off });
   }
   function endShot(id, x, y, z, kind, t) { const s = shots.get(id); if (s) s.end = { x, y, z, kind, t }; else if (kind) splat(x, y, z, kind); }
-  function splat(x, y, z, kind) {
+  function splat(x, y, z, kind, s) {
     const c = kind === 2 ? '#c98b4b' : kind === 6 ? '#bff3ff' : kind === 3 ? '#2b2d4a' : '#3a3c5a';
     for (let k = 0; k < 4; k++) puff(x, y, z, { vx: rand(-2, 2), vy: rand(0.5, 2.5), vz: rand(-2, 2), c, s0: 0.06, s1: 0.16, life: 0.35, g: 4 });
+    if (kind === 1 || kind === 2 || kind === 5) mark(x, y, z, kind, s);
+  }
+  // ---- the marks shots leave on everything: holes and cracks on walls and pieces, ink blots on the page
+  const DEC_N = 72;
+  const hole = (g, big) => {
+    g.translate(64, 64); g.lineCap = 'round'; g.lineJoin = 'round';
+    // a dented ring, cracks running out, the dark hole in the middle
+    g.fillStyle = 'rgba(30, 29, 43, 0.18)'; g.beginPath(); for (let i = 0; i <= 18; i++) { const a = i / 18 * TAU, r = (big ? 40 : 30) * (0.85 + Math.random() * 0.3); i ? g.lineTo(Math.cos(a) * r, Math.sin(a) * r) : g.moveTo(Math.cos(a) * r, Math.sin(a) * r); } g.fill();
+    g.strokeStyle = '#1e1d2b';
+    for (let i = 0; i < (big ? 9 : 6); i++) { const a = i / (big ? 9 : 6) * TAU + Math.random() * 0.5; let x = Math.cos(a) * 12, y = Math.sin(a) * 12; g.lineWidth = big ? 4 : 3; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 3; k++) { const b = a + (Math.random() - 0.5) * 0.9, l = (big ? 18 : 12) * (1 - k * 0.25); x += Math.cos(b) * l; y += Math.sin(b) * l; g.lineTo(x, y); g.lineWidth *= 0.7; } g.stroke(); }
+    g.fillStyle = '#1e1d2b'; g.beginPath(); for (let i = 0; i <= 12; i++) { const a = i / 12 * TAU, r = (big ? 17 : 13) * (0.8 + Math.random() * 0.35); i ? g.lineTo(Math.cos(a) * r, Math.sin(a) * r) : g.moveTo(Math.cos(a) * r, Math.sin(a) * r); } g.fill();
+    g.fillStyle = 'rgba(255, 253, 244, 0.5)'; g.beginPath(); g.arc(-4, -4, big ? 4 : 3, 0, TAU); g.fill();
+  };
+  const blot = g => {
+    g.translate(64, 64); g.fillStyle = '#2b2d4a';
+    g.beginPath(); for (let i = 0; i <= 20; i++) { const a = i / 20 * TAU, r = 26 * (0.75 + Math.random() * 0.45); i ? g.lineTo(Math.cos(a) * r, Math.sin(a) * r) : g.moveTo(Math.cos(a) * r, Math.sin(a) * r); } g.fill();
+    for (let i = 0; i < 7; i++) { const a = Math.random() * TAU, r = 32 + Math.random() * 22; g.beginPath(); g.arc(Math.cos(a) * r, Math.sin(a) * r, 2 + Math.random() * 5, 0, TAU); g.fill(); }
+    g.fillStyle = 'rgba(91, 141, 239, 0.45)'; g.beginPath(); g.arc(-6, -6, 9, 0, TAU); g.fill();
+  };
+  const decGeo = new THREE.PlaneGeometry(1, 1);
+  const mkDecals = draw => {
+    const m = new THREE.InstancedMesh(decGeo, new THREE.MeshBasicMaterial({ map: ctex(128, 128, draw), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), DEC_N);
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.renderOrder = 1;
+    for (let i = 0; i < DEC_N; i++) m.setMatrixAt(i, hide);
+    scene.add(m);
+    return { m, next: 0, live: 0, list: Array.from({ length: DEC_N }, () => ({ on: false, t: 0, s: 0, piece: -1, p: new THREE.Vector3(), q: new THREE.Quaternion() })) };
+  };
+  const decals = { hole: mkDecals(g => hole(g, false)), crack: mkDecals(g => hole(g, true)), blot: mkDecals(blot) };
+  const CHIP = { tower: '#fbf8ee', tower2: '#ffe45c', notebook: '#fbf8ee', cup: '#b9dbf8', book: '#9fc1f5', bridge: '#ffe680', pbox: '#7fa6ef', book2: '#b5ea9f', book3: '#ffc7a8', trunk: '#8a5a32', crate: '#c98b4b', eraser: '#f7a8bb' };
+  const Z1d = new THREE.Vector3(0, 0, 1), _dn = new THREE.Vector3(), _dq = new THREE.Quaternion();
+  function addDecal(type, x, y, z, nx, ny, nz, size, piece) {
+    const D = decals[type], i = D.next, d = D.list[i]; D.next = (i + 1) % DEC_N;
+    d.on = true; d.t = 0; d.s = size; d.piece = piece;
+    d.p.set(x + nx * 0.015, y + ny * 0.015, z + nz * 0.015);
+    d.q.setFromUnitVectors(Z1d, _dn.set(nx, ny, nz)).multiply(_dq.setFromAxisAngle(Z1d, Math.random() * TAU));
+  }
+  function clearDecals(piece) { for (const k in decals) for (const d of decals[k].list) if (d.piece === piece) d.on = false; }
+  function updateDecals(dt) {
+    for (const k in decals) {
+      const D = decals[k];
+      D.list.forEach((d, i) => {
+        if (!d.on) { D.m.setMatrixAt(i, hide); return; }
+        d.t += dt;
+        // pop in, stay a long while, then fade away
+        const sc = d.s * Math.min(1, 0.4 + d.t / 0.08) * (d.t > 60 ? Math.max(0, 1 - (d.t - 60) / 2) : 1);
+        if (sc <= 0) { d.on = false; D.m.setMatrixAt(i, hide); return; }
+        _m4.compose(d.p, d.q, _s.set(sc, sc, sc)); D.m.setMatrixAt(i, _m4);
+      });
+      D.m.instanceMatrix.needsUpdate = true;
+    }
+  }
+  // which side of which piece a shot ended on
+  function mark(x, y, z, kind, s) {
+    const wp = s ? s.wp | 0 : 0, size = [0.36, 0.28, 0.6][wp] * (s && s.big ? 1.3 : 1) * rand(0.85, 1.15), type = wp === 2 ? 'crack' : 'hole';
+    const dx = s ? s.dx : 0, dy = s ? s.dy : 0, dz = s ? s.dz : 0;
+    if (kind === 5) { addDecal('blot', x, 0.004, z, 0, 1, 0, size * 1.4, -1); return; }
+    let best = null, bd = 0.2;
+    const test = (b, piece) => {
+      if (x < b.minX - 0.12 || x > b.maxX + 0.12 || z < b.minZ - 0.12 || z > b.maxZ + 0.12 || y < b.bottom - 0.12 || y > b.top + 0.12) return;
+      if (b.kind === 'trunk') {
+        // tree trunks are round: the mark goes on the bark, facing the hit
+        const T = b.top / 2.3, hx = x - b.cx, hz = z - b.cz, l = Math.hypot(hx, hz) || 1, r = (0.32 - 0.1 * clamp(y / b.top, 0, 1)) * T;
+        best = { px: b.cx + hx / l * r, py: y, pz: b.cz + hz / l * r, nx: hx / l, ny: 0, nz: hz / l, piece, kind: b.kind }; bd = 0; return;
+      }
+      const F = [[Math.abs(x - b.minX), -1, 0, 0], [Math.abs(b.maxX - x), 1, 0, 0], [Math.abs(y - b.bottom), 0, -1, 0], [Math.abs(b.top - y), 0, 1, 0], [Math.abs(z - b.minZ), 0, 0, -1], [Math.abs(b.maxZ - z), 0, 0, 1]];
+      for (const [d, nx, ny, nz] of F) {
+        if (d >= bd || (s && nx * dx + ny * dy + nz * dz > 0.05)) continue;   // only the side facing the shot
+        bd = d; best = { px: nx ? (nx < 0 ? b.minX : b.maxX) : clamp(x, b.minX, b.maxX), py: ny ? (ny < 0 ? b.bottom : b.top) : clamp(y, b.bottom, b.top), pz: nz ? (nz < 0 ? b.minZ : b.maxZ) : clamp(z, b.minZ, b.maxZ), nx, ny, nz, piece, kind: b.kind };
+      }
+    };
+    for (const b of MAP.boxes) if (b.kind !== 'pad') test(b, -1);
+    MAP.crates.forEach((b, i) => { if (crateNow[i]) test(b, i); });
+    if (!best) return;
+    addDecal(type, best.px, best.py, best.pz, best.nx, best.ny, best.nz, size, best.piece);
+    // chips of whatever it hit fly off that side
+    const cc = CHIP[best.kind] || '#fbf8ee';
+    for (let k = 0; k < (wp === 2 ? 5 : 2); k++) puff(best.px, best.py, best.pz, { vx: best.nx * rand(1, 3) + rand(-1, 1), vy: rand(0.5, 2.5), vz: best.nz * rand(1, 3) + rand(-1, 1), c: cc, s0: 0.05, s1: 0.02, life: 0.5, g: 9 });
   }
   function updateShots(rtShots, rtOwn, dt) {
     let i = 0;
     for (const [id, s] of shots) {
       const t = (s.own ? rtOwn : rtShots) - s.t0;
-      if (s.end && (s.own ? rtOwn : rtShots) >= s.end.t - 0.001) { splat(s.end.x, s.end.y, s.end.z, s.end.kind); shots.delete(id); continue; }
+      if (s.end && (s.own ? rtOwn : rtShots) >= s.end.t - 0.001) { splat(s.end.x, s.end.y, s.end.z, s.end.kind, s); shots.delete(id); continue; }
       if (t > s.life + 0.3) { shots.delete(id); continue; }
       if (t < 0) continue;
       let x = s.ox + s.dx * s.v * t, y = s.oy + s.dy * s.v * t, z = s.oz + s.dz * s.v * t;
@@ -1787,6 +1872,7 @@ const GFX = (() => {
     let t = 1;
     const dx = px - lx, dy = py - ly, dz = pz - lz;
     for (const b of camBoxes) { const k = segBox(lx, ly, lz, dx, dy, dz, b, 0.25); if (k < t) t = k; }
+    for (let i = 0; i < MAP.crates.length; i++) if (crateNow[i] && MAP.crates[i].kind === 'eraser') { const k = segBox(lx, ly, lz, dx, dy, dz, MAP.crates[i], 0.25); if (k < t) t = k; }
     for (const l of MAP.lifts) { Object.assign(_cl, l); _cl.top = liftTop(l, cam.t); const k = segBox(lx, ly, lz, dx, dy, dz, _cl, 0.25); if (k < t) t = k; }
     return t;
   }
@@ -1806,6 +1892,7 @@ const GFX = (() => {
   function rayDist(ox, oy, oz, dx, dy, dz, len) {
     let t = 1; const ex = dx * len, ey = dy * len, ez = dz * len;
     for (const b of camBoxes) { if (b.bottom > Math.max(oy, oy + ey) + 0.3 || b.top < Math.min(oy, oy + ey) - 0.3) continue; const k = segBox(ox, oy, oz, ex, ey, ez, b, 0); if (k < t) t = k; }
+    for (let i = 0; i < MAP.crates.length; i++) if (crateNow[i]) { const k = segBox(ox, oy, oz, ex, ey, ez, MAP.crates[i], 0); if (k < t) t = k; }
     for (const l of MAP.lifts) { Object.assign(_cl, l); _cl.top = liftTop(l, cam.t); const k = segBox(ox, oy, oz, ex, ey, ez, _cl, 0); if (k < t) t = k; }
     return t >= 1 ? Infinity : t * len;
   }
@@ -1876,7 +1963,13 @@ const GFX = (() => {
       case 'boing': { const pm = padMeshes[a[0]]; if (pm) pm.t = 0.35; SFX.play('boing', a[1] === view.localSlot ? 0.8 : 0.3); break; }
       case 'tp': { for (const q of [a[0], a[1]]) { const t2 = tpMeshes[q]; for (let k = 0; k < 12; k++) puff(t2.x + rand(-0.5, 0.5), rand(0.1, 1.8), t2.z + rand(-0.5, 0.5), { vy: rand(1, 3), c: t2.color, s0: 0.06, s1: 0.16, life: 0.6 }); } if (a[2] === view.localSlot) SFX.play('tp'); break; }
       case 'pick': { const S = a[0] >= 0 ? MAP.spawners[a[0]] : null, p = P[a[1]]; const x = S ? S.x : p ? p.x : 0, y = S ? S.y + 0.8 : p ? p.y + 0.8 : 0, z = S ? S.z : p ? p.z : 0; for (let k = 0; k < 10; k++) puff(x, y, z, { vx: rand(-2, 2), vy: rand(1, 3), vz: rand(-2, 2), c: ITEM_COLOR[a[2]], s0: 0.06, s1: 0.16, life: 0.5 }); if (a[1] === view.localSlot) { SFX.play('pick'); HUD.note(POWERS[a[2]].name + '! ' + POWERS[a[2]].note, 1.6); } break; }
-      case 'crate': { const c = MAP.crates[a[0]]; debris(c.cx, 0.5, c.cz, '#c98b4b', 10, 0.2, 5); for (let k = 0; k < 6; k++) puff(c.cx, 0.5, c.cz, { vx: rand(-2, 2), vy: rand(0, 2), vz: rand(-2, 2), c: '#e9d2b0', s0: 0.15, s1: 0.4, life: 0.5 }); SFX.play('crate', near(c.cx, c.cz) ? 0.7 : 0.2); break; }
+      case 'crate': {
+        const c = MAP.crates[a[0]], er = c.kind === 'eraser';
+        if (er) { debris(c.cx, 0.8, c.cz, '#f7a8bb', 12, 0.22, 5); debris(c.cx, 0.8, c.cz, '#7fb3ff', 6, 0.2, 5); for (let k = 0; k < 10; k++) puff(c.cx + rand(-1, 1), rand(0.2, 1.4), c.cz + rand(-1, 1), { vx: rand(-2, 2), vy: rand(0, 2), vz: rand(-2, 2), c: k % 2 ? '#ffd1dc' : '#f4ecd6', s0: 0.15, s1: 0.45, life: 0.6 }); }
+        else { debris(c.cx, 0.5, c.cz, '#c98b4b', 10, 0.2, 5); for (let k = 0; k < 6; k++) puff(c.cx, 0.5, c.cz, { vx: rand(-2, 2), vy: rand(0, 2), vz: rand(-2, 2), c: '#e9d2b0', s0: 0.15, s1: 0.4, life: 0.5 }); }
+        clearDecals(a[0]);
+        SFX.play('crate', near(c.cx, c.cz) ? 0.7 : 0.2); break;
+      }
       case 'cratehit': { const c = crateState[a[0]]; if (c) c.wob = 0.2; break; }
       case 'crateback': { const c = crateState[a[0]]; if (c) c.pop = 0; break; }
       case 'arm': { const p = P[a[0]]; if (p) { for (let k = 0; k < 8; k++) puff(p.x, p.y + 0.5, p.z, { vx: rand(-3, 3), vy: rand(1, 4), vz: rand(-3, 3), c: '#ffcf3a', s0: 0.08, s1: 0.2, life: 0.4 }); dmgText(p.x, p.y + 1.8, p.z, 'BONK!', '#ffb02e'); } if (a[0] === view.localSlot) SFX.play('bonk'); break; }
@@ -1907,9 +2000,13 @@ const GFX = (() => {
       if (alive && st.pop < 1) st.pop = Math.min(1, st.pop + dt * 4);
       let w = 0; if (st.wob > 0) { st.wob -= dt; w = Math.sin(st.wob * 60) * 0.06; }
       const k = alive ? smooth(st.pop) : 0;
+      const ev = eraserViews[i];
+      if (ev) { ev.visible = k > 0.01; ev.scale.set(k + w, Math.max(0.01, k - w), k + w); crateInst.setMatrixAt(i, hide); crateHull.setMatrixAt(i, hide); return; }
       _m4.compose(_v.set(C.cx, C.top / 2 * k, C.cz), _q.identity(), _s.set(C.w * (k + w), C.top * (k - w), C.d * (k + w))); crateInst.setMatrixAt(i, _m4);
       _m4.compose(_v, _q, _s.set(C.w * (k + w) + 0.06 * k, C.top * (k - w) + 0.06 * k, C.d * (k + w) + 0.06 * k)); crateHull.setMatrixAt(i, _m4);
     });
+    if (view.crates) crateNow = view.crates;
+    updateDecals(dt);
     crateInst.instanceMatrix.needsUpdate = true; crateHull.instanceMatrix.needsUpdate = true;
     zone.visible = !!view.sd; if (view.sd) { const r = Math.min(100, view.zone); zone.scale.set(r, 1, r); }
     spawnerViews.forEach((sv, i) => {
@@ -1963,7 +2060,7 @@ const GFX = (() => {
   function screenOf(x, y, z, out) { _v.set(x, y, z).project(camera); out.x = (_v.x * 0.5 + 0.5) * innerWidth; out.y = (-_v.y * 0.5 + 0.5) * innerHeight; out.z = _v.z; return out; }
   function clearShots() { shots.clear(); }
   const fpParts = { renderer, camera, toon, sun, ray: (...a) => rayDist(...a), puff };
-  return { fp: fpParts, rayDist, setLock, info: () => ({ ...renderer.info.render, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures, pr: pixelRatio }), setupModel, buildRigs, frame, onEvent, aimAt, cam, camera, hand, screenOf, clearShots, rigs: () => rigs, LOW, get fps() { return qualityN / Math.max(1e-6, qualitySum); } };
+  return { fp: fpParts, rayDist, decalCount: () => Object.values(decals).reduce((n, D) => n + D.list.filter(d => d.on).length, 0), setLock, info: () => ({ ...renderer.info.render, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures, pr: pixelRatio }), setupModel, buildRigs, frame, onEvent, aimAt, cam, camera, hand, screenOf, clearShots, rigs: () => rigs, LOW, get fps() { return qualityN / Math.max(1e-6, qualitySum); } };
 })();
 
 // ===================================================================== first person: your settings, the camera at your eyes, your own hands and weapon
@@ -2798,14 +2895,20 @@ const Input = (() => {
     // locked on: every shot aims at that rival, leading where they're running (first person: the view turns to them instead)
     let lock = false;
     const L = App.lock, tp = L && me && App.lastView ? App.lastView.players[L.slot] : null;
-    if (fp) lock = !!(tp && tp.alive && !tp.out && st.enabled);
-    else if (tp && tp.alive && !tp.out && st.enabled) {
+    if (fp && tp && tp.alive && !tp.out && st.enabled) {
+      lock = true;
+      const ey = me.y + (me.crouch ? EYE_CROUCH : EYE), d = Math.hypot(tp.x - me.x, tp.z - me.z), lead = d / WEAPONS[me.wp | 0].speed, sp = Math.hypot(tp.vx, tp.vz), k = sp > RUN ? RUN / sp : 1;
+      if (!segBlocked(App.W, me.x, ey, me.z, tp.x, tp.y + 0.9, tp.z)) A.set(tp.x + tp.vx * k * lead, tp.y + (tp.crouch ? 0.6 : 0.95), tp.z + tp.vz * k * lead);
+      if (st.touchFire) fire = true;
+    } else if (tp && tp.alive && !tp.out && st.enabled) {
       // lead where they're running (a dash is too short to lead, so cap it at running speed)
       const d = Math.hypot(tp.x - me.x, tp.z - me.z), lead = d / WEAPONS[me.wp | 0].speed, sp = Math.hypot(tp.vx, tp.vz), k = sp > RUN ? RUN / sp : 1;
       A.set(tp.x + tp.vx * k * lead, tp.y + 1.0, tp.z + tp.vz * k * lead); lock = true; st.overrideT = 0;
       if (st.touchFire) fire = true;
     }
     if (st.quickWanted) { st.quickWanted = false; if (!lock && me && App.quickTarget(me, A)) { st.override = A.clone(); st.overrideT = 0.35; } st.qc++; }
+    if (fire && !st.fireWas && me && !App.lock) App.autoLock(me, A, fp);
+    st.fireWas = !!fire;
     const shift = keys.ShiftLeft || keys.ShiftRight;
     // sprint: Shift in first person, a click of the left stick, or the touch stick pushed all the way forward
     const sprint = st.enabled && (fp ? shift || st.padSprint : st.padSprint) || (st.enabled && fp && st.stick.y < -0.86 && Math.abs(st.stick.x) < 0.5);
@@ -2857,7 +2960,7 @@ const HUD = (() => {
     mg.lineWidth = 1.5;
     for (const b of MAP.boxes) if (KIND_FILL[b.kind]) poly(b, KIND_FILL[b.kind]);
     for (const l of MAP.lifts) poly(l, '#ffe45c');
-    MAP.crates.forEach((b, i) => { if (!v.crates || v.crates[i]) poly(b, '#c98b4b'); });
+    MAP.crates.forEach((b, i) => { if (!v.crates || v.crates[i]) poly(b, b.kind === 'eraser' ? '#f7a8bb' : '#c98b4b'); });
     for (const t of MAP.tps) { const [x, y] = P(t.x, t.z); mg.fillStyle = TP_COLOR(t); mg.beginPath(); mg.arc(x, y, 5, 0, TAU); mg.fill(); }
     (v.spawners || []).forEach((k, i) => { if (!k) return; const S2 = MAP.spawners[i], [x, y] = P(S2.x, S2.z); mg.fillStyle = ({ h: '#ff6b81', s: '#5b8def', b: '#6fd3ff', t: '#ffc23d', p: '#ff8a1f' })[k]; mg.beginPath(); mg.arc(x, y, 5, 0, TAU); mg.fill(); mg.stroke(); });
     if (v.sd) { const [x, y] = P(0, 0); mg.strokeStyle = 'rgba(160, 40, 120, 0.9)'; mg.lineWidth = 3; mg.beginPath(); mg.arc(x, y, Math.min(v.zone, 60) * S, 0, TAU); mg.stroke(); mg.strokeStyle = '#1e1d2b'; }
@@ -3165,7 +3268,7 @@ class Net {
     if (this.snaps.length > 30) this.snaps.shift();
     const mySlot = players.findIndex(p => p.peer && p.peer === this.myPeer);
     App.localSlot = mySlot;
-    App.client = { state: ['lobby', 'countdown', 'playing', 'ended'][s.st] || 'lobby', t, sd: !!s.sd, practice: !!s.m, crates: MAP.crates.map((_, i) => !!(num(s.cr) & (1 << i))), spawners: String(s.sp || '').split('').map(c => c === '.' || !POWERS[c] ? '' : c),
+    App.client = { state: ['lobby', 'countdown', 'playing', 'ended'][s.st] || 'lobby', t, sd: !!s.sd, practice: !!s.m, crates: MAP.crates.map((_, i) => crateUp(s.cr, i)), spawners: String(s.sp || '').split('').map(c => c === '.' || !POWERS[c] ? '' : c),
       drops: Array.isArray(s.dr) ? s.dr.map(d => ({ id: num(d[0]), x: num(d[1]), z: num(d[2]) })) : [], targets: MAP.targets.map((_, i) => !!(num(s.tg) & (1 << i))), ranking: Array.isArray(s.rk) ? s.rk.map(x => num(x)) : [], players, lob: s.lob || {} };
     // events since the last snapshot
     const evs = Array.isArray(s.ev) ? s.ev : [];
@@ -3292,8 +3395,21 @@ const App = {
     const lead = bd / BULLET_V; A.set(best.x + (best.vx || 0) * lead, best.y + 1, best.z + (best.vz || 0) * lead);
     return true;
   },
-  // ---- lock-on: a rival who hits you, or whom you hit, gets locked (Q or the lock button to lock or let go yourself)
+  // ---- lock-on: a rival who hits you, whom you hit, or whom you shoot at gets locked (Q or the lock button to lock or let go yourself)
   lock: null,
+  autoLock(me, A, fp) {
+    const v = this.lastView; if (!v) return;
+    const ey = me.y + (fp ? (me.crouch ? EYE_CROUCH : EYE) : 1.1), ax = A.x - me.x, az = A.z - me.z, da = Math.atan2(ax, az);
+    let best = -1, bs = 1e9;
+    for (const p of v.players) {
+      if (p.slot === v.localSlot || !p.alive || p.out) continue;
+      const d = Math.hypot(p.x - me.x, p.z - me.z); if (d > 60) continue;
+      const off = Math.abs(angDiff(da, Math.atan2(p.x - me.x, p.z - me.z)));
+      if (off > (fp ? 0.7 : 0.8) || segBlocked(this.W, me.x, ey, me.z, p.x, p.y + 1, p.z)) continue;
+      const sc = off * 12 + d * 0.15; if (sc < bs) { bs = sc; best = p.slot; }
+    }
+    if (best >= 0) this.lockOn(best);
+  },
   lockOn(slot, manual) {
     const v = this.lastView; if (!v || slot < 0 || slot === v.localSlot) return;
     if (!manual && this.letGo && this.letGo.slot === slot && performance.now() - this.letGo.at < 3000) return; // you just let go of them
@@ -3550,10 +3666,12 @@ function loop(now) {
   const lockT = App.lock && playing && meV.alive ? view.players[App.lock.slot] : null;
   GFX.setLock(lockT ? App.lock.slot : -1);
   if (lockT && cur === 'game' && fpOn) {
-    // first person: your view turns to keep that rival on the crosshair, leading where they run (moving the mouse yourself wins for a moment)
-    if (SET.lockTurn && now - GFX.cam.manualT > 800) {
+    // first person: auto aim. Your view keeps that rival on the crosshair wherever they go, leading where they run.
+    // Swiping or the shoot button can't pull it off them; a big mouse move of your own pauses it for a moment (Q or lock lets go).
+    const paused = !TOUCH && !Input.padActive && now - GFX.cam.manualT < 450 && !Input.firing;
+    if (SET.lockTurn && !paused) {
       const d = Math.hypot(lockT.x - meV.x, lockT.z - meV.z), lead = d / WEAPONS[meV.wp | 0].speed, sp = Math.hypot(lockT.vx, lockT.vz), k = sp > RUN ? RUN / sp : 1;
-      VM.face(lockT.x + lockT.vx * k * lead, lockT.y + (lockT.crouch ? 0.6 : 0.95), lockT.z + lockT.vz * k * lead, meV, Math.min(1, dt * 9));
+      VM.face(lockT.x + lockT.vx * k * lead, lockT.y + (lockT.crouch ? 0.6 : 0.95), lockT.z + lockT.vz * k * lead, meV, Math.min(1, dt * 12));
     }
   } else if (lockT && cur === 'game') {
     // the camera keeps that rival in front of you wherever they go (a quick drag of your own still wins for a moment)

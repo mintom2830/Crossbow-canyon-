@@ -206,12 +206,6 @@ const GFX = (() => {
       const c = b.kind === 'book2' ? ['#2fbf5f', '#a05cff', '#ff9a1f', '#3ad1c4'][b.q] : ['#ff8fb1', '#ffd93d', '#7fb3ff', '#e63946'][b.q];
       const cover = toon(c), pages = toon('#fff', { map: pagesTex }), h = b.top - b.bottom;
       add(shadowy(inked(new THREE.Mesh(new THREE.BoxGeometry(b.w, h, b.d), [pages, toon(new THREE.Color(c).multiplyScalar(0.8)), cover, cover, pages, pages]))), b.cx, b.bottom + h / 2, b.cz);
-    } else if (b.kind === 'eraser') {
-      const long = b.w > b.d, h = b.top, L = long ? b.w : b.d, S = long ? b.d : b.w;
-      const pk = add(shadowy(inked(new THREE.Mesh(new THREE.BoxGeometry(long ? L * 0.68 : S, h, long ? S : L * 0.68), toon('#f7a8bb')))), 0, h / 2, 0);
-      const bl = add(shadowy(inked(new THREE.Mesh(new THREE.BoxGeometry(long ? L * 0.32 : S, h, long ? S : L * 0.32), toon('#7fb3ff')))), 0, h / 2, 0);
-      const ox = long ? L * 0.16 : 0, oz = long ? 0 : L * 0.16;
-      pk.position.set(b.cx - ox, h / 2, b.cz - oz); bl.position.set(b.cx + (long ? L * 0.34 : 0), h / 2, b.cz + (long ? 0 : L * 0.34));
     } else if (b.kind === 'pbox') {
       const h = b.top;
       add(shadowy(inked(new THREE.Mesh(new THREE.BoxGeometry(b.w, h, b.d), toon('#5b8def')))), b.cx, h / 2, b.cz);
@@ -264,6 +258,17 @@ const GFX = (() => {
   crateInst.instanceMatrix.setUsage(THREE.DynamicDrawUsage); crateHull.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   scene.add(crateInst, crateHull);
   const crateState = MAP.crates.map(() => ({ pop: 1, wob: 0 }));
+  // the big erasers are breakable cover too: shots wear them down until they crumble, then they're back a while later
+  const eraserMats = [toon('#f7a8bb'), toon('#7fb3ff')];
+  const eraserViews = MAP.crates.map(b => {
+    if (b.kind !== 'eraser') return null;
+    const long = b.w > b.d, h = b.top, L = long ? b.w : b.d, S = long ? b.d : b.w, g = new THREE.Group();
+    const pk = shadowy(inked(new THREE.Mesh(new THREE.BoxGeometry(long ? L * 0.68 : S, h, long ? S : L * 0.68), eraserMats[0])));
+    const bl = shadowy(inked(new THREE.Mesh(new THREE.BoxGeometry(long ? L * 0.32 : S, h, long ? S : L * 0.32), eraserMats[1])));
+    pk.position.set(long ? -L * 0.16 : 0, h / 2, long ? 0 : -L * 0.16); bl.position.set(long ? L * 0.34 : 0, h / 2, long ? 0 : L * 0.34);
+    g.add(pk, bl); add(g, b.cx, 0, b.cz); return g;
+  });
+  let crateNow = MAP.crates.map(() => true);   // which breakable pieces stand, as of the last frame
 
   // ---- the sweeping pencil (a hazard: jump it)
   const arm = new THREE.Group(); scene.add(arm);
@@ -591,15 +596,92 @@ const GFX = (() => {
     if (shots.size < SHOT_N) shots.set(id, { ox, oy, oz, dx, dy, dz, big, t0, end: null, own, slot: -1, trail: 0, v: W.speed, life: W.life, wp, off });
   }
   function endShot(id, x, y, z, kind, t) { const s = shots.get(id); if (s) s.end = { x, y, z, kind, t }; else if (kind) splat(x, y, z, kind); }
-  function splat(x, y, z, kind) {
+  function splat(x, y, z, kind, s) {
     const c = kind === 2 ? '#c98b4b' : kind === 6 ? '#bff3ff' : kind === 3 ? '#2b2d4a' : '#3a3c5a';
     for (let k = 0; k < 4; k++) puff(x, y, z, { vx: rand(-2, 2), vy: rand(0.5, 2.5), vz: rand(-2, 2), c, s0: 0.06, s1: 0.16, life: 0.35, g: 4 });
+    if (kind === 1 || kind === 2 || kind === 5) mark(x, y, z, kind, s);
+  }
+  // ---- the marks shots leave on everything: holes and cracks on walls and pieces, ink blots on the page
+  const DEC_N = 72;
+  const hole = (g, big) => {
+    g.translate(64, 64); g.lineCap = 'round'; g.lineJoin = 'round';
+    // a dented ring, cracks running out, the dark hole in the middle
+    g.fillStyle = 'rgba(30, 29, 43, 0.18)'; g.beginPath(); for (let i = 0; i <= 18; i++) { const a = i / 18 * TAU, r = (big ? 40 : 30) * (0.85 + Math.random() * 0.3); i ? g.lineTo(Math.cos(a) * r, Math.sin(a) * r) : g.moveTo(Math.cos(a) * r, Math.sin(a) * r); } g.fill();
+    g.strokeStyle = '#1e1d2b';
+    for (let i = 0; i < (big ? 9 : 6); i++) { const a = i / (big ? 9 : 6) * TAU + Math.random() * 0.5; let x = Math.cos(a) * 12, y = Math.sin(a) * 12; g.lineWidth = big ? 4 : 3; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 3; k++) { const b = a + (Math.random() - 0.5) * 0.9, l = (big ? 18 : 12) * (1 - k * 0.25); x += Math.cos(b) * l; y += Math.sin(b) * l; g.lineTo(x, y); g.lineWidth *= 0.7; } g.stroke(); }
+    g.fillStyle = '#1e1d2b'; g.beginPath(); for (let i = 0; i <= 12; i++) { const a = i / 12 * TAU, r = (big ? 17 : 13) * (0.8 + Math.random() * 0.35); i ? g.lineTo(Math.cos(a) * r, Math.sin(a) * r) : g.moveTo(Math.cos(a) * r, Math.sin(a) * r); } g.fill();
+    g.fillStyle = 'rgba(255, 253, 244, 0.5)'; g.beginPath(); g.arc(-4, -4, big ? 4 : 3, 0, TAU); g.fill();
+  };
+  const blot = g => {
+    g.translate(64, 64); g.fillStyle = '#2b2d4a';
+    g.beginPath(); for (let i = 0; i <= 20; i++) { const a = i / 20 * TAU, r = 26 * (0.75 + Math.random() * 0.45); i ? g.lineTo(Math.cos(a) * r, Math.sin(a) * r) : g.moveTo(Math.cos(a) * r, Math.sin(a) * r); } g.fill();
+    for (let i = 0; i < 7; i++) { const a = Math.random() * TAU, r = 32 + Math.random() * 22; g.beginPath(); g.arc(Math.cos(a) * r, Math.sin(a) * r, 2 + Math.random() * 5, 0, TAU); g.fill(); }
+    g.fillStyle = 'rgba(91, 141, 239, 0.45)'; g.beginPath(); g.arc(-6, -6, 9, 0, TAU); g.fill();
+  };
+  const decGeo = new THREE.PlaneGeometry(1, 1);
+  const mkDecals = draw => {
+    const m = new THREE.InstancedMesh(decGeo, new THREE.MeshBasicMaterial({ map: ctex(128, 128, draw), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), DEC_N);
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.renderOrder = 1;
+    for (let i = 0; i < DEC_N; i++) m.setMatrixAt(i, hide);
+    scene.add(m);
+    return { m, next: 0, live: 0, list: Array.from({ length: DEC_N }, () => ({ on: false, t: 0, s: 0, piece: -1, p: new THREE.Vector3(), q: new THREE.Quaternion() })) };
+  };
+  const decals = { hole: mkDecals(g => hole(g, false)), crack: mkDecals(g => hole(g, true)), blot: mkDecals(blot) };
+  const CHIP = { tower: '#fbf8ee', tower2: '#ffe45c', notebook: '#fbf8ee', cup: '#b9dbf8', book: '#9fc1f5', bridge: '#ffe680', pbox: '#7fa6ef', book2: '#b5ea9f', book3: '#ffc7a8', trunk: '#8a5a32', crate: '#c98b4b', eraser: '#f7a8bb' };
+  const Z1d = new THREE.Vector3(0, 0, 1), _dn = new THREE.Vector3(), _dq = new THREE.Quaternion();
+  function addDecal(type, x, y, z, nx, ny, nz, size, piece) {
+    const D = decals[type], i = D.next, d = D.list[i]; D.next = (i + 1) % DEC_N;
+    d.on = true; d.t = 0; d.s = size; d.piece = piece;
+    d.p.set(x + nx * 0.015, y + ny * 0.015, z + nz * 0.015);
+    d.q.setFromUnitVectors(Z1d, _dn.set(nx, ny, nz)).multiply(_dq.setFromAxisAngle(Z1d, Math.random() * TAU));
+  }
+  function clearDecals(piece) { for (const k in decals) for (const d of decals[k].list) if (d.piece === piece) d.on = false; }
+  function updateDecals(dt) {
+    for (const k in decals) {
+      const D = decals[k];
+      D.list.forEach((d, i) => {
+        if (!d.on) { D.m.setMatrixAt(i, hide); return; }
+        d.t += dt;
+        // pop in, stay a long while, then fade away
+        const sc = d.s * Math.min(1, 0.4 + d.t / 0.08) * (d.t > 60 ? Math.max(0, 1 - (d.t - 60) / 2) : 1);
+        if (sc <= 0) { d.on = false; D.m.setMatrixAt(i, hide); return; }
+        _m4.compose(d.p, d.q, _s.set(sc, sc, sc)); D.m.setMatrixAt(i, _m4);
+      });
+      D.m.instanceMatrix.needsUpdate = true;
+    }
+  }
+  // which side of which piece a shot ended on
+  function mark(x, y, z, kind, s) {
+    const wp = s ? s.wp | 0 : 0, size = [0.36, 0.28, 0.6][wp] * (s && s.big ? 1.3 : 1) * rand(0.85, 1.15), type = wp === 2 ? 'crack' : 'hole';
+    const dx = s ? s.dx : 0, dy = s ? s.dy : 0, dz = s ? s.dz : 0;
+    if (kind === 5) { addDecal('blot', x, 0.004, z, 0, 1, 0, size * 1.4, -1); return; }
+    let best = null, bd = 0.2;
+    const test = (b, piece) => {
+      if (x < b.minX - 0.12 || x > b.maxX + 0.12 || z < b.minZ - 0.12 || z > b.maxZ + 0.12 || y < b.bottom - 0.12 || y > b.top + 0.12) return;
+      if (b.kind === 'trunk') {
+        // tree trunks are round: the mark goes on the bark, facing the hit
+        const T = b.top / 2.3, hx = x - b.cx, hz = z - b.cz, l = Math.hypot(hx, hz) || 1, r = (0.32 - 0.1 * clamp(y / b.top, 0, 1)) * T;
+        best = { px: b.cx + hx / l * r, py: y, pz: b.cz + hz / l * r, nx: hx / l, ny: 0, nz: hz / l, piece, kind: b.kind }; bd = 0; return;
+      }
+      const F = [[Math.abs(x - b.minX), -1, 0, 0], [Math.abs(b.maxX - x), 1, 0, 0], [Math.abs(y - b.bottom), 0, -1, 0], [Math.abs(b.top - y), 0, 1, 0], [Math.abs(z - b.minZ), 0, 0, -1], [Math.abs(b.maxZ - z), 0, 0, 1]];
+      for (const [d, nx, ny, nz] of F) {
+        if (d >= bd || (s && nx * dx + ny * dy + nz * dz > 0.05)) continue;   // only the side facing the shot
+        bd = d; best = { px: nx ? (nx < 0 ? b.minX : b.maxX) : clamp(x, b.minX, b.maxX), py: ny ? (ny < 0 ? b.bottom : b.top) : clamp(y, b.bottom, b.top), pz: nz ? (nz < 0 ? b.minZ : b.maxZ) : clamp(z, b.minZ, b.maxZ), nx, ny, nz, piece, kind: b.kind };
+      }
+    };
+    for (const b of MAP.boxes) if (b.kind !== 'pad') test(b, -1);
+    MAP.crates.forEach((b, i) => { if (crateNow[i]) test(b, i); });
+    if (!best) return;
+    addDecal(type, best.px, best.py, best.pz, best.nx, best.ny, best.nz, size, best.piece);
+    // chips of whatever it hit fly off that side
+    const cc = CHIP[best.kind] || '#fbf8ee';
+    for (let k = 0; k < (wp === 2 ? 5 : 2); k++) puff(best.px, best.py, best.pz, { vx: best.nx * rand(1, 3) + rand(-1, 1), vy: rand(0.5, 2.5), vz: best.nz * rand(1, 3) + rand(-1, 1), c: cc, s0: 0.05, s1: 0.02, life: 0.5, g: 9 });
   }
   function updateShots(rtShots, rtOwn, dt) {
     let i = 0;
     for (const [id, s] of shots) {
       const t = (s.own ? rtOwn : rtShots) - s.t0;
-      if (s.end && (s.own ? rtOwn : rtShots) >= s.end.t - 0.001) { splat(s.end.x, s.end.y, s.end.z, s.end.kind); shots.delete(id); continue; }
+      if (s.end && (s.own ? rtOwn : rtShots) >= s.end.t - 0.001) { splat(s.end.x, s.end.y, s.end.z, s.end.kind, s); shots.delete(id); continue; }
       if (t > s.life + 0.3) { shots.delete(id); continue; }
       if (t < 0) continue;
       let x = s.ox + s.dx * s.v * t, y = s.oy + s.dy * s.v * t, z = s.oz + s.dz * s.v * t;
@@ -653,6 +735,7 @@ const GFX = (() => {
     let t = 1;
     const dx = px - lx, dy = py - ly, dz = pz - lz;
     for (const b of camBoxes) { const k = segBox(lx, ly, lz, dx, dy, dz, b, 0.25); if (k < t) t = k; }
+    for (let i = 0; i < MAP.crates.length; i++) if (crateNow[i] && MAP.crates[i].kind === 'eraser') { const k = segBox(lx, ly, lz, dx, dy, dz, MAP.crates[i], 0.25); if (k < t) t = k; }
     for (const l of MAP.lifts) { Object.assign(_cl, l); _cl.top = liftTop(l, cam.t); const k = segBox(lx, ly, lz, dx, dy, dz, _cl, 0.25); if (k < t) t = k; }
     return t;
   }
@@ -672,6 +755,7 @@ const GFX = (() => {
   function rayDist(ox, oy, oz, dx, dy, dz, len) {
     let t = 1; const ex = dx * len, ey = dy * len, ez = dz * len;
     for (const b of camBoxes) { if (b.bottom > Math.max(oy, oy + ey) + 0.3 || b.top < Math.min(oy, oy + ey) - 0.3) continue; const k = segBox(ox, oy, oz, ex, ey, ez, b, 0); if (k < t) t = k; }
+    for (let i = 0; i < MAP.crates.length; i++) if (crateNow[i]) { const k = segBox(ox, oy, oz, ex, ey, ez, MAP.crates[i], 0); if (k < t) t = k; }
     for (const l of MAP.lifts) { Object.assign(_cl, l); _cl.top = liftTop(l, cam.t); const k = segBox(ox, oy, oz, ex, ey, ez, _cl, 0); if (k < t) t = k; }
     return t >= 1 ? Infinity : t * len;
   }
@@ -742,7 +826,13 @@ const GFX = (() => {
       case 'boing': { const pm = padMeshes[a[0]]; if (pm) pm.t = 0.35; SFX.play('boing', a[1] === view.localSlot ? 0.8 : 0.3); break; }
       case 'tp': { for (const q of [a[0], a[1]]) { const t2 = tpMeshes[q]; for (let k = 0; k < 12; k++) puff(t2.x + rand(-0.5, 0.5), rand(0.1, 1.8), t2.z + rand(-0.5, 0.5), { vy: rand(1, 3), c: t2.color, s0: 0.06, s1: 0.16, life: 0.6 }); } if (a[2] === view.localSlot) SFX.play('tp'); break; }
       case 'pick': { const S = a[0] >= 0 ? MAP.spawners[a[0]] : null, p = P[a[1]]; const x = S ? S.x : p ? p.x : 0, y = S ? S.y + 0.8 : p ? p.y + 0.8 : 0, z = S ? S.z : p ? p.z : 0; for (let k = 0; k < 10; k++) puff(x, y, z, { vx: rand(-2, 2), vy: rand(1, 3), vz: rand(-2, 2), c: ITEM_COLOR[a[2]], s0: 0.06, s1: 0.16, life: 0.5 }); if (a[1] === view.localSlot) { SFX.play('pick'); HUD.note(POWERS[a[2]].name + '! ' + POWERS[a[2]].note, 1.6); } break; }
-      case 'crate': { const c = MAP.crates[a[0]]; debris(c.cx, 0.5, c.cz, '#c98b4b', 10, 0.2, 5); for (let k = 0; k < 6; k++) puff(c.cx, 0.5, c.cz, { vx: rand(-2, 2), vy: rand(0, 2), vz: rand(-2, 2), c: '#e9d2b0', s0: 0.15, s1: 0.4, life: 0.5 }); SFX.play('crate', near(c.cx, c.cz) ? 0.7 : 0.2); break; }
+      case 'crate': {
+        const c = MAP.crates[a[0]], er = c.kind === 'eraser';
+        if (er) { debris(c.cx, 0.8, c.cz, '#f7a8bb', 12, 0.22, 5); debris(c.cx, 0.8, c.cz, '#7fb3ff', 6, 0.2, 5); for (let k = 0; k < 10; k++) puff(c.cx + rand(-1, 1), rand(0.2, 1.4), c.cz + rand(-1, 1), { vx: rand(-2, 2), vy: rand(0, 2), vz: rand(-2, 2), c: k % 2 ? '#ffd1dc' : '#f4ecd6', s0: 0.15, s1: 0.45, life: 0.6 }); }
+        else { debris(c.cx, 0.5, c.cz, '#c98b4b', 10, 0.2, 5); for (let k = 0; k < 6; k++) puff(c.cx, 0.5, c.cz, { vx: rand(-2, 2), vy: rand(0, 2), vz: rand(-2, 2), c: '#e9d2b0', s0: 0.15, s1: 0.4, life: 0.5 }); }
+        clearDecals(a[0]);
+        SFX.play('crate', near(c.cx, c.cz) ? 0.7 : 0.2); break;
+      }
       case 'cratehit': { const c = crateState[a[0]]; if (c) c.wob = 0.2; break; }
       case 'crateback': { const c = crateState[a[0]]; if (c) c.pop = 0; break; }
       case 'arm': { const p = P[a[0]]; if (p) { for (let k = 0; k < 8; k++) puff(p.x, p.y + 0.5, p.z, { vx: rand(-3, 3), vy: rand(1, 4), vz: rand(-3, 3), c: '#ffcf3a', s0: 0.08, s1: 0.2, life: 0.4 }); dmgText(p.x, p.y + 1.8, p.z, 'BONK!', '#ffb02e'); } if (a[0] === view.localSlot) SFX.play('bonk'); break; }
@@ -773,9 +863,13 @@ const GFX = (() => {
       if (alive && st.pop < 1) st.pop = Math.min(1, st.pop + dt * 4);
       let w = 0; if (st.wob > 0) { st.wob -= dt; w = Math.sin(st.wob * 60) * 0.06; }
       const k = alive ? smooth(st.pop) : 0;
+      const ev = eraserViews[i];
+      if (ev) { ev.visible = k > 0.01; ev.scale.set(k + w, Math.max(0.01, k - w), k + w); crateInst.setMatrixAt(i, hide); crateHull.setMatrixAt(i, hide); return; }
       _m4.compose(_v.set(C.cx, C.top / 2 * k, C.cz), _q.identity(), _s.set(C.w * (k + w), C.top * (k - w), C.d * (k + w))); crateInst.setMatrixAt(i, _m4);
       _m4.compose(_v, _q, _s.set(C.w * (k + w) + 0.06 * k, C.top * (k - w) + 0.06 * k, C.d * (k + w) + 0.06 * k)); crateHull.setMatrixAt(i, _m4);
     });
+    if (view.crates) crateNow = view.crates;
+    updateDecals(dt);
     crateInst.instanceMatrix.needsUpdate = true; crateHull.instanceMatrix.needsUpdate = true;
     zone.visible = !!view.sd; if (view.sd) { const r = Math.min(100, view.zone); zone.scale.set(r, 1, r); }
     spawnerViews.forEach((sv, i) => {
@@ -829,5 +923,5 @@ const GFX = (() => {
   function screenOf(x, y, z, out) { _v.set(x, y, z).project(camera); out.x = (_v.x * 0.5 + 0.5) * innerWidth; out.y = (-_v.y * 0.5 + 0.5) * innerHeight; out.z = _v.z; return out; }
   function clearShots() { shots.clear(); }
   const fpParts = { renderer, camera, toon, sun, ray: (...a) => rayDist(...a), puff };
-  return { fp: fpParts, rayDist, setLock, info: () => ({ ...renderer.info.render, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures, pr: pixelRatio }), setupModel, buildRigs, frame, onEvent, aimAt, cam, camera, hand, screenOf, clearShots, rigs: () => rigs, LOW, get fps() { return qualityN / Math.max(1e-6, qualitySum); } };
+  return { fp: fpParts, rayDist, decalCount: () => Object.values(decals).reduce((n, D) => n + D.list.filter(d => d.on).length, 0), setLock, info: () => ({ ...renderer.info.render, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures, pr: pixelRatio }), setupModel, buildRigs, frame, onEvent, aimAt, cam, camera, hand, screenOf, clearShots, rigs: () => rigs, LOW, get fps() { return qualityN / Math.max(1e-6, qualitySum); } };
 })();

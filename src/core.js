@@ -1,5 +1,6 @@
 // ===================================================================== core: rules, map, physics, match, bots
 // Shared by the offline game, the online host (the authority) and the online clients (for prediction).
+const BREAK_HP = { crate: 30, eraser: 75 }, BREAK_BACK = { crate: 18, eraser: 22 };   // breakable pieces: how much they take, how long until they're back
 const DT = 1 / 60, H = 1.5, RAD = 0.33, STEP = 0.36, SC = 1.5, HALF = 65, GRAV = 20;  // the page is 130 m by 130 m; SC scales the pieces on it, the doodles stay their size
 const MAXHP = 100, LIVES = 3, COUNTDOWN = 3, SD_T = 130, END_T = 240, ZONE_R0 = 70, ZONE_R1 = 6, ZONE_DUR = 70;
 const RUN = 6.2, WALK = 2.5, SPRINT = 8.6, CROUCH = 2.8, ACC = 36, AIR_ACC = 14, JUMP = 7.4, JUMP2 = 6.6, DASH = 14;
@@ -72,8 +73,8 @@ const MAP = (() => {
     { const [x, z] = rq(k(19), k(19), q); spawns.push({ x, z, yaw: Math.atan2(-x, -z) }); }
     groundPads.push(pad(7.4, 7.4, 3.1, 3.1, q, 0, 16, TOWER));
     for (const [cx, cz] of [[12.6, 5.6], [13.8, 5.6], [5.6, 12.6], [5.6, 13.8], [11.4, 11.4]]) crates.push(box(k(cx), k(cz), k(1.0), k(1.0), 0, k(1.0), 'crate', q));
-    boxes.push(box(k(15.2), k(12.2), k(1.4), k(2.6), 0, k(1.1), 'eraser', q));
-    boxes.push(box(k(12.2), k(15.2), k(2.6), k(1.4), 0, k(1.1), 'eraser', q));
+    crates.push(box(k(15.2), k(12.2), k(1.4), k(2.6), 0, k(1.1), 'eraser', q));
+    crates.push(box(k(12.2), k(15.2), k(2.6), k(1.4), 0, k(1.1), 'eraser', q));
     boxes.push(box(k(24.5), k(13), k(2), k(6), 0, k(1.8), 'pbox', q));
     boxes.push(box(k(12.5), k(23.5), k(4.2), k(3.2), 0, k(1.0), 'book2', q));
     boxes.push(box(k(12.8), k(23.8), k(3), k(2.2), k(1.0), k(2.0), 'book3', q));
@@ -88,8 +89,8 @@ const MAP = (() => {
     boxes.push(box(k(35), k(35), k(5), k(5), 0, CUP, 'cup', q));
     cupPads.push(pad(30.5, 30.5, 35, 35, q, 0, 17.5, CUP, { cup: true }));
     for (const [cx, cz] of [[33, 18], [34.2, 18], [18, 33], [18, 34.2], [29.5, 25.5]]) crates.push(box(k(cx), k(cz), k(1.0), k(1.0), 0, k(1.0), 'crate', q));
-    boxes.push(box(k(38), k(22), k(1.4), k(2.6), 0, k(1.1), 'eraser', q));
-    boxes.push(box(k(22), k(38), k(2.6), k(1.4), 0, k(1.1), 'eraser', q));
+    crates.push(box(k(38), k(22), k(1.4), k(2.6), 0, k(1.1), 'eraser', q));
+    crates.push(box(k(22), k(38), k(2.6), k(1.4), 0, k(1.1), 'eraser', q));
     for (const [cx, cz, s] of [[38.5, 9, 1.55], [41, 41, 1.8], [9, 38.5, 1.45], [41, 28, 1.3], [28, 41, 1.3]]) { const [x, z] = rq(k(cx), k(cz), q); trees.push({ x, z, r: k(0.34), s: k(s) }); }
     { const [x, z] = rq(k(41), k(15), q); tps.push({ x, z, r: k(0.75), q, ring: 1 }); }
     { const [x, z] = rq(k(27), k(21), q); spawners.push({ x, y: 0, z, kinds: 'h', every: 12 }); }
@@ -294,6 +295,8 @@ function segBlocked(W, ax, ay, az, bx, by, bz) {
   return false;
 }
 
+// standing flags from a snapshot (a string of 1s and 0s; older hosts sent a number)
+const crateUp = (cr, i) => typeof cr === 'string' ? cr[i] !== '0' : !!(num(cr) & (1 << i));
 // ---- one match: the authority. Offline it runs here; online it runs on the host's page.
 function newPlayer(slot, r) {
   return {
@@ -319,7 +322,7 @@ class Match {
     this.state = state || (this.mode === 'practice' ? 'playing' : 'countdown');
     this.t = this.state === 'countdown' ? -COUNTDOWN : 0; this.tick = 0; this.sd = false;
     this.bullets = []; this.nextB = 1; this.ranking = [];
-    this.crates = MAP.crates.map(() => ({ alive: true, hp: 30, t: 0 }));
+    this.crates = MAP.crates.map(C => ({ alive: true, hp: BREAK_HP[C.kind], t: 0 }));
     this.spawners = MAP.spawners.map(s => ({ k: s.big ? '' : s.kinds[(Math.random() * s.kinds.length) | 0], t: s.big ? 6 : 0 }));
     this.drops = []; this.nextDrop = 1;
     this.targets = this.mode === 'practice' ? MAP.targets.map(() => ({ down: false, t: 0 })) : [];
@@ -502,7 +505,7 @@ class Match {
       const b = B[i];
       const dx = b.vx * DT, dy = b.vy * DT, dz = b.vz * DT;
       let hitT = 2, hit = null, kind = 0;
-      for (const bx of W.boxes) { const t = segBox(b.x, b.y, b.z, dx, dy, dz, bx, b.big ? 0.06 : 0.03); if (t < hitT) { hitT = t; hit = bx; kind = bx.kind === 'crate' ? 2 : 1; } }
+      for (const bx of W.boxes) { const t = segBox(b.x, b.y, b.z, dx, dy, dz, bx, b.big ? 0.06 : 0.03); if (t < hitT) { hitT = t; hit = bx; kind = BREAK_HP[bx.kind] ? 2 : 1; } }
       for (const bx of MAP.boxes) if (bx.bulletOnly) { const t = segBox(b.x, b.y, b.z, dx, dy, dz, bx, 0.02); if (t < hitT) { hitT = t; hit = bx; kind = 1; } }
       let victim = null;
       for (const p of this.players) {
@@ -526,7 +529,7 @@ class Match {
           this.hurt(victim, b.dmg, b.o, b.vx / l * (b.big ? 4.4 : 3.2), 1.2, b.vz / l * (b.big ? 4.4 : 3.2), 0.1, 'shot');
         } else if (kind === 2 && fight) {
           const ci = MAP.crates.indexOf(hit), c = this.crates[ci];
-          if (c && c.alive) { c.hp -= b.dmg; if (c.hp <= 0) this.breakCrate(ci, b.o); else this.ev('cratehit', ci); }
+          if (c && c.alive) { c.hp -= b.dmg; if (c.hp <= 0) this.breakCrate(ci, b.o); else this.ev('cratehit', ci, Math.round(c.hp)); }
         } else if (kind === 4) {
           const tg = this.targets[tgt]; tg.down = true; tg.t = 0; const sh = this.players[b.o]; if (sh) { sh.hits++; sh.score += 10; }
           this.ev('tgt', tgt, b.o);
@@ -540,9 +543,9 @@ class Match {
     }
   }
   breakCrate(i, by) {
-    const c = this.crates[i]; c.alive = false; c.t = 18; c.hp = 0;
+    const c = this.crates[i], C = MAP.crates[i]; c.alive = false; c.t = BREAK_BACK[C.kind]; c.hp = 0;
     this.ev('crate', i, by);
-    if (Math.random() < 0.35) { const C = MAP.crates[i]; this.drops.push({ id: this.nextDrop++, x: C.cx, z: C.cz, life: 12 }); }
+    if (C.kind === 'crate' && Math.random() < 0.35) this.drops.push({ id: this.nextDrop++, x: C.cx, z: C.cz, life: 12 });
   }
   updateItems(fight) {
     for (let i = 0; i < this.spawners.length; i++) {
@@ -566,7 +569,7 @@ class Match {
       if (c.t > 0) continue;
       const C = MAP.crates[i];
       if (this.players.some(p => p.alive && p.x > C.minX - RAD && p.x < C.maxX + RAD && p.z > C.minZ - RAD && p.z < C.maxZ + RAD && p.y < 1.1)) { c.t = 1; continue; }
-      c.alive = true; c.hp = 30; this.ev('crateback', i);
+      c.alive = true; c.hp = BREAK_HP[C.kind]; this.ev('crateback', i);
     }
     for (const tg of this.targets) if (tg.down) { tg.t += DT; if (tg.t > 3) { tg.down = false; tg.t = 0; } }
   }
@@ -602,7 +605,7 @@ class Match {
       return [r2(q.x), r2(q.y), r2(q.z), r1(q.vx), r1(q.vy), r1(q.vz), r2(q.yaw), Math.ceil(q.hp), q.lives, f, PW_CODES.indexOf(q.pw), r1(q.pwT), Math.ceil(q.shield), q.kills, q.score, q.ack, r1(q.ax), r1(q.ay), r1(q.az), r1(q.respawnT), q.place, Math.round(q.dmg), r1(q.emoteT), r1(q.stunT), r1(q.dashCd), q.airJumps, q.wp, q.ammo[1], q.ammo[2], r2(q.reloadT), r2(q.switchT)];
     });
     const ro = this.players.map(q => [q.name, q.bot ? 1 : 0, q.peer || '', q.diff]);
-    let cr = 0; this.crates.forEach((c, i) => { if (c.alive) cr |= 1 << i; });
+    const cr = this.crates.map(c => c.alive ? '1' : '0').join('');
     let tg = 0; this.targets.forEach((t, i) => { if (t.down) tg |= 1 << i; });
     return { v: 1, k: this.tick, t: r2(this.t), st, sd: this.sd ? 1 : 0, m: this.mode === 'practice' ? 1 : 0, p, ro, cr, tg,
       sp: this.spawners.map(s => s.k || '.').join(''), dr: this.drops.map(d => [d.id, r1(d.x), r1(d.z)]), rk: this.ranking, ...lobbyExtra };
@@ -611,7 +614,7 @@ class Match {
   static fromSnapshot(s, roster) {
     const m = new Match({ mode: s.m ? 'practice' : 'ffa', roster });
     m.state = ['lobby', 'countdown', 'playing', 'ended'][s.st] || 'lobby'; m.t = num(s.t); m.sd = !!s.sd; m.tick = s.k | 0;
-    m.crates.forEach((c, i) => { c.alive = !!(s.cr & (1 << i)); c.t = c.alive ? 0 : 8; });
+    m.crates.forEach((c, i) => { c.alive = crateUp(s.cr, i); c.t = c.alive ? 0 : 8; });
     m.spawners.forEach((sp, i) => { const k = (s.sp || '')[i]; sp.k = k && k !== '.' && POWERS[k] ? k : ''; sp.t = 4; });
     (s.p || []).forEach((a, i) => {
       const q = m.players[i]; if (!q || !Array.isArray(a)) return;
