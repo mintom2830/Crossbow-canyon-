@@ -102,19 +102,13 @@ function loop(now) {
   }
   view.focus = focus;
   // after a respawn, face the middle of the page
-  if (App.reorient && playing && meV.alive) { App.reorient = false; GFX.cam.yaw = Math.atan2(meV.x, meV.z); GFX.cam.init = false; VM.pitch = 0; }
+  if (App.reorient && playing && meV.alive) { App.reorient = false; GFX.cam.yaw = Math.atan2(meV.x, meV.z); GFX.cam.init = false; VM.pitch = 0; VM.dbg.resetAssist(); }
   // locked on: the camera swings round so the rival stays in front of you
   if (App.mode !== 'menu') App.updateLock(dt);
   const lockT = App.lock && playing && meV.alive ? view.players[App.lock.slot] : null;
   GFX.setLock(lockT ? App.lock.slot : -1);
   if (lockT && cur === 'game' && fpOn) {
-    // first person: auto aim. Your view keeps that rival on the crosshair wherever they go, leading where they run.
-    // Swiping or the shoot button can't pull it off them; a big mouse move of your own pauses it for a moment (Q or lock lets go).
-    const paused = !TOUCH && !Input.padActive && now - GFX.cam.manualT < 450 && !Input.firing;
-    if (SET.lockTurn && !paused) {
-      const d = Math.hypot(lockT.x - meV.x, lockT.z - meV.z), lead = d / WEAPONS[meV.wp | 0].speed, sp = Math.hypot(lockT.vx, lockT.vz), k = sp > RUN ? RUN / sp : 1;
-      VM.face(lockT.x + lockT.vx * k * lead, lockT.y + (lockT.crouch ? 0.6 : 0.95), lockT.z + lockT.vz * k * lead, meV, Math.min(1, dt * 12));
-    }
+    // first person: the aim assist (vm.js) turns you toward that rival smoothly and helps you stay on them
   } else if (lockT && cur === 'game') {
     // the camera keeps that rival in front of you wherever they go (a quick drag of your own still wins for a moment)
     if (now - GFX.cam.manualT > 800) {

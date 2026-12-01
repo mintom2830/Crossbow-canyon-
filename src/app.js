@@ -123,7 +123,8 @@ const Input = (() => {
   addEventListener('mousemove', e => {
     if (!locked()) { st.nx = e.clientX / innerWidth * 2 - 1; st.ny = -(e.clientY / innerHeight) * 2 + 1; }
     st.mouseSeen = true;
-    if (VM.active) { if ((locked() || st.plFailed) && st.enabled && performance.now() - lastTouch > 1000) VM.lookDelta(e.movementX || 0, e.movementY || 0); return; }
+    // (a captured mouse sometimes reports one huge bogus jump, e.g. the whole cursor position on a button release: skip those)
+    if (VM.active) { const mx = e.movementX || 0, my = e.movementY || 0; if ((locked() || st.plFailed) && st.enabled && performance.now() - lastTouch > 1000 && Math.abs(mx) < 600 && Math.abs(my) < 600) VM.lookDelta(mx, my); return; }
     // right-drag turns the camera (a right-click held still is steady aim)
     const rd = st.rDrag;
     if (rd) { const dx = e.clientX - rd.x, dy = e.clientY - rd.y; rd.moved += Math.abs(dx) + Math.abs(dy); if (rd.moved > 8) rd.drag = true; if (rd.drag) { GFX.cam.manualT = performance.now(); GFX.cam.yaw -= dx * 0.006; GFX.cam.pitch = clamp(GFX.cam.pitch + dy * 0.004, 0.12, 1.2); } rd.x = e.clientX; rd.y = e.clientY; }
@@ -218,7 +219,7 @@ const Input = (() => {
     if (me && fp) {
       // first person: the shot goes along the crosshair; J and the lock-on turn you toward a rival first
       if (st.quickWanted) { st.quickWanted = false; if (App.quickTarget(me, A)) VM.face(A.x, A.y, A.z, me, 1); st.qc++; }
-      VM.aimPoint(me, A);
+      VM.magnet(me, VM.aimPoint(me, A));
       const pad = st.pad;
       if (st.touchFire && st.enabled) fire = true;
       if (pad && pad.rt) fire = st.enabled;
@@ -241,9 +242,8 @@ const Input = (() => {
     let lock = false;
     const L = App.lock, tp = L && me && App.lastView ? App.lastView.players[L.slot] : null;
     if (fp && tp && tp.alive && !tp.out && st.enabled) {
+      // (the view turns to them smoothly and the shot goes along the crosshair: see the aim assist in vm.js)
       lock = true;
-      const ey = me.y + (me.crouch ? EYE_CROUCH : EYE), d = Math.hypot(tp.x - me.x, tp.z - me.z), lead = d / WEAPONS[me.wp | 0].speed, sp = Math.hypot(tp.vx, tp.vz), k = sp > RUN ? RUN / sp : 1;
-      if (!segBlocked(App.W, me.x, ey, me.z, tp.x, tp.y + 0.9, tp.z)) A.set(tp.x + tp.vx * k * lead, tp.y + (tp.crouch ? 0.6 : 0.95), tp.z + tp.vz * k * lead);
       if (st.touchFire) fire = true;
     } else if (tp && tp.alive && !tp.out && st.enabled) {
       // lead where they're running (a dash is too short to lead, so cap it at running speed)

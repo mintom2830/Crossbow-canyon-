@@ -3680,6 +3680,8 @@ const VM = (() => {
     GFX.cam.yaw -= dx * k;
     st.pitch = clamp(st.pitch - dy * k * (SET.invert ? -1 : 1), -1.45, 1.45);
     if (Math.abs(dx) + Math.abs(dy) > 1.5) GFX.cam.manualT = performance.now();   // a real turn of your own pauses the lock-on's turning for a moment
+    if (Math.abs(dx) + Math.abs(dy) > 0.3) AA.lookT = performance.now();           // (and lets the aim assist know you're aiming yourself,
+    AA.manY -= dx * k; AA.manP -= dy * k;                                          //  and how hard: a nudge or a flick)
   }
   function face(x, y, z, me, rate) {  // turn toward a point (the lock-on and quick shot)
     const ey = me.y + st.eyeH, dx = x - me.x, dz = z - me.z;
@@ -3695,10 +3697,12 @@ const VM = (() => {
   function setActive(on, me) {
     if (on === st.on) return;
     st.on = on;
+    resetAssist();
     if (on) { st.snap = true; for (const k in S) S[k].reset(); st.ads = st.adsT = 0; st.sw = null; st.act = null; st.kick = 0; if (me) st.wp = me.wp | 0; st.pitch = clamp(st.pitch, -0.6, 0.6); }
     else { GFX.cam.init = false; HUD && HUD.scope(false); }
   }
-  function reset(me) { st.snap = true; st.pitch = 0; st.kick = 0; st.act = null; st.sw = null; for (const k in S) S[k].reset(); if (me) st.wp = me.wp | 0; }
+  function resetAssist() { AA.yv = AA.pv = 0; AA.eng = 0; AA.slot = -1; AA.hist = false; AA.pullT = 0; AA.manY = AA.manP = 0; AA.flick = 0; AA.lockW = 1; }
+  function reset(me) { resetAssist(); st.snap = true; st.pitch = 0; st.kick = 0; st.act = null; st.sw = null; for (const k in S) S[k].reset(); if (me) st.wp = me.wp | 0; }
   // the local doodle fired (offline and on the host from the shot event; on a client straight from your input)
   function fire(wp) {
     const W = WDEF[wp] || WDEF[0], K = W.kick, side = Math.random() < 0.5 ? -1 : 1;
@@ -3820,28 +3824,122 @@ const VM = (() => {
     root.visible = !st.scope;
     HUD.scope(st.scope);
   }
-  // where a near rival sits relative to the crosshair (for aim assist and the crosshair colour)
-  const _tp = V3();
+  // ---- aim assist, the way console shooters do it on touch and controllers: it helps you stay on a rival, it never
+  // aims for you. Every part fades in and out smoothly, needs a clear line of sight and weakens with distance.
+  //   slowdown  the view turns slower while your crosshair is on or near a rival, so you don't overshoot them
+  //   tracking  while you move, look or shoot, the view follows the rival's movement across your screen
+  //   pull      pressing aim glides the crosshair onto the rival nearest it (a quarter of a second, never a jump)
+  //   magnet    a shot from a crosshair on their body bends to where they'll be when it gets there (the ink is
+  //             slow, so the assist keeps you on the body and the shot does the leading)
+  //   lock-on   a rival who shoots you, or whom you shoot, is turned toward on a spring (it speeds up and settles)
+  //             and kept in the middle of the view; small corrections of your own don't break it, a real turn
+  //             away from them does, and it eases back in once you stop
+  // Mouse aim gets a lighter version; Settings > Aim assist turns it all off, Settings > Lock-on the turning.
+  const AA = { slot: -1, eng: 0, yv: 0, pv: 0, prevYaw: 0, prevPitch: 0, hist: false, pullT: 0, wasAim: false, lookT: -1e9, lockW: 1, manY: 0, manP: 0, flick: 0 };
+  const AA_PROFILE = {
+    touch: { slow: 0.45, track: 0.95, pull: 1, magnet: 1, lock: 1 },
+    pad: { slow: 0.4, track: 0.9, pull: 1, magnet: 1, lock: 1 },
+    mouse: { slow: 0.2, track: 0.4, pull: 0.6, magnet: 0.6, lock: 0.9 },
+  };
+  const _tp = V3(), _ap = V3();
+  const aaProfile = () => TOUCH ? AA_PROFILE.touch : Input.padActive ? AA_PROFILE.pad : AA_PROFILE.mouse;
+  // a rival's chest (where the assist keeps your crosshair)
+  const aimSpot = (p, out) => out.set(p.x, p.y + (p.crouch ? 0.6 : 0.95), p.z);
+  // where a shot fired now meets them: the chest, led for the flight time (a dash is too short to lead: capped at running speed)
+  function leadSpot(p, out) {
+    const d = Math.hypot(p.x - eye.x, p.z - eye.z), lead = d / WEAPONS[st.wp].speed, vx = p.vx || 0, vz = p.vz || 0, sp = Math.hypot(vx, vz), k = sp > RUN ? RUN / sp : 1;
+    return out.set(p.x + vx * k * lead, p.y + (p.crouch ? 0.6 : 0.95), p.z + vz * k * lead);
+  }
+  function clearShot(at) { _tp.copy(at).sub(eye); const d = _tp.length(); return d > 0.01 && ray(eye.x, eye.y, eye.z, _tp.x / d, _tp.y / d, _tp.z / d, d) >= d - 0.25; }
+  const yawTo = at => Math.atan2(-(at.x - eye.x), -(at.z - eye.z));
+  const pitchTo = at => clamp(Math.atan2(at.y - eye.y, Math.hypot(at.x - eye.x, at.z - eye.z)), -1.45, 1.45);
+
   function assist(me, view, dt) {
     st.friction = 1; st.onTarget = false;
     dirOf(GFX.cam.yaw, st.pitch, look);
-    let best = null, bestA = 1;
+    const now = performance.now(), prof = aaProfile(), L = App.lock, locked = L ? view.players[L.slot] : null;
+    // the rival to help with: nearest the crosshair inside a cone round it, kept while it stays in (no flicking between two)
+    let best = null, bestS = 1e9, bestZone = 1, bestAng = 0, bestD = 0;
     for (const p of view.players) {
       if (p.slot === view.localSlot || !p.alive || p.out) continue;
-      _tp.set(p.x, p.y + (p.crouch ? 0.6 : 0.95), p.z).sub(eye);
-      const d = _tp.length(); if (d > 70 || d < 0.5) continue;
-      const ang = Math.acos(clamp(_tp.dot(look) / d, -1, 1)), lim = Math.atan(0.42 / d);
-      if (ang < lim * 1.15 && ray(eye.x, eye.y, eye.z, _tp.x / d, _tp.y / d, _tp.z / d, d) >= d) st.onTarget = true;
-      const zone = Math.atan(1.3 / d) + 0.02;
-      if (ang < zone && ang / zone < bestA) { bestA = ang / zone; best = p; }
+      aimSpot(p, _ap); _tp.copy(_ap).sub(eye);
+      const d = _tp.length(); if (d > 60 || d < 0.6) continue;
+      const ang = Math.acos(clamp(_tp.dot(look) / d, -1, 1)), seen = clearShot(_ap);
+      if (seen && ang < Math.atan(0.42 / d) * 1.15) st.onTarget = true;   // (the crosshair turns red)
+      let zone = Math.atan(1.5 / d) + 0.035;
+      if (p.slot === AA.slot) zone *= 1.3;
+      if (locked && p.slot === L.slot) zone *= 1.5;
+      if (ang > zone || !seen) continue;
+      const sc = ang / zone + d / 150 - (p.slot === AA.slot ? 0.2 : 0) - (locked && p.slot === L.slot ? 0.4 : 0);
+      if (sc < bestS) { bestS = sc; best = p; bestZone = zone; bestAng = ang; bestD = d; }
     }
-    const useAssist = SET.assist && (TOUCH || Input.padActive) && best;
-    if (!useAssist) return;
-    _tp.set(best.x, best.y + (best.crouch ? 0.6 : 0.95), best.z).sub(eye); const d = _tp.length();
-    if (ray(eye.x, eye.y, eye.z, _tp.x / d, _tp.y / d, _tp.z / d, d) < d) return;
-    st.friction = 0.5 + 0.5 * bestA;
-    const moving = Math.hypot(me.vx, me.vz) > 1 || Input.firing;
-    if (moving) face(best.x, best.y + (best.crouch ? 0.6 : 0.95), best.z, me, Math.min(1, dt * 2.2) * (1 - bestA) * 0.6);
+    const manY = AA.manY, manP = AA.manP; AA.manY = AA.manP = 0;
+    if (!SET.assist) { AA.eng = 0; AA.slot = -1; AA.hist = false; AA.yv = AA.pv = 0; return; }
+    const moving = Math.hypot(me.vx, me.vz) > 0.8, looking = now - AA.lookT < 160, firing = Input.firing, busy = moving || looking || firing;
+    // aim just pressed with a rival near the crosshair: a short, strong pull
+    const aimNow = !!Input.ads;
+    if (aimNow && !AA.wasAim && best) AA.pullT = 0.3;
+    AA.wasAim = aimNow;
+    if (AA.pullT > 0) AA.pullT -= dt;
+    // how much help: full in the middle of the cone, none at its edge, less far away
+    let want = 0;
+    if (best) {
+      if (best.slot !== AA.slot) { AA.slot = best.slot; AA.hist = false; }
+      const far = bestD < 20 ? 1 : 1 - 0.55 * clamp((bestD - 20) / 40, 0, 1);
+      want = (1 - smooth((bestAng / bestZone - 0.3) / 0.7)) * far;
+    } else AA.hist = false;
+    AA.eng += (want - AA.eng) * ease(want > AA.eng ? 8 : 5, dt);
+    if (AA.eng < 0.01 && !best) AA.slot = -1;
+    st.friction = 1 - prof.slow * AA.eng;                       // slowdown
+
+    let yawT = GFX.cam.yaw, pitchT = st.pitch, K = 0;
+    if (best) {
+      aimSpot(best, _ap); const y = yawTo(_ap), pt = pitchTo(_ap);
+      if (AA.hist && busy) {                                   // tracking (it includes your own strafing)
+        const lim = 4 * dt;
+        GFX.cam.yaw += clamp(angDiff(AA.prevYaw, y), -lim, lim) * prof.track * AA.eng;
+        st.pitch = clamp(st.pitch + clamp(pt - AA.prevPitch, -lim, lim) * prof.track * AA.eng, -1.45, 1.45);
+      }
+      AA.prevYaw = y; AA.prevPitch = pt; AA.hist = true;
+      yawT = y; pitchT = pt;
+      if (AA.pullT > 0) K = 150 * prof.pull;                   // pull, just after aiming (lands within a degree in 0.3 s)
+      else if (busy) K = (firing ? 16 : 8) * prof.magnet * AA.eng;  // a gentle centring while you're busy with them
+    }
+    // lock-on: a rival who shot you, or whom you shot, is turned toward and kept in the middle of the view
+    let lockOn = false;
+    if (locked && locked.alive && !locked.out && SET.lockTurn) {
+      aimSpot(locked, _ap);
+      if (clearShot(_ap)) { yawT = yawTo(_ap); pitchT = pitchTo(_ap); lockOn = true; }
+    }
+    // your own aiming: a small correction (under ~0.7 rad/s) or a turn toward the rival leaves the help on;
+    // a real turn away from them (a flick, over ~2.5 rad/s) wins, and the help eases back in once you stop
+    const away = !(best || lockOn) || (manY * angDiff(GFX.cam.yaw, yawT) + manP * (pitchT - st.pitch)) < 0;
+    const rate = dt > 0 ? Math.hypot(manY, manP) / dt : 0;
+    AA.flick += ((away ? smooth((rate - 0.7) / 1.8) : 0) - AA.flick) * ease(rate > 0.7 ? 14 : 3, dt);
+    AA.lockW += ((1 - 0.85 * AA.flick) - AA.lockW) * ease(12, dt);
+    if (lockOn) K = Math.max(K, 80 * prof.lock * AA.lockW);         // (settles in about half a second)
+    if (AA.pullT <= 0) K *= 1 - 0.65 * AA.flick;
+    // the turn: a critically damped spring on the view (small steps, so it's the same at any frame rate)
+    // (never less damping than this: with nothing to pull toward, the turn stops at once instead of drifting on)
+    const C = Math.max(2 * Math.sqrt(K), 14), n = Math.max(1, Math.ceil(dt / 0.01)), h = dt / n;
+    for (let i = 0; i < n; i++) {
+      AA.yv += (K * angDiff(GFX.cam.yaw, yawT) - C * AA.yv) * h;
+      AA.pv += (K * (pitchT - st.pitch) - C * AA.pv) * h;
+      AA.yv = clamp(AA.yv, -6, 6); AA.pv = clamp(AA.pv, -6, 6);
+      GFX.cam.yaw += AA.yv * h; st.pitch = clamp(st.pitch + AA.pv * h, -1.45, 1.45);
+    }
+  }
+  // a shot from a crosshair on the assisted rival's body goes to where they'll be when it gets there
+  function magnet(me, out) {
+    if (!SET.assist || AA.slot < 0 || AA.eng < 0.05) return out;
+    const v = App.lastView, p = v && v.players[AA.slot];
+    if (!p || !p.alive || p.out) return out;
+    aimSpot(p, _ap); _tp.copy(_ap).sub(eye);
+    const d = _tp.length(); if (d < 0.5) return out;
+    dirOf(GFX.cam.yaw, st.pitch + st.kick, _t1);
+    const ang = Math.acos(clamp(_tp.dot(_t1) / d, -1, 1));
+    if (ang < Math.atan(0.5 / d) * aaProfile().magnet) { leadSpot(p, _ap); if (clearShot(_ap)) out.copy(_ap); }
+    return out;
   }
 
   // ---- the weapon's pose in camera space, then the hands on it
@@ -3977,10 +4075,10 @@ const VM = (() => {
   }
   function setSlot(slot) { if (slot === st.slot || slot < 0) return; st.slot = slot; armR.color(COLORS[slot].hex); armL.color(COLORS[slot].hex); }
   return {
-    st, SET, place, render, fire, startSwitch, startReload, inspect, hurt, onEvent, setActive, reset, lookDelta, face, aimPoint, muzzleWorld, weaponMesh, setSlot,
+    st, SET, place, render, fire, magnet, startSwitch, startReload, inspect, hurt, onEvent, setActive, reset, lookDelta, face, aimPoint, muzzleWorld, weaponMesh, setSlot,
     get active() { return st.on; }, get ads() { return st.ads; }, get pitch() { return st.pitch; }, set pitch(v) { st.pitch = v; },
     get wp() { return st.sw ? st.sw.to : st.wp; }, puffAt: puff,
-    dbg: { guns, armL, armR, mag, crank, scene, vcam, root, WDEF, S },
+    dbg: { guns, armL, armR, mag, crank, scene, vcam, root, WDEF, S, AA, resetAssist },
   };
 })();
 
@@ -4109,7 +4207,8 @@ const Input = (() => {
   addEventListener('mousemove', e => {
     if (!locked()) { st.nx = e.clientX / innerWidth * 2 - 1; st.ny = -(e.clientY / innerHeight) * 2 + 1; }
     st.mouseSeen = true;
-    if (VM.active) { if ((locked() || st.plFailed) && st.enabled && performance.now() - lastTouch > 1000) VM.lookDelta(e.movementX || 0, e.movementY || 0); return; }
+    // (a captured mouse sometimes reports one huge bogus jump, e.g. the whole cursor position on a button release: skip those)
+    if (VM.active) { const mx = e.movementX || 0, my = e.movementY || 0; if ((locked() || st.plFailed) && st.enabled && performance.now() - lastTouch > 1000 && Math.abs(mx) < 600 && Math.abs(my) < 600) VM.lookDelta(mx, my); return; }
     // right-drag turns the camera (a right-click held still is steady aim)
     const rd = st.rDrag;
     if (rd) { const dx = e.clientX - rd.x, dy = e.clientY - rd.y; rd.moved += Math.abs(dx) + Math.abs(dy); if (rd.moved > 8) rd.drag = true; if (rd.drag) { GFX.cam.manualT = performance.now(); GFX.cam.yaw -= dx * 0.006; GFX.cam.pitch = clamp(GFX.cam.pitch + dy * 0.004, 0.12, 1.2); } rd.x = e.clientX; rd.y = e.clientY; }
@@ -4204,7 +4303,7 @@ const Input = (() => {
     if (me && fp) {
       // first person: the shot goes along the crosshair; J and the lock-on turn you toward a rival first
       if (st.quickWanted) { st.quickWanted = false; if (App.quickTarget(me, A)) VM.face(A.x, A.y, A.z, me, 1); st.qc++; }
-      VM.aimPoint(me, A);
+      VM.magnet(me, VM.aimPoint(me, A));
       const pad = st.pad;
       if (st.touchFire && st.enabled) fire = true;
       if (pad && pad.rt) fire = st.enabled;
@@ -4227,9 +4326,8 @@ const Input = (() => {
     let lock = false;
     const L = App.lock, tp = L && me && App.lastView ? App.lastView.players[L.slot] : null;
     if (fp && tp && tp.alive && !tp.out && st.enabled) {
+      // (the view turns to them smoothly and the shot goes along the crosshair: see the aim assist in vm.js)
       lock = true;
-      const ey = me.y + (me.crouch ? EYE_CROUCH : EYE), d = Math.hypot(tp.x - me.x, tp.z - me.z), lead = d / WEAPONS[me.wp | 0].speed, sp = Math.hypot(tp.vx, tp.vz), k = sp > RUN ? RUN / sp : 1;
-      if (!segBlocked(App.W, me.x, ey, me.z, tp.x, tp.y + 0.9, tp.z)) A.set(tp.x + tp.vx * k * lead, tp.y + (tp.crouch ? 0.6 : 0.95), tp.z + tp.vz * k * lead);
       if (st.touchFire) fire = true;
     } else if (tp && tp.alive && !tp.out && st.enabled) {
       // lead where they're running (a dash is too short to lead, so cap it at running speed)
@@ -4993,19 +5091,13 @@ function loop(now) {
   }
   view.focus = focus;
   // after a respawn, face the middle of the page
-  if (App.reorient && playing && meV.alive) { App.reorient = false; GFX.cam.yaw = Math.atan2(meV.x, meV.z); GFX.cam.init = false; VM.pitch = 0; }
+  if (App.reorient && playing && meV.alive) { App.reorient = false; GFX.cam.yaw = Math.atan2(meV.x, meV.z); GFX.cam.init = false; VM.pitch = 0; VM.dbg.resetAssist(); }
   // locked on: the camera swings round so the rival stays in front of you
   if (App.mode !== 'menu') App.updateLock(dt);
   const lockT = App.lock && playing && meV.alive ? view.players[App.lock.slot] : null;
   GFX.setLock(lockT ? App.lock.slot : -1);
   if (lockT && cur === 'game' && fpOn) {
-    // first person: auto aim. Your view keeps that rival on the crosshair wherever they go, leading where they run.
-    // Swiping or the shoot button can't pull it off them; a big mouse move of your own pauses it for a moment (Q or lock lets go).
-    const paused = !TOUCH && !Input.padActive && now - GFX.cam.manualT < 450 && !Input.firing;
-    if (SET.lockTurn && !paused) {
-      const d = Math.hypot(lockT.x - meV.x, lockT.z - meV.z), lead = d / WEAPONS[meV.wp | 0].speed, sp = Math.hypot(lockT.vx, lockT.vz), k = sp > RUN ? RUN / sp : 1;
-      VM.face(lockT.x + lockT.vx * k * lead, lockT.y + (lockT.crouch ? 0.6 : 0.95), lockT.z + lockT.vz * k * lead, meV, Math.min(1, dt * 12));
-    }
+    // first person: the aim assist (vm.js) turns you toward that rival smoothly and helps you stay on them
   } else if (lockT && cur === 'game') {
     // the camera keeps that rival in front of you wherever they go (a quick drag of your own still wins for a moment)
     if (now - GFX.cam.manualT > 800) {
