@@ -24,6 +24,17 @@ CFG = {
     'well':    dict(tex=512, rot=0, snow=dict(ymin=0.58, ny=0.25)),                # its roof came out bare: snow on top
     'barrel':  dict(tex=256, rot=0, snow=dict(ymin=0.80)),                       # its lid came out tan: paint it snow
     'snowman': dict(tex=512, rot=0, snow=dict(ymin=0.66, ymax=0.86, brown=True)),  # brown hair on the head: snow
+    # from the user's reference sheets (Tripo H3.1 on Higgsfield, from cleaned-up crops): weapons, power-ups, market pieces
+    'pen':     dict(tex=512, rot=180),    # the pen blaster (its nib turned to -z, the weapons' forward)
+    'pencil':  dict(tex=512, rot=180),    # the pencil rifle
+    'pu_h':    dict(tex=256, rot=-90),    # band-aid (health)
+    'pu_s':    dict(tex=256, rot=0),      # winged sneakers (speed)
+    'pu_b':    dict(tex=256, rot=-90),    # shield badge (bubble shield)
+    'pu_t':    dict(tex=256, rot=-90),    # three ink drops (triple shot)
+    'pu_p':    dict(tex=256, rot=-90),    # pencil sharpener
+    'stall':   dict(tex=512, rot=-90),    # market stall with a striped awning
+    'cart':    dict(tex=512, rot=0),      # hay cart
+    'bench':   dict(tex=512, rot=-90),    # park bench
 }
 
 COMP = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
@@ -188,7 +199,7 @@ def pack(P, N, U, I, rot, C=None):
             'i': b64(I.astype(np.uint32 if big else np.uint16)), 'i32': int(big), 'top': [round(float(v), 4) for v in top], 'foot': [round(float(v), 4) for v in foot]}
 
 
-FOG = np.array([230, 217, 193.])   # the painted look's fog colour (gfx.js): the sky meets it at the horizon
+FOG = np.array([243, 210, 191.])   # the painted look's fog colour (gfx.js, a sunset peach): the sky meets it at the horizon
 
 
 def sky_texture(img):
@@ -246,6 +257,9 @@ def main(src):
     if (src / 'sky.png').exists():
         sky, horizon = sky_texture(Image.open(src / 'sky.png').convert('RGB'))
         out['img']['sky'] = jpeg(sky, 0, 80); out['img']['horizon'] = '#%02x%02x%02x' % tuple(horizon)
+    if (src / 'banner.png').exists():   # a hanging banner (with its see-through outline)
+        buf = io.BytesIO(); Image.open(src / 'banner.png').convert('RGBA').save(buf, 'PNG', optimize=True)
+        out['img']['banner'] = 'data:image/png;base64,' + base64.b64encode(buf.getvalue()).decode()
     if (src / 'ground.png').exists():
         out['img']['ground'] = jpeg(seamless(Image.open(src / 'ground.png').convert('RGB'), 1024), 0, 80)
     dst = ROOT / 'models' / 'props.json'

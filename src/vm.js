@@ -234,7 +234,29 @@ const VM = (() => {
       crankAt: V3(-0.022, 0.0, 0.17), scope: true,
     },
   ];
-  const guns = [null, solid(penParts(), 0.0034), solid(pencilParts(), 0.0034)];
+  // the pen blaster and pencil rifle from your reference (generated models), fitted so the tip sits on the drawn one's
+  // muzzle and the handle on its grip: the hands, sights, flash and recoil all stay where they were
+  function modelGun(i, world) {
+    const src = LaneScene.model && LaneScene.model(i === 1 ? 'pen' : 'pencil'); if (!src) return null;
+    const D = WDEF[i], G0 = src.geo, P0 = G0.attributes.position, bb = new THREE.Box3().setFromBufferAttribute(P0), len = bb.max.z - bb.min.z;
+    let ty = 0, tn = 0; for (let j = 0; j < P0.count; j++) if (P0.getZ(j) < bb.min.z + len * 0.06) { ty += P0.getY(j); tn++; }
+    ty /= Math.max(1, tn);   // the barrel's middle, at the tip
+    const s = (D.R.at.z - D.muzzle.z) / (src.foot[1] - bb.min.z);
+    const g = G0.clone(); g.translate(0, -ty, -bb.min.z); g.scale(s, s, s); g.translate(0, 0, D.muzzle.z);
+    const P = g.attributes.position, N = g.attributes.normal, w = world ? 0.006 : 0.0032, fat = new Float32Array(P.count * 3);
+    for (let j = 0; j < P.count; j++) { fat[j * 3] = P.getX(j) + N.getX(j) * w; fat[j * 3 + 1] = P.getY(j) + N.getY(j) * w; fat[j * 3 + 2] = P.getZ(j) + N.getZ(j) * w; }
+    const F = new THREE.BufferGeometry(); F.setAttribute('position', new THREE.BufferAttribute(fat, 3)); F.setIndex(g.index);
+    const mat = world ? toon('#ffffff', { map: src.map }) : new THREE.MeshToonMaterial({ color: '#ffffff', gradientMap: vmRamp, map: src.map });
+    const a = new THREE.Mesh(g, mat), ink = new THREE.Mesh(F, world ? worldInk : inkMat); a.castShadow = !!world; a.raycast = ink.raycast = () => {};
+    const out = new THREE.Group(); out.add(a, ink);
+    if (!world && !D.scope) {   // the sight just over the top of the new body, so aiming down the sights looks over all of it
+      let top = -1; for (let j = 0; j < P.count; j++) top = Math.max(top, P.getY(j));
+      if (top > D.ads.sight.y - 0.01) D.ads.sight.y = top + 0.01;
+    }
+    return out;
+  }
+  const MODEL_GUNS = [false, false, false];
+  const guns = [null, ...[1, 2].map(i => { const m = modelGun(i, false); MODEL_GUNS[i] = !!m; return m || solid(i === 1 ? penParts() : pencilParts(), 0.0034); })];
   const mag = solid(penMag(), 0.003), button = solid(penButton(), 0.003), crank = solid(crankParts(), 0.003);
   for (const g of [guns[1], guns[2], mag, button, crank]) { g.visible = false; root.add(g); }
   // the cartoon muzzle flash: an inked yellow star
@@ -246,6 +268,7 @@ const VM = (() => {
   flashCol.position.z = 0.001; flashCore.position.z = 0.002; flash.add(flashInk, flashCol, flashCore); flash.renderOrder = 10; flash.visible = false; root.add(flash);
   // the same weapons for everyone else's doodles out in the world
   function weaponMesh(i) {
+    if (MODEL_GUNS[i]) return modelGun(i, true);
     if (i === 1) { const g = solid([...penParts(), ...penMag().map(p => ({ ...p, m: M(0, -0.026, -0.072).multiply(p.m) }))], 0.006, true); return g; }
     if (i === 2) return solid([...pencilParts(), ...crankParts().map(p => ({ ...p, m: M(-0.022, 0, 0.17, 0.6).multiply(p.m) }))], 0.006, true);
     return null;
@@ -511,7 +534,7 @@ const VM = (() => {
     const G = guns[st.wp];
     if (G) { G.position.copy(gunPos); G.quaternion.copy(gunQ); }
     // the pen blaster's click button and ink cartridge, the rifle's crank
-    button.visible = st.wp === 1; crank.visible = st.wp === 2;
+    button.visible = st.wp === 1 && !MODEL_GUNS[1]; crank.visible = st.wp === 2;   // (the generated pen has its own knob at the back)
     st.btn = Math.max(0, st.btn - dt * 14);
     if (st.wp === 1) { _a.copy(D.buttonAt).add(_b.set(0, 0, -0.012 * st.btn)).applyQuaternion(gunQ).add(gunPos); button.position.copy(_a); button.quaternion.copy(gunQ); }
     if (st.wp === 2) { _a.copy(D.crankAt).applyQuaternion(gunQ).add(gunPos); crank.position.copy(_a); crank.quaternion.copy(gunQ).multiply(tmpQ.setFromAxisAngle(X_AX, 0.6 + st.crankA)); }

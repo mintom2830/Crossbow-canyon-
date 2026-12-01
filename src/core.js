@@ -102,6 +102,11 @@ const PAGE_MAP = () => (() => {
     { const [x, z] = rq(k(18), 0, q); spawners.push({ x, y: BOOK2, z, kinds: 'stb', every: 14 }); }
     { const [x, z] = rq(k(12.6), k(23.6), q); spawners.push({ x, y: k(2.8), z, kinds: 'sb', every: 16 }); }
   }
+  // in each quarter, out toward the corner: a market stall and a hay cart, turned to face the middle (solid cover)
+  for (let q = 0; q < 4; q++) {
+    boxes.push(box(40, 50, 3.2, 2.5, 0, 2.75, 'stall', q, { turn: Math.PI - q * Math.PI / 2 }));
+    boxes.push(box(50, 40, 2.8, 2.4, 0, 1.5, 'cart', q, { turn: -Math.PI / 2 - q * Math.PI / 2 }));
+  }
   // street lamps along the four roads (thin posts: they stop you and stop shots, like a tree trunk)
   for (let q = 0; q < 4; q++) for (const [r, sd] of [[19.5, 1], [33.5, -1], [42.5, 1], [58, -1]]) {
     const [x, z] = rq(sd * 2.5 + Math.sin(-r * 0.2) * 0.4, -r, q);
@@ -141,6 +146,12 @@ const LANE_MAP = () => {
   boxes.push(C(-8.5, 20, 4.2, 0.7, 0.95, 'wall'));
   for (const [x, z] of [[6.6, -6.4], [-6.8, -6.1], [-17.5, 18.5], [17.5, -18.5]]) boxes.push(C(x, z, 0.9, 0.9, 1.2, 'barrel'));
   boxes.push(C(4.6, 9.2, 1.3, 1.3, 1.9, 'snowman'));
+  // a little market on the street, a hay cart in the yard, benches by the old oak
+  boxes.push(C(12.5, 22.4, 3.2, 2.5, 2.75, 'stall', { turn: Math.PI }));
+  boxes.push(C(-12, 22.4, 3.2, 2.5, 2.75, 'stall', { turn: Math.PI }));
+  boxes.push(C(16.5, -1, 2.4, 2.8, 1.5, 'cart', { turn: 0 }));
+  boxes.push(C(-9.5, 2.7, 2.0, 0.9, 0.9, 'bench', { turn: Math.PI }));
+  boxes.push(C(-12.6, -3.6, 2.0, 0.9, 0.9, 'bench', { turn: 0 }));
   // firs (solid), and the snowbanks that close the yard in
   for (const [x, z, s] of [[-17, -17.5, 1.15], [14.5, -17, 1.25], [20.5, 3.5, 1.05], [-21, 3, 1.1], [21, 19.5, 0.95], [-21.5, 12.5, 1]]) boxes.push(C(x, z, 1.9 * s, 1.9 * s, 4.4 * s, 'fir', { s }));
   boxes.push(B(-X - 3, ZB - 3, X + 3, ZB, 3.2, 'bank')); boxes.push(B(-X - 3, ZF, X + 3, ZF + 3, 3.2, 'bank'));

@@ -17,8 +17,8 @@ const GFX = (() => {
   // the look: painted storybook scenery (the default, and always on Snowy Lane) or the notebook doodle page (Settings)
   const LANE = MAP.id === 'lane';
   const PAINT = LANE || (() => { try { return localStorage.getItem('dp.look') !== 'paper'; } catch { return true; } })();
-  scene.add(PAINT ? new THREE.HemisphereLight('#fff3e2', '#8e9cbd', 0.8) : new THREE.HemisphereLight('#ffffff', '#d9cdb0', 0.66));
-  const sun = new THREE.DirectionalLight(PAINT ? '#ffe2b6' : '#fff1d8', PAINT ? 0.7 : 0.85);
+  scene.add(PAINT ? new THREE.HemisphereLight('#ffefe6', '#8e98c2', 0.8) : new THREE.HemisphereLight('#ffffff', '#d9cdb0', 0.66));
+  const sun = new THREE.DirectionalLight(PAINT ? '#ffd9b8' : '#fff1d8', PAINT ? 0.72 : 0.85);
   sun.position.set(13, 26, 9); sun.castShadow = true;
   sun.shadow.mapSize.set(LOW ? 1024 : 2048, LOW ? 1024 : 2048);
   Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 4, far: 90 });  // follows the camera's focus
@@ -85,8 +85,8 @@ const GFX = (() => {
 
   // ---- canvas textures (each object gets its own)
   const ctex = (w, h, draw, rep) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); } t.anisotropy = 4; return t; };
-  scene.background = new THREE.Color(PAINT ? '#e9ddc6' : '#f4efe0');
-  scene.fog = LANE ? new THREE.Fog('#e6d9c1', 30, 125) : PAINT ? new THREE.Fog('#e6d9c1', 45, 200) : new THREE.Fog('#f4efe0', 50, 175);
+  scene.background = new THREE.Color(PAINT ? '#f3d2bf' : '#f4efe0');
+  scene.fog = LANE ? new THREE.Fog('#f3d2bf', 30, 125) : PAINT ? new THREE.Fog('#f3d2bf', 45, 200) : new THREE.Fog('#f4efe0', 50, 175);
   const paperSide = ctex(256, 128, (g, w, h) => { g.fillStyle = '#fbf8ee'; g.fillRect(0, 0, w, h); g.strokeStyle = '#a9c9ee'; g.lineWidth = 3; for (let y = 18; y < h; y += 22) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); } g.strokeStyle = '#e8838a'; g.lineWidth = 4; g.beginPath(); g.moveTo(30, 0); g.lineTo(30, h); g.stroke(); }, [2, 1]);
   const paperTop = ctex(512, 512, (g, w, h) => {
     g.fillStyle = '#fbf8ee'; g.fillRect(0, 0, w, h); g.strokeStyle = '#a9c9ee'; g.lineWidth = 3; for (let y = 32; y < h; y += 48) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
@@ -242,6 +242,8 @@ const GFX = (() => {
       // legs only on the outer half, so the sweeping pencil passes under cleanly
       const ol = Math.hypot(b.cx, b.cz) || 1, ux = b.cx / ol, uz = b.cz / ol;
       for (const k of [1.3 * SC, 4.5 * SC]) add(inked(new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, b.bottom, 8), toon('#c3c9d4')), 0.025), b.cx + ux * k, b.bottom / 2, b.cz + uz * k);
+    } else if (b.kind === 'stall' || b.kind === 'cart' || b.kind === 'bench') {
+      add(shadowy(inked(new THREE.Mesh(new THREE.BoxGeometry(b.w, b.top, b.d), toon(b.kind === 'stall' ? '#ff9ec4' : b.kind === 'cart' ? '#ffd93d' : '#c9a26b')))), b.cx, b.top / 2, b.cz);
     } else if (b.kind === 'pad') {
       const g = new THREE.Group(); g.position.set(b.cx, b.bottom, b.cz); scene.add(g);
       const pr = b.w / 2;
@@ -322,7 +324,16 @@ const GFX = (() => {
   const zone = add(new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 16, 96, 1, true), zoneMat), 0, 7.6, 0); zone.visible = false;
 
   // ---- items: plinths with the item floating above
+  const PU_MODEL = { h: 'pu_h', s: 'pu_s', b: 'pu_b', t: 'pu_t', p: 'pu_p' }, puMats = {};
   function itemMesh(k) {
+    const src = LaneScene.model && LaneScene.model(PU_MODEL[k]);
+    if (src) {
+      const g = new THREE.Group(), sz = src.size, sc = (k === 'b' ? 0.44 : 0.6) / Math.max(sz.x, sz.y, sz.z);
+      const m = inked(new THREE.Mesh(src.geo, puMats[k] || (puMats[k] = toon('#ffffff', { map: src.map, side: THREE.DoubleSide }))), 0.025 / sc);
+      m.scale.setScalar(sc); m.position.y = -sz.y * sc / 2; m.castShadow = true; g.add(m);
+      if (k === 'b') g.add(new THREE.Mesh(new THREE.SphereGeometry(0.36, 20, 14), new THREE.MeshBasicMaterial({ color: '#9fe6ff', transparent: true, opacity: 0.32, depthWrite: false })));
+      return g;
+    }
     const g = new THREE.Group();
     if (k === 'h') { g.add(inked(new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.24, 0.12), toon('#f7c6a8')), 0.03)); const pad = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.2, 0.14), toon('#fff')); g.add(pad); const c1 = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.04, 0.15), toon('#e63946')), c2 = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.14, 0.15), toon('#e63946')); g.add(c1, c2); }
     else if (k === 's') { const shoe = inked(new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.2, 0.26), toon('#5b8def')), 0.03); const toe = inked(new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 8), toon('#5b8def')), 0.03); toe.position.x = 0.22; toe.scale.set(1, 0.7, 0.9); const sole = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.06, 0.28), toon('#fff')); sole.position.y = -0.12; sole.position.x = 0.05; g.add(shoe, toe, sole); }
@@ -442,7 +453,7 @@ const GFX = (() => {
     const mesh = new THREE.Mesh(geo, meshes[0].material); mesh.name = group.name + '_body'; group.add(mesh);
   }
   function tintTexture(img, hue) {
-    const S = 512, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
+    const S = 1024, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
     g.drawImage(img, 0, 0, S, S);
     if (hue != null) {
       const d = g.getImageData(0, 0, S, S), a = d.data;
@@ -460,24 +471,51 @@ const GFX = (() => {
     }
     const t = new THREE.CanvasTexture(c); t.flipY = false; return t;
   }
+  // the doodle model: rigid parts on six joints (the classic doodle), or one skinned body on the same six joints (the winter doodle)
+  let SKINNED = false;
   function setupModel(gltf) {
     const model = gltf.scene;
-    for (const n of ['Hips', 'Head', 'ArmR', 'ArmL', 'LegR', 'LegL']) { const g = model.getObjectByName(n); if (g) mergeParts(g); }
+    for (const n of ['Hips', 'Head', 'ArmR', 'ArmL', 'LegR', 'LegL']) { const g = model.getObjectByName(n); if (g && !g.isBone) mergeParts(g); }
+    model.traverse(o => { if (o.isSkinnedMesh) SKINNED = true; });
     const bb = new THREE.Box3().setFromObject(model), size = bb.getSize(new THREE.Vector3());
     H_K = H / size.y; model.scale.setScalar(H_K); model.position.y = -bb.min.y * H_K - H / 2;
     let img = null; model.traverse(o => { if (o.isMesh && o.material.map && !img) img = o.material.map.image; });
-    for (let i = 0; i < 4; i++) slotMats.push(toon('#ffffff', { map: img ? tintTexture(img, COLORS[i].hue) : null, side: THREE.DoubleSide }));
-    const ol = outlineMat(0.014);
+    for (let i = 0; i < 4; i++) slotMats.push(toon('#ffffff', { map: img ? tintTexture(img, COLORS[i].hue) : null, side: THREE.DoubleSide, skinning: SKINNED }));
     const meshes = []; model.traverse(o => { if (o.isMesh) meshes.push(o); });
-    for (const o of meshes) { o.castShadow = true; const om = new THREE.Mesh(o.geometry, ol); om.userData.outline = true; om.raycast = () => {}; o.add(om); }
+    if (SKINNED) {
+      // the ink outline of a skinned body: a copy pushed out along its normals, bound to the same skeleton
+      const ink = new THREE.MeshBasicMaterial({ color: '#1e1d2b', side: THREE.BackSide, skinning: true });
+      for (const o of meshes) {
+        o.castShadow = true; o.frustumCulled = false;
+        const g = o.geometry, P = g.attributes.position, N = g.attributes.normal, fat = new Float32Array(P.count * 3), w = 0.012;
+        for (let i = 0; i < P.count; i++) { fat[i * 3] = P.getX(i) + N.getX(i) * w; fat[i * 3 + 1] = P.getY(i) + N.getY(i) * w; fat[i * 3 + 2] = P.getZ(i) + N.getZ(i) * w; }
+        const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.BufferAttribute(fat, 3));
+        for (const a of ['normal', 'skinIndex', 'skinWeight']) hg.setAttribute(a, g.attributes[a]);
+        hg.setIndex(g.index);
+        const om = new THREE.SkinnedMesh(hg, ink); om.userData.outline = true; om.raycast = () => {}; om.frustumCulled = false;
+        o.parent.add(om); om.bind(o.skeleton, o.bindMatrix);
+      }
+    } else {
+      const ol = outlineMat(0.014);
+      for (const o of meshes) { o.castShadow = true; const om = new THREE.Mesh(o.geometry, ol); om.userData.outline = true; om.raycast = () => {}; o.add(om); }
+    }
     TEMPLATE = model; CLIPS = gltf.animations;
+  }
+  // a copy of the model with its own skeleton (a plain clone would keep moving the original's bones)
+  function cloneModel(src) {
+    const out = src.clone(true);
+    if (!SKINNED) return out;
+    const a = [], b = []; src.traverse(o => a.push(o)); out.traverse(o => b.push(o));
+    const map = new Map(a.map((o, i) => [o, b[i]]));
+    a.forEach((o, i) => { if (o.isSkinnedMesh) b[i].bind(new THREE.Skeleton(o.skeleton.bones.map(bn => map.get(bn)), o.skeleton.boneInverses), o.bindMatrix); });
+    return out;
   }
   const blobGeo = new THREE.CircleGeometry(0.42, 20), bubbleGeo = new THREE.SphereGeometry(0.95, 20, 14);
   class Rig {
     constructor(slot) {
       this.slot = slot; this.root = new THREE.Group(); this.tip = new THREE.Group(); this.spin = new THREE.Group();
       this.root.add(this.tip); this.tip.add(this.spin); this.spin.position.y = H / 2; scene.add(this.root);
-      this.model = TEMPLATE.clone(true);
+      this.model = cloneModel(TEMPLATE);
       this.model.traverse(o => { if (o.isMesh && !o.userData.outline) { o.material = slotMats[slot]; o.castShadow = true; } });
       this.spin.add(this.model);
       this.mixer = new THREE.AnimationMixer(this.model); this.acts = {}; this.current = '';
@@ -500,7 +538,7 @@ const GFX = (() => {
     // in first person your own doodle is drawn only into the shadows (you still see your shadow; the body never blocks the view)
     setFP(on) {
       if (on === this.fp) return; this.fp = on;
-      this.model.traverse(o => { if (!o.isMesh) return; if (o.userData.outline) o.visible = !on; else o.material = on ? shadowOnly : slotMats[this.slot]; });
+      this.model.traverse(o => { if (!o.isMesh) return; if (o.userData.outline) o.visible = !on; else o.material = on ? (SKINNED ? shadowOnlySkin : shadowOnly) : slotMats[this.slot]; });
       this.ring.visible = !on;
     }
     flinch(fx, fz) { const d = Math.hypot(fx, fz) || 1; this.flX = fx / d; this.flZ = fz / d; this.flT = 0.28; }
@@ -616,7 +654,7 @@ const GFX = (() => {
     hand(out) { this.root.updateMatrixWorld(true); return this.handR ? this.handR.getWorldPosition(out) : out.set(this.pos.x, this.pos.y + 1.1, this.pos.z); }
   }
   const ARM_DIR = new THREE.Vector3(-1, 0, 0), X1 = new THREE.Vector3(1, 0, 0), Y1 = new THREE.Vector3(0, 1, 0), Z1 = new THREE.Vector3(0, 0, 1);
-  const shadowOnly = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+  const shadowOnly = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), shadowOnlySkin = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, skinning: true });
   let rigs = [];
 
   // ---- ink shots: drawn from the shot events, moving in a straight line until their end event
@@ -658,9 +696,10 @@ const GFX = (() => {
   };
   const decals = { hole: mkDecals(g => hole(g, false)), crack: mkDecals(g => hole(g, true)), blot: mkDecals(blot) };
   const NO_MARK = { fir: 1, snowman: 1, well: 1, barrel: 1, bank: 1, gatepost: 1, post: 1 };
+  if (PAINT) Object.assign(NO_MARK, { stall: 1, cart: 1, bench: 1 });
   // the generated models aren't the boxes the shots hit, so marks would float off them: chips only
   if (PAINT && LaneScene.models) { if (LaneScene.hasModel('house')) NO_MARK.house = 1; if (LaneScene.hasModel('oak')) NO_MARK.trunk = 1; }
-  const PAINT_CHIP = { tower: '#9a8f93', tower2: '#e6cf8c', book: '#b5857c', notebook: '#a3574a', cup: '#9a8f93', bridge: '#8b7666', pbox: '#8b7666', book2: '#9a8f93', book3: '#9a8f93', eraser: '#dcbf72', trunk: '#6a574a', crate: '#b9895b' };
+  const PAINT_CHIP = { stall: '#8b6a4e', cart: '#8b6a4e', bench: '#7a5a40', tower: '#9a8f93', tower2: '#e6cf8c', book: '#b5857c', notebook: '#a3574a', cup: '#9a8f93', bridge: '#8b7666', pbox: '#8b7666', book2: '#9a8f93', book3: '#9a8f93', eraser: '#dcbf72', trunk: '#6a574a', crate: '#b9895b' };
   const CHIP = { house: '#b5857c', porch: '#b5857c', fence: '#8b7666', gatepost: '#8b7666', post: '#8b7666', well: '#9a8f93', wall: '#9a8f93', woodpile: '#6a574a', barrel: '#9a6a45', snowman: '#ffffff', fir: '#62805f', bank: '#ffffff', tower: '#fbf8ee', tower2: '#ffe45c', notebook: '#fbf8ee', cup: '#b9dbf8', book: '#9fc1f5', bridge: '#ffe680', pbox: '#7fa6ef', book2: '#b5ea9f', book3: '#ffc7a8', trunk: '#8a5a32', crate: '#c98b4b', eraser: '#f7a8bb' };
   const Z1d = new THREE.Vector3(0, 0, 1), _dn = new THREE.Vector3(), _dq = new THREE.Quaternion();
   function addDecal(type, x, y, z, nx, ny, nz, size, piece) {

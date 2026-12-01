@@ -331,7 +331,10 @@ const LaneScene = (() => {
       img.onload = () => { const c = t.image; c.width = img.width; c.height = img.height; c.getContext('2d').drawImage(img, 0, 0); t.needsUpdate = true; };
       img.src = D.img[key]; return true;
     }
-    return { has: k => !!geo[k], add, tall, flush, paint, geo, material, any: () => Object.keys(geo).length > 0 };
+    // a model's geometry and texture for use elsewhere (the weapons in hand, the power-ups)
+    const model = k => geo[k] ? { geo: geo[k], map: D.models[k].t ? tex(D.models[k].t) : null, foot: geo[k].userData.foot, size: geo[k].userData.size } : null;
+    const image = (key, t) => D && D.img && D.img[key] ? picture(D.img[key], t || new THREE.Texture()) : null;
+    return { has: k => !!geo[k], add, tall, flush, paint, geo, material, model, image, any: () => Object.keys(geo).length > 0 };
   })();
 
   // ---------------------------------------------------------------- materials
@@ -698,6 +701,23 @@ const LaneScene = (() => {
     put(MAT.snow, lumpG(x + 0.55, 2.93, z, 0.17, 0.06, 0.17, 8)); put(MAT.snow, lumpG(x, 0, z, 0.5, 0.22, 0.5, 8));
     blob(x, z, 1.2, 1.2, 0.35);
   }
+  // market stalls, hay carts and benches (generated from the user's references), on their collision boxes
+  const PROP_H = { stall: 2.75, cart: 2.1, bench: 1.15 };
+  function marketPiece(b) {
+    if (!PK.add(b.kind, b.cx, b.bottom || 0, b.cz, PROP_H[b.kind], b.turn || 0)) { put(MAT.wood, planarUV(boxG(b.minX, b.maxX, 0, b.top, b.minZ, b.maxZ), 0.5)); return; }
+    blob(b.cx, b.cz, b.w + 0.7, b.d + 0.7, 0.38);
+    if (b.kind !== 'bench') put(MAT.snow, lumpG(b.cx, 0, b.cz, (b.w + 0.6) / 2, 0.16, (b.d + 0.6) / 2, 10));
+  }
+  // cloth banners (a generated painting with a see-through outline) hung on a wall face
+  let bannerMat = null;
+  function banners(list) {
+    if (!list.length) return;
+    const t = PK.image('banner'); if (!t) return;
+    if (!bannerMat) { t.anisotropy = 4; bannerMat = new THREE.MeshLambertMaterial({ map: t, alphaTest: 0.5, side: THREE.DoubleSide, dithering: true }); }
+    const geos = list.map(([x, y, z, ry, w, h]) => { const g = new THREE.PlaneGeometry(w, h); g.rotateY(ry); g.translate(x, y, z); return g; });
+    const m = new THREE.Mesh(merge(geos), bannerMat); m.castShadow = true; m.receiveShadow = true; bannerQueue.push(m);
+  }
+  const bannerQueue = [];
   // little houses beyond the snowbanks, simple and far off, so the lane sits in a village
   function backdrop() {
     for (const [x, z, ry, s] of [[-34, -34, 0.4, 1], [6, -40, -0.1, 1.2], [36, -30, -0.5, 0.9], [-40, 6, 1.3, 1], [40, 12, -1.4, 1.1], [-30, 38, 2.6, 0.9], [30, 40, 3.5, 1]]) {
@@ -745,6 +765,7 @@ const LaneScene = (() => {
       else if (b.kind === 'woodpile') woodpile(b);
       else if (b.kind === 'barrel') barrel(b);
       else if (b.kind === 'snowman') snowman(b);
+      else if (PROP_H[b.kind]) marketPiece(b);
     }
     for (const t of MAP.trees) if (t.lane === 'oak') oak(t); else if (t.lamp) lamp(t.x, t.z);
     backdrop();
@@ -989,7 +1010,12 @@ const LaneScene = (() => {
       else if (b.kind === 'pbox') block(b, { mat: MAT.wood, door: true, base: true });
       else if (b.kind === 'book2' || b.kind === 'book3') block(b, { mat: MAT.stone, uv: 0.42, windows: false, skirt: false });
       else if (b.kind === 'bridge') footbridge(b);
+      else if (PROP_H[b.kind]) marketPiece(b);
     }
+    // banners on the keep: two on each face, up under the eaves
+    { const K = MAP.boxes.find(b => b.kind === 'tower'); if (K) { const L = [], h = 1.9, w = h * 0.73, y = K.top * 0.66;
+      for (const f of faces(K)) for (const u of [-0.31, 0.31]) { const a = (f.a0 + f.a1) / 2 + u * (f.a1 - f.a0), o = f.at + f.out * 0.09; L.push(f.axis === 'x' ? [a, y, o, f.out > 0 ? 0 : Math.PI, w, h] : [o, y, a, f.out > 0 ? Math.PI / 2 : -Math.PI / 2, w, h]); }
+      banners(L); } }
     MAP.trees.forEach((t, i) => { if (t.lamp) lamp(t.x, t.z); else if (i % 3 === 1) fir({ cx: t.x, cz: t.z, s: t.s * 0.6 }); else oak({ x: t.x, z: t.z, r: t.r, s: t.s, f: t.s / 1.8 }); });
     finish(scene, ctx, [], () => 0, 280);
   }
@@ -997,6 +1023,7 @@ const LaneScene = (() => {
   // ---- shared: merge the parts, icicles, cobbles, contact shadows, the sky, falling snow
   function finish(scene, ctx, stones, gH, skyR) {
     PK.flush(scene);
+    for (const m of bannerQueue) scene.add(m); bannerQueue.length = 0;
     for (const [mat, list] of parts) {
       const mesh = new THREE.Mesh(merge(list), mat);
       const unlit = mat === MAT.glass || mat === MAT.lamp || mat === MAT.ice;
@@ -1131,5 +1158,5 @@ const LaneScene = (() => {
   // the crates here are painted wood with snow on top
   let crateMat = null;
   const crateMaterial = () => crateMat || (crateMat = new THREE.MeshLambertMaterial({ map: T.crate, dithering: true }));
-  return { build, buildPage, update, crateMaterial, liftMesh, drumMesh, wellMesh, baleGroup, logArm, get mats() { return MAT; }, models: PK.any(), hasModel: k => PK.has(k) };
+  return { build, buildPage, update, crateMaterial, liftMesh, drumMesh, wellMesh, baleGroup, logArm, get mats() { return MAT; }, models: PK.any(), hasModel: k => PK.has(k), model: PK.model, image: PK.image };
 })();
