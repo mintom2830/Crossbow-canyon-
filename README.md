@@ -3,7 +3,12 @@ It about towel defense
 
 ## Doodle Playground (index.html)
 
-A 4-player free-for-all on a huge 130 m page of notebook paper, starring the Classic Doodle model. Fall off the edge of the page and you lose a life.
+A 4-player free-for-all starring the Classic Doodle model, on a 130 m map. Fall off the edge and you lose a life.
+
+### The look: a painted storybook village (Settings → Look switches back to the notebook doodle page)
+- The map keeps its layout, heights and jumps, repainted as a snowy village on a clifftop: the notebook tower is a stone keep with a half-timbered clock tower, books are plank storehouses with plaster lofts, notebooks are red barns, pencil cups are stone watchtowers, rulers are wooden footbridges, sticky-note lifts are timber-framed lifts, bounce pads are drums with a big arrow, teleporters are stone wells glowing in their colours, erasers are hay bales (still breakable), crates are painted crates with snow on top, the sweeping pencil is a great rolling log, and the page is a snowy plateau with rock cliffs over a frozen lake and a valley of firs and cottages.
+- Everything is drawn in code: hand-painted canvas textures (washes, dry-brush strokes, wood grain, shingles, field stone) on soft matte materials, warm sunlight with cool blue-grey shade, thick rounded snow on every top and eave with icicles, windows lit warm, soft contact shadows, a painted sky and falling snow. Pieces that share a material are merged into one draw.
+- Snowy Lane (menu) is a small extra yard in the same look: a crooked cottage with curved snowy roofs, recessed windows and a porch, an uneven cobbled path with every stone its own shape and tint, an arched gate with a painted sign, rail fences, a twisted oak, a well, a woodpile, stone walls, barrels and a snowman. It's for playing with bots; online play uses the main map.
 
 - Play vs 3 bots (easy, normal or hard), a practice range, or online: Quick match, private rooms with a 4-letter code, bots fill empty seats.
 - Three lives each, sudden death at 2:10 (the ink ring closes in), time up at 4:00, last one standing wins.

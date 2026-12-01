@@ -164,8 +164,11 @@ function loop(now) {
   // the map: the notebook page, or Snowy Lane (the painted storybook preview); the page reloads into the other one
   if (MAP.id === 'lane') {
     $('#menuTitle').textContent = 'Snowy Lane';
-    $('#menu .sub').textContent = 'A small snowy yard in the new hand-painted storybook look: a preview of the style before it goes across the whole map. Four doodlers, three lives each.';
-    $('#bMap').textContent = 'Back to the notebook page';
+    $('#menu .sub').textContent = 'A small snowy yard with a cottage, a cobbled lane and a gate. Four doodlers, three lives each. Play it with bots.';
+    $('#bMap').textContent = GFX.paint ? 'Back to the village' : 'Back to the notebook page';
+  } else if (GFX.paint) {
+    $('#menu .sub').textContent = 'Free-for-all in a snowy storybook village high on a cliff: four doodlers, three lives each. Fall off the edge and you lose a life. The last one standing wins.';
+    $('#bMap').textContent = 'Play Snowy Lane: a small snowy yard';
   }
   $('#bMap').onclick = click(() => { try { localStorage.setItem('dp.map', MAP.id === 'lane' ? 'page' : 'lane'); } catch { /* */ } $('#loading').hidden = false; $('#loading').textContent = MAP.id === 'lane' ? 'Back to the page…' : 'Painting the lane…'; location.reload(); });
   $('#bPractice').onclick = click(() => App.startPractice());
@@ -203,6 +206,7 @@ function loop(now) {
     seg($('#setInvert'), () => SET.invert ? 'on' : 'off', v => { SET.invert = v === 'on'; SET.save(); }),
     seg($('#setAssist'), () => SET.assist ? 'on' : 'off', v => { SET.assist = v === 'on'; SET.save(); }),
     seg($('#setLockTurn'), () => SET.lockTurn ? 'on' : 'off', v => { SET.lockTurn = v === 'on'; SET.save(); }),
+    seg($('#setLook'), () => GFX.paint ? 'paint' : 'paper', v => { if ((v === 'paint') === GFX.paint) return; try { localStorage.setItem('dp.look', v); } catch { /* */ } SET.save(); $('#loading').hidden = false; $('#loading').textContent = v === 'paint' ? 'Painting the village…' : 'Sharpening pencils…'; location.reload(); }),
   ];
   const ranges = [['#setFov', 'fov', v => `${v}°`], ['#setVm', 'vmFov', v => `${v}°`], ['#setSens', 'sens', v => `${(+v).toFixed(2)}×`], ['#setMotion', 'motion', v => `${Math.round(v * 100)}%`], ['#setShake', 'shake', v => `${Math.round(v * 100)}%`]];
   for (const [id, k, fmt] of ranges) { const el = $(id), out = el.nextElementSibling; el.addEventListener('input', () => { SET[k] = clamp(+el.value, SET.range[k][0], SET.range[k][1]); out.textContent = fmt(SET[k]); }); el.addEventListener('change', () => SET.save()); }

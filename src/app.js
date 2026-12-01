@@ -292,6 +292,7 @@ const HUD = (() => {
   // the minimap: a round window on the page around you, turned so that up is where you look
   const mm = $('#minimap'), mg = mm.getContext('2d');
   let mmT = 0;
+  const PAINT_FILL = { tower: '#b8aca8', tower2: '#e6cf8c', notebook: '#c27a6a', cup: '#a99ea2', book: '#c9a094', bridge: '#a8957f', pbox: '#a8957f', book2: '#b3a9ad', book3: '#c1b8bb', pad: '#d0756a', house: '#c9a094', porch: '#a8957f', fence: '#8b7666', well: '#a99ea2', wall: '#a99ea2', woodpile: '#8b7666', barrel: '#a8754f', snowman: '#ffffff', fir: '#7f9a79', gatepost: '#8b7666', post: '#8b7666' };
   const KIND_FILL = { tower: '#ffffff', tower2: '#ffe45c', notebook: '#ffffff', cup: '#b9dbf8', book: '#9fc1f5', bridge: '#ffe680', eraser: '#f7a8bb', pbox: '#7fa6ef', book2: '#b5ea9f', book3: '#ffc7a8', pad: '#f7a8bb' };
   function drawMap(v) {
     const W = mm.width, c = W / 2, S = c / 58, cs = Math.cos(GFX.cam.yaw), sn = Math.sin(GFX.cam.yaw);
@@ -303,9 +304,10 @@ const HUD = (() => {
     mg.lineWidth = 2; mg.strokeStyle = '#1e1d2b';
     poly({ minX: -HALF, maxX: HALF, minZ: -HALF, maxZ: HALF }, '#fbf8ee');
     mg.lineWidth = 1.5;
-    for (const b of MAP.boxes) if (KIND_FILL[b.kind]) poly(b, KIND_FILL[b.kind]);
+    const FILL = GFX.paint ? PAINT_FILL : KIND_FILL;
+    for (const b of MAP.boxes) if (FILL[b.kind]) poly(b, FILL[b.kind]);
     for (const l of MAP.lifts) poly(l, '#ffe45c');
-    MAP.crates.forEach((b, i) => { if (!v.crates || v.crates[i]) poly(b, b.kind === 'eraser' ? '#f7a8bb' : '#c98b4b'); });
+    MAP.crates.forEach((b, i) => { if (!v.crates || v.crates[i]) poly(b, b.kind === 'eraser' ? (GFX.paint ? '#dcbf72' : '#f7a8bb') : '#c98b4b'); });
     for (const t of MAP.tps) { const [x, y] = P(t.x, t.z); mg.fillStyle = TP_COLOR(t); mg.beginPath(); mg.arc(x, y, 5, 0, TAU); mg.fill(); }
     (v.spawners || []).forEach((k, i) => { if (!k) return; const S2 = MAP.spawners[i], [x, y] = P(S2.x, S2.z); mg.fillStyle = ({ h: '#ff6b81', s: '#5b8def', b: '#6fd3ff', t: '#ffc23d', p: '#ff8a1f' })[k]; mg.beginPath(); mg.arc(x, y, 5, 0, TAU); mg.fill(); mg.stroke(); });
     if (v.sd) { const [x, y] = P(0, 0); mg.strokeStyle = 'rgba(160, 40, 120, 0.9)'; mg.lineWidth = 3; mg.beginPath(); mg.arc(x, y, Math.min(v.zone, 60) * S, 0, TAU); mg.stroke(); mg.strokeStyle = '#1e1d2b'; }
