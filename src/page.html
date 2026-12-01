@@ -357,6 +357,10 @@ body { --J: clamp(58px, calc(var(--u) * 23), 94px); --F: calc(var(--J) * 1.14); 
 const MODEL_B64 = "__MODEL__";
 </script>
 <script>
+// The scenery models (made with Meshy 6 on Higgsfield), the painted sky and the painted snow, packed by tools/props.py.
+const PROPS_DATA = __PROPS__;
+</script>
+<script>
 (() => {
 'use strict';
 if (!window.THREE || !THREE.GLTFLoader) { document.getElementById('loading').textContent = 'The 3D library could not load. Check your connection and reload the page.'; return; }

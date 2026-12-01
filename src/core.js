@@ -102,6 +102,13 @@ const PAGE_MAP = () => (() => {
     { const [x, z] = rq(k(18), 0, q); spawners.push({ x, y: BOOK2, z, kinds: 'stb', every: 14 }); }
     { const [x, z] = rq(k(12.6), k(23.6), q); spawners.push({ x, y: k(2.8), z, kinds: 'sb', every: 16 }); }
   }
+  // street lamps along the four roads (thin posts: they stop you and stop shots, like a tree trunk)
+  for (let q = 0; q < 4; q++) for (const [r, sd] of [[19.5, 1], [33.5, -1], [42.5, 1], [58, -1]]) {
+    const [x, z] = rq(sd * 2.5 + Math.sin(-r * 0.2) * 0.4, -r, q);
+    const clear = [...boxes, ...crates].every(b => x < b.minX - 0.8 || x > b.maxX + 0.8 || z < b.minZ - 0.8 || z > b.maxZ + 0.8)
+      && tps.every(t => Math.hypot(t.x - x, t.z - z) > t.r + 1) && trees.every(t => Math.hypot(t.x - x, t.z - z) > t.r + 1.2);
+    if (clear) trees.push({ x, z, r: 0.17, s: 1.3, lamp: true });
+  }
   // each teleporter sends you to the one across the page in its own ring
   tps.forEach(t => { t.to = tps.findIndex(o => o.ring === t.ring && o.q === (t.q + 2) % 4); });
   // the best power-up sits on the top tier: a ground pad to the roof, then a roof pad to the top
@@ -117,10 +124,9 @@ const LANE_MAP = () => {
   const B = (x0, z0, x1, z1, top, kind, extra = {}) => ({ minX: Math.min(x0, x1), maxX: Math.max(x0, x1), minZ: Math.min(z0, z1), maxZ: Math.max(z0, z1), bottom: extra.bottom || 0, top, kind, q: 0, cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, w: Math.abs(x1 - x0), d: Math.abs(z1 - z0), ...extra });
   const C = (x, z, w, d, top, kind, extra) => B(x - w / 2, z - d / 2, x + w / 2, z + d / 2, top, kind, extra);
   const X = 24, ZB = -22, ZF = 24;   // the yard runs from x -24..24, z -22 (behind the cottage) to 24 (the street)
-  // the cottage, its porch and the two porch posts
+  // the cottage and its porch
   boxes.push(C(0, -11, 11, 7, 3.3, 'house'));
   boxes.push(C(0, -6.3, 6.2, 2.4, 0.3, 'porch'));
-  for (const x of [-2.9, 2.9]) boxes.push(C(x, -5.35, 0.34, 0.34, 3.1, 'post'));
   // the gate: two log posts with the sign arching over the path
   for (const x of [-2.35, 2.35]) boxes.push(C(x, 15, 0.5, 0.5, 3.5, 'gatepost'));
   // the front fence, with gaps to run through
@@ -143,6 +149,8 @@ const LANE_MAP = () => {
   for (const [x, z] of [[8, 1.5], [-7.5, 5.5], [-17, -2], [16, -9.5], [-6, -18.5], [6.5, -19], [15.5, 11.5], [-15, 19.5], [7.5, 20], [6.2, 22.6]]) crates.push(C(x, z, 1.5, 1.5, 1.5, 'crate'));
   // the twisted old tree (and the firs' trunks, for shots that slip under the branches)
   trees.push({ x: -9.5, z: -1, r: 0.55, s: 1.8, lane: 'oak' });
+  // two street lamps by the path
+  for (const [x, z] of [[3.6, 19.2], [-3.6, 9.5]]) trees.push({ x, z, r: 0.17, s: 1.3, lamp: true });
   // four corners to start from, facing the middle
   for (const [x, z] of [[-19, -18], [19, -18], [-19, 20.5], [19, 20.5]]) spawns.push({ x, z, yaw: Math.atan2(-x, -z) });
   spawners.push({ x: -14.5, y: 0, z: 3.5, kinds: 'h', every: 12 }, { x: 14.5, y: 0, z: 3.5, kinds: 'h', every: 12 }, { x: 0, y: 0.3, z: -6.3, kinds: 'sb', every: 15 },

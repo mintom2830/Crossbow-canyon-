@@ -145,7 +145,13 @@ const GFX = (() => {
 
   // ---- trees (cover inside the page and along its edges) with little bushes, instanced, swaying
   if (!PAINT) {
-    const T = MAP.trees;
+    const T = MAP.trees.filter(t => !t.lamp);
+    // the street lamps, doodled: a grey post with a yellow lantern on top
+    for (const t of MAP.trees) if (t.lamp) {
+      const post = shadowy(inked(new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 2.6, 8), toon('#8d93a3')), 0.03)); add(post, t.x, 1.3, t.z);
+      add(inked(new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.46, 0.42), toon('#ffe45c', { emissive: new THREE.Color('#5a4a10') })), 0.03), t.x, 2.83, t.z);
+      add(inked(new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.26, 4).rotateY(Math.PI / 4), toon('#8d93a3')), 0.03), t.x, 3.19, t.z);
+    }
     const trunkGeo = new THREE.CylinderGeometry(0.22, 0.32, 2.3, 8); trunkGeo.translate(0, 1.15, 0);
     const blobGeo = new THREE.IcosahedronGeometry(1, 1);
     const trunks = new THREE.InstancedMesh(trunkGeo, toon('#8a5a32'), T.length), trunkOl = new THREE.InstancedMesh(trunkGeo, outlineMat(0.035), T.length);
@@ -652,6 +658,8 @@ const GFX = (() => {
   };
   const decals = { hole: mkDecals(g => hole(g, false)), crack: mkDecals(g => hole(g, true)), blot: mkDecals(blot) };
   const NO_MARK = { fir: 1, snowman: 1, well: 1, barrel: 1, bank: 1, gatepost: 1, post: 1 };
+  // the generated models aren't the boxes the shots hit, so marks would float off them: chips only
+  if (PAINT && LaneScene.models) { if (LaneScene.hasModel('house')) NO_MARK.house = 1; if (LaneScene.hasModel('oak')) NO_MARK.trunk = 1; }
   const PAINT_CHIP = { tower: '#9a8f93', tower2: '#e6cf8c', book: '#b5857c', notebook: '#a3574a', cup: '#9a8f93', bridge: '#8b7666', pbox: '#8b7666', book2: '#9a8f93', book3: '#9a8f93', eraser: '#dcbf72', trunk: '#6a574a', crate: '#b9895b' };
   const CHIP = { house: '#b5857c', porch: '#b5857c', fence: '#8b7666', gatepost: '#8b7666', post: '#8b7666', well: '#9a8f93', wall: '#9a8f93', woodpile: '#6a574a', barrel: '#9a6a45', snowman: '#ffffff', fir: '#62805f', bank: '#ffffff', tower: '#fbf8ee', tower2: '#ffe45c', notebook: '#fbf8ee', cup: '#b9dbf8', book: '#9fc1f5', bridge: '#ffe680', pbox: '#7fa6ef', book2: '#b5ea9f', book3: '#ffc7a8', trunk: '#8a5a32', crate: '#c98b4b', eraser: '#f7a8bb' };
   const Z1d = new THREE.Vector3(0, 0, 1), _dn = new THREE.Vector3(), _dq = new THREE.Quaternion();
@@ -755,7 +763,7 @@ const GFX = (() => {
   // ---- camera: follows your doodle (or whoever you spectate), rotatable and zoomable
   const cam = { yaw: 0.6, pitch: 0.32, dist: 8, eff: 8, follow: false, manualT: 0, look: new THREE.Vector3(0, 1, 0), shake: 0, init: false, t: 0 };
   // the camera stays out of walls and out of treetops (inside a crown you'd only see its ink outline)
-  const crowns = MAP.trees.map(t => ({ minX: t.x - 1.35 * t.s, maxX: t.x + 1.35 * t.s, minZ: t.z - 1.35 * t.s, maxZ: t.z + 1.35 * t.s, bottom: 1.5 * t.s, top: 3.9 * t.s }));
+  const crowns = MAP.trees.filter(t => !t.lamp).map(t => ({ minX: t.x - 1.35 * t.s, maxX: t.x + 1.35 * t.s, minZ: t.z - 1.35 * t.s, maxZ: t.z + 1.35 * t.s, bottom: 1.5 * t.s, top: 3.9 * t.s }));
   const camBoxes = [...MAP.boxes.filter(b => b.kind !== 'pad'), ...crowns], _cl = { minX: 0, maxX: 0, minZ: 0, maxZ: 0, bottom: 0, top: 0 };
   function camClear(lx, ly, lz, px, py, pz) {
     let t = 1;

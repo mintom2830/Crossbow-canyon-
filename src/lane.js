@@ -176,6 +176,8 @@ const LaneScene = (() => {
     T.flake = tex(32, 32, (g) => { const gr = g.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.7)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 32, 32); });
     for (const k in T) T[k].wrapS = T[k].wrapT = k === 'sky' || k === 'sign' || k === 'blob' || k === 'flake' ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
     T.sky.wrapS = THREE.RepeatWrapping;
+    // the painted sky and the painted snow underfoot (generated), over the code-painted ones
+    PK.paint(T.sky, 'sky'); PK.paint(T.ground, 'ground');
   }
   // the sign's lettering follows the arch of the board
   function paintSign(g, w, h) {
@@ -253,6 +255,83 @@ const LaneScene = (() => {
     const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.BufferAttribute(pos, 3)); G.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); G.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     G.computeBoundingSphere(); return G;
   }
+
+  // ---------------------------------------------------------------- generated models
+  // The house, trees, lamp, hay bale, well, barrel and snowman are Meshy 6 models (made on Higgsfield), packed by
+  // tools/props.py into PROPS_DATA. They decode straight into geometry here, so the scene builds in one go; each copy
+  // placed in the world is drawn instanced, one draw per model per patch of the map (patches let the camera and
+  // the sun's shadow skip what they can't see). Without them, everything falls back to the code-built pieces.
+  const PK = (() => {
+    const D = typeof PROPS_DATA !== 'undefined' && PROPS_DATA && PROPS_DATA.models ? PROPS_DATA : null;
+    const bytes = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; };
+    // an image from the pack: the texture fills in as soon as it has decoded (a fraction of a second, behind the loading screen)
+    const picture = (src, t) => { const img = new Image(); img.onload = () => { t.image = img; t.needsUpdate = true; }; img.src = src; return t; };
+    const geo = {}, mats = {}, texs = {};
+    function decode(m) {
+      const [x0, y0, z0, x1, y1, z1] = m.b, q = new Uint16Array(bytes(m.p)), n8 = new Int8Array(bytes(m.n));
+      const pos = new Float32Array(q.length), nor = new Float32Array(n8.length);
+      for (let i = 0; i < q.length; i += 3) { pos[i] = x0 + q[i] / 65535 * (x1 - x0); pos[i + 1] = y0 + q[i + 1] / 65535 * (y1 - y0); pos[i + 2] = z0 + q[i + 2] / 65535 * (z1 - z0); }
+      for (let i = 0; i < n8.length; i++) nor[i] = n8[i] / 127;
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+      if (m.u) { const u16 = new Uint16Array(bytes(m.u)), uv = new Float32Array(u16.length); for (let i = 0; i < u16.length; i++) uv[i] = u16[i] / 65535; g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); }
+      if (m.c) { const c8 = new Uint8Array(bytes(m.c)), col = new Float32Array(c8.length); for (let i = 0; i < c8.length; i++) col[i] = c8[i] / 255; g.setAttribute('color', new THREE.BufferAttribute(col, 3)); }
+      g.setIndex(new THREE.BufferAttribute(m.i32 ? new Uint32Array(bytes(m.i)) : new Uint16Array(bytes(m.i)), 1));
+      g.computeBoundingSphere(); g.userData = { size: V3(x1 - x0, y1 - y0, z1 - z0), top: m.top ? V3(...m.top) : V3(0, y1, 0), foot: m.foot || [0, 0] };
+      return g;
+    }
+    if (D) for (const k in D.models) { try { geo[k] = decode(D.models[k]); } catch (e) { console.warn('model ' + k + ' could not be read', e); } }
+    const tex = k => texs[k] || (texs[k] = (() => { const t = picture(D.tex[k], new THREE.Texture()); t.flipY = false; t.anisotropy = 4; return t; })());
+    function material(k) {
+      if (mats[k]) return mats[k];
+      const m = D.models[k];
+      return mats[k] = m.c ? new THREE.MeshLambertMaterial({ vertexColors: true, dithering: true })
+        : new THREE.MeshLambertMaterial({ map: tex(m.t), side: THREE.DoubleSide, dithering: true, ...(m.g ? { emissive: new THREE.Color('#d8b98c'), emissiveMap: tex(m.g) } : {}) });
+    }
+    // placements: model -> [x, y, z, sx, sy, sz, turn]
+    const placed = new Map();
+    // put a model at (x, y, z), scaled to a height, turned about the vertical; with foot, the middle of its base
+    // (a tree's trunk) lands on (x, z) instead of the middle of its outline; wide narrows (< 1) or widens it
+    function add(k, x, y, z, height, turn = 0, foot = false, wide = 1) {
+      if (!geo[k]) return false;
+      const u = geo[k].userData, s = height / u.size.y, w = s * wide;
+      if (foot) { const c = Math.cos(turn), sn = Math.sin(turn), fx = u.foot[0] * w, fz = u.foot[1] * w; x -= fx * c + fz * sn; z -= -fx * sn + fz * c; }
+      if (!placed.has(k)) placed.set(k, []);
+      placed.get(k).push([x, y, z, w, s, w, turn]);
+      return true;
+    }
+    // the height that gives a model a width (across x)
+    const tall = (k, w) => geo[k] ? w / geo[k].userData.size.x * geo[k].userData.size.y : 0;
+    // draw everything placed: one instanced mesh per model per patch, with a bounding sphere round that patch's copies
+    function flush(scene, patch = 40) {
+      const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = V3(0, 1, 0), p = V3(), s = V3();
+      for (const [k, list] of placed) {
+        const base = geo[k], far = !!D.models[k].c, R0 = base.boundingSphere.radius, C0 = base.boundingSphere.center;
+        const groups = new Map();
+        for (const it of list) { const key = Math.floor(it[0] / patch) + ',' + Math.floor(it[2] / patch); if (!groups.has(key)) groups.set(key, []); groups.get(key).push(it); }
+        for (const items of groups.values()) {
+          const g = new THREE.BufferGeometry();
+          for (const a in base.attributes) g.setAttribute(a, base.attributes[a]);
+          g.setIndex(base.index);
+          const cs = items.map(it => [V3(it[0], it[1] + C0.y * it[4], it[2]), R0 * Math.max(it[3], it[4], it[5]) + Math.hypot(C0.x, C0.z) * Math.max(it[3], it[5])]);
+          const c = cs.reduce((a, [v]) => a.add(v), V3()).multiplyScalar(1 / cs.length);
+          g.boundingSphere = new THREE.Sphere(c, Math.max(...cs.map(([v, r]) => v.distanceTo(c) + r)));
+          const mesh = new THREE.InstancedMesh(g, material(k), items.length);
+          items.forEach((it, i) => { m4.compose(p.set(it[0], it[1], it[2]), q.setFromAxisAngle(up, it[6]), s.set(it[3], it[4], it[5])); mesh.setMatrixAt(i, m4); });
+          mesh.castShadow = !far; mesh.receiveShadow = true;
+          scene.add(mesh);
+        }
+      }
+      placed.clear();
+    }
+    // a painted image from the pack drawn into one of the canvas textures, replacing what the code painted there
+    function paint(t, key) {
+      if (!D || !D.img || !D.img[key]) return false;
+      const img = new Image();
+      img.onload = () => { const c = t.image; c.width = img.width; c.height = img.height; c.getContext('2d').drawImage(img, 0, 0); t.needsUpdate = true; };
+      img.src = D.img[key]; return true;
+    }
+    return { has: k => !!geo[k], add, tall, flush, paint, geo, material, any: () => Object.keys(geo).length > 0 };
+  })();
 
   // ---------------------------------------------------------------- materials
   let MAT = null;
@@ -400,6 +479,18 @@ const LaneScene = (() => {
     put(MAT.shutter, boxG(-4.12, -3.68, 1.05, 1.35, -4.62, -4.12)); put(MAT.snow, lumpG(-3.9, 1.38, -4.37, 0.3, 0.08, 0.3));
   }
   const chimneyTop = V3();
+  // the generated cottage instead: set on the same footprint, with the plank porch you can stand on in front of its door
+  function houseModel() {
+    const g = PK.geo.house.userData, s = 12.4 / g.size.x, zc = -11.2;
+    PK.add('house', 0, 0, zc, g.size.y * s);
+    put(MAT.planks, planarUV(boxG(-3.15, 3.15, 0, 0.3, -7.5, -5.1), 0.5, 0.3));
+    put(MAT.beam, planarUV(boxG(-3.2, 3.2, 0.12, 0.32, -5.14, -5.04), 1));
+    put(MAT.stone, planarUV(boxG(-1.4, 1.4, 0, 0.2, -5.1, -4.75), 0.8)); put(MAT.stone, planarUV(boxG(-1.6, 1.6, 0, 0.1, -4.75, -4.4), 0.8));
+    for (const sd of [-1, 1]) put(MAT.snow, lumpG(sd * 2.7, 0.32, -5.3, 0.4, 0.1, 0.3));
+    chimneyTop.set(g.top.x * s, g.top.y * s + 0.1, zc + g.top.z * s);
+    put(MAT.wood, beamG(V3(-3.9, 0, -4.4), V3(-3.92, 1.05, -4.42), 0.1, 0.1));
+    put(MAT.shutter, boxG(-4.12, -3.68, 1.05, 1.35, -4.62, -4.12)); put(MAT.snow, lumpG(-3.9, 1.38, -4.37, 0.3, 0.08, 0.3));
+  }
   // thick, rounded snow on a roof slope: deepest in the middle, tapering to the gable ends, a rolled lip over the eave with icicles under it
   const icicles = [];
   function snowCap(roofF, side, along) {
@@ -498,6 +589,10 @@ const LaneScene = (() => {
   // ---------------------------------------------------------------- trees
   function oak(t) {
     const x0 = t.x, z0 = t.z, f = t.f || 1;
+    // (narrowed, so the trunk is about as thick as the post you bump into)
+    if (PK.add(LOWP && t.f ? 'oak.far' : 'oak', x0, 0, z0, 5.4 * f, rr(0, TAU), true, 0.6)) {
+      put(MAT.snow, lumpG(x0, 0.0, z0, 1.6 * f, 0.35, 1.4 * f, 14)); blob(x0, z0, 3.2 * f, 3.2 * f, 0.42); return;
+    }
     const nParts = parts.size; const mark = new Map([...parts].map(([k, v]) => [k, v.length]));
     const spine = curve([[x0, -0.3, z0], [x0 + 0.25, 1.1, z0 + 0.1], [x0 - 0.2, 2.3, z0 + 0.3], [x0 + 0.3, 3.4, z0 - 0.15], [x0 + 0.05, 4.3, z0 + 0.1]], 22);
     put(MAT.bark, tubeG(spine, s => 0.6 * Math.pow(1 - s, 0.7) + 0.2 + 0.35 * Math.pow(1 - s, 8), 11, { ridge: 0.09, ridges: 6, spiral: 11, uRep: 1, vRep: 3, twistUV: 0.9 }));
@@ -521,6 +616,12 @@ const LaneScene = (() => {
   }
   function fir(b) {
     const s = b.s, x = b.cx, z = b.cz, tiers = [[1.15, 0.55, 2.0], [0.95, 1.5, 1.8], [0.72, 2.4, 1.6], [0.46, 3.25, 1.3]], seg = b.far ? 10 : 18, y0 = b.y || 0;
+    // the generated fir (a low-detail one far off: the hills round the valley, or the lane's backdrop on phones)
+    if (PK.add(b.far && (y0 || LOWP) ? 'fir.far' : 'fir', x, y0, z, 4.6 * s, rr(0, TAU), true)) {
+      if (!b.far) put(MAT.snow, lumpG(x, 0, z, 1.3 * s, 0.3, 1.3 * s, 12));
+      if (!y0) blob(x, z, 2.6 * s, 2.6 * s, 0.4);
+      return;
+    }
     const mark = new Map([...parts].map(([k, v]) => [k, v.length]));
     put(MAT.bark, tubeG([V3(x, -0.1, z), V3(x, 0.9 * s, z)], () => 0.17 * s, 7));
     for (const [r, y0, h] of tiers) {
@@ -541,6 +642,7 @@ const LaneScene = (() => {
   // ---------------------------------------------------------------- props
   function well(b) {
     const x = b.cx, z = b.cz;
+    if (PK.add('well', x, 0, z, 2.3, Math.PI / 2)) { blob(x, z, 2.6, 2.6, 0.4); return; }
     const ring = new THREE.LatheGeometry([new THREE.Vector2(0.7, 0), new THREE.Vector2(0.95, 0), new THREE.Vector2(0.97, 0.85), new THREE.Vector2(0.9, 0.95), new THREE.Vector2(0.72, 0.95), new THREE.Vector2(0.7, 0.2)], 22);
     ring.translate(x, 0, z); ring.computeVertexNormals();
     { const P = ring.attributes.position, U = ring.attributes.uv; for (let i = 0; i < P.count; i++) U.setXY(i, Math.atan2(P.getZ(i) - z, P.getX(i) - x) / TAU * 4, P.getY(i) * 1.2); }
@@ -567,6 +669,7 @@ const LaneScene = (() => {
     blob(x, z, b.w + 1, b.d + 1, 0.4);
   }
   function barrel(b) {
+    if (PK.add('barrel', b.cx, 0, b.cz, 1.15, rr(0, TAU))) { blob(b.cx, b.cz, 1.4, 1.4, 0.4); return; }
     const x = b.cx, z = b.cz, prof = []; for (let i = 0; i <= 8; i++) { const t = i / 8; prof.push(new THREE.Vector2(0.4 + 0.06 * Math.sin(t * Math.PI), t * 1.15)); }
     const g = new THREE.LatheGeometry(prof, 16); g.translate(x, 0, z); g.computeVertexNormals(); put(MAT.staves, g);
     for (const y of [0.15, 0.5, 1.0]) put(MAT.iron, new THREE.TorusGeometry(0.42 + 0.05 * Math.sin(y / 1.15 * Math.PI), 0.025, 6, 20).rotateX(Math.PI / 2).translate(x, y, z));
@@ -576,6 +679,7 @@ const LaneScene = (() => {
   }
   function snowman(b) {
     const x = b.cx, z = b.cz;
+    if (PK.add('snowman', x, 0, z, 2.15, -0.5)) { put(MAT.snow, lumpG(x, 0, z, 0.8, 0.18, 0.8, 10)); blob(x, z, 1.8, 1.8, 0.4); return; }
     put(MAT.snow, lumpG(x, 0.5, z, 0.64, 0.56, 0.64, 16)); put(MAT.snow, lumpG(x, 1.18, z, 0.45, 0.42, 0.45, 14)); put(MAT.snow, lumpG(x, 1.7, z, 0.32, 0.31, 0.32, 14));
     for (const sd of [-1, 1]) put(MAT.coal, new THREE.SphereGeometry(0.045, 8, 6).translate(x + sd * 0.1, 1.78, z + 0.28));
     for (const y of [1.0, 1.2, 1.4]) put(MAT.coal, new THREE.SphereGeometry(0.05, 8, 6).translate(x, y, z + 0.44 - (y - 1.2) * 0.05));
@@ -586,6 +690,7 @@ const LaneScene = (() => {
     blob(x, z, 1.8, 1.8, 0.4);
   }
   function lamp(x, z) {
+    if (PK.add('lamp', x, 0, z, 3.1, rr(0, TAU), true)) { put(MAT.snow, lumpG(x, 0, z, 0.45, 0.2, 0.45, 8)); blob(x, z, 1.2, 1.2, 0.35); return; }
     put(MAT.iron, tubeG([V3(x, 0, z), V3(x, 2.8, z)], t => 0.07 - 0.02 * t, 8));
     put(MAT.iron, tubeG(curve([[x, 2.7, z], [x + 0.3, 3.0, z], [x + 0.55, 2.85, z]], 6), () => 0.035, 6));
     put(MAT.lamp, boxG(x + 0.43, x + 0.67, 2.45, 2.75, z - 0.12, z + 0.12)); put(MAT.iron, new THREE.ConeGeometry(0.22, 0.18, 4).rotateY(Math.PI / 4).translate(x + 0.55, 2.84, z));
@@ -595,6 +700,8 @@ const LaneScene = (() => {
   // little houses beyond the snowbanks, simple and far off, so the lane sits in a village
   function backdrop() {
     for (const [x, z, ry, s] of [[-34, -34, 0.4, 1], [6, -40, -0.1, 1.2], [36, -30, -0.5, 0.9], [-40, 6, 1.3, 1], [40, 12, -1.4, 1.1], [-30, 38, 2.6, 0.9], [30, 40, 3.5, 1]]) {
+      const hk = LOWP ? 'house.far' : 'house';
+      if (PK.add(hk, x, 0, z, PK.tall(hk, 7.4 * s), ry)) continue;
       const m = new THREE.Matrix4().compose(V3(x, 0, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0)), V3(s, s, s));
       const b = boxG(-3, 3, 0, 2.6, -2.2, 2.2); b.applyMatrix4(m); put(MAT.planks, planarUV(b, 0.5));
       for (const sd of [-1, 1]) { const r = sheet((u, v, o) => o.set(-3.5 + u * 7, 2.5 + 2.2 * v - 0.15 * Math.sin(Math.PI * v), sd * 2.7 * (1 - v)), 6, 4, [3, 1.5]); r.applyMatrix4(m); put(MAT.shingles, r); const sn = sheet((u, v, o) => o.set(-3.5 + u * 7, 2.5 + 2.2 * v - 0.15 * Math.sin(Math.PI * v) + 0.25, sd * 2.7 * (1 - v)), 6, 4); sn.applyMatrix4(m); put(MAT.snow, sn); }
@@ -623,8 +730,10 @@ const LaneScene = (() => {
   function build(ctx) {
     const { scene, puff } = ctx;
     LaneScene.puff = puff;
+    LOWP = !!ctx.LOW;
     makeTextures(); makeMaterials();
-    cottage(); smokers.push(chimneyTop);
+    if (PK.has('house')) houseModel(); else cottage();
+    smokers.push(chimneyTop);
     const stones = path();
     gate();
     for (const b of MAP.boxes) {
@@ -636,8 +745,7 @@ const LaneScene = (() => {
       else if (b.kind === 'barrel') barrel(b);
       else if (b.kind === 'snowman') snowman(b);
     }
-    for (const t of MAP.trees) if (t.lane === 'oak') oak(t);
-    lamp(3.6, 19.2); lamp(-3.6, 9.5);
+    for (const t of MAP.trees) if (t.lane === 'oak') oak(t); else if (t.lamp) lamp(t.x, t.z);
     backdrop();
     blob(0, -11, 13.5, 9.5, 0.5); blob(0, -6.3, 7, 3, 0.3);
     // the ground
@@ -850,6 +958,7 @@ const LaneScene = (() => {
     for (let i = 0; i < (LOWP ? 18 : 34); i++) { const a = rnd() * TAU, r = rr(118, 190), x = Math.cos(a) * r, z = Math.sin(a) * r, y = valleyH(x, z); const g0 = parts.size; fir({ cx: x, cz: z, s: rr(2.2, 3.6), far: true, y }); }
     for (let i = 0; i < 12; i++) {
       const a = i / 12 * TAU + rr(-0.15, 0.15), r = rr(122, 165), x = Math.cos(a) * r, z = Math.sin(a) * r, y = valleyH(x, z), s = rr(1.4, 2);
+      if (PK.add('house.far', x, y - 0.3, z, PK.tall('house.far', 7.4 * s), -a + Math.PI / 2)) continue;
       const m = new THREE.Matrix4().compose(V3(x, y - 0.3, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -a + Math.PI / 2, 0)), V3(s, s, s));
       const bx = boxG(-3, 3, 0, 2.6, -2.2, 2.2); bx.applyMatrix4(m); put(rnd() < 0.4 ? MAT.barn : MAT.planks, planarUV(bx, 0.5 / s));
       for (const sd of [-1, 1]) { const rf = sheet((u, v, o) => o.set(-3.5 + u * 7, 2.5 + 2.2 * v - 0.15 * Math.sin(Math.PI * v), sd * 2.7 * (1 - v)), 6, 4, [3, 1.5]); rf.applyMatrix4(m); put(MAT.shingles, rf); const sn = sheet((u, v, o) => o.set(-3.5 + u * 7, 2.5 + 2.2 * v - 0.15 * Math.sin(Math.PI * v) + 0.25, sd * 2.7 * (1 - v)), 6, 4); sn.applyMatrix4(m); put(MAT.snow, sn); }
@@ -880,12 +989,13 @@ const LaneScene = (() => {
       else if (b.kind === 'book2' || b.kind === 'book3') block(b, { mat: MAT.stone, uv: 0.42, windows: false, skirt: false });
       else if (b.kind === 'bridge') footbridge(b);
     }
-    MAP.trees.forEach((t, i) => { if (i % 3 === 1) fir({ cx: t.x, cz: t.z, s: t.s * 0.6 }); else oak({ x: t.x, z: t.z, r: t.r, s: t.s, f: t.s / 1.8 }); });
+    MAP.trees.forEach((t, i) => { if (t.lamp) lamp(t.x, t.z); else if (i % 3 === 1) fir({ cx: t.x, cz: t.z, s: t.s * 0.6 }); else oak({ x: t.x, z: t.z, r: t.r, s: t.s, f: t.s / 1.8 }); });
     finish(scene, ctx, [], () => 0, 280);
   }
 
   // ---- shared: merge the parts, icicles, cobbles, contact shadows, the sky, falling snow
   function finish(scene, ctx, stones, gH, skyR) {
+    PK.flush(scene);
     for (const [mat, list] of parts) {
       const mesh = new THREE.Mesh(merge(list), mat);
       const unlit = mat === MAT.glass || mat === MAT.lamp || mat === MAT.ice;
@@ -987,6 +1097,18 @@ const LaneScene = (() => {
   }
   // the big erasers are hay bales now: two layers, two bales each, twine, snow on top
   function baleGroup(b) {
+    if (PK.has('bale')) {
+      // two generated bales side by side along the long side, each turned a different way
+      const g = new THREE.Group(), long = b.w > b.d, L = long ? b.w : b.d, Sx = long ? b.d : b.w, sz = PK.geo.bale.userData.size;
+      for (let i = 0; i < 2; i++) {
+        const m = new THREE.Mesh(PK.geo.bale, PK.material('bale')), c = -L / 4 + i * L / 2;
+        m.scale.set((L / 2 - 0.05) / sz.x, b.top / sz.y, Sx / sz.z);
+        m.rotation.y = (long ? 0 : Math.PI / 2) + (i ? Math.PI : 0) + rr(-0.04, 0.04);
+        m.position.set(long ? c : 0, 0, long ? 0 : c);
+        m.castShadow = m.receiveShadow = true; g.add(m);
+      }
+      return g;
+    }
     const g = new THREE.Group(), long = b.w > b.d, L = long ? b.w : b.d, Sx = long ? b.d : b.w, h = b.top, geo = roundedBox(0.16);
     for (let layer = 0; layer < 2; layer++) for (let i = 0; i < 2; i++) {
       const m = new THREE.Mesh(geo, MAT.straw), bl = L / 2 - 0.04, bh = h / 2 - 0.02, c = -L / 4 + i * L / 2 + rr(-0.04, 0.04);
@@ -1008,5 +1130,5 @@ const LaneScene = (() => {
   // the crates here are painted wood with snow on top
   let crateMat = null;
   const crateMaterial = () => crateMat || (crateMat = new THREE.MeshLambertMaterial({ map: T.crate, dithering: true }));
-  return { build, buildPage, update, crateMaterial, liftMesh, drumMesh, wellMesh, baleGroup, logArm, get mats() { return MAT; } };
+  return { build, buildPage, update, crateMaterial, liftMesh, drumMesh, wellMesh, baleGroup, logArm, get mats() { return MAT; }, models: PK.any(), hasModel: k => PK.has(k) };
 })();
