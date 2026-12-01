@@ -13,8 +13,10 @@ const GFX = (() => {
   const rand = (a, b) => a + Math.random() * (b - a);
 
   // ---- light: one sun with soft shadows around wherever the camera looks, a warm paper-coloured fill
-  scene.add(new THREE.HemisphereLight('#ffffff', '#d9cdb0', 0.66));
-  const sun = new THREE.DirectionalLight('#fff1d8', 0.85);
+  // (on Snowy Lane: warm sunlight and cool blue-grey shade, like a painted winter background)
+  const LANE = MAP.id === 'lane';
+  scene.add(LANE ? new THREE.HemisphereLight('#fff3e2', '#8e9cbd', 0.8) : new THREE.HemisphereLight('#ffffff', '#d9cdb0', 0.66));
+  const sun = new THREE.DirectionalLight(LANE ? '#ffe2b6' : '#fff1d8', LANE ? 0.7 : 0.85);
   sun.position.set(13, 26, 9); sun.castShadow = true;
   sun.shadow.mapSize.set(LOW ? 1024 : 2048, LOW ? 1024 : 2048);
   Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 4, far: 90 });  // follows the camera's focus
@@ -81,8 +83,8 @@ const GFX = (() => {
 
   // ---- canvas textures (each object gets its own)
   const ctex = (w, h, draw, rep) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); } t.anisotropy = 4; return t; };
-  scene.background = new THREE.Color('#f4efe0');
-  scene.fog = new THREE.Fog('#f4efe0', 50, 175);
+  scene.background = new THREE.Color(LANE ? '#e9ddc6' : '#f4efe0');
+  scene.fog = LANE ? new THREE.Fog('#e6d9c1', 30, 125) : new THREE.Fog('#f4efe0', 50, 175);
   const paperSide = ctex(256, 128, (g, w, h) => { g.fillStyle = '#fbf8ee'; g.fillRect(0, 0, w, h); g.strokeStyle = '#a9c9ee'; g.lineWidth = 3; for (let y = 18; y < h; y += 22) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); } g.strokeStyle = '#e8838a'; g.lineWidth = 4; g.beginPath(); g.moveTo(30, 0); g.lineTo(30, h); g.stroke(); }, [2, 1]);
   const paperTop = ctex(512, 512, (g, w, h) => {
     g.fillStyle = '#fbf8ee'; g.fillRect(0, 0, w, h); g.strokeStyle = '#a9c9ee'; g.lineWidth = 3; for (let y = 32; y < h; y += 48) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
@@ -108,6 +110,7 @@ const GFX = (() => {
   const shadowy = (m, cast = true, recv = true) => { m.castShadow = cast; m.receiveShadow = recv; return m; };
 
   // ---- the page: one big sheet of lined notebook paper lying on a wooden desk (fall off it and you lose a life)
+  if (!LANE) {
   const PAGE = HALF * 2;
   const pageTex = ctex(512, 512, (g, w, h) => {
     g.fillStyle = '#fbf8ee'; g.fillRect(0, 0, w, h);
@@ -135,10 +138,11 @@ const GFX = (() => {
     const mug = addD(inked(new THREE.Mesh(new THREE.CylinderGeometry(8, 8, 16, 24), toon('#7fb3ff')), 0.15), -50 * f, 1, -52 * f);
     const sharp = addD(inked(new THREE.Mesh(new THREE.BoxGeometry(7, 6, 6), toon('#ffcf3a')), 0.15), -64 * f, -4, -6 * f); sharp.rotation.y = 1.1;
   }
+  }
   const playerU = { value: [new THREE.Vector4(0, -99, 0, 0), new THREE.Vector4(0, -99, 0, 0), new THREE.Vector4(0, -99, 0, 0), new THREE.Vector4(0, -99, 0, 0)] };
 
   // ---- trees (cover inside the page and along its edges) with little bushes, instanced, swaying
-  {
+  if (!LANE) {
     const T = MAP.trees;
     const trunkGeo = new THREE.CylinderGeometry(0.22, 0.32, 2.3, 8); trunkGeo.translate(0, 1.15, 0);
     const blobGeo = new THREE.IcosahedronGeometry(1, 1);
@@ -165,6 +169,7 @@ const GFX = (() => {
   }
 
   // ---- the stationery: notebook tower, books, ruler bridges, sticky-note lifts, eraser pads, teleporters, crates
+  if (!LANE) {
   const TW = MAP.boxes[0];
   paperSide.repeat.set(3, 1.5);
   const tower = add(shadowy(inked(new THREE.Mesh(new THREE.BoxGeometry(TW.w, TW.top, TW.d), [toon('#fff', { map: paperSide }), toon('#fff', { map: paperSide }), toon('#fff', { map: paperTop }), toon('#fff'), toon('#fff', { map: paperSide }), toon('#fff', { map: paperSide })]), 0.05)), 0, TW.top / 2, 0);
@@ -173,6 +178,9 @@ const GFX = (() => {
     for (let i = 0; i < N; i++) { m4.compose(new THREE.Vector3(-TW.w / 2, TW.top, -TW.d / 2 + 0.6 + i * (TW.d - 1.2) / (N - 1)), q, new THREE.Vector3(1, 1, 1)); rings.setMatrixAt(i, m4); }
     rings.castShadow = true; scene.add(rings);
   }
+  }
+  // ---- Snowy Lane: the painted storybook scenery is built in lane.js
+  if (LANE) LaneScene.build({ scene, puff: (...a) => puff(...a), timeU, LOW });
   const COVER = ['#5b8def', '#e63946', '#2fbf5f', '#ffb02e'], NOTE = ['#ffe45c', '#ff9ec4', '#9fd8ff', '#b5ea9f'];
   const padMeshes = [];
   for (const b of MAP.boxes) {
@@ -257,6 +265,13 @@ const GFX = (() => {
   const crateInst = shadowy(new THREE.InstancedMesh(crateGeo, toon('#fff', { map: woodTex }), MAP.crates.length)), crateHull = new THREE.InstancedMesh(crateGeo, hullMat, MAP.crates.length);
   crateInst.instanceMatrix.setUsage(THREE.DynamicDrawUsage); crateHull.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   scene.add(crateInst, crateHull);
+  // on the lane: painted wood, no ink outline, a cap of snow on each
+  let crateCaps = null;
+  if (LANE) {
+    crateInst.material = LaneScene.crateMaterial(); crateHull.visible = false;
+    const cap = new THREE.SphereGeometry(1, 12, 6, 0, TAU, 0, Math.PI / 2);
+    crateCaps = new THREE.InstancedMesh(cap, LaneScene.mats.snow, MAP.crates.length); crateCaps.instanceMatrix.setUsage(THREE.DynamicDrawUsage); crateCaps.castShadow = true; scene.add(crateCaps);
+  }
   const crateState = MAP.crates.map(() => ({ pop: 1, wob: 0 }));
   // the big erasers are breakable cover too: shots wear them down until they crumble, then they're back a while later
   const eraserMats = [toon('#f7a8bb'), toon('#7fb3ff')];
@@ -272,7 +287,7 @@ const GFX = (() => {
 
   // ---- the sweeping pencil (a hazard: jump it)
   const arm = new THREE.Group(); scene.add(arm);
-  {
+  if (!LANE) {
     // eraser end toward the tower, the point outward: it reaches from ARM_IN to ARM_OUT
     const L = ARM_OUT - ARM_IN, R = 0.42;
     const p = new THREE.Group(); p.position.set((ARM_IN + ARM_OUT) / 2, 0.45, 0); p.rotation.z = Math.PI / 2; arm.add(p);
@@ -329,6 +344,7 @@ const GFX = (() => {
   const CN = 9, PUFFS = 5, cloudGeo = new THREE.IcosahedronGeometry(1, 1), clouds = new THREE.InstancedMesh(cloudGeo, toon('#ffffff', { emissive: new THREE.Color('#9ab6d6') }), CN * PUFFS), cloudOl = new THREE.InstancedMesh(cloudGeo, outlineMat(0.04), CN * PUFFS);
   const cloudData = Array.from({ length: CN }, (_, i) => ({ a: i / CN * TAU, r: rand(60, 110), y: rand(22, 34), s: rand(3, 5), v: rand(0.006, 0.014), p: Array.from({ length: PUFFS }, (_, j) => [rand(-1.6, 1.6), rand(-0.3, 0.5), rand(-0.8, 0.8), rand(0.7, 1.2)]) }));
   scene.add(clouds, cloudOl); clouds.frustumCulled = cloudOl.frustumCulled = false;
+  if (LANE) clouds.visible = cloudOl.visible = false;   // (the lane's sky has painted clouds)
   const pollen = (() => {
     const N = LOW ? 120 : 260, pos = new Float32Array(N * 3), seed = new Float32Array(N);
     for (let i = 0; i < N; i++) { const a = Math.random() * TAU, r = Math.sqrt(Math.random()) * HALF * 1.05; pos[i * 3] = Math.cos(a) * r; pos[i * 3 + 1] = rand(0.3, 6); pos[i * 3 + 2] = Math.sin(a) * r; seed[i] = Math.random() * 100; }
@@ -336,7 +352,7 @@ const GFX = (() => {
     const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTime: timeU, uMap: { value: dotTex }, uScale: { value: 1 } },
       vertexShader: `uniform float uTime; uniform float uScale; attribute float seed; void main() { vec3 p = position; p.x += sin(uTime * 0.3 + seed) * 1.5; p.y += mod(uTime * 0.25 + seed, 6.0) - 3.0; p.z += cos(uTime * 0.27 + seed * 1.3) * 1.5; vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_PointSize = uScale * 110.0 / -mv.z; gl_Position = projectionMatrix * mv; }`,
       fragmentShader: `uniform sampler2D uMap; void main() { gl_FragColor = vec4(1.0, 0.97, 0.75, 0.55) * texture2D(uMap, gl_PointCoord); }` });
-    const pts = new THREE.Points(g, m); pts.frustumCulled = false; scene.add(pts); return m;
+    const pts = new THREE.Points(g, m); pts.frustumCulled = false; pts.visible = !LANE; scene.add(pts); return m;
   })();
 
   // ---- pooled effects: puffs, sparks and debris in two instanced draws, ink shots in a third
@@ -627,7 +643,8 @@ const GFX = (() => {
     return { m, next: 0, live: 0, list: Array.from({ length: DEC_N }, () => ({ on: false, t: 0, s: 0, piece: -1, p: new THREE.Vector3(), q: new THREE.Quaternion() })) };
   };
   const decals = { hole: mkDecals(g => hole(g, false)), crack: mkDecals(g => hole(g, true)), blot: mkDecals(blot) };
-  const CHIP = { tower: '#fbf8ee', tower2: '#ffe45c', notebook: '#fbf8ee', cup: '#b9dbf8', book: '#9fc1f5', bridge: '#ffe680', pbox: '#7fa6ef', book2: '#b5ea9f', book3: '#ffc7a8', trunk: '#8a5a32', crate: '#c98b4b', eraser: '#f7a8bb' };
+  const NO_MARK = { fir: 1, snowman: 1, well: 1, barrel: 1, bank: 1, gatepost: 1, post: 1 };
+  const CHIP = { house: '#b5857c', porch: '#b5857c', fence: '#8b7666', gatepost: '#8b7666', post: '#8b7666', well: '#9a8f93', wall: '#9a8f93', woodpile: '#6a574a', barrel: '#9a6a45', snowman: '#ffffff', fir: '#62805f', bank: '#ffffff', tower: '#fbf8ee', tower2: '#ffe45c', notebook: '#fbf8ee', cup: '#b9dbf8', book: '#9fc1f5', bridge: '#ffe680', pbox: '#7fa6ef', book2: '#b5ea9f', book3: '#ffc7a8', trunk: '#8a5a32', crate: '#c98b4b', eraser: '#f7a8bb' };
   const Z1d = new THREE.Vector3(0, 0, 1), _dn = new THREE.Vector3(), _dq = new THREE.Quaternion();
   function addDecal(type, x, y, z, nx, ny, nz, size, piece) {
     const D = decals[type], i = D.next, d = D.list[i]; D.next = (i + 1) % DEC_N;
@@ -672,7 +689,7 @@ const GFX = (() => {
     for (const b of MAP.boxes) if (b.kind !== 'pad') test(b, -1);
     MAP.crates.forEach((b, i) => { if (crateNow[i]) test(b, i); });
     if (!best) return;
-    addDecal(type, best.px, best.py, best.pz, best.nx, best.ny, best.nz, size, best.piece);
+    if (!NO_MARK[best.kind]) addDecal(type, best.px, best.py, best.pz, best.nx, best.ny, best.nz, size, best.piece);
     // chips of whatever it hit fly off that side
     const cc = CHIP[best.kind] || '#fbf8ee';
     for (let k = 0; k < (wp === 2 ? 5 : 2); k++) puff(best.px, best.py, best.pz, { vx: best.nx * rand(1, 3) + rand(-1, 1), vy: rand(0.5, 2.5), vz: best.nz * rand(1, 3) + rand(-1, 1), c: cc, s0: 0.05, s1: 0.02, life: 0.5, g: 9 });
@@ -866,11 +883,12 @@ const GFX = (() => {
       const ev = eraserViews[i];
       if (ev) { ev.visible = k > 0.01; ev.scale.set(k + w, Math.max(0.01, k - w), k + w); crateInst.setMatrixAt(i, hide); crateHull.setMatrixAt(i, hide); return; }
       _m4.compose(_v.set(C.cx, C.top / 2 * k, C.cz), _q.identity(), _s.set(C.w * (k + w), C.top * (k - w), C.d * (k + w))); crateInst.setMatrixAt(i, _m4);
+      if (crateCaps) { _m4.compose(_v.set(C.cx, C.top * (k - w) - 0.03, C.cz), _q.identity(), _s.set(C.w * 0.56 * k, 0.16 * k + 0.001, C.d * 0.56 * k)); crateCaps.setMatrixAt(i, _m4); _v.set(C.cx, C.top / 2 * k, C.cz); }
       _m4.compose(_v, _q, _s.set(C.w * (k + w) + 0.06 * k, C.top * (k - w) + 0.06 * k, C.d * (k + w) + 0.06 * k)); crateHull.setMatrixAt(i, _m4);
     });
     if (view.crates) crateNow = view.crates;
     updateDecals(dt);
-    crateInst.instanceMatrix.needsUpdate = true; crateHull.instanceMatrix.needsUpdate = true;
+    crateInst.instanceMatrix.needsUpdate = true; crateHull.instanceMatrix.needsUpdate = true; if (crateCaps) crateCaps.instanceMatrix.needsUpdate = true;
     zone.visible = !!view.sd; if (view.sd) { const r = Math.min(100, view.zone); zone.scale.set(r, 1, r); }
     spawnerViews.forEach((sv, i) => {
       const k = view.spawners ? view.spawners[i] || '' : '';
@@ -904,6 +922,7 @@ const GFX = (() => {
     }
     updateShots(view.shotTime ?? t, view.ownShotTime ?? t, dt);
     updateFx(dt);
+    if (LANE) LaneScene.update(dt, camera);
     rigs.forEach((r, i) => r.setFP(!!fp && i === view.localSlot));
     if (focus) {
       cam.t = t;

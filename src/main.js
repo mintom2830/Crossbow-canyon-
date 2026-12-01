@@ -161,6 +161,13 @@ function loop(now) {
   paints.push(seg($('#diffSeg'), () => App.diff, setDiff), seg($('#lobDiff'), () => App.diff, setDiff));
   const click = fn => () => { SFX.unlock(); SFX.play('click'); fn(); };
   $('#bBots').onclick = click(() => App.startOffline());
+  // the map: the notebook page, or Snowy Lane (the painted storybook preview); the page reloads into the other one
+  if (MAP.id === 'lane') {
+    $('#menuTitle').textContent = 'Snowy Lane';
+    $('#menu .sub').textContent = 'A small snowy yard in the new hand-painted storybook look: a preview of the style before it goes across the whole map. Four doodlers, three lives each.';
+    $('#bMap').textContent = 'Back to the notebook page';
+  }
+  $('#bMap').onclick = click(() => { try { localStorage.setItem('dp.map', MAP.id === 'lane' ? 'page' : 'lane'); } catch { /* */ } $('#loading').hidden = false; $('#loading').textContent = MAP.id === 'lane' ? 'Back to the page…' : 'Painting the lane…'; location.reload(); });
   $('#bPractice').onclick = click(() => App.startPractice());
   $('#bQuick').onclick = click(() => App.online('quick'));
   $('#bCreate').onclick = click(() => App.online('create'));
@@ -231,6 +238,7 @@ function loop(now) {
   if (!window.claude || typeof window.claude.use !== 'function') setOnline(false, 'Online play works when this page is opened on claude.ai. Bots and practice work anywhere.');
   else window.claude.use('room').then(room => {
     if (!room) { setOnline(false, 'Online play is not available in this view. Bots and practice still work.'); return; }
+    if (MAP.id === 'lane') { setOnline(false, 'Snowy Lane is a preview to play with bots. Online play is on the notebook page.'); return; }
     App.room = room;
     room.onPeers(() => {}, () => {});
     setOnline(true, 'Quick match finds an open room or opens a new one. Bots fill every empty seat.');

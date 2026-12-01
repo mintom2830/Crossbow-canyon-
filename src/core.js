@@ -38,7 +38,9 @@ const smooth = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 // ---- the arena: one big sheet of notebook paper on a desk. Every quarter is the same layout turned by 90 degrees, so all four spawns are equal.
 // Fall off the edge of the page and you lose a life.
 const ARM_IN = 6.5 * SC, ARM_OUT = 11.5 * SC, ARM_H = 0.8;  // the sweeping pencil reaches from 9.75 to 17.25 m out (low enough to jump)
-const MAP = (() => {
+// which map: the notebook page, or Snowy Lane (the painted storybook look, a small preview area). Chosen in the menu; the page reloads into it.
+const MAP_ID = (() => { try { return typeof localStorage !== 'undefined' && localStorage.getItem('dp.map') === 'lane' ? 'lane' : 'page'; } catch { return 'page'; } })();
+const PAGE_MAP = () => (() => {
   const boxes = [], lifts = [], pads = [], tps = [], spawns = [], spawners = [], crates = [], trees = [], decor = [], targets = [];
   const rq = (x, z, q) => { for (let i = 0; i < q; i++) [x, z] = [-z, x]; return [x, z]; };
   const box = (cx, cz, w, d, bottom, top, kind, q = 0, extra = {}) => {
@@ -106,8 +108,50 @@ const MAP = (() => {
   spawners.push({ x: 0, y: TOP, z: 0, kinds: 'pt', every: 16, big: true, stages: [{ below: TOWER - 0.5, pads: groundPads }, { below: TOP - 0.5, pads: roofPads }] });
   for (const [x, y, z] of [[8, 0, -9.5], [-10, 0, 7.5], [0, 6, 1.2], [5, 3.6, -5], [18, 3.2, 1.6], [-18, 1.9, -3.4], [4, 0, 21], [-21, 0, -8], [24.5, 1.8, 13], [-12.6, 2.8, -23.6], [34, 3.0, 1.5], [-35, 4.2, -35], [30, 0, -30]]) targets.push({ x: k(x), y: k(y), z: k(z) });
   for (const t of trees) boxes.push({ minX: t.x - t.r, maxX: t.x + t.r, minZ: t.z - t.r, maxZ: t.z + t.r, bottom: 0, top: 2.3 * t.s, kind: 'trunk', bulletOnly: true });
-  return { boxes, lifts, pads, tps, spawns, spawners, crates, trees, decor, targets, rq, TOWER, TOP, MID };
+  return { id: 'page', arm: true, zone0: ZONE_R0, boxes, lifts, pads, tps, spawns, spawners, crates, trees, decor, targets, rq, TOWER, TOP, MID };
 })();
+// ---- Snowy Lane: a small snowy storybook yard. A cottage with a porch, a cobbled path to an arched gate in a front fence,
+// a street outside it, a twisted old tree, snowy firs, a well, a woodpile, stone walls, barrels, a snowman and crates. Snowbanks all round.
+const LANE_MAP = () => {
+  const boxes = [], crates = [], trees = [], spawns = [], spawners = [], targets = [];
+  const B = (x0, z0, x1, z1, top, kind, extra = {}) => ({ minX: Math.min(x0, x1), maxX: Math.max(x0, x1), minZ: Math.min(z0, z1), maxZ: Math.max(z0, z1), bottom: extra.bottom || 0, top, kind, q: 0, cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, w: Math.abs(x1 - x0), d: Math.abs(z1 - z0), ...extra });
+  const C = (x, z, w, d, top, kind, extra) => B(x - w / 2, z - d / 2, x + w / 2, z + d / 2, top, kind, extra);
+  const X = 24, ZB = -22, ZF = 24;   // the yard runs from x -24..24, z -22 (behind the cottage) to 24 (the street)
+  // the cottage, its porch and the two porch posts
+  boxes.push(C(0, -11, 11, 7, 3.3, 'house'));
+  boxes.push(C(0, -6.3, 6.2, 2.4, 0.3, 'porch'));
+  for (const x of [-2.9, 2.9]) boxes.push(C(x, -5.35, 0.34, 0.34, 3.1, 'post'));
+  // the gate: two log posts with the sign arching over the path
+  for (const x of [-2.35, 2.35]) boxes.push(C(x, 15, 0.5, 0.5, 3.5, 'gatepost'));
+  // the front fence, with gaps to run through
+  for (const [a, b] of [[-20.5, -12.5], [-10.5, -2.75], [2.75, 10.5], [12.5, 20.5]]) boxes.push(B(a, 14.85, b, 15.15, 1.15, 'fence'));
+  // side fences in the back yard
+  boxes.push(B(-19, -9, -18.7, -1, 1.15, 'fence')); boxes.push(B(18.7, -14, 19, -6, 1.15, 'fence'));
+  // cover: a stone well, a woodpile, low stone walls, barrels, a snowman
+  boxes.push(C(11, -3, 1.9, 1.9, 0.95, 'well'));
+  boxes.push(C(-12.5, -12.2, 3.2, 1.3, 1.3, 'woodpile'));
+  boxes.push(C(12.5, 7.5, 4.2, 0.7, 0.95, 'wall'));
+  boxes.push(C(-13, 8.5, 0.7, 4.2, 0.95, 'wall'));
+  boxes.push(C(-8.5, 20, 4.2, 0.7, 0.95, 'wall'));
+  for (const [x, z] of [[6.6, -6.4], [-6.8, -6.1], [-17.5, 18.5], [17.5, -18.5]]) boxes.push(C(x, z, 0.9, 0.9, 1.2, 'barrel'));
+  boxes.push(C(4.6, 9.2, 1.3, 1.3, 1.9, 'snowman'));
+  // firs (solid), and the snowbanks that close the yard in
+  for (const [x, z, s] of [[-17, -17.5, 1.15], [14.5, -17, 1.25], [20.5, 3.5, 1.05], [-21, 3, 1.1], [21, 19.5, 0.95], [-21.5, 12.5, 1]]) boxes.push(C(x, z, 1.9 * s, 1.9 * s, 4.4 * s, 'fir', { s }));
+  boxes.push(B(-X - 3, ZB - 3, X + 3, ZB, 3.2, 'bank')); boxes.push(B(-X - 3, ZF, X + 3, ZF + 3, 3.2, 'bank'));
+  boxes.push(B(-X - 3, ZB, -X, ZF, 3.2, 'bank')); boxes.push(B(X, ZB, X + 3, ZF, 3.2, 'bank'));
+  // breakable crates
+  for (const [x, z] of [[8, 1.5], [-7.5, 5.5], [-17, -2], [16, -9.5], [-6, -18.5], [6.5, -19], [15.5, 11.5], [-15, 19.5], [7.5, 20], [6.2, 22.6]]) crates.push(C(x, z, 1.5, 1.5, 1.5, 'crate'));
+  // the twisted old tree (and the firs' trunks, for shots that slip under the branches)
+  trees.push({ x: -9.5, z: -1, r: 0.55, s: 1.8, lane: 'oak' });
+  // four corners to start from, facing the middle
+  for (const [x, z] of [[-19, -18], [19, -18], [-19, 20.5], [19, 20.5]]) spawns.push({ x, z, yaw: Math.atan2(-x, -z) });
+  spawners.push({ x: -14.5, y: 0, z: 3.5, kinds: 'h', every: 12 }, { x: 14.5, y: 0, z: 3.5, kinds: 'h', every: 12 }, { x: 0, y: 0.3, z: -6.3, kinds: 'sb', every: 15 },
+    { x: 0, y: 0, z: -19, kinds: 'pt', every: 16, big: true }, { x: 0, y: 0, z: 19.5, kinds: 'tb', every: 15 });
+  for (const [x, y, z] of [[-9, 0, 9], [9, 0, -1], [0, 0, 4], [-15, 0, -7], [15, 0, -13], [12, 0, 18], [-4, 0, 19], [-20, 0, -12]]) targets.push({ x, y, z });
+  for (const t of trees) boxes.push({ minX: t.x - t.r, maxX: t.x + t.r, minZ: t.z - t.r, maxZ: t.z + t.r, bottom: 0, top: 2.3 * t.s, kind: 'trunk', bulletOnly: true, cx: t.x, cz: t.z });
+  return { id: 'lane', arm: false, zone0: 34, boxes, lifts: [], pads: [], tps: [], spawns, spawners, crates, trees, decor: [], targets, rq: (x, z) => [x, z], TOWER: 3.3, TOP: 3.3, MID: 1.5 };
+};
+const MAP = MAP_ID === 'lane' ? LANE_MAP() : PAGE_MAP();
 const TP_COLOR = t => [['#a05cff', '#3ad1c4'], ['#ff8a1f', '#2fbf5f']][t.ring][t.q % 2];
 const onPage = (x, z, m = 0) => Math.abs(x) < HALF + m && Math.abs(z) < HALF + m;
 const edgeDist = (x, z) => HALF - Math.max(Math.abs(x), Math.abs(z));
@@ -118,7 +162,7 @@ function liftTop(l, t) {
   return l.lo + (l.hi - l.lo) * s;
 }
 const armAngle = t => t * 0.3 + Math.max(0, t - SD_T) * 0.22;
-const zoneRadius = t => t < SD_T ? 99 : lerp(ZONE_R0, ZONE_R1, clamp((t - SD_T) / ZONE_DUR, 0, 1));
+const zoneRadius = t => t < SD_T ? 99 : lerp(MAP.zone0, ZONE_R1, clamp((t - SD_T) / ZONE_DUR, 0, 1));
 
 // the page as it is at time t: fixed boxes, lifts where they are now, crates that are standing
 class World {
@@ -579,9 +623,9 @@ class Match {
     else { p.pw = k; p.pwT = POWERS[k].t; }
   }
   hazards(W) {
-    // the giant pencil sweeping round the tower
+    // the giant pencil sweeping round the tower (the page only)
     const a = W.arm, ca = Math.cos(a), sa = Math.sin(a);
-    for (const p of this.players) {
+    if (MAP.arm) for (const p of this.players) {
       if (p.armCd > 0) p.armCd -= DT;
       if (!p.alive || p.y > ARM_H || p.armCd > 0) continue;
       const along = clamp(p.x * ca + p.z * sa, ARM_IN, ARM_OUT), qx = ca * along, qz = sa * along;
@@ -723,7 +767,7 @@ function botInput(m, p, W) {
   if (wl > 0.5 && p.ground && sp < 0.6 && B.detour <= 0) { B.stuck += DT; if (B.stuck > 0.35) inp.jumpE = true; if (B.stuck > 1) { B.stuck = 0; const a = Math.random() * TAU; B.dx = Math.cos(a); B.dz = Math.sin(a); B.detour = 0.8; } }
   else B.stuck = 0;
   // the sweeping pencil: jump it as it comes round
-  if (p.ground && p.y < 0.7) {
+  if (MAP.arm && p.ground && p.y < 0.7) {
     const rr = Math.hypot(p.x, p.z);
     if (rr > ARM_IN - 0.6 && rr < ARM_OUT + 0.7) {
       const w = m.t > SD_T ? 0.52 : 0.3, dA = angDiff(W.arm, Math.atan2(p.z, p.x)), tti = dA / w;
