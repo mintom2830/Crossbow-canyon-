@@ -281,11 +281,12 @@ const LaneScene = (() => {
     }
     if (D) for (const k in D.models) { try { geo[k] = decode(D.models[k]); } catch (e) { console.warn('model ' + k + ' could not be read', e); } }
     const tex = k => texs[k] || (texs[k] = (() => { const t = picture(D.tex[k], new THREE.Texture()); t.flipY = false; t.anisotropy = 4; return t; })());
+    const TWO_SIDED = new Set(['oak', 'fir']);   // thin twigs and boughs; the rest are closed shapes, so their insides are skipped
     function material(k) {
       if (mats[k]) return mats[k];
       const m = D.models[k];
       return mats[k] = m.c ? new THREE.MeshLambertMaterial({ vertexColors: true, dithering: true })
-        : new THREE.MeshLambertMaterial({ map: tex(m.t), side: THREE.DoubleSide, dithering: true, ...(m.g ? { emissive: new THREE.Color('#d8b98c'), emissiveMap: tex(m.g) } : {}) });
+        : new THREE.MeshLambertMaterial({ map: tex(m.t), side: TWO_SIDED.has(k) ? THREE.DoubleSide : THREE.FrontSide, dithering: true, ...(m.g ? { emissive: new THREE.Color('#d8b98c'), emissiveMap: tex(m.g) } : {}) });
     }
     // placements: model -> [x, y, z, sx, sy, sz, turn]
     const placed = new Map();
