@@ -12,13 +12,90 @@ const GFX = (() => {
   const timeU = { value: 0 };
   const rand = (a, b) => a + Math.random() * (b - a);
 
+  // ---- the movie look: each frame is drawn into a texture, then finished like a frame of an animated film:
+  //   a glow round everything bright (lamps, windows, sunlit snow, ink shots), a soft dreamy haze over the whole
+  //   picture, warm highlights and cool blue shadows, richer colour, a gentle S-curve, and a vignette.
+  //   Settings > Movie look turns it off on slow devices (the picture is then drawn straight to the screen).
+  const POST = (() => {
+    const gl2 = renderer.capabilities.isWebGL2, opt = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat, stencilBuffer: false };
+    const main = gl2 && !LOW && THREE.WebGLMultisampleRenderTarget ? new THREE.WebGLMultisampleRenderTarget(4, 4, opt) : new THREE.WebGLRenderTarget(4, 4, opt);
+    if (main.isWebGLMultisampleRenderTarget) main.samples = 4;
+    const half = () => new THREE.WebGLRenderTarget(4, 4, { ...opt, depthBuffer: false });
+    const bA = half(), bB = half(), cA = half(), cB = half();
+    const qCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), qScene = new THREE.Scene(), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
+    quad.frustumCulled = false; qScene.add(quad);
+    const VS = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+    const mat = (fs, u) => new THREE.ShaderMaterial({ uniforms: u, vertexShader: VS, fragmentShader: fs, depthTest: false, depthWrite: false });
+    // the bright parts (coloured light counts more than white snow, so the ground doesn't turn to fog), four taps per pixel
+    const bright = mat(`uniform sampler2D tSrc; uniform vec2 uTex; varying vec2 vUv;
+      vec3 key(vec3 c) { float hi = max(c.r, max(c.g, c.b)), lo = min(c.r, min(c.g, c.b)), sat = hi > 0.0 ? (hi - lo) / hi : 0.0;
+        return c * (smoothstep(0.8, 1.0, hi) * (0.04 + 1.15 * sat)); }
+      void main() { vec3 c = key(texture2D(tSrc, vUv + uTex * vec2(-1.0, -1.0)).rgb) + key(texture2D(tSrc, vUv + uTex * vec2(1.0, -1.0)).rgb)
+        + key(texture2D(tSrc, vUv + uTex * vec2(-1.0, 1.0)).rgb) + key(texture2D(tSrc, vUv + uTex * vec2(1.0, 1.0)).rgb);
+        gl_FragColor = vec4(c * 0.25, 1.0); }`, { tSrc: { value: null }, uTex: { value: new THREE.Vector2() } });
+    // the whole picture, small (for the soft haze)
+    const down = mat(`uniform sampler2D tSrc; uniform vec2 uTex; varying vec2 vUv;
+      void main() { gl_FragColor = vec4((texture2D(tSrc, vUv - uTex).rgb + texture2D(tSrc, vUv + uTex).rgb + texture2D(tSrc, vUv + vec2(uTex.x, -uTex.y)).rgb + texture2D(tSrc, vUv - vec2(uTex.x, -uTex.y)).rgb) * 0.25, 1.0); }`,
+      { tSrc: { value: null }, uTex: { value: new THREE.Vector2() } });
+    const blur = mat(`uniform sampler2D tSrc; uniform vec2 uDir; varying vec2 vUv;
+      void main() { vec3 c = texture2D(tSrc, vUv).rgb * 0.2270;
+        c += (texture2D(tSrc, vUv + uDir * 1.3846).rgb + texture2D(tSrc, vUv - uDir * 1.3846).rgb) * 0.3162;
+        c += (texture2D(tSrc, vUv + uDir * 3.2308).rgb + texture2D(tSrc, vUv - uDir * 3.2308).rgb) * 0.0703;
+        gl_FragColor = vec4(c, 1.0); }`, { tSrc: { value: null }, uDir: { value: new THREE.Vector2() } });
+    const comp = mat(`uniform sampler2D tScene, tGlow, tHaze; uniform float uAspect, uTime, uGlow, uHaze, uHurt; varying vec2 vUv;
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+      void main() {
+        vec3 c = texture2D(tScene, vUv).rgb, g = texture2D(tGlow, vUv).rgb, h = texture2D(tHaze, vUv).rgb;
+        c = 1.0 - (1.0 - c) * (1.0 - h * uHaze);          // a soft, dreamy haze (screen blend)
+        c += g * uGlow;                                    // the glow round bright light
+        float l = dot(c, vec3(0.299, 0.587, 0.114));
+        c = mix(vec3(l), c, 1.22);                         // richer colour
+        c += vec3(0.03, 0.008, -0.035) * smoothstep(0.5, 0.95, l);        // warm, golden highlights
+        c += vec3(-0.015, 0.0, 0.045) * (1.0 - smoothstep(0.0, 0.5, l));  // cool, blue-violet shadows
+        c = clamp(c, 0.0, 1.0); c = mix(c, c * c * (3.0 - 2.0 * c), 0.35);   // a gentle S-curve
+        vec2 d = vUv - 0.5; d.x *= uAspect; float v = smoothstep(1.05, 0.38, length(d));
+        c *= mix(vec3(0.78, 0.72, 0.86), vec3(1.0), v);   // a soft violet vignette
+        c = mix(c, c * vec3(1.0, 0.55, 0.55) + vec3(0.12, 0.0, 0.0), uHurt * (1.0 - v) * 0.8);   // a red edge when you're hurt
+        c += (hash(vUv * 917.0 + uTime) - 0.5) / 255.0;    // (no colour banding in the sky)
+        gl_FragColor = vec4(c, 1.0);
+      }`, { tScene: { value: null }, tGlow: { value: null }, tHaze: { value: null }, uAspect: { value: 1 }, uTime: { value: 0 }, uGlow: { value: 0.85 }, uHaze: { value: 0.09 }, uHurt: { value: 0 } });
+    const W = new THREE.Vector2();
+    function size() {
+      renderer.getDrawingBufferSize(W); main.setSize(W.x, W.y);
+      const w4 = Math.max(4, W.x >> 2), h4 = Math.max(4, W.y >> 2), w8 = Math.max(4, W.x >> 3), h8 = Math.max(4, W.y >> 3);
+      bA.setSize(w4, h4); bB.setSize(w4, h4); cA.setSize(w8, h8); cB.setSize(w8, h8);
+      comp.uniforms.uAspect.value = W.x / Math.max(1, W.y);
+    }
+    const pass = (m, to) => { quad.material = m; renderer.setRenderTarget(to); renderer.render(qScene, qCam); };
+    let active = false;
+    return {
+      size, hurt: 0, u: comp.uniforms,
+      begin(want) { active = want; if (active) renderer.setRenderTarget(main); },
+      end(t) {
+        if (!active) return;
+        bright.uniforms.tSrc.value = main.texture; bright.uniforms.uTex.value.set(1 / W.x, 1 / W.y); pass(bright, bA);
+        for (let i = 0; i < 2; i++) {   // two rounds, wider the second time
+          blur.uniforms.tSrc.value = bA.texture; blur.uniforms.uDir.value.set((1 + i * 1.5) / bA.width, 0); pass(blur, bB);
+          blur.uniforms.tSrc.value = bB.texture; blur.uniforms.uDir.value.set(0, (1 + i * 1.5) / bA.height); pass(blur, bA);
+        }
+        down.uniforms.tSrc.value = main.texture; down.uniforms.uTex.value.set(2 / W.x, 2 / W.y); pass(down, cA);
+        blur.uniforms.tSrc.value = cA.texture; blur.uniforms.uDir.value.set(1.5 / cA.width, 0); pass(blur, cB);
+        blur.uniforms.tSrc.value = cB.texture; blur.uniforms.uDir.value.set(0, 1.5 / cA.height); pass(blur, cA);
+        const u = comp.uniforms; u.tScene.value = main.texture; u.tGlow.value = bA.texture; u.tHaze.value = cA.texture; u.uTime.value = t % 100; u.uHurt.value = this.hurt;
+        pass(comp, null);
+      },
+    };
+  })();
+
   // ---- light: one sun with soft shadows around wherever the camera looks, a warm paper-coloured fill
   // (on Snowy Lane: warm sunlight and cool blue-grey shade, like a painted winter background)
   // the look: painted storybook scenery (the default, and always on Snowy Lane) or the notebook doodle page (Settings)
   const LANE = MAP.id === 'lane';
   const PAINT = LANE || (() => { try { return localStorage.getItem('dp.look') !== 'paper'; } catch { return true; } })();
-  scene.add(PAINT ? new THREE.HemisphereLight('#ffefe6', '#8e98c2', 0.8) : new THREE.HemisphereLight('#ffffff', '#d9cdb0', 0.66));
-  const sun = new THREE.DirectionalLight(PAINT ? '#ffd9b8' : '#fff1d8', PAINT ? 0.72 : 0.85);
+  // (painted: a warm golden key light and a cool blue sky fill with a violet bounce, as in an animated film's winter evening)
+  if (!PAINT) { POST.u.uHaze.value = 0; POST.u.uGlow.value = 0.5; }   // (the white notebook page needs less of the film treatment)
+  scene.add(PAINT ? new THREE.HemisphereLight('#dfe6ff', '#a593bd', 0.66) : new THREE.HemisphereLight('#ffffff', '#d9cdb0', 0.66));
+  const sun = new THREE.DirectionalLight(PAINT ? '#ffd2a1' : '#fff1d8', PAINT ? 0.78 : 0.85);
   sun.position.set(13, 26, 9); sun.castShadow = true;
   sun.shadow.mapSize.set(LOW ? 1024 : 2048, LOW ? 1024 : 2048);
   Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 4, far: 90 });  // follows the camera's focus
@@ -28,6 +105,21 @@ const GFX = (() => {
   // ---- toon materials and ink outlines
   const ramp = (() => { const d = new Uint8Array([92, 160, 222, 255]); const t = new THREE.DataTexture(d, 4, 1, THREE.LuminanceFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
   const toon = (color, o = {}) => new THREE.MeshToonMaterial({ color, gradientMap: ramp, ...o });
+  // the doodles: soft cartoon shading (no hard bands) with a warm edge light, like characters in an animated film
+  const softRamp = (() => { const d = new Uint8Array([118, 150, 186, 216, 238, 252]); const t = new THREE.DataTexture(d, 6, 1, THREE.LuminanceFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; })();
+  const rimU = { value: new THREE.Color('#ffcf9f') };
+  function rimLit(mat, k = 0.55, pow = 2.6) {
+    mat.onBeforeCompile = sh => {
+      sh.uniforms.uRim = rimU;
+      sh.fragmentShader = 'uniform vec3 uRim;\n' + sh.fragmentShader.replace('#include <output_fragment>', `
+        float rimF = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), ${pow.toFixed(2)});
+        outgoingLight += uRim * rimF * ${k.toFixed(2)} * (0.35 + 0.65 * diffuseColor.rgb);
+        #include <output_fragment>`);
+    };
+    mat.customProgramCacheKey = () => 'rim' + k + pow;
+    return mat;
+  }
+  const filmToon = (color, o = {}) => rimLit(new THREE.MeshToonMaterial({ color, gradientMap: softRamp, ...o }));
   const hullMat = new THREE.MeshBasicMaterial({ color: '#1e1d2b', side: THREE.BackSide });
   function inked(mesh, w = 0.035) {
     mesh.geometry.computeBoundingBox();
@@ -480,7 +572,7 @@ const GFX = (() => {
     const bb = new THREE.Box3().setFromObject(model), size = bb.getSize(new THREE.Vector3());
     H_K = H / size.y; model.scale.setScalar(H_K); model.position.y = -bb.min.y * H_K - H / 2;
     let img = null; model.traverse(o => { if (o.isMesh && o.material.map && !img) img = o.material.map.image; });
-    for (let i = 0; i < 4; i++) slotMats.push(toon('#ffffff', { map: img ? tintTexture(img, COLORS[i].hue) : null, side: THREE.DoubleSide, skinning: SKINNED }));
+    for (let i = 0; i < 4; i++) slotMats.push((PAINT ? filmToon : toon)('#ffffff', { map: img ? tintTexture(img, COLORS[i].hue) : null, side: THREE.DoubleSide, skinning: SKINNED }));
     const meshes = []; model.traverse(o => { if (o.isMesh) meshes.push(o); });
     if (SKINNED) {
       // the ink outline of a skinned body: a copy pushed out along its normals, bound to the same skeleton
@@ -533,6 +625,8 @@ const GFX = (() => {
       this.guns = [null, VM.weaponMesh(1), VM.weaponMesh(2)];
       for (const g of this.guns) if (g) { g.visible = false; scene.add(g); }
       this.wp = 0; this.swT = 0; this.crouchW = 0; this.flT = 0; this.flX = 0; this.flZ = 0; this.fp = false; this.relSpin = 0;
+      // cartoon life: lean, stretch, the hit flash, the pop when they come back, the look about when idle
+      this.pvx = 0; this.pvz = 0; this.acx = 0; this.acz = 0; this.lnX = 0; this.lnZ = 0; this.stretch = 0; this.flashT = 0; this.popT = 1; this.dustT = 0; this.lookY = 0; this.lookTo = 0; this.lookT = 2; this.poofed = false;
       this.play('idle', 0);
     }
     // in first person your own doodle is drawn only into the shadows (you still see your shadow; the body never blocks the view)
@@ -542,6 +636,7 @@ const GFX = (() => {
       this.ring.visible = !on;
     }
     flinch(fx, fz) { const d = Math.hypot(fx, fz) || 1; this.flX = fx / d; this.flZ = fz / d; this.flT = 0.28; }
+    hitFlash() { this.flashT = 0.16; }
     play(name, fade = 0.18) {
       if (!this.acts[name] || this.current === name) return;
       const next = this.acts[name], prev = this.acts[this.current];
@@ -564,7 +659,8 @@ const GFX = (() => {
     update(p, dt, rt, local) {
       // p: this doodle as the view sees it now
       if (!this.seen) { this.yaw = p.yaw; this.seen = true; }
-      if (p.alive && !this.wasAlive) { this.fallT = 0; this.current = ''; if (this.acts.hurt) this.acts.hurt.stop(); this.play('idle', 0.05); this.flip = 0; }
+      if (p.alive && !this.wasAlive) { this.fallT = 0; this.current = ''; if (this.acts.hurt) this.acts.hurt.stop(); this.play('idle', 0.05); this.flip = 0; this.popT = 0; this.poofed = false;
+        for (let k = 0; k < 14; k++) { const a = k / 14 * TAU; puff(p.x + Math.cos(a) * 0.5, p.y + 0.1, p.z + Math.sin(a) * 0.5, { vx: Math.cos(a) * 2.5, vy: rand(1.5, 3.5), vz: Math.sin(a) * 2.5, c: k % 2 ? '#ffffff' : COLORS[this.slot].hex, s0: 0.07, s1: 0.16, life: 0.55, g: 4 }); } }
       this.wasAlive = p.alive;
       const dead = !p.alive;
       if (dead) this.fallT += dt;
@@ -578,12 +674,19 @@ const GFX = (() => {
       this.crouchW += ((p.crouch && !dead ? 1 : 0) - this.crouchW) * Math.min(1, dt * 12);
       const cw = this.crouchW; this.spin.scale.set(1 + 0.1 * cw, 1 - 0.3 * cw, 1 + 0.1 * cw); this.spin.position.y = H / 2 * (1 - 0.3 * cw);
       const sp = Math.hypot(p.vx, p.vz);
+      // lean: forward into a run, toward where the doodle is speeding up or turning (a stop throws it back a little)
+      { const k = 1 / Math.max(dt, 1e-3), ax = clamp((p.vx - this.pvx) * k, -40, 40), az = clamp((p.vz - this.pvz) * k, -40, 40); this.pvx = p.vx; this.pvz = p.vz;
+        this.acx += (ax - this.acx) * Math.min(1, dt * 7); this.acz += (az - this.acz) * Math.min(1, dt * 7);
+        const run = p.ground && !dead ? clamp(sp / 8, 0, 1) : 0, on = p.ground && !dead ? 1 : 0.25;
+        let lx = sp > 0.3 ? p.vx / sp * run * 0.15 : 0, lz = sp > 0.3 ? p.vz / sp * run * 0.15 : 0;
+        lx += clamp(this.acx * 0.005, -0.12, 0.12) * on; lz += clamp(this.acz * 0.005, -0.12, 0.12) * on;
+        this.lnX += (lx - this.lnX) * Math.min(1, dt * 9); this.lnZ += (lz - this.lnZ) * Math.min(1, dt * 9); }
       let anim;
       if (dead || p.emote === 2) anim = 'hurt';
       else if (p.dash) anim = 'dash';
       else if (!p.ground) anim = p.vy > 0 ? 'jump' : 'fall';
       else if (p.stun) anim = 'hurt';
-      else if (p.emote === 1) anim = 'win';
+      else if (p.emote === 1 || (ended && this.slot === winSlot)) anim = 'win';
       else if (sp > 3.4) anim = 'run';
       else if (sp > 0.25) anim = 'walk';
       else anim = 'idle';
@@ -597,15 +700,31 @@ const GFX = (() => {
       // a flinch away from whoever hit this doodle
       let flx = 0, flz = 0;
       if (this.flT > 0) { this.flT -= dt; const k = Math.sin(Math.max(0, this.flT) / 0.28 * Math.PI) * 0.3, c = Math.cos(this.yaw), s = Math.sin(this.yaw); flz = (this.flX * s + this.flZ * c) * k; flx = (this.flX * c - this.flZ * s) * k; }
-      const target = fallen ? -Math.PI / 2 : flz;
+      const yc = Math.cos(this.yaw), ys = Math.sin(this.yaw), lean = local && this.fp ? 0 : 1;
+      const target = fallen ? -Math.PI / 2 : flz + (this.lnX * ys + this.lnZ * yc) * lean;
       this.tip.rotation.x += (target - this.tip.rotation.x) * Math.min(1, dt * (fallen ? 7 : 14));
-      this.tip.rotation.z += (-flx - this.tip.rotation.z) * Math.min(1, dt * 14);
+      this.tip.rotation.z += (-flx - (this.lnX * yc - this.lnZ * ys) * lean - this.tip.rotation.z) * Math.min(1, dt * 14);
       let flipA = 0;
       if (this.flip > 0) { this.flip += dt; flipA = Math.min(1, this.flip / 0.36); if (this.flip > 0.36 || p.ground) this.flip = 0; }
       this.spin.rotation.x = flipA ? -smooth(flipA) * TAU : 0;
+      // landing: a squash that springs back with a wobble; in the air: stretched along the jump; idle: breathing
       if (this.landT > 0) this.landT -= dt;
-      const sq = this.landT > 0 ? Math.sin(this.landT / 0.12 * Math.PI) * 0.12 : 0;
-      this.root.scale.set(1 + sq * 0.5, 1 - sq, 1 + sq * 0.5);
+      const lk = 1 - Math.max(0, this.landT) / 0.32, sq = this.landT > 0 ? Math.sin(lk * Math.PI * 2.2) * Math.exp(-lk * 3.2) * 0.24 : 0;
+      this.stretch += ((!p.ground && !dead && !this.flip ? clamp(Math.abs(p.vy) / 10, 0, 1) * 0.14 : 0) - this.stretch) * Math.min(1, dt * 12);
+      const br = anim === 'idle' ? Math.sin(rt * 2.4 + this.slot * 1.7) * 0.018 : 0;
+      if (this.popT < 1) this.popT = Math.min(1, this.popT + dt / 0.5);
+      let pop = this.popT < 1 ? 1 - Math.exp(-6 * this.popT) * Math.cos(this.popT * 11) : 1;
+      if (dead && this.fallT > 0.9) {   // eliminated: a cartoon poof, and they're gone
+        if (!this.poofed) { this.poofed = true; for (let k = 0; k < 16; k++) puff(p.x + rand(-0.4, 0.4), p.y + rand(0.1, 0.9), p.z + rand(-0.4, 0.4), { vx: rand(-2.5, 2.5), vy: rand(0.5, 2.5), vz: rand(-2.5, 2.5), c: k % 4 ? '#f2eff7' : COLORS[this.slot].hex, s0: 0.25, s1: 0.6, life: 0.7, drag: 3 }); }
+        pop = Math.max(0, 1 - (this.fallT - 0.9) / 0.15);
+      }
+      const sy = (1 - sq + this.stretch) * (1 + br), sxz = (1 + sq * 0.5 - this.stretch * 0.5) * (1 - br * 0.5);
+      this.root.scale.set(sxz * pop, sy * pop, sxz * pop);
+      // the hit flash: the whole doodle goes white for an instant
+      if (this.flashT > 0) this.flashT -= dt;
+      const fm = slotMats[this.slot]; if (fm && fm.emissive) fm.emissive.setScalar(this.flashT > 0 ? 0.85 * this.flashT / 0.16 : 0);
+      // running kicks up snow
+      if (p.ground && !dead && sp > 4.5 && this.root.visible && (this.dustT -= dt) <= 0) { this.dustT = 0.1; puff(p.x - p.vx * 0.04 + rand(-0.15, 0.15), p.y + 0.05, p.z - p.vz * 0.04 + rand(-0.15, 0.15), { vx: -p.vx * 0.12 + rand(-0.6, 0.6), vy: rand(0.8, 1.8), vz: -p.vz * 0.12 + rand(-0.6, 0.6), c: PAINT ? '#fbf8ff' : '#f4ecd6', s0: 0.07, s1: 0.2, life: 0.45, g: 4 }); }
       // the finger gun: the right arm points at the aim
       this.kick = Math.max(0, this.kick - dt * 8);
       const aimTo = p.aim && !fallen && !p.sprinting ? (p.reloadT > 0 ? 0.35 : 1) : 0;
@@ -617,6 +736,11 @@ const GFX = (() => {
         this.armR.parent.getWorldQuaternion(_q).invert(); dir.applyQuaternion(_q);
         this.armR.quaternion.slerp(new THREE.Quaternion().setFromUnitVectors(ARM_DIR, dir), this.aimW);
       }
+      // idle: the head turns to look about now and then
+      if ((this.lookT -= dt) <= 0) { this.lookT = rand(1.8, 4.5); this.lookTo = anim === 'idle' && Math.random() < 0.7 ? rand(-0.7, 0.7) : 0; }
+      if (anim !== 'idle' || p.aim) this.lookTo = 0;
+      this.lookY += (this.lookTo - this.lookY) * Math.min(1, dt * 5);
+      if (this.head && Math.abs(this.lookY) > 0.002) this.head.quaternion.premultiply(_q.setFromAxisAngle(Y1, this.lookY));
       // the head looks up and down with the aim
       if (this.head && p.aim && !fallen) {
         const pitch = clamp(Math.atan2(p.ay - (p.y + 1.3), Math.hypot(p.ax - p.x, p.az - p.z)), -0.9, 0.9);
@@ -855,6 +979,8 @@ const GFX = (() => {
     const near = (x, z) => !view.focus || Math.hypot(x - view.focus.x, z - view.focus.z) < 30;
     if (type === 'reload' || type === 'switch' || type === 'jump' || type === 'jump2') VM.onEvent(e, view);
     switch (type) {
+      case 'end': if (a[0] >= 0) celebrate(a[0]); break;
+      case 'reset': case 'go': cine = null; winSlot = -1; break;
       case 'shot': {
         const [id, slot, ox, oy, oz, dx, dy, dz, big, t0, wp0] = a, wp = wp0 | 0, own = slot === view.localSlot;
         let off = null;
@@ -876,6 +1002,7 @@ const GFX = (() => {
         for (let k = 0; k < 6; k++) puff(x, y, z, { vx: rand(-3, 3), vy: rand(0, 3), vz: rand(-3, 3), c: k % 2 ? '#2b2d4a' : COLORS[v].hex, s0: 0.07, s1: 0.16, life: 0.4, g: 6 });
         const att = by >= 0 ? P[by] : null;
         if (att && rigs[v]) rigs[v].flinch(x - att.x, z - att.z);
+        if (rigs[v]) rigs[v].hitFlash();
         if (v === view.localSlot) { cam.shake = Math.max(cam.shake, 0.18 + amt / 120); HUD.flash(); SFX.play('hurt'); if (att) { HUD.hurtFrom(by); VM.hurt(att.x, att.z, P[v], amt); } }
         else if (by === view.localSlot) { SFX.play('hit'); HUD.hitMark(false); }
         break;
@@ -894,7 +1021,7 @@ const GFX = (() => {
       case 'splash': { const [x, z] = a; for (let k = 0; k < 14; k++) puff(clamp(x, -HALF, HALF), -0.4, clamp(z, -HALF, HALF), { vx: rand(-2, 2), vy: rand(2, 5), vz: rand(-2, 2), c: k % 2 ? '#fbf8ee' : '#b9d3ef', s0: 0.12, s1: 0.3, life: 0.7, g: 10 }); SFX.play('splash', near(x, z) ? 0.8 : 0.3); break; }
       case 'jump': if (a[0] === view.localSlot) SFX.play('jump', 0.5); break;
       case 'jump2': { const r = rigs[a[0]]; if (r) r.flip = 1e-4; const p = P[a[0]]; if (p) for (let k = 0; k < 5; k++) puff(p.x, p.y, p.z, { vx: rand(-1.5, 1.5), vz: rand(-1.5, 1.5), vy: -1, c: '#ffffff', s0: 0.08, s1: 0.2, life: 0.3 }); if (a[0] === view.localSlot) SFX.play('jump', 0.6, 1.4); break; }
-      case 'land': { const r = rigs[a[0]]; if (r) r.landT = 0.12; const p = P[a[0]]; if (p) for (let k = 0; k < 6; k++) puff(p.x + rand(-0.3, 0.3), p.y + 0.05, p.z + rand(-0.3, 0.3), { vx: rand(-2, 2), vz: rand(-2, 2), c: '#f4ecd6', s0: 0.08, s1: 0.22, life: 0.35 }); break; }
+      case 'land': { const r = rigs[a[0]]; if (r) r.landT = 0.32; const p = P[a[0]]; if (p) for (let k = 0; k < 6; k++) puff(p.x + rand(-0.3, 0.3), p.y + 0.05, p.z + rand(-0.3, 0.3), { vx: rand(-2, 2), vz: rand(-2, 2), c: '#f4ecd6', s0: 0.08, s1: 0.22, life: 0.35 }); break; }
       case 'dash': { const p = P[a[0]]; if (p) for (let k = 0; k < 5; k++) puff(p.x, p.y + 0.5, p.z, { vx: rand(-1, 1), vy: rand(0, 1), vz: rand(-1, 1), c: '#ffffff', s0: 0.12, s1: 0.3, life: 0.3 }); if (a[0] === view.localSlot) SFX.play('dash', 0.6); break; }
       case 'boing': { const pm = padMeshes[a[0]]; if (pm) pm.t = 0.35; SFX.play('boing', a[1] === view.localSlot ? 0.8 : 0.3); break; }
       case 'tp': { for (const q of [a[0], a[1]]) { const t2 = tpMeshes[q]; for (let k = 0; k < 12; k++) puff(t2.x + rand(-0.5, 0.5), rand(0.1, 1.8), t2.z + rand(-0.5, 0.5), { vy: rand(1, 3), c: t2.color, s0: 0.06, s1: 0.16, life: 0.6 }); } if (a[2] === view.localSlot) SFX.play('tp'); break; }
@@ -917,10 +1044,68 @@ const GFX = (() => {
     }
   }
 
+  // ---- confetti: paper flecks that flutter down, spinning (the winner's celebration)
+  const CF_N = 180, cfMesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.16, 0.09), new THREE.MeshBasicMaterial({ color: '#fff', side: THREE.DoubleSide }), CF_N);
+  cfMesh.frustumCulled = false; cfMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(cfMesh);
+  const cfPool = Array.from({ length: CF_N }, () => ({ on: false })), CF_COL = ['#ff5d73', '#ffd23f', '#3bc45c', '#4d8dff', '#ff9ec4', '#9b6bff', '#ffffff'];
+  for (let i = 0; i < CF_N; i++) { cfMesh.setMatrixAt(i, hide); cfMesh.setColorAt(i, _c.set(CF_COL[i % CF_COL.length])); }
+  function confetti(x, y, z, n = 120, r = 3) {
+    let k = 0;
+    for (let i = 0; i < CF_N && k < n; i++) { const c = cfPool[i]; if (c.on) continue; k++;
+      const a = Math.random() * TAU, d = Math.sqrt(Math.random()) * r;
+      Object.assign(c, { on: true, x: x + Math.cos(a) * d, y: y + rand(-0.5, 1.2), z: z + Math.sin(a) * d, vx: Math.cos(a) * rand(1, 3.5), vy: rand(1, 4), vz: Math.sin(a) * rand(1, 3.5), rx: rand(0, TAU), ry: rand(0, TAU), wx: rand(-9, 9), wy: rand(-6, 6), t: 0, life: rand(3, 4.5), ph: rand(0, TAU) }); }
+  }
+  function updateConfetti(dt) {
+    let any = false;
+    for (let i = 0; i < CF_N; i++) { const c = cfPool[i]; if (!c.on) continue; any = true;
+      c.t += dt; if (c.t > c.life) { c.on = false; cfMesh.setMatrixAt(i, hide); continue; }
+      c.vy = Math.max(c.vy - 9 * dt, -1.6); c.vx *= Math.exp(-dt * 1.5); c.vz *= Math.exp(-dt * 1.5);
+      c.x += (c.vx + Math.sin(c.t * 3 + c.ph) * 0.6) * dt; c.y += c.vy * dt; c.z += (c.vz + Math.cos(c.t * 2.6 + c.ph) * 0.6) * dt; c.rx += c.wx * dt; c.ry += c.wy * dt;
+      const sc = Math.min(1, (c.life - c.t) * 2);
+      _m4.compose(_v.set(c.x, c.y, c.z), _q.setFromEuler(_e.set(c.rx, c.ry, 0)), _s.set(sc, sc, sc)); cfMesh.setMatrixAt(i, _m4); }
+    if (any || cfMesh.userData.any) cfMesh.instanceMatrix.needsUpdate = true; cfMesh.userData.any = any;
+  }
+
+  // ---- match moments, filmed: during the countdown the camera sweeps in from high over the village and swoops down to you;
+  // when the match ends it circles the winner while they celebrate in a shower of confetti
+  let cine = null, winSlot = -1, ended = false;
+  const cA = new THREE.Vector3(), cB = new THREE.Vector3(), cT = new THREE.Vector3(), cQ = new THREE.Quaternion(), cQ2 = new THREE.Quaternion(), cM = new THREE.Matrix4();
+  const lerpN = (a, b, k) => a + (b - a) * k;
+  function celebrate(slot) { winSlot = slot; cine = { kind: 'win', slot, t: 0, from: null }; }
+  function filmCamera(view, dt, focus) {
+    // the fly-in: from the countdown's start to "GO!"
+    if (view.state === 'countdown' && focus && view.localSlot >= 0 && !view.practice) {
+      const k = clamp(1 + view.t / COUNTDOWN, 0, 1); if (k >= 1) return false;
+      const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;   // ease in and out
+      cA.copy(camera.position); cQ.copy(camera.quaternion);   // where the normal camera is (the end of the move)
+      const aEnd = Math.atan2(cA.x - focus.x, cA.z - focus.z), rEnd = Math.hypot(cA.x - focus.x, cA.z - focus.z), a0 = Math.atan2(focus.x, focus.z) + 2.3;
+      const a = a0 + angDiff(a0, aEnd) * e, r = lerpN(HALF * 0.95, rEnd, e), h = lerpN(HALF * 0.55, cA.y, e) + Math.sin(e * Math.PI) * 3;
+      const cx = focus.x * e, cz = focus.z * e;
+      camera.position.set(cx + Math.sin(a) * r, h, cz + Math.cos(a) * r);
+      cT.set(0, 0, -12).applyQuaternion(cQ).add(cA); cB.set(lerpN(0, cT.x, e), lerpN(3, cT.y, e), lerpN(0, cT.z, e));
+      cM.lookAt(camera.position, cB, Y1); cQ2.setFromRotationMatrix(cM); camera.quaternion.copy(cQ2).slerp(cQ, e * e * e);
+      return k < 0.9 ? 'wide' : 'close';
+    }
+    if (!cine || cine.kind !== 'win') return false;
+    const w = view.players[cine.slot];
+    if (!w || view.state !== 'ended') { cine = null; return false; }
+    if (!cine.from) { cine.from = camera.position.clone(); cine.fromQ = camera.quaternion.clone(); cine.fov = camera.fov; cine.a = Math.atan2(cine.from.x - w.x, cine.from.z - w.z); }
+    cine.t += dt;
+    const e = smooth(Math.min(1, cine.t / 0.9)), a = cine.a + cine.t * 0.55;
+    cB.set(w.x + Math.sin(a) * 4.8, w.y + 2.1 + Math.sin(cine.t * 0.7) * 0.3, w.z + Math.cos(a) * 4.8);
+    camera.position.copy(cine.from).lerp(cB, e);
+    cT.set(w.x, w.y + 0.95, w.z); cM.lookAt(camera.position, cT, Y1); cQ2.setFromRotationMatrix(cM);
+    camera.quaternion.copy(cine.fromQ).slerp(cQ2, e);
+    camera.fov = lerpN(cine.fov, 50, e); camera.updateProjectionMatrix();
+    if (cine.t > 0.35 && !cine.boom) { cine.boom = true; confetti(w.x, w.y + 2.8, w.z, 150, 2.2); }
+    if (cine.t > 1.5 && !cine.boom2) { cine.boom2 = true; confetti(w.x, w.y + 3.2, w.z, 100, 2.6); }
+    return 'win';
+  }
+
   // ---- per frame
   let qualityT = 0, qualityN = 0, qualitySum = 0;
   const tpLens = () => { const a = innerWidth / innerHeight, f = a < 1 ? 66 : 50; if (camera.fov !== f || camera.aspect !== a || camera.near !== 0.1) { camera.fov = f; camera.aspect = a; camera.near = 0.1; camera.updateProjectionMatrix(); } };
-  function resize() { renderer.setSize(innerWidth, innerHeight, false); tpLens(); pollen.uniforms.uScale.value = innerHeight / 800 * pixelRatio; }
+  function resize() { renderer.setSize(innerWidth, innerHeight, false); tpLens(); POST.size(); pollen.uniforms.uScale.value = innerHeight / 800 * pixelRatio; }
   addEventListener('resize', resize); resize();
   renderer.info.autoReset = false;
   function frame(view, dt, rt, focus, aim, fp) {
@@ -979,16 +1164,23 @@ const GFX = (() => {
     }
     updateShots(view.shotTime ?? t, view.ownShotTime ?? t, dt);
     updateFx(dt);
-    if (PAINT) LaneScene.update(dt, camera);
-    rigs.forEach((r, i) => r.setFP(!!fp && i === view.localSlot));
+    if (PAINT) LaneScene.update(dt, camera, view);
+    ended = view.state === 'ended'; if (!ended) winSlot = -1;
+    updateConfetti(dt);
+    let filmed = false;
     if (focus) {
       cam.t = t;
       sun.position.set(focus.x + 13, 26, focus.z + 9); sun.target.position.set(focus.x, 0, focus.z);
       if (fp) VM.place(focus, view, dt);
       else { tpLens(); updateCamera(focus, aim, dt); const lr = rigs[view.localSlot]; if (lr && cam.eff < 1.1) lr.model.visible = false; }
+      filmed = filmCamera(view, dt, focus);
     }
+    rigs.forEach((r, i) => r.setFP(!!fp && i === view.localSlot && (!filmed || filmed === 'close')));
+    if (filmed) { const lr = rigs[view.localSlot]; if (lr && !fp && filmed !== 'close') lr.model.visible = lr.root.visible; }
+    POST.begin(SET.movie);
     renderer.render(scene, camera);
-    if (fp) VM.render();
+    if (fp && !filmed) VM.render();
+    POST.end(timeU.value);
     updateDmg(dt);
     // keep it smooth: if frames run long for a few seconds, render fewer pixels
     qualityT += dt; qualitySum += dt; qualityN++;

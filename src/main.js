@@ -133,7 +133,7 @@ function loop(now) {
   GFX.frame(view, dt, now / 1000, focus, aim, fpOn ? VM : null);
   if (App.mode !== 'menu') {
     HUD.update(view, dt);
-    if (view.state === 'ended' && !App.resultsShown) { if (!App.endT) App.endT = now; if (now - App.endT > 2400) App.showResults(view); }
+    if (view.state === 'ended' && !App.resultsShown) { if (!App.endT) App.endT = now; if (now - App.endT > 4200) App.showResults(view); }   // (after the winner's celebration)
     if (view.state !== 'ended') App.endT = 0;
     if ((lobbyRefresh -= dt) <= 0) { lobbyRefresh = 0.25; if (cur === 'lobby') App.refreshLobby(); if (cur === 'results' && net && net.role === 'host') { const b = $('#resBtns button'); const ready = net.humans().filter(h => !h.sameTab && h.presence.rv === 1).length; if (b) b.textContent = ready ? `Rematch (${ready} ready)` : 'Rematch'; } }
     $('#netBadge').hidden = !(net && !net.connected);
@@ -200,6 +200,7 @@ function loop(now) {
     seg($('#setInvert'), () => SET.invert ? 'on' : 'off', v => { SET.invert = v === 'on'; SET.save(); }),
     seg($('#setAssist'), () => SET.assist ? 'on' : 'off', v => { SET.assist = v === 'on'; SET.save(); }),
     seg($('#setLockTurn'), () => SET.lockTurn ? 'on' : 'off', v => { SET.lockTurn = v === 'on'; SET.save(); }),
+    seg($('#setMovie'), () => SET.movie ? 'on' : 'off', v => { SET.movie = v === 'on'; SET.save(); }),
     seg($('#setLook'), () => GFX.paint ? 'paint' : 'paper', v => { if ((v === 'paint') === GFX.paint) return; try { localStorage.setItem('dp.look', v); } catch { /* */ } SET.save(); $('#loading').hidden = false; $('#loading').textContent = v === 'paint' ? 'Painting the village…' : 'Sharpening pencils…'; location.reload(); }),
   ];
   const ranges = [['#setFov', 'fov', v => `${v}°`], ['#setVm', 'vmFov', v => `${v}°`], ['#setSens', 'sens', v => `${(+v).toFixed(2)}×`], ['#setMotion', 'motion', v => `${Math.round(v * 100)}%`], ['#setShake', 'shake', v => `${Math.round(v * 100)}%`]];
@@ -254,4 +255,4 @@ function loop(now) {
   }, err => { $('#loading').textContent = 'The doodle model could not load: ' + (err && err.message || err); });
   requestAnimationFrame(loop);
 })();
-if (DEBUG) window.DP = { App, Match, MAP, GFX, Input, HUD, Net, VM, SET, demo, support, segBlocked, WEAPONS, get view() { return App.lastView; } };
+if (DEBUG) window.DP = { App, Match, MAP, GFX, Input, HUD, Net, VM, SET, LaneScene, demo, support, segBlocked, WEAPONS, get view() { return App.lastView; } };

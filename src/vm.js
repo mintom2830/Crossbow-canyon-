@@ -1,6 +1,6 @@
 // ===================================================================== first person: your settings, the camera at your eyes, your own hands and weapon
 const SET = (() => {
-  const D = { view: 'fp', fov: 90, vmFov: 52, sens: 1, invert: false, motion: 1, shake: 1, assist: true, lockTurn: true };
+  const D = { view: 'fp', fov: 90, vmFov: 52, sens: 1, invert: false, motion: 1, shake: 1, assist: true, lockTurn: true, movie: true };
   const R = { fov: [70, 110], vmFov: [45, 80], sens: [0.2, 3], motion: [0, 1], shake: [0, 1] };
   const s = { ...D };
   try { const j = JSON.parse(localStorage.getItem('dp.settings') || '{}'); for (const k in D) if (typeof j[k] === typeof D[k]) s[k] = R[k] ? clamp(j[k], R[k][0], R[k][1]) : j[k]; } catch { /* first visit */ }

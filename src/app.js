@@ -361,9 +361,9 @@ const HUD = (() => {
     if (timer.textContent !== txt) timer.textContent = txt;
     timer.classList.toggle('sd', !!v.sd);
     // the big countdown
-    if (v.state === 'countdown') { const n = Math.ceil(-v.t); if (n !== lastCount && n > 0) { lastCount = n; big(String(n), 0.9); SFX.play('count'); } }
+    if (v.state === 'countdown') { const n = Math.ceil(-v.t); if (n !== lastCount && n > 0) { lastCount = n; big(String(n), 0.9, 'c' + Math.min(3, n)); SFX.play('count'); } }
     else lastCount = -1;
-    if (bigT > 0) { bigT -= dt; if (bigT <= 0) bigEl.hidden = true; }
+    if (bigT > 0) { bigT -= dt; if (bigT < 0.22 && !bigEl.classList.contains('out')) bigEl.classList.add('out'); if (bigT <= 0) bigEl.hidden = true; }
     if (noteT > 0) { noteT -= dt; if (noteT <= 0) noteEl.hidden = true; }
     // your power-up and respawn timer
     const me = v.players[local];
@@ -391,13 +391,14 @@ const HUD = (() => {
     feedEl.prepend(row); while (feedEl.children.length > 5) feedEl.lastChild.remove();
   }
   function note(text, t = 1.6) { noteEl.textContent = text; noteEl.hidden = false; noteT = t; }
-  function big(text, t = 1) { bigEl.textContent = text; bigEl.hidden = false; bigT = t; bigEl.classList.remove('pop'); void bigEl.offsetWidth; bigEl.classList.add('pop'); }
+  // the big words bounce in like cartoon titles (each count its own colour), wobble a little, and puff away
+  function big(text, t = 1, kind = '') { bigEl.textContent = text; bigEl.hidden = false; bigT = t; bigEl.className = ''; void bigEl.offsetWidth; bigEl.className = 'pop' + (kind ? ' ' + kind : ''); }
   function flash() { if (REDUCED) return; flashEl.classList.remove('on'); void flashEl.offsetWidth; flashEl.classList.add('on'); }
   function onEvent(e, v) {
     const [, type] = e, a = e.slice(2), local = v.localSlot;
     if (type === 'hit') { const [vv, by] = a; if (vv === local && by >= 0 && by !== local) App.lockOn(by); else if (by === local && vv !== local) App.lockOn(vv); }
     if (type === 'spawn' && a[0] === local && v.state === 'playing') App.reorient = true;
-    if (type === 'go') { big('GO!', 0.8); SFX.play('go'); }
+    if (type === 'go') { big('GO!', 0.9, 'go'); SFX.play('go'); }
     else if (type === 'sd') { big('Sudden death!', 1.6); note('The ink is closing in. Get to the middle!', 3); SFX.play('sd'); }
     else if (type === 'kill') {
       const [vv, by] = a;
@@ -407,7 +408,7 @@ const HUD = (() => {
       const [s, place] = a;
       if (s === local) { big('Out!', 1.2); note(`You finished ${['', '1st', '2nd', '3rd', '4th'][place]}. Now spectating.`, 3); }
       else note(`${nameOf(s)} is out!`, 1.5);
-    } else if (type === 'end') { const w = a[0]; big(w === local ? 'You win!' : `${nameOf(w)} wins!`, 2); SFX.play(w === local ? 'win' : 'lose'); }
+    } else if (type === 'end') { const w = a[0]; big(w === local ? 'You win!' : `${nameOf(w)} wins!`, 2.4, 'win'); SFX.play(w === local ? 'win' : 'lose'); }
   }
   // ---- first person: crosshair, hit marker, damage direction, weapon and ink, the rifle scope, the mouse hint
   const xh = $('#xhair'), hm = $('#hitm'), scopeEl = $('#scope'), ammoEl = $('#ammo'), clickEl = $('#clickHint');
