@@ -138,16 +138,22 @@ const Input = (() => {
   // touch: the move stick on the left, buttons on the right; drag anywhere else to turn the camera
   const bindStick = (el, knob, S, onEnd) => {
     const move = e => { const r = el.getBoundingClientRect(), R = r.width / 2; let dx = e.clientX - (r.left + R), dy = e.clientY - (r.top + R); const l = Math.hypot(dx, dy); if (l > R) { dx *= R / l; dy *= R / l; } S.x = dx / R; S.y = dy / R; if (l > R * 0.3) S.moved = true; knob.style.transform = `translate(${dx}px, ${dy}px)`; };
-    el.addEventListener('pointerdown', e => { SFX.unlock(); S.id = e.pointerId; S.t0 = performance.now(); S.moved = false; try { el.setPointerCapture(e.pointerId); } catch { /* the finger still drives the stick */ } move(e); e.preventDefault(); });
+    el.addEventListener('pointerdown', e => { SFX.unlock(); S.id = e.pointerId; S.t0 = performance.now(); S.moved = false; el.classList.add('drag'); try { el.setPointerCapture(e.pointerId); } catch { /* the finger still drives the stick */ } move(e); e.preventDefault(); });
     el.addEventListener('pointermove', e => { if (e.pointerId === S.id) move(e); });
-    const end = e => { if (e.pointerId !== S.id) return; if (onEnd) onEnd(); S.id = null; S.x = S.y = 0; knob.style.transform = ''; };
+    const end = e => { if (e.pointerId !== S.id) return; if (onEnd) onEnd(); S.id = null; S.x = S.y = 0; knob.style.transform = ''; el.classList.remove('drag'); };
     el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
   };
   bindStick($('#stick'), $('#knob'), st.stick);
+  if (TOUCH) document.body.classList.add('touch');
+  // every phone button: held while your finger is on it, and a ring of light on each press (the look comes from the CSS)
+  for (const el of document.querySelectorAll('#touch .pad')) {
+    el.addEventListener('pointerdown', () => { el.classList.add('held'); el.classList.remove('tap'); void el.offsetWidth; el.classList.add('tap'); });
+    for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(ev, () => el.classList.remove('held'));
+  }
   canvas.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' || st.touchCam) return; st.touchCam = { id: e.pointerId, x: e.clientX, y: e.clientY }; });
   canvas.addEventListener('pointermove', e => {
     const c = st.touchCam; if (!c || c.id !== e.pointerId) return;
-    if (VM.active) { if (st.enabled) VM.lookDelta((e.clientX - c.x) * 1.6, (e.clientY - c.y) * 1.6); }
+    if (VM.active) { if (st.enabled) VM.touchLook((e.clientX - c.x) * 1.6, (e.clientY - c.y) * 1.6); }
     else { GFX.cam.manualT = performance.now(); GFX.cam.yaw -= (e.clientX - c.x) * 0.008; GFX.cam.pitch = clamp(GFX.cam.pitch + (e.clientY - c.y) * 0.005, 0.12, 1.2); }
     c.x = e.clientX; c.y = e.clientY;
   });
@@ -168,7 +174,7 @@ const Input = (() => {
   // in first person, the shoot button also turns you while you hold it
   (() => { const b = $('#bShoot'); let id = null, x = 0, y = 0;
     b.addEventListener('pointerdown', e => { id = e.pointerId; x = e.clientX; y = e.clientY; try { b.setPointerCapture(e.pointerId); } catch { /* */ } });
-    b.addEventListener('pointermove', e => { if (e.pointerId !== id) return; if (VM.active && st.enabled) VM.lookDelta((e.clientX - x) * 1.6, (e.clientY - y) * 1.6); x = e.clientX; y = e.clientY; });
+    b.addEventListener('pointermove', e => { if (e.pointerId !== id) return; if (VM.active && st.enabled) VM.touchLook((e.clientX - x) * 1.6, (e.clientY - y) * 1.6); x = e.clientX; y = e.clientY; });
     const end = e => { if (e.pointerId === id) id = null; }; b.addEventListener('pointerup', end); b.addEventListener('pointercancel', end);
   })();
   // gamepad (polled)

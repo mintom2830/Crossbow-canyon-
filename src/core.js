@@ -8,11 +8,13 @@ const H_CROUCH = 1.05, EYE = 1.32, EYE_CROUCH = 0.92; // standing and crouching 
 // The weapons. Every doodle carries all three; 1/2/3 (or the swap button) switches. mag 0 = never needs reloading.
 // spread: radians of wobble from the hip and when aiming down the sights; kick: how far a shot pushes you back; zoom: aim-down-sights zoom
 const WEAPONS = [
-  { id: 'finger', name: 'Finger gun', every: 0.2, dmg: 13, speed: 26, life: 1.3, hip: 0.035, ads: 0.006, mag: 0, reload: 0, kick: 1.8, size: 1, zoom: 1.15 },
-  { id: 'pen', name: 'Pen blaster', every: 0.09, dmg: 7, speed: 32, life: 1.1, hip: 0.055, ads: 0.016, mag: 24, reload: 1.4, kick: 0.7, size: 0.75, zoom: 1.35 },
-  { id: 'pencil', name: 'Pencil rifle', every: 0.9, dmg: 38, speed: 60, life: 1.1, hip: 0.07, ads: 0, mag: 4, reload: 2.1, kick: 3.2, size: 1.3, zoom: 2.6 },
+// (snappy, like a mobile shooter: quick fire, fast ink that reaches about as far as before, quick reloads)
+  { id: 'finger', name: 'Finger gun', every: 0.15, dmg: 13, speed: 46, life: 0.75, hip: 0.035, ads: 0.006, mag: 0, reload: 0, kick: 1.8, size: 1, zoom: 1.15 },
+  { id: 'pen', name: 'Pen blaster', every: 0.075, dmg: 7, speed: 56, life: 0.65, hip: 0.05, ads: 0.014, mag: 30, reload: 0.9, kick: 0.7, size: 0.75, zoom: 1.35 },
+  { id: 'pencil', name: 'Pencil rifle', every: 0.7, dmg: 38, speed: 110, life: 0.65, hip: 0.07, ads: 0, mag: 4, reload: 1.3, kick: 3.2, size: 1.3, zoom: 2.6 },
 ];
-const BULLET_V = 26, BULLET_LIFE = 1.3, DMG = 13, FIRE_EVERY = 0.2; // (the finger gun's numbers; see WEAPONS)
+const SWITCH_T = 0.3;   // (weapon swap time)
+const BULLET_V = 46, BULLET_LIFE = 0.75, DMG = 13, FIRE_EVERY = 0.15; // (the finger gun's numbers; see WEAPONS)
 const COLORS = [
   { name: 'Blue', hex: '#3b7bff', hue: null },
   { name: 'Red', hex: '#ff4d5e', hue: 354 },
@@ -463,12 +465,13 @@ class Match {
     if (p.fireCd > 0) p.fireCd -= DT;
     // switching weapons: a short moment with the new one coming up, which cancels a reload
     const wi = inp.wi;
-    if (wi >= 0 && wi !== p.wp && p.alive) { p.wp = wi; p.switchT = 0.45; p.reloadT = 0; this.ev('switch', p.slot, wi); }
+    if (wi >= 0 && wi !== p.wp && p.alive) { p.wp = wi; p.switchT = SWITCH_T; p.reloadT = 0; this.ev('switch', p.slot, wi); }
     if (p.switchT > 0) p.switchT -= DT;
     const Wp = WEAPONS[p.wp];
     if (p.reloadT > 0) { p.reloadT -= DT; if (p.reloadT <= 0) { p.reloadT = 0; p.ammo[p.wp] = Wp.mag; this.ev('reloaded', p.slot, p.wp); } }
     const startReload = () => { if (Wp.mag && p.ammo[p.wp] < Wp.mag && p.reloadT <= 0 && p.switchT <= 0 && p.alive) { p.reloadT = Wp.reload; this.ev('reload', p.slot, p.wp); } };
     if (inp.reloadE) startReload();
+    if (p.reloadAfter > 0) { p.reloadAfter -= DT; if (p.reloadAfter <= 0) { p.reloadAfter = 0; if (Wp.mag && p.ammo[p.wp] <= 0) startReload(); } }   // empty: an automatic reload
     if (inp.quickE) p.quickBuf = 0.25;
     const wants = inp.fire || p.quickBuf > 0;
     if (p.alive && p.emote !== 2 && this.state !== 'countdown' && this.state !== 'ended' && wants && p.fireCd <= 0 && p.switchT <= 0 && p.reloadT <= 0) {
@@ -501,6 +504,7 @@ class Match {
     p.shots++;
     if (Wp.mag) p.ammo[p.wp]--;
     p.fireCd = Wp.every * (p.pw === 't' ? 1.3 : 1);
+    if (Wp.mag && p.ammo[p.wp] <= 0) p.reloadAfter = p.fireCd;   // the last shot: reload by itself right after it
     p.aimT = 0.6;
     const rk = Wp.kick * (p.aiming ? 0.45 : 1) * (p.crouch ? 0.5 : 1);
     p.vx -= dx * rk; p.vz -= dz * rk; if (!p.ground) p.vy -= dy * 1.2;

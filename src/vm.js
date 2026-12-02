@@ -328,7 +328,7 @@ const VM = (() => {
     if (on) { st.snap = true; for (const k in S) S[k].reset(); st.ads = st.adsT = 0; st.sw = null; st.act = null; st.kick = 0; if (me) st.wp = me.wp | 0; st.pitch = clamp(st.pitch, -0.6, 0.6); }
     else { GFX.cam.init = false; HUD && HUD.scope(false); }
   }
-  function resetAssist() { AA.yv = AA.pv = 0; AA.eng = 0; AA.slot = -1; AA.hist = false; AA.pullT = 0; AA.manY = AA.manP = 0; AA.flick = 0; AA.lockW = 1; }
+  function resetAssist() { TL.x = TL.y = 0; AA.yv = AA.pv = 0; AA.eng = 0; AA.slot = -1; AA.hist = false; AA.pullT = 0; AA.manY = AA.manP = 0; AA.flick = 0; AA.lockW = 1; }
   function reset(me) { resetAssist(); st.snap = true; st.pitch = 0; st.kick = 0; st.act = null; st.sw = null; for (const k in S) S[k].reset(); if (me) st.wp = me.wp | 0; }
   // the local doodle fired (offline and on the host from the shot event; on a client straight from your input)
   function fire(wp) {
@@ -370,8 +370,20 @@ const VM = (() => {
   }
 
   // ---- every frame in first person: the camera, then the hands and weapon
+  // touch look, smoothed: finger moves arrive unevenly (60 to 240 a second, never in step with the screen), so they're
+  // gathered and fed in over about 30 ms, and a quick swipe turns further than a slow drag (precise aim, fast 180s)
+  const TL = { x: 0, y: 0 };
+  function touchLook(dx, dy) { TL.x += dx; TL.y += dy; }
+  function flushTouch(dt) {
+    if (!TL.x && !TL.y) return;
+    const k = Math.abs(TL.x) + Math.abs(TL.y) < 0.4 ? 1 : 1 - Math.exp(-dt / 0.03);
+    const ax = TL.x * k, ay = TL.y * k; TL.x -= ax; TL.y -= ay;
+    const sp = Math.hypot(ax, ay) / Math.max(dt, 1e-3), g = 0.85 + 0.75 * smooth((sp - 350) / 1600);
+    lookDelta(ax * g, ay * g);
+  }
   function place(me, view, dt) {
     st.t += dt;
+    flushTouch(dt);
     const W = WEAPONS[st.wp], D = WDEF[st.wp];
     const aspect = innerWidth / innerHeight;
     // eyes: crouch lowers them smoothly; steps up and lifts are eased, falls and jumps are exact
@@ -439,7 +451,7 @@ const VM = (() => {
     // aim assist for touch and controllers: a little stickiness near rivals in sight
     assist(me, view, dt);
     // weapon switching: down, swap, up
-    if (st.sw) { st.sw.t += dt / 0.45; if (st.sw.t >= 0.5 && st.wp !== st.sw.to) { st.wp = st.sw.to; st.act = null; } if (st.sw.t >= 1) st.sw = null; }
+    if (st.sw) { st.sw.t += dt / SWITCH_T; if (st.sw.t >= 0.5 && st.wp !== st.sw.to) { st.wp = st.sw.to; st.act = null; } if (st.sw.t >= 1) st.sw = null; }
     else if ((me.wp | 0) !== st.wp && (me.switchT || 0) <= 0) st.wp = me.wp | 0;   // the host says otherwise: follow it
     if (st.act) { st.act.t += dt / st.act.dur; if (st.act.t >= 1 || (st.act.kind === 'reload' && st.act.wp !== st.wp)) st.act = null; }
     if (st.act && st.act.kind === 'reload' && me.reloadT <= 0 && st.act.t > 0.25 && !(App.net && App.net.role === 'client')) st.act = null;
@@ -702,7 +714,7 @@ const VM = (() => {
   }
   function setSlot(slot) { if (slot === st.slot || slot < 0) return; st.slot = slot; armR.color(COLORS[slot].hex); armL.color(COLORS[slot].hex); }
   return {
-    st, SET, place, render, fire, magnet, startSwitch, startReload, inspect, hurt, onEvent, setActive, reset, lookDelta, face, aimPoint, muzzleWorld, weaponMesh, setSlot,
+    st, SET, place, render, fire, magnet, startSwitch, startReload, inspect, hurt, onEvent, setActive, reset, lookDelta, touchLook, face, aimPoint, muzzleWorld, weaponMesh, setSlot,
     get active() { return st.on; }, get ads() { return st.ads; }, get pitch() { return st.pitch; }, set pitch(v) { st.pitch = v; },
     get wp() { return st.sw ? st.sw.to : st.wp; }, puffAt: puff,
     dbg: { guns, armL, armR, mag, crank, scene, vcam, root, WDEF, S, AA, resetAssist },
