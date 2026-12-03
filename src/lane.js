@@ -244,6 +244,7 @@ const LaneScene = (() => {
   // a rounded lump of snow (a squashed, slightly uneven sphere)
   function lumpG(x, y, z, rx, ry, rz, seg = 8, full = false) {
     // (a mound: only the top half, the rest is underground or inside what it sits on, so half the triangles)
+    full = full || y > 0.05;
     const g = full ? new THREE.SphereGeometry(1, seg, Math.max(6, seg - 4)) : new THREE.SphereGeometry(1, seg, Math.max(3, Math.round((seg - 4) / 2)), 0, TAU, 0, Math.PI / 2);
     warp(g, v => { const k = 1 + 0.08 * Math.sin(v.x * 5 + v.z * 3) + 0.05 * Math.sin(v.y * 7); v.x *= rx * k; v.y *= ry * k; v.z *= rz * k; v.x += x; v.y += y; v.z += z; });
     g.computeVertexNormals(); return g;
@@ -346,8 +347,9 @@ const LaneScene = (() => {
     const lods = [], culls = [];
     function lodUpdate(cp) {
       const LD = LOWP ? 22 : 34;
-      for (const L of lods) { const near = cp.distanceTo(L.c) - L.r * 0.6 < LD; L.near.visible = near; L.far.visible = !near; }
-      for (const C of culls) C.mesh.visible = cp.distanceTo(C.c) - C.r < C.d;
+      // (each switches a few metres apart going out and coming back, so standing at the edge never flickers)
+      for (const L of lods) { const d = cp.distanceTo(L.c) - L.r * 0.6, near = L.near.visible ? d < LD + 4 : d < LD; L.near.visible = near; L.far.visible = !near; }
+      for (const C of culls) { const d = cp.distanceTo(C.c) - C.r; C.mesh.visible = C.mesh.visible ? d < C.d + 5 : d < C.d; }
     }
     // a painted image from the pack drawn into one of the canvas textures, replacing what the code painted there
     function paint(t, key) {
@@ -803,8 +805,8 @@ const LaneScene = (() => {
           { vec2 q = vWP.xz * 2.5, cell = floor(q); float r = fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453);
             vec2 f = fract(q) - 0.5 - (vec2(fract(r * 13.7), fract(r * 7.3)) - 0.5) * 0.6;
             float tw = step(0.9, r) * max(0.0, sin(uTime * (1.5 + r * 3.0) + r * 40.0));
-            float fade = 1.0 - smoothstep(5.0, 18.0, distance(vWP, cameraPosition));
-            totalEmissiveRadiance += vec3(1.0, 0.96, 0.88) * tw * tw * smoothstep(0.08, 0.0, length(f)) * fade; }`);
+            float fade = 1.0 - smoothstep(3.0, 11.0, distance(vWP, cameraPosition));
+            totalEmissiveRadiance += vec3(1.0, 0.96, 0.88) * tw * tw * smoothstep(0.12, 0.02, length(f)) * fade; }`);
     };
     mat.customProgramCacheKey = () => 'snowground';
   }

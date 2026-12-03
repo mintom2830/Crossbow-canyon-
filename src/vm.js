@@ -438,7 +438,7 @@ const VM = (() => {
     // lens: your field of view, wider when sprinting, zoomed by the sights
     const zoom = 1 + (W.zoom - 1) * st.ads, hf = SET.fov * (1 + st.sprint * 0.06);
     const v = Math.min(hfovToV(hf, aspect), 100), fov = 2 * Math.atan(Math.tan(v * Math.PI / 360) / zoom) * 180 / Math.PI;
-    if (Math.abs(wcam.fov - fov) > 0.01 || wcam.near !== 0.05 || wcam.aspect !== aspect) { wcam.fov = fov; wcam.near = 0.05; wcam.aspect = aspect; wcam.updateProjectionMatrix(); }
+    if (Math.abs(wcam.fov - fov) > 0.01 || wcam.near !== 0.09 || wcam.aspect !== aspect) { wcam.fov = fov; wcam.near = 0.09; wcam.aspect = aspect; wcam.updateProjectionMatrix(); }   // (your hands have their own camera; a deeper near plane keeps the far depth precise)
     const vf2 = Math.min(SET.vmFov, 85) * (1 - st.ads * 0.06);
     if (vcam.fov !== vf2 || vcam.aspect !== aspect) { vcam.fov = vf2; vcam.aspect = aspect; vcam.updateProjectionMatrix(); }
     // the scene's light, seen from where you look, so the hands are lit like the world around them

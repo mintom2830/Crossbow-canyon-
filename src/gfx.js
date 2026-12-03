@@ -18,7 +18,10 @@ const GFX = (() => {
   //   Settings > Movie look turns it off on slow devices (the picture is then drawn straight to the screen).
   const POST = (() => {
     const gl2 = renderer.capabilities.isWebGL2, opt = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat, stencilBuffer: false };
-    const main = gl2 && !LOW && THREE.WebGLMultisampleRenderTarget ? new THREE.WebGLMultisampleRenderTarget(4, 4, opt) : new THREE.WebGLRenderTarget(4, 4, opt);
+    // (with a stencil, three.js gives the frame a 24-bit depth buffer; without one only 16 bits, and far-off surfaces close
+    // together, a roof and its snow, a wall and its window, would flicker through each other)
+    const mopt = { ...opt, depthBuffer: true, stencilBuffer: true };
+    const main = gl2 && !LOW && THREE.WebGLMultisampleRenderTarget ? new THREE.WebGLMultisampleRenderTarget(4, 4, mopt) : new THREE.WebGLRenderTarget(4, 4, mopt);
     if (main.isWebGLMultisampleRenderTarget) main.samples = 4;
     const half = () => new THREE.WebGLRenderTarget(4, 4, { ...opt, depthBuffer: false });
     const bA = half(), bB = half(), cA = half(), cB = half();
@@ -63,7 +66,7 @@ const GFX = (() => {
     function size() {
       renderer.getDrawingBufferSize(W); main.setSize(W.x, W.y);
       const w4 = Math.max(4, W.x >> 2), h4 = Math.max(4, W.y >> 2), w8 = Math.max(4, W.x >> 3), h8 = Math.max(4, W.y >> 3);
-      bA.setSize(w4, h4); bB.setSize(w4, h4); cA.setSize(w8, h8); cB.setSize(w8, h8);
+      bA.setSize(w4, h4); bB.setSize(w4, h4); cA.setSize(w4, h4); cB.setSize(w4, h4);
       comp.uniforms.uAspect.value = W.x / Math.max(1, W.y);
     }
     const pass = (m, to) => { quad.material = m; renderer.setRenderTarget(to); renderer.render(qScene, qCam); };
@@ -79,9 +82,9 @@ const GFX = (() => {
           blur.uniforms.tSrc.value = bB.texture; blur.uniforms.uDir.value.set(0, (1 + i * 1.5) / bA.height); pass(blur, bA);
         }
         if (comp.uniforms.uHaze.value > 0) {   // (the haze: skipped where it's switched off, on phones and the notebook page)
-          down.uniforms.tSrc.value = main.texture; down.uniforms.uTex.value.set(2 / W.x, 2 / W.y); pass(down, cA);
-          blur.uniforms.tSrc.value = cA.texture; blur.uniforms.uDir.value.set(1.5 / cA.width, 0); pass(blur, cB);
-          blur.uniforms.tSrc.value = cB.texture; blur.uniforms.uDir.value.set(0, 1.5 / cA.height); pass(blur, cA);
+          down.uniforms.tSrc.value = main.texture; down.uniforms.uTex.value.set(1 / W.x, 1 / W.y); pass(down, cA);
+          blur.uniforms.tSrc.value = cA.texture; blur.uniforms.uDir.value.set(2.5 / cA.width, 0); pass(blur, cB);
+          blur.uniforms.tSrc.value = cB.texture; blur.uniforms.uDir.value.set(0, 2.5 / cA.height); pass(blur, cA);
         }
         const u = comp.uniforms; u.tScene.value = main.texture; u.tGlow.value = bA.texture; u.tHaze.value = cA.texture; u.uTime.value = t % 100; u.uHurt.value = this.hurt;
         pass(comp, null);
@@ -683,13 +686,14 @@ const GFX = (() => {
       this.root.visible = !p.out && (!dead || this.fallT < 1.2);
       this.model.visible = show;
       this.root.position.set(p.x, p.y, p.z);
-      { const far = camera.position.distanceTo(this.root.position) > (LOW ? 16 : 26); if (far !== this.inkFar) { this.inkFar = far; for (const o of this.outlines) o.visible = !this.fp && !far; for (const h of this.gunHulls) showAll(h, !far); } }
+      { const dd = camera.position.distanceTo(this.root.position), T = LOW ? 16 : 26, far = this.inkFar ? dd > T - 2 : dd > T + 2; if (far !== this.inkFar) { this.inkFar = far; for (const o of this.outlines) o.visible = !this.fp && !far; for (const h of this.gunHulls) showAll(h, !far); } }
       this.yaw += angDiff(this.yaw, p.yaw) * Math.min(1, dt * (local ? 30 : 16));
       this.root.rotation.set(0, this.yaw, 0);
       // crouching: a cartoon squash that keeps the feet on the ground
       this.crouchW += ((p.crouch && !dead ? 1 : 0) - this.crouchW) * Math.min(1, dt * 12);
       const cw = this.crouchW; this.spin.scale.set(1 + 0.1 * cw, 1 - 0.3 * cw, 1 + 0.1 * cw); this.spin.position.y = H / 2 * (1 - 0.3 * cw);
       const sp = Math.hypot(p.vx, p.vz);
+      this.airT = p.ground ? 0 : (this.airT || 0) + dt; if (!p.ground) this.lastAir = this.airT;   // (how long the last time off the ground lasted)
       // lean: forward into a run, toward where the doodle is speeding up or turning (a stop throws it back a little)
       { const k = 1 / Math.max(dt, 1e-3), ax = clamp((p.vx - this.pvx) * k, -40, 40), az = clamp((p.vz - this.pvz) * k, -40, 40); this.pvx = p.vx; this.pvz = p.vz;
         this.acx += (ax - this.acx) * Math.min(1, dt * 7); this.acz += (az - this.acz) * Math.min(1, dt * 7);
@@ -700,11 +704,12 @@ const GFX = (() => {
       let anim;
       if (dead || p.emote === 2) anim = 'hurt';
       else if (p.dash) anim = 'dash';
-      else if (!p.ground) anim = p.vy > 0 ? 'jump' : 'fall';
+      // (steady: a step up or down a curb doesn't flash the jump pose, and speeds near the walk/run line don't flicker)
+      else if (!p.ground && (this.airT > 0.12 || p.vy > 2.5)) anim = p.vy > 0 ? 'jump' : 'fall';
       else if (p.stun) anim = 'hurt';
       else if (p.emote === 1 || (ended && this.slot === winSlot)) anim = 'win';
-      else if (sp > 3.4) anim = 'run';
-      else if (sp > 0.25) anim = 'walk';
+      else if (sp > (this.current === 'run' ? 3.0 : 3.8)) anim = 'run';
+      else if (sp > (this.current === 'walk' || this.current === 'run' ? 0.18 : 0.35)) anim = 'walk';
       else anim = 'idle';
       if (anim === 'hurt' && this.current === 'hurt' && p.stun && !dead && p.emote !== 2) {} else this.play(anim, anim === 'jump' || anim === 'dash' || anim === 'hurt' ? 0.08 : 0.18);
       // the walk and run cycles are timed to the real speed, so feet don't slide
@@ -1036,7 +1041,7 @@ const GFX = (() => {
       case 'splash': { const [x, z] = a; for (let k = 0; k < 14; k++) puff(clamp(x, -HALF, HALF), -0.4, clamp(z, -HALF, HALF), { vx: rand(-2, 2), vy: rand(2, 5), vz: rand(-2, 2), c: k % 2 ? '#fbf8ee' : '#b9d3ef', s0: 0.12, s1: 0.3, life: 0.7, g: 10 }); SFX.play('splash', near(x, z) ? 0.8 : 0.3); break; }
       case 'jump': if (a[0] === view.localSlot) SFX.play('jump', 0.5); break;
       case 'jump2': { const r = rigs[a[0]]; if (r) r.flip = 1e-4; const p = P[a[0]]; if (p) for (let k = 0; k < 5; k++) puff(p.x, p.y, p.z, { vx: rand(-1.5, 1.5), vz: rand(-1.5, 1.5), vy: -1, c: '#ffffff', s0: 0.08, s1: 0.2, life: 0.3 }); if (a[0] === view.localSlot) SFX.play('jump', 0.6, 1.4); break; }
-      case 'land': { const r = rigs[a[0]]; if (r) r.landT = 0.32; const p = P[a[0]]; if (p) for (let k = 0; k < 6; k++) puff(p.x + rand(-0.3, 0.3), p.y + 0.05, p.z + rand(-0.3, 0.3), { vx: rand(-2, 2), vz: rand(-2, 2), c: '#f4ecd6', s0: 0.08, s1: 0.22, life: 0.35 }); break; }
+      case 'land': { const r = rigs[a[0]], big = !r || r.lastAir > 0.22; if (r && big) r.landT = 0.32; const p = P[a[0]]; if (p && big) for (let k = 0; k < 6; k++) puff(p.x + rand(-0.3, 0.3), p.y + 0.05, p.z + rand(-0.3, 0.3), { vx: rand(-2, 2), vz: rand(-2, 2), c: '#f4ecd6', s0: 0.08, s1: 0.22, life: 0.35 }); break; }
       case 'dash': { const p = P[a[0]]; if (p) for (let k = 0; k < 5; k++) puff(p.x, p.y + 0.5, p.z, { vx: rand(-1, 1), vy: rand(0, 1), vz: rand(-1, 1), c: '#ffffff', s0: 0.12, s1: 0.3, life: 0.3 }); if (a[0] === view.localSlot) SFX.play('dash', 0.6); break; }
       case 'boing': { const pm = padMeshes[a[0]]; if (pm) pm.t = 0.35; SFX.play('boing', a[1] === view.localSlot ? 0.8 : 0.3); break; }
       case 'tp': { for (const q of [a[0], a[1]]) { const t2 = tpMeshes[q]; for (let k = 0; k < 12; k++) puff(t2.x + rand(-0.5, 0.5), rand(0.1, 1.8), t2.z + rand(-0.5, 0.5), { vy: rand(1, 3), c: t2.color, s0: 0.06, s1: 0.16, life: 0.6 }); } if (a[2] === view.localSlot) SFX.play('tp'); break; }
@@ -1139,6 +1144,16 @@ const GFX = (() => {
     else { Q.stop = true; return; }
     Q.wait = 0.6;
   }
+  // the sun's shadow box follows you, moved only in whole shadow-map texels (in the light's own view), so shadow edges
+  // stay put instead of crawling and shimmering as you walk
+  const SUN_D = new THREE.Vector3(13, 26, 9), SUN_L = SUN_D.clone().normalize(), SUN_R = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), SUN_L).normalize(), SUN_U = new THREE.Vector3().crossVectors(SUN_L, SUN_R);
+  const SUN_TX = 2 * SHD / sun.shadow.mapSize.x, _sp = new THREE.Vector3();
+  function placeSun(x, z) {
+    _sp.set(x, 0, z);
+    const r = Math.round(_sp.dot(SUN_R) / SUN_TX) * SUN_TX, u = Math.round(_sp.dot(SUN_U) / SUN_TX) * SUN_TX, l = _sp.dot(SUN_L);
+    _sp.copy(SUN_R).multiplyScalar(r).addScaledVector(SUN_U, u).addScaledVector(SUN_L, l);
+    sun.target.position.copy(_sp); sun.position.copy(_sp).add(SUN_D);
+  }
   // ---- per frame
   const tpLens = () => { const a = innerWidth / innerHeight, f = a < 1 ? 66 : 50; if (camera.fov !== f || camera.aspect !== a || camera.near !== 0.1) { camera.fov = f; camera.aspect = a; camera.near = 0.1; camera.updateProjectionMatrix(); } };
   function resize() { renderer.setSize(innerWidth, innerHeight, false); tpLens(); POST.size(); pollen.uniforms.uScale.value = innerHeight / 800 * pixelRatio; }
@@ -1172,13 +1187,13 @@ const GFX = (() => {
       const k = view.spawners ? view.spawners[i] || '' : '';
       if (k !== sv.k) { if (sv.mesh) sv.holder.remove(sv.mesh); sv.mesh = k ? itemMesh(k) : null; if (sv.mesh) { sv.holder.add(sv.mesh); sv.pop = 0; sv.hulls = hullsOf(sv.mesh); sv.ink = true; } sv.k = k; }
       // far off, only the glowing ring shows (the item itself is a few pixels there); outlines only up close
-      { const S2 = MAP.spawners[i], d = Math.hypot(camera.position.x - S2.x, camera.position.y - S2.y, camera.position.z - S2.z); sv.holder.visible = d < 48; const ink = d < 15; if (sv.mesh && ink !== sv.ink) { sv.ink = ink; showAll(sv.hulls, ink); } }
+      { const S2 = MAP.spawners[i], d = Math.hypot(camera.position.x - S2.x, camera.position.y - S2.y, camera.position.z - S2.z); sv.holder.visible = sv.holder.visible ? d < 50 : d < 46; const ink = sv.ink ? d < 16.5 : d < 13.5; if (sv.mesh && ink !== sv.ink) { sv.ink = ink; showAll(sv.hulls, ink); } }
       sv.glow.material.color.set(k ? ITEM_COLOR[k] : '#d6d0c0'); sv.glow.material.opacity = k ? 0.7 + Math.sin(timeU.value * 4) * 0.2 : 0.3;
       if (sv.mesh) { sv.pop = Math.min(1, (sv.pop || 0) + dt * 3); sv.holder.position.y = 0.85 + Math.sin(timeU.value * 2.4 + i) * 0.12; sv.holder.rotation.y += dt * 1.6; sv.holder.scale.setScalar(smooth(sv.pop) * (sv.S.big ? 1.3 : 1)); }
     });
     const seenDrops = new Set();
     for (const d of view.drops || []) { seenDrops.add(d.id); let m = dropMeshes.get(d.id); if (!m) { m = itemMesh('h'); m.userData.hulls = hullsOf(m); m.userData.ink = true; scene.add(m); dropMeshes.set(d.id, m); } m.position.set(d.x, 0.55 + Math.sin(timeU.value * 3 + d.id) * 0.1, d.z); m.rotation.y += dt * 2;
-      const dd = camera.position.distanceTo(m.position); m.visible = dd < 48; const ink = dd < 15; if (ink !== m.userData.ink) { m.userData.ink = ink; showAll(m.userData.hulls, ink); } }
+      const dd = camera.position.distanceTo(m.position); m.visible = m.visible ? dd < 50 : dd < 46; const ink = m.userData.ink ? dd < 16.5 : dd < 13.5; if (ink !== m.userData.ink) { m.userData.ink = ink; showAll(m.userData.hulls, ink); } }
     for (const [id, m] of dropMeshes) if (!seenDrops.has(id)) { scene.remove(m); dropMeshes.delete(id); }
     targetViews.forEach((tv, i) => { tv.g.visible = !!view.practice; const down = view.targets ? view.targets[i] : false; tv.hinge.rotation.x += ((down ? -(Math.PI / 2 - 0.1) : 0) - tv.hinge.rotation.x) * Math.min(1, dt * (down ? 12 : 5)); });
     // doodles
@@ -1209,7 +1224,7 @@ const GFX = (() => {
     let filmed = false;
     if (focus) {
       cam.t = t;
-      sun.position.set(focus.x + 13, 26, focus.z + 9); sun.target.position.set(focus.x, 0, focus.z);
+      placeSun(focus.x, focus.z);
       if (fp) VM.place(focus, view, dt);
       else { tpLens(); updateCamera(focus, aim, dt); const lr = rigs[view.localSlot]; if (lr && cam.eff < 1.1) lr.model.visible = false; }
       filmed = filmCamera(view, dt, focus);
