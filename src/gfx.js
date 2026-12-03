@@ -74,13 +74,15 @@ const GFX = (() => {
       end(t) {
         if (!active) return;
         bright.uniforms.tSrc.value = main.texture; bright.uniforms.uTex.value.set(1 / W.x, 1 / W.y); pass(bright, bA);
-        for (let i = 0; i < 2; i++) {   // two rounds, wider the second time
+        for (let i = 0; i < (LOW ? 1 : 2); i++) {   // two rounds, wider the second time (one on phones)
           blur.uniforms.tSrc.value = bA.texture; blur.uniforms.uDir.value.set((1 + i * 1.5) / bA.width, 0); pass(blur, bB);
           blur.uniforms.tSrc.value = bB.texture; blur.uniforms.uDir.value.set(0, (1 + i * 1.5) / bA.height); pass(blur, bA);
         }
-        down.uniforms.tSrc.value = main.texture; down.uniforms.uTex.value.set(2 / W.x, 2 / W.y); pass(down, cA);
-        blur.uniforms.tSrc.value = cA.texture; blur.uniforms.uDir.value.set(1.5 / cA.width, 0); pass(blur, cB);
-        blur.uniforms.tSrc.value = cB.texture; blur.uniforms.uDir.value.set(0, 1.5 / cA.height); pass(blur, cA);
+        if (comp.uniforms.uHaze.value > 0) {   // (the haze: skipped where it's switched off, on phones and the notebook page)
+          down.uniforms.tSrc.value = main.texture; down.uniforms.uTex.value.set(2 / W.x, 2 / W.y); pass(down, cA);
+          blur.uniforms.tSrc.value = cA.texture; blur.uniforms.uDir.value.set(1.5 / cA.width, 0); pass(blur, cB);
+          blur.uniforms.tSrc.value = cB.texture; blur.uniforms.uDir.value.set(0, 1.5 / cA.height); pass(blur, cA);
+        }
         const u = comp.uniforms; u.tScene.value = main.texture; u.tGlow.value = bA.texture; u.tHaze.value = cA.texture; u.uTime.value = t % 100; u.uHurt.value = this.hurt;
         pass(comp, null);
       },
@@ -93,12 +95,12 @@ const GFX = (() => {
   const LANE = MAP.id === 'lane';
   const PAINT = LANE || (() => { try { return localStorage.getItem('dp.look') !== 'paper'; } catch { return true; } })();
   // (painted: a warm golden key light and a cool blue sky fill with a violet bounce, as in an animated film's winter evening)
-  if (!PAINT) { POST.u.uHaze.value = 0; POST.u.uGlow.value = 0.5; }   // (the white notebook page needs less of the film treatment)
+  if (!PAINT || LOW) POST.u.uHaze.value = 0; if (!PAINT) POST.u.uGlow.value = 0.5;   // (the white notebook page needs less of the film treatment)
   scene.add(PAINT ? new THREE.HemisphereLight('#dfe6ff', '#a593bd', 0.66) : new THREE.HemisphereLight('#ffffff', '#d9cdb0', 0.66));
   const sun = new THREE.DirectionalLight(PAINT ? '#ffd2a1' : '#fff1d8', PAINT ? 0.78 : 0.85);
   sun.position.set(13, 26, 9); sun.castShadow = true;
   sun.shadow.mapSize.set(LOW ? 1024 : 2048, LOW ? 1024 : 2048);
-  Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 4, far: 90 });  // follows the camera's focus
+  const SHD = LOW ? 24 : 30; Object.assign(sun.shadow.camera, { left: -SHD, right: SHD, top: SHD, bottom: -SHD, near: 4, far: 90 });  // follows the camera's focus (tighter on phones)
   sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03;
   scene.add(sun, sun.target);
 
@@ -435,6 +437,9 @@ const GFX = (() => {
     g.traverse(o => { if (o.isMesh && o.material !== hullMat) o.castShadow = true; });
     return g;
   }
+  // the ink outline shells inside an object (they're left out far away, where they'd be thinner than a pixel)
+  const hullsOf = o => { const out = []; o.traverse(m => { if (m.isMesh && m.material && m.material.side === THREE.BackSide) out.push(m); }); return out; };
+  const showAll = (list, on) => { for (const m of list) m.visible = on; };
   const ITEM_COLOR = { h: '#ff8fa3', s: '#7fb3ff', b: '#9fe6ff', t: '#ffd93d', p: '#ff9a1f' };
   const spawnerViews = MAP.spawners.map(S => {
     const g = new THREE.Group(); g.position.set(S.x, S.y, S.z); scene.add(g);
@@ -486,10 +491,13 @@ const GFX = (() => {
   for (let i = 0; i < DEB_N; i++) debMesh.setMatrixAt(i, hide);
   for (let i = 0; i < SHOT_N; i++) shotMesh.setMatrixAt(i, hide);
   fxMesh.setColorAt(0, _c.set('#fff')); debMesh.setColorAt(0, _c);
+  const fxFree = () => { for (let i = 0; i < FX_N; i++) if (!fxPool[i].on) return i; return -1; };
   function puff(x, y, z, o = {}) {
-    const p = fxPool[fxNext]; fxNext = (fxNext + 1) % FX_N;
+    let idx = fxFree(); if (idx < 0) { idx = fxNext; fxNext = (fxNext + 1) % FX_N; }
+    const p = fxPool[idx];
     Object.assign(p, { on: true, x, y, z, vx: o.vx || 0, vy: o.vy || 0, vz: o.vz || 0, g: o.g || 0, t: 0, life: o.life || 0.4, s0: o.s0 ?? 0.12, s1: o.s1 ?? 0.35, drag: o.drag ?? 2 });
-    fxMesh.setColorAt(fxPool.indexOf(p), _c.set(o.c || '#ffffff')); fxMesh.instanceColor.needsUpdate = true;
+    _m4.makeScale(p.s0, p.s0, p.s0).setPosition(x, y, z); fxMesh.setMatrixAt(idx, _m4);
+    fxMesh.setColorAt(idx, _c.set(o.c || '#ffffff')); fxMesh.instanceColor.needsUpdate = true;
   }
   function debris(x, y, z, color, n = 8, sz = 0.18, spd = 5) {
     for (let k = 0; k < n; k++) {
@@ -499,27 +507,32 @@ const GFX = (() => {
       debMesh.setColorAt(idx, _c.set(color)); debMesh.instanceColor.needsUpdate = true;
     }
   }
+  // (only as many instances are drawn as are in use: the pools are big, but most of the time nearly empty)
   function updateFx(dt) {
+    let top = -1;
     for (let i = 0; i < FX_N; i++) {
       const p = fxPool[i]; if (!p.on) continue;
       p.t += dt; const u = p.t / p.life;
       if (u >= 1) { p.on = false; fxMesh.setMatrixAt(i, hide); continue; }
+      top = i;
       const k = Math.exp(-p.drag * dt); p.vx *= k; p.vz *= k; p.vy = p.vy * k - p.g * dt;
       p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
       const s = lerp(p.s0, p.s1, Math.sqrt(u)) * (u > 0.7 ? 1 - (u - 0.7) / 0.3 : 1);
       _m4.makeScale(s, s, s).setPosition(p.x, p.y, p.z); fxMesh.setMatrixAt(i, _m4);
     }
-    fxMesh.instanceMatrix.needsUpdate = true;
+    fxMesh.count = top + 1; if (top >= 0) fxMesh.instanceMatrix.needsUpdate = true;
+    top = -1;
     for (let i = 0; i < DEB_N; i++) {
       const p = debPool[i]; if (!p.on) continue;
       p.t += dt; if (p.t > p.life) { p.on = false; debMesh.setMatrixAt(i, hide); continue; }
+      top = i;
       p.vy -= GRAV * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.rx += p.wr * dt; p.ry += p.wr * 0.7 * dt;
       const fl = onPage(p.x, p.z) ? p.s / 2 : -7 * SC + 0.1;
       if (p.y < fl) { p.y = fl; p.vy = -p.vy * 0.35; p.vx *= 0.6; p.vz *= 0.6; p.wr *= 0.5; }
       const s = p.s * (p.t > p.life - 0.3 ? (p.life - p.t) / 0.3 : 1);
       _q.setFromEuler(_e.set(p.rx, p.ry, 0)); _m4.compose(_v.set(p.x, p.y, p.z), _q, _s.set(s, s, s)); debMesh.setMatrixAt(i, _m4);
     }
-    debMesh.instanceMatrix.needsUpdate = true;
+    debMesh.count = top + 1; if (top >= 0) debMesh.instanceMatrix.needsUpdate = true;
   }
 
   // ---- doodles: four copies of your model, one colour each, with their own animation mixers
@@ -609,6 +622,7 @@ const GFX = (() => {
       this.root.add(this.tip); this.tip.add(this.spin); this.spin.position.y = H / 2; scene.add(this.root);
       this.model = cloneModel(TEMPLATE);
       this.model.traverse(o => { if (o.isMesh && !o.userData.outline) { o.material = slotMats[slot]; o.castShadow = true; } });
+      this.outlines = []; this.model.traverse(o => { if (o.userData.outline) this.outlines.push(o); }); this.inkFar = false;
       this.spin.add(this.model);
       this.mixer = new THREE.AnimationMixer(this.model); this.acts = {}; this.current = '';
       for (const c of CLIPS) this.acts[c.name] = this.mixer.clipAction(c);
@@ -624,6 +638,7 @@ const GFX = (() => {
       // the pen blaster and pencil rifle in this doodle's hand (the finger gun is the hand itself)
       this.guns = [null, VM.weaponMesh(1), VM.weaponMesh(2)];
       for (const g of this.guns) if (g) { g.visible = false; scene.add(g); }
+      this.gunHulls = this.guns.map(g => g ? hullsOf(g) : []);
       this.wp = 0; this.swT = 0; this.crouchW = 0; this.flT = 0; this.flX = 0; this.flZ = 0; this.fp = false; this.relSpin = 0;
       // cartoon life: lean, stretch, the hit flash, the pop when they come back, the look about when idle
       this.pvx = 0; this.pvz = 0; this.acx = 0; this.acz = 0; this.lnX = 0; this.lnZ = 0; this.stretch = 0; this.flashT = 0; this.popT = 1; this.dustT = 0; this.lookY = 0; this.lookTo = 0; this.lookT = 2; this.poofed = false;
@@ -632,7 +647,7 @@ const GFX = (() => {
     // in first person your own doodle is drawn only into the shadows (you still see your shadow; the body never blocks the view)
     setFP(on) {
       if (on === this.fp) return; this.fp = on;
-      this.model.traverse(o => { if (!o.isMesh) return; if (o.userData.outline) o.visible = !on; else o.material = on ? (SKINNED ? shadowOnlySkin : shadowOnly) : slotMats[this.slot]; });
+      this.model.traverse(o => { if (!o.isMesh) return; if (o.userData.outline) o.visible = !on && !this.inkFar; else o.material = on ? (SKINNED ? shadowOnlySkin : shadowOnly) : slotMats[this.slot]; });
       this.ring.visible = !on;
     }
     flinch(fx, fz) { const d = Math.hypot(fx, fz) || 1; this.flX = fx / d; this.flZ = fz / d; this.flT = 0.28; }
@@ -668,6 +683,7 @@ const GFX = (() => {
       this.root.visible = !p.out && (!dead || this.fallT < 1.2);
       this.model.visible = show;
       this.root.position.set(p.x, p.y, p.z);
+      { const far = camera.position.distanceTo(this.root.position) > (LOW ? 16 : 26); if (far !== this.inkFar) { this.inkFar = far; for (const o of this.outlines) o.visible = !this.fp && !far; for (const h of this.gunHulls) showAll(h, !far); } }
       this.yaw += angDiff(this.yaw, p.yaw) * Math.min(1, dt * (local ? 30 : 16));
       this.root.rotation.set(0, this.yaw, 0);
       // crouching: a cartoon squash that keeps the feet on the ground
@@ -889,8 +905,7 @@ const GFX = (() => {
       _m4.makeScale(sz, sz, sz).setPosition(x, y, z); shotMesh.setMatrixAt(i++, _m4);
       if ((s.trail += dt) > 0.03) { s.trail = 0; puff(x, y, z, { c: '#565878', s0: sz * 0.8, s1: sz * 0.3, life: 0.22, drag: 0 }); }
     }
-    for (let k = i; k < SHOT_N; k++) shotMesh.setMatrixAt(k, hide);
-    shotMesh.instanceMatrix.needsUpdate = true;
+    shotMesh.count = i; if (i || shotMesh.userData.n) shotMesh.instanceMatrix.needsUpdate = true; shotMesh.userData.n = i;
   }
 
   // ---- the lock-on marker: red-and-yellow brackets on the rival you're locked on to, drawn over everything
@@ -1056,14 +1071,14 @@ const GFX = (() => {
       Object.assign(c, { on: true, x: x + Math.cos(a) * d, y: y + rand(-0.5, 1.2), z: z + Math.sin(a) * d, vx: Math.cos(a) * rand(1, 3.5), vy: rand(1, 4), vz: Math.sin(a) * rand(1, 3.5), rx: rand(0, TAU), ry: rand(0, TAU), wx: rand(-9, 9), wy: rand(-6, 6), t: 0, life: rand(3, 4.5), ph: rand(0, TAU) }); }
   }
   function updateConfetti(dt) {
-    let any = false;
-    for (let i = 0; i < CF_N; i++) { const c = cfPool[i]; if (!c.on) continue; any = true;
+    let any = false, top = -1;
+    for (let i = 0; i < CF_N; i++) { const c = cfPool[i]; if (!c.on) continue; any = true; top = i;
       c.t += dt; if (c.t > c.life) { c.on = false; cfMesh.setMatrixAt(i, hide); continue; }
       c.vy = Math.max(c.vy - 9 * dt, -1.6); c.vx *= Math.exp(-dt * 1.5); c.vz *= Math.exp(-dt * 1.5);
       c.x += (c.vx + Math.sin(c.t * 3 + c.ph) * 0.6) * dt; c.y += c.vy * dt; c.z += (c.vz + Math.cos(c.t * 2.6 + c.ph) * 0.6) * dt; c.rx += c.wx * dt; c.ry += c.wy * dt;
       const sc = Math.min(1, (c.life - c.t) * 2);
       _m4.compose(_v.set(c.x, c.y, c.z), _q.setFromEuler(_e.set(c.rx, c.ry, 0)), _s.set(sc, sc, sc)); cfMesh.setMatrixAt(i, _m4); }
-    if (any || cfMesh.userData.any) cfMesh.instanceMatrix.needsUpdate = true; cfMesh.userData.any = any;
+    cfMesh.count = top + 1; if (any || cfMesh.userData.any) cfMesh.instanceMatrix.needsUpdate = true; cfMesh.userData.any = any;
   }
 
   // ---- match moments, filmed: during the countdown the camera sweeps in from high over the village and swoops down to you;
@@ -1102,8 +1117,29 @@ const GFX = (() => {
     return 'win';
   }
 
+  // ---- keeping it smooth: while frames run long, draw fewer pixels (down to 0.75 of the screen's on phones), then drop the
+  // movie look's extra passes. After each step it checks that it helped; if not, the frame rate is capped by something
+  // else (a 30 Hz screen, battery saver), so it puts that step back and stops.
+  let fpsS = 60;
+  const PR_MIN = TOUCH ? 0.75 : 1, Q = { t: 0, n: 0, sum: 0, last: null, stop: false, post: true, wait: 3 };
+  const setPR = v => { pixelRatio = v; renderer.setPixelRatio(v); resize(); };
+  function adapt(dt) {
+    if (Q.stop) return;
+    if (Q.wait > 0) { Q.wait -= dt; return; }   // (not while loading or right after a change)
+    Q.t += dt; Q.sum += dt; Q.n++;
+    if (Q.t < 2.5) return;
+    const avg = Q.sum / Q.n; Q.t = Q.sum = Q.n = 0;
+    if (Q.last) {
+      const L = Q.last; Q.last = null;
+      if (avg > L.avg * 0.93) { if (L.kind === 'pr') setPR(L.from); else Q.post = true; Q.stop = true; return; }
+    }
+    if (avg <= 1 / 48) return;
+    if (pixelRatio > PR_MIN + 0.01) { Q.last = { avg, kind: 'pr', from: pixelRatio }; setPR(Math.max(PR_MIN, pixelRatio - 0.25)); }
+    else if (Q.post && SET.movie) { Q.last = { avg, kind: 'post' }; Q.post = false; }
+    else { Q.stop = true; return; }
+    Q.wait = 0.6;
+  }
   // ---- per frame
-  let qualityT = 0, qualityN = 0, qualitySum = 0;
   const tpLens = () => { const a = innerWidth / innerHeight, f = a < 1 ? 66 : 50; if (camera.fov !== f || camera.aspect !== a || camera.near !== 0.1) { camera.fov = f; camera.aspect = a; camera.near = 0.1; camera.updateProjectionMatrix(); } };
   function resize() { renderer.setSize(innerWidth, innerHeight, false); tpLens(); POST.size(); pollen.uniforms.uScale.value = innerHeight / 800 * pixelRatio; }
   addEventListener('resize', resize); resize();
@@ -1134,12 +1170,15 @@ const GFX = (() => {
     zone.visible = !!view.sd; if (view.sd) { const r = Math.min(100, view.zone); zone.scale.set(r, 1, r); }
     spawnerViews.forEach((sv, i) => {
       const k = view.spawners ? view.spawners[i] || '' : '';
-      if (k !== sv.k) { if (sv.mesh) sv.holder.remove(sv.mesh); sv.mesh = k ? itemMesh(k) : null; if (sv.mesh) { sv.holder.add(sv.mesh); sv.pop = 0; } sv.k = k; }
+      if (k !== sv.k) { if (sv.mesh) sv.holder.remove(sv.mesh); sv.mesh = k ? itemMesh(k) : null; if (sv.mesh) { sv.holder.add(sv.mesh); sv.pop = 0; sv.hulls = hullsOf(sv.mesh); sv.ink = true; } sv.k = k; }
+      // far off, only the glowing ring shows (the item itself is a few pixels there); outlines only up close
+      { const S2 = MAP.spawners[i], d = Math.hypot(camera.position.x - S2.x, camera.position.y - S2.y, camera.position.z - S2.z); sv.holder.visible = d < 48; const ink = d < 15; if (sv.mesh && ink !== sv.ink) { sv.ink = ink; showAll(sv.hulls, ink); } }
       sv.glow.material.color.set(k ? ITEM_COLOR[k] : '#d6d0c0'); sv.glow.material.opacity = k ? 0.7 + Math.sin(timeU.value * 4) * 0.2 : 0.3;
       if (sv.mesh) { sv.pop = Math.min(1, (sv.pop || 0) + dt * 3); sv.holder.position.y = 0.85 + Math.sin(timeU.value * 2.4 + i) * 0.12; sv.holder.rotation.y += dt * 1.6; sv.holder.scale.setScalar(smooth(sv.pop) * (sv.S.big ? 1.3 : 1)); }
     });
     const seenDrops = new Set();
-    for (const d of view.drops || []) { seenDrops.add(d.id); let m = dropMeshes.get(d.id); if (!m) { m = itemMesh('h'); scene.add(m); dropMeshes.set(d.id, m); } m.position.set(d.x, 0.55 + Math.sin(timeU.value * 3 + d.id) * 0.1, d.z); m.rotation.y += dt * 2; }
+    for (const d of view.drops || []) { seenDrops.add(d.id); let m = dropMeshes.get(d.id); if (!m) { m = itemMesh('h'); m.userData.hulls = hullsOf(m); m.userData.ink = true; scene.add(m); dropMeshes.set(d.id, m); } m.position.set(d.x, 0.55 + Math.sin(timeU.value * 3 + d.id) * 0.1, d.z); m.rotation.y += dt * 2;
+      const dd = camera.position.distanceTo(m.position); m.visible = dd < 48; const ink = dd < 15; if (ink !== m.userData.ink) { m.userData.ink = ink; showAll(m.userData.hulls, ink); } }
     for (const [id, m] of dropMeshes) if (!seenDrops.has(id)) { scene.remove(m); dropMeshes.delete(id); }
     targetViews.forEach((tv, i) => { tv.g.visible = !!view.practice; const down = view.targets ? view.targets[i] : false; tv.hinge.rotation.x += ((down ? -(Math.PI / 2 - 0.1) : 0) - tv.hinge.rotation.x) * Math.min(1, dt * (down ? 12 : 5)); });
     // doodles
@@ -1177,19 +1216,27 @@ const GFX = (() => {
     }
     rigs.forEach((r, i) => r.setFP(!!fp && i === view.localSlot && (!filmed || filmed === 'close')));
     if (filmed) { const lr = rigs[view.localSlot]; if (lr && !fp && filmed !== 'close') lr.model.visible = lr.root.visible; }
-    POST.begin(SET.movie);
+    POST.begin(SET.movie && Q.post);
     renderer.render(scene, camera);
     if (fp && !filmed) VM.render();
     POST.end(timeU.value);
     updateDmg(dt);
-    // keep it smooth: if frames run long for a few seconds, render fewer pixels
-    qualityT += dt; qualitySum += dt; qualityN++;
-    if (qualityT > 2.5) { const avg = qualitySum / qualityN; if (avg > 1 / 45 && pixelRatio > 1) { pixelRatio = Math.max(1, pixelRatio - 0.25); renderer.setPixelRatio(pixelRatio); resize(); } qualityT = qualitySum = 0; qualityN = 0; }
+    adapt(dt); if (dt > 0) fpsS += (1 / dt - fpsS) * 0.05;
   }
   function buildRigs() { rigs.forEach(r => { scene.remove(r.root); scene.remove(r.blob); }); rigs = [0, 1, 2, 3].map(i => new Rig(i)); }
+  // compile every shader now, behind the loading screen: otherwise the first shot, power-up, far-off tree or confetti
+  // shower would stutter while its shader is built
+  function warmup() {
+    const tmp = new THREE.Group(); for (const k of ['h', 's', 'b', 't', 'p']) tmp.add(itemMesh(k)); scene.add(tmp);
+    const wake = root => { const off = []; root.traverse(o => { if (!o.visible) { off.push(o); o.visible = true; } }); return off; };
+    const off = wake(scene);
+    try { renderer.compile(scene, camera); } catch (e) { /* the first frames compile them instead */ }
+    for (const o of off) o.visible = false; scene.remove(tmp);
+    const V = VM.dbg; if (V && V.scene && V.vcam) { const off2 = wake(V.scene); try { renderer.compile(V.scene, V.vcam); } catch (e) { /* */ } for (const o of off2) o.visible = false; }
+  }
   function hand(slot, out) { return rigs[slot] ? rigs[slot].hand(out) : out; }
   function screenOf(x, y, z, out) { _v.set(x, y, z).project(camera); out.x = (_v.x * 0.5 + 0.5) * innerWidth; out.y = (-_v.y * 0.5 + 0.5) * innerHeight; out.z = _v.z; return out; }
   function clearShots() { shots.clear(); }
   const fpParts = { renderer, camera, toon, sun, ray: (...a) => rayDist(...a), puff };
-  return { paint: PAINT, fp: fpParts, rayDist, decalCount: () => Object.values(decals).reduce((n, D) => n + D.list.filter(d => d.on).length, 0), setLock, info: () => ({ ...renderer.info.render, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures, pr: pixelRatio }), setupModel, buildRigs, frame, onEvent, aimAt, cam, camera, hand, screenOf, clearShots, rigs: () => rigs, LOW, get fps() { return qualityN / Math.max(1e-6, qualitySum); } };
+  return { paint: PAINT, fp: fpParts, rayDist, decalCount: () => Object.values(decals).reduce((n, D) => n + D.list.filter(d => d.on).length, 0), setLock, info: () => ({ ...renderer.info.render, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures, pr: pixelRatio }), setupModel, buildRigs, warmup, frame, onEvent, aimAt, cam, camera, hand, screenOf, clearShots, rigs: () => rigs, LOW, get fps() { return fpsS; }, quality: () => ({ pr: pixelRatio, post: Q.post, stop: Q.stop }) };
 })();

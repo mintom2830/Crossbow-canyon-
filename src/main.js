@@ -248,7 +248,7 @@ function loop(now) {
 (() => {
   const bytes = (() => { const s = atob(MODEL_B64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u.buffer; })();
   new THREE.GLTFLoader().parse(bytes, '', gltf => {
-    GFX.setupModel(gltf); GFX.buildRigs(); GFX.ready = true;
+    GFX.setupModel(gltf); GFX.buildRigs(); GFX.warmup(); GFX.ready = true;
     $('#loading').hidden = true;
     for (const b of ['#bBots', '#bPractice']) $(b).disabled = false;
     show('menu');

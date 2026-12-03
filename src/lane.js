@@ -242,8 +242,9 @@ const LaneScene = (() => {
   }
   const curve = (pts, n) => new THREE.CatmullRomCurve3(pts.map(p => Array.isArray(p) ? V3(...p) : p)).getPoints(n);
   // a rounded lump of snow (a squashed, slightly uneven sphere)
-  function lumpG(x, y, z, rx, ry, rz, seg = 8) {
-    const g = new THREE.SphereGeometry(1, seg, Math.max(6, seg - 4));
+  function lumpG(x, y, z, rx, ry, rz, seg = 8, full = false) {
+    // (a mound: only the top half, the rest is underground or inside what it sits on, so half the triangles)
+    const g = full ? new THREE.SphereGeometry(1, seg, Math.max(6, seg - 4)) : new THREE.SphereGeometry(1, seg, Math.max(3, Math.round((seg - 4) / 2)), 0, TAU, 0, Math.PI / 2);
     warp(g, v => { const k = 1 + 0.08 * Math.sin(v.x * 5 + v.z * 3) + 0.05 * Math.sin(v.y * 7); v.x *= rx * k; v.y *= ry * k; v.z *= rz * k; v.x += x; v.y += y; v.z += z; });
     g.computeVertexNormals(); return g;
   }
@@ -306,10 +307,16 @@ const LaneScene = (() => {
     // the height that gives a model a width (across x)
     const tall = (k, w) => geo[k] ? w / geo[k].userData.size.x * geo[k].userData.size.y : 0;
     // draw everything placed: one instanced mesh per model per patch, with a bounding sphere round that patch's copies
-    function flush(scene, patch = 40) {
+    // keeping it fast: trees and houses switch to their low-detail copy past LOD_D (in smaller patches, so the switch
+    // happens close to each one); small props aren't drawn at all past where the fog hides them; on phones the thin
+    // ones cast no shadow
+    const LOD_PATCH = { oak: 22, fir: 22, house: 30 }, CULL = { lamp: 55, barrel: 45, bench: 50, snowman: 55, well: 70, cart: 75, stall: 85 };
+    const NO_SHADOW_LOW = { lamp: 1, barrel: 1, bench: 1, snowman: 1 };
+    function flush(scene, patch0 = 40) {
       const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = V3(0, 1, 0), p = V3(), s = V3();
       for (const [k, list] of placed) {
         const base = geo[k], far = !!D.models[k].c, R0 = base.boundingSphere.radius, C0 = base.boundingSphere.center;
+        const lodK = LOD_PATCH[k] && geo[k + '.far'] ? k + '.far' : null, patch = lodK ? LOD_PATCH[k] : patch0;
         const groups = new Map();
         for (const it of list) { const key = Math.floor(it[0] / patch) + ',' + Math.floor(it[2] / patch); if (!groups.has(key)) groups.set(key, []); groups.get(key).push(it); }
         for (const items of groups.values()) {
@@ -321,11 +328,26 @@ const LaneScene = (() => {
           g.boundingSphere = new THREE.Sphere(c, Math.max(...cs.map(([v, r]) => v.distanceTo(c) + r)));
           const mesh = new THREE.InstancedMesh(g, material(k), items.length);
           items.forEach((it, i) => { m4.compose(p.set(it[0], it[1], it[2]), q.setFromAxisAngle(up, it[6]), s.set(it[3], it[4], it[5])); mesh.setMatrixAt(i, m4); });
-          mesh.castShadow = !far; mesh.receiveShadow = true;
+          mesh.castShadow = !far && !(LOWP && NO_SHADOW_LOW[k]); mesh.receiveShadow = true;
           scene.add(mesh);
+          if (lodK) {
+            const fb = geo[lodK], fg = new THREE.BufferGeometry();
+            for (const a in fb.attributes) fg.setAttribute(a, fb.attributes[a]);
+            fg.setIndex(fb.index); fg.boundingSphere = g.boundingSphere;
+            const fm = new THREE.InstancedMesh(fg, material(lodK), items.length);
+            for (let i = 0; i < items.length; i++) { mesh.getMatrixAt(i, m4); fm.setMatrixAt(i, m4); }
+            fm.castShadow = false; fm.receiveShadow = true; fm.visible = false; scene.add(fm);
+            lods.push({ near: mesh, far: fm, c: g.boundingSphere.center, r: g.boundingSphere.radius });
+          } else if (CULL[k]) culls.push({ mesh, c: g.boundingSphere.center, r: g.boundingSphere.radius, d: CULL[k] });
         }
       }
       placed.clear();
+    }
+    const lods = [], culls = [];
+    function lodUpdate(cp) {
+      const LD = LOWP ? 22 : 34;
+      for (const L of lods) { const near = cp.distanceTo(L.c) - L.r * 0.6 < LD; L.near.visible = near; L.far.visible = !near; }
+      for (const C of culls) C.mesh.visible = cp.distanceTo(C.c) - C.r < C.d;
     }
     // a painted image from the pack drawn into one of the canvas textures, replacing what the code painted there
     function paint(t, key) {
@@ -337,7 +359,7 @@ const LaneScene = (() => {
     // a model's geometry and texture for use elsewhere (the weapons in hand, the power-ups)
     const model = k => geo[k] ? { geo: geo[k], map: D.models[k].t ? tex(D.models[k].t) : null, foot: geo[k].userData.foot, size: geo[k].userData.size } : null;
     const image = (key, t) => D && D.img && D.img[key] ? picture(D.img[key], t || new THREE.Texture()) : null;
-    return { has: k => !!geo[k], add, tall, flush, paint, geo, material, model, image, any: () => Object.keys(geo).length > 0 };
+    return { has: k => !!geo[k], add, tall, flush, lodUpdate, paint, geo, material, model, image, any: () => Object.keys(geo).length > 0 };
   })();
 
   // ---------------------------------------------------------------- materials
@@ -688,7 +710,7 @@ const LaneScene = (() => {
   function snowman(b) {
     const x = b.cx, z = b.cz;
     if (PK.add('snowman', x, 0, z, 2.15, -0.5)) { put(MAT.snow, lumpG(x, 0, z, 0.8, 0.18, 0.8, 10)); blob(x, z, 1.8, 1.8, 0.4); return; }
-    put(MAT.snow, lumpG(x, 0.5, z, 0.64, 0.56, 0.64, 16)); put(MAT.snow, lumpG(x, 1.18, z, 0.45, 0.42, 0.45, 14)); put(MAT.snow, lumpG(x, 1.7, z, 0.32, 0.31, 0.32, 14));
+    put(MAT.snow, lumpG(x, 0.5, z, 0.64, 0.56, 0.64, 16, true)); put(MAT.snow, lumpG(x, 1.18, z, 0.45, 0.42, 0.45, 14, true)); put(MAT.snow, lumpG(x, 1.7, z, 0.32, 0.31, 0.32, 14, true));
     for (const sd of [-1, 1]) put(MAT.coal, new THREE.SphereGeometry(0.045, 8, 6).translate(x + sd * 0.1, 1.78, z + 0.28));
     for (const y of [1.0, 1.2, 1.4]) put(MAT.coal, new THREE.SphereGeometry(0.05, 8, 6).translate(x, y, z + 0.44 - (y - 1.2) * 0.05));
     put(MAT.carrot, new THREE.ConeGeometry(0.05, 0.3, 8).rotateX(Math.PI / 2).translate(x, 1.7, z + 0.44));
@@ -1248,6 +1270,7 @@ const LaneScene = (() => {
   }
   function update(dt, camera, view) {
     updateLife(dt, camera, view);
+    if (camera) PK.lodUpdate(camera.position);
     if (snowPts) { snowPts.material.uniforms.uCam.value.copy(camera.position); snowPts.material.uniforms.uScale.value = innerHeight / 800; }
     // wood smoke curling out of the chimneys
     if (smokers.length && (smokeT -= dt) <= 0 && LaneScene.puff) { smokeT = 0.32 / smokers.length; const c = smokers[(rnd() * smokers.length) | 0]; LaneScene.puff(c.x + rr(-0.1, 0.1), c.y, c.z + rr(-0.1, 0.1), { vx: rr(0.15, 0.4), vy: rr(0.6, 0.9), vz: rr(-0.1, 0.1), c: '#ddd6cc', s0: 0.22, s1: 0.85, life: 3, drag: 0.3 }); }
