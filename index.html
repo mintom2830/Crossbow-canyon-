@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Toss Tycoon</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; background: #111; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; user-select: none; -webkit-user-select: none; touch-action: none; }
+  #game { display: block; width: 100vw; height: 100vh; }
+  #hud { position: fixed; top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; }
+  .pill { background: rgba(0,0,0,.55); color: #fff; padding: 8px 14px; border-radius: 999px; font-weight: 700; font-size: 18px; }
+  #money { color: #ffd84a; }
+  #shopBtn { pointer-events: auto; background: #2e9b4f; border: none; color: #fff; font-weight: 800; font-size: 18px; padding: 10px 18px; border-radius: 999px; cursor: pointer; box-shadow: 0 3px 0 #1d6b35; }
+  #shopBtn:active { transform: translateY(2px); box-shadow: 0 1px 0 #1d6b35; }
+  #hint { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); color: #fff; background: rgba(0,0,0,.55); padding: 10px 18px; border-radius: 12px; font-weight: 700; font-size: 17px; pointer-events: none; text-align: center; }
+  #result { position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%); background: rgba(20,20,30,.92); color: #fff; padding: 22px 30px; border-radius: 18px; text-align: center; display: none; min-width: 260px; }
+  #result h2 { font-size: 34px; margin-bottom: 6px; }
+  #result .earn { color: #ffd84a; font-size: 28px; font-weight: 800; margin: 8px 0; }
+  #result .best { color: #7fe39a; font-weight: 700; }
+  #result button, #shop button.close { margin-top: 14px; font-size: 18px; font-weight: 800; padding: 10px 22px; border: none; border-radius: 12px; background: #ff8a2a; color: #fff; cursor: pointer; }
+  #shop { position: fixed; inset: 0; z-index: 10; background: rgba(10,10,20,.97); display: none; overflow-y: auto; padding: 20px; color: #fff; }
+  #shop .inner { max-width: 560px; margin: 0 auto; }
+  #shop h2 { font-size: 28px; margin-bottom: 4px; }
+  #shop h3 { margin: 18px 0 8px; color: #9ecbff; }
+  .item { display: flex; align-items: center; gap: 12px; background: #23263a; border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; }
+  .item .icon { font-size: 30px; width: 40px; text-align: center; }
+  .item .info { flex: 1; }
+  .item .name { font-weight: 800; }
+  .item .desc { font-size: 13px; color: #b9bdd6; }
+  .item button { font-weight: 800; padding: 8px 12px; border-radius: 10px; border: none; cursor: pointer; background: #ffd84a; color: #222; min-width: 92px; }
+  .item button:disabled { background: #555; color: #999; cursor: default; }
+  .item button.equipped { background: #2e9b4f; color: #fff; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud">
+  <div>
+    <div class="pill" id="money">$0</div>
+    <div class="pill" id="dist" style="margin-top:6px">0 m</div>
+  </div>
+  <button id="shopBtn">🛒 Shop</button>
+</div>
+<div id="hint">Tap to set the ANGLE</div>
+<div id="result">
+  <h2 id="rDist">0 m</h2>
+  <div class="earn" id="rEarn">+$0</div>
+  <div class="best" id="rBest"></div>
+  <button id="again">Throw again</button>
+</div>
+<div id="shop"><div class="inner">
+  <h2>🛒 Shop</h2>
+  <div id="shopMoney" style="color:#ffd84a;font-weight:800;font-size:20px"></div>
+  <h3>Things to throw</h3>
+  <div id="throwables"></div>
+  <h3>Upgrades</h3>
+  <div id="upgrades"></div>
+  <button class="close" id="closeShop">Back to throwing</button>
+  <div style="margin-top:18px;font-size:12px;color:#777">
+    <a href="#" id="reset" style="color:#777">Reset progress</a>
+  </div>
+</div></div>
+
+<script>
+// ---------- Data ----------
+const THROWABLES = [
+  { id: 'rock',     name: 'Rock',          icon: '🪨', price: 0,      mass: 1.0, drag: 0.0030, bounce: 0.25, lift: 0,     value: 1,  desc: 'Heavy and honest.' },
+  { id: 'ball',     name: 'Baseball',      icon: '⚾', price: 150,    mass: 0.8, drag: 0.0022, bounce: 0.45, lift: 0,     value: 1.2, desc: 'Bounces a bit more.' },
+  { id: 'football', name: 'Football',      icon: '🏈', price: 900,    mass: 0.8, drag: 0.0015, bounce: 0.35, lift: 0,     value: 1.5, desc: 'Aerodynamic spiral.' },
+  { id: 'frisbee',  name: 'Frisbee',       icon: '🥏', price: 4000,   mass: 0.5, drag: 0.0012, bounce: 0.2,  lift: 0.35,  value: 1.8, desc: 'Glides with lift!' },
+  { id: 'chicken',  name: 'Rubber Chicken',icon: '🐔', price: 15000,  mass: 0.7, drag: 0.0016, bounce: 0.75, lift: 0.1,   value: 2.5, desc: 'Super bouncy. Squawk.' },
+  { id: 'rocket',   name: 'Pocket Rocket', icon: '🚀', price: 60000,  mass: 0.9, drag: 0.0008, bounce: 0.3,  lift: 0,     value: 3.5, thrust: 2.2, desc: 'Has its own thrust!' },
+  { id: 'ufo',      name: 'Tiny UFO',      icon: '🛸', price: 300000, mass: 0.6, drag: 0.0006, bounce: 0.5,  lift: 0.55,  value: 6, thrust: 1.5, desc: 'Defies physics a little.' },
+];
+
+const UPGRADES = [
+  { id: 'arm',    name: 'Arm Strength',   icon: '💪', base: 50,  growth: 1.55, max: 30, desc: lvl => `Throw power +${lvl*8}%` },
+  { id: 'aero',   name: 'Aerodynamics',   icon: '🌬️', base: 120, growth: 1.6,  max: 20, desc: lvl => `Air drag -${Math.round((1-Math.pow(0.9,lvl))*100)}%` },
+  { id: 'bounce', name: 'Springy Ground', icon: '🦘', base: 200, growth: 1.65, max: 15, desc: lvl => `Bounce +${lvl*4}%` },
+  { id: 'cash',   name: 'Cash per Meter', icon: '💰', base: 300, growth: 1.7,  max: 25, desc: lvl => `Money x${(1 + lvl*0.25).toFixed(2)}` },
+  { id: 'pads',   name: 'Boost Pads',     icon: '⚡', base: 500, growth: 1.8,  max: 10, desc: lvl => `${lvl} boost pads on the field` },
+  { id: 'meter',  name: 'Slow Meter',     icon: '🐢', base: 250, growth: 2.0,  max: 5,  desc: lvl => `Aim meters ${lvl*12}% slower` },
+];
+
+// ---------- Save ----------
+const SAVE_KEY = 'tossTycoonSave_v1';
+let save = { money: 0, best: 0, owned: ['rock'], equipped: 'rock', up: {} };
+try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s) save = Object.assign(save, s); } catch (e) {}
+function persist() { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); }
+const lvl = id => save.up[id] || 0;
+const upCost = u => Math.round(u.base * Math.pow(u.growth, lvl(u.id)));
+
+// ---------- Canvas ----------
+const cv = document.getElementById('game');
+const ctx = cv.getContext('2d');
+let W, H, DPR;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  cv.width = W * DPR; cv.height = H * DPR;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+window.addEventListener('resize', resize); resize();
+
+const PX_PER_M = 10;          // world pixels per meter
+const groundY = () => H * 0.78;
+const THROWER_X = 80;
+
+// ---------- Game state ----------
+// phases: angle -> power -> flying -> done
+let phase = 'angle';
+let t = 0, angle = 0, power = 0;
+let obj = null, camX = 0, camY = 0, pads = [], particles = [], coins = [];
+let lastBounceSound = 0;
+
+const fmt = n => n >= 1e6 ? '$' + (n/1e6).toFixed(2) + 'M' : n >= 1e4 ? '$' + (n/1e3).toFixed(1) + 'K' : '$' + Math.floor(n).toLocaleString();
+const $ = id => document.getElementById(id);
+function updateHud() {
+  $('money').textContent = fmt(save.money);
+  $('dist').textContent = obj ? Math.max(0, Math.floor((obj.x - THROWER_X) / PX_PER_M)) + ' m' : 'Best: ' + save.best + ' m';
+}
+
+function newRound() {
+  phase = 'angle'; t = 0; obj = null; camX = 0; camY = 0; particles = []; coins = [];
+  // boost pads placed somewhere ahead
+  pads = [];
+  for (let i = 0; i < lvl('pads'); i++) pads.push({ x: THROWER_X + (60 + Math.random() * (80 + save.best * 0.9 + i * 60)) * PX_PER_M, w: 70 });
+  // floating coins for a little extra cash
+  const reach = Math.max(150, save.best * 1.3);
+  for (let i = 0; i < 14; i++) coins.push({ x: THROWER_X + (30 + Math.random() * reach) * PX_PER_M, y: -(30 + Math.random() * reach * 0.6) * PX_PER_M * 0.5, taken: false });
+  $('hint').textContent = 'Tap to set the ANGLE';
+  $('hint').style.display = 'block';
+  $('result').style.display = 'none';
+  updateHud();
+}
+
+function launch() {
+  const th = THROWABLES.find(x => x.id === save.equipped);
+  const strength = (1 + lvl('arm') * 0.08);
+  const speed = (280 + power * 620) * strength; // px/s
+  obj = {
+    th, x: THROWER_X + 20, y: -40, // y relative to ground (negative = up), pixels
+    vx: Math.cos(angle) * speed,
+    vy: -Math.sin(angle) * speed,
+    rot: 0, fuel: th.thrust ? 2.5 : 0, rolling: false, stopped: false, bonus: 0
+  };
+  phase = 'flying';
+  $('hint').style.display = 'none';
+  beep(220, 0.1, 'square');
+}
+
+function input() {
+  if ($('shop').style.display === 'block') return;
+  if (phase === 'angle') { phase = 'power'; t = 0; $('hint').textContent = 'Tap to set the POWER'; beep(440, 0.06); }
+  else if (phase === 'power') launch();
+  else if (phase === 'flying' && obj && obj.th.thrust && obj.fuel > 0) { /* thrust is automatic */ }
+}
+cv.addEventListener('pointerdown', e => { e.preventDefault(); input(); });
+window.addEventListener('keydown', e => { if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); if (phase === 'done') newRound(); else input(); } });
+
+// ---------- Physics ----------
+const G = 900; // px/s^2
+function step(dt) {
+  const slow = 1 - lvl('meter') * 0.12;
+  if (phase === 'angle') { t += dt * 1.6 * slow; angle = (Math.sin(t * 2) * 0.5 + 0.5) * (Math.PI / 2) * 0.95 + 0.04; }
+  else if (phase === 'power') { t += dt * 1.8 * slow; power = Math.abs(Math.sin(t * 2)); }
+  else if (phase === 'flying') {
+    const o = obj, th = o.th;
+    const sub = 4, h = dt / sub;
+    for (let i = 0; i < sub; i++) {
+      const dragK = th.drag * Math.pow(0.9, lvl('aero'));
+      const sp = Math.hypot(o.vx, o.vy);
+      if (!o.rolling) {
+        o.vx -= o.vx * sp * dragK * h * 0.1;
+        o.vy -= o.vy * sp * dragK * h * 0.1;
+        o.vy += G * th.mass * h;
+        // lift: pushes upward proportional to horizontal speed
+        if (th.lift && o.vy > -200) o.vy -= Math.min(G * th.mass * 0.8, th.lift * Math.abs(o.vx) * 0.9 * Math.min(1, sp / 400)) * h;
+        if (o.fuel > 0) {
+          o.fuel -= h;
+          const a = Math.atan2(o.vy, o.vx);
+          o.vx += Math.cos(a) * th.thrust * 400 * h;
+          o.vy += Math.sin(a) * th.thrust * 400 * h;
+          if (Math.random() < 0.6) particles.push({ x: o.x, y: o.y, vx: -o.vx * 0.1 + (Math.random()-0.5)*60, vy: -o.vy*0.1 + (Math.random()-0.5)*60, life: 0.5, c: Math.random() < 0.5 ? '#ffb02e' : '#ff4d2e' });
+        }
+        o.x += o.vx * h; o.y += o.vy * h;
+        o.rot += o.vx * h * 0.02;
+        // ground contact
+        if (o.y >= 0) {
+          o.y = 0;
+          // boost pad?
+          const pad = pads.find(p => o.x > p.x && o.x < p.x + p.w);
+          if (pad) {
+            o.vy = -Math.max(600, Math.abs(o.vy) * 1.1);
+            o.vx = Math.max(o.vx, 500) * 1.25;
+            burst(o.x, 0, '#5ef', 20); beep(880, 0.12, 'triangle');
+            continue;
+          }
+          const b = Math.min(0.92, th.bounce * (1 + lvl('bounce') * 0.04));
+          if (Math.abs(o.vy) > 80) {
+            o.vy = -o.vy * b; o.vx *= 0.8;
+            burst(o.x, 0, '#c9a36b', 6);
+            if (performance.now() - lastBounceSound > 80) { beep(160, 0.05, 'sine'); lastBounceSound = performance.now(); }
+          } else { o.vy = 0; o.rolling = true; }
+        }
+      } else {
+        o.vx = o.vx * Math.pow(0.4, h) - 40 * h; // rolling friction
+        o.x += o.vx * h; o.rot += o.vx * h * 0.02;
+        if (o.vx < 8) { o.stopped = true; }
+      }
+      // coin pickups
+      for (const c of coins) if (!c.taken && Math.hypot(c.x - o.x, c.y - o.y) < 30) {
+        c.taken = true; o.bonus += 10 + Math.floor((c.x - THROWER_X) / PX_PER_M * 0.3);
+        burst(c.x, c.y, '#ffd84a', 12); beep(1200, 0.07, 'square');
+      }
+    }
+    if (o.stopped) finish();
+  }
+  // particles
+  for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 400 * dt; p.life -= dt; }
+  particles = particles.filter(p => p.life > 0);
+}
+
+function burst(x, y, c, n) { for (let i = 0; i < n; i++) particles.push({ x, y, vx: (Math.random()-0.5)*300, vy: -Math.random()*250, life: 0.6, c }); }
+
+function finish() {
+  phase = 'done';
+  const meters = Math.max(0, Math.floor((obj.x - THROWER_X) / PX_PER_M));
+  const mult = (1 + lvl('cash') * 0.25) * obj.th.value;
+  const earned = Math.floor(meters * mult) + obj.bonus;
+  save.money += earned;
+  const newBest = meters > save.best;
+  if (newBest) save.best = meters;
+  persist();
+  $('rDist').textContent = meters + ' m';
+  $('rEarn').textContent = '+' + fmt(earned) + (obj.bonus ? ` (incl. ${fmt(obj.bonus)} coins)` : '');
+  $('rBest').textContent = newBest ? '🏆 NEW BEST!' : 'Best: ' + save.best + ' m';
+  $('result').style.display = 'block';
+  if (newBest) { beep(660, 0.1); setTimeout(() => beep(990, 0.15), 110); }
+  updateHud();
+}
+
+// ---------- Rendering ----------
+function draw() {
+  const gy = groundY();
+  // camera follows object
+  if (obj) {
+    const targetX = Math.max(0, obj.x - W * 0.4);
+    camX += (targetX - camX) * 0.15;
+    const targetY = Math.min(0, obj.y + H * 0.35); // obj.y negative when high
+    camY += (targetY - camY) * 0.15;
+  }
+  // sky
+  const sky = ctx.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, '#5aa9ff'); sky.addColorStop(1, '#bfe3ff');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+
+  // parallax hills
+  drawHills(0.2, '#8fc9a0', gy - 60, 160);
+  drawHills(0.5, '#6fb47f', gy - 20, 90);
+
+  ctx.save();
+  ctx.translate(-camX, -camY);
+  // clouds (world)
+  ctx.fillStyle = 'rgba(255,255,255,.85)';
+  const startC = Math.floor(camX / 400) - 1;
+  for (let i = startC; i < startC + W / 400 + 3; i++) {
+    const cx = i * 400 + (hash(i) * 200), cy = gy - 250 - hash(i + 7) * 500;
+    cloud(cx, cy);
+  }
+  // ground
+  ctx.fillStyle = '#4c9a4c'; ctx.fillRect(camX - 10, gy, W + 20, H - gy + Math.max(0, -camY) + 2000);
+  ctx.fillStyle = '#3d7d3d'; ctx.fillRect(camX - 10, gy, W + 20, 8);
+  // distance markers every 10m
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 14px system-ui'; ctx.textAlign = 'center';
+  const step = 10 * PX_PER_M;
+  const first = Math.floor((camX - THROWER_X) / step) * step + THROWER_X;
+  for (let x = first; x < camX + W + step; x += step) {
+    const m = Math.round((x - THROWER_X) / PX_PER_M);
+    if (m < 0) continue;
+    const big = m % 50 === 0;
+    ctx.fillStyle = big ? '#fff' : 'rgba(255,255,255,.6)';
+    ctx.fillRect(x - 1, gy, 2, big ? 22 : 12);
+    if (big) ctx.fillText(m + 'm', x, gy + 38);
+  }
+  // best marker
+  if (save.best > 0) {
+    const bx = THROWER_X + save.best * PX_PER_M;
+    ctx.fillStyle = '#ff4d6d'; ctx.fillRect(bx - 2, gy - 70, 4, 70);
+    ctx.beginPath(); ctx.moveTo(bx + 2, gy - 70); ctx.lineTo(bx + 34, gy - 60); ctx.lineTo(bx + 2, gy - 50); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.fillText('BEST', bx + 16, gy - 76);
+  }
+  // pads
+  for (const p of pads) {
+    ctx.fillStyle = '#1fb6ff'; ctx.fillRect(p.x, gy - 6, p.w, 8);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 16px system-ui'; ctx.fillText('⚡', p.x + p.w / 2, gy - 10);
+  }
+  // coins
+  ctx.font = '22px system-ui'; ctx.textBaseline = 'middle';
+  for (const c of coins) if (!c.taken) ctx.fillText('🪙', c.x, gy + c.y + Math.sin(performance.now() / 300 + c.x) * 4);
+  ctx.textBaseline = 'alphabetic';
+  // thrower
+  drawThrower(THROWER_X, gy);
+  // aim UI
+  if (phase === 'angle' || phase === 'power') {
+    const ax = THROWER_X + 20, ay = gy - 40;
+    const len = 60 + (phase === 'power' ? power * 90 : 50);
+    ctx.strokeStyle = phase === 'power' ? `hsl(${120 - power * 120},90%,50%)` : '#fff';
+    ctx.lineWidth = 6; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(ax + Math.cos(angle) * len, ay - Math.sin(angle) * len); ctx.stroke();
+    ctx.font = '28px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(THROWABLES.find(x => x.id === save.equipped).icon, ax, ay);
+    ctx.textBaseline = 'alphabetic';
+  }
+  // particles
+  for (const p of particles) { ctx.globalAlpha = Math.max(0, p.life * 1.6); ctx.fillStyle = p.c; ctx.fillRect(p.x - 3, gy + p.y - 3, 6, 6); }
+  ctx.globalAlpha = 1;
+  // object
+  if (obj) {
+    ctx.save(); ctx.translate(obj.x, gy + obj.y - 14); ctx.rotate(obj.th.thrust ? Math.atan2(obj.vy, obj.vx) + Math.PI / 4 : obj.rot);
+    ctx.font = '30px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(obj.th.icon, 0, 0); ctx.restore();
+  }
+  ctx.restore();
+
+  // power bar (screen space)
+  if (phase === 'power') {
+    const bw = Math.min(320, W - 40), bx = (W - bw) / 2, by = H - 90;
+    ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(bx - 4, by - 4, bw + 8, 28);
+    const g = ctx.createLinearGradient(bx, 0, bx + bw, 0);
+    g.addColorStop(0, '#3ddc5a'); g.addColorStop(0.6, '#ffd84a'); g.addColorStop(1, '#ff3b3b');
+    ctx.fillStyle = g; ctx.fillRect(bx, by, bw * power, 20);
+  }
+  // altitude indicator when off-screen
+  if (obj && gy + obj.y - camY < 0) {
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 14px system-ui'; ctx.textAlign = 'center';
+    ctx.fillText('▲ ' + Math.floor(-obj.y / PX_PER_M) + 'm high', obj.x - camX, 70);
+  }
+}
+
+function drawHills(par, color, baseY, amp) {
+  ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(0, H);
+  const off = camX * par;
+  for (let x = 0; x <= W + 20; x += 20) {
+    const wx = x + off;
+    ctx.lineTo(x, baseY - camY * par - (Math.sin(wx * 0.004) * 0.5 + 0.5) * amp - Math.sin(wx * 0.011) * amp * 0.2);
+  }
+  ctx.lineTo(W, H); ctx.fill();
+}
+function cloud(x, y) { ctx.beginPath(); ctx.arc(x, y, 26, 0, 7); ctx.arc(x + 28, y - 10, 32, 0, 7); ctx.arc(x + 60, y, 24, 0, 7); ctx.fill(); }
+function hash(i) { const s = Math.sin(i * 127.1) * 43758.5453; return s - Math.floor(s); }
+function drawThrower(x, gy) {
+  ctx.strokeStyle = '#222'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+  ctx.fillStyle = '#ffcc99';
+  ctx.beginPath(); ctx.arc(x, gy - 62, 10, 0, 7); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x, gy - 52); ctx.lineTo(x, gy - 22); // body
+  ctx.moveTo(x, gy - 22); ctx.lineTo(x - 10, gy); ctx.moveTo(x, gy - 22); ctx.lineTo(x + 10, gy); // legs
+  const armA = phase === 'flying' || phase === 'done' ? -0.3 : (phase === 'angle' || phase === 'power') ? -angle : 0;
+  ctx.moveTo(x, gy - 45); ctx.lineTo(x + Math.cos(armA) * 22, gy - 45 + Math.sin(armA) * 22);
+  ctx.moveTo(x, gy - 45); ctx.lineTo(x - 16, gy - 32);
+  ctx.stroke();
+}
+
+// ---------- Sound ----------
+let actx = null;
+function beep(f, d, type = 'sine') {
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = type; o.frequency.value = f; g.gain.value = 0.06;
+    g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + d);
+    o.connect(g).connect(actx.destination); o.start(); o.stop(actx.currentTime + d);
+  } catch (e) {}
+}
+
+// ---------- Shop ----------
+function renderShop() {
+  $('shopMoney').textContent = 'You have ' + fmt(save.money);
+  $('throwables').innerHTML = THROWABLES.map(th => {
+    const owned = save.owned.includes(th.id), eq = save.equipped === th.id;
+    const label = eq ? 'Equipped' : owned ? 'Equip' : fmt(th.price);
+    return `<div class="item"><div class="icon">${th.icon}</div><div class="info"><div class="name">${th.name}</div>
+      <div class="desc">${th.desc} · $ x${th.value}</div></div>
+      <button data-th="${th.id}" class="${eq ? 'equipped' : ''}" ${eq || (!owned && save.money < th.price) ? 'disabled' : ''}>${label}</button></div>`;
+  }).join('');
+  $('upgrades').innerHTML = UPGRADES.map(u => {
+    const l = lvl(u.id), maxed = l >= u.max, c = upCost(u);
+    return `<div class="item"><div class="icon">${u.icon}</div><div class="info"><div class="name">${u.name} <span style="color:#9ecbff">Lv ${l}/${u.max}</span></div>
+      <div class="desc">${u.desc(l)}${maxed ? '' : ' → ' + u.desc(l + 1)}</div></div>
+      <button data-up="${u.id}" ${maxed || save.money < c ? 'disabled' : ''}>${maxed ? 'MAX' : fmt(c)}</button></div>`;
+  }).join('');
+}
+$('shop').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || b.disabled) return;
+  if (b.dataset.th) {
+    const th = THROWABLES.find(x => x.id === b.dataset.th);
+    if (!save.owned.includes(th.id)) { if (save.money < th.price) return; save.money -= th.price; save.owned.push(th.id); beep(700, 0.1); }
+    save.equipped = th.id;
+  } else if (b.dataset.up) {
+    const u = UPGRADES.find(x => x.id === b.dataset.up), c = upCost(u);
+    if (save.money < c || lvl(u.id) >= u.max) return;
+    save.money -= c; save.up[u.id] = lvl(u.id) + 1; beep(700, 0.1);
+  } else return;
+  persist(); renderShop(); updateHud();
+});
+$('shopBtn').addEventListener('click', e => { e.stopPropagation(); if (phase === 'flying') return; renderShop(); $('shop').style.display = 'block'; });
+$('shopBtn').addEventListener('pointerdown', e => e.stopPropagation());
+$('closeShop').addEventListener('click', () => { $('shop').style.display = 'none'; newRound(); });
+$('again').addEventListener('click', newRound);
+$('result').addEventListener('pointerdown', e => e.stopPropagation());
+$('reset').addEventListener('click', e => { e.preventDefault(); if (confirm('Reset all progress?')) { localStorage.removeItem(SAVE_KEY); location.reload(); } });
+
+// ---------- Loop ----------
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(0.033, (now - last) / 1000); last = now;
+  step(dt); draw();
+  if (phase === 'flying') updateHud();
+  requestAnimationFrame(loop);
+}
+newRound();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
