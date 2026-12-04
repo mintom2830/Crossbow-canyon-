@@ -4,13 +4,13 @@ import * as THREE from 'three';
 // Data
 // =====================================================================
 const THROWABLES = [
-  { id: 'rock',     name: 'Rock',           icon: '🪨', price: 0,      mass: 1.0, drag: 0.0030, bounce: 0.25, lift: 0,    value: 1,   r: 0.30, desc: 'Heavy and honest.' },
-  { id: 'ball',     name: 'Baseball',       icon: '⚾', price: 150,    mass: 0.8, drag: 0.0022, bounce: 0.45, lift: 0,    value: 1.2, r: 0.22, desc: 'Bounces a bit more.' },
-  { id: 'football', name: 'Football',       icon: '🏈', price: 900,    mass: 0.8, drag: 0.0015, bounce: 0.35, lift: 0,    value: 1.5, r: 0.21, desc: 'Aerodynamic spiral.' },
-  { id: 'frisbee',  name: 'Frisbee',        icon: '🥏', price: 4000,   mass: 0.5, drag: 0.0012, bounce: 0.2,  lift: 0.35, value: 1.8, r: 0.05, desc: 'Glides with lift!' },
-  { id: 'chicken',  name: 'Rubber Chicken', icon: '🐔', price: 15000,  mass: 0.7, drag: 0.0016, bounce: 0.75, lift: 0.1,  value: 2.5, r: 0.22, desc: 'Super bouncy. Squawk.' },
-  { id: 'rocket',   name: 'Pocket Rocket',  icon: '🚀', price: 60000,  mass: 0.9, drag: 0.0008, bounce: 0.3,  lift: 0,    value: 3.5, r: 0.16, thrust: 2.2, desc: 'Has its own thrust!' },
-  { id: 'ufo',      name: 'Tiny UFO',       icon: '🛸', price: 300000, mass: 0.6, drag: 0.0006, bounce: 0.5,  lift: 0.55, value: 6,   r: 0.12, thrust: 1.5, desc: 'Defies physics a little.' },
+  { id: 'rock',     name: 'Rock',           icon: '🪨', price: 0,      mass: 1.0, drag: 0.0030, bounce: 0.25, lift: 0,    value: 1,   r: 0.30, mu: 0.7, roll: 1.6, desc: 'Heavy and honest.' },
+  { id: 'ball',     name: 'Baseball',       icon: '⚾', price: 150,    mass: 0.8, drag: 0.0022, bounce: 0.45, lift: 0,    value: 1.2, r: 0.22, mu: 0.35, roll: 1.2, desc: 'Bounces a bit more.' },
+  { id: 'football', name: 'Football',       icon: '🏈', price: 900,    mass: 0.68, drag: 0.0012, bounce: 0.35, lift: 0,   value: 1.5, r: 0.21, mu: 0.25, roll: 0.4, desc: 'Aerodynamic spiral.' },
+  { id: 'frisbee',  name: 'Frisbee',        icon: '🥏', price: 4000,   mass: 0.5, drag: 0.0012, bounce: 0.2,  lift: 0.35, value: 1.8, r: 0.05, mu: 0.2, roll: 0.6, desc: 'Glides with lift!' },
+  { id: 'chicken',  name: 'Rubber Chicken', icon: '🐔', price: 15000,  mass: 0.7, drag: 0.0013, bounce: 0.75, lift: 0.25, value: 2.8, r: 0.22, mu: 0.25, roll: 0.4, desc: 'Super bouncy. Squawk.' },
+  { id: 'rocket',   name: 'Pocket Rocket',  icon: '🚀', price: 60000,  mass: 0.9, drag: 0.0008, bounce: 0.3,  lift: 0,    value: 3.5, r: 0.16, thrust: 2.2, mu: 0.45, roll: 0.8, desc: 'Has its own thrust!' },
+  { id: 'ufo',      name: 'Tiny UFO',       icon: '🛸', price: 300000, mass: 0.6, drag: 0.0006, bounce: 0.5,  lift: 0.55, value: 6,   r: 0.12, thrust: 1.5, mu: 0.15, roll: 0.6, desc: 'Defies physics a little.' },
 ];
 
 const UPGRADES = [
@@ -661,6 +661,27 @@ function beep(f, d, type = 'sine', vol = 0.06) {
   } catch (e) { /* audio unavailable */ }
 }
 
+// Short filtered-noise burst (thuds, cracks, scrapes).
+function noiseBurst(len, type, f0, f1, gain) {
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const now = actx.currentTime;
+    const buf = actx.createBuffer(1, Math.floor(actx.sampleRate * len), actx.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const src = actx.createBufferSource(); src.buffer = buf;
+    const f = actx.createBiquadFilter(); f.type = type;
+    f.frequency.setValueAtTime(f0, now); f.frequency.exponentialRampToValueAtTime(f1, now + len);
+    const g = actx.createGain(); g.gain.setValueAtTime(Math.max(0.0002, gain), now); g.gain.exponentialRampToValueAtTime(0.0001, now + len);
+    src.connect(f).connect(g).connect(actx.destination); src.start(now); src.stop(now + len);
+  } catch (e) { /* audio unavailable */ }
+}
+// Rock cracking: a sharp snap plus a low thump.
+function crack(strength) {
+  noiseBurst(0.16, 'highpass', 2200, 700, 0.18 + 0.15 * strength);
+  noiseBurst(0.3, 'lowpass', 600, 120, 0.12 + 0.1 * strength);
+  beep(65, 0.18, 'sine', 0.12);
+}
+
 // A filtered-noise "whoosh" for the arm swing; louder and higher with more power.
 function whoosh(strength) {
   try {
@@ -712,6 +733,7 @@ function updateHud() {
 function newRound() {
   phase = 'angle'; meterT = 0; power = 0;
   if (obj) { scene.remove(obj.mesh); obj = null; }
+  clearFragments();
   blob.visible = false;
   pads.forEach(p => scene.remove(p.mesh)); pads = [];
   for (let i = 0; i < lvl('pads'); i++) {
@@ -816,12 +838,17 @@ function release() {
   const mesh = buildModel(th.id);
   mesh.scale.setScalar(FLIGHT_SCALE);
   scene.add(mesh);
+  const body = makeBody(SHAPES[th.id](), FLIGHT_SCALE, {
+    e: Math.min(0.92, th.bounce * (1 + lvl('bounce') * 0.04)), mu: th.mu, roll: th.roll,
+  });
+  body.pos.set(handPos.x, Math.max(body.R + 0.05, handPos.y), Math.max(handPos.z, 0.4));
+  body.vel.set(0, Math.sin(angle) * speed, Math.cos(angle) * speed);
   obj = {
-    th, mesh,
-    pos: new THREE.Vector3(handPos.x, Math.max(0.2, handPos.y - th.r), Math.max(handPos.z, 0.4)),
-    vel: new THREE.Vector3(0, Math.sin(angle) * speed, Math.cos(angle) * speed),
+    th, mesh, body, pos: body.pos, vel: body.vel, // pos/vel are the body's own vectors
     rot: 0, fuel: th.thrust ? 4.3 : 0, rolling: false, stopped: false, bonus: 0,
+    physOrient: SPIN_FROM_RELEASE.has(th.id), breaks: 0, sleepT: 0, lastTouch: -9, lastImpactFx: -9,
   };
+  releaseSpin(obj);
   syncObjMesh(1);
   phase = 'flying';
   flightTime = 0;
@@ -856,52 +883,168 @@ window.addEventListener('keydown', e => {
 // =====================================================================
 // Simulation
 // =====================================================================
-const coinWorld = new THREE.Vector3(), objCenter = new THREE.Vector3(), dir = new THREE.Vector3();
-function stepPhysics(dt) {
-  const o = obj, th = o.th, h = dt / SUBSTEPS;
-  const dragK = th.drag * Math.pow(0.9, lvl('aero'));
-  for (let i = 0; i < SUBSTEPS; i++) {
-    if (!o.rolling) {
-      const sp = o.vel.length();
-      o.vel.addScaledVector(o.vel, -sp * dragK * h);
-      o.vel.y -= G * th.mass * h;
-      if (th.lift && o.vel.y < 11.5) o.vel.y += Math.min(G * th.mass * 0.8, th.lift * 0.52 * Math.abs(o.vel.z) * Math.min(1, sp / 23)) * h;
-      if (o.fuel > 0) { o.fuel -= h; o.vel.addScaledVector(dir.copy(o.vel).normalize(), th.thrust * 13.3 * h); }
-      o.pos.addScaledVector(o.vel, h);
-      o.rot += Math.min(sp, 40) * h * 0.4;
-      if (o.pos.y <= 0) {
-        o.pos.y = 0;
-        const pad = pads.find(p => o.pos.z > p.z && o.pos.z < p.z + 7 && Math.abs(o.pos.x) < 3.6);
-        if (pad) {
-          o.vel.y = Math.max(34.6, Math.abs(o.vel.y) * 1.1);
-          o.vel.z = Math.max(o.vel.z, 28.9) * 1.25;
-          burst(o.pos, '#5ef0ff', 40, 10, 0.5);
-          beep(880, 0.15, 'triangle'); beep(1320, 0.2, 'sine', 0.04);
-          shake = 0.4;
-          continue;
-        }
-        const b = Math.min(0.92, th.bounce * (1 + lvl('bounce') * 0.04));
-        if (Math.abs(o.vel.y) > 4.6) {
-          o.vel.y = -o.vel.y * b; o.vel.z *= 0.8;
-          o.vel.x = o.vel.x * 0.8 + (Math.random() - 0.5) * 0.12 * o.vel.z;
-          burst(o.pos, '#b8955e', 14, 4, 0.45, 0.9);
-          beep(150, 0.06, 'sine', 0.08);
-          shake = Math.max(shake, Math.min(0.25, Math.abs(o.vel.y) * 0.01));
-          if (th.id === 'chicken') beep(900 + Math.random() * 300, 0.12, 'sawtooth', 0.03);
-        } else { o.vel.y = 0; o.rolling = true; }
-      }
-    } else {
-      const hs = Math.hypot(o.vel.x, o.vel.z);
-      const ns = Math.max(0, hs * Math.pow(0.589, h) - 1.33 * h);
-      if (hs > 0) { o.vel.x *= ns / hs; o.vel.z *= ns / hs; }
-      o.pos.addScaledVector(o.vel, h);
-      o.rot += ns * h / Math.max(th.r, 0.15);
-      if (ns < 0.46) o.stopped = true;
+const coinWorld = new THREE.Vector3(), dir = new THREE.Vector3();
+// ---------- Rigid-body physics ----------
+// Objects are rigid bodies (position, velocity, orientation, spin) with a collision shape made of points
+// (or a sphere). Ground contacts apply bounce and friction impulses at the touching points, so things
+// tumble, roll, skid and come to rest on a flat side like real objects.
+const MAX_H = 1 / 240;     // longest physics step
+const GRASS_DRAG = 0.25;   // grass slows sliding/rolling objects: a little in proportion to speed...
+const GRASS_DECEL = 1.5;   // ...and a steady amount (m/s^2), so rolling things come to a natural stop
+const SIDE_GRIP = 0.8;     // extra grass drag on sideways motion, so bounces wander but stay roughly down-field
+const BREAK_SPEED = 9;     // impact speed that cracks a rock
+const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+function hullPoints(geo, sx = 1, sy = 1, sz = 1) {
+  const a = geo.attributes.position, seen = new Set(), out = [];
+  for (let i = 0; i < a.count; i++) {
+    const x = a.getX(i) * sx, y = a.getY(i) * sy, z = a.getZ(i) * sz;
+    const key = `${x.toFixed(3)},${y.toFixed(3)},${z.toFixed(3)}`;
+    if (!seen.has(key)) { seen.add(key); out.push(V3(x, y, z)); }
+  }
+  return out;
+}
+const ellipsoidPoints = (rx, ry, rz) => hullPoints(new THREE.IcosahedronGeometry(1, 1), rx, ry, rz);
+function ringPoints(r, y, n) { const out = []; for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; out.push(V3(Math.cos(a) * r, y, Math.sin(a) * r)); } return out; }
+// Collision shapes in each model's own coordinates (before FLIGHT_SCALE).
+const SHAPES = {
+  rock: () => ({ pts: hullPoints(new THREE.DodecahedronGeometry(0.3, 0), 1, 0.8, 0.9) }),
+  ball: () => ({ sphere: 0.22 }),
+  football: () => ({ pts: ellipsoidPoints(0.2, 0.2, 0.34) }),
+  frisbee: () => ({ pts: [...ringPoints(0.36, 0.035, 16), ...ringPoints(0.32, -0.035, 16)] }),
+  chicken: () => ({ pts: [...ellipsoidPoints(0.18, 0.18, 0.29), V3(0, 0.43, 0.33), V3(0, 0.33, 0.47), V3(0.08, -0.38, -0.05), V3(-0.08, -0.38, -0.05)] }),
+  rocket: () => {
+    const pts = [...ringPoints(0.13, -0.355, 10), ...ringPoints(0.13, 0.275, 10), V3(0, 0.535, 0)];
+    for (let i = 0; i < 3; i++) { const a = (i * Math.PI * 2) / 3; pts.push(V3(Math.sin(a) * 0.24, -0.31, Math.cos(a) * 0.24), V3(Math.sin(a) * 0.24, -0.09, Math.cos(a) * 0.24)); }
+    return { pts };
+  },
+  ufo: () => ({ pts: [...ringPoints(0.4, 0, 16), V3(0, 0.24, 0), V3(0, -0.11, 0)] }),
+};
+// Objects whose spin is simulated from the moment they leave the hand. The others (football, frisbee,
+// rocket, UFO) fly with their aerodynamic pose and switch to full physics on their first ground touch.
+const SPIN_FROM_RELEASE = new Set(['rock', 'ball', 'chicken']);
+
+function makeBody(shape, scale, props) {
+  const pts = shape.pts ? shape.pts.map(p => p.clone().multiplyScalar(scale)) : null;
+  const sphere = shape.sphere ? shape.sphere * scale : 0;
+  const R = sphere || Math.max(...pts.map(p => p.length()));
+  return {
+    pos: V3(0, 0, 0), vel: V3(0, 0, 0), q: new THREE.Quaternion(), w: V3(0, 0, 0),
+    pts, basePts: pts && pts.map(p => p.clone()), sphere, R,
+    invM: 1, invI: 1 / (0.4 * R * R), e: 0.3, mu: 0.5, roll: 1, decel: GRASS_DECEL, touching: false, contact: V3(0, 0, 0),
+    ...props,
+  };
+}
+const _dq = new THREE.Quaternion(), _axis = V3(0, 0, 0);
+function integrateBody(b, h) {
+  b.pos.addScaledVector(b.vel, h);
+  const wl = b.w.length();
+  if (wl > 1e-6) { _dq.setFromAxisAngle(_axis.copy(b.w).divideScalar(wl), wl * h); b.q.premultiply(_dq).normalize(); }
+}
+const _vp = V3(0, 0, 0), _J = V3(0, 0, 0), _rxJ = V3(0, 0, 0);
+// Contact points touching the ground this step (reused arrays, no garbage).
+const MAXC = 64, cR = Array.from({ length: MAXC }, () => V3(0, 0, 0));
+const cTarget = new Float32Array(MAXC), cK = new Float32Array(MAXC), cN = new Float32Array(MAXC), cTx = new Float32Array(MAXC), cTz = new Float32Array(MAXC);
+function applyImpulse(b, r, jx, jy, jz) {
+  _J.set(jx, jy, jz);
+  b.vel.addScaledVector(_J, b.invM);
+  b.w.addScaledVector(_rxJ.copy(r).cross(_J), b.invI);
+}
+// Resolves contact with the ground plane (y = 0): bounce along the normal and Coulomb friction at every
+// touching point, solved together (sequential impulses with accumulated, clamped totals) so several points
+// touching at once don't add up to extra bounce. Returns the hardest impact speed.
+function collideGround(b) {
+  let impact = 0, pen = 0, nc = 0;
+  const n = b.sphere ? 1 : b.pts.length;
+  for (let i = 0; i < n && nc < MAXC; i++) {
+    const r = cR[nc];
+    if (b.sphere) r.set(0, -b.sphere, 0); else r.copy(b.pts[i]).applyQuaternion(b.q);
+    const y = b.pos.y + r.y;
+    if (y > 0) continue;
+    if (-y >= pen) { pen = -y; b.contact.copy(b.pos).add(r); }
+    const vn = _vp.copy(b.w).cross(r).add(b.vel).y; // how fast this point hits the ground
+    if (-vn > impact) impact = -vn;
+    cTarget[nc] = -vn > 2 ? -b.e * vn : 0; // bounce back (gentle touches just stop)
+    cK[nc] = b.invM + b.invI * (r.x * r.x + r.z * r.z);
+    cN[nc] = cTx[nc] = cTz[nc] = 0;
+    nc++;
+  }
+  b.touching = nc > 0;
+  for (let it = 0; it < 4 && nc; it++) {
+    for (let c = 0; c < nc; c++) {
+      const r = cR[c];
+      // normal: push until the point moves up at its bounce speed; total push can never pull
+      let vp = _vp.copy(b.w).cross(r).add(b.vel);
+      const acc = Math.max(0, cN[c] + (cTarget[c] - vp.y) / cK[c]);
+      if (acc !== cN[c]) { applyImpulse(b, r, 0, acc - cN[c], 0); cN[c] = acc; }
+      // friction: oppose the sliding of the point, at most mu x the push
+      vp = _vp.copy(b.w).cross(r).add(b.vel);
+      const vt = Math.hypot(vp.x, vp.z);
+      if (vt < 1e-6) continue;
+      const tx = vp.x / vt, tz = vp.z / vt;
+      const cx = r.y * tz, cy = r.z * tx - r.x * tz, cz = -r.y * tx; // r x t
+      const kT = b.invM + b.invI * (cx * cx + cy * cy + cz * cz);
+      let ax = cTx[c] - tx * vt / kT, az = cTz[c] - tz * vt / kT;
+      const lim = b.mu * cN[c], al = Math.hypot(ax, az);
+      if (al > lim) { ax *= lim / al; az *= lim / al; }
+      applyImpulse(b, r, ax - cTx[c], 0, az - cTz[c]);
+      cTx[c] = ax; cTz[c] = az;
     }
-    objCenter.copy(o.pos); objCenter.y += th.r;
+  }
+  if (pen > 0) b.pos.y += pen;
+  return impact;
+}
+// Rolling resistance and grass drag while touching; returns true once the body has settled.
+function settleBody(b, h, state) {
+  if (b.touching) {
+    b.w.multiplyScalar(Math.exp(-b.roll * h));
+    const hs = Math.hypot(b.vel.x, b.vel.z);
+    if (hs > 1e-6) {
+      const k = Math.max(0, hs * Math.exp(-GRASS_DRAG * h) - b.decel * h) / hs;
+      b.vel.x *= k; b.vel.z *= k;
+    }
+  }
+  if (b.touching && b.vel.lengthSq() < 0.09 && b.w.lengthSq() < 0.64) state.sleepT += h; else state.sleepT = 0;
+  return state.sleepT > 0.3;
+}
+
+function stepPhysics(dt) {
+  const o = obj, th = o.th, b = o.body;
+  const n = Math.max(SUBSTEPS, Math.ceil(dt / MAX_H)), h = dt / n;
+  const dragK = th.drag * Math.pow(0.9, lvl('aero'));
+  for (let i = 0; i < n; i++) {
+    if (!b.touching) { // air: drag, lift and a little spin damping
+      const sp = b.vel.length();
+      b.vel.addScaledVector(b.vel, -sp * dragK * h);
+      // a frisbee only glides until it first hits the ground: tumbling after a bounce, it has no lift
+      if (th.lift && b.vel.y < 11.5 && (th.id !== 'frisbee' || o.lastTouch < 0)) b.vel.y += Math.min(G * th.mass * 0.8, th.lift * 0.52 * Math.abs(b.vel.z) * Math.min(1, sp / 23)) * h;
+      b.w.multiplyScalar(Math.exp(-0.1 * h));
+      o.rot += Math.min(sp, 40) * h * 0.4;
+    }
+    if (o.fuel > 0) { o.fuel -= h; b.vel.addScaledVector(dir.copy(b.vel).normalize(), th.thrust * 13.3 * h); }
+    b.vel.y -= G * th.mass * h;
+    integrateBody(b, h);
+    if (!o.physOrient) b.q.copy(o.mesh.quaternion);
+    const impact = collideGround(b);
+    if (b.touching) {
+      o.lastTouch = flightTime;
+      if (!o.physOrient) startSpin(o);
+      const pad = pads.find(p => b.pos.z > p.z && b.pos.z < p.z + 7 && Math.abs(b.pos.x) < 3.6);
+      if (pad) {
+        b.vel.y = Math.max(34.6, Math.abs(b.vel.y) * 1.1);
+        b.vel.z = Math.max(b.vel.z, 28.9) * 1.25;
+        b.pos.y += 0.05; b.w.x += 6;
+        burst(b.pos, '#5ef0ff', 40, 10, 0.5);
+        beep(880, 0.15, 'triangle'); beep(1320, 0.2, 'sine', 0.04);
+        shake = 0.4;
+        continue;
+      }
+      if (impact > 4.6) onImpact(o, impact);
+    }
+    if (b.touching) b.vel.x *= Math.exp(-SIDE_GRIP * h);
+    if (settleBody(b, h, o)) o.stopped = true;
     for (const c of coins) {
       if (c.taken) continue;
-      if (c.mesh.getWorldPosition(coinWorld).distanceTo(objCenter) < 3) {
+      if (c.mesh.getWorldPosition(coinWorld).distanceTo(b.pos) < 3) {
         c.taken = true; c.mesh.visible = false;
         o.bonus += 10 + Math.floor(c.mesh.position.z * 0.3);
         burst(coinWorld, '#ffd84a', 26, 7, 0.4);
@@ -909,28 +1052,131 @@ function stepPhysics(dt) {
       }
     }
   }
+  o.rolling = flightTime - o.lastTouch < 0.2;
+}
+
+// Spin given to objects at release (tumbling rock, backspin on the baseball, a flailing chicken).
+function releaseSpin(o) {
+  const w = o.body.w, r = () => (Math.random() - 0.5);
+  // mostly end-over-end tumbling: sideways spin would send things off across the field
+  if (o.th.id === 'rock') { o.body.q.setFromEuler(new THREE.Euler(r() * 6, r() * 6, r() * 6)); w.set(4 + r() * 10, r() * 3, r() * 2); }
+  else if (o.th.id === 'ball') w.set(-10 + r() * 2, r() * 2, r() * 1);
+  else if (o.th.id === 'chicken') w.set(r() * 14, r() * 3, r() * 2);
+}
+// First touch for objects that flew with an aerodynamic pose: give them a plausible spin.
+function startSpin(o) {
+  o.physOrient = true;
+  const b = o.body, r = () => (Math.random() - 0.5);
+  const ax = id => V3(0, 0, 0).set(id === 'z' ? 0 : id === 'y' ? 0 : 1, id === 'y' ? 1 : 0, id === 'z' ? 1 : 0).applyQuaternion(b.q);
+  if (o.th.id === 'football') b.w.copy(ax('z')).multiplyScalar(8).add(V3(r() * 6, r() * 2, r() * 6));
+  else if (o.th.id === 'frisbee') b.w.copy(ax('y')).multiplyScalar(15).add(V3(r() * 2, 0, r() * 2));
+  else if (o.th.id === 'ufo') b.w.copy(ax('y')).multiplyScalar(10);
+  else b.w.set(r() * 6, r() * 6, r() * 6);
+}
+
+// ---------- Impacts: dust, sounds, breaking rocks, feathers, sparks ----------
+const fxPos = V3(0, 0, 0);
+function onImpact(o, impact) {
+  if (flightTime - o.lastImpactFx < 0.08) return; // one effect per landing
+  o.lastImpactFx = flightTime;
+  const b = o.body, strength = Math.min(1, impact / 20);
+  fxPos.set(b.contact.x, 0.08, b.contact.z);
+  burst(fxPos, '#b8955e', 6 + impact * 0.5, 4, 0.4, 0.8);
+  burst(fxPos, '#4f9a3c', impact * 0.5, 5, 0.22, 0.8);
+  beep(140, 0.07, 'sine', 0.05 + 0.06 * strength);
+  shake = Math.max(shake, 0.25 * strength);
+  switch (o.th.id) {
+    case 'rock':
+      if (impact > BREAK_SPEED && o.breaks < 3) breakRock(o, impact);
+      else noiseBurst(0.08, 'lowpass', 900, 300, 0.08 * strength);
+      break;
+    case 'chicken':
+      beep(900 + Math.random() * 300, 0.12, 'sawtooth', 0.03);
+      for (let i = 0; i < 6 + impact * 0.6; i++) {
+        emit(b.pos, _v.set((Math.random() - 0.5) * 4, 1 + Math.random() * 3, (Math.random() - 0.5) * 4), Math.random() < 0.6 ? '#ffffff' : '#ffe27a', 1.6, 0.2, -1.2);
+      }
+      break;
+    case 'rocket': case 'ufo':
+      for (let i = 0; i < 10 + impact; i++) {
+        emit(fxPos, _v.set((Math.random() - 0.5) * 12, 2 + Math.random() * 7, (Math.random() - 0.5) * 12), Math.random() < 0.5 ? '#ffd24a' : '#ff7a2e', 0.45, 0.1, -18);
+      }
+      noiseBurst(0.12, 'highpass', 3000, 1500, 0.05 * strength);
+      break;
+  }
+}
+
+// Rock fragments are small rigid bodies of their own.
+const fragGeos = [new THREE.DodecahedronGeometry(1, 0), new THREE.TetrahedronGeometry(1, 0), new THREE.OctahedronGeometry(1, 0)];
+const fragMat = std(0x7f7a75, { flatShading: true });
+let frags = [];
+function spawnFragment(at, vel, size) {
+  const gi = Math.floor(Math.random() * fragGeos.length);
+  const sx = size * (0.7 + Math.random() * 0.6), sy = size * (0.5 + Math.random() * 0.5), sz = size * (0.7 + Math.random() * 0.6);
+  const mesh = new THREE.Mesh(fragGeos[gi], fragMat);
+  mesh.scale.set(sx, sy, sz); mesh.castShadow = true; scene.add(mesh);
+  const b = makeBody({ pts: hullPoints(fragGeos[gi], sx, sy, sz) }, 1, { e: 0.25, mu: 0.7, roll: 2.2 });
+  b.pos.copy(at); b.vel.copy(vel);
+  b.q.setFromEuler(new THREE.Euler(Math.random() * 6, Math.random() * 6, Math.random() * 6));
+  b.w.set((Math.random() - 0.5) * 30, (Math.random() - 0.5) * 30, (Math.random() - 0.5) * 30);
+  frags.push({ mesh, b, sleepT: 0, asleep: false });
+  while (frags.length > 18) { const f = frags.shift(); scene.remove(f.mesh); }
+}
+function updateFragments(dt) {
+  for (const f of frags) {
+    if (f.asleep) continue;
+    const n = Math.max(2, Math.ceil(dt / MAX_H)), h = dt / n;
+    for (let i = 0; i < n && !f.asleep; i++) {
+      f.b.vel.y -= G * h;
+      if (!f.b.touching) f.b.vel.multiplyScalar(Math.exp(-0.2 * h));
+      integrateBody(f.b, h);
+      collideGround(f.b);
+      if (settleBody(f.b, h, f)) f.asleep = true;
+    }
+    f.mesh.position.copy(f.b.pos); f.mesh.quaternion.copy(f.b.q);
+  }
+}
+function clearFragments() { frags.forEach(f => scene.remove(f.mesh)); frags = []; }
+
+function breakRock(o, impact) {
+  const b = o.body;
+  o.breaks++;
+  // the rock loses pieces: it gets smaller and its collision shape shrinks with it
+  const size = [1, 0.84, 0.72, 0.62][o.breaks];
+  o.mesh.scale.setScalar(FLIGHT_SCALE * size);
+  b.pts = b.basePts.map(p => p.clone().multiplyScalar(size));
+  if (o.breaks === 1 && o.mesh.children[1]) o.mesh.children[1].visible = false; // the knob on the side snaps off
+  const pieces = 3 + Math.floor(Math.random() * 3) + (impact > 16 ? 2 : 0);
+  for (let i = 0; i < pieces; i++) {
+    const v = V3(b.vel.x * 0.5 + (Math.random() - 0.5) * 9, 3 + Math.random() * 7 + impact * 0.15, b.vel.z * 0.55 + (Math.random() - 0.5) * 7);
+    const at = V3(b.contact.x + (Math.random() - 0.5) * 0.4, 0.25 + Math.random() * 0.3, b.contact.z + (Math.random() - 0.5) * 0.4);
+    spawnFragment(at, v, 0.07 + Math.random() * 0.13);
+  }
+  burst(fxPos, '#9a948d', 22, 6, 0.3, 0.9);
+  burst(fxPos, '#c9b48a', 10, 4, 0.5, 1.1);
+  crack(Math.min(1, impact / 20));
+  shake = Math.max(shake, 0.45);
 }
 
 const UP = new THREE.Vector3(0, 1, 0), FWD = new THREE.Vector3(0, 0, 1);
 const qA = new THREE.Quaternion(), qB = new THREE.Quaternion();
 function syncObjMesh(alpha) {
   const o = obj, m = o.mesh, v = o.vel;
-  m.position.copy(o.pos); m.position.y += o.th.r * FLIGHT_SCALE;
+  m.position.copy(o.pos);
   const moving = v.lengthSq() > 0.3;
   if (moving) dir.copy(v).normalize();
-  switch (o.th.id) {
+  if (o.physOrient) m.quaternion.copy(o.body.q);
+  else switch (o.th.id) {
     case 'rocket':
       if (moving) { qA.setFromUnitVectors(UP, dir); m.quaternion.slerp(qA, alpha); }
       break;
     case 'football':
       if (moving) { qA.setFromUnitVectors(FWD, dir); qB.setFromAxisAngle(FWD, o.rot * 1.5); m.quaternion.copy(qA).multiply(qB); }
       break;
-    case 'frisbee': m.rotation.set(0.12, o.rot * 1.2, 0.05); break;
+    case 'frisbee': m.rotation.set(-0.12, o.rot * 1.2, 0.05); break; // leading edge slightly up, like a real throw
     case 'ufo': m.rotation.set(Math.sin(o.rot * 0.2) * 0.1, o.rot * 2, 0); break;
-    default: m.rotation.set(o.rot, o.rot * 0.27, 0);
   }
   blob.position.x = o.pos.x; blob.position.z = o.pos.z;
-  const s = Math.max(0.5, o.th.r * 4.5 + o.pos.y * 0.04);
+  const s = Math.max(0.5, o.body.R * 1.3 + o.pos.y * 0.04);
   blob.scale.set(s, s, s);
   blob.material.opacity = Math.max(0.08, 0.4 - o.pos.y * 0.006);
 }
@@ -1184,10 +1430,13 @@ function update(dt, time) {
       puffT = 0.035;
       emit(obj.mesh.position, _v.set(0, 0, 0), '#ffffff', 0.6, 0.16, 0.5);
     }
-    if (obj.rolling && Math.random() < 0.3) emit(obj.pos, _v.set((Math.random() - 0.5) * 2, 1.5, 0), '#b8955e', 0.5, 0.3);
+    if (obj.rolling && obj.vel.lengthSq() > 2 && Math.random() < 0.35) {
+      emit(tmp.set(obj.pos.x, 0.08, obj.pos.z), _v.set((Math.random() - 0.5) * 2, 1.2, -obj.vel.z * 0.1), '#b8955e', 0.5, 0.3);
+    }
     if (obj.stopped || flightTime > 90) finish();
     updateHud();
   }
+  updateFragments(dt);
   if (obj && obj.th.id === 'ufo') obj.mesh.children.forEach((c, i) => { if (i > 2) c.visible = Math.floor(time * 6 + i) % 2 === 0; });
 
   // coins spin, pads scroll
@@ -1357,4 +1606,20 @@ window.__toss = {
   set: (a, p) => { angle = a; power = p; }, startSwing, newRound, persist,
   setJackpotChance: c => { jackpotChance = c; },
   debug, V3: (x, y, z) => new THREE.Vector3(x, y, z),
+  // Runs a whole throw instantly (no rendering) and reports where it stopped. For tuning/tests.
+  simulate: (id, a, p, ups = {}, over = {}) => {
+    const keep = { eq: save.equipped, up: save.up }, th = THROWABLES.find(t => t.id === id), thKeep = { ...th };
+    Object.assign(th, over);
+    save.equipped = id; save.up = ups; newRound();
+    angle = a; power = p; release(); flightTime = 0;
+    let bounces = 0, wasTouching = -9, first = null;
+    while (!obj.stopped && flightTime < 120) {
+      flightTime += 1 / 60; stepPhysics(1 / 60);
+      if (obj.lastTouch > wasTouching + 0.1) { bounces++; if (first == null) first = +obj.pos.z.toFixed(1); }
+      wasTouching = obj.lastTouch;
+    }
+    const r = { dist: +obj.pos.z.toFixed(1), first, x: +obj.pos.x.toFixed(1), t: +flightTime.toFixed(1), bounces, breaks: obj.breaks, frags: frags.length };
+    save.equipped = keep.eq; save.up = keep.up; Object.assign(th, thKeep); newRound();
+    return r;
+  },
 };

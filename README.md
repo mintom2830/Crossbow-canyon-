@@ -9,7 +9,7 @@ no install, server or internet connection needed.
 1. Tap (or press Space) to lock in the **angle**. Watch the dial at the bottom, or your thrower's pointing arm.
 2. Tap again to lock in the **power**.
 3. Your thrower winds up (knee lift and lean back), strides forward and whips it over the top. The camera holds on the
-   follow-through for a moment, then chases your throw down the field as it flies, bounces and rolls.
+   follow-through for a moment, then chases your throw down the field as it flies, bounces, tumbles and rolls.
 4. You earn money for every meter. Grab floating gold coins in the air for bonus cash.
 5. Spend money in the **Shop** on better things to throw and upgrades.
 
@@ -18,6 +18,14 @@ The red **BEST** flag on the field marks your record.
 ## Things to throw
 Rock → Baseball → Football → Frisbee (glides) → Rubber Chicken (super bouncy) → Pocket Rocket (has thrust) → Tiny UFO.
 Each one also pays a bigger money multiplier.
+
+## Real physics on landing
+Everything you throw is a real tumbling object with its own shape, weight, spin, bounce and grip on the grass:
+- A lumpy **rock** tumbles end over end and flops onto a flat side to stop. Land it hard and it **breaks**: it cracks,
+  chunks snap off and bounce away across the grass, and the rock gets smaller (it can break up to 3 times).
+- A **baseball** rolls smoothly and slowly stops. A **football** bounces wildly end over end.
+- A **frisbee** can roll on its edge, wobble and fall flat, then slide.
+- The **rubber chicken** flails and bounces (with feathers). The **rocket** skids on its side and the **UFO** throws sparks.
 
 ## Upgrades
 Arm Strength, Aerodynamics, Springy Ground, Cash per Meter, Boost Pads (launch you forward when you land on them),
