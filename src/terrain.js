@@ -6,10 +6,11 @@ import { hash2, vnoise, fbm, ridged, smooth, lerp } from './noise.js';
 
 export const LANE = 20;      // the throwing lane: flat ground for |x| < LANE
 const BLEND = 28;            // hills rise over this distance beside the lane
-export const XMAX = 400;     // terrain extends to +-XMAX
+export const XMAX = 400;     // rivers and wildlife stay within +-XMAX
+export const XFAR = 1000;    // the terrain itself goes on to +-XFAR (seen from high up)
 export const WL = -0.4;      // river water level (the lane is at 0)
 export const BRIDGE_HW = 3.4;
-const TRANS = 160;           // biome transitions are this long (no loading, just a smooth blend)
+const TRANS = 420;           // biome transitions are this long (no loading, just a slow, smooth blend)
 const RSLOT = 280;           // at most one river every RSLOT metres
 
 // Five environments. `start` is the distance (m) where each begins.
@@ -152,10 +153,27 @@ export function riversBetween(z0, z1) {
 }
 
 // ---------- Height ----------
+// Gentle rises and dips along the lane. It only changes along z, so the lane stays level from side to side;
+// it is flat at the start and around every river crossing, so the thrower and the bridges sit at 0.
+let lzK = NaN, lzV = 0;
+export function laneH(z) {
+  if (z === lzK) return lzV;
+  let a = 0;
+  if (z > 30) {
+    a = (fbm(z * 0.0052 + 11.3, 4.7, 2) - 0.47) * 6 + (vnoise(z * 0.022 + 2.2, 9.1) - 0.5) * 0.35; // slopes stay gentle (a few %)
+    if (a < 0) a = -0.25 * (1 - Math.exp(a * 4)); // dips stay shallow, above the river level
+    a *= smooth(30, 160, z);
+    const k0 = Math.floor(z / RSLOT);
+    for (let k = k0 - 1; k <= k0 + 1; k++) { const r = riverSlot(k); if (r) a *= smooth(r.hw + 12, r.hw + 80, Math.abs(z - r.z0)); }
+  }
+  lzK = z; lzV = a;
+  return a;
+}
 // The rendered terrain (river beds included, bridges not).
 export function terrainH(x, z) {
   const ax = Math.abs(x);
-  let h = 0;
+  const L = laneH(z);
+  let h = L;
   if (ax > LANE) {
     weights(z);
     let hill = 0, wall = 0, dune = 0, ridge = 0, mesa = 0;
@@ -165,14 +183,20 @@ export function terrainH(x, z) {
       hill += b.hill * w; wall += b.wall * w; dune += b.dune * w; ridge += b.ridge * w; mesa += b.mesa * w;
     }
     let g = Math.max(-2, (fbm(x * 0.0075, z * 0.0075, 4) - 0.3) * hill * 1.7);
+    // smaller knolls and slopes on top of the big hills
+    g += (fbm(x * 0.028 + 7.7, z * 0.028 - 3.1, 2) - 0.5) * hill * 0.45 * smooth(LANE + 2, LANE + 40, ax);
+    // side valleys winding down between the hills
+    const vl = 1 - Math.abs(vnoise(x * 0.011 + 21.3, z * 0.016 - 8.4) * 2 - 1);
+    g -= smooth(0.72, 0.97, vl) * (3 + hill * 0.55) * smooth(55, 110, ax);
     const e = Math.min(1.8, (ax - LANE) / 180);
     g += e * e * wall;
     if (dune > 0) { const d = 1 - Math.abs(Math.sin(x * 0.03 + z * 0.018 + vnoise(x * 0.012, z * 0.012) * 5)); g += d * d * dune * smooth(LANE, 60, ax); }
     if (ridge > 0) g += ridged(x * 0.0055 + 3.1, z * 0.0055, 4) * ridge * smooth(50, 170, ax);
     if (mesa > 0) { const m = fbm(x * 0.0045 + 40, z * 0.0045 - 7, 3); g += smooth(0.56, 0.6, m) * 26 * mesa * smooth(45, 90, ax); }
-    h = g * smooth(LANE, LANE + BLEND, ax);
+    h = L + g * smooth(LANE, LANE + BLEND, ax);
   }
-  if (riverInfo(x, z)) {
+  if (ax > XMAX + 60) { RI.r = null; RI.d = 1e9; RI.fallT = 0; } // rivers end in the hills
+  else if (riverInfo(x, z)) {
     const r = RI.r, d = RI.d, hw = r.hw;
     const target = lerp(WL - 1.3, 0, smooth(0, hw + 2.6, d));
     const carved = Math.min(h, lerp(target, h, smooth(hw + 1.5, hw + 12, d)));

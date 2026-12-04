@@ -49,10 +49,29 @@ Wooden bridges cross every river in the lane.
 Fences, bridge rails, crates, hay bales, pumpkins, barrels, clay pots, small cactus, snowmen, ice blocks, crystals and mushrooms all break when your throw
 hits them hard enough, and each one smashed pays a little bonus. Trees, rocks and buildings are solid: your throw bounces off them.
 
-### Feel
-The camera swoops after your throw with a speed rush and zoom, slows for a moment on big hits, and shakes on impact.
-Each area has its own sounds: wind that follows the gusts, birdsong, distant cows, bees, rushing rivers, a waterfall's roar,
-a hawk's cry in the desert, cracking ice, and soft chimes in the Mystic Valley. Everything is made in code: no image, model or sound files.
+### Camera and feel
+- **Smooth chase camera:** the camera follows a smoothed path, a little ahead of your throw, so it never jitters, and leans
+  in tighter at top speed and while things roll.
+- **High throws:** when your throw goes way up, the camera pulls back and looks up at it so you can see both the throw and the
+  valley ahead. A small ring marks your throw when it is far away.
+- **Shake:** a small camera shake on hard landings, breaks, boost pads, big splashes and the jackpot. Soft landings don't shake.
+- **Speed:** powerful throws leave a white wind trail with swirls of air around it, air streaks rush past, and speed lines
+  appear around the edge of the screen.
+- **Contact shadows:** soft shadows under your throw, broken pieces, your thrower and the animals. They fade and spread as
+  things fly higher. Trees, rocks and landmarks have soft shadows at their base.
+- **Physics:** throws spin in the air the way they really would (a football spirals, a frisbee spins flat and tilts as it
+  glides). Hard landings bounce less than soft ones, and gliders stop gliding once they've hit the ground.
+
+### Land
+The middle lane rolls gently up and down (flat at the start and near rivers), and beside it the land has small knolls,
+slopes, hills and deep valleys, with darker hollows and lighter ridges. The land reaches 1 km to each side, so high throws
+never see the edge of the world. Areas blend over about 400 m of ground, trees, animals, light, fog and sound.
+
+### Sound
+Each area has its own sounds: wind that follows the gusts and leaves rustling in it, birdsong (warblers, doves, crows, a
+woodpecker and a cuckoo), crickets in the grass, cicadas in the desert, bees, distant cows, frogs and babbling water near
+rivers, a waterfall's roar, a hawk's cry in the desert, cracking ice, and soft chimes in the Mystic Valley. Insect sounds
+fade as your throw climbs high. Everything is made in code: no image, model or sound files.
 
 ### Runs on phones
 The world is streamed in 48 m chunks around the camera (simpler far chunks, old ones freed), the grass, flowers, trees, rocks,
@@ -106,6 +125,7 @@ npm run build   # bundles src/main.js + three.js into index.html
 | File | What it does |
 |---|---|
 | `main.js` | Thrower, throwables, physics, camera, shop, money, jackpot, HUD |
+| `fx.js` | Wind trails, air streaks and screen speed lines for fast throws |
 | `terrain.js` | The shape of the land: heights, rivers, surfaces and the five areas (all pure functions of x, z) |
 | `world.js` | Builds and streams the world: terrain chunks, grass, trees, props, rivers, bridges, sky, weather, effects |
 | `models.js` | Low-poly models for trees, rocks, flowers, props, landmarks and bridges |
@@ -115,4 +135,5 @@ npm run build   # bundles src/main.js + three.js into index.html
 
 For testing, `window.__toss` in the browser console has helpers: `__toss.look(x, y, z, lookX, lookY, lookZ)` moves the
 camera anywhere in the world (call `__toss.look()` to go back), `__toss.simulate(...)` runs a whole throw instantly,
-and `__toss.world` / `__toss.wildlife` expose stats.
+`__toss.world` / `__toss.wildlife` expose stats, `__toss.fx.level` is the speed-effect strength, and
+`__toss.audioState()` shows the sound levels.

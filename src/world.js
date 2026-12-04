@@ -22,7 +22,7 @@ function makeCols(steps) {
   return out.concat(half);
 }
 // Terrain columns: fine in the lane, coarser further out (two levels of detail).
-const COLS = [makeCols([[21, 1.5], [60, 3], [140, 7], [XMAX, 26]]), makeCols([[21, 3.5], [60, 7.8], [140, 16], [XMAX, 52]])];
+const COLS = [makeCols([[21, 1.5], [60, 3], [140, 7], [XMAX, 26], [T.XFAR, 75]]), makeCols([[21, 3.5], [60, 7.8], [140, 16], [XMAX, 52], [T.XFAR, 150]])];
 const ROWSTEP = [1.5, 4];
 
 // GLSL helpers shared by the custom shaders
@@ -182,6 +182,10 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
         _n.set(-dhdx, 1, -dhdz).normalize();
         T.riverInfo(x, z);
         T.terrainColor(x, z, h, _n.y, _c);
+        // hollows and valley floors a little darker, crests a little lighter (cheap ambient occlusion)
+        const cx = (H[(r + 1) * nx + c0] + H[(r + 1) * nx + c1]) * 0.5 - h, cz = (H[(r + 2) * nx + c] + H[r * nx + c]) * 0.5 - h;
+        const cv = cx / Math.max(1.5, (xs[c1] - xs[c0]) * 0.5) + cz / dz;
+        _c.multiplyScalar(Math.min(1.06, Math.max(0.8, 1 - cv * 1.3)));
         pos[i * 3] = x; pos[i * 3 + 1] = h; pos[i * 3 + 2] = z;
         nor[i * 3] = _n.x; nor[i * 3 + 1] = _n.y; nor[i * 3 + 2] = _n.z;
         col[i * 3] = _c.r; col[i * 3 + 1] = _c.g; col[i * 3 + 2] = _c.b;
@@ -259,6 +263,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
         lms.push({ type, x, z, yaw, L });
       }
     }
+    const ao = [];
     for (const l of lms) {
       const L = l.L || M.landmark(l.type);
       let lo = Infinity, hi = -Infinity;
@@ -279,6 +284,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
         ch.boxes.push({ x: l.x + bx * cs + bz * sn, y: y + by, z: l.z - bx * sn + bz * cs, hx: swap ? hz : hx, hy, hz: swap ? hx : hz });
       }
       ch.excl.push([l.x, l.z, L.r + 2]);
+      if (!L.float) ao.push([l.x, l.z, L.r * 0.8]);
       if (L.pasture) ch.pastures.push({ x: l.x + L.pasture[0] * cs + L.pasture[1] * sn, z: l.z - L.pasture[0] * sn + L.pasture[1] * cs });
     }
     if (ch.ci >= 1 && ch.ci <= 3) ch.pastures.push({ x: -44, z: z0 + 24 }, { x: 46, z: z0 + 30 });
@@ -306,7 +312,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
       const def = M.TREE_DEFS[type];
       ch.treeMeshes[type] = instanced(M.treeGeo(type, 0), def.glow ? treeGlowMat : treeMat, list,
         (t, m) => composeYaw(t.x, t.y, t.z, t.yaw, t.s, t.s, t.s, m), (t, c) => c.setScalar(t.b), true);
-      for (const t of list) { t.def = def; ch.trees.push(t); }
+      for (const t of list) { t.def = def; ch.trees.push(t); ao.push([t.x, t.z, Math.max(0.6, def.canR * t.s * 0.85)]); }
     }
     // rocks
     const rocks = [];
@@ -322,6 +328,8 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     }
     ch.rockMesh = instanced(ROCK, rockMat, rocks, (r, m) => composeYaw(r.x, r.y, r.z, r.yaw, r.s, r.s * (0.7 + hash2(r.x | 0, r.z | 0) * 0.5), r.s, m), (r, c) => c.copy(r.col).multiplyScalar(r.b), true);
     ch.rocks = rocks;
+    for (const r of rocks) ao.push([r.x, r.z, r.s * 0.95]);
+    addAO(ch, ao);
 
     // breakable props
     const props = [];
@@ -417,13 +425,13 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
   function freeChunk(ch) {
     removeGrass(ch);
     if (ch.terrain) { scene.remove(ch.terrain); ch.terrain.geometry.dispose(); }
-    for (const m of [...Object.values(ch.treeMeshes), ch.rockMesh, ...ch.propMeshes]) if (m) { scene.remove(m); m.dispose(); }
+    for (const m of [...Object.values(ch.treeMeshes), ch.rockMesh, ch.aoMesh, ...ch.propMeshes]) if (m) { scene.remove(m); m.dispose(); }
     for (const g of ch.lms) scene.remove(g);
     chunks.delete(ch.ci);
   }
   // Streams chunks around the camera: builds the most important missing work first, within a time budget.
-  function stream(cz, budgetMs) {
-    const lo = Math.floor((cz - 280) / CH), hi = Math.floor((cz + 660) / CH);
+  function stream(cz, budgetMs, cy = 0) {
+    const lo = Math.floor((cz - 280) / CH), hi = Math.floor((cz + 660 + Math.min(450, Math.max(0, cy - 10) * 2.2)) / CH); // see further ahead when high up
     // (the start area is kept: every round begins there)
     for (const ch of [...chunks.values()]) if ((ch.ci < lo - 1 || ch.ci > hi + 1) && (ch.ci < -6 || ch.ci > 13)) freeChunk(ch);
     const jobs = [];
@@ -735,6 +743,53 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     Object.assign(dState[i], { life, max: life, a: alpha });
     decals.instanceMatrix.needsUpdate = true; decals.instanceColor.needsUpdate = true;
   }
+  // ---------- Soft contact shadows ----------
+  // A dark, soft patch on the ground under things: it follows slopes and the water, and gets wider and fainter
+  // as the thing rises. Moving things (thrown object, pieces, thrower, animals) ask for one each frame with
+  // shadow(); trees, rocks and buildings get fixed ones when their chunk is built.
+  const shadowTex = canvasTex(64, 64, (x, w) => {
+    const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.28, 'rgba(255,255,255,0.8)'); g.addColorStop(0.62, 'rgba(255,255,255,0.28)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = g; x.fillRect(0, 0, w, w);
+  });
+  const MAXS = 128;
+  const shGeo = new THREE.PlaneGeometry(1, 1); shGeo.rotateX(-Math.PI / 2);
+  const sAlpha = new Float32Array(MAXS); shGeo.setAttribute('iAlpha', new THREE.InstancedBufferAttribute(sAlpha, 1).setUsage(THREE.DynamicDrawUsage));
+  const shadowMesh = new THREE.InstancedMesh(shGeo, iaPatch(new THREE.MeshBasicMaterial({ color: 0x000000, map: shadowTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), 'cshadow'), MAXS);
+  shadowMesh.frustumCulled = false; shadowMesh.renderOrder = 1; shadowMesh.count = 0;
+  scene.add(shadowMesh);
+  let nShadow = 0;
+  function shadow(x, y, z, r, a) {
+    if (nShadow >= MAXS || a <= 0.01) return;
+    const w = T.waterAt(x, z), wet = w && !w.frozen;
+    const gy = wet ? w.level : T.groundHeight(x, z);
+    const hgt = Math.max(0, y - gy), fade = Math.exp(-hgt * 0.085);
+    if (fade < 0.04) return;
+    if (wet) _n.set(0, 1, 0); else T.groundNormal(x, z, _n);
+    _q.setFromUnitVectors(UPV, _n);
+    const s = r * 2.2 * (1 + hgt * 0.1);
+    shadowMesh.setMatrixAt(nShadow, _m4.compose(_p.set(x, gy + 0.035, z), _q, _s.set(s, 1, s)));
+    sAlpha[nShadow++] = Math.min(0.85, a * fade);
+  }
+  function flushShadows() {
+    shadowMesh.count = nShadow;
+    if (nShadow) { shadowMesh.instanceMatrix.needsUpdate = true; shGeo.attributes.iAlpha.needsUpdate = true; }
+    nShadow = 0;
+  }
+  // fixed soft shadows under trees, rocks and buildings (one instanced mesh per chunk)
+  const aoGeo = new THREE.PlaneGeometry(1, 1); aoGeo.rotateX(-Math.PI / 2);
+  const aoMat = new THREE.MeshBasicMaterial({ color: 0x000000, map: shadowTex, transparent: true, opacity: 0.3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  function addAO(ch, list) {
+    if (!list.length) return;
+    const m = new THREE.InstancedMesh(aoGeo, aoMat, list.length);
+    list.forEach(([x, z, r], i) => {
+      T.groundNormal(x, z, _n);
+      m.setMatrixAt(i, _m4.compose(_p.set(x, T.groundHeight(x, z) + 0.06, z), _q.setFromUnitVectors(UPV, _n), _s.set(r * 2, 1, r * 2)));
+    });
+    m.instanceMatrix.needsUpdate = true; m.computeBoundingSphere(); m.renderOrder = 1;
+    scene.add(m); ch.aoMesh = m;
+  }
+
   const MAXR = 24;
   const ringGeo = new THREE.RingGeometry(0.82, 1, 28); ringGeo.rotateX(-Math.PI / 2);
   const rAlpha = new Float32Array(MAXR); ringGeo.setAttribute('iAlpha', new THREE.InstancedBufferAttribute(rAlpha, 1).setUsage(THREE.DynamicDrawUsage));
@@ -1006,8 +1061,9 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     // sky, fog and light follow the biome under the camera; the sun drifts slowly
     mix5('sky', skyU.top.value); mix5('horizon', skyU.horizon.value); mix5('sun', skyU.sunCol.value);
     mix5('fog', scene.fog.color);
-    scene.fog.near = num5('fogNear') + cam.y * 1.5;
-    scene.fog.far = num5('fogFar') + cam.y * 4;
+    // high up the haze stays fairly close, so the far ends of the world melt into it
+    scene.fog.near = num5('fogNear') + cam.y * 0.6;
+    scene.fog.far = num5('fogFar') + cam.y * 1.2;
     mix5('hemiSky', hemi.color); mix5('hemiGround', hemi.groundColor); hemi.intensity = num5('hemiI');
     mix5('sun', sun.color); sun.intensity = num5('sunI') * (0.92 + 0.08 * Math.sin(t * 0.05));
     mix5('mtn', mtnRock.color); mix5('mtnSnow', mtnSnow.color);
@@ -1022,7 +1078,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     sun.target.position.copy(ctx.focus);
     U.cloudAmt.value = 0.16 + 0.06 * Math.sin(t * 0.03);
 
-    stream(cam.z, ctx.budget || 7);
+    stream(cam.z, ctx.budget || 7, cam.y);
     streamRivers(cam.z);
 
     // grass pushed by moving things
@@ -1093,6 +1149,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
       }
     }
     if (mistT > 0.05) mistT = 0;
+    flushShadows();
   }
 
   // Builds everything around z at once (used at start).
@@ -1103,7 +1160,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
   function stats() { let g = 0, f = 0, tr = 0; for (const ch of chunks.values()) { g += ch.grass ? ch.grass.count : 0; f += ch.flowers ? ch.flowers.count : 0; tr += ch.trees.length; } return { chunks: chunks.size, grass: g, flowers: f, trees: tr, rivers: riverVis.size }; }
 
   return {
-    update, prime, collide, reset, impactFX, rollFX, splash, mark, leafBurst, setPointScale, pasturesNear, stats,
+    update, prime, collide, reset, impactFX, rollFX, splash, mark, leafBurst, setPointScale, pasturesNear, stats, shadow,
     groundHeight: T.groundHeight, groundNormal: T.groundNormal, surfaceAt: T.surfaceAt, waterAt: T.waterAt,
     biomeIndexAt: T.biomeIndexAt, weights: T.weights, BIOMES, SURF, WL, LANE, U, nearInfo, sun, GRAD,
     chunks, riverVis,

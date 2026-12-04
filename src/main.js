@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { createWorld } from './world.js';
 import { createWildlife } from './wildlife.js';
 import { createAmbience } from './ambience.js';
+import { createSpeedFx } from './fx.js';
 import { biomeIndexAt } from './terrain.js';
 
 // =====================================================================
@@ -98,6 +99,19 @@ const wildlife = createWildlife({
   hooks: { onBonk: id => onBonk(id) },
 });
 const ambience = createAmbience(() => actx);
+const speedFx = createSpeedFx({ scene, camera, screenEl: $('speedFx') });
+const fxCtx = { active: false, pos: null, vel: null, R: 0, power: 0, rolling: false, inWater: false, screen: { x: 0, y: 0 } };
+// A ring that marks the object on screen when it is far away (very high, fast throws).
+const locator = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const x = c.getContext('2d');
+  x.strokeStyle = '#ffffff'; x.lineWidth = 5; x.shadowColor = 'rgba(0,0,0,0.45)'; x.shadowBlur = 4;
+  x.beginPath(); x.arc(32, 32, 24, 0, Math.PI * 2); x.stroke();
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, opacity: 0, depthTest: false, depthWrite: false, sizeAttenuation: false }));
+  sp.scale.set(0.07, 0.07, 1); sp.renderOrder = 20; sp.visible = false; scene.add(sp);
+  return sp;
+})();
 const LANE = world.LANE;
 
 // throwing circle
@@ -150,7 +164,8 @@ function updateMarkers(cz) {
       // posts and signs stand on the ground; the line is only painted where the lane is dry and flat
       const u = m.userData;
       u.posts.forEach((p, k) => { const gy = Math.max(world.WL, world.groundHeight(p.position.x, z)); p.position.y = gy + 1.1; u.signs[k].position.y = gy + 3.3; });
-      u.line.visible = !world.waterAt(0, z) && Math.abs(world.groundHeight(0, z)) < 0.03 && !world.waterAt(-MARK_X + 2, z) && !world.waterAt(MARK_X - 2, z);
+      u.line.position.y = world.groundHeight(0, z) + 0.05;
+      u.line.visible = !world.waterAt(0, z) && world.surfaceAt(0, z).id !== 'wood' && !world.waterAt(-MARK_X + 2, z) && !world.waterAt(MARK_X - 2, z);
     }
   });
 }
@@ -456,8 +471,6 @@ const coinMat = std(0xffd23a, { metalness: 0.1, roughness: 0.35, emissive: 0xffa
 let coins = [];
 
 // ---------- Blob shadow under the flying object ----------
-const blob = new THREE.Mesh(new THREE.CircleGeometry(0.5, 24), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
-blob.rotation.x = -Math.PI / 2; blob.position.y = 0.06; blob.visible = false; scene.add(blob);
 
 // ---------- Aim arrow ----------
 const aimArrow = new THREE.Group();
@@ -598,7 +611,9 @@ function whoosh(strength) {
 let phase = 'angle';
 let meterT = 0, angle = 0.7, power = 0;
 let obj = null;
-let camOffZ = -8, orbitA = 0, shake = 0, flightTime = 0, puffT = 0;
+let orbitA = 0, trauma = 0, flightTime = 0, puffT = 0;
+// Camera shake: hits add 'trauma', the shake is trauma squared, so small knocks barely show and it settles smoothly.
+const addShake = a => { trauma = Math.min(1, trauma + a); };
 // Over-the-shoulder aiming camera; pulled further back on narrow (portrait) screens.
 const AIM_CAM = new THREE.Vector3(), AIM_LOOK = new THREE.Vector3();
 const FLEX_CAM = new THREE.Vector3(), FLEX_LOOK = new THREE.Vector3();
@@ -623,15 +638,16 @@ function newRound() {
   phase = 'angle'; meterT = 0; power = 0;
   if (obj) { scene.remove(obj.mesh); obj = null; }
   clearFragments();
-  blob.visible = false;
+  speedFx.reset();
   pads.forEach(p => scene.remove(p.mesh)); pads = [];
   for (let i = 0; i < lvl('pads'); i++) {
     let z = 0;
     for (let k = 0; k < 12; k++) { // keep pads off rivers and bridges
       z = 60 + Math.random() * (80 + save.best * 0.9 + i * 60);
-      if ([0, 3.5, 7].every(d => !world.waterAt(0, z + d) && Math.abs(world.groundHeight(0, z + d)) < 0.02)) break;
+      if ([0, 3.5, 7].every(d => !world.waterAt(0, z + d) && world.surfaceAt(0, z + d).id !== 'wood')) break;
     }
     const mesh = new THREE.Mesh(padGeo, padMat); mesh.position.set(0, world.groundHeight(0, z + 3.5) + 0.08, z + 3.5); mesh.receiveShadow = true;
+    mesh.rotation.x = -Math.atan((world.groundHeight(0, z + 7) - world.groundHeight(0, z)) / 7); // lie on the slope
     scene.add(mesh); pads.push({ z, mesh });
   }
   coins.forEach(c => scene.remove(c.mesh)); coins = [];
@@ -689,7 +705,7 @@ function updateFlex(dt) {
     flex.boomed = true;
     burst(tmp.set(0, 1.5 * s, 0.3), '#ffd84a', 40, 4, 0.18, 1);
     beep(1046, 0.25, 'sine', 0.05);
-    shake = 0.2;
+    addShake(0.35);
   }
   if (p >= 1) endFlex();
 }
@@ -724,6 +740,10 @@ function startSwing() {
 const handPos = new THREE.Vector3();
 // Camera state for the moment after release: it holds on the thrower, then blends into the chase.
 const relCam = new THREE.Vector3(), chaseCam = new THREE.Vector3(), holdLook = new THREE.Vector3(), chaseLook = new THREE.Vector3();
+// Flight camera state: the filtered follow point and velocity, the forward direction, zoom-out and roll-in amounts.
+const camP = new THREE.Vector3(), camV = new THREE.Vector3(), camFwd = new THREE.Vector3(0, 0, 1), camDes = new THREE.Vector3(), lookDes = new THREE.Vector3();
+const prevDes = new THREE.Vector3(), prevLook = new THREE.Vector3();
+let camZoom = 0, rollK = 0, camInit = true;
 function release() {
   const th = equipped();
   const strength = 1 + lvl('arm') * 0.08;
@@ -747,12 +767,12 @@ function release() {
   syncObjMesh(1);
   phase = 'flying';
   flightTime = 0;
-  camOffZ = camera.position.z - obj.pos.z;
+  obj.power = power;
+  camP.copy(obj.pos); camV.copy(obj.vel); camFwd.set(0, 0, 1); camZoom = 0; rollK = 0; camInit = true;
   relCam.copy(camera.position); chaseCam.copy(camera.position);
   holdLook.copy(lookTarget); chaseLook.copy(lookTarget);
   burst(handPos, '#ffffff', 10 + power * 22, 3 + power * 5, 0.14, 0.35);
-  shake = 0.15 + power * 0.2;
-  blob.visible = true;
+  addShake(0.1 + power * 0.18);
   beep(220, 0.12, 'square');
 }
 
@@ -875,7 +895,7 @@ function collideGround(b) {
     _vp.copy(b.w).cross(r).add(b.vel);
     const vn = _vp.x * nx + _vp.y * ny + _vp.z * nz; // how fast this point hits the ground
     if (-vn > impact) impact = -vn;
-    cTarget[nc] = -vn > 2 ? -e * vn : 0; // bounce back (gentle touches just stop)
+    cTarget[nc] = -vn > 2 ? -e * vn * (1 - 0.3 * Math.min(1, Math.max(0, (-vn - 12) / 33))) : 0; // bounce back (gentle touches just stop; very hard hits lose more)
     const cx = r.y * nz - r.z * ny, cy = r.z * nx - r.x * nz, cz = r.x * ny - r.y * nx;
     cK[nc] = b.invM + b.invI * (cx * cx + cy * cy + cz * cz);
     cN[nc] = cT[nc * 3] = cT[nc * 3 + 1] = cT[nc * 3 + 2] = 0;
@@ -932,8 +952,10 @@ function stepPhysics(dt) {
     if (!b.touching) { // air: drag, lift and a little spin damping
       const sp = b.vel.length();
       b.vel.addScaledVector(b.vel, -sp * dragK * h);
-      // a frisbee only glides until it first hits the ground: tumbling after a bounce, it has no lift
-      if (th.lift && b.vel.y < 11.5 && (th.id !== 'frisbee' || o.lastTouch < 0)) b.vel.y += Math.min(G * th.mass * 0.8, th.lift * 0.52 * Math.abs(b.vel.z) * Math.min(1, sp / 23)) * h;
+      // lift only works while it flies cleanly: once it has hit the ground and tumbles, a frisbee or a chicken
+      // has none, and the UFO only a little (it defies physics a bit)
+      const liftK = o.lastTouch < 0 ? 1 : th.id === 'ufo' ? 0.4 : 0;
+      if (th.lift && liftK && b.vel.y < 11.5) b.vel.y += Math.min(G * th.mass * 0.8, th.lift * liftK * 0.52 * Math.abs(b.vel.z) * Math.min(1, sp / 23)) * h;
       b.w.multiplyScalar(Math.exp(-0.1 * h));
       o.rot += Math.min(sp, 40) * h * 0.4;
     }
@@ -956,7 +978,7 @@ function stepPhysics(dt) {
         b.pos.y += 0.05; b.w.x += 6;
         burst(b.pos, '#5ef0ff', 40, 10, 0.5);
         beep(880, 0.15, 'triangle'); beep(1320, 0.2, 'sine', 0.04);
-        shake = 0.4;
+        addShake(0.45);
         continue;
       }
       if (impact > 4.6) onImpact(o, impact);
@@ -998,7 +1020,7 @@ function water(o, h) {
     world.splash(b.pos.x, b.pos.z, s, false);
     wildlife.startle(b.pos.x, b.pos.z, 8);
     b.vel.multiplyScalar(0.3); b.w.multiplyScalar(0.5);
-    shake = Math.max(shake, 0.25 * s);
+    addShake(0.4 * s);
     if (!o.splashed) { o.splashed = true; toast('🌊 Splash!'); }
   }
   // floating: buoyancy, heavy water drag, carried by the current
@@ -1028,9 +1050,13 @@ function startSpin(o) {
   o.physOrient = true;
   const b = o.body, r = () => (Math.random() - 0.5);
   const ax = id => V3(0, 0, 0).set(id === 'z' ? 0 : id === 'y' ? 0 : 1, id === 'y' ? 1 : 0, id === 'z' ? 1 : 0).applyQuaternion(b.q);
-  if (o.th.id === 'football') b.w.copy(ax('z')).multiplyScalar(8).add(V3(r() * 6, r() * 2, r() * 6));
-  else if (o.th.id === 'frisbee') b.w.copy(ax('y')).multiplyScalar(15).add(V3(r() * 2, 0, r() * 2));
-  else if (o.th.id === 'ufo') b.w.copy(ax('y')).multiplyScalar(10);
+  // keep the spin it had in the air (same axis and rate as drawn in flight), so the hand-over is seamless;
+  // the ground contact then turns it into tumbling, wobbling and rolling on its own
+  const sp = Math.min(b.vel.length(), 40);
+  if (o.th.id === 'football') b.w.copy(ax('z')).multiplyScalar(sp * 0.6).add(V3(r() * 3, r(), r() * 3));
+  else if (o.th.id === 'frisbee') b.w.copy(ax('y')).multiplyScalar(sp * 0.48 + 3).add(V3(r() * 1.5, 0, r() * 1.5));
+  else if (o.th.id === 'ufo') b.w.copy(ax('y')).multiplyScalar(sp * 0.8 + 3);
+  else if (o.th.id === 'rocket') b.w.copy(ax('y')).multiplyScalar(r() * 8).add(V3(r() * 3, 0, r() * 3));
   else b.w.set(r() * 6, r() * 6, r() * 6);
 }
 
@@ -1092,7 +1118,7 @@ function onImpact(o, impact, obstacle) {
     world.impactFX(b.contact.x, b.contact.y, b.contact.z, b.surf || world.SURF.grass, impact, b.vel.x, b.vel.z);
     wildlife.startle(b.contact.x, b.contact.z, 6 + impact * 0.7);
   }
-  shake = Math.max(shake, 0.25 * strength);
+  if (impact > 9) addShake(Math.min(0.6, (impact - 9) / 28)); // only hard hits shake the camera
   if (impact > 12) impactFeedback(strength);
   const broke = !!def && impact > def.at && o.breaks < def.stages.length; // the baseball never breaks
   if (broke) breakObject(o, impact);
@@ -1239,11 +1265,11 @@ function breakObject(o, impact) {
     noiseBurst(0.6, 'lowpass', 900, 60, 0.35); beep(50, 0.4, 'sine', 0.2);
   }
   BREAK_SOUNDS[BREAKS[o.th.id].sound](strength);
-  shake = Math.max(shake, st.boom ? 0.6 : 0.45);
+  addShake(st.boom ? 0.5 : 0.3);
 }
 
 const UP = new THREE.Vector3(0, 1, 0), FWD = new THREE.Vector3(0, 0, 1);
-const qA = new THREE.Quaternion(), qB = new THREE.Quaternion();
+const qA = new THREE.Quaternion(), qB = new THREE.Quaternion(), _eul = new THREE.Euler();
 function syncObjMesh(alpha) {
   const o = obj, m = o.mesh, v = o.vel;
   m.position.copy(o.pos);
@@ -1257,13 +1283,16 @@ function syncObjMesh(alpha) {
     case 'football':
       if (moving) { qA.setFromUnitVectors(FWD, dir); qB.setFromAxisAngle(FWD, o.rot * 1.5); m.quaternion.copy(qA).multiply(qB); }
       break;
-    case 'frisbee': m.rotation.set(-0.12, o.rot * 1.2, 0.05); break; // leading edge slightly up, like a real throw
+    case 'frisbee': { // leading edge up, following the flight path a little; it banks slowly as it fades, and wobbles
+      const path = Math.atan2(v.y, Math.hypot(v.x, v.z));
+      const bank = 0.05 + 0.22 * THREE.MathUtils.smoothstep(flightTime, 1, 5) + Math.sin(o.rot * 0.9) * 0.03;
+      qA.setFromEuler(_eul.set(-0.12 - path * 0.35 + Math.cos(o.rot * 0.9) * 0.025, 0, bank));
+      qB.setFromAxisAngle(UP, o.rot * 1.2);
+      m.quaternion.copy(qA).multiply(qB);
+      break;
+    }
     case 'ufo': m.rotation.set(Math.sin(o.rot * 0.2) * 0.1, o.rot * 2, 0); break;
   }
-  blob.position.x = o.pos.x; blob.position.z = o.pos.z;
-  const s = Math.max(0.5, o.body.R * 1.3 + o.pos.y * 0.04);
-  blob.scale.set(s, s, s);
-  blob.material.opacity = Math.max(0.08, 0.4 - o.pos.y * 0.006);
 }
 
 function finish() {
@@ -1327,7 +1356,7 @@ function startJackpot(res) {
   jpLater(() => { strip.classList.add('spin'); strip.style.transform = `translateY(${-(items.length - 1) * REEL_H}px)`; }, 450);
   jpLater(reelStopped, 450 + 2700);
   fireworks(6, 0);
-  shake = 0.5;
+  addShake(0.5);
 }
 function reelStopped() {
   if (!jpShow.active || jpShow.stage >= 1) return;
@@ -1338,7 +1367,7 @@ function reelStopped() {
   jpLater(() => [523, 659, 784].forEach(f => beep(f, 0.6, 'sine', 0.05)), 260);
   coinRain(r.jackMult >= 25 ? 90 : 55, 0);
   fireworks(r.jackMult >= 25 ? 14 : 8, 0);
-  shake = 0.6;
+  addShake(0.55);
   // count the money up
   const amt = $('jpAmount'), start = performance.now(), dur = 1200;
   amt.classList.add('big');
@@ -1512,7 +1541,7 @@ function update(dt, time) {
         _v.copy(obj.vel).multiplyScalar(-0.15).add(new THREE.Vector3((Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3));
         emit(tmp, _v, Math.random() < 0.5 ? '#ffb02e' : '#ff4d2e', 0.45, 0.35, 0);
       }
-    } else if (puffT <= 0 && !obj.rolling) {
+    } else if (puffT <= 0 && !obj.rolling && speedFx.level < 0.4) { // little puffs on gentle throws (fast ones get wind trails)
       puffT = 0.035;
       emit(obj.mesh.position, _v.set(0, 0, 0), '#ffffff', 0.6, 0.16, 0.5);
     }
@@ -1537,6 +1566,10 @@ function update(dt, time) {
   const flying = !!obj && phase === 'flying';
   objCtx.active = flying;
   if (obj) { objCtx.pos = obj.pos; objCtx.vel = obj.vel; objCtx.R = obj.body.R; }
+  // soft contact shadows under the object, its broken pieces and the thrower
+  if (obj && (phase === 'flying' || phase === 'done') && obj.mesh.visible) world.shadow(obj.pos.x, obj.pos.y - obj.body.R * 0.7, obj.pos.z, Math.max(0.3, obj.body.R * 1.15), 0.62);
+  for (const f of frags) if (Math.abs(f.b.pos.z - camera.position.z) < 70) world.shadow(f.b.pos.x, f.b.pos.y - f.b.R * 0.5, f.b.pos.z, Math.max(0.12, f.b.R), 0.45);
+  world.shadow(thrower.group.position.x, thrower.group.position.y, thrower.group.position.z + 0.05, 0.62 * thrower.body.scale.x, 0.45);
   const animals = wildlife.update(dt, time, { cam: camera.position, focus, obj: objCtx, prev: prevObjPos });
   pushers.length = 0;
   if (obj && phase !== 'angle' && !obj.inWater) pushers.push({ x: obj.pos.x, y: obj.pos.y - obj.body.R, z: obj.pos.z, r: Math.max(1.3, obj.body.R * 3.5) });
@@ -1545,16 +1578,18 @@ function update(dt, time) {
   world.update(dt, time, { cam: camera.position, focus, pushers, budget: 6 });
   updateMarkers(camera.position.z);
   ambience.update(dt, camera.position, world.U.wind.value, world.nearInfo, flying ? obj.vel.length() : 0);
-  // blob shadow follows the ground (or the water)
-  if (obj) {
-    const gy = Math.max(world.WL, world.groundHeight(obj.pos.x, obj.pos.z));
-    blob.position.y = gy + 0.06;
-    blob.visible = phase === 'flying' && obj.pos.y - gy < 30;
-  }
-  // speed lines and the impact flash
-  const sp = flying ? obj.vel.length() : 0;
-  speedFx += ((sp > 32 ? Math.min(0.55, (sp - 32) / 70) : 0) - speedFx) * Math.min(1, dt * 4);
-  $('speedFx').style.opacity = speedFx.toFixed(3);
+  // wind trails, speed streaks and screen speed lines on powerful throws
+  if (obj) tmp.copy(obj.pos).project(camera);
+  fxCtx.active = flying; fxCtx.screen.x = obj ? tmp.x : 0; fxCtx.screen.y = obj ? tmp.y : 0;
+  if (obj) { fxCtx.pos = obj.pos; fxCtx.vel = obj.vel; fxCtx.R = obj.body.R; fxCtx.power = obj.power; fxCtx.rolling = obj.rolling; fxCtx.inWater = obj.inWater; }
+  speedFx.update(dt, fxCtx);
+  // a ring marks the object when it is far from the camera (very high throws)
+  if (obj && phase === 'flying' && !obj.rolling) {
+    const d = camera.position.distanceTo(obj.pos);
+    locator.material.opacity = THREE.MathUtils.smoothstep(d, 16, 40) * (0.75 + 0.25 * Math.sin(time * 8));
+    locator.position.copy(obj.pos);
+  } else locator.material.opacity = Math.max(0, locator.material.opacity - dt * 4);
+  locator.visible = locator.material.opacity > 0.01;
   if (vignette > 0) { vignette = Math.max(0, vignette - dt * 3); $('vignette').style.opacity = vignette.toFixed(3); }
   areaT -= dt;
   if (areaT <= 0) { areaT = 0.3; showArea(world.biomeIndexAt(flying || phase === 'done' ? focus.z : camera.position.z)); }
@@ -1569,7 +1604,7 @@ const AREA_DESC = [
   'Snowy pines, ice you can slide on, frozen rivers, goats and penguins.',
   'Pink blossom trees, glowing crystals, fairies and floating islands.',
 ];
-let shownArea = -1, areaT = 0, speedFx = 0, vignette = 0, hitStop = 0;
+let shownArea = -1, areaT = 0, vignette = 0, hitStop = 0;
 const objCtx = { active: false, pos: null, vel: null, R: 0 }, prevObjPos = new THREE.Vector3(), pushers = [];
 function showArea(i) {
   if (i === shownArea) return;
@@ -1632,21 +1667,49 @@ function updateCamera(dt) {
     fov = 57;
   } else if (phase === 'flying') {
     const p = obj.mesh.position;
-    const high = Math.min(p.y * 0.1, 10); // rise above the object when it is high, so the field stays in view
-    const slowRoll = obj.rolling && obj.vel.length() < 9 ? 1 : 0; // creep in closer as it rolls to a stop
-    camOffZ += (-6.5 - high * 0.3 + slowRoll * 1.6 - camOffZ) * k * 0.6;
-    chaseCam.z = p.z + camOffZ;
-    chaseCam.x += (p.x - 1.5 - chaseCam.x) * k;
-    chaseCam.y += (Math.max(p.y + 2.0 + high - slowRoll * 0.6, world.groundHeight(chaseCam.x, chaseCam.z) + 1.4) - chaseCam.y) * k * 1.6;
-    chaseLook.x += (p.x - chaseLook.x) * k * 2;
-    chaseLook.y += (p.y + 0.4 - chaseLook.y) * k * 3;
-    chaseLook.z = p.z + 5;
+    // The point the camera follows: predicted from the object's velocity, then pulled onto it, so the chase
+    // is smooth (bounces and sudden kicks don't jerk the view) without lagging behind fast throws.
+    camV.lerp(obj.vel, 1 - Math.exp(-dt * 4));
+    camP.addScaledVector(obj.vel, dt).lerp(p, 1 - Math.exp(-dt * 9));
+    const hgt = Math.max(0, camP.y - groundOrWater(camP.x, camP.z));
+    // how much of the pulled-back 'high throw' shot to use (eases in and out); the lens widens with it
+    camZoom += (THREE.MathUtils.smoothstep(hgt, 14, 150) - camZoom) * (1 - Math.exp(-dt * 1.6));
+    const sp = camV.length(), spK = THREE.MathUtils.smoothstep(sp, 18, 90);
+    rollK += ((obj.rolling && obj.vel.length() < 9 ? 1 : 0) - rollK) * (1 - Math.exp(-dt * 2)); // creep in as it rolls to a stop
+    // forward: the direction of travel, kept mostly down the field so sideways bounces don't swing the view
+    tmp.set(camV.x, 0, camV.z); if (tmp.lengthSq() < 0.5) tmp.set(0, 0, 1);
+    tmp.normalize().multiplyScalar(0.35); tmp.z += 0.65;
+    camFwd.lerp(tmp.normalize(), 1 - Math.exp(-dt * 2)).normalize();
+    // close chase: a few metres behind and a little above, looking just ahead of the throw
+    const dist = 7 + spK * 2.5 - rollK * 1.8, elev = 0.26 + rollK * 0.1;
+    const gy = camP.y - hgt;
+    // pulled-back shot for very high throws: the camera stays much lower than the object (a third of its height),
+    // backs off so it looks up at it at about 45 degrees, and tilts up so the object sits high in the frame with
+    // the land stretching away along the bottom
+    const yHigh = gy + 18 + hgt * 0.32, dHigh = 30 + Math.max(0, camP.y - yHigh);
+    const D = THREE.MathUtils.lerp(dist * Math.cos(elev), dHigh, camZoom);
+    camDes.copy(camP).addScaledVector(camFwd, -D);
+    camDes.y = THREE.MathUtils.lerp(camP.y + dist * Math.sin(elev), yHigh, camZoom);
+    camDes.x -= 1.3 * (1 - camZoom); // a little over the shoulder
+    camDes.y = Math.max(camDes.y, groundOrWater(camDes.x, camDes.z) + 1.5);
+    lookDes.copy(camP).addScaledVector(camFwd, 4 + spK * 4); lookDes.y += 0.4;
+    if (camZoom > 0.001) {
+      const pitch = Math.atan2(camP.y - camDes.y, D) - 0.36; // the object about 20 degrees above the centre
+      tmp.copy(camDes).addScaledVector(camFwd, D); tmp.y = camDes.y + D * Math.tan(pitch);
+      lookDes.lerp(tmp, camZoom);
+    }
+    // move along with the target spot, then ease onto it: fast throws never leave the camera behind, and
+    // any jump in the target (zooming out, a bounce) is smoothed away
+    if (camInit) { prevDes.copy(camDes); prevLook.copy(lookDes); camInit = false; }
+    chaseCam.add(tmp.subVectors(camDes, prevDes)).lerp(camDes, 1 - Math.exp(-dt * 4));
+    chaseLook.add(tmp.subVectors(lookDes, prevLook)).lerp(lookDes, 1 - Math.exp(-dt * 6));
+    prevDes.copy(camDes); prevLook.copy(lookDes);
     // first hold on the thrower's follow-through while turning to track the object, then take off after it
     holdLook.lerp(tmp.lerpVectors(AIM_LOOK, p, 0.45), Math.min(1, k * 2.5)); // keep both thrower and object in frame
     const b = THREE.MathUtils.smoothstep(flightTime, 0.25, 0.9);
     camera.position.lerpVectors(relCam, chaseCam, b);
     lookTarget.lerpVectors(holdLook, chaseLook, b);
-    fov = 60 + Math.min(20, obj.vel.length() * 0.22) * b;
+    fov = 60 + (spK * 14 + camZoom * 8) * b;
   } else if (phase === 'done') {
     orbitA += dt * (jpShow.active ? 0.6 : 0.35);
     const p = obj.mesh.position, rad = jpShow.active ? 13 : 8;
@@ -1666,12 +1729,16 @@ function updateCamera(dt) {
   if (camera.position.y < camFloor) camera.position.y = camFloor;
   camera.lookAt(lookTarget);
   if (debug.cam) { camera.position.copy(debug.cam.pos); camera.lookAt(debug.cam.look); return; }
-  if (shake > 0) {
-    shake = Math.max(0, shake - dt);
-    camera.position.x += (Math.random() - 0.5) * shake * 0.6;
-    camera.position.y += (Math.random() - 0.5) * shake * 0.6;
+  // camera shake: a small, smooth wobble of the view (not random jitter), strongest right after a hard hit
+  if (trauma > 0) {
+    trauma = Math.max(0, trauma - dt * 1.5);
+    const a = trauma * trauma, t = simTime * 24;
+    const n = o => (Math.sin(t + o) + Math.sin(t * 1.71 + o * 2.3) * 0.6 + Math.sin(t * 2.93 + o * 0.7) * 0.3) / 1.9;
+    camera.rotateY(a * 0.035 * n(1.3)); camera.rotateX(a * 0.035 * n(4.1)); camera.rotateZ(a * 0.05 * n(7.7));
   }
 }
+// Height of the ground, or of the water surface over a river.
+function groundOrWater(x, z) { const w = world.waterAt(x, z); return w && !w.frozen ? w.level : world.groundHeight(x, z); }
 
 // =====================================================================
 // Shop
@@ -1775,9 +1842,10 @@ requestAnimationFrame(loop);
 // Small hook for automated testing / debugging from the console.
 window.__toss = {
   get phase() { return phase; }, get obj() { return obj; }, save,
+  camPos: () => [camera.position.x, camera.position.y, camera.position.z, Math.round(camera.fov)], flightTime: () => flightTime,
   set: (a, p) => { angle = a; power = p; }, startSwing, newRound, persist,
   setJackpotChance: c => { jackpotChance = c; },
-  debug, V3: (x, y, z) => new THREE.Vector3(x, y, z), world, wildlife,
+  debug, V3: (x, y, z) => new THREE.Vector3(x, y, z), world, wildlife, fx: speedFx, audioState: () => ambience.state(),
   // Look at any spot (for screenshots): builds the world there at once.
   look: (px, py, pz, lx, ly, lz) => {
     if (px == null) { debug.cam = null; return; }

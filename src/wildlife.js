@@ -651,6 +651,11 @@ export function createWildlife({ scene, world, emit, burst, sfx, hooks, gradient
           _q.setFromEuler(_e);
         }
         P.mesh.setMatrixAt(n, _m4.compose(_p.set(e.x, e.y, e.z), _q, _s.set(s, s, s)));
+        // soft contact shadow under animals near the camera (it fades as they leap or fly up)
+        if (K.mode === 'ground' || K.mode === 'tumble' || K.mode === 'sparrow') {
+          const dc = Math.abs(e.x - cam.x) + Math.abs(e.z - cam.z);
+          if (dc < 80) world.shadow(e.x, e.y, e.z, K.r * s * (K.mode === 'sparrow' ? 1.3 : 1.05), 0.5 * (1 - dc / 80));
+        }
         P.mesh.setColorAt(n, e.col);
         anim[n * 4] = e.ph; anim[n * 4 + 1] = e.g; anim[n * 4 + 2] = e.head; anim[n * 4 + 3] = e.flap;
         n++;
