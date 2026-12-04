@@ -93,7 +93,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
           float hh = max(position.y - 1.0, 0.0);
           float ph = root.x * 0.11 + root.z * 0.07;
           float s = sin(uTime * 1.4 + ph) * 0.6 + sin(uTime * 2.9 + ph * 1.7) * 0.25 + 0.35;
-          transformed.xz += uWind.xy * uWind.z * s * hh * hh * 0.014;
+          transformed.xz += uWind.xy * uWind.z * s * hh * min(hh, 5.0) * 0.014;
           for (int i = 0; i < 4; i++) {
             vec4 S = uShake[i];
             float m = (1.0 - step(0.8, distance(root.xz, S.xz))) * S.w;
@@ -163,7 +163,13 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
   const flowerMat = grassPatch(toon({ side: THREE.DoubleSide }), 'flower', true);
 
   // ---------- Shared geometries ----------
-  const GRASS = M.grassGeo(), FLOWER = M.flowerGeo(), ROCK = M.rockGeo();
+  const GRASS = M.grassGeo(), FLOWER = M.flowerGeo(), ROCK = M.rockGeo(), SHROOM = [0, 1, 2].map(M.shroomPatchGeo);
+  const FOAM_GEO = new THREE.CircleGeometry(1, 24);
+  const cascades = new Set(); // waterfalls that are landmarks (not on a river)
+  // Models are built the first time they're needed; build the rest a little at a time in spare moments,
+  // so reaching a new area doesn't stutter.
+  const warm = [...Object.keys(M.TREE_DEFS).flatMap(t => [() => M.treeGeo(t, 1), () => M.treeGeo(t, 0)]),
+    ...Object.keys(M.PROP_DEFS).map(t => () => M.propGeo(t)), ...[...new Set(BIOMES.flatMap(b => b.landmarks.map(l => l[0])))].map(t => () => M.landmark(t))];
 
   // ---------- Terrain chunks ----------
   function terrainGeo(ci, lod) {
@@ -269,15 +275,33 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
       let lo = Infinity, hi = -Infinity;
       for (const [dx, dz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const h = T.terrainH(l.x + dx * L.r * 0.7, l.z + dz * L.r * 0.7); lo = Math.min(lo, h); hi = Math.max(hi, h); }
       if (hi - lo > 7 && !HOME[ch.ci]) continue;
-      const y = L.float ? lo + 16 + hash2(ch.ci, 5) * 12 : lo - 0.25;
+      let y = L.float ? lo + 16 + hash2(ch.ci, 5) * 12 : lo - 0.25;
+      if (L.pool) { // a waterfall's stone basin sits just above the ground inside it; the cliff behind must reach the ground
+        const cs = Math.cos(l.yaw), sn = Math.sin(l.yaw), at = (lx, lz) => T.terrainH(l.x + lx * cs + lz * sn, l.z - lx * sn + lz * cs);
+        const [px, pz, pr] = L.pool;
+        let pmax = at(px, pz), pmin = pmax;
+        for (let a = 0; a < 6.28; a += 0.785) for (const f of [0.5, 1]) { const h = at(px + Math.cos(a) * pr * f, pz + Math.sin(a) * pr * f); pmax = Math.max(pmax, h); pmin = Math.min(pmin, h); }
+        y = pmax - 0.08;
+        let ok = pmax - pmin < 2.3 && !nearRiver(l.x, l.z, 30);
+        for (const [cx, cz] of [[0, 3], [-6, 2.5], [6, 2.5]]) if (at(cx, cz) < y - 2.4) ok = false;
+        if (!ok) continue;
+      }
       const g = new THREE.Group();
       const body = new THREE.Mesh(L.geo, L.glow ? landGlowMat : landMat); body.castShadow = true; body.receiveShadow = true; g.add(body);
-      g.position.set(l.x, y, l.z); g.rotation.y = l.yaw;
+      g.position.set(l.x, y, l.z); g.rotation.y = l.yaw; g.userData.type = l.type;
       if (L.blades) {
         const bl = new THREE.Mesh(L.blades, landMat); bl.position.set(...L.bladePos); bl.castShadow = true; g.add(bl);
         ch.anims.push({ kind: 'spin', o: bl, speed: 0.9 + hash2(ch.ci, 9) * 0.6 });
       }
       if (L.float) ch.anims.push({ kind: 'bob', o: g, y, ph: hash2(ch.ci, 3) * 6 });
+      if (L.falls) { // falling water, foam and mist
+        if (!L.fallGeos) L.fallGeos = L.falls.map(([, , , w, h]) => new THREE.PlaneGeometry(w, h, 1, 1));
+        L.falls.forEach(([fx, top, fz, , h], i) => { const f = new THREE.Mesh(L.fallGeos[i], fallMat); f.position.set(fx, top - h / 2, fz); f.renderOrder = 2; g.add(f); });
+        for (const [fx, fy, fz, r] of L.foams) { const f = new THREE.Mesh(FOAM_GEO, foamMat); f.scale.setScalar(r); f.rotation.x = -Math.PI / 2; f.position.set(fx, fy, fz); f.renderOrder = 2; g.add(f); }
+        g.updateMatrixWorld(true);
+        const c = { mist: g.localToWorld(V3(...L.mist)), w: L.falls[0][3] * 0.5, top: y + L.falls[0][1], dir: V3(0, 0, -1).applyAxisAngle(UPV, l.yaw) };
+        ch.falls.push(c); cascades.add(c);
+      }
       scene.add(g); ch.lms.push(g);
       const cs = Math.cos(l.yaw), sn = Math.sin(l.yaw), swap = Math.abs(sn) > 0.7;
       for (const [bx, by, bz, hx, hy, hz] of L.boxes) {
@@ -298,12 +322,13 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
         const n = Math.round(n0 * Wc[bi] * (0.8 + R() * 0.4));
         for (let i = 0; i < n; i++) {
           const side = R() < 0.5 ? -1 : 1, z = z0 + R() * CH;
-          const x = type === 'bush' ? side * (LANE + 2 + R() * 30) : side * (LANE + 5 + Math.pow(R(), 1.7) * 200);
+          const def = M.TREE_DEFS[type];
+          const x = def.under ? side * (LANE + 2 + Math.pow(R(), 1.3) * (type === 'fern' ? 70 : 30)) : side * (LANE + 4 + Math.pow(R(), def.spread || 1.7) * 200);
           if (T.pickBiome(x, z) !== bi || !clear(x, z)) continue;
           if (nearRiver(x, z, 3.5)) continue;
           const h = T.terrainH(x, z);
           if (h < WL + 0.3 || quickSlope(x, z) > 2.6) continue;
-          const s = (type === 'bush' ? 0.7 : 0.85) + R() * 0.65;
+          const s = def.sc ? def.sc[0] + R() * def.sc[1] : 0.85 + R() * 0.65;
           (trees[type] = trees[type] || []).push({ type, x, y: h - 0.15, z, s, yaw: R() * 6.28, b: 0.86 + R() * 0.28 });
         }
       }
@@ -357,7 +382,8 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
         if (type === 'crate' && R() < 0.4) addProp('crate', x + (R() - 0.5) * 0.2, z + (R() - 0.5) * 0.2, R() * 6.28, s * 0.9, p.gy + 1.0 * s + 0.5 * s * 0.9 - 0.5 * s * 0.9).base = p;
       }
     }
-    for (let i = 0, n = 2 + Math.floor(R() * 4); i < n; i++) { // little groups beside the lane
+    let groupsK = 0; for (let i = 0; i < 5; i++) groupsK += Wc[i] * (BIOMES[i].propGroups || 1);
+    for (let i = 0, n = Math.round((2 + Math.floor(R() * 4)) * groupsK); i < n; i++) { // little groups beside the lane
       const side = R() < 0.5 ? -1 : 1, x = side * (LANE + 5 + R() * 22), z = z0 + R() * CH;
       if (nearRiver(x, z, 4) || !clear(x, z) || quickSlope(x, z) > 1.8) continue;
       const type = propType(x, z);
@@ -397,6 +423,21 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
       const h = 0.32 + R() * 0.32;
       flowers.push({ x, y: T.terrainH(x, z) - 0.02, z, h, yaw: R() * 6.28, col: b.flowers[Math.floor(R() * b.flowers.length)] });
     }
+    // little mushrooms on the forest floor, mostly around the trees
+    let shD = 0; for (let i = 0; i < 5; i++) shD += Wc[i] * (BIOMES[i].shroomD || 0);
+    const shrooms = [[], [], []], nS = Math.round(170 * shD);
+    for (let i = 0; i < nS; i++) {
+      let x, z;
+      const tr = ch.trees.length && R() < 0.65 ? ch.trees[Math.floor(R() * ch.trees.length)] : null;
+      if (tr && !tr.def.under && Math.abs(tr.x) < 90) { const a = R() * 6.28, d = tr.def.trunkR * tr.s + 0.4 + R() * 2.2; x = tr.x + Math.cos(a) * d; z = tr.z + Math.sin(a) * d; }
+      else { z = z0 + R() * CH; x = R() < 0.15 ? (R() - 0.5) * 2 * LANE : (R() < 0.5 ? -1 : 1) * (LANE + Math.pow(R(), 1.4) * 60); }
+      if (BIOMES[T.pickBiome(x, z)].shroomD == null || nearRiver(x, z, 1.5)) continue;
+      const sf = T.surfaceAt(x, z).id;
+      if (sf !== 'grass' && sf !== 'dirt') continue;
+      const k = R() < 0.5 ? 0 : R() < 0.6 ? 1 : 2, s = 0.8 + R() * 0.9;
+      shrooms[k].push({ x, y: T.groundHeight(x, z) - 0.02, z, s, yaw: R() * 6.28 });
+    }
+    ch.shrooms = shrooms.map((list, k) => instanced(SHROOM[k], propMat, list, (q, m) => composeYaw(q.x, q.y, q.z, q.yaw, q.s, q.s, q.s, m), null, false)).filter(Boolean);
     ch.grass = instanced(GRASS, grassMat, grass, (g, m) => composeYaw(g.x, g.y, g.z, g.yaw, 1, g.h, 1, m), (g, c) => c.copy(g.col).multiplyScalar(g.k), false);
     ch.flowers = instanced(FLOWER, flowerMat, flowers, (f, m) => composeYaw(f.x, f.y, f.z, f.yaw, f.h * 1.1, f.h, f.h * 1.1, m), (f, c) => c.set(f.col), false);
     if (ch.grass) ch.grass.receiveShadow = true;
@@ -404,6 +445,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
   const fbmF = (x, z) => fbm(x * 0.045 + 40, z * 0.045 - 13, 2);
   function removeGrass(ch) {
     for (const k of ['grass', 'flowers']) if (ch[k]) { scene.remove(ch[k]); ch[k].dispose(); ch[k] = null; }
+    if (ch.shrooms) { for (const m of ch.shrooms) { scene.remove(m); m.dispose(); } ch.shrooms = null; }
   }
   function setLod(ch, lod) {
     if (ch.lod === lod) return;
@@ -416,7 +458,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
   }
   function makeChunk(ci, lod) {
     const ch = { ci, z0: ci * CH, lod: -1, terrain: null, grass: null, flowers: null, trees: [], treeMeshes: {}, rocks: [], rockMesh: null,
-      props: [], propMeshes: [], lms: [], boxes: [], anims: [], excl: [], pastures: [] };
+      props: [], propMeshes: [], lms: [], boxes: [], anims: [], excl: [], pastures: [], falls: [] };
     populate(ch);
     setLod(ch, lod);
     chunks.set(ci, ch);
@@ -427,6 +469,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     if (ch.terrain) { scene.remove(ch.terrain); ch.terrain.geometry.dispose(); }
     for (const m of [...Object.values(ch.treeMeshes), ch.rockMesh, ch.aoMesh, ...ch.propMeshes]) if (m) { scene.remove(m); m.dispose(); }
     for (const g of ch.lms) scene.remove(g);
+    for (const c of ch.falls) cascades.delete(c);
     chunks.delete(ch.ci);
   }
   // Streams chunks around the camera: builds the most important missing work first, within a time budget.
@@ -570,6 +613,25 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
       }
       vis.propMesh = instanced(RAIL, propMat, vis.props, (p, m) => composeYaw(p.x, p.gy, p.z, p.yaw, 1, 1, 1, m), null, true);
       vis.objs.push(vis.propMesh);
+      if (r.forest) { // timber arches and lanterns
+        const f = add(new THREE.Mesh(M.bridgeFrameGeo(BRIDGE_HW, r.span, z => T.deckY(r, z), r.z0), landGlowMat));
+        f.position.z = r.z0; f.castShadow = true; f.receiveShadow = true;
+      }
+    }
+    if (r.forest) { // wooden footbridges where the forest paths cross the river
+      let made = 0;
+      for (let i = 0; i < 6 && made < 2; i++) { // on the side away from the waterfall
+        const x = -r.side * (34 + i * 24 + hash2(r.k, 40 + i) * 10);
+        const zr = T.riverZ(r, x), sl = (T.riverZ(r, x + 1) - T.riverZ(r, x - 1)) * 0.5, n = Math.hypot(1, sl), span = r.hw + 2.8;
+        const ux = -sl / n, uz = 1 / n, hA = T.terrainH(x - ux * span, zr - uz * span), hB = T.terrainH(x + ux * span, zr + uz * span);
+        if (Math.abs(hA - hB) > 1.0 || Math.min(hA, hB) < WL + 0.2 || Math.max(hA, hB) > 6) continue;
+        const base = Math.max(hA, hB) - 0.1, deck = z => base + 0.75 * (1 - Math.min(1, (z / span) ** 2));
+        const fb = add(new THREE.Mesh(M.bridgeGeo(1.15, span, deck, 0, WL), landMat));
+        fb.position.set(x, 0, zr); fb.rotation.y = Math.atan2(ux, uz); fb.castShadow = true; fb.receiveShadow = true;
+        const fr = add(new THREE.Mesh(M.bridgeFrameGeo(1.15, span, deck, 0, 1.5), landGlowMat));
+        fr.position.copy(fb.position); fr.rotation.y = fb.rotation.y; fr.castShadow = true;
+        made++; i++;
+      }
     }
     if (r.fall) {
       const fx = r.side * r.fallX, zr = T.riverZ(r, fx), top = T.terrainH(r.side * (r.fallX + 7), zr) + 0.3, h = top - WL + 0.4;
@@ -595,10 +657,12 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     for (const o of vis.objs) { scene.remove(o); if (o.isInstancedMesh) o.dispose(); else if (o.geometry && o.geometry !== RAIL) o.geometry.dispose(); }
     riverVis.delete(vis.r.k);
   }
-  function streamRivers(cz) {
-    const want = new Set(T.riversBetween(cz - 300, cz + 700).map(r => r.k));
-    for (const vis of [...riverVis.values()]) if (!want.has(vis.r.k)) freeRiver(vis);
-    for (const k of want) if (!riverVis.has(k)) buildRiver(T.riverSlot(k));
+  function streamRivers(cz, all) {
+    const want = T.riversBetween(cz - 300, cz + 700), keep = new Set(want.map(r => r.k));
+    for (const vis of [...riverVis.values()]) if (!keep.has(vis.r.k)) freeRiver(vis);
+    // one new river per frame (they take a few ms each), nearest first
+    want.sort((a, b) => Math.abs(a.z0 - cz) - Math.abs(b.z0 - cz));
+    for (const r of want) if (!riverVis.has(r.k)) { buildRiver(r); if (!all) break; }
   }
 
   // ---------- Sky, sun, fog ----------
@@ -1148,12 +1212,21 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
         }
       }
     }
+    for (const c of cascades) { // waterfalls in the forest that are not on a river
+      const d = c.mist.distanceTo(cam);
+      nearInfo.fall = Math.min(nearInfo.fall, d);
+      if (d < 220 && mistT > 0.05) {
+        fxp.copy(c.mist).addScaledVector(c.dir, Math.random() * 1.5).add(_v.set((Math.random() - 0.5) * c.w * 2, 0, (Math.random() - 0.5) * c.w * 2));
+        emit(fxp, _v.copy(c.dir).multiplyScalar(0.8 + Math.random() * 1.6).add(_n.set((Math.random() - 0.5) * 1.2, 1 + Math.random() * 1.8, (Math.random() - 0.5) * 1.2)), '#ffffff', 1.6, 0.8 + Math.random() * 0.5, 0.55);
+      }
+    }
     if (mistT > 0.05) mistT = 0;
     flushShadows();
+    if (warm.length) { const t0 = performance.now(); while (warm.length && performance.now() - t0 < 1.5) warm.shift()(); }
   }
 
   // Builds everything around z at once (used at start).
-  function prime(z) { stream(z, 1e9); streamRivers(z); }
+  function prime(z) { stream(z, 1e9); streamRivers(z, true); }
   function setPointScale(s) { wU.uScale.value = s; }
   // Spots for animals: pastures near farms, open ground beside the lane.
   function pasturesNear(z0, z1) { const out = []; for (const ch of chunks.values()) if (ch.z0 + CH > z0 && ch.z0 < z1) out.push(...ch.pastures); return out; }

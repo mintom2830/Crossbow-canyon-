@@ -1599,7 +1599,7 @@ function update(dt, time) {
 const AREA_BONUS = [0, 1500, 6000, 20000, 60000];
 const AREA_DESC = [
   'Flower meadows, fences, windmills, farms, cows, sheep and a waterfall.',
-  'Golden birch forest, falling leaves, deer, rabbits and muddy trails.',
+  'Tall trees, mushrooms, waterfalls and wooden bridges, with deer and rabbits.',
   'Dunes, cactus, red mesas, lizards, camels and tumbleweeds.',
   'Snowy pines, ice you can slide on, frozen rivers, goats and penguins.',
   'Pink blossom trees, glowing crystals, fairies and floating islands.',

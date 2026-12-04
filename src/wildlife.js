@@ -187,7 +187,7 @@ const MODELS = {
 };
 
 // ---------- What each kind does ----------
-// dens: how many of it at full strength in [country, woods, desert, peaks, mystic]
+// dens: how many of it at full strength in [country, forest, desert, peaks, mystic]
 const KINDS = {
   cow:      { make: () => MODELS.cow(), cap: 20, mode: 'ground', dens: [14, 2, 0, 0, 0], r: 1.1, h: 1.6, walk: 0.8, run: 5.5, gait: 3.2, legA: 0.55, graze: 0.7, flee: 8, minX: 26, herd: [3, 6], pasture: 1, scale: [0.9, 1.1], sound: 'moo', tint: 0.08 },
   sheep:    { make: () => MODELS.sheep(), cap: 24, mode: 'ground', dens: [14, 3, 0, 0, 0], r: 0.75, h: 1.2, walk: 0.7, run: 5, gait: 4.5, legA: 0.6, graze: 0.8, flee: 10, minX: 26, herd: [4, 7], pasture: 1, scale: [0.85, 1.1], sound: 'baa', tint: 0.05 },

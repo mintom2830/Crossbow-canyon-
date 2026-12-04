@@ -26,7 +26,7 @@ Each area is 2000 m long. Throw far enough to **discover** each one. The first t
 | Area | Starts at | What's there | Bonus |
 |---|---|---|---|
 | 🌻 Countryside | 0 m | Flower meadows, fences, a farm with a red barn, a windmill, cows, sheep, chickens, a waterfall and a rainbow | — |
-| 🌳 Birch Woods | 2000 m | Golden birch forest, falling leaves, deer, rabbits, muddy trails, a woodpecker and a cuckoo | $1,500 |
+| 🌲 Forest | 2000 m | Tall spruces and giant trees, ferns, mushrooms everywhere (and giant toadstools), mossy fallen logs, waterfalls pouring off cliffs, wooden bridges with lanterns, deer, rabbits, a woodpecker and a cuckoo | $1,500 |
 | 🌵 Sunny Desert | 4000 m | Dunes, cactus, red mesas, lizards, camels, rolling tumbleweeds, circling vultures | $6,000 |
 | ❄️ Frozen Peaks | 6000 m | Snowy pines, frozen rivers you slide across, goats, penguins, snowmen, ice blocks | $20,000 |
 | ✨ Mystic Valley | 8000 m | Pink blossom trees, glowing crystals and mushrooms, fairies, spirit deer, floating islands | $60,000 |
@@ -45,8 +45,15 @@ Every surface has its own bounce, roll and grip: **grass**, **dirt**, sticky **m
 Hit a river flat and fast and your throw **skips** like a stone; otherwise it splashes in, floats and drifts with the current.
 Wooden bridges cross every river in the lane.
 
+### The Forest
+Rivers cross the Forest every few hundred metres, each one pouring off a tall cliff in a waterfall close to the lane, and
+more waterfalls tumble off mossy rocks into stone pools among the trees (you can hear them as you get close). The bridges
+in the Forest have timber arches and lanterns, and smaller wooden footbridges cross the rivers out in the woods. Tall
+spruces and giant trees crowd up to the edge of the lane, and mushrooms grow all over the forest floor, around the trees and
+on fallen logs. Big ones in the lane can be smashed.
+
 ### Smash things
-Fences, bridge rails, crates, hay bales, pumpkins, barrels, clay pots, small cactus, snowmen, ice blocks, crystals and mushrooms all break when your throw
+Fences, bridge rails, crates, hay bales, pumpkins, barrels, clay pots, mushrooms, small cactus, snowmen, ice blocks and crystals all break when your throw
 hits them hard enough, and each one smashed pays a little bonus. Trees, rocks and buildings are solid: your throw bounces off them.
 
 ### Camera and feel
@@ -76,6 +83,7 @@ fade as your throw climbs high. Everything is made in code: no image, model or s
 ### Runs on phones
 The world is streamed in 48 m chunks around the camera (simpler far chunks, old ones freed), the grass, flowers, trees, rocks,
 props and animals are drawn with instancing, particles and animals come from fixed pools, and far-away things are culled.
+Models are built ahead of time in spare moments, and rivers are built one at a time, so reaching a new area doesn't stutter.
 
 ## Things to throw
 Rock → Baseball → Football → Frisbee (glides) → Rubber Chicken (super bouncy) → Pocket Rocket (has thrust) → Tiny UFO.

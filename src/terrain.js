@@ -25,16 +25,16 @@ export const BIOMES = [
     props: [['crate', 1], ['hay', 1.3], ['pumpkin', 0.8], ['barrel', 0.4]], fences: 1,
     landmarks: [['windmill', 1], ['farm', 1.2], ['house', 0.8]],
     leaves: { rate: 1.2, colors: ['#7cc24a', '#a8d65a', '#e2c447'] }, weather: 0 },
-  { id: 'woods', name: 'Birch Woods', icon: '🌳', start: 2000,
-    hill: 14, wall: 34, dune: 0, ridge: 8, mesa: 0, river: 0.85, snowLine: 62, wind: 0.7,
-    c: { grass: '#63b048', lane: '#6cba4e', tip: '#addf5e', dirt: '#9a6e45', mud: '#5b3c22', sand: '#d9c58e', rock: '#8e9088', snow: '#f4f8fc', bed: '#6f8a6a',
-      sky: '#4c9ae0', horizon: '#d8efd6', fog: '#d2e8d0', hemiSky: '#e6f5df', hemiGround: '#4d7a33', sun: '#fff0cc', mtn: '#7f9db0', mtnSnow: '#eef4f8', water: '#43a6cf', waterDeep: '#1e638f' },
-    fogNear: 115, fogFar: 580, sunI: 2.1, hemiI: 1.2,
-    grassD: 0.85, grassH: [0.4, 0.8], flowerD: 0.35, flowers: ['#ffffff', '#ffd23f', '#a98bff', '#ff8fb8'],
-    trees: [['birch', 40], ['birchGold', 22], ['oak', 8], ['pine', 8], ['bush', 10]], rocks: 10,
-    props: [['crate', 0.7], ['mushroom', 1.6], ['pumpkin', 0.4]], fences: 0.4,
-    landmarks: [['cabin', 1], ['tower', 0.6], ['bigrock', 1]],
-    leaves: { rate: 7, colors: ['#e9c63c', '#f2a83a', '#a8d65a', '#d9e65a'] }, weather: 1 },
+  { id: 'forest', name: 'Forest', icon: '🌲', start: 2000,
+    hill: 14, wall: 34, dune: 0, ridge: 8, mesa: 0, river: 1, snowLine: 62, wind: 0.6,
+    c: { grass: '#4f9a3e', lane: '#5ba847', tip: '#93cf58', dirt: '#82603e', mud: '#4d3421', sand: '#d9c58e', rock: '#868a80', snow: '#f4f8fc', bed: '#5f7d5c',
+      sky: '#4c9ae0', horizon: '#d2ead2', fog: '#c6dfc8', hemiSky: '#e2f3dc', hemiGround: '#3d6a2c', sun: '#fff0cc', mtn: '#7896a6', mtnSnow: '#eef4f8', water: '#43a6cf', waterDeep: '#1e638f' },
+    fogNear: 105, fogFar: 560, sunI: 2.0, hemiI: 1.15,
+    grassD: 0.8, grassH: [0.4, 0.8], flowerD: 0.3, flowers: ['#ffffff', '#ffd23f', '#7a8cff', '#a98bff'], shroomD: 1,
+    trees: [['fir', 46], ['giant', 14], ['birch', 13], ['birchGold', 7], ['pine', 5], ['fern', 34], ['bush', 7]], rocks: 10,
+    props: [['mushroom', 1.6], ['porcini', 1.3], ['crate', 0.3], ['pumpkin', 0.15]], propGroups: 2.2, fences: 0.3,
+    landmarks: [['cascade', 1.7], ['toadstool', 1.1], ['log', 0.9], ['cabin', 0.6], ['tower', 0.5], ['bigrock', 0.5]],
+    leaves: { rate: 6, colors: ['#7cc24a', '#a8d65a', '#e9c63c', '#f2a83a'] }, weather: 1 },
   { id: 'desert', name: 'Sunny Desert', icon: '🌵', start: 4000,
     hill: 5, wall: 28, dune: 7, ridge: 0, mesa: 1, river: 0.15, snowLine: 999, wind: 1.4,
     c: { grass: '#b4b65e', lane: '#bcbd66', tip: '#d8d27a', dirt: '#d6a56c', mud: '#8a5b37', sand: '#efd394', rock: '#cc7c4c', snow: '#f4f8fc', bed: '#b39463',
@@ -119,8 +119,9 @@ export function riverSlot(k) {
         amp: 8 + hash2(k, 4) * 22, freq: 0.012 + hash2(k, 5) * 0.012, ph: hash2(k, 6) * 6.283,
         side: k === 0 ? 1 : (hash2(k, 8) < 0.5 ? -1 : 1), fallX: k === 0 ? 64 : 58 + hash2(k, 9) * 30,
         fall: !desert && !frozen, frozen, desert, bridge: !frozen, cliffH: k === 0 ? 17 : 15 + hash2(k, 10) * 8,
-        rainbow: W2[4] > 0.5 || k === 0 || hash2(k, 12) < 0.35, mystic: W2[4] > 0.5,
+        rainbow: W2[4] > 0.5 || k === 0 || hash2(k, 12) < 0.35, mystic: W2[4] > 0.5, forest: W2[1] > 0.5,
       };
+      if (r.forest) { r.fallX = 44 + hash2(k, 9) * 20; r.cliffH = 23 + hash2(k, 10) * 9; } // tall waterfalls, close to the lane
       r.span = r.hw + 3.2; // half-length of the bridge
     }
   }
@@ -267,7 +268,7 @@ function landSurface(x, z, ny, nearRiver) {
     case 'country':
       if (ax < 220 && trackAt(x, z, 160, 21, 1.5, false)) return 'dirt';
       return m > (nearRiver ? 0.64 : 0.725) ? 'mud' : 'grass';
-    case 'woods':
+    case 'forest':
       if (trackAt(x, z, 130, 41, 1.3, true)) return 'dirt';
       return m > (nearRiver ? 0.64 : 0.72) ? 'mud' : 'grass';
     case 'desert':

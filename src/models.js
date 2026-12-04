@@ -5,7 +5,7 @@ import { part, merge } from './geo.js';
 import { hash1 } from './noise.js';
 
 const Box = (x, y, z) => new THREE.BoxGeometry(x, y, z);
-const Cyl = (t, b, h, s = 8) => new THREE.CylinderGeometry(t, b, h, s);
+const Cyl = (t, b, h, s = 8, ...rest) => new THREE.CylinderGeometry(t, b, h, s, ...rest);
 const Cone = (r, h, s = 8) => new THREE.ConeGeometry(r, h, s);
 const Ico = (r, d = 1) => new THREE.IcosahedronGeometry(r, d);
 const Sph = (r, w = 10, h = 8, ...rest) => new THREE.SphereGeometry(r, w, h, ...rest);
@@ -44,6 +44,37 @@ function pine(d, snow) {
     part(Cone(1.45, 2.3, d ? 8 : 6), '#348450', { p: [0, 3.95, 0], grad: [0.72, 1.05], paint: cap }),
     part(Cone(0.95, 1.9, d ? 8 : 6), '#3a8d56', { p: [0, 5.15, 0], grad: [0.75, 1.1], paint: cap }),
   ]);
+}
+// Tall forest spruce: a straight trunk inside seven tiers of drooping branches (about 14 m)
+function fir(d) {
+  const ps = [part(Cyl(0.16, 0.42, 13, d ? 6 : 4), '#5e3d24', { p: [0, 6.5, 0], grad: [0.7, 1] })];
+  for (let i = 0; i < 7; i++) {
+    const t = i / 6, r = 2.75 - t * 2.1, h = 2.7 - t * 0.9, y = 2.4 + i * 1.6;
+    ps.push(part(Cone(r, h, d ? 8 : 5), i % 2 ? '#2c7040' : '#25603a', { p: [0, y + h / 2, 0], r: [0, i * 0.7, 0], grad: [0.6, 1.08] }));
+  }
+  return merge(ps);
+}
+// A giant broadleaf: a thick, tall trunk with roots and a crown high up (about 16 m)
+function giant(d) {
+  const bark = (x, y, z, c) => { if (hash1(Math.round(Math.atan2(z, x) * 2.2) * 5.3 + Math.round(y * 0.8) * 1.1) < 0.3) c.multiplyScalar(0.78); };
+  const ps = [part(Cyl(0.48, 0.9, 11.5, d ? 8 : 5), '#8a5434', { p: [0, 5.75, 0], grad: [0.7, 1.02], paint: d ? bark : null })];
+  for (let i = 0; i < 4; i++) {
+    const a = i * 1.571 + 0.5;
+    ps.push(part(Cone(0.42, 2.2, 4), '#7a482c', { p: [Math.cos(a) * 0.75, 0.55, Math.sin(a) * 0.75], r: [0, -a, 0.85], s: [1.3, 1, 0.6] }));
+  }
+  ps.push(part(Cyl(0.1, 0.2, 2.6, 5), '#7a482c', { p: [1.1, 10.1, 0.3], r: [0, 0, -0.95] }), part(Cyl(0.1, 0.18, 2.2, 5), '#7a482c', { p: [-0.95, 9.6, -0.4], r: [0.2, 0, 0.95] }));
+  for (const [x, y, z, r, c] of [[0, 12.6, 0, 2.7, '#3d8c3a'], [2.1, 11.3, 0.6, 2.0, '#48983f'], [-1.9, 11.6, -0.7, 2.0, '#357e33'], [0.3, 14.4, -0.2, 1.7, '#52a646'], [-0.5, 10.3, 1.6, 1.6, '#3d8c3a'], [0.9, 10.8, -1.8, 1.5, '#43933c']])
+    ps.push(part(Ico(r, r > 1.9 ? d : 0), c, { p: [x, y, z], s: [1, 0.82, 1], grad: [0.62, 1.12] }));
+  return merge(ps);
+}
+// Ferns on the forest floor: flat fronds spreading out from the middle
+function fern(d) {
+  const ps = [], n = d ? 7 : 5;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * 6.283 + (i % 2) * 0.3, tilt = 1.0 + (i % 3) * 0.12;
+    ps.push(part(Cone(0.3, 1.6, 4), i % 2 ? '#3f8f3a' : '#4fa346', { s: [0.28, 1, 1], p: [Math.cos(a) * 0.55, 0.5, Math.sin(a) * 0.55], r: [0, -a, -tilt], grad: [0.65, 1.15] }));
+  }
+  return merge(ps);
 }
 function cactus(d, big) {
   const s = big ? 1.6 : 1, g = '#4f9a45', seg = d ? 8 : 5;
@@ -90,7 +121,14 @@ export const TREE_DEFS = {
   blossom: { make: d => blossom(d, '#f6a6d2'), trunkR: 0.32, trunkH: 2.6, canY: 3.7, canR: 2.1, leaves: ['#ffb3dc', '#ffd1ec', '#f58ccc'] },
   blossomLav: { make: d => blossom(d, '#c7a8f5'), trunkR: 0.32, trunkH: 2.6, canY: 3.7, canR: 2.1, leaves: ['#d8c2ff', '#c7a8f5', '#ffffff'] },
   crystalTree: { make: crystalTree, trunkR: 0.3, trunkH: 2.4, canY: 3, canR: 1.2, leaves: null, glow: true },
+  fir: { make: fir, trunkR: 0.42, trunkH: 12, canY: 5.5, canR: 2.6, leaves: ['#2c7040', '#3a8d56', '#7a5a34'], sc: [0.8, 0.75], spread: 2.3 },
+  giant: { make: giant, trunkR: 0.85, trunkH: 10.5, canY: 12.2, canR: 3.1, leaves: ['#3d8c3a', '#6fb84a', '#a8d65a', '#e2c447'], sc: [0.85, 0.55], spread: 2.1 },
+  fern: { make: fern, trunkR: 0, trunkH: 0, canY: 0.5, canR: 0.9, leaves: ['#3f8f3a', '#4fa346'], under: true, sc: [0.7, 0.7] },
 };
+// sc: [smallest scale, extra random scale]; under: undergrowth, grows close to the lane; spread: how much a tree crowds
+// towards the lane (higher = closer)
+TREE_DEFS.bush.under = true;
+TREE_DEFS.birch.sc = TREE_DEFS.birchGold.sc = [1.05, 0.65]; // the forest's birches grow tall
 const treeCache = {};
 export function treeGeo(type, lod) {
   const key = type + lod;
@@ -213,6 +251,23 @@ function mushroom(glow) {
     part(Sph(0.48, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), glow ? '#5ef0ff' : '#e2343a', { s: [1, 0.75, 1], p: [0, 0.62, 0], paint: glow ? null : spots, glow: glow ? 0.8 : undefined }),
     part(Cyl(0.47, 0.47, 0.04, 12), '#f4ead6', { p: [0, 0.63, 0], glow: glow ? 0.4 : undefined })]);
 }
+function porcini() {
+  return merge([part(Cyl(0.2, 0.27, 0.6, 8), '#efe3c8', { p: [0, 0.3, 0], s: [1, 1, 1], grad: [0.85, 1.05] }),
+    part(Sph(0.46, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), '#8a5a34', { s: [1, 0.68, 1], p: [0, 0.55, 0], grad: [0.8, 1.15] }),
+    part(Cyl(0.45, 0.45, 0.05, 12), '#e8d49a', { p: [0, 0.56, 0] })]);
+}
+// Little clusters of mushrooms for the forest floor (decoration only)
+export function shroomPatchGeo(kind) {
+  const cap = ['#e2343a', '#8a5a34', '#e8913a'][kind], stem = kind === 1 ? '#efe3c8' : '#f4ead6';
+  const spots = (x, y, z, c) => { if (kind === 0 && y > 0.02 && hash1(Math.round(x * 30) * 3.3 + Math.round(z * 30) * 1.7 + Math.round(y * 30)) < 0.2) c.set('#ffffff'); };
+  const ps = [];
+  for (const [x, z, h, r] of [[0, 0, 0.32, 0.17], [0.22, 0.12, 0.22, 0.12], [-0.16, 0.18, 0.17, 0.09], [0.05, -0.22, 0.13, 0.08]]) {
+    const sw = kind === 1 ? 0.55 : 0.32;
+    ps.push(part(Cyl(r * sw * 0.8, r * sw, h, 5), stem, { p: [x, h / 2, z] }));
+    ps.push(part(Sph(r, 7, 4, 0, Math.PI * 2, 0, Math.PI / 2), cap, { s: [1, kind === 2 ? 0.45 : 0.75, 1], p: [x, h - 0.02, z], paint: spots, grad: [0.8, 1.15] }));
+  }
+  return merge(ps);
+}
 export const PROP_DEFS = {
   crate: { make: crate, hx: 0.55, hy: 0.55, hz: 0.55, cy: 0.5, base: 0.5, breakAt: 6, retain: 0.78, bonus: 8, sound: 'wood', shards: ['#c99256', '#7d5530'], label: 'Crate' },
   fence: { make: fence, hx: 0.14, hy: 0.62, hz: 1.55, cy: 0.62, base: 0, breakAt: 5, retain: 0.85, bonus: 4, sound: 'wood', shards: ['#a8743f', '#b88250'], label: 'Fence' },
@@ -226,6 +281,7 @@ export const PROP_DEFS = {
   iceblock: { make: iceblock, hx: 0.62, hy: 0.62, hz: 0.62, cy: 0.62, base: 0, breakAt: 9, retain: 0.7, bonus: 14, sound: 'ice', shards: ['#bfe9ff', '#e6f7ff'], label: 'Ice block' },
   crystal: { make: crystal, hx: 0.5, hy: 0.9, hz: 0.5, cy: 0.9, base: 0, breakAt: 5, retain: 0.85, bonus: 20, sound: 'crystal', shards: ['#b98bff', '#7af0ff', '#ff9be4'], label: 'Crystal' },
   mushroom: { make: () => mushroom(false), hx: 0.5, hy: 0.45, hz: 0.5, cy: 0.45, base: 0, breakAt: 3.5, retain: 0.9, bonus: 6, sound: 'squelch', shards: ['#e2343a', '#f4ead6'], label: 'Toadstool' },
+  porcini: { make: porcini, hx: 0.46, hy: 0.42, hz: 0.46, cy: 0.42, base: 0, breakAt: 3.5, retain: 0.9, bonus: 6, sound: 'squelch', shards: ['#8a5a34', '#efe3c8'], label: 'Mushroom' },
   glowshroom: { make: () => mushroom(true), hx: 0.5, hy: 0.45, hz: 0.5, cy: 0.45, base: 0, breakAt: 3.5, retain: 0.9, bonus: 12, sound: 'crystal', shards: ['#5ef0ff', '#f4ead6'], label: 'Glow shroom' },
 };
 const propCache = {};
@@ -352,7 +408,58 @@ function spire() {
     part(Oct(1.8), '#ff9be4', { s: [0.7, 3, 0.7], p: [-2.6, 4.6, -1], r: [0.2, 0, 0.4], glow: 0.55 }), part(Ico(3.5, 0), '#7a6a92', { s: [1.4, 0.45, 1.2], p: [0, 0.6, 0] })]),
     boxes: [[0, 7, 0, 3, 8, 3]], r: 6, glow: true };
 }
-const LM_MAKERS = { windmill, farm, house, cabin, tower, bigrock, mesa, arch, adobe, chalet, icespire, bigshroom, island, spire };
+// Giant red toadstools growing in a clump
+function toadstool() {
+  const ps = [];
+  for (const [x, z, h, r] of [[0, 0, 5.6, 3.4], [3.7, 1.7, 3.5, 2.1], [-2.7, 2.5, 2.3, 1.45], [1.3, -3.1, 1.6, 1.0]]) {
+    const spots = (sx, sy, sz, c) => { if (sy > r * 0.12 && hash1(Math.round(sx / r * 4.2) * 3.3 + Math.round(sz / r * 4.2) * 1.7 + Math.round(sy / r * 4.2) * 5.1) < 0.22) c.set('#fff6ec'); };
+    ps.push(part(Cyl(r * 0.22, r * 0.32, h, 9), '#f4ead6', { p: [x, h / 2, z], grad: [0.8, 1.05] }));
+    ps.push(part(Sph(r, 14, 7, 0, Math.PI * 2, 0, Math.PI / 2), '#e2343a', { s: [1, 0.62, 1], p: [x, h - 0.15, z], paint: spots, grad: [0.85, 1.1] }));
+    ps.push(part(Cyl(r * 0.97, r * 0.97, 0.14, 14), '#f1dcc0', { p: [x, h - 0.13, z] }));
+  }
+  return { geo: merge(ps), boxes: [[0, 2.8, 0, 0.9, 2.8, 0.9], [0, 6.1, 0, 3.2, 0.9, 3.2], [3.7, 1.8, 1.7, 0.6, 1.8, 0.6], [3.7, 3.9, 1.7, 2, 0.6, 2]], r: 6 };
+}
+// A big mossy fallen log with shelf fungus and mushrooms on it
+function log() {
+  const moss = (x, y, z, c) => { if (x > 0.62) c.set('#5f9a45'); else if (x > 0.42) c.lerp(new THREE.Color('#5f9a45'), 0.5); };
+  const ps = [part(Cyl(0.92, 1.05, 11, 10), '#7a5131', { r: [0, 0, Math.PI / 2], p: [0, 0.9, 0], paint: moss })];
+  for (const x of [-5.52, 5.52]) ps.push(part(Cyl(0.8, 0.8, 0.06, 10), '#d2a66c', { r: [0, 0, Math.PI / 2], p: [x, 0.9, 0] }));
+  ps.push(part(Cyl(0.18, 0.28, 2.2, 5), '#7a5131', { p: [1.8, 2.2, 0.2], r: [0.3, 0, -0.35] }), part(Ico(0.7, 0), '#5f9a45', { p: [2.3, 3.2, 0.5], s: [1, 0.7, 1] }));
+  for (const [x, y, z, r] of [[-2.8, 1.1, -1.02, 0.42], [-2.1, 0.7, -1.04, 0.34], [3.4, 1.0, -1.0, 0.38]])
+    ps.push(part(Cyl(r, r, 0.09, 9, 1, false, 0, Math.PI), '#e8913a', { p: [x, y, z], r: [0, 0, 0] }));
+  for (const [x, z, h, r, col] of [[-1.2, 0.1, 0.35, 0.22, '#e2343a'], [-0.8, -0.3, 0.25, 0.15, '#e2343a'], [0.6, 0.2, 0.3, 0.2, '#8a5a34'], [3.9, -0.1, 0.28, 0.18, '#e2343a']]) {
+    ps.push(part(Cyl(r * 0.3, r * 0.35, h, 5), '#f4ead6', { p: [x, 1.85 + h / 2, z] }));
+    ps.push(part(Sph(r, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), col, { s: [1, 0.7, 1], p: [x, 1.85 + h, z] }));
+  }
+  return { geo: merge(ps), boxes: [[0, 0.9, 0, 5.5, 0.95, 1.0]], r: 6.5 };
+}
+// A mossy rock cliff with a waterfall pouring into a little pool. The falling water and its foam are
+// added by the world (falls / foams), in this model's own space; the pool faces the model's -z.
+function cascade() {
+  const moss = (x, y, z, c) => { if (y > 0.25) c.set('#5f9a45'); else if (y > -0.1) c.lerp(new THREE.Color('#5f9a45'), 0.4); };
+  const ps = [
+    part(Ico(5.4, 1), '#8f9088', { s: [1.5, 1.5, 1.1], p: [0, 5.2, 3.2], paint: moss }),
+    part(Ico(4.4, 1), '#86877f', { s: [1, 1.2, 1], p: [-6.2, 3.6, 2.4], paint: moss }),
+    part(Ico(4.1, 1), '#94958c', { s: [1, 1.25, 1], p: [6.3, 3.8, 2.6], paint: moss }),
+    part(Ico(3.8, 1), '#8a8b83', { s: [1.4, 1, 1.1], p: [0.6, 11.4, 4.4], paint: moss }),
+    part(Ico(3.0, 1), '#909189', { p: [-3.8, 9.4, 4.4], paint: moss }),
+    part(Ico(2.6, 1), '#909189', { p: [4.2, 9.2, 4.6], paint: moss }),
+    part(Box(4.2, 0.9, 3.4), '#7f8079', { p: [0, 13.3, -1.2], r: [-0.08, 0, 0] }),
+    part(Box(2.6, 0.2, 4.4), '#5ab8e8', { p: [0, 13.82, 0.2], glow: 0.12 }),
+    part(Cyl(5.75, 5.95, 2.7, 18, 1, true), '#8a8b83', { p: [0, -1.2, -7.4], paint: (x, y, z, c) => { if (y > 1.1) c.set('#5f9a45'); } }), // stone basin wall
+    part(Cyl(5.4, 5.6, 0.1, 18), '#2f8fd0', { p: [0, 0.14, -7.4], glow: 0.12 }),
+    part(Cyl(4.0, 4.0, 0.11, 18), '#1f6fae', { p: [0, 0.15, -7.2] }),
+  ];
+  for (let i = 0; i < 11; i++) {
+    const a = (i / 11) * 6.283 + 0.3, rr = 5.6 + hash1(i * 3.7) * 0.6;
+    if (Math.sin(a) > 0.55) continue; // the cliff side has no stones
+    ps.push(part(Ico(0.55 + hash1(i) * 0.5, 0), '#9a9a92', { p: [Math.cos(a) * rr, 0.25, -7.4 + Math.sin(a) * rr], s: [1.3, 0.7, 1], r: [0, i, 0], paint: moss }));
+  }
+  for (const [x, z, s] of [[-7.5, -4.5, 1.1], [7.8, -5.2, 0.95], [-5.6, -10.6, 0.8]]) ps.push(part(Ico(0.9, 0), '#4f9f3d', { p: [x, 0.5 * s, z], s: [s * 1.3, s * 0.8, s * 1.1] }));
+  return { geo: merge(ps), boxes: [[0, 6.5, 3.2, 8.5, 6.5, 4.5]], r: 11, glow: true,
+    falls: [[0, 13.7, -2.95, 3.0, 13.6]], foams: [[0, 0.22, -5.2, 3.2]], mist: [0, 0.6, -5.4], pool: [0, -7.4, 5.8] };
+}
+const LM_MAKERS = { windmill, farm, house, cabin, tower, bigrock, mesa, arch, adobe, chalet, icespire, bigshroom, island, spire, toadstool, log, cascade };
 const lmCache = {};
 export const landmark = type => lmCache[type] || (lmCache[type] = LM_MAKERS[type]());
 
@@ -371,6 +478,33 @@ export function bridgeGeo(halfW, span, deckFn, z0, water) {
   for (const zz of [-0.55, 0, 0.55]) for (const s of [-1, 1]) {
     const z = zz * span, top = deckFn(z0 + z) - 0.1;
     ps.push(part(Cyl(0.16, 0.16, top - water + 1.6, 6), '#6b4528', { p: [s * (halfW - 0.3), (top + water - 1.6) / 2, z] }));
+  }
+  return merge(ps);
+}
+// Forest bridges: a timber arch frame on each side of the deck, and lanterns on the end posts.
+export function bridgeFrameGeo(halfW, span, deckFn, z0, rise = 2.4) {
+  const ps = [], n = 10, x0 = halfW + 0.12;
+  const arc = u => deckFn(z0 + u * span) + 0.55 + rise * (1 - u * u);
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < n; i++) {
+      const u0 = -1 + (2 * i) / n, u1 = u0 + 2 / n, y0 = arc(u0), y1 = arc(u1), dz = (u1 - u0) * span;
+      ps.push(part(Box(0.24, 0.3, Math.hypot(dz, y1 - y0) + 0.05), '#7a5131', { p: [s * x0, (y0 + y1) / 2, ((u0 + u1) / 2) * span], r: [-Math.atan2(y1 - y0, dz), 0, 0] }));
+    }
+    for (let i = 1; i < 8; i++) {
+      const u = -1 + i / 4, z = u * span, yb = deckFn(z0 + z) - 0.1, yt = arc(u);
+      ps.push(part(Box(0.16, yt - yb, 0.16), '#8a6038', { p: [s * x0, (yt + yb) / 2, z] }));
+      if (i < 7) { // diagonal braces
+        const u2 = u + 0.25, z2 = u2 * span, yt2 = arc(u2), yb2 = deckFn(z0 + z2) - 0.1;
+        const ya = (yb + yt) / 2, yc = (yb2 + yt2) / 2;
+        ps.push(part(Box(0.1, 0.1, Math.hypot(z2 - z, yc - ya) * 1.15), '#9a6a3c', { p: [s * x0, (ya + yc) / 2, (z + z2) / 2], r: [-Math.atan2(yc - ya, z2 - z) + (i % 2 ? 0.5 : -0.5), 0, 0] }));
+      }
+    }
+    for (const e of [-1, 1]) {
+      const z = e * (span + 0.15), y = deckFn(z0 + e * span * 0.98);
+      ps.push(part(Box(0.34, 2.1, 0.34), '#6b4528', { p: [s * (x0 + 0.05), y + 0.95, z] }));
+      ps.push(part(Box(0.42, 0.42, 0.42), '#ffd77a', { p: [s * (x0 + 0.05), y + 2.2, z], glow: 0.9 }));
+      ps.push(part(Cone(0.38, 0.35, 4), '#4a3020', { p: [s * (x0 + 0.05), y + 2.58, z], r: [0, Math.PI / 4, 0] }));
+    }
   }
   return merge(ps);
 }
