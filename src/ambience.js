@@ -1,6 +1,6 @@
 // Ambient sound for each place, all synthesised (no audio files): wind that follows the gusts, leaves rustling,
 // a river near water with water babbling over stones, the roar of a waterfall, crickets in the meadows,
-// cicadas in the desert, a soft magical pad in the Mystic Valley, and little events now and then: birdsong
+// cicadas in the desert, a soft magical pad in the Fantasy World, and little events now and then: birdsong
 // (several kinds), distant cows, bees, frogs by the water, a woodpecker, a cuckoo, a crow, a hawk, a
 // rattlesnake, ice cracking, chimes.
 import * as T from './terrain.js';
@@ -31,7 +31,7 @@ export function createAmbience(getCtx) {
     beds.howl = bed('bandpass', 700, 6);
     beds.river = bed('lowpass', 1100, 0.5);
     beds.fall = bed('lowpass', 2200, 0.4);
-    // a soft chord for the Mystic Valley, slowly breathing
+    // a soft chord for the Fantasy World, slowly breathing
     const pad = ctx.createGain(); pad.gain.value = 0; pad.connect(master);
     const lfo = ctx.createOscillator(), lfoG = ctx.createGain(); lfo.frequency.value = 0.13; lfoG.gain.value = 0.35;
     const padIn = ctx.createGain(); padIn.gain.value = 0.65; lfo.connect(lfoG).connect(padIn.gain); lfo.start();

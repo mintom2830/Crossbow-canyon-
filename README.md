@@ -29,7 +29,7 @@ Each area is 2000 m long. Throw far enough to **discover** each one. The first t
 | 🌲 Forest | 2000 m | Tall spruces and giant trees, ferns, mushrooms everywhere (and giant toadstools), mossy fallen logs, waterfalls pouring off cliffs, wooden bridges with lanterns, deer, rabbits, a woodpecker and a cuckoo | $1,500 |
 | 🌵 Desert | 4000 m | A red-rock canyon, five kinds of cactus, blowing sand and dust devils, ancient ruins (temples, obelisks, a stepped pyramid, a giant stone head, giant gateways over the lane), hoodoos, lizards, camels, tumbleweeds, circling vultures | $6,000 |
 | 🏔️ Snow Mountains | 6000 m | Falling snow and snow showers, frozen lakes (some right across the lane, so your throw slides over them) and mountain tarns, snowy log cabins and A-frame lodges with smoking chimneys and icicles, ice-fishing huts, snowy firs and pines, frozen rivers, woodpiles, snowmen, ice blocks, goats, penguins | $20,000 |
-| ✨ Mystic Valley | 8000 m | Pink blossom trees, glowing crystals and mushrooms, fairies, spirit deer, floating islands | $60,000 |
+| ✨ Fantasy World | 8000 m | Floating islands with waterfalls pouring off them, a castle in the sky, islands hovering over the lane, giant glowing crystals, magic portals, glowing mushrooms and fairy rings, floating lights, blossom trees, fairies, spirit deer | $60,000 |
 
 ### Alive
 - Grass and flowers sway in the wind (gusts roll across the field) and bend away from your thrower, your throw and the animals.
@@ -68,6 +68,14 @@ lane, so a throw that lands on one slides a long way over the ice; smaller lakes
 each with an ice-fishing hut. Snowy log cabins and A-frame lodges with warm windows, icicles along the eaves and smoke
 curling from their chimneys stand among snow-covered firs and pines, next to woodpiles, snowmen and blocks of ice.
 
+### The Fantasy World
+Floating islands drift gently up and down above the valley: grassy tops with blossom trees, jagged rock underneath with
+roots and glowing crystals hanging from it, and waterfalls pouring off their edges that fade away into mist in mid-air.
+Some float in little groups, one carries a fairy-tale castle, and now and then a long island hovers right over the lane
+(your throw can hit it). More islands float far off in the sky. On the ground, giant clumps of glowing crystals sparkle,
+old stone rings hold swirling magic portals, glowing mushrooms grow in fairy rings, crystals of every colour grow among the
+blossom trees, and soft floating lights drift about.
+
 ### Smash things
 Fences, bridge rails, crates, hay bales, pumpkins, barrels, clay pots, ancient urns, mushrooms, small cactus, woodpiles, snowmen, ice blocks and crystals all break when your throw
 hits them hard enough, and each one smashed pays a little bonus. Trees, rocks and buildings are solid: your throw bounces off them.
@@ -93,7 +101,7 @@ never see the edge of the world. Areas blend over about 400 m of ground, trees, 
 ### Sound
 Each area has its own sounds: wind that follows the gusts and leaves rustling in it, birdsong (warblers, doves, crows, a
 woodpecker and a cuckoo), crickets in the grass, cicadas in the desert, bees, distant cows, frogs and babbling water near
-rivers, a waterfall's roar, a hawk's cry in the desert, cracking ice, and soft chimes in the Mystic Valley. Insect sounds
+rivers, a waterfall's roar, a hawk's cry in the desert, cracking ice, and soft chimes in the Fantasy World. Insect sounds
 fade as your throw climbs high. Everything is made in code: no image, model or sound files.
 
 ### Runs on phones

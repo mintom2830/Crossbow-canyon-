@@ -1602,7 +1602,7 @@ const AREA_DESC = [
   'Tall trees, mushrooms, waterfalls and wooden bridges, with deer and rabbits.',
   'Cacti, red-rock canyons, blowing sand and ancient ruins, with lizards and camels.',
   'Falling snow, frozen lakes you can slide across and snowy cabins, with goats and penguins.',
-  'Pink blossom trees, glowing crystals, fairies and floating islands.',
+  'Floating islands, glowing crystals, magic portals and fairy rings, with fairies and spirit deer.',
 ];
 let shownArea = -1, areaT = 0, vignette = 0, hitStop = 0;
 const objCtx = { active: false, pos: null, vel: null, R: 0 }, prevObjPos = new THREE.Vector3(), pushers = [];

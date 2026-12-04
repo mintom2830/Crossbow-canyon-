@@ -163,10 +163,12 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
   const flowerMat = grassPatch(toon({ side: THREE.DoubleSide }), 'flower', true);
 
   // ---------- Shared geometries ----------
-  const GRASS = M.grassGeo(), FLOWER = M.flowerGeo(), ROCK = M.rockGeo(), SHROOM = [0, 1, 2].map(M.shroomPatchGeo);
+  const GRASS = M.grassGeo(), FLOWER = M.flowerGeo(), ROCK = M.rockGeo(), SHROOM = [0, 1, 2, 3, 4].map(M.shroomPatchGeo);
   const FOAM_GEO = new THREE.CircleGeometry(1, 24);
   const cascades = new Set(); // waterfalls that are landmarks (not on a river)
   const chimneys = new Set(); // smoking chimneys of the snowy cabins
+  const sparkles = new Set(); // giant crystals and portals give off sparkles
+  const SPARK = ['#bff8ff', '#ffd1f4', '#fff2b8', '#e2ccff'];
   // Models are built the first time they're needed; build the rest a little at a time in spare moments,
   // so reaching a new area doesn't stutter.
   const warm = [...Object.keys(M.TREE_DEFS).flatMap(t => [() => M.treeGeo(t, 1), () => M.treeGeo(t, 0)]),
@@ -262,12 +264,14 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     else if (ch.ci > 2) {
       // now and then a giant ancient gateway stands over the lane in the desert
       if (Wc[2] > 0.95 && hash2(ch.ci, 77) < 0.13 && !nearRiver(0, z0 + 24, 40)) lms.push({ type: 'gate', x: 0, z: z0 + 24, yaw: 0 });
+      // and in the Fantasy World a long floating island hovers right over the lane
+      if (Wc[4] > 0.95 && hash2(ch.ci, 78) < 0.11) lms.push({ type: 'archisle', x: 0, z: z0 + 24, yaw: 0 });
       const b = BIOMES[T.biomeIndexAt(zc)], n = R() < 0.7 ? 1 : R() < 0.5 ? 2 : 0;
       for (let i = 0; i < n; i++) {
         const type = pickW(b.landmarks, R()), side = R() < 0.5 ? -1 : 1;
         const L = M.landmark(type);
         const x = side * (b.lmX ? b.lmX[0] + L.r * 0.7 + R() * b.lmX[1] : 58 + R() * 120), z = z0 + R() * CH;
-        if (nearRiver(x, z, 26)) continue;
+        if (!L.float && nearRiver(x, z, 26)) continue;
         const yaw = type === 'windmill' ? side * (0.2 + R() * 0.3) : side * (Math.PI / 2 - 0.45 - R() * 0.4);
         lms.push({ type, x, z, yaw, L });
       }
@@ -278,8 +282,9 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
       let lo = Infinity, hi = -Infinity;
       let wet = false;
       for (const [dx, dz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const h = T.terrainH(l.x + dx * L.r * 0.7, l.z + dz * L.r * 0.7); lo = Math.min(lo, h); hi = Math.max(hi, h); if (T.LK.L && T.LK.d < 1.6) wet = true; }
-      if ((hi - lo > 7 || lo < WL + 0.2 || wet) && !HOME[ch.ci]) continue;
-      let y = L.float ? lo + 16 + hash2(ch.ci, 5) * 12 : lo - 0.25;
+      const air = L.float || L.hover;
+      if (!air && (hi - lo > 7 || lo < WL + 0.2 || wet) && !HOME[ch.ci]) continue;
+      let y = L.float ? Math.max(hi, WL) + (L.fly ? L.fly[0] + hash2(ch.ci * 3 + Math.round(l.x), 5) * L.fly[1] : 16 + hash2(ch.ci, 5) * 12) : L.hover ? Math.max(hi, 0) + L.hover : lo - 0.25;
       if (L.pool) { // a waterfall's stone basin sits just above the ground inside it; the cliff behind must reach the ground
         const cs = Math.cos(l.yaw), sn = Math.sin(l.yaw), at = (lx, lz) => T.terrainH(l.x + lx * cs + lz * sn, l.z - lx * sn + lz * cs);
         const [px, pz, pr] = L.pool;
@@ -297,22 +302,26 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
         const bl = new THREE.Mesh(L.blades, landMat); bl.position.set(...L.bladePos); bl.castShadow = true; g.add(bl);
         ch.anims.push({ kind: 'spin', o: bl, speed: 0.9 + hash2(ch.ci, 9) * 0.6 });
       }
-      if (L.float) ch.anims.push({ kind: 'bob', o: g, y, ph: hash2(ch.ci, 3) * 6 });
+      const bob = L.float ? { kind: 'bob', o: g, y, ph: hash2(ch.ci * 3 + Math.round(l.x), 3) * 6, boxes: [] } : null;
+      if (bob) ch.anims.push(bob);
       if (L.falls) { // falling water, foam and mist
         if (!L.fallGeos) L.fallGeos = L.falls.map(([, , , w, h]) => new THREE.PlaneGeometry(w, h, 1, 1));
-        L.falls.forEach(([fx, top, fz, , h], i) => { const f = new THREE.Mesh(L.fallGeos[i], fallMat); f.position.set(fx, top - h / 2, fz); f.renderOrder = 2; g.add(f); });
+        L.falls.forEach(([fx, top, fz, , h], i) => { const f = new THREE.Mesh(L.fallGeos[i], L.fallFade ? skyFallMat : fallMat); f.position.set(fx, top - h / 2, fz); f.renderOrder = 2; g.add(f); });
         for (const [fx, fy, fz, r] of L.foams) { const f = new THREE.Mesh(FOAM_GEO, foamMat); f.scale.setScalar(r); f.rotation.x = -Math.PI / 2; f.position.set(fx, fy, fz); f.renderOrder = 2; g.add(f); }
         g.updateMatrixWorld(true);
         const c = { mist: g.localToWorld(V3(...L.mist)), w: L.falls[0][3] * 0.5, top: y + L.falls[0][1], dir: V3(0, 0, -1).applyAxisAngle(UPV, l.yaw) };
         ch.falls.push(c); cascades.add(c);
       }
+      if (L.portal) { const [px, py, pz, pr] = L.portal, d = new THREE.Mesh(PORTAL_GEO, portalMat); d.position.set(px, py, pz); d.scale.setScalar(pr); d.renderOrder = 2; g.add(d); }
+      if (L.sparkle) { g.updateMatrixWorld(true); for (const sp of L.sparkle) { const c = { p: g.localToWorld(V3(...sp)), t: Math.random(), r: L.portal ? 2.4 : 1.4 }; ch.sparks.push(c); sparkles.add(c); } }
       if (L.smoke) { g.updateMatrixWorld(true); const c = { p: g.localToWorld(V3(...L.smoke)), t: Math.random() }; ch.smokes.push(c); chimneys.add(c); }
       scene.add(g); ch.lms.push(g);
       const cs = Math.cos(l.yaw), sn = Math.sin(l.yaw), swap = Math.abs(sn) > 0.7;
       for (const [bx, by, bz, hx, hy, hz] of L.boxes) {
-        ch.boxes.push({ x: l.x + bx * cs + bz * sn, y: y + by, z: l.z - bx * sn + bz * cs, hx: swap ? hz : hx, hy, hz: swap ? hx : hz });
+        const box = { x: l.x + bx * cs + bz * sn, y: y + by, y0: y + by, z: l.z - bx * sn + bz * cs, hx: swap ? hz : hx, hy, hz: swap ? hx : hz };
+        ch.boxes.push(box); if (bob) bob.boxes.push(box);
       }
-      ch.excl.push([l.x, l.z, L.r + 2]);
+      if (!air) ch.excl.push([l.x, l.z, L.r + 2]);
       if (!L.float && !L.noAO) ao.push([l.x, l.z, L.r * 0.8]);
       if (L.pasture) ch.pastures.push({ x: l.x + L.pasture[0] * cs + L.pasture[1] * sn, z: l.z - L.pasture[0] * sn + L.pasture[1] * cs });
     }
@@ -340,7 +349,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     }
     for (const [type, list] of Object.entries(trees)) {
       const def = M.TREE_DEFS[type];
-      ch.treeMeshes[type] = instanced(M.treeGeo(type, 0), def.glow ? treeGlowMat : treeMat, list,
+      ch.treeMeshes[type] = instanced(M.treeGeo(type, 0), def.rigid ? (def.glow ? propGlowMat : propMat) : def.glow ? treeGlowMat : treeMat, list,
         (t, m) => composeYaw(t.x, t.y, t.z, t.yaw, t.s, t.s, t.s, m), (t, c) => c.setScalar(t.b), true);
       for (const t of list) { t.def = def; ch.trees.push(t); ao.push([t.x, t.z, Math.max(0.6, def.canR * t.s * 0.85)]); }
     }
@@ -430,19 +439,26 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     }
     // little mushrooms on the forest floor, mostly around the trees
     let shD = 0; for (let i = 0; i < 5; i++) shD += Wc[i] * (BIOMES[i].shroomD || 0);
-    const shrooms = [[], [], []], nS = Math.round(170 * shD);
+    const shrooms = [[], [], [], [], []], nS = Math.round(170 * shD);
     for (let i = 0; i < nS; i++) {
       let x, z;
       const tr = ch.trees.length && R() < 0.65 ? ch.trees[Math.floor(R() * ch.trees.length)] : null;
       if (tr && !tr.def.under && Math.abs(tr.x) < 90) { const a = R() * 6.28, d = tr.def.trunkR * tr.s + 0.4 + R() * 2.2; x = tr.x + Math.cos(a) * d; z = tr.z + Math.sin(a) * d; }
       else { z = z0 + R() * CH; x = R() < 0.15 ? (R() - 0.5) * 2 * LANE : (R() < 0.5 ? -1 : 1) * (LANE + Math.pow(R(), 1.4) * 60); }
-      if (BIOMES[T.pickBiome(x, z)].shroomD == null || nearRiver(x, z, 1.5)) continue;
+      const bb = BIOMES[T.pickBiome(x, z)];
+      if (bb.shroomD == null || nearRiver(x, z, 1.5)) continue;
       const sf = T.surfaceAt(x, z).id;
       if (sf !== 'grass' && sf !== 'dirt') continue;
-      const k = R() < 0.5 ? 0 : R() < 0.6 ? 1 : 2, s = 0.8 + R() * 0.9;
+      const magic = bb.id === 'mystic'; // glowing mushrooms in the Fantasy World, sometimes growing in a fairy ring
+      const k = magic ? (R() < 0.55 ? 3 : 4) : R() < 0.5 ? 0 : R() < 0.6 ? 1 : 2, s = 0.8 + R() * 0.9;
+      if (magic && R() < 0.07) {
+        const rr = 1.5 + R() * 1.8, n = 9 + Math.floor(R() * 6);
+        for (let j = 0; j < n; j++) { const a = (j / n) * 6.283 + R() * 0.3, fx = x + Math.cos(a) * rr, fz = z + Math.sin(a) * rr; shrooms[k].push({ x: fx, y: T.groundHeight(fx, fz) - 0.02, z: fz, s: 0.7 + R() * 0.6, yaw: R() * 6.28 }); }
+        continue;
+      }
       shrooms[k].push({ x, y: T.groundHeight(x, z) - 0.02, z, s, yaw: R() * 6.28 });
     }
-    ch.shrooms = shrooms.map((list, k) => instanced(SHROOM[k], propMat, list, (q, m) => composeYaw(q.x, q.y, q.z, q.yaw, q.s, q.s, q.s, m), null, false)).filter(Boolean);
+    ch.shrooms = shrooms.map((list, k) => instanced(SHROOM[k], k >= 3 ? propGlowMat : propMat, list, (q, m) => composeYaw(q.x, q.y, q.z, q.yaw, q.s, q.s, q.s, m), null, false)).filter(Boolean);
     ch.grass = instanced(GRASS, grassMat, grass, (g, m) => composeYaw(g.x, g.y, g.z, g.yaw, 1, g.h, 1, m), (g, c) => c.copy(g.col).multiplyScalar(g.k), false);
     ch.flowers = instanced(FLOWER, flowerMat, flowers, (f, m) => composeYaw(f.x, f.y, f.z, f.yaw, f.h * 1.1, f.h, f.h * 1.1, m), (f, c) => c.set(f.col), false);
     if (ch.grass) ch.grass.receiveShadow = true;
@@ -463,7 +479,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
   }
   function makeChunk(ci, lod) {
     const ch = { ci, z0: ci * CH, lod: -1, terrain: null, grass: null, flowers: null, trees: [], treeMeshes: {}, rocks: [], rockMesh: null,
-      props: [], propMeshes: [], lms: [], boxes: [], anims: [], excl: [], pastures: [], falls: [], smokes: [] };
+      props: [], propMeshes: [], lms: [], boxes: [], anims: [], excl: [], pastures: [], falls: [], smokes: [], sparks: [] };
     populate(ch);
     setLod(ch, lod);
     chunks.set(ci, ch);
@@ -476,6 +492,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     for (const g of ch.lms) scene.remove(g);
     for (const c of ch.falls) cascades.delete(c);
     for (const c of ch.smokes) chimneys.delete(c);
+    for (const c of ch.sparks) sparkles.delete(c);
     chunks.delete(ch.ci);
   }
   // Streams chunks around the camera: builds the most important missing work first, within a time budget.
@@ -563,6 +580,27 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
       }`,
   });
   fallMat.uniforms.uTime = U.time;
+  const skyFallMat = new THREE.ShaderMaterial({ transparent: true, fog: true, depthWrite: false, side: THREE.DoubleSide, uniforms: fallMat.uniforms,
+    vertexShader: fallMat.vertexShader, fragmentShader: fallMat.fragmentShader.replace('gl_FragColor = vec4(col, a);', 'gl_FragColor = vec4(col, a * smoothstep(0.0, 0.6, vUv.y));') });
+  const PORTAL_GEO = new THREE.CircleGeometry(1, 48);
+  const portalMat = new THREE.ShaderMaterial({
+    transparent: true, fog: true, depthWrite: false, side: THREE.DoubleSide,
+    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTime: { value: 0 } }]),
+    vertexShader: waterMat.vertexShader,
+    fragmentShader: `uniform float uTime; varying vec2 vUv; varying vec3 vWP;
+      #include <fog_pars_fragment>
+      void main(){
+        vec2 c = vUv * 2.0 - 1.0; float r = length(c), a = atan(c.y, c.x);
+        float s1 = sin(a * 3.0 + r * 10.0 - uTime * 2.4) * 0.5 + 0.5, s2 = sin(a * 5.0 - r * 15.0 + uTime * 1.5) * 0.5 + 0.5;
+        vec3 col = mix(vec3(0.45, 0.92, 1.0), vec3(1.0, 0.55, 0.88), s1);
+        col = mix(col, vec3(0.72, 0.5, 1.0), s2 * 0.5);
+        col = mix(col, vec3(1.0, 0.98, 1.0), smoothstep(0.4, 0.0, r) * 0.85);
+        gl_FragColor = vec4(col * 1.2, smoothstep(1.0, 0.86, r) * (0.72 + 0.28 * s1));
+        #include <colorspace_fragment>
+        #include <fog_fragment>
+      }`,
+  });
+  portalMat.uniforms.uTime = U.time;
   const foamMat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, fog: true,
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTime: { value: 0 } }]),
@@ -819,6 +857,54 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
   }));
   weather.frustumCulled = false;
   scene.add(weather);
+
+  // ---------- Fantasy World: floating lights drifting about, and floating islands far off in the sky ----------
+  const NWISP = 80;
+  const wispGeo = new THREE.BufferGeometry();
+  { const p = new Float32Array(NWISP * 3), s = new Float32Array(NWISP); for (let i = 0; i < NWISP; i++) { p[i * 3] = Math.random(); p[i * 3 + 1] = Math.random(); p[i * 3 + 2] = Math.random(); s[i] = Math.random(); }
+    wispGeo.setAttribute('position', new THREE.BufferAttribute(p, 3)); wispGeo.setAttribute('aSeed', new THREE.BufferAttribute(s, 1)); }
+  const wispU = { uCam: { value: V3() }, uGround: { value: 0 }, uTime: U.time, uAmt: { value: 0 }, uScale: { value: 500 } };
+  const wisps = new THREE.Points(wispGeo, new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: wispU,
+    vertexShader: `attribute float aSeed; uniform vec3 uCam; uniform float uGround; uniform float uTime; uniform float uAmt; uniform float uScale; varying vec3 vCol; varying float vA;
+      void main(){
+        vec3 box = vec3(120.0, 1.0, 120.0);
+        vec2 drift = vec2(sin(uTime * 0.13 + aSeed * 20.0) * 7.0 + uTime * 0.35, cos(uTime * 0.11 + aSeed * 17.0) * 7.0 + uTime * 0.25);
+        vec2 p = fract(position.xz + (drift - uCam.xz) / box.xz) - 0.5;
+        vec3 wp = vec3(uCam.x + p.x * box.x, uGround + 0.8 + position.y * 7.0 + sin(uTime * 0.5 + aSeed * 31.0) * 0.8, uCam.z + p.y * box.z);
+        float edge = 1.0 - smoothstep(0.36, 0.5, max(abs(p.x), abs(p.y)));
+        float k = fract(aSeed * 7.13);
+        vCol = k < 0.4 ? vec3(0.45, 0.95, 1.0) : k < 0.75 ? vec3(1.0, 0.55, 0.9) : vec3(1.0, 0.88, 0.45);
+        vA = uAmt * edge * (0.55 + 0.45 * sin(uTime * 1.7 + aSeed * 40.0));
+        vec4 mv = viewMatrix * vec4(wp, 1.0);
+        gl_PointSize = min((0.5 + fract(aSeed * 3.7) * 0.6) * uScale / max(-mv.z, 0.5), 56.0);
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `varying vec3 vCol; varying float vA;
+      void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; float k = smoothstep(0.3, 0.0, d) + smoothstep(1.0, 0.0, d) * 0.35; gl_FragColor = vec4(vCol * k * vA, 1.0);
+        #include <colorspace_fragment>
+      }`,
+  }));
+  wisps.frustumCulled = false; wisps.visible = false;
+  scene.add(wisps);
+  const skyIsles = new THREE.Group(), skyIsleBase = [];
+  const skyHaze = { uHaze: { value: new THREE.Color() } };
+  const skyIsleMat = toon({ flatShading: true, fog: false, transparent: true, opacity: 0 });
+  skyIsleMat.onBeforeCompile = sh => {
+    sh.uniforms.uHaze = skyHaze.uHaze;
+    sh.fragmentShader = 'uniform vec3 uHaze;\n' + sh.fragmentShader.replace('#include <dithering_fragment>', 'gl_FragColor.rgb = mix(gl_FragColor.rgb, uHaze, 0.42);\n#include <dithering_fragment>');
+  };
+  skyIsleMat.customProgramCacheKey = () => 'sky-isle';
+  {
+    const geo = M.skyIsleGeo();
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2 + hash2(i, 41) * 0.3, d = 650 + hash2(i, 42) * 500, y = 130 + hash2(i, 43) * 230;
+      const m = new THREE.Mesh(geo, skyIsleMat); m.position.set(Math.sin(a) * d, y, Math.cos(a) * d); m.rotation.y = hash2(i, 44) * 6.28; m.scale.setScalar(1.6 + hash2(i, 45) * 2.6);
+      m.frustumCulled = false; skyIsles.add(m); skyIsleBase.push(y);
+    }
+  }
+  skyIsles.visible = false;
+  scene.add(skyIsles);
 
   // ---------- Ground marks (impact craters, tracks), ripples ----------
   const iaPatch = (mat, key) => {
@@ -1275,7 +1361,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     while (shakes.length && shakes[0].a <= 0) shakes.shift();
     for (const ch of chunks.values()) for (const a of ch.anims) {
       if (a.kind === 'spin') a.o.rotation.z += dt * a.speed * (0.6 + U.wind.value.z * 0.6);
-      else a.o.position.y = a.y + Math.sin(t * 0.6 + a.ph) * 1.2;
+      else { const dy = Math.sin(t * 0.6 + a.ph) * 1.2; a.o.position.y = a.y + dy; for (const b of a.boxes) b.y = b.y0 + dy; }
     }
     updateClouds(dt, cam);
     // weather drifts with its own speed plus the wind
@@ -1333,6 +1419,23 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
         }
       }
     }
+    // the Fantasy World: floating lights, far-off sky islands and sparkling crystals
+    wispU.uAmt.value += (BW[4] - wispU.uAmt.value) * Math.min(1, dt);
+    wisps.visible = wispU.uAmt.value > 0.01;
+    if (wisps.visible) { wispU.uCam.value.copy(cam); wispU.uGround.value = Math.min(T.groundHeight(cam.x, cam.z + 30), cam.y + 2); }
+    skyIsles.visible = BW[4] > 0.01;
+    if (skyIsles.visible) {
+      skyIsleMat.opacity = BW[4]; skyHaze.uHaze.value.copy(skyU.horizon.value);
+      skyIsles.position.set(cam.x, 0, cam.z);
+      skyIsles.children.forEach((m, i) => { m.position.y = skyIsleBase[i] + Math.sin(t * 0.15 + i) * 4; });
+    }
+    for (const c of sparkles) {
+      c.t -= dt;
+      if (c.t > 0 || Math.abs(c.p.z - cam.z) > 170) continue;
+      c.t = 0.07 + Math.random() * 0.1;
+      fxp.copy(c.p).add(_v.set((Math.random() - 0.5) * c.r * 2, (Math.random() - 0.5) * c.r * 2, (Math.random() - 0.5) * c.r * 2));
+      emit(fxp, _v.set((Math.random() - 0.5) * 0.7, 0.5 + Math.random() * 0.9, (Math.random() - 0.5) * 0.7), SPARK[Math.floor(Math.random() * SPARK.length)], 1.4 + Math.random() * 1.2, 0.16 + Math.random() * 0.2, 0.1);
+    }
     for (const c of chimneys) { // smoke curling up from the cabins' chimneys
       c.t -= dt;
       if (c.t > 0 || Math.abs(c.p.z - cam.z) > 180) continue;
@@ -1356,7 +1459,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
 
   // Builds everything around z at once (used at start).
   function prime(z) { stream(z, 1e9); streamRivers(z, true); streamLakes(z, true); }
-  function setPointScale(s) { wU.uScale.value = s; }
+  function setPointScale(s) { wU.uScale.value = s; wispU.uScale.value = s; }
   // Spots for animals: pastures near farms, open ground beside the lane.
   function pasturesNear(z0, z1) { const out = []; for (const ch of chunks.values()) if (ch.z0 + CH > z0 && ch.z0 < z1) out.push(...ch.pastures); return out; }
   // for testing: the blowing sand's strength and live dust devils, and a way to start one
@@ -1368,6 +1471,6 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     update, prime, collide, reset, impactFX, rollFX, splash, mark, leafBurst, setPointScale, pasturesNear, stats, shadow,
     groundHeight: T.groundHeight, groundNormal: T.groundNormal, surfaceAt: T.surfaceAt, waterAt: T.waterAt,
     biomeIndexAt: T.biomeIndexAt, weights: T.weights, BIOMES, SURF, WL, LANE, U, nearInfo, sun, GRAD,
-    chunks, riverVis, sandState, dustDevil, lakeVis, lakesBetween: T.lakesBetween, chimneys,
+    chunks, riverVis, sandState, dustDevil, lakeVis, lakesBetween: T.lakesBetween, chimneys, sparkles, wisps, skyIsles,
   };
 }

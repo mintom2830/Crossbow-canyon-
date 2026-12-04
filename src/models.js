@@ -145,6 +145,28 @@ function crystalTree(d) {
     part(Oct(0.6), '#ff9be4', { s: [0.7, 1.5, 0.7], p: [-0.7, 2.7, -0.2], r: [0, 0, 0.5], glow: 0.5 }),
   ]);
 }
+// A clump of glowing hexagonal crystals (each a prism with a pointed tip), leaning out from a rocky base
+const CRYS = { blue: ['#7af0ff', '#9fb8ff', '#c4f6ff'], pink: ['#ff9be4', '#c58bff', '#ffc4ef'], gold: ['#ffe27a', '#ffb86b', '#fff3c4'] };
+// (it leans by `lean` towards the direction `yaw` in x-z; a lean near PI hangs it upside down)
+const posNor = gs => {
+  const pos = [], nor = [];
+  for (const g0 of gs) { const g = g0.index ? g0.toNonIndexed() : g0; pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array); }
+  const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); o.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); return o;
+};
+function hexCrystal(ps, x, y, z, r, h, lean, yaw, col, glow = 0.55) {
+  const prism = Cyl(r, r, h, 6).translate(0, h / 2, 0), tip = Cone(r, r * 1.7, 6).translate(0, h + r * 0.85, 0);
+  ps.push(part(posNor([prism, tip]), col, { r: [0, -yaw, -lean], p: [x, y, z], grad: [0.72, 1.18], glow }));
+}
+function crystalClump(d, pal) {
+  const ps = [part(Ico(1.2, 0), '#7a6a92', { s: [1.3, 0.45, 1.1], p: [0, 0.15, 0] })], c = CRYS[pal];
+  hexCrystal(ps, 0, 0, 0, 0.42, 2.6, 0.08, 0.3, c[0]);
+  const n = d ? 5 : 3;
+  for (let i = 0; i < n; i++) {
+    const a = i * 2.4 + 0.7, k = 0.45 + hash1(i * 3.1 + pal.length) * 0.5;
+    hexCrystal(ps, Math.cos(a) * 0.55, 0, Math.sin(a) * 0.55, 0.22 + k * 0.18, 0.9 + k * 1.6, 0.35 + k * 0.25, a, c[1 + (i % 2)]);
+  }
+  return merge(ps);
+}
 // trunkR / trunkH / canopy (y, r) are used for collisions; leaves is the canopy colour for falling leaves
 export const TREE_DEFS = {
   oak: { make: oak, trunkR: 0.4, trunkH: 2.8, canY: 3.9, canR: 2.2, leaves: ['#4ea83a', '#7cc24a', '#a8d65a'] },
@@ -158,6 +180,9 @@ export const TREE_DEFS = {
   blossom: { make: d => blossom(d, '#f6a6d2'), trunkR: 0.32, trunkH: 2.6, canY: 3.7, canR: 2.1, leaves: ['#ffb3dc', '#ffd1ec', '#f58ccc'] },
   blossomLav: { make: d => blossom(d, '#c7a8f5'), trunkR: 0.32, trunkH: 2.6, canY: 3.7, canR: 2.1, leaves: ['#d8c2ff', '#c7a8f5', '#ffffff'] },
   crystalTree: { make: crystalTree, trunkR: 0.3, trunkH: 2.4, canY: 3, canR: 1.2, leaves: null, glow: true },
+  crystalBlue: { make: d => crystalClump(d, 'blue'), trunkR: 0.7, trunkH: 3, canY: 0, canR: 0, leaves: null, glow: true, rigid: true, sc: [0.8, 1.1], spread: 1.5 },
+  crystalPink: { make: d => crystalClump(d, 'pink'), trunkR: 0.7, trunkH: 3, canY: 0, canR: 0, leaves: null, glow: true, rigid: true, sc: [0.8, 1.1], spread: 1.5 },
+  crystalGold: { make: d => crystalClump(d, 'gold'), trunkR: 0.7, trunkH: 3, canY: 0, canR: 0, leaves: null, glow: true, rigid: true, sc: [0.7, 0.8], spread: 1.5 },
   barrelC: { make: barrelCactus, trunkR: 0.55, trunkH: 1.1, canY: 0, canR: 0, leaves: null, under: true, sc: [0.7, 0.7] },
   prickly: { make: prickly, trunkR: 0.6, trunkH: 1.6, canY: 0, canR: 0, leaves: null, under: true, sc: [0.8, 0.6] },
   organ: { make: organ, trunkR: 0.75, trunkH: 4.2, canY: 0, canR: 0, leaves: null, sc: [0.8, 0.5] },
@@ -284,8 +309,11 @@ function snowman() {
 }
 function iceblock() { return merge([part(Box(1.2, 1.2, 1.2), '#bfe9ff', { p: [0, 0.6, 0], glow: 0.25, grad: [0.85, 1.1] }), part(Box(0.6, 0.6, 0.6), '#e6f7ff', { p: [0.25, 1.35, -0.1], r: [0.3, 0.5, 0], glow: 0.3 })]); }
 function crystal() {
-  return merge([part(Oct(0.6), '#b98bff', { s: [0.55, 1.7, 0.55], p: [0, 0.95, 0], glow: 0.7 }), part(Oct(0.45), '#7af0ff', { s: [0.55, 1.6, 0.55], p: [0.4, 0.6, 0.1], r: [0, 0, -0.5], glow: 0.7 }),
-    part(Oct(0.4), '#ff9be4', { s: [0.55, 1.6, 0.55], p: [-0.35, 0.55, -0.15], r: [0.2, 0, 0.55], glow: 0.7 }), part(Ico(0.45, 0), '#7a6a92', { s: [1.4, 0.4, 1.2], p: [0, 0.1, 0] })]);
+  const ps = [part(Ico(0.45, 0), '#7a6a92', { s: [1.4, 0.4, 1.2], p: [0, 0.1, 0] })];
+  hexCrystal(ps, 0, 0, 0, 0.2, 1.3, 0.05, 0, '#b98bff', 0.7);
+  hexCrystal(ps, 0.22, 0, 0.05, 0.14, 0.8, 0.5, 0.2, '#7af0ff', 0.7);
+  hexCrystal(ps, -0.2, 0, -0.08, 0.13, 0.7, 0.55, 3.4, '#ff9be4', 0.7);
+  return merge(ps);
 }
 function mushroom(glow) {
   const spots = (x, y, z, c) => { if (y > 0.05 && hash1(Math.round(x * 9) * 3.3 + Math.round(z * 9) * 1.7 + Math.round(y * 9)) < 0.18) c.set('#ffffff'); };
@@ -316,13 +344,13 @@ function porcini() {
 }
 // Little clusters of mushrooms for the forest floor (decoration only)
 export function shroomPatchGeo(kind) {
-  const cap = ['#e2343a', '#8a5a34', '#e8913a'][kind], stem = kind === 1 ? '#efe3c8' : '#f4ead6';
+  const cap = ['#e2343a', '#8a5a34', '#e8913a', '#5ef0ff', '#ff8be0'][kind], stem = kind === 1 ? '#efe3c8' : '#f4ead6', glow = kind >= 3 ? 0.9 : undefined;
   const spots = (x, y, z, c) => { if (kind === 0 && y > 0.02 && hash1(Math.round(x * 30) * 3.3 + Math.round(z * 30) * 1.7 + Math.round(y * 30)) < 0.2) c.set('#ffffff'); };
   const ps = [];
   for (const [x, z, h, r] of [[0, 0, 0.32, 0.17], [0.22, 0.12, 0.22, 0.12], [-0.16, 0.18, 0.17, 0.09], [0.05, -0.22, 0.13, 0.08]]) {
     const sw = kind === 1 ? 0.55 : 0.32;
     ps.push(part(Cyl(r * sw * 0.8, r * sw, h, 5), stem, { p: [x, h / 2, z] }));
-    ps.push(part(Sph(r, 7, 4, 0, Math.PI * 2, 0, Math.PI / 2), cap, { s: [1, kind === 2 ? 0.45 : 0.75, 1], p: [x, h - 0.02, z], paint: spots, grad: [0.8, 1.15] }));
+    ps.push(part(Sph(r, 7, 4, 0, Math.PI * 2, 0, Math.PI / 2), cap, { s: [1, kind === 2 ? 0.45 : 0.75, 1], p: [x, h - 0.02, z], paint: spots, grad: [0.8, 1.15], glow }));
   }
   return merge(ps);
 }
@@ -517,11 +545,6 @@ function bigshroom() {
     part(Sph(6, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), '#e66ad0', { s: [1, 0.6, 1], p: [0, 8.6, 0], paint: spots, glow: 0.35 }),
     part(Cyl(5.9, 5.9, 0.3, 16), '#ffd6f2', { p: [0, 8.6, 0], glow: 0.5 })]), boxes: [[0, 4.5, 0, 1.6, 5, 1.6], [0, 10, 0, 6, 1.8, 6]], r: 7, glow: true };
 }
-function island() {
-  return { geo: merge([part(Cone(6, 9, 8), '#8a6a7a', { p: [0, -4.5, 0], r: [Math.PI, 0, 0], grad: [1.1, 0.75] }), part(Cyl(6.1, 6.1, 1, 10), '#86dca0', { p: [0, 0.5, 0] }),
-    part(Cyl(0.3, 0.4, 2.4, 5), '#5b3d3a', { p: [1, 2.2, 0] }), part(Ico(1.8, 1), '#f6a6d2', { p: [1, 4.2, 0] }), part(Ico(1.2, 1), '#ffc8e6', { p: [-0.4, 3.6, 0.6] }),
-    part(Box(0.9, 7, 0.2), '#bff0ff', { p: [-5.6, -3, 0], glow: 0.5 })]), boxes: [], r: 7, glow: true, float: true };
-}
 function spire() {
   return { geo: merge([part(Oct(3), '#b98bff', { s: [0.7, 3.4, 0.7], p: [0, 9, 0], glow: 0.55 }), part(Oct(2), '#7af0ff', { s: [0.7, 3, 0.7], p: [3, 5, 1], r: [0, 0, -0.35], glow: 0.55 }),
     part(Oct(1.8), '#ff9be4', { s: [0.7, 3, 0.7], p: [-2.6, 4.6, -1], r: [0.2, 0, 0.4], glow: 0.55 }), part(Ico(3.5, 0), '#7a6a92', { s: [1.4, 0.45, 1.2], p: [0, 0.6, 0] })]),
@@ -667,8 +690,137 @@ function gate() {
   boxes.push([1.5, 24.8, 0, 26, 1.5, 1.85]);
   return { geo: merge(ps), boxes, r: 3, glow: true, noAO: true };
 }
+// ---------- Fantasy World ----------
+const ISLE_ROCK = ['#9c88c4', '#8a76b4', '#b49ad6', '#7f6da8', '#a892cf'];
+// A floating island: a grassy top on a jagged rocky underside, with roots and glowing crystals hanging below it.
+// Its top is at y0; it is R across and about depth deep.
+function isleBody(ps, R, depth, seed, x0 = 0, y0 = 0, z0 = 0, crystals = 4) {
+  const H = i => hash1(seed * 13.7 + i * 7.3);
+  ps.push(part(Cyl(R, R * 0.96, 0.8, 13), '#86dca0', { p: [x0, y0 - 0.4, z0], r: [0, H(1) * 3, 0], grad: [0.88, 1.05] }));
+  const sh = Math.min(1.6, R * 0.32), sb = 0.8 + sh; // soil thickness, and how far down the rock starts
+  ps.push(part(Cyl(R * 0.96, R * 0.86, sh, 13), '#b08a9a', { p: [x0, y0 - 0.8 - sh / 2, z0], r: [0, H(2) * 3, 0], grad: [0.8, 1.0] }));
+  for (let i = 0; i < 6; i++) { // the jagged rock underneath: overlapping upside-down cones in layered colours
+    const a = H(i + 3) * 6.28, off = i ? R * 0.32 * H(i + 9) : 0, r = R * (0.92 - i * 0.11) * (0.85 + H(i + 15) * 0.3), h = depth * (i ? 0.45 + 0.4 * H(i + 21) : 1);
+    ps.push(part(Cone(r, h, 7), ISLE_ROCK[(i + Math.round(seed)) % 5], { p: [x0 + Math.cos(a) * off, y0 - sb + 0.1 - h / 2, z0 + Math.sin(a) * off], r: [Math.PI, a, 0], grad: [1.12, 0.62] }));
+  }
+  for (let i = 0; i < 7; i++) { // roots dangling from the soil
+    const a = H(i + 30) * 6.28, rr = R * (0.7 + H(i + 37) * 0.22), l = R * (0.16 + H(i + 44) * 0.36);
+    ps.push(part(Cyl(0.06, 0.12, l, 4), '#6b4a4e', { p: [x0 + Math.cos(a) * rr, y0 - sb + 0.2 - l / 2, z0 + Math.sin(a) * rr], r: [(H(i + 51) - 0.5) * 0.5, 0, (H(i + 58) - 0.5) * 0.5] }));
+  }
+  for (let i = 0; i < crystals; i++) { // glowing crystals pointing down from the rock
+    const a = H(i + 60) * 6.28, rr = R * (0.25 + H(i + 67) * 0.4), l = 1.4 + H(i + 74) * 2.6, col = ['#7af0ff', '#ff9be4', '#c58bff', '#9fb8ff'][i % 4];
+    hexCrystal(ps, x0 + Math.cos(a) * rr, y0 - sb - depth * (0.25 + H(i + 81) * 0.25), z0 + Math.sin(a) * rr, 0.25 + l * 0.06, l, Math.PI - 0.3 + H(i + 88) * 0.6, a, col, 0.65);
+  }
+  for (let i = 0; i < 6; i++) { // grass tufts and little flowers on the rim
+    const a = H(i + 90) * 6.28, rr = R * (0.55 + H(i + 95) * 0.35);
+    ps.push(part(Ico(0.35 + H(i + 99) * 0.3, 0), i % 3 ? '#6fcf8e' : '#ff9be4', { p: [x0 + Math.cos(a) * rr, y0 + 0.05, z0 + Math.sin(a) * rr], s: [1, 0.6, 1] }));
+  }
+}
+// A blossom tree built from parts (so it can sit on an island)
+function blossomOn(ps, x, y, z, s, leaf) {
+  ps.push(part(Cyl(0.18 * s, 0.32 * s, 2.4 * s, 6), '#5b3d3a', { p: [x + 0.15 * s, y + 1.2 * s, z], r: [0, 0, -0.12] }));
+  ps.push(part(Cyl(0.12 * s, 0.16 * s, 1.5 * s, 5), '#5b3d3a', { p: [x - 0.45 * s, y + 2.6 * s, z], r: [0, 0, 0.7] }));
+  for (const [dx, dy, dz, r] of [[0.3, 3.6, 0, 1.6], [-1.1, 3.3, 0.3, 1.15], [1.25, 3.25, -0.3, 1.05], [0.1, 4.6, 0.2, 0.95]])
+    ps.push(part(Ico(r * s, 1), leaf, { p: [x + dx * s, y + dy * s, z + dz * s], grad: [0.78, 1.12] }));
+}
+// A spring on top of an island that pours over the edge (the water itself is added by the world: falls, fading into mist)
+function spring(ps, x, y, z, w) {
+  ps.push(part(Cyl(w * 0.9, w * 0.9, 0.12, 10), '#6fd2f2', { p: [x, y + 0.02, z], s: [1, 1, 0.8], glow: 0.25 }));
+  ps.push(part(Box(w, 0.14, 1.6), '#8fe2f8', { p: [x, y + 0.03, z - 1.1], glow: 0.25 }));
+}
+function island() {
+  const ps = [], R = 8.5, leaf = ['#f6a6d2', '#c7a8f5'];
+  isleBody(ps, R, 11, 1);
+  blossomOn(ps, 1.6, 0, 1.8, 1.25, leaf[0]); blossomOn(ps, -3.2, 0, 2.6, 0.9, leaf[1]);
+  hexCrystal(ps, 4.6, 0, -1, 0.35, 2.2, 0.25, 0.5, '#7af0ff'); hexCrystal(ps, 5.1, 0, -0.2, 0.25, 1.3, 0.5, 1.4, '#ff9be4');
+  spring(ps, -2.2, 0, -5.6, 1.5);
+  return { geo: merge(ps), boxes: [[0, -1.2, 0, 6.2, 1.2, 6.2], [0, -6, 0, 4, 3.6, 4]], r: 9, glow: true, float: true, fly: [15, 14],
+    falls: [[-2.2, 0.05, -R * 0.97, 2.4, 15]], foams: [], mist: [-2.2, -12, -R - 1.5], fallFade: true };
+}
+// A little group of floating rocks, each with a grassy top
+function isles() {
+  const ps = [];
+  for (const [x, y, z, R, seed] of [[0, 0, 0, 4.2, 3], [6.5, 2.8, 3, 2.4, 5], [-5.8, -2.2, 2.4, 2.8, 7], [2.4, -4.5, -4.2, 1.7, 9], [-2.5, 4.2, 5.2, 1.4, 11]]) {
+    isleBody(ps, R, R * 1.5, seed, x, y, z, R > 2 ? 2 : 1);
+  }
+  blossomOn(ps, 0.6, 0, 0.8, 0.8, '#f6a6d2');
+  hexCrystal(ps, 6.2, 2.8, 3.2, 0.3, 1.8, 0.2, 0.4, '#7af0ff'); hexCrystal(ps, -5.6, -2.2, 2.2, 0.28, 1.5, 0.3, 2, '#ffe27a');
+  return { geo: merge(ps), boxes: [[0, -1.2, 0, 3, 1.2, 3]], r: 8, glow: true, float: true, fly: [10, 20] };
+}
+// A big floating island with a fairy-tale castle on it, and a waterfall pouring off its edge
+function skycastle() {
+  const ps = [], R = 15, stone = '#fff6fc', stone2 = '#f4e4f6';
+  isleBody(ps, R, 18, 4, 0, 0, 0, 7);
+  const roof = (x, z, r, h, y, col) => ps.push(part(Cone(r, h, 10), col, { p: [x, y + h / 2, z], grad: [0.85, 1.1] }), part(Box(0.06, 1.6, 0.06), '#5a4a6a', { p: [x, y + h + 0.8, z] }),
+    part(Box(0.9, 0.5, 0.05), '#ff7ad9', { p: [x + 0.45, y + h + 1.3, z] }));
+  const win = (x, y, z, ry) => ps.push(part(Box(0.5, 0.9, 0.12), '#ffe9a8', { p: [x, y, z], r: [0, ry, 0], glow: 0.9 }));
+  // the keep
+  ps.push(part(Cyl(3, 3.3, 10, 12), stone, { p: [0, 5, 1], grad: [0.86, 1.04], glow: 0.12 }));
+  roof(0, 1, 3.8, 6.5, 10, '#7a63d6');
+  for (let i = 0; i < 6; i++) { const a = i * 1.047 + 0.5; win(Math.sin(a) * 3.1, 7.2, 1 + Math.cos(a) * 3.1, a); }
+  // four towers joined by walls with battlements
+  const T4 = [[-6, -4], [6, -4], [6, 6], [-6, 6]];
+  T4.forEach(([x, z], i) => {
+    ps.push(part(Cyl(1.5, 1.7, 7.5, 10), i % 2 ? stone : stone2, { p: [x, 3.75, z], grad: [0.86, 1.04], glow: 0.12 }));
+    roof(x, z, 2.0, 4.2, 7.5, i % 2 ? '#e66ad0' : '#6fa8f2');
+    win(x, 5.5, z - 1.55, 0);
+  });
+  for (let i = 0; i < 4; i++) {
+    const [x1, z1] = T4[i], [x2, z2] = T4[(i + 1) % 4], len = Math.hypot(x2 - x1, z2 - z1), a = Math.atan2(x2 - x1, z2 - z1);
+    ps.push(part(Box(0.9, 3.6, len - 2.6), stone2, { p: [(x1 + x2) / 2, 1.8, (z1 + z2) / 2], r: [0, a, 0], grad: [0.88, 1.02], glow: 0.1 }));
+    for (let k = 1; k < 5; k++) { const t = k / 5; ps.push(part(Box(0.95, 0.6, 0.6), stone2, { p: [x1 + (x2 - x1) * t, 3.9, z1 + (z2 - z1) * t], r: [0, a, 0], glow: 0.1 })); }
+  }
+  ps.push(part(Box(2.2, 2.6, 0.3), '#5a3f66', { p: [0, 1.3, -4.5] }), part(Cyl(1.1, 1.1, 0.3, 10, 1, false, -Math.PI / 2, Math.PI), '#5a3f66', { p: [0, 2.6, -4.5], r: [-Math.PI / 2, 0, 0] }));
+  blossomOn(ps, -10, 0, 3, 1.1, '#f6a6d2'); blossomOn(ps, 9.5, 0, -7, 0.9, '#c7a8f5'); blossomOn(ps, -9, 0, -8, 0.8, '#f6a6d2');
+  spring(ps, 7.5, 0, -11.5, 1.8);
+  return { geo: merge(ps), boxes: [[0, -1.2, 0, 11, 1.2, 11], [0, 5, 1, 3, 5, 3], [0, -8, 0, 7, 5, 7]], r: 16, glow: true, float: true, fly: [28, 16],
+    falls: [[7.5, 0.05, -R * 0.97, 3, 22]], foams: [], mist: [7.5, -18, -R - 2], fallFade: true };
+}
+// A long floating island hovering right over the lane (a throw can hit it), with waterfalls off both ends
+function archisle() {
+  const ps = [];
+  isleBody(ps, 10, 10, 6, -15, 0, 0, 4); isleBody(ps, 11, 12, 8, 0, 1.2, 1, 5); isleBody(ps, 9.5, 9, 10, 15, -0.4, -0.5, 4);
+  blossomOn(ps, -16, 0, 2, 1.2, '#f6a6d2'); blossomOn(ps, 3, 1.2, 3, 1.4, '#c7a8f5'); blossomOn(ps, 16, -0.4, 1, 1.0, '#f6a6d2');
+  hexCrystal(ps, -3, 1.2, -4, 0.4, 2.6, 0.2, 0.3, '#7af0ff'); hexCrystal(ps, 8, -0.4, -3, 0.35, 2, 0.3, 2.2, '#ff9be4');
+  spring(ps, -20, 0, -8, 1.4); spring(ps, 20, -0.4, -7.6, 1.4);
+  return { geo: merge(ps), boxes: [[-15, -1.4, 0, 7.5, 1.6, 7.5], [0, -0.4, 1, 8.5, 1.8, 8.5], [15, -1.6, -0.5, 7, 1.6, 7], [0, -6, 1, 5, 4, 5]],
+    r: 24, glow: true, hover: 27, noAO: true,
+    falls: [[-20, 0.05, -9.7, 2.2, 16], [20, -0.35, -9.2, 2.2, 16]], foams: [], mist: [-20, -13, -11], fallFade: true };
+}
+// A giant clump of glowing crystals growing out of the rock, sparkling
+function crystals() {
+  const ps = [part(Ico(5, 1), '#7a6a92', { s: [1.3, 0.38, 1.1], p: [0, 0.2, 0], grad: [0.8, 1] })], sp = [];
+  const cols = ['#b98bff', '#7af0ff', '#ff9be4', '#9fb8ff', '#ffe27a'];
+  hexCrystal(ps, 0, 0, 0, 1.5, 13, 0.05, 0.4, cols[0]); sp.push([0, 16, 0]);
+  for (let i = 0; i < 10; i++) {
+    const a = i * 2.39 + 0.3, d = 1.6 + hash1(i * 1.7) * 2.6, h = 4 + hash1(i * 2.3 + 1) * 7, lean = 0.25 + d * 0.08;
+    hexCrystal(ps, Math.cos(a) * d, 0, Math.sin(a) * d, 0.5 + h * 0.06, h, lean, a, cols[(i + 1) % 5]);
+    if (i % 3 === 0) sp.push([Math.cos(a) * (d + h * Math.sin(lean)), h * Math.cos(lean), Math.sin(a) * (d + h * Math.sin(lean))]);
+  }
+  return { geo: merge(ps), boxes: [[0, 6.5, 0, 1.6, 6.5, 1.6], [0, 2, 0, 3.5, 2, 3.5]], r: 7, glow: true, sparkle: sp };
+}
+// An old stone ring with glowing runes and a swirling magic portal inside (the swirl is added by the world)
+function portal() {
+  const ps = [], R = 4.4, N = 14;
+  ps.push(part(Box(10.5, 0.7, 3.4), '#8e85a8', { p: [0, 0.35, 0], grad: [0.8, 1] }), part(Box(8, 0.45, 2.6), '#a39abd', { p: [0, 0.9, 0] }));
+  for (let i = 0; i < N; i++) {
+    const a = (i / N) * Math.PI * 2, x = Math.sin(a) * R, y = 5.6 + Math.cos(a) * R;
+    ps.push(part(Box(1.95, 1.25, 1.3), i % 2 ? '#8e85a8' : '#9d94b6', { p: [x, y, 0], r: [0, 0, -a], grad: [0.85, 1.05] }));
+    ps.push(part(Box(0.5, 0.18, 0.08), '#7af0ff', { p: [x * 1.0, y, -0.68], r: [0, 0, -a + Math.PI / 2], glow: 1.0 }));
+  }
+  for (const x of [-4.6, 4.6]) ps.push(part(Box(1.6, 2.2, 1.6), '#8e85a8', { p: [x, 1.8, 0] }), part(Ico(0.45, 0), '#ff9be4', { p: [x, 3.2, 0], glow: 0.9 }));
+  return { geo: merge(ps), boxes: [[-4.5, 5.6, 0, 0.8, 5, 0.7], [4.5, 5.6, 0, 0.8, 5, 0.7], [0, 10, 0, 3, 0.7, 0.7], [0, 0.6, 0, 5, 0.6, 1.6]],
+    r: 6.5, glow: true, portal: [0, 5.6, 0, 3.75], sparkle: [[0, 5.6, -0.4]] };
+}
+// Far-off floating islands for the sky (one geometry, many copies)
+export function skyIsleGeo() {
+  const ps = [];
+  isleBody(ps, 10, 16, 2, 0, 0, 0, 0);
+  blossomOn(ps, 2, 0, 1, 1.6, '#f6a6d2');
+  return merge(ps);
+}
 const LM_MAKERS = { windmill, farm, house, cabin, tower, bigrock, mesa, arch, adobe, chalet, icespire, bigshroom, island, spire, toadstool, log, cascade,
-  temple, obelisk, pyramid, stonehead, ruinwall, hoodoos, gate, snowcabin, lodge };
+  temple, obelisk, pyramid, stonehead, ruinwall, hoodoos, gate, snowcabin, lodge, isles, skycastle, archisle, crystals, portal };
 const lmCache = {};
 export const landmark = type => lmCache[type] || (lmCache[type] = LM_MAKERS[type]());
 
