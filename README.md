@@ -26,8 +26,8 @@ Throw far enough to **discover** each one. The first time you get there you earn
 | Area | Starts at | What's there | Bonus |
 |---|---|---|---|
 | 🌻 Countryside | 0 m | Flower meadows, fences, a farm with a red barn, a windmill, cows, sheep, chickens, a waterfall and a rainbow | — |
-| 🌳 Birch Woods | 1000 m | Golden birch forest, falling leaves, deer, rabbits, muddy trails, a woodpecker and a cuckoo | $750 |
-| 🌵 Sunny Desert | 2200 m | Dunes, cactus, red mesas, lizards, camels, rolling tumbleweeds, circling vultures | $3,000 |
+| 🌳 Birch Woods | 2000 m | Golden birch forest, falling leaves, deer, rabbits, muddy trails, a woodpecker and a cuckoo | $1,500 |
+| 🌵 Sunny Desert | 2800 m | Dunes, cactus, red mesas, lizards, camels, rolling tumbleweeds, circling vultures | $4,000 |
 | ❄️ Frozen Peaks | 3800 m | Snowy pines, frozen rivers you slide across, goats, penguins, snowmen, ice blocks | $12,000 |
 | ✨ Mystic Valley | 6000 m | Pink blossom trees, glowing crystals and mushrooms, fairies, spirit deer, floating islands | $50,000 |
 

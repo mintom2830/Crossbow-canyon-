@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { createWorld } from './world.js';
 import { createWildlife } from './wildlife.js';
 import { createAmbience } from './ambience.js';
+import { biomeIndexAt } from './terrain.js';
 
 // =====================================================================
 // Data
@@ -32,6 +33,8 @@ const UPGRADES = [
 const SAVE_KEY = 'tossTycoonSave_v1';
 let save = { money: 0, best: 0, owned: ['rock'], equipped: 'rock', up: {}, area: 0 };
 try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s) save = Object.assign(save, s); } catch (e) { /* fresh save */ }
+// Areas only count as discovered if your best throw actually reaches them (they moved once).
+save.area = Math.min(save.area || 0, biomeIndexAt(save.best || 0));
 const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* storage unavailable */ } };
 const lvl = id => save.up[id] || 0;
 // Testing: everything in the shop costs $0. Set to false to bring back the real prices.
@@ -1558,7 +1561,7 @@ function update(dt, time) {
 }
 
 // ---------- Areas: five places along the field, discovered by throwing far enough ----------
-const AREA_BONUS = [0, 750, 3000, 12000, 50000];
+const AREA_BONUS = [0, 1500, 4000, 12000, 50000];
 const AREA_DESC = [
   'Flower meadows, fences, windmills, farms, cows, sheep and a waterfall.',
   'Golden birch forest, falling leaves, deer, rabbits and muddy trails.',
