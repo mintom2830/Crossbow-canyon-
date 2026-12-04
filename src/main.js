@@ -20,7 +20,7 @@ const UPGRADES = [
   { id: 'cash',   name: 'Cash per Meter', icon: '💰', base: 300, growth: 1.7,  max: 25, desc: l => `Money x${(1 + l * 0.25).toFixed(2)}` },
   { id: 'pads',   name: 'Boost Pads',     icon: '⚡', base: 500, growth: 1.8,  max: 10, desc: l => `${l} boost pads on the field` },
   { id: 'meter',  name: 'Slow Meter',     icon: '🐢', base: 250, growth: 2.0,  max: 5,  desc: l => `Aim meters ${l * 12}% slower` },
-  { id: 'luck',   name: 'Lucky Charm',    icon: '🍀', base: 400, growth: 1.9,  max: 10, desc: l => `Jackpot zone ${Math.round(jackpotRadius(l) * 2)} m wide, luck ${l}` },
+  { id: 'luck',   name: 'Lucky Charm',    icon: '🍀', base: 400, growth: 1.9,  max: 10, desc: l => `Jackpots of x25+: ${bigJackpotPct(l)}%` },
 ];
 
 // =====================================================================
@@ -32,8 +32,8 @@ try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s) save = Object
 const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* storage unavailable */ } };
 const lvl = id => save.up[id] || 0;
 const upCost = u => Math.round(u.base * Math.pow(u.growth, lvl(u.id)));
-// Jackpot zone size and multiplier odds (Lucky Charm improves both).
-const jackpotRadius = l => 6 * (1 + 0.15 * l);
+// Jackpot: every throw has a 25% chance. Lucky Charm makes the big multipliers more likely.
+let jackpotChance = 0.25;
 const JP_MULTS = [3, 5, 10, 25, 50, 100];
 const JP_WEIGHTS = [40, 30, 17, 9, 3, 1];
 function rollMultiplier() {
@@ -41,6 +41,11 @@ function rollMultiplier() {
   let r = Math.random() * w.reduce((a, b) => a + b, 0);
   for (let i = 0; i < w.length; i++) { r -= w[i]; if (r <= 0) return JP_MULTS[i]; }
   return JP_MULTS[0];
+}
+// Chance (in %) that a jackpot pays x25 or more, at Lucky Charm level l.
+function bigJackpotPct(l) {
+  const w = JP_WEIGHTS.map((x, i) => x * Math.pow(1 + 0.08 * l, i));
+  return Math.round(100 * (w[3] + w[4] + w[5]) / w.reduce((a, b) => a + b, 0));
 }
 const equipped = () => THROWABLES.find(x => x.id === save.equipped) || THROWABLES[0];
 
@@ -526,58 +531,6 @@ const coinGeo = new THREE.CylinderGeometry(1.0, 1.0, 0.18, 28); coinGeo.rotateX(
 const coinMat = std(0xffd23a, { metalness: 0.1, roughness: 0.35, emissive: 0xffa800, emissiveIntensity: 0.55 });
 let coins = [];
 
-// ---------- Jackpot zone ----------
-const JP = { x: 0, z: 80, r: 6, flash: 0 };
-const jpZone = new THREE.Group();
-const jpWheel = (() => {
-  const c = document.createElement('canvas'); c.width = c.height = 256;
-  const x = c.getContext('2d');
-  for (let i = 0; i < 16; i++) {
-    x.fillStyle = i % 2 ? '#ffcf33' : '#e8452c';
-    x.beginPath(); x.moveTo(128, 128); x.arc(128, 128, 128, (i / 16) * Math.PI * 2, ((i + 1) / 16) * Math.PI * 2); x.fill();
-  }
-  x.fillStyle = '#fff3b0'; x.beginPath(); x.arc(128, 128, 46, 0, 7); x.fill();
-  x.fillStyle = '#b8560f'; x.font = 'bold 64px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('$', 128, 132);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-})();
-const jpDiscMat = std(0xffffff, { map: jpWheel, emissive: 0xffffff, emissiveMap: jpWheel, emissiveIntensity: 0.35, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-const jpDisc = new THREE.Mesh(new THREE.CircleGeometry(1, 48), jpDiscMat);
-jpDisc.rotation.x = -Math.PI / 2; jpDisc.position.y = 0.06; jpDisc.receiveShadow = true; jpZone.add(jpDisc);
-const jpRingMat = new THREE.MeshBasicMaterial({ color: 0xffe066, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
-const jpRing = new THREE.Mesh(new THREE.RingGeometry(1, 1.1, 64), jpRingMat);
-jpRing.rotation.x = -Math.PI / 2; jpRing.position.y = 0.07; jpZone.add(jpRing);
-const jpBeamTex = (() => { // fades out towards the top of the beam
-  const c = document.createElement('canvas'); c.width = 4; c.height = 128;
-  const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 128);
-  g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.7, 'rgba(255,255,255,.45)'); g.addColorStop(1, 'rgba(255,255,255,1)');
-  x.fillStyle = g; x.fillRect(0, 0, 4, 128);
-  return new THREE.CanvasTexture(c);
-})();
-const jpBeamMat = new THREE.MeshBasicMaterial({ color: 0xffb800, map: jpBeamTex, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide, fog: false });
-const jpBeam = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 90, 32, 1, true), jpBeamMat);
-jpBeam.position.y = 45; jpZone.add(jpBeam);
-const jpLabel = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTexture('🎰 JACKPOT', '#ffcc00', '#8a2a00') }));
-jpLabel.scale.set(7, 3.5, 1); jpZone.add(jpLabel);
-scene.add(jpZone);
-function placeJackpot() {
-  const lo = Math.max(35, save.best * 0.45), hi = Math.max(90, save.best);
-  JP.z = lo + Math.random() * (hi - lo);
-  JP.r = jackpotRadius(lvl('luck'));
-  JP.flash = 0;
-  jpZone.position.set(JP.x, 0, JP.z);
-  jpDisc.scale.set(JP.r, JP.r, 1); jpRing.scale.set(JP.r, JP.r, 1);
-  jpBeam.scale.set(JP.r * 0.9, 1, JP.r * 0.9);
-}
-function updateJackpotZone(dt, time) {
-  jpDisc.rotation.z += dt * 0.4;
-  jpLabel.position.y = 6.5 + Math.sin(time * 2) * 0.5;
-  JP.flash = Math.max(0, JP.flash - dt * 0.6);
-  const blink = JP.flash > 0 ? 0.5 + 0.5 * Math.sin(time * 25) : 0;
-  jpBeamMat.opacity = 0.3 + 0.08 * Math.sin(time * 3) + Math.min(0.5, JP.flash * 0.3);
-  jpDiscMat.emissiveIntensity = 0.35 + blink * 0.8;
-  jpRingMat.color.setHex(blink > 0.5 ? 0xffffff : 0xffe066);
-}
-
 // ---------- Blob shadow under the flying object ----------
 const blob = new THREE.Mesh(new THREE.CircleGeometry(0.5, 24), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
 blob.rotation.x = -Math.PI / 2; blob.position.y = 0.06; blob.visible = false; scene.add(blob);
@@ -701,7 +654,6 @@ function newRound() {
     scene.add(mesh); pads.push({ z, mesh });
   }
   coins.forEach(c => scene.remove(c.mesh)); coins = [];
-  placeJackpot();
   if (flex.t < 0) $('flexMsg').style.display = 'none';
   const reach = Math.max(150, save.best * 1.3);
   for (let i = 0; i < 14; i++) {
@@ -842,7 +794,6 @@ function stepPhysics(dt) {
       o.rot += Math.min(sp, 40) * h * 0.4;
       if (o.pos.y <= 0) {
         o.pos.y = 0;
-        checkJackpot(o);
         const pad = pads.find(p => o.pos.z > p.z && o.pos.z < p.z + 7 && Math.abs(o.pos.x) < 3.6);
         if (pad) {
           o.vel.y = Math.max(34.6, Math.abs(o.vel.y) * 1.1);
@@ -868,7 +819,6 @@ function stepPhysics(dt) {
       if (hs > 0) { o.vel.x *= ns / hs; o.vel.z *= ns / hs; }
       o.pos.addScaledVector(o.vel, h);
       o.rot += ns * h / Math.max(th.r, 0.15);
-      checkJackpot(o);
       if (ns < 0.46) o.stopped = true;
     }
     objCenter.copy(o.pos); objCenter.y += th.r;
@@ -882,16 +832,6 @@ function stepPhysics(dt) {
       }
     }
   }
-}
-
-function checkJackpot(o) {
-  if (o.jackpot || Math.hypot(o.pos.x - JP.x, o.pos.z - JP.z) > JP.r) return;
-  o.jackpot = true;
-  JP.flash = 3;
-  burst(o.pos, '#ffd84a', 50, 9, 0.45, 1.2);
-  burst(o.pos, '#ff4dd2', 20, 7, 0.35, 1);
-  [784, 988, 1175, 1568].forEach((f, i) => setTimeout(() => beep(f, 0.14, 'square', 0.04), i * 70));
-  showBanner('🎰 JACKPOT ZONE!', 'Jackpot locked in…', 1800);
 }
 
 const UP = new THREE.Vector3(0, 1, 0), FWD = new THREE.Vector3(0, 0, 1);
@@ -923,7 +863,8 @@ function finish() {
   const meters = Math.max(0, Math.floor(obj.pos.z));
   const mult = (1 + lvl('cash') * 0.25) * obj.th.value;
   const base = Math.floor(meters * mult) + obj.bonus;
-  const jackMult = obj.jackpot ? rollMultiplier() : 1;
+  const jackpot = Math.random() < jackpotChance; // pure luck: 25% of throws
+  const jackMult = jackpot ? rollMultiplier() : 1;
   const earned = base * jackMult;
   save.money += earned; // banked right away; the jackpot show is just for fun
   const newBest = meters > save.best;
@@ -931,7 +872,7 @@ function finish() {
   persist();
   orbitA = Math.atan2(camera.position.x - obj.pos.x, camera.position.z - obj.pos.z);
   const res = { meters, base, jackMult, earned, newBest, bonus: obj.bonus };
-  if (obj.jackpot) startJackpot(res); else showResult(res);
+  if (jackpot) startJackpot(res); else showResult(res);
 }
 
 function showResult(r) {
@@ -1148,7 +1089,6 @@ function update(dt, time) {
   // coins spin, pads scroll
   for (const c of coins) c.mesh.rotation.y = Math.sin(time * 1.5 + c.mesh.position.z) * 1.1;
   chevTex.offset.y = (chevTex.offset.y + dt * 1.5) % 1;
-  updateJackpotZone(dt, time);
   if (bestFlag.visible) bestFlag.userData.cloth.rotation.y = Math.sin(time * 3) * 0.25;
 
   updateParticles(dt);
@@ -1216,6 +1156,7 @@ function updateCamera(dt) {
 // =====================================================================
 function renderShop() {
   $('shopMoney').textContent = 'You have ' + fmt(save.money);
+  $('jpNote').innerHTML = `🎰 Every throw has a <b>${Math.round(jackpotChance * 100)}% chance</b> to hit the JACKPOT and multiply its money by x3 to x100!`;
   const mt = muscleTarget(), ti = tierFor(mt), next = TIERS[ti + 1];
   $('bodyInfo').innerHTML = `<div><b>💪 Your body: ${TIERS[ti].name}</b> · ${Math.round(mt * 100)}% muscle</div>
     <div class="mbar"><div style="width:${(mt * 100).toFixed(1)}%"></div></div>
@@ -1296,5 +1237,6 @@ requestAnimationFrame(loop);
 // Small hook for automated testing / debugging from the console.
 window.__toss = {
   get phase() { return phase; }, get obj() { return obj; }, save,
-  set: (a, p) => { angle = a; power = p; }, startSwing, newRound, persist, JP, placeJackpot,
+  set: (a, p) => { angle = a; power = p; }, startSwing, newRound, persist,
+  setJackpotChance: c => { jackpotChance = c; },
 };

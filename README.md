@@ -23,9 +23,9 @@ Arm Strength, Aerodynamics, Springy Ground, Cash per Meter, Boost Pads (launch y
 Slow Meter (easier aiming), Lucky Charm (better jackpots). Progress saves automatically in your browser.
 
 ## Jackpot
-Every round a golden **jackpot zone** with a light beam appears somewhere on the field. If your throw bounces or rolls
-through it, you hit the jackpot: a slot-machine reel spins and multiplies that throw's money by x3, x5, x10, x25, x50 or even x100,
-with coin rain and fireworks. The **Lucky Charm** 🍀 upgrade makes the zone bigger and the big multipliers more likely.
+Every throw has a **25% chance** (about 1 in 4) to hit the jackpot. When it does, a slot-machine reel spins and multiplies
+that throw's money by x3, x5, x10, x25, x50 or even x100, with coin rain and fireworks. The **Lucky Charm** 🍀 upgrade
+makes the big multipliers (x25 and up) more likely.
 
 ## Get buff
 Every upgrade makes your thrower more muscular: Arm Strength grows the muscles the most, and every other upgrade adds a bit.
