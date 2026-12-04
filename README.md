@@ -22,6 +22,12 @@ Each one also pays a bigger money multiplier.
 Arm Strength, Aerodynamics, Springy Ground, Cash per Meter, Boost Pads (launch you forward when you land on them),
 Slow Meter (easier aiming). Progress saves automatically in your browser.
 
+## Get buff
+Every upgrade makes your thrower more muscular: Arm Strength grows the muscles the most, and every other upgrade adds a bit.
+When you leave the shop after upgrading, your thrower flexes while the muscles grow. As your muscle level rises you unlock new looks:
+**Rookie** (t-shirt and cap) → **Athlete** (tank top) → **Pro** (red tank top, headband, wristbands) → **Titan** (shirtless with abs and a champion belt).
+The shop shows your current muscle level and the next look.
+
 ## Development
 The game source is in `src/` (`main.js` uses [three.js](https://threejs.org)). `index.html` is generated from it:
 

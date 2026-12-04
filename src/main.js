@@ -342,34 +342,122 @@ function buildModel(id) {
   return shadowAll(g, false);
 }
 
-// ---------- Thrower ----------
+// ---------- Thrower (the body grows as you upgrade) ----------
+// Looks unlock as the muscle level rises.
+const TIERS = [
+  { name: 'Rookie',  at: 0,    shirt: 0x2f6fdb, sleeves: true },
+  { name: 'Athlete', at: 0.3,  shirt: 0x2f6fdb, sleeves: false },
+  { name: 'Pro',     at: 0.6,  shirt: 0xd8312f, sleeves: false, headband: true },
+  { name: 'Titan',   at: 0.85, shirt: 0xf2b632, sleeves: false, headband: true, belt: true, shirtless: true },
+];
+const tierFor = m => TIERS.reduce((t, x, i) => (m >= x.at - 1e-6 ? i : t), 0);
+// Muscle level 0..1. Arm Strength counts most; every other upgrade adds a little.
+// The curve makes the first few upgrades clearly visible.
+function muscleTarget() {
+  let other = 0, otherMax = 0;
+  for (const u of UPGRADES) if (u.id !== 'arm') { other += Math.min(lvl(u.id), u.max); otherMax += u.max; }
+  return Math.pow(0.75 * Math.min(lvl('arm'), 30) / 30 + 0.25 * other / otherMax, 0.6);
+}
+
 function buildThrower() {
   const g = new THREE.Group();
-  const skin = std(0xf1c27d), shirt = std(0x2f6fdb), pants = std(0x2b2f3a), shoe = std(0x222222), cap = std(0xd8312f);
-  for (const x of [0.14, -0.14]) {
-    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.6, 4, 10), pants); leg.position.set(x, 0.45, 0); g.add(leg);
-    const s = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.1, 0.32), shoe); s.position.set(x, 0.05, 0.05); g.add(s);
+  const body = new THREE.Group(); g.add(body);
+  const mats = {
+    skin: std(0xf1c27d), shirt: std(0x2f6fdb), pants: std(0x2b2f3a), shoe: std(0x222222),
+    cap: std(0xd8312f), band: std(0xffffff), gold: std(0xf5c542, { metalness: 0.6, roughness: 0.3, emissive: 0x4a3500 }),
+    strap: std(0x2a1a12, { roughness: 0.6 }), abs: std(0xe2ad68), dark: std(0x1d1d1d),
+  };
+  const mesh = (geo, mat, parent = body) => { const m = new THREE.Mesh(geo, mat); parent.add(m); return m; };
+  const P = {};
+  P.legs = [1, -1].map(sd => { const l = mesh(new THREE.CapsuleGeometry(0.11, 0.6, 4, 10), mats.pants); l.position.set(sd * 0.14, 0.45, 0); return l; });
+  P.shoes = [1, -1].map(sd => { const sh = mesh(new THREE.BoxGeometry(0.17, 0.1, 0.32), mats.shoe); sh.position.set(sd * 0.14, 0.05, 0.05); return sh; });
+  P.waist = mesh(new THREE.CapsuleGeometry(0.22, 0.3, 4, 12), mats.shirt); P.waist.position.y = 1.05;
+  P.chest = mesh(new THREE.SphereGeometry(0.3, 22, 16), mats.shirt); P.chest.position.y = 1.38;
+  P.pecs = [-1, 1].map(() => mesh(new THREE.SphereGeometry(0.13, 16, 12), mats.shirt));
+  P.traps = [-1, 1].map(() => mesh(new THREE.SphereGeometry(0.1, 14, 10), mats.shirt));
+  P.neck = mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.22, 12), mats.skin); P.neck.position.y = 1.66;
+  const head = mesh(new THREE.SphereGeometry(0.19, 20, 16), mats.skin); head.position.y = 1.82;
+  for (const sd of [-1, 1]) {
+    mesh(new THREE.SphereGeometry(0.026, 10, 8), mats.dark).position.set(sd * 0.068, 1.84, 0.165);
+    const brow = mesh(new THREE.BoxGeometry(0.075, 0.018, 0.02), mats.dark); brow.position.set(sd * 0.068, 1.895, 0.17); brow.rotation.z = sd * 0.25;
   }
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.26, 0.45, 4, 12), shirt);
-  torso.position.y = 1.2; torso.scale.set(1, 1, 0.75); g.add(torso);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.19, 20, 16), skin); head.position.y = 1.82; g.add(head);
-  const capTop = new THREE.Mesh(new THREE.SphereGeometry(0.2, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), cap); capTop.position.y = 1.86; g.add(capTop);
-  const brim = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.025, 0.2), cap); brim.position.set(0, 1.87, 0.22); g.add(brim);
-  const mkArm = x => {
-    const pivot = new THREE.Group(); pivot.position.set(x, 1.52, 0);
-    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.5, 4, 8), shirt); arm.position.y = -0.3; pivot.add(arm);
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 10), skin); hand.position.y = -0.63; pivot.add(hand);
-    const anchor = new THREE.Group(); anchor.position.y = -0.72; pivot.add(anchor);
-    g.add(pivot); return { pivot, anchor };
+  const mouth = mesh(new THREE.TorusGeometry(0.045, 0.011, 6, 14, Math.PI), mats.dark);
+  mouth.position.set(0, 1.77, 0.172); mouth.rotation.z = Math.PI; // smile
+  mesh(new THREE.SphereGeometry(0.03, 10, 8), mats.skin).position.set(0, 1.81, 0.19); // nose
+  P.abs = new THREE.Group(); body.add(P.abs);
+  for (let r = 0; r < 3; r++) for (const sd of [-1, 1]) {
+    const a = mesh(new THREE.SphereGeometry(0.05, 10, 8), mats.abs, P.abs);
+    a.position.set(sd * 0.055, 0.98 + r * 0.1, 0.2); a.scale.set(1, 0.85, 0.45);
+  }
+  P.cap = new THREE.Group(); body.add(P.cap);
+  mesh(new THREE.SphereGeometry(0.2, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), mats.cap, P.cap).position.y = 1.86;
+  mesh(new THREE.BoxGeometry(0.3, 0.025, 0.2), mats.cap, P.cap).position.set(0, 1.87, 0.22);
+  P.headband = mesh(new THREE.TorusGeometry(0.19, 0.035, 8, 28), mats.cap); P.headband.rotation.x = Math.PI / 2; P.headband.position.y = 1.9;
+  P.belt = new THREE.Group(); body.add(P.belt); P.belt.position.y = 0.86;
+  mesh(new THREE.CylinderGeometry(0.235, 0.235, 0.12, 24), mats.strap, P.belt);
+  mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.05, 24), mats.gold, P.belt).rotation.x = Math.PI / 2;
+  P.belt.children[1].position.z = 0.235; P.belt.children[1].scale.set(1.3, 1, 0.9);
+  const mkArm = sd => {
+    const pivot = new THREE.Group(); pivot.position.set(sd * 0.37, 1.52, 0); body.add(pivot);
+    const A = { pivot };
+    A.delt = mesh(new THREE.SphereGeometry(0.1, 14, 10), mats.shirt, pivot); A.delt.position.y = -0.02;
+    A.upper = mesh(new THREE.CapsuleGeometry(0.075, 0.22, 4, 10), mats.shirt, pivot); A.upper.position.y = -0.16;
+    A.bicep = mesh(new THREE.SphereGeometry(0.075, 14, 10), mats.shirt, pivot); A.bicep.position.set(0, -0.17, 0.025);
+    A.elbow = new THREE.Group(); A.elbow.position.y = -0.33; pivot.add(A.elbow);
+    A.fore = mesh(new THREE.CapsuleGeometry(0.065, 0.2, 4, 10), mats.skin, A.elbow); A.fore.position.y = -0.15;
+    A.band = mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.07, 14), mats.band, A.elbow); A.band.position.y = -0.27;
+    A.hand = mesh(new THREE.SphereGeometry(0.085, 12, 10), mats.skin, A.elbow); A.hand.position.y = -0.34;
+    A.anchor = new THREE.Group(); A.anchor.position.y = -0.43; A.elbow.add(A.anchor);
+    return A;
   };
   // The thrower faces +Z, so their right hand is on the -X side.
-  const R = mkArm(-0.37), L = mkArm(0.37);
-  R.pivot.rotation.z = -0.12; L.pivot.rotation.z = 0.12;
+  const R = mkArm(-1), L = mkArm(1);
   shadowAll(g);
-  return { group: g, R, L };
+  return { group: g, body, P, mats, R, L };
 }
 const thrower = buildThrower();
 scene.add(thrower.group);
+
+let curMuscle = 0;
+// Shapes the body for muscle level m (0..1). `pump` adds a temporary swell while flexing.
+function applyMuscles(m, pump = 0) {
+  curMuscle = m;
+  const { body, P, R, L, mats } = thrower;
+  const mm = m + pump, t = TIERS[tierFor(m)];
+  body.scale.setScalar(1 + 0.12 * m);
+  P.chest.scale.set(1 + 0.6 * mm, 0.85 + 0.1 * mm, 0.7 + 0.3 * mm);
+  P.waist.scale.set(1 + 0.15 * m, 1, 0.8 + 0.15 * m);
+  P.belt.scale.set(P.waist.scale.x, 1, P.waist.scale.z);
+  P.pecs.forEach((pc, i) => {
+    const sd = i ? 1 : -1;
+    pc.position.set(sd * (0.12 + 0.07 * mm), 1.42, 0.12 + 0.07 * mm);
+    pc.scale.set(1 + 0.5 * mm, 0.8 + 0.3 * mm, 0.6 + 0.4 * mm);
+  });
+  P.traps.forEach((tp, i) => { tp.position.set((i ? 1 : -1) * (0.16 + 0.05 * m), 1.6, -0.03); tp.scale.setScalar(0.6 + 1.0 * mm); });
+  P.neck.scale.set(1 + 0.8 * m, 1, 1 + 0.8 * m);
+  P.legs.forEach((l, i) => { l.scale.set(1 + 0.5 * m, 1, 1 + 0.5 * m); l.position.x = (i ? -1 : 1) * (0.14 + 0.04 * m); });
+  for (const [A, sd] of [[R, -1], [L, 1]]) {
+    A.pivot.position.x = sd * (0.37 + 0.2 * m);
+    A.delt.scale.setScalar(1 + 0.9 * mm);
+    A.upper.scale.set(1 + 0.9 * m, 1, 1 + 0.9 * m);
+    A.bicep.scale.set(1 + 1.6 * mm, 1.25 + 0.9 * mm, 1 + 1.6 * mm);
+    A.fore.scale.set(1 + 0.7 * m, 1, 1 + 0.7 * m);
+    A.band.scale.set(1 + 0.7 * m, 1, 1 + 0.7 * m);
+    A.hand.scale.setScalar(1 + 0.3 * m);
+  }
+  // outfit for the current look
+  mats.shirt.color.setHex(t.shirt);
+  const top = t.shirtless ? mats.skin : mats.shirt;
+  P.chest.material = top; P.waist.material = top; P.pecs.forEach(pc => { pc.material = top; });
+  P.abs.visible = !!t.shirtless;
+  P.abs.scale.set(P.waist.scale.x, 1, P.waist.scale.z);
+  const sleeve = t.sleeves ? mats.shirt : mats.skin;
+  for (const A of [R, L]) { A.delt.material = sleeve; A.upper.material = sleeve; A.bicep.material = sleeve; A.band.visible = !!t.headband; }
+  P.traps.forEach(tp => { tp.material = sleeve; });
+  P.cap.visible = !t.headband; P.headband.visible = !!t.headband; P.belt.visible = !!t.belt;
+  aimArrow.position.set(-(0.45 + 0.2 * m), 1.6 * (1 + 0.12 * m), 0.7);
+}
+let shownMuscle = muscleTarget(); // applied once the aim arrow below exists
 let heldId = null;
 function setHeld() {
   const th = equipped();
@@ -384,7 +472,7 @@ function setHeld() {
 
 // Arm angles: rotation.x of the shoulder pivot. 0 / 2π = hanging, π = straight up, 3π/2 = straight forward.
 const TAU = Math.PI * 2;
-const arm = { r: TAU, l: TAU, swing: -1 };
+const arm = { r: TAU, l: TAU, swing: -1, z: 0.12, ez: 0, ex: 0 };
 const WINDUP = 2.25;
 
 // ---------- Best flag ----------
@@ -436,8 +524,9 @@ const aimArrow = new THREE.Group();
 const aimMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthTest: false });
 const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1, 10), aimMat); shaft.geometry.translate(0, 0.5, 0); aimArrow.add(shaft);
 const headM = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.4, 14), aimMat); aimArrow.add(headM);
-aimArrow.position.set(-0.45, 1.6, 0.7); aimArrow.renderOrder = 5;
+aimArrow.renderOrder = 5;
 scene.add(aimArrow);
+applyMuscles(shownMuscle);
 
 // =====================================================================
 // Particles (custom point shader with per-point size, colour and alpha)
@@ -520,8 +609,11 @@ let obj = null;
 let camOffZ = -8, orbitA = 0, shake = 0, flightTime = 0, puffT = 0;
 // Over-the-shoulder aiming camera; pulled further back on narrow (portrait) screens.
 const AIM_CAM = new THREE.Vector3(), AIM_LOOK = new THREE.Vector3();
+const FLEX_CAM = new THREE.Vector3(), FLEX_LOOK = new THREE.Vector3();
 function setAimCamera(aspect) {
   const portrait = aspect < 1;
+  FLEX_CAM.set(portrait ? 0.9 : 1.0, portrait ? 1.9 : 1.8, portrait ? 5.4 : 4.3);
+  FLEX_LOOK.set(0, portrait ? 1.3 : 1.4, 0);
   AIM_CAM.set(portrait ? -1.25 : -1.6, portrait ? 2.9 : 2.5, portrait ? -6.2 : -4.6);
   AIM_LOOK.set(portrait ? 0.15 : 2.2, portrait ? 2.0 : 2.3, 14);
 }
@@ -564,6 +656,59 @@ function newRound() {
   updateHud();
 }
 
+// ---------- Flex: shown after upgrading, while the muscles grow ----------
+const flex = { t: -1, from: 0, to: 0, dur: 3, boomed: false };
+function startFlex(from, to) {
+  Object.assign(flex, { t: 0, from, to, boomed: false });
+  const oldTier = tierFor(from), newTier = tierFor(to);
+  $('flexTitle').textContent = '💪 MUSCLES GREW!';
+  $('flexSub').textContent = newTier > oldTier
+    ? `New look unlocked: ${TIERS[newTier].name}!`
+    : `${TIERS[newTier].name} · ${Math.round(to * 100)}% muscle`;
+  const box = $('flexMsg');
+  box.style.display = 'block'; box.classList.remove('pop'); void box.offsetWidth; box.classList.add('pop');
+  $('aim').style.display = 'none';
+  $('hint').textContent = 'Tap to skip';
+  thrower.R.anchor.visible = false;
+  aimArrow.visible = false;
+  camera.position.copy(FLEX_CAM).add(tmp.set(0.7, 0.3, 1.6));
+  lookTarget.copy(FLEX_LOOK);
+  [392, 523, 659, 784].forEach((f, i) => setTimeout(() => beep(f, 0.16, 'triangle', 0.05), i * 110));
+}
+function updateFlex(dt) {
+  flex.t += dt;
+  const p = Math.min(1, flex.t / flex.dur);
+  const g = THREE.MathUtils.smoothstep(p, 0.2, 0.7);
+  const pump = p < 0.9 ? Math.max(0, Math.sin(flex.t * 9)) * 0.07 * (1 - p) : 0;
+  applyMuscles(flex.from + (flex.to - flex.from) * g, pump);
+  const s = thrower.body.scale.x;
+  if (Math.random() < 0.6) {
+    tmp.set((Math.random() - 0.5) * 1.8, (0.6 + Math.random() * 1.6) * s, 0.2 + Math.random() * 0.4);
+    emit(tmp, _v.set(0, 1 + Math.random(), 0), Math.random() < 0.5 ? '#ffd84a' : '#ffffff', 0.9, 0.1, 0.5);
+  }
+  if (!flex.boomed && g >= 0.5) {
+    flex.boomed = true;
+    burst(tmp.set(0, 1.5 * s, 0.3), '#ffd84a', 40, 4, 0.18, 1);
+    beep(1046, 0.25, 'sine', 0.05);
+    shake = 0.2;
+  }
+  if (p >= 1) endFlex();
+}
+function endFlex() {
+  flex.t = -1;
+  shownMuscle = flex.to;
+  applyMuscles(shownMuscle);
+  $('flexMsg').style.display = 'none';
+  if (phase === 'angle') {
+    meterT = 0;
+    $('aim').style.display = 'flex';
+    $('hint').textContent = 'Tap to set the ANGLE';
+    aimArrow.visible = true;
+  }
+  thrower.R.anchor.visible = true;
+  camera.position.copy(AIM_CAM); lookTarget.copy(AIM_LOOK);
+}
+
 function startSwing() {
   phase = 'throwing';
   arm.swing = 0;
@@ -600,6 +745,7 @@ function release() {
 
 function input() {
   if ($('shop').style.display === 'block') return;
+  if (flex.t >= 0) { endFlex(); return; }
   if (phase === 'angle') {
     phase = 'power'; meterT = 0;
     $('powerWrap').classList.remove('dim');
@@ -726,7 +872,8 @@ function update(dt, time) {
   const slow = 1 - lvl('meter') * 0.12;
 
   // --- aiming meters ---
-  if (phase === 'angle') {
+  if (flex.t >= 0) updateFlex(dt);
+  if (phase === 'angle' && flex.t < 0) {
     meterT += dt * 1.6 * slow;
     angle = (Math.sin(meterT * 2 - Math.PI / 2) * 0.5 + 0.5) * (Math.PI / 2) * 0.95 + 0.04;
   } else if (phase === 'power') {
@@ -748,14 +895,22 @@ function update(dt, time) {
 
   // --- thrower arms ---
   const k = 1 - Math.exp(-dt * 10);
-  if (phase === 'angle' || phase === 'power') {
+  let splay = 0.12 + 0.2 * curMuscle, elbowZ = 0, elbowX = 0; // bigger lats push the arms out
+  if (flex.t >= 0) {
+    // double-biceps pose: upper arms out to the sides, forearms up
+    arm.r += (TAU - arm.r) * k; arm.l += (TAU - arm.l) * k;
+    splay = 1.7; elbowZ = 1.74;
+    thrower.group.rotation.y += (0 - thrower.group.rotation.y) * k;
+  } else if (phase === 'angle' || phase === 'power') {
     arm.r += (WINDUP + Math.sin(time * 6) * 0.03 - arm.r) * k;
     arm.l += (Math.PI * 1.5 - angle - arm.l) * k;
+    elbowX = -0.8; // throwing hand cocked back behind the shoulder
     thrower.group.rotation.y += (-0.35 - thrower.group.rotation.y) * k;
   } else if (arm.swing >= 0) {
     arm.swing += dt / 0.3;
     const p = Math.min(1, arm.swing);
     arm.r = WINDUP + (TAU + 0.4 - WINDUP) * (p * p * (3 - 2 * p));
+    elbowX = -0.8 * Math.max(0, 1 - p * 2);
     thrower.group.rotation.y = -0.35 + 0.6 * p;
     if (phase === 'throwing' && arm.r >= Math.PI * 1.5 - angle) release();
     if (p >= 1) arm.swing = -1;
@@ -764,8 +919,13 @@ function update(dt, time) {
     arm.l += (TAU - arm.l) * k * 0.5;
     thrower.group.rotation.y += (0 - thrower.group.rotation.y) * k * 0.3;
   }
-  thrower.R.pivot.rotation.x = arm.r;
-  thrower.L.pivot.rotation.x = arm.l;
+  arm.z += (splay - arm.z) * k;
+  arm.ez += (elbowZ - arm.ez) * k;
+  arm.ex += (elbowX - arm.ex) * Math.min(1, k * 1.5);
+  thrower.R.pivot.rotation.set(arm.r, 0, -arm.z);
+  thrower.L.pivot.rotation.set(arm.l, 0, arm.z);
+  thrower.R.elbow.rotation.set(arm.ex, 0, -arm.ez);
+  thrower.L.elbow.rotation.set(0, 0, arm.ez);
 
   // --- flight ---
   if (phase === 'flying') {
@@ -817,7 +977,10 @@ function update(dt, time) {
 function updateCamera(dt) {
   const k = 1 - Math.exp(-dt * 5);
   let fov = 60;
-  if (phase === 'angle' || phase === 'power' || phase === 'throwing') {
+  if (flex.t >= 0) {
+    camera.position.lerp(FLEX_CAM, k * 0.4);
+    lookTarget.lerp(FLEX_LOOK, k);
+  } else if (phase === 'angle' || phase === 'power' || phase === 'throwing') {
     camera.position.lerp(AIM_CAM, k);
     lookTarget.lerp(AIM_LOOK, k);
   } else if (phase === 'flying') {
@@ -856,6 +1019,10 @@ function updateCamera(dt) {
 // =====================================================================
 function renderShop() {
   $('shopMoney').textContent = 'You have ' + fmt(save.money);
+  const mt = muscleTarget(), ti = tierFor(mt), next = TIERS[ti + 1];
+  $('bodyInfo').innerHTML = `<div><b>💪 Your body: ${TIERS[ti].name}</b> · ${Math.round(mt * 100)}% muscle</div>
+    <div class="mbar"><div style="width:${(mt * 100).toFixed(1)}%"></div></div>
+    <div class="desc">Every upgrade grows your muscles (Arm Strength the most).${next ? ` Next look: <b>${next.name}</b> at ${Math.round(next.at * 100)}%.` : ' Maximum muscle!'}</div>`;
   $('throwables').innerHTML = THROWABLES.map(th => {
     const owned = save.owned.includes(th.id), eq = save.equipped === th.id;
     const label = eq ? 'Equipped' : owned ? 'Equip' : fmt(th.price);
@@ -866,7 +1033,8 @@ function renderShop() {
   $('upgrades').innerHTML = UPGRADES.map(u => {
     const l = lvl(u.id), maxed = l >= u.max, c = upCost(u);
     return `<div class="item"><div class="icon">${u.icon}</div><div class="info"><div class="name">${u.name} <span style="color:#9ecbff">Lv ${l}/${u.max}</span></div>
-      <div class="desc">${u.desc(l)}${maxed ? '' : ' → ' + u.desc(l + 1)}</div></div>
+      <div class="desc">${u.desc(l)}${maxed ? '' : ' → ' + u.desc(l + 1)}</div>
+      <div class="tag">💪 ${u.id === 'arm' ? 'Grows muscles a lot' : 'Grows muscles a little'}</div></div>
       <button data-up="${u.id}" ${maxed || save.money < c ? 'disabled' : ''}>${maxed ? 'MAX' : fmt(c)}</button></div>`;
   }).join('');
 }
@@ -889,7 +1057,12 @@ $('shopBtn').addEventListener('click', e => {
   renderShop(); $('shop').style.display = 'block';
 });
 $('shopBtn').addEventListener('pointerdown', e => e.stopPropagation());
-$('closeShop').addEventListener('click', () => { $('shop').style.display = 'none'; newRound(); });
+$('closeShop').addEventListener('click', () => {
+  $('shop').style.display = 'none';
+  newRound();
+  const target = muscleTarget();
+  if (target > shownMuscle + 1e-4) startFlex(shownMuscle, target);
+});
 $('again').addEventListener('click', newRound);
 $('result').addEventListener('pointerdown', e => e.stopPropagation());
 $('reset').addEventListener('click', e => {
