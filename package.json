@@ -1,0 +1,14 @@
+{
+  "name": "toss-tycoon",
+  "private": true,
+  "version": "2.0.0",
+  "description": "3D third-person throwing game: the farther you throw, the more money you make.",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "three": "^0.187.0"
+  }
+}

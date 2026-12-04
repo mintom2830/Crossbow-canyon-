@@ -1,20 +1,31 @@
-# Toss Tycoon
+# Toss Tycoon 3D
 
-Throw stuff as far as you can — the farther it goes, the more money you make.
+A 3D third-person throwing game: the farther you throw, the more money you make.
 
-Open `index.html` in any browser (phone or desktop). No install needed.
+Open `index.html` in any browser (phone or desktop). It is a single self-contained file:
+no install, server or internet connection needed.
 
 ## How to play
-1. Tap (or press Space) to lock in the **angle**.
+1. Tap (or press Space) to lock in the **angle**. Watch the dial at the bottom, or your thrower's pointing arm.
 2. Tap again to lock in the **power**.
-3. Watch it fly, bounce and roll. You earn money for every meter.
-4. Spend money in the **Shop** on better things to throw and upgrades.
+3. Your thrower winds up and lets it fly. The camera chases it down the field as it flies, bounces and rolls.
+4. You earn money for every meter. Grab floating gold coins in the air for bonus cash.
+5. Spend money in the **Shop** on better things to throw and upgrades.
+
+The red **BEST** flag on the field marks your record.
 
 ## Things to throw
 Rock → Baseball → Football → Frisbee (glides) → Rubber Chicken (super bouncy) → Pocket Rocket (has thrust) → Tiny UFO.
 Each one also pays a bigger money multiplier.
 
 ## Upgrades
-Arm Strength, Aerodynamics, Springy Ground, Cash per Meter, Boost Pads (launch you forward when you land on them), Slow Meter (easier aiming).
+Arm Strength, Aerodynamics, Springy Ground, Cash per Meter, Boost Pads (launch you forward when you land on them),
+Slow Meter (easier aiming). Progress saves automatically in your browser.
 
-Grab floating coins mid-air for bonus cash. Progress saves automatically in your browser.
+## Development
+The game source is in `src/` (`main.js` uses [three.js](https://threejs.org)). `index.html` is generated from it:
+
+```sh
+npm install
+npm run build   # bundles src/main.js + three.js into index.html
+```
