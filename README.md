@@ -8,7 +8,8 @@ no install, server or internet connection needed.
 ## How to play
 1. Tap (or press Space) to lock in the **angle**. Watch the dial at the bottom, or your thrower's pointing arm.
 2. Tap again to lock in the **power**.
-3. Your thrower winds up and lets it fly. The camera chases it down the field as it flies, bounces and rolls.
+3. Your thrower winds up (knee lift and lean back), strides forward and whips it over the top. The camera holds on the
+   follow-through for a moment, then chases your throw down the field as it flies, bounces and rolls.
 4. You earn money for every meter. Grab floating gold coins in the air for bonus cash.
 5. Spend money in the **Shop** on better things to throw and upgrades.
 

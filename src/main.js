@@ -375,6 +375,7 @@ function muscleTarget() {
   return Math.pow(0.75 * Math.min(lvl('arm'), 30) / 30 + 0.25 * other / otherMax, 0.6);
 }
 
+const HIP_Y = 0.88;
 function buildThrower() {
   const g = new THREE.Group();
   const body = new THREE.Group(); g.add(body);
@@ -383,10 +384,16 @@ function buildThrower() {
     cap: std(0xd8312f), band: std(0xffffff), gold: std(0xf5c542, { metalness: 0.6, roughness: 0.3, emissive: 0x4a3500 }),
     strap: std(0x2a1a12, { roughness: 0.6 }), abs: std(0xe2ad68), dark: std(0x1d1d1d),
   };
-  const mesh = (geo, mat, parent = body) => { const m = new THREE.Mesh(geo, mat); parent.add(m); return m; };
   const P = {};
-  P.legs = [1, -1].map(sd => { const l = mesh(new THREE.CapsuleGeometry(0.11, 0.6, 4, 10), mats.pants); l.position.set(sd * 0.14, 0.45, 0); return l; });
-  P.shoes = [1, -1].map(sd => { const sh = mesh(new THREE.BoxGeometry(0.17, 0.1, 0.32), mats.shoe); sh.position.set(sd * 0.14, 0.05, 0.05); return sh; });
+  // Legs hang from hip joints. Index 0 is the left (front, stepping) leg, index 1 the right (back) leg.
+  P.hips = [1, -1].map(sd => { const h = new THREE.Group(); h.position.set(sd * 0.14, HIP_Y, 0); body.add(h); return h; });
+  // Everything above the waist hangs from a torso joint so the body can lean and twist.
+  // `upper` undoes the joint's height, so parts below keep their plain standing coordinates.
+  const torso = new THREE.Group(); torso.position.y = HIP_Y; body.add(torso);
+  const upper = new THREE.Group(); upper.position.y = -HIP_Y; torso.add(upper);
+  const mesh = (geo, mat, parent = upper) => { const m = new THREE.Mesh(geo, mat); parent.add(m); return m; };
+  P.legs = P.hips.map(h => { const l = mesh(new THREE.CapsuleGeometry(0.11, 0.6, 4, 10), mats.pants, h); l.position.y = 0.45 - HIP_Y; return l; });
+  P.shoes = P.hips.map(h => { const sh = mesh(new THREE.BoxGeometry(0.17, 0.1, 0.32), mats.shoe, h); sh.position.set(0, 0.05 - HIP_Y, 0.05); return sh; });
   P.waist = mesh(new THREE.CapsuleGeometry(0.22, 0.3, 4, 12), mats.shirt); P.waist.position.y = 1.05;
   P.chest = mesh(new THREE.SphereGeometry(0.3, 22, 16), mats.shirt); P.chest.position.y = 1.38;
   P.pecs = [-1, 1].map(() => mesh(new THREE.SphereGeometry(0.13, 16, 12), mats.shirt));
@@ -400,21 +407,21 @@ function buildThrower() {
   const mouth = mesh(new THREE.TorusGeometry(0.045, 0.011, 6, 14, Math.PI), mats.dark);
   mouth.position.set(0, 1.77, 0.172); mouth.rotation.z = Math.PI; // smile
   mesh(new THREE.SphereGeometry(0.03, 10, 8), mats.skin).position.set(0, 1.81, 0.19); // nose
-  P.abs = new THREE.Group(); body.add(P.abs);
+  P.abs = new THREE.Group(); upper.add(P.abs);
   for (let r = 0; r < 3; r++) for (const sd of [-1, 1]) {
     const a = mesh(new THREE.SphereGeometry(0.05, 10, 8), mats.abs, P.abs);
     a.position.set(sd * 0.055, 0.98 + r * 0.1, 0.2); a.scale.set(1, 0.85, 0.45);
   }
-  P.cap = new THREE.Group(); body.add(P.cap);
+  P.cap = new THREE.Group(); upper.add(P.cap);
   mesh(new THREE.SphereGeometry(0.2, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), mats.cap, P.cap).position.y = 1.86;
   mesh(new THREE.BoxGeometry(0.3, 0.025, 0.2), mats.cap, P.cap).position.set(0, 1.87, 0.22);
   P.headband = mesh(new THREE.TorusGeometry(0.19, 0.035, 8, 28), mats.cap); P.headband.rotation.x = Math.PI / 2; P.headband.position.y = 1.9;
-  P.belt = new THREE.Group(); body.add(P.belt); P.belt.position.y = 0.86;
+  P.belt = new THREE.Group(); upper.add(P.belt); P.belt.position.y = 0.86;
   mesh(new THREE.CylinderGeometry(0.235, 0.235, 0.12, 24), mats.strap, P.belt);
   mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.05, 24), mats.gold, P.belt).rotation.x = Math.PI / 2;
   P.belt.children[1].position.z = 0.235; P.belt.children[1].scale.set(1.3, 1, 0.9);
   const mkArm = sd => {
-    const pivot = new THREE.Group(); pivot.position.set(sd * 0.37, 1.52, 0); body.add(pivot);
+    const pivot = new THREE.Group(); pivot.position.set(sd * 0.37, 1.52, 0); upper.add(pivot);
     const A = { pivot };
     A.delt = mesh(new THREE.SphereGeometry(0.1, 14, 10), mats.shirt, pivot); A.delt.position.y = -0.02;
     A.upper = mesh(new THREE.CapsuleGeometry(0.075, 0.22, 4, 10), mats.shirt, pivot); A.upper.position.y = -0.16;
@@ -429,7 +436,7 @@ function buildThrower() {
   // The thrower faces +Z, so their right hand is on the -X side.
   const R = mkArm(-1), L = mkArm(1);
   shadowAll(g);
-  return { group: g, body, P, mats, R, L };
+  return { group: g, body, torso, P, mats, R, L };
 }
 const thrower = buildThrower();
 scene.add(thrower.group);
@@ -451,7 +458,8 @@ function applyMuscles(m, pump = 0) {
   });
   P.traps.forEach((tp, i) => { tp.position.set((i ? 1 : -1) * (0.16 + 0.05 * m), 1.6, -0.03); tp.scale.setScalar(0.6 + 1.0 * mm); });
   P.neck.scale.set(1 + 0.8 * m, 1, 1 + 0.8 * m);
-  P.legs.forEach((l, i) => { l.scale.set(1 + 0.5 * m, 1, 1 + 0.5 * m); l.position.x = (i ? -1 : 1) * (0.14 + 0.04 * m); });
+  P.legs.forEach(l => l.scale.set(1 + 0.5 * m, 1, 1 + 0.5 * m));
+  P.hips.forEach((h, i) => { h.position.x = (i ? -1 : 1) * (0.14 + 0.04 * m); });
   for (const [A, sd] of [[R, -1], [L, 1]]) {
     A.pivot.position.x = sd * (0.37 + 0.2 * m);
     A.delt.scale.setScalar(1 + 0.9 * mm);
@@ -486,9 +494,47 @@ function setHeld() {
   thrower.R.anchor.visible = true;
 }
 
+function poseToward(legF, legB, lean, twist, k) {
+  pose.legF += (legF - pose.legF) * k; pose.legB += (legB - pose.legB) * k;
+  pose.lean += (lean - pose.lean) * k; pose.twist += (twist - pose.twist) * k;
+}
+
 // Arm angles: rotation.x of the shoulder pivot. 0 / 2π = hanging, π = straight up, 3π/2 = straight forward.
 const TAU = Math.PI * 2;
-const arm = { r: TAU, l: TAU, swing: -1, z: 0.12, ez: 0, ex: 0 };
+const arm = { r: TAU, l: TAU, z: 0.12, ez: 0, ex: 0 };
+// Legs (hip swing; negative = forward), torso lean (positive = forward) and twist.
+const pose = { legF: 0, legB: 0, lean: 0, twist: 0 };
+
+// Keyframe track: [[time, value, ease?], ...]. The ease applies to the segment ending at that key:
+// smooth (default), 'in' (speeds up, for the whip) or 'out' (slows down).
+function track(keys, t) {
+  if (t <= keys[0][0]) return keys[0][1];
+  for (let i = 1; i < keys.length; i++) {
+    const [t1, v1, ease] = keys[i];
+    if (t > t1) continue;
+    const [t0, v0] = keys[i - 1];
+    const u = (t - t0) / (t1 - t0);
+    const e = ease === 'in' ? u * u : ease === 'out' ? 1 - (1 - u) * (1 - u) : u * u * (3 - 2 * u);
+    return v0 + (v1 - v0) * e;
+  }
+  return keys[keys.length - 1][1];
+}
+// The throw: wind-up (0-0.32 s), stride and whip (to ~0.5 s, release happens mid-whip), follow-through (to 0.9 s).
+const THROW_END = 0.9;
+const throwAnim = { t: -1, s0: null, whooshed: false, planted: false };
+function throwTracks(s0) {
+  return {
+    rootRot: [[0, s0.rootRot], [0.32, -0.6], [0.5, 0.1, 'in'], [THROW_END, 0.3]],
+    rootZ:   [[0, 0], [0.32, -0.1], [0.5, 0.45], [THROW_END, 0.62]],
+    lean:    [[0, s0.lean], [0.32, -0.24], [0.5, 0.3, 'in'], [THROW_END, 0.5]],
+    twist:   [[0, s0.twist], [0.32, -0.4], [0.5, 0.32, 'in'], [THROW_END, 0.45]],
+    legF:    [[0, s0.legF], [0.24, -1.0], [0.42, -0.5], [0.5, -0.32], [THROW_END, -0.18]],
+    legB:    [[0, s0.legB], [0.32, 0.08], [0.5, 0.42], [THROW_END, 0.8]],
+    armR:    [[0, s0.armR], [0.32, 1.35], [0.53, TAU - 0.15, 'in'], [THROW_END, TAU + 0.55, 'out']],
+    elbowR:  [[0, s0.ex], [0.32, -1.25], [0.38, -1.15], [0.47, -0.08, 'in'], [THROW_END, -0.4]],
+    armL:    [[0, s0.armL], [0.3, 4.35], [0.52, TAU + 0.3], [THROW_END, TAU + 0.15]],
+  };
+}
 const WINDUP = 2.25;
 
 // ---------- Best flag ----------
@@ -615,6 +661,26 @@ function beep(f, d, type = 'sine', vol = 0.06) {
   } catch (e) { /* audio unavailable */ }
 }
 
+// A filtered-noise "whoosh" for the arm swing; louder and higher with more power.
+function whoosh(strength) {
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const now = actx.currentTime, len = 0.4;
+    const buf = actx.createBuffer(1, Math.floor(actx.sampleRate * len), actx.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const src = actx.createBufferSource(); src.buffer = buf;
+    const f = actx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 1.4;
+    f.frequency.setValueAtTime(350, now);
+    f.frequency.exponentialRampToValueAtTime(1600 + 1800 * strength, now + 0.17);
+    f.frequency.exponentialRampToValueAtTime(500, now + len);
+    const g = actx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.exponentialRampToValueAtTime(0.12 + 0.18 * strength, now + 0.14);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + len);
+    src.connect(f).connect(g).connect(actx.destination); src.start(now); src.stop(now + len);
+  } catch (e) { /* audio unavailable */ }
+}
+
 // =====================================================================
 // Game state
 // =====================================================================
@@ -662,6 +728,8 @@ function newRound() {
     scene.add(mesh); coins.push({ mesh, taken: false });
   }
   setHeld();
+  throwAnim.t = -1;
+  thrower.group.position.set(0, 0, 0);
   placeBestFlag();
   camera.position.copy(AIM_CAM); lookTarget.copy(AIM_LOOK); camera.fov = 60; camera.updateProjectionMatrix();
   aimArrow.visible = true;
@@ -725,7 +793,11 @@ function endFlex() {
 
 function startSwing() {
   phase = 'throwing';
-  arm.swing = 0;
+  throwAnim.t = 0; throwAnim.whooshed = false; throwAnim.planted = false;
+  throwAnim.keys = throwTracks({
+    rootRot: thrower.group.rotation.y, lean: pose.lean, twist: pose.twist, legF: pose.legF, legB: pose.legB,
+    armR: arm.r, armL: arm.l, ex: arm.ex,
+  });
   aimArrow.visible = false;
   $('hint').style.display = 'none';
   $('aim').style.display = 'none';
@@ -733,6 +805,8 @@ function startSwing() {
 }
 
 const handPos = new THREE.Vector3();
+// Camera state for the moment after release: it holds on the thrower, then blends into the chase.
+const relCam = new THREE.Vector3(), chaseCam = new THREE.Vector3(), holdLook = new THREE.Vector3(), chaseLook = new THREE.Vector3();
 function release() {
   const th = equipped();
   const strength = 1 + lvl('arm') * 0.08;
@@ -752,7 +826,10 @@ function release() {
   phase = 'flying';
   flightTime = 0;
   camOffZ = camera.position.z - obj.pos.z;
-  shake = 0.25;
+  relCam.copy(camera.position); chaseCam.copy(camera.position);
+  holdLook.copy(lookTarget); chaseLook.copy(lookTarget);
+  burst(handPos, '#ffffff', 10 + power * 22, 3 + power * 5, 0.14, 0.35);
+  shake = 0.15 + power * 0.2;
   blob.visible = true;
   beep(220, 0.12, 'square');
 }
@@ -1038,23 +1115,44 @@ function update(dt, time) {
     arm.r += (TAU - arm.r) * k; arm.l += (TAU - arm.l) * k;
     splay = 1.7; elbowZ = 1.74;
     thrower.group.rotation.y += (0 - thrower.group.rotation.y) * k;
+    poseToward(0, 0, 0, 0, k);
+  } else if (throwAnim.t >= 0) {
+    throwAnim.t += dt;
+    const t = throwAnim.t, K = throwAnim.keys;
+    thrower.group.rotation.y = track(K.rootRot, t);
+    thrower.group.position.z = track(K.rootZ, t);
+    pose.lean = track(K.lean, t); pose.twist = track(K.twist, t);
+    pose.legF = track(K.legF, t); pose.legB = track(K.legB, t);
+    arm.r = track(K.armR, t); arm.l = track(K.armL, t);
+    arm.ex = elbowX = track(K.elbowR, t);
+    splay = 0.12 + 0.2 * curMuscle + 0.25 * Math.sin(Math.PI * Math.min(1, Math.max(0, (t - 0.25) / 0.4)));
+    if (!throwAnim.whooshed && t >= 0.3) { throwAnim.whooshed = true; whoosh(power); }
+    if (t > 0.3 && t < 0.62) { // motion trail behind the throwing hand
+      thrower.R.anchor.getWorldPosition(tmp);
+      emit(tmp, _v.set(0, 0, 0), '#ffffff', 0.28, 0.13, 0);
+      emit(tmp, _v.set(0, 0, 0), '#cfeaff', 0.22, 0.09, 0);
+    }
+    if (!throwAnim.planted && t >= 0.5) { // front foot lands
+      throwAnim.planted = true;
+      thrower.P.shoes[0].getWorldPosition(tmp); tmp.y = 0.05;
+      burst(tmp, '#b8955e', 12, 2.5, 0.3, 0.7);
+      beep(90, 0.08, 'sine', 0.08);
+    }
+    if (phase === 'throwing' && arm.r >= Math.PI * 1.5 - angle) release();
+    if (t >= THROW_END) throwAnim.t = -1;
   } else if (phase === 'angle' || phase === 'power') {
     arm.r += (WINDUP + Math.sin(time * 6) * 0.03 - arm.r) * k;
     arm.l += (Math.PI * 1.5 - angle - arm.l) * k;
     elbowX = -0.8; // throwing hand cocked back behind the shoulder
     thrower.group.rotation.y += (-0.35 - thrower.group.rotation.y) * k;
-  } else if (arm.swing >= 0) {
-    arm.swing += dt / 0.3;
-    const p = Math.min(1, arm.swing);
-    arm.r = WINDUP + (TAU + 0.4 - WINDUP) * (p * p * (3 - 2 * p));
-    elbowX = -0.8 * Math.max(0, 1 - p * 2);
-    thrower.group.rotation.y = -0.35 + 0.6 * p;
-    if (phase === 'throwing' && arm.r >= Math.PI * 1.5 - angle) release();
-    if (p >= 1) arm.swing = -1;
+    // ready stance: feet apart, a little bounce while the power meter runs
+    const bob = phase === 'power' ? Math.sin(time * 10) * 0.03 : 0;
+    poseToward(-0.14, 0.16, -0.04 + bob, 0, k);
   } else {
     arm.r += (TAU - arm.r) * k * 0.5;
     arm.l += (TAU - arm.l) * k * 0.5;
     thrower.group.rotation.y += (0 - thrower.group.rotation.y) * k * 0.3;
+    poseToward(0, 0, 0, 0, k * 0.3);
   }
   arm.z += (splay - arm.z) * k;
   arm.ez += (elbowZ - arm.ez) * k;
@@ -1063,6 +1161,12 @@ function update(dt, time) {
   thrower.L.pivot.rotation.set(arm.l, 0, arm.z);
   thrower.R.elbow.rotation.set(arm.ex, 0, -arm.ez);
   thrower.L.elbow.rotation.set(0, 0, arm.ez);
+  thrower.P.hips[0].rotation.x = pose.legF;
+  thrower.P.hips[1].rotation.x = pose.legB;
+  thrower.torso.rotation.set(pose.lean, pose.twist, 0);
+  // keep the lower foot on the ground when the legs swing apart
+  const footLift = 1 - Math.cos(Math.min(Math.abs(pose.legF), Math.abs(pose.legB)));
+  thrower.group.position.y = -(HIP_Y - 0.05) * footLift * thrower.body.scale.y;
 
   // --- flight ---
   if (phase === 'flying') {
@@ -1117,20 +1221,30 @@ function updateCamera(dt) {
   if (flex.t >= 0) {
     camera.position.lerp(FLEX_CAM, k * 0.4);
     lookTarget.lerp(FLEX_LOOK, k);
-  } else if (phase === 'angle' || phase === 'power' || phase === 'throwing') {
+  } else if (phase === 'angle' || phase === 'power') {
     camera.position.lerp(AIM_CAM, k);
     lookTarget.lerp(AIM_LOOK, k);
+  } else if (phase === 'throwing') {
+    // ease in a little closer and lower for the throw
+    camera.position.lerp(tmp.copy(AIM_CAM).add(_v.set(0.25, -0.2, 0.9)), k * 0.8);
+    lookTarget.lerp(AIM_LOOK, k);
+    fov = 57;
   } else if (phase === 'flying') {
     const p = obj.mesh.position;
     const high = Math.min(p.y * 0.1, 10); // rise above the object when it is high, so the field stays in view
     camOffZ += (-6.5 - high * 0.3 - camOffZ) * k * 0.6;
-    camera.position.z = p.z + camOffZ;
-    camera.position.x += (p.x - 1.5 - camera.position.x) * k;
-    camera.position.y += (Math.max(p.y + 2.0 + high, 1.4) - camera.position.y) * k * 1.6;
-    lookTarget.x += (p.x - lookTarget.x) * k * 2;
-    lookTarget.y += (p.y + 0.4 - lookTarget.y) * k * 3;
-    lookTarget.z = p.z + 5;
-    fov = 60 + Math.min(20, obj.vel.length() * 0.22);
+    chaseCam.z = p.z + camOffZ;
+    chaseCam.x += (p.x - 1.5 - chaseCam.x) * k;
+    chaseCam.y += (Math.max(p.y + 2.0 + high, 1.4) - chaseCam.y) * k * 1.6;
+    chaseLook.x += (p.x - chaseLook.x) * k * 2;
+    chaseLook.y += (p.y + 0.4 - chaseLook.y) * k * 3;
+    chaseLook.z = p.z + 5;
+    // first hold on the thrower's follow-through while turning to track the object, then take off after it
+    holdLook.lerp(tmp.lerpVectors(AIM_LOOK, p, 0.45), Math.min(1, k * 2.5)); // keep both thrower and object in frame
+    const b = THREE.MathUtils.smoothstep(flightTime, 0.25, 0.9);
+    camera.position.lerpVectors(relCam, chaseCam, b);
+    lookTarget.lerpVectors(holdLook, chaseLook, b);
+    fov = 60 + Math.min(20, obj.vel.length() * 0.22) * b;
   } else if (phase === 'done') {
     orbitA += dt * (jpShow.active ? 0.6 : 0.35);
     const p = obj.mesh.position, rad = jpShow.active ? 13 : 8;
@@ -1144,6 +1258,7 @@ function updateCamera(dt) {
     pMat.uniforms.scale.value = renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
   }
   camera.lookAt(lookTarget);
+  if (debug.cam) { camera.position.copy(debug.cam.pos); camera.lookAt(debug.cam.look); return; }
   if (shake > 0) {
     shake = Math.max(0, shake - dt);
     camera.position.x += (Math.random() - 0.5) * shake * 0.6;
@@ -1223,9 +1338,11 @@ function resize() {
 window.addEventListener('resize', resize);
 resize();
 
+// Debug/testing hooks: slow motion and a fixed camera (used to film animations).
+const debug = { timeScale: 1, cam: null };
 let last = performance.now();
 function loop(now) {
-  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const dt = Math.min(0.05, (now - last) / 1000) * debug.timeScale; last = now;
   update(dt, now / 1000);
   renderer.render(scene, camera);
   requestAnimationFrame(loop);
@@ -1239,4 +1356,5 @@ window.__toss = {
   get phase() { return phase; }, get obj() { return obj; }, save,
   set: (a, p) => { angle = a; power = p; }, startSwing, newRound, persist,
   setJackpotChance: c => { jackpotChance = c; },
+  debug, V3: (x, y, z) => new THREE.Vector3(x, y, z),
 };
