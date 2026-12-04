@@ -355,6 +355,8 @@ function buildModel(id) {
       break;
     }
   }
+  g.userData.parts = [...g.children]; // stable part list: break stages refer to these indices
+  g.children[0].userData.baseScale = g.children[0].scale.clone();
   return shadowAll(g, false);
 }
 
@@ -661,6 +663,17 @@ function beep(f, d, type = 'sine', vol = 0.06) {
   } catch (e) { /* audio unavailable */ }
 }
 
+// A tone that slides from f0 to f1 (squeaks, zaps).
+function sweep(f0, f1, d, type = 'sine', vol = 0.06) {
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = actx.createOscillator(), g = actx.createGain(), now = actx.currentTime;
+    o.type = type; o.frequency.setValueAtTime(f0, now); o.frequency.exponentialRampToValueAtTime(f1, now + d);
+    g.gain.setValueAtTime(vol, now); g.gain.exponentialRampToValueAtTime(0.0001, now + d);
+    o.connect(g).connect(actx.destination); o.start(now); o.stop(now + d);
+  } catch (e) { /* audio unavailable */ }
+}
+
 // Short filtered-noise burst (thuds, cracks, scrapes).
 function noiseBurst(len, type, f0, f1, gain) {
   try {
@@ -846,7 +859,7 @@ function release() {
   obj = {
     th, mesh, body, pos: body.pos, vel: body.vel, // pos/vel are the body's own vectors
     rot: 0, fuel: th.thrust ? 4.3 : 0, rolling: false, stopped: false, bonus: 0,
-    physOrient: SPIN_FROM_RELEASE.has(th.id), breaks: 0, sleepT: 0, lastTouch: -9, lastImpactFx: -9,
+    physOrient: SPIN_FROM_RELEASE.has(th.id), breaks: 0, size: 1, squash: V3(1, 1, 1), sleepT: 0, lastTouch: -9, lastImpactFx: -9,
   };
   releaseSpin(obj);
   syncObjMesh(1);
@@ -892,7 +905,6 @@ const MAX_H = 1 / 240;     // longest physics step
 const GRASS_DRAG = 0.25;   // grass slows sliding/rolling objects: a little in proportion to speed...
 const GRASS_DECEL = 1.5;   // ...and a steady amount (m/s^2), so rolling things come to a natural stop
 const SIDE_GRIP = 0.8;     // extra grass drag on sideways motion, so bounces wander but stay roughly down-field
-const BREAK_SPEED = 9;     // impact speed that cracks a rock
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 function hullPoints(geo, sx = 1, sy = 1, sz = 1) {
   const a = geo.attributes.position, seen = new Set(), out = [];
@@ -911,14 +923,20 @@ const SHAPES = {
   ball: () => ({ sphere: 0.22 }),
   football: () => ({ pts: ellipsoidPoints(0.2, 0.2, 0.34) }),
   frisbee: () => ({ pts: [...ringPoints(0.36, 0.035, 16), ...ringPoints(0.32, -0.035, 16)] }),
-  chicken: () => ({ pts: [...ellipsoidPoints(0.18, 0.18, 0.29), V3(0, 0.43, 0.33), V3(0, 0.33, 0.47), V3(0.08, -0.38, -0.05), V3(-0.08, -0.38, -0.05)] }),
+  chicken: () => tagged([ellipsoidPoints(0.18, 0.18, 0.29)], ['head', [V3(0, 0.43, 0.33), V3(0, 0.33, 0.47)]],
+    ['legR', [V3(0.08, -0.38, -0.05)]], ['legL', [V3(-0.08, -0.38, -0.05)]]),
   rocket: () => {
-    const pts = [...ringPoints(0.13, -0.355, 10), ...ringPoints(0.13, 0.275, 10), V3(0, 0.535, 0)];
-    for (let i = 0; i < 3; i++) { const a = (i * Math.PI * 2) / 3; pts.push(V3(Math.sin(a) * 0.24, -0.31, Math.cos(a) * 0.24), V3(Math.sin(a) * 0.24, -0.09, Math.cos(a) * 0.24)); }
-    return { pts };
+    const fin = i => { const a = (i * Math.PI * 2) / 3; return ['fin' + i, [V3(Math.sin(a) * 0.24, -0.31, Math.cos(a) * 0.24), V3(Math.sin(a) * 0.24, -0.09, Math.cos(a) * 0.24)]]; };
+    return tagged([ringPoints(0.13, -0.275, 10), ringPoints(0.13, 0.275, 10)], ['nozzle', ringPoints(0.11, -0.355, 10)], ['nose', [V3(0, 0.535, 0)]], fin(0), fin(1), fin(2));
   },
-  ufo: () => ({ pts: [...ringPoints(0.4, 0, 16), V3(0, 0.24, 0), V3(0, -0.11, 0)] }),
+  ufo: () => tagged([ringPoints(0.4, 0, 16), [V3(0, -0.11, 0)]], ['dome', [V3(0, 0.24, 0)]]),
 };
+// Builds a shape from untagged point lists plus [tag, points] pairs.
+function tagged(plain, ...parts) {
+  const pts = plain.flat(), tags = pts.map(() => null);
+  for (const [tag, list] of parts) for (const p of list) { pts.push(p); tags.push(tag); }
+  return { pts, tags };
+}
 // Objects whose spin is simulated from the moment they leave the hand. The others (football, frisbee,
 // rocket, UFO) fly with their aerodynamic pose and switch to full physics on their first ground touch.
 const SPIN_FROM_RELEASE = new Set(['rock', 'ball', 'chicken']);
@@ -929,7 +947,7 @@ function makeBody(shape, scale, props) {
   const R = sphere || Math.max(...pts.map(p => p.length()));
   return {
     pos: V3(0, 0, 0), vel: V3(0, 0, 0), q: new THREE.Quaternion(), w: V3(0, 0, 0),
-    pts, basePts: pts && pts.map(p => p.clone()), sphere, R,
+    pts, basePts: pts && pts.map(p => p.clone()), tags: shape.tags || null, removed: new Set(), sphere, baseSphere: sphere, R,
     invM: 1, invI: 1 / (0.4 * R * R), e: 0.3, mu: 0.5, roll: 1, decel: GRASS_DECEL, touching: false, contact: V3(0, 0, 0),
     ...props,
   };
@@ -1074,52 +1092,94 @@ function startSpin(o) {
   else b.w.set(r() * 6, r() * 6, r() * 6);
 }
 
-// ---------- Impacts: dust, sounds, breaking rocks, feathers, sparks ----------
+// ---------- Breaking ----------
+// Every object breaks in up to 3 stages when it lands hard. A stage can snap real parts off the model
+// (pieces: lists of part indices from buildModel that fly off together as one tumbling piece), shrink it
+// (size), squash it (squash, e.g. a football going flat), recolor it, and throw out shards.
+const BREAKS = {
+  rock: { at: 9, sound: 'crack', stages: [
+    { pieces: [[1]], size: 0.84, shards: [['#8a8580', 4]] },              // the knob on the side snaps off
+    { size: 0.72, shards: [['#8a8580', 5]] },
+    { size: 0.62, shards: [['#8a8580', 5]] },
+  ] },
+  ball: { at: 10, sound: 'rip', stages: [
+    { pieces: [[1]], shards: [['#f6f2e8', 3]] },                          // a row of stitching rips off
+    { pieces: [[2]], size: 0.86, color: 0xb98a55, shards: [['#f6f2e8', 6, true]] }, // the cover tears away: cork core
+    { size: 0.72, shards: [['#b98a55', 5]] },
+  ] },
+  football: { at: 9, sound: 'pop', stages: [
+    { pieces: [[1, 2, 3, 4, 5, 6]], shards: [['#7a3b1a', 3, true]] },     // the laces snap off
+    { pieces: [[7]], squash: [1, 0.7, 1], bounce: 0.7, shards: [['#7a3b1a', 4, true]] }, // it pops and goes flat
+    { pieces: [[8]], squash: [1, 0.45, 1], bounce: 0.6, shards: [['#7a3b1a', 5, true]] },
+  ] },
+  frisbee: { at: 8, sound: 'snap', stages: [
+    { pieces: [[1]], shards: [['#ff5a1f', 3, true]] },                    // the white rim pops off
+    { pieces: [[2]], size: 0.85, shards: [['#ff5a1f', 5, true]] },        // a chunk cracks out
+    { size: 0.7, shards: [['#ff5a1f', 6, true]] },
+  ] },
+  chicken: { at: 12, sound: 'squeak', stages: [
+    { pieces: [[6]], tags: ['legL'] },                                    // a leg pops off
+    { pieces: [[7], [10]] },                                              // both wings
+    { pieces: [[2, 3, 4, 5, 8], [9]], tags: ['head', 'legR'] },           // the head and the other leg
+  ] },
+  rocket: { at: 9, sound: 'clank', stages: [
+    { pieces: [[4]], tags: ['fin0'], shards: [['#c8c8c8', 3]] },          // a fin snaps off
+    { pieces: [[1], [5]], tags: ['nose', 'fin1'], boom: true, shards: [['#e23b3b', 3], ['#c8c8c8', 3]] },
+    { pieces: [[6], [2]], tags: ['fin2', 'nozzle'], boom: true, shards: [['#f4f4f4', 4]] },
+  ] },
+  ufo: { at: 9, sound: 'zap', stages: [
+    { pieces: [[3], [6]], dark: true, shards: [['#7fe9ff', 3]] },         // two lights pop out
+    { pieces: [[2], [1]], tags: ['dome'], boom: true, shards: [['#7fe9ff', 6, true]] }, // the dome shatters, the alien falls out
+    { pieces: [[4], [8], [9]], dark: true, squash: [1, 0.75, 1], boom: true, shards: [['#aab4c0', 5, true]] },
+  ] },
+};
+const BREAK_SOUNDS = {
+  crack: s => crack(s),
+  rip: s => { noiseBurst(0.25, 'bandpass', 2200, 500, 0.25 + 0.1 * s); beep(90, 0.15, 'sine', 0.1); },
+  pop: s => { beep(160, 0.12, 'sine', 0.18); noiseBurst(0.1, 'lowpass', 2500, 200, 0.25 + 0.1 * s); noiseBurst(0.7, 'highpass', 3500, 6000, 0.05); },
+  snap: s => { noiseBurst(0.07, 'highpass', 4500, 2000, 0.3 + 0.1 * s); beep(1300, 0.04, 'square', 0.04); },
+  squeak: () => { sweep(1500, 450, 0.28, 'sawtooth', 0.05); beep(240, 0.08, 'sine', 0.1); },
+  clank: s => { beep(320, 0.3, 'triangle', 0.12); beep(870, 0.22, 'triangle', 0.07); noiseBurst(0.12, 'highpass', 3000, 1500, 0.12 + 0.05 * s); },
+  zap: s => { sweep(1800, 150, 0.35, 'square', 0.05); noiseBurst(0.18, 'highpass', 5000, 3000, 0.15 + 0.05 * s); },
+};
+
+// ---------- Impacts: dust, sounds, breaking, feathers, sparks ----------
 const fxPos = V3(0, 0, 0);
 function onImpact(o, impact) {
   if (flightTime - o.lastImpactFx < 0.08) return; // one effect per landing
   o.lastImpactFx = flightTime;
-  const b = o.body, strength = Math.min(1, impact / 20);
+  const b = o.body, strength = Math.min(1, impact / 20), def = BREAKS[o.th.id];
   fxPos.set(b.contact.x, 0.08, b.contact.z);
   burst(fxPos, '#b8955e', 6 + impact * 0.5, 4, 0.4, 0.8);
   burst(fxPos, '#4f9a3c', impact * 0.5, 5, 0.22, 0.8);
   beep(140, 0.07, 'sine', 0.05 + 0.06 * strength);
   shake = Math.max(shake, 0.25 * strength);
-  switch (o.th.id) {
-    case 'rock':
-      if (impact > BREAK_SPEED && o.breaks < 3) breakRock(o, impact);
-      else noiseBurst(0.08, 'lowpass', 900, 300, 0.08 * strength);
-      break;
-    case 'chicken':
-      beep(900 + Math.random() * 300, 0.12, 'sawtooth', 0.03);
-      for (let i = 0; i < 6 + impact * 0.6; i++) {
-        emit(b.pos, _v.set((Math.random() - 0.5) * 4, 1 + Math.random() * 3, (Math.random() - 0.5) * 4), Math.random() < 0.6 ? '#ffffff' : '#ffe27a', 1.6, 0.2, -1.2);
-      }
-      break;
-    case 'rocket': case 'ufo':
-      for (let i = 0; i < 10 + impact; i++) {
-        emit(fxPos, _v.set((Math.random() - 0.5) * 12, 2 + Math.random() * 7, (Math.random() - 0.5) * 12), Math.random() < 0.5 ? '#ffd24a' : '#ff7a2e', 0.45, 0.1, -18);
-      }
-      noiseBurst(0.12, 'highpass', 3000, 1500, 0.05 * strength);
-      break;
+  const broke = impact > def.at && o.breaks < def.stages.length;
+  if (broke) breakObject(o, impact);
+  else if (o.th.id === 'rock') noiseBurst(0.08, 'lowpass', 900, 300, 0.08 * strength);
+  if (o.th.id === 'chicken') {
+    if (!broke) beep(900 + Math.random() * 300, 0.12, 'sawtooth', 0.03);
+    for (let i = 0; i < 6 + impact * (broke ? 1.5 : 0.6); i++) {
+      emit(b.pos, _v.set((Math.random() - 0.5) * 4, 1 + Math.random() * 3, (Math.random() - 0.5) * 4), Math.random() < 0.6 ? '#ffffff' : '#ffe27a', 1.6, 0.2, -1.2);
+    }
+  }
+  if (o.th.id === 'rocket' || o.th.id === 'ufo') {
+    for (let i = 0; i < 10 + impact; i++) {
+      emit(fxPos, _v.set((Math.random() - 0.5) * 12, 2 + Math.random() * 7, (Math.random() - 0.5) * 12), Math.random() < 0.5 ? '#ffd24a' : '#ff7a2e', 0.45, 0.1, -18);
+    }
+    if (!broke) noiseBurst(0.12, 'highpass', 3000, 1500, 0.05 * strength);
   }
 }
 
-// Rock fragments are small rigid bodies of their own.
+// Broken-off pieces and shards are small rigid bodies of their own.
 const fragGeos = [new THREE.DodecahedronGeometry(1, 0), new THREE.TetrahedronGeometry(1, 0), new THREE.OctahedronGeometry(1, 0)];
-const fragMat = std(0x7f7a75, { flatShading: true });
+const fragMats = {};
+const MAX_FRAGS = 30;
 let frags = [];
-function spawnFragment(at, vel, size) {
-  const gi = Math.floor(Math.random() * fragGeos.length);
-  const sx = size * (0.7 + Math.random() * 0.6), sy = size * (0.5 + Math.random() * 0.5), sz = size * (0.7 + Math.random() * 0.6);
-  const mesh = new THREE.Mesh(fragGeos[gi], fragMat);
-  mesh.scale.set(sx, sy, sz); mesh.castShadow = true; scene.add(mesh);
-  const b = makeBody({ pts: hullPoints(fragGeos[gi], sx, sy, sz) }, 1, { e: 0.25, mu: 0.7, roll: 2.2 });
-  b.pos.copy(at); b.vel.copy(vel);
-  b.q.setFromEuler(new THREE.Euler(Math.random() * 6, Math.random() * 6, Math.random() * 6));
-  b.w.set((Math.random() - 0.5) * 30, (Math.random() - 0.5) * 30, (Math.random() - 0.5) * 30);
+function addFragment(mesh, b) {
+  scene.add(mesh);
   frags.push({ mesh, b, sleepT: 0, asleep: false });
-  while (frags.length > 18) { const f = frags.shift(); scene.remove(f.mesh); }
+  while (frags.length > MAX_FRAGS) { const f = frags.shift(); scene.remove(f.mesh); }
 }
 function updateFragments(dt) {
   for (const f of frags) {
@@ -1136,25 +1196,104 @@ function updateFragments(dt) {
   }
 }
 function clearFragments() { frags.forEach(f => scene.remove(f.mesh)); frags = []; }
-
-function breakRock(o, impact) {
-  const b = o.body;
-  o.breaks++;
-  // the rock loses pieces: it gets smaller and its collision shape shrinks with it
-  const size = [1, 0.84, 0.72, 0.62][o.breaks];
-  o.mesh.scale.setScalar(FLIGHT_SCALE * size);
-  b.pts = b.basePts.map(p => p.clone().multiplyScalar(size));
-  if (o.breaks === 1 && o.mesh.children[1]) o.mesh.children[1].visible = false; // the knob on the side snaps off
-  const pieces = 3 + Math.floor(Math.random() * 3) + (impact > 16 ? 2 : 0);
-  for (let i = 0; i < pieces; i++) {
-    const v = V3(b.vel.x * 0.5 + (Math.random() - 0.5) * 9, 3 + Math.random() * 7 + impact * 0.15, b.vel.z * 0.55 + (Math.random() - 0.5) * 7);
-    const at = V3(b.contact.x + (Math.random() - 0.5) * 0.4, 0.25 + Math.random() * 0.3, b.contact.z + (Math.random() - 0.5) * 0.4);
-    spawnFragment(at, v, 0.07 + Math.random() * 0.13);
+// A shard: a little chunk in the object's color (flat ones for plastic, leather and glass).
+function spawnShard(at, vel, size, color, flat) {
+  const gi = Math.floor(Math.random() * fragGeos.length);
+  const sx = size * (0.7 + Math.random() * 0.6), sy = size * (flat ? 0.2 : 0.5 + Math.random() * 0.5), sz = size * (0.7 + Math.random() * 0.6);
+  const mesh = new THREE.Mesh(fragGeos[gi], fragMats[color] = fragMats[color] || std(color, { flatShading: true }));
+  mesh.scale.set(sx, sy, sz); mesh.castShadow = true;
+  const b = makeBody({ pts: hullPoints(fragGeos[gi], sx, sy, sz) }, 1, { e: 0.25, mu: 0.7, roll: 2.2 });
+  b.pos.copy(at); b.vel.copy(vel);
+  b.q.setFromEuler(new THREE.Euler(Math.random() * 6, Math.random() * 6, Math.random() * 6));
+  b.w.set((Math.random() - 0.5) * 30, (Math.random() - 0.5) * 30, (Math.random() - 0.5) * 30);
+  addFragment(mesh, b);
+}
+// Snaps parts off the thrown model: they keep their look and fly off as one tumbling piece.
+const _m4 = new THREE.Matrix4(), _box = new THREE.Box3(), _bb = new THREE.Box3();
+function detachPiece(o, idxs, impact, dark) {
+  const root = o.mesh, b = o.body;
+  const parts = idxs.map(i => root.userData.parts[i]).filter(c => c && c.parent === root);
+  if (!parts.length) return;
+  // the piece's center, in the model's own coordinates
+  const inv = _m4.copy(root.matrixWorld).invert();
+  _box.makeEmpty();
+  for (const part of parts) part.traverse(m => {
+    if (!m.isMesh) return;
+    if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+    _box.union(_bb.copy(m.geometry.boundingBox).applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld)));
+  });
+  const c = _box.getCenter(V3(0, 0, 0));
+  const piece = new THREE.Group();
+  piece.position.copy(root.localToWorld(c.clone()));
+  piece.quaternion.copy(root.quaternion); piece.scale.copy(root.scale);
+  for (const part of parts) {
+    piece.add(part); part.position.sub(c); part.visible = true;
+    if (dark) part.traverse(m => { if (m.isMesh && m.material.isMeshBasicMaterial) { m.material = m.material.clone(); m.material.color.set(0x333333); } });
   }
-  burst(fxPos, '#9a948d', 22, 6, 0.3, 0.9);
+  piece.updateMatrixWorld(true);
+  // its collision shape: the parts' own corners (thinned out)
+  const pinv = _m4.copy(piece.matrixWorld).invert(), seen = new Set();
+  let pts = [];
+  piece.traverse(m => {
+    if (!m.isMesh) return;
+    const rel = new THREE.Matrix4().multiplyMatrices(pinv, m.matrixWorld), a = m.geometry.attributes.position;
+    for (let i = 0; i < a.count; i++) {
+      const p = V3(a.getX(i), a.getY(i), a.getZ(i)).applyMatrix4(rel);
+      const key = `${p.x.toFixed(2)},${p.y.toFixed(2)},${p.z.toFixed(2)}`;
+      if (!seen.has(key)) { seen.add(key); pts.push(p); }
+    }
+  });
+  if (pts.length > 32) { const k = pts.length / 32; pts = Array.from({ length: 32 }, (_, i) => pts[Math.floor(i * k)]); }
+  const pb = makeBody({ pts }, piece.scale.x, { e: o.th.id === 'chicken' ? 0.6 : 0.3, mu: 0.6, roll: 1.5 });
+  pb.pos.copy(piece.position); pb.q.copy(piece.quaternion);
+  // it leaves with the speed of the spot it broke from, plus a pop outward and up
+  const r = V3(0, 0, 0).subVectors(pb.pos, b.pos), out = r.clone().setY(0);
+  if (out.lengthSq() < 1e-4) out.set(Math.random() - 0.5, 0, Math.random() - 0.5);
+  out.normalize().multiplyScalar(2 + Math.random() * 3);
+  pb.vel.copy(b.w).cross(r).add(b.vel).multiplyScalar(0.7).add(out);
+  pb.vel.y = Math.max(pb.vel.y, 0) + 2.5 + Math.random() * 3 + impact * 0.12;
+  pb.w.set((Math.random() - 0.5) * 20, (Math.random() - 0.5) * 20, (Math.random() - 0.5) * 20);
+  addFragment(piece, pb);
+}
+// Re-derives the collision shape after a break: parts gone, smaller, squashed.
+function reshapeBody(b, size, squash) {
+  if (b.baseSphere) b.sphere = b.R = b.baseSphere * size;
+  else {
+    b.pts = [];
+    b.basePts.forEach((p, i) => { if (!b.tags || !b.removed.has(b.tags[i])) b.pts.push(p.clone().multiply(squash).multiplyScalar(size)); });
+    b.R = Math.max(...b.pts.map(p => p.length()));
+  }
+  b.invI = 1 / (0.4 * b.R * b.R);
+}
+function breakObject(o, impact) {
+  const st = BREAKS[o.th.id].stages[o.breaks], b = o.body, root = o.mesh, strength = Math.min(1, impact / 20);
+  o.breaks++;
+  root.position.copy(b.pos); root.quaternion.copy(b.q); root.updateMatrixWorld(true);
+  for (const idxs of st.pieces || []) detachPiece(o, idxs, impact, st.dark);
+  for (const t of st.tags || []) b.removed.add(t);
+  if (st.size) { o.size = st.size; root.scale.setScalar(FLIGHT_SCALE * st.size); }
+  if (st.squash) { o.squash.set(...st.squash); const c0 = root.userData.parts[0]; c0.scale.copy(c0.userData.baseScale).multiply(o.squash); }
+  if (st.color) root.userData.parts[0].material.color.set(st.color);
+  if (st.bounce) b.e *= st.bounce;
+  reshapeBody(b, o.size, o.squash);
+  for (const [color, n, flat] of st.shards || []) {
+    const count = n + Math.floor(Math.random() * 2) + (impact > 16 ? 2 : 0);
+    for (let i = 0; i < count; i++) {
+      const v = V3(b.vel.x * 0.5 + (Math.random() - 0.5) * 9, 3 + Math.random() * 7 + impact * 0.15, b.vel.z * 0.55 + (Math.random() - 0.5) * 7);
+      const at = V3(b.contact.x + (Math.random() - 0.5) * 0.4, 0.25 + Math.random() * 0.3, b.contact.z + (Math.random() - 0.5) * 0.4);
+      spawnShard(at, v, 0.06 + Math.random() * 0.12, color, flat);
+    }
+    burst(fxPos, color, 12, 6, 0.25, 0.8);
+  }
   burst(fxPos, '#c9b48a', 10, 4, 0.5, 1.1);
-  crack(Math.min(1, impact / 20));
-  shake = Math.max(shake, 0.45);
+  if (st.boom) { // a little explosion: fire, then smoke drifting up
+    burst(b.pos, '#ffb43a', 26, 8, 0.55, 0.5);
+    burst(b.pos, '#ff5a1f', 16, 6, 0.45, 0.6);
+    for (let i = 0; i < 14; i++) emit(b.pos, _v.set((Math.random() - 0.5) * 3, 1 + Math.random() * 2, (Math.random() - 0.5) * 3), Math.random() < 0.5 ? '#555555' : '#7a7a7a', 1.6 + Math.random(), 0.8, 1.5);
+    noiseBurst(0.6, 'lowpass', 900, 60, 0.35); beep(50, 0.4, 'sine', 0.2);
+  }
+  BREAK_SOUNDS[BREAKS[o.th.id].sound](strength);
+  shake = Math.max(shake, st.boom ? 0.6 : 0.45);
 }
 
 const UP = new THREE.Vector3(0, 1, 0), FWD = new THREE.Vector3(0, 0, 1);
@@ -1437,7 +1576,7 @@ function update(dt, time) {
     updateHud();
   }
   updateFragments(dt);
-  if (obj && obj.th.id === 'ufo') obj.mesh.children.forEach((c, i) => { if (i > 2) c.visible = Math.floor(time * 6 + i) % 2 === 0; });
+  if (obj && obj.th.id === 'ufo') obj.mesh.userData.parts.forEach((c, i) => { if (i > 2 && c.parent === obj.mesh) c.visible = Math.floor(time * 6 + i) % 2 === 0; });
 
   // coins spin, pads scroll
   for (const c of coins) c.mesh.rotation.y = Math.sin(time * 1.5 + c.mesh.position.z) * 1.1;

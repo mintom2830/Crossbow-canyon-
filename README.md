@@ -21,11 +21,18 @@ Each one also pays a bigger money multiplier.
 
 ## Real physics on landing
 Everything you throw is a real tumbling object with its own shape, weight, spin, bounce and grip on the grass:
-- A lumpy **rock** tumbles end over end and flops onto a flat side to stop. Land it hard and it **breaks**: it cracks,
-  chunks snap off and bounce away across the grass, and the rock gets smaller (it can break up to 3 times).
-- A **baseball** rolls smoothly and slowly stops. A **football** bounces wildly end over end.
-- A **frisbee** can roll on its edge, wobble and fall flat, then slide.
-- The **rubber chicken** flails and bounces (with feathers). The **rocket** skids on its side and the **UFO** throws sparks.
+a lumpy rock tumbles and flops onto a flat side, a baseball rolls smoothly, a football bounces wildly end over end,
+a frisbee rolls on its edge and falls flat, the rubber chicken flails and bounces, and the rocket skids on its side.
+
+## Everything breaks
+Land hard and things **break**, up to 3 times per throw. Real parts snap off and tumble away across the grass:
+- **Rock:** the knob cracks off and chunks fly; the rock gets smaller each time.
+- **Baseball:** the red stitching rips off, then the white cover tears away to show the cork core.
+- **Football:** the laces snap off, then it pops and goes flat (and stops bouncing so much).
+- **Frisbee:** the white rim pops off and rolls away like a hoop, then plastic chunks crack out.
+- **Rubber chicken:** a leg pops off, then both wings, then the head (with feathers everywhere).
+- **Pocket rocket:** fins snap off, then the nose cone and nozzle blow off in little explosions.
+- **Tiny UFO:** lights pop out, then the glass dome shatters and the little alien falls out, then it gets dented.
 
 ## Upgrades
 Arm Strength, Aerodynamics, Springy Ground, Cash per Meter, Boost Pads (launch you forward when you land on them),
