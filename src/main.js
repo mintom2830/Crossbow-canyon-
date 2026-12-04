@@ -20,6 +20,7 @@ const UPGRADES = [
   { id: 'cash',   name: 'Cash per Meter', icon: '💰', base: 300, growth: 1.7,  max: 25, desc: l => `Money x${(1 + l * 0.25).toFixed(2)}` },
   { id: 'pads',   name: 'Boost Pads',     icon: '⚡', base: 500, growth: 1.8,  max: 10, desc: l => `${l} boost pads on the field` },
   { id: 'meter',  name: 'Slow Meter',     icon: '🐢', base: 250, growth: 2.0,  max: 5,  desc: l => `Aim meters ${l * 12}% slower` },
+  { id: 'luck',   name: 'Lucky Charm',    icon: '🍀', base: 400, growth: 1.9,  max: 10, desc: l => `Jackpot zone ${Math.round(jackpotRadius(l) * 2)} m wide, luck ${l}` },
 ];
 
 // =====================================================================
@@ -31,6 +32,16 @@ try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s) save = Object
 const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* storage unavailable */ } };
 const lvl = id => save.up[id] || 0;
 const upCost = u => Math.round(u.base * Math.pow(u.growth, lvl(u.id)));
+// Jackpot zone size and multiplier odds (Lucky Charm improves both).
+const jackpotRadius = l => 6 * (1 + 0.15 * l);
+const JP_MULTS = [3, 5, 10, 25, 50, 100];
+const JP_WEIGHTS = [40, 30, 17, 9, 3, 1];
+function rollMultiplier() {
+  const w = JP_WEIGHTS.map((x, i) => x * Math.pow(1 + 0.08 * lvl('luck'), i));
+  let r = Math.random() * w.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < w.length; i++) { r -= w[i]; if (r <= 0) return JP_MULTS[i]; }
+  return JP_MULTS[0];
+}
 const equipped = () => THROWABLES.find(x => x.id === save.equipped) || THROWABLES[0];
 
 const $ = id => document.getElementById(id);
@@ -515,6 +526,58 @@ const coinGeo = new THREE.CylinderGeometry(1.0, 1.0, 0.18, 28); coinGeo.rotateX(
 const coinMat = std(0xffd23a, { metalness: 0.1, roughness: 0.35, emissive: 0xffa800, emissiveIntensity: 0.55 });
 let coins = [];
 
+// ---------- Jackpot zone ----------
+const JP = { x: 0, z: 80, r: 6, flash: 0 };
+const jpZone = new THREE.Group();
+const jpWheel = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const x = c.getContext('2d');
+  for (let i = 0; i < 16; i++) {
+    x.fillStyle = i % 2 ? '#ffcf33' : '#e8452c';
+    x.beginPath(); x.moveTo(128, 128); x.arc(128, 128, 128, (i / 16) * Math.PI * 2, ((i + 1) / 16) * Math.PI * 2); x.fill();
+  }
+  x.fillStyle = '#fff3b0'; x.beginPath(); x.arc(128, 128, 46, 0, 7); x.fill();
+  x.fillStyle = '#b8560f'; x.font = 'bold 64px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('$', 128, 132);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+})();
+const jpDiscMat = std(0xffffff, { map: jpWheel, emissive: 0xffffff, emissiveMap: jpWheel, emissiveIntensity: 0.35, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+const jpDisc = new THREE.Mesh(new THREE.CircleGeometry(1, 48), jpDiscMat);
+jpDisc.rotation.x = -Math.PI / 2; jpDisc.position.y = 0.06; jpDisc.receiveShadow = true; jpZone.add(jpDisc);
+const jpRingMat = new THREE.MeshBasicMaterial({ color: 0xffe066, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+const jpRing = new THREE.Mesh(new THREE.RingGeometry(1, 1.1, 64), jpRingMat);
+jpRing.rotation.x = -Math.PI / 2; jpRing.position.y = 0.07; jpZone.add(jpRing);
+const jpBeamTex = (() => { // fades out towards the top of the beam
+  const c = document.createElement('canvas'); c.width = 4; c.height = 128;
+  const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 128);
+  g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.7, 'rgba(255,255,255,.45)'); g.addColorStop(1, 'rgba(255,255,255,1)');
+  x.fillStyle = g; x.fillRect(0, 0, 4, 128);
+  return new THREE.CanvasTexture(c);
+})();
+const jpBeamMat = new THREE.MeshBasicMaterial({ color: 0xffb800, map: jpBeamTex, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide, fog: false });
+const jpBeam = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 90, 32, 1, true), jpBeamMat);
+jpBeam.position.y = 45; jpZone.add(jpBeam);
+const jpLabel = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTexture('🎰 JACKPOT', '#ffcc00', '#8a2a00') }));
+jpLabel.scale.set(7, 3.5, 1); jpZone.add(jpLabel);
+scene.add(jpZone);
+function placeJackpot() {
+  const lo = Math.max(35, save.best * 0.45), hi = Math.max(90, save.best);
+  JP.z = lo + Math.random() * (hi - lo);
+  JP.r = jackpotRadius(lvl('luck'));
+  JP.flash = 0;
+  jpZone.position.set(JP.x, 0, JP.z);
+  jpDisc.scale.set(JP.r, JP.r, 1); jpRing.scale.set(JP.r, JP.r, 1);
+  jpBeam.scale.set(JP.r * 0.9, 1, JP.r * 0.9);
+}
+function updateJackpotZone(dt, time) {
+  jpDisc.rotation.z += dt * 0.4;
+  jpLabel.position.y = 6.5 + Math.sin(time * 2) * 0.5;
+  JP.flash = Math.max(0, JP.flash - dt * 0.6);
+  const blink = JP.flash > 0 ? 0.5 + 0.5 * Math.sin(time * 25) : 0;
+  jpBeamMat.opacity = 0.3 + 0.08 * Math.sin(time * 3) + Math.min(0.5, JP.flash * 0.3);
+  jpDiscMat.emissiveIntensity = 0.35 + blink * 0.8;
+  jpRingMat.color.setHex(blink > 0.5 ? 0xffffff : 0xffe066);
+}
+
 // ---------- Blob shadow under the flying object ----------
 const blob = new THREE.Mesh(new THREE.CircleGeometry(0.5, 24), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
 blob.rotation.x = -Math.PI / 2; blob.position.y = 0.06; blob.visible = false; scene.add(blob);
@@ -540,11 +603,11 @@ pGeo.setAttribute('palpha', new THREE.BufferAttribute(pAlpha, 1).setUsage(THREE.
 pGeo.setAttribute('psize', new THREE.BufferAttribute(pSize, 1).setUsage(THREE.DynamicDrawUsage));
 const pMat = new THREE.ShaderMaterial({
   transparent: true, depthWrite: false,
-  uniforms: { scale: { value: 500 } },
-  vertexShader: `attribute vec3 pcolor; attribute float palpha; attribute float psize; uniform float scale;
+  uniforms: { scale: { value: 500 }, maxSize: { value: 64 } },
+  vertexShader: `attribute vec3 pcolor; attribute float palpha; attribute float psize; uniform float scale; uniform float maxSize;
     varying vec3 vC; varying float vA;
     void main(){ vC = pcolor; vA = palpha; vec4 mv = modelViewMatrix * vec4(position, 1.0);
-      gl_PointSize = psize * scale / max(-mv.z, 0.1); gl_Position = projectionMatrix * mv; }`,
+      gl_PointSize = min(psize * scale / max(-mv.z, 0.1), maxSize); gl_Position = projectionMatrix * mv; }`,
   fragmentShader: `varying vec3 vC; varying float vA;
     void main(){ vec2 c = gl_PointCoord - 0.5; float d = dot(c, c); if (d > 0.25) discard;
       gl_FragColor = vec4(vC, vA * (1.0 - d * 2.5));
@@ -638,6 +701,8 @@ function newRound() {
     scene.add(mesh); pads.push({ z, mesh });
   }
   coins.forEach(c => scene.remove(c.mesh)); coins = [];
+  placeJackpot();
+  if (flex.t < 0) $('flexMsg').style.display = 'none';
   const reach = Math.max(150, save.best * 1.3);
   for (let i = 0; i < 14; i++) {
     const mesh = new THREE.Mesh(coinGeo, coinMat);
@@ -661,12 +726,9 @@ const flex = { t: -1, from: 0, to: 0, dur: 3, boomed: false };
 function startFlex(from, to) {
   Object.assign(flex, { t: 0, from, to, boomed: false });
   const oldTier = tierFor(from), newTier = tierFor(to);
-  $('flexTitle').textContent = '💪 MUSCLES GREW!';
-  $('flexSub').textContent = newTier > oldTier
+  showBanner('💪 MUSCLES GREW!', newTier > oldTier
     ? `New look unlocked: ${TIERS[newTier].name}!`
-    : `${TIERS[newTier].name} · ${Math.round(to * 100)}% muscle`;
-  const box = $('flexMsg');
-  box.style.display = 'block'; box.classList.remove('pop'); void box.offsetWidth; box.classList.add('pop');
+    : `${TIERS[newTier].name} · ${Math.round(to * 100)}% muscle`, 0);
   $('aim').style.display = 'none';
   $('hint').textContent = 'Tap to skip';
   thrower.R.anchor.visible = false;
@@ -758,7 +820,8 @@ window.addEventListener('keydown', e => {
   if (e.code !== 'Space' && e.code !== 'Enter') return;
   e.preventDefault();
   if ($('shop').style.display === 'block') return;
-  if (phase === 'done') newRound(); else input();
+  if (jpShow.active) jackpotTap();
+  else if (phase === 'done') newRound(); else input();
 });
 
 // =====================================================================
@@ -779,6 +842,7 @@ function stepPhysics(dt) {
       o.rot += Math.min(sp, 40) * h * 0.4;
       if (o.pos.y <= 0) {
         o.pos.y = 0;
+        checkJackpot(o);
         const pad = pads.find(p => o.pos.z > p.z && o.pos.z < p.z + 7 && Math.abs(o.pos.x) < 3.6);
         if (pad) {
           o.vel.y = Math.max(34.6, Math.abs(o.vel.y) * 1.1);
@@ -804,6 +868,7 @@ function stepPhysics(dt) {
       if (hs > 0) { o.vel.x *= ns / hs; o.vel.z *= ns / hs; }
       o.pos.addScaledVector(o.vel, h);
       o.rot += ns * h / Math.max(th.r, 0.15);
+      checkJackpot(o);
       if (ns < 0.46) o.stopped = true;
     }
     objCenter.copy(o.pos); objCenter.y += th.r;
@@ -817,6 +882,16 @@ function stepPhysics(dt) {
       }
     }
   }
+}
+
+function checkJackpot(o) {
+  if (o.jackpot || Math.hypot(o.pos.x - JP.x, o.pos.z - JP.z) > JP.r) return;
+  o.jackpot = true;
+  JP.flash = 3;
+  burst(o.pos, '#ffd84a', 50, 9, 0.45, 1.2);
+  burst(o.pos, '#ff4dd2', 20, 7, 0.35, 1);
+  [784, 988, 1175, 1568].forEach((f, i) => setTimeout(() => beep(f, 0.14, 'square', 0.04), i * 70));
+  showBanner('🎰 JACKPOT ZONE!', 'Jackpot locked in…', 1800);
 }
 
 const UP = new THREE.Vector3(0, 1, 0), FWD = new THREE.Vector3(0, 0, 1);
@@ -847,21 +922,142 @@ function finish() {
   phase = 'done';
   const meters = Math.max(0, Math.floor(obj.pos.z));
   const mult = (1 + lvl('cash') * 0.25) * obj.th.value;
-  const earned = Math.floor(meters * mult) + obj.bonus;
-  save.money += earned;
+  const base = Math.floor(meters * mult) + obj.bonus;
+  const jackMult = obj.jackpot ? rollMultiplier() : 1;
+  const earned = base * jackMult;
+  save.money += earned; // banked right away; the jackpot show is just for fun
   const newBest = meters > save.best;
   if (newBest) save.best = meters;
   persist();
   orbitA = Math.atan2(camera.position.x - obj.pos.x, camera.position.z - obj.pos.z);
-  $('rDist').textContent = meters + ' m';
-  $('rEarn').textContent = '+' + fmt(earned) + (obj.bonus ? ` (incl. ${fmt(obj.bonus)} coins)` : '');
-  $('rBest').textContent = newBest ? '🏆 NEW BEST!' : 'Best: ' + save.best + ' m';
+  const res = { meters, base, jackMult, earned, newBest, bonus: obj.bonus };
+  if (obj.jackpot) startJackpot(res); else showResult(res);
+}
+
+function showResult(r) {
+  $('rDist').textContent = r.meters + ' m';
+  $('rEarn').innerHTML = (r.jackMult > 1 ? `<div class="jpLine">🎰 JACKPOT x${r.jackMult}!</div>` : '')
+    + '+' + fmt(r.earned) + (r.bonus ? ` <span class="small">(incl. ${fmt(r.bonus * r.jackMult)} coins)</span>` : '');
+  $('rBest').textContent = r.newBest ? '🏆 NEW BEST!' : 'Best: ' + save.best + ' m';
   $('result').style.display = 'block';
-  if (newBest) {
+  if (r.newBest) {
     beep(660, 0.1); setTimeout(() => beep(990, 0.18), 110);
     burst(obj.mesh.position, '#ff3b5c', 30, 8, 0.4, 1.2); burst(obj.mesh.position, '#ffd84a', 30, 8, 0.4, 1.2);
   }
   updateHud();
+}
+
+// ---------- Jackpot show ----------
+const jpShow = { active: false, stage: 0, res: null, timers: [] };
+const jpLater = (fn, ms) => jpShow.timers.push(setTimeout(fn, ms));
+const REEL_H = 76;
+function startJackpot(res) {
+  Object.assign(jpShow, { active: true, stage: 0, res });
+  jpShow.timers.forEach(clearTimeout); jpShow.timers = [];
+  const el = $('jackpot');
+  el.style.display = 'block';
+  el.classList.remove('go'); void el.offsetWidth; el.classList.add('go');
+  $('jpTitle').innerHTML = [...'JACKPOT!'].map((ch, i) =>
+    `<span style="animation-delay:${(i * 0.07).toFixed(2)}s, ${(0.7 + i * 0.09).toFixed(2)}s">${ch}</span>`).join('');
+  // slot reel: lots of random multipliers, landing on the real one
+  const items = [];
+  for (let i = 0; i < 28; i++) items.push(JP_MULTS[Math.floor(Math.random() * JP_MULTS.length)]);
+  items.push(res.jackMult);
+  const strip = $('jpStrip');
+  strip.classList.remove('spin', 'won');
+  strip.style.transform = 'translateY(0)';
+  strip.innerHTML = items.map(m => `<div>x${m}</div>`).join('');
+  $('jpAmount').textContent = '+' + fmt(res.base);
+  $('jpAmount').classList.remove('big');
+  $('jpSkip').textContent = 'Tap to skip';
+  coinRain(40, 0);
+  // fanfare + reel ticks
+  [523, 659, 784, 1046].forEach((f, i) => jpLater(() => beep(f, 0.18, 'triangle', 0.06), i * 90));
+  let tick = 60, t = 500;
+  while (t < 2900) { const f = 700 + Math.random() * 200; jpLater(() => beep(f, 0.03, 'square', 0.03), t); t += tick; tick *= 1.11; }
+  jpLater(() => { strip.classList.add('spin'); strip.style.transform = `translateY(${-(items.length - 1) * REEL_H}px)`; }, 450);
+  jpLater(reelStopped, 450 + 2700);
+  fireworks(6, 0);
+  shake = 0.5;
+}
+function reelStopped() {
+  if (!jpShow.active || jpShow.stage >= 1) return;
+  jpShow.stage = 1;
+  const r = jpShow.res, strip = $('jpStrip');
+  strip.classList.add('won');
+  [1046, 1318, 1568, 2093].forEach((f, i) => jpLater(() => beep(f, 0.3, 'triangle', 0.06), i * 60));
+  jpLater(() => [523, 659, 784].forEach(f => beep(f, 0.6, 'sine', 0.05)), 260);
+  coinRain(r.jackMult >= 25 ? 90 : 55, 0);
+  fireworks(r.jackMult >= 25 ? 14 : 8, 0);
+  shake = 0.6;
+  // count the money up
+  const amt = $('jpAmount'), start = performance.now(), dur = 1200;
+  amt.classList.add('big');
+  const step = now => {
+    if (!jpShow.active) return;
+    const p = Math.min(1, (now - start) / dur);
+    amt.textContent = '+' + fmt(Math.round(r.base + (r.earned - r.base) * (1 - Math.pow(1 - p, 3))));
+    if (p < 1) requestAnimationFrame(step);
+    else { jpShow.stage = 2; $('jpSkip').textContent = 'Tap to continue'; }
+  };
+  requestAnimationFrame(step);
+  jpLater(() => { if (jpShow.active && jpShow.stage >= 2) closeJackpot(); }, 6000);
+}
+function jackpotTap() {
+  if (jpShow.stage === 0) {
+    jpShow.timers.forEach(clearTimeout); jpShow.timers = [];
+    const strip = $('jpStrip');
+    strip.classList.remove('spin');
+    strip.style.transform = `translateY(${-(strip.children.length - 1) * REEL_H}px)`;
+    reelStopped();
+  } else closeJackpot();
+}
+function closeJackpot() {
+  if (!jpShow.active) return;
+  jpShow.active = false;
+  jpShow.timers.forEach(clearTimeout); jpShow.timers = [];
+  $('jackpot').style.display = 'none';
+  $('jpCoins').innerHTML = '';
+  showResult(jpShow.res);
+}
+function coinRain(n, delay) {
+  const box = $('jpCoins'), icons = ['🪙', '🪙', '🪙', '💰', '💎', '⭐', '💵'];
+  for (let i = 0; i < n; i++) {
+    const c = document.createElement('span');
+    c.textContent = icons[Math.floor(Math.random() * icons.length)];
+    const dur = 1.6 + Math.random() * 1.8;
+    c.style.cssText = `left:${Math.random() * 100}%;font-size:${22 + Math.random() * 26}px;animation-duration:${dur}s;animation-delay:${delay + Math.random() * 1.2}s`;
+    box.appendChild(c);
+    setTimeout(() => c.remove(), (delay + dur + 1.4) * 1000);
+  }
+}
+const FW_COLORS = ['#ffd84a', '#ff4dd2', '#5ef0ff', '#7dff6b', '#ff6b3d', '#ffffff'];
+const fwPos = new THREE.Vector3(), fwVel = new THREE.Vector3();
+function fireworks(n, delayMs) {
+  for (let i = 0; i < n; i++) {
+    jpLater(() => {
+      if (!obj) return;
+      fwPos.copy(obj.mesh.position).add(tmp.set((Math.random() - 0.5) * 10, 3 + Math.random() * 5, (Math.random() - 0.5) * 10));
+      const col = FW_COLORS[Math.floor(Math.random() * FW_COLORS.length)];
+      for (let k = 0; k < 55; k++) {
+        fwVel.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize().multiplyScalar(6 + Math.random() * 3);
+        emit(fwPos, fwVel, col, 1.1 + Math.random() * 0.5, 0.32, -3);
+      }
+      beep(120 + Math.random() * 80, 0.25, 'sawtooth', 0.03);
+    }, delayMs + i * 260 + Math.random() * 150);
+  }
+}
+$('jackpot').addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); jackpotTap(); });
+
+// Banner at the top of the screen (also used by the flex). ms = 0 keeps it up.
+let bannerTimer = 0;
+function showBanner(title, sub, ms) {
+  clearTimeout(bannerTimer);
+  $('flexTitle').textContent = title;
+  $('flexSub').textContent = sub;
+  const box = $('flexMsg');
+  box.style.display = 'block'; box.classList.remove('pop'); void box.offsetWidth; box.classList.add('pop');
+  if (ms) bannerTimer = setTimeout(() => { box.style.display = 'none'; }, ms);
 }
 
 // =====================================================================
@@ -952,6 +1148,7 @@ function update(dt, time) {
   // coins spin, pads scroll
   for (const c of coins) c.mesh.rotation.y = Math.sin(time * 1.5 + c.mesh.position.z) * 1.1;
   chevTex.offset.y = (chevTex.offset.y + dt * 1.5) % 1;
+  updateJackpotZone(dt, time);
   if (bestFlag.visible) bestFlag.userData.cloth.rotation.y = Math.sin(time * 3) * 0.25;
 
   updateParticles(dt);
@@ -995,9 +1192,9 @@ function updateCamera(dt) {
     lookTarget.z = p.z + 5;
     fov = 60 + Math.min(20, obj.vel.length() * 0.22);
   } else if (phase === 'done') {
-    orbitA += dt * 0.35;
-    const p = obj.mesh.position;
-    tmp.set(p.x + Math.sin(orbitA) * 8, p.y + 3.2, p.z + Math.cos(orbitA) * 8);
+    orbitA += dt * (jpShow.active ? 0.6 : 0.35);
+    const p = obj.mesh.position, rad = jpShow.active ? 13 : 8;
+    tmp.set(p.x + Math.sin(orbitA) * rad, p.y + (jpShow.active ? 5 : 3.2), p.z + Math.cos(orbitA) * rad);
     camera.position.lerp(tmp, k * 0.5);
     lookTarget.lerp(p, k);
   }
@@ -1080,6 +1277,7 @@ function resize() {
   camera.updateProjectionMatrix();
   setAimCamera(camera.aspect);
   pMat.uniforms.scale.value = renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
+  pMat.uniforms.maxSize.value = 26 * renderer.getPixelRatio();
 }
 window.addEventListener('resize', resize);
 resize();
@@ -1098,5 +1296,5 @@ requestAnimationFrame(loop);
 // Small hook for automated testing / debugging from the console.
 window.__toss = {
   get phase() { return phase; }, get obj() { return obj; }, save,
-  set: (a, p) => { angle = a; power = p; }, startSwing, newRound, persist,
+  set: (a, p) => { angle = a; power = p; }, startSwing, newRound, persist, JP, placeJackpot,
 };
