@@ -31,7 +31,11 @@ let save = { money: 0, best: 0, owned: ['rock'], equipped: 'rock', up: {} };
 try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s) save = Object.assign(save, s); } catch (e) { /* fresh save */ }
 const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* storage unavailable */ } };
 const lvl = id => save.up[id] || 0;
-const upCost = u => Math.round(u.base * Math.pow(u.growth, lvl(u.id)));
+// Testing: everything in the shop costs $0. Set to false to bring back the real prices.
+const FREE_MODE = true;
+const thPrice = th => (FREE_MODE ? 0 : th.price);
+const upCost = u => (FREE_MODE ? 0 : Math.round(u.base * Math.pow(u.growth, lvl(u.id))));
+const priceLabel = c => (c ? fmt(c) : 'FREE');
 // Jackpot: every throw has a 25% chance. Lucky Charm makes the big multipliers more likely.
 let jackpotChance = 0.25;
 const JP_MULTS = [3, 5, 10, 25, 50, 100];
@@ -1093,7 +1097,7 @@ function startSpin(o) {
 }
 
 // ---------- Breaking ----------
-// Every object breaks in up to 3 stages when it lands hard. A stage can snap real parts off the model
+// Every object except the baseball breaks in up to 3 stages when it lands hard. A stage can snap real parts off the model
 // (pieces: lists of part indices from buildModel that fly off together as one tumbling piece), shrink it
 // (size), squash it (squash, e.g. a football going flat), recolor it, and throw out shards.
 const BREAKS = {
@@ -1101,11 +1105,6 @@ const BREAKS = {
     { pieces: [[1]], size: 0.84, shards: [['#8a8580', 4]] },              // the knob on the side snaps off
     { size: 0.72, shards: [['#8a8580', 5]] },
     { size: 0.62, shards: [['#8a8580', 5]] },
-  ] },
-  ball: { at: 10, sound: 'rip', stages: [
-    { pieces: [[1]], shards: [['#f6f2e8', 3]] },                          // a row of stitching rips off
-    { pieces: [[2]], size: 0.86, color: 0xb98a55, shards: [['#f6f2e8', 6, true]] }, // the cover tears away: cork core
-    { size: 0.72, shards: [['#b98a55', 5]] },
   ] },
   football: { at: 9, sound: 'pop', stages: [
     { pieces: [[1, 2, 3, 4, 5, 6]], shards: [['#7a3b1a', 3, true]] },     // the laces snap off
@@ -1135,7 +1134,6 @@ const BREAKS = {
 };
 const BREAK_SOUNDS = {
   crack: s => crack(s),
-  rip: s => { noiseBurst(0.25, 'bandpass', 2200, 500, 0.25 + 0.1 * s); beep(90, 0.15, 'sine', 0.1); },
   pop: s => { beep(160, 0.12, 'sine', 0.18); noiseBurst(0.1, 'lowpass', 2500, 200, 0.25 + 0.1 * s); noiseBurst(0.7, 'highpass', 3500, 6000, 0.05); },
   snap: s => { noiseBurst(0.07, 'highpass', 4500, 2000, 0.3 + 0.1 * s); beep(1300, 0.04, 'square', 0.04); },
   squeak: () => { sweep(1500, 450, 0.28, 'sawtooth', 0.05); beep(240, 0.08, 'sine', 0.1); },
@@ -1154,7 +1152,7 @@ function onImpact(o, impact) {
   burst(fxPos, '#4f9a3c', impact * 0.5, 5, 0.22, 0.8);
   beep(140, 0.07, 'sine', 0.05 + 0.06 * strength);
   shake = Math.max(shake, 0.25 * strength);
-  const broke = impact > def.at && o.breaks < def.stages.length;
+  const broke = !!def && impact > def.at && o.breaks < def.stages.length; // the baseball never breaks
   if (broke) breakObject(o, impact);
   else if (o.th.id === 'rock') noiseBurst(0.08, 'lowpass', 900, 300, 0.08 * strength);
   if (o.th.id === 'chicken') {
@@ -1658,7 +1656,7 @@ function updateCamera(dt) {
 // Shop
 // =====================================================================
 function renderShop() {
-  $('shopMoney').textContent = 'You have ' + fmt(save.money);
+  $('shopMoney').textContent = 'You have ' + fmt(save.money) + (FREE_MODE ? ' · 🧪 Test mode: everything is FREE' : '');
   $('jpNote').innerHTML = `🎰 Every throw has a <b>${Math.round(jackpotChance * 100)}% chance</b> to hit the JACKPOT and multiply its money by x3 to x100!`;
   const mt = muscleTarget(), ti = tierFor(mt), next = TIERS[ti + 1];
   $('bodyInfo').innerHTML = `<div><b>💪 Your body: ${TIERS[ti].name}</b> · ${Math.round(mt * 100)}% muscle</div>
@@ -1666,24 +1664,24 @@ function renderShop() {
     <div class="desc">Every upgrade grows your muscles (Arm Strength the most).${next ? ` Next look: <b>${next.name}</b> at ${Math.round(next.at * 100)}%.` : ' Maximum muscle!'}</div>`;
   $('throwables').innerHTML = THROWABLES.map(th => {
     const owned = save.owned.includes(th.id), eq = save.equipped === th.id;
-    const label = eq ? 'Equipped' : owned ? 'Equip' : fmt(th.price);
+    const label = eq ? 'Equipped' : owned ? 'Equip' : priceLabel(thPrice(th));
     return `<div class="item"><div class="icon">${th.icon}</div><div class="info"><div class="name">${th.name}</div>
       <div class="desc">${th.desc} · $ x${th.value}</div></div>
-      <button data-th="${th.id}" class="${eq ? 'equipped' : ''}" ${eq || (!owned && save.money < th.price) ? 'disabled' : ''}>${label}</button></div>`;
+      <button data-th="${th.id}" class="${eq ? 'equipped' : ''}" ${eq || (!owned && save.money < thPrice(th)) ? 'disabled' : ''}>${label}</button></div>`;
   }).join('');
   $('upgrades').innerHTML = UPGRADES.map(u => {
     const l = lvl(u.id), maxed = l >= u.max, c = upCost(u);
     return `<div class="item"><div class="icon">${u.icon}</div><div class="info"><div class="name">${u.name} <span style="color:#9ecbff">Lv ${l}/${u.max}</span></div>
       <div class="desc">${u.desc(l)}${maxed ? '' : ' → ' + u.desc(l + 1)}</div>
       <div class="tag">💪 ${u.id === 'arm' ? 'Grows muscles a lot' : 'Grows muscles a little'}</div></div>
-      <button data-up="${u.id}" ${maxed || save.money < c ? 'disabled' : ''}>${maxed ? 'MAX' : fmt(c)}</button></div>`;
+      <button data-up="${u.id}" ${maxed || save.money < c ? 'disabled' : ''}>${maxed ? 'MAX' : priceLabel(c)}</button></div>`;
   }).join('');
 }
 $('shop').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   if (b.dataset.th) {
     const th = THROWABLES.find(x => x.id === b.dataset.th);
-    if (!save.owned.includes(th.id)) { if (save.money < th.price) return; save.money -= th.price; save.owned.push(th.id); beep(700, 0.1); }
+    if (!save.owned.includes(th.id)) { if (save.money < thPrice(th)) return; save.money -= thPrice(th); save.owned.push(th.id); beep(700, 0.1); }
     save.equipped = th.id;
   } else if (b.dataset.up) {
     const u = UPGRADES.find(x => x.id === b.dataset.up), c = upCost(u);

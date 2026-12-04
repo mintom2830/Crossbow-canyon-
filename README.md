@@ -25,14 +25,17 @@ a lumpy rock tumbles and flops onto a flat side, a baseball rolls smoothly, a fo
 a frisbee rolls on its edge and falls flat, the rubber chicken flails and bounces, and the rocket skids on its side.
 
 ## Everything breaks
-Land hard and things **break**, up to 3 times per throw. Real parts snap off and tumble away across the grass:
+Land hard and things **break**, up to 3 times per throw (all except the baseball, which is tough). Real parts snap off and tumble away across the grass:
 - **Rock:** the knob cracks off and chunks fly; the rock gets smaller each time.
-- **Baseball:** the red stitching rips off, then the white cover tears away to show the cork core.
 - **Football:** the laces snap off, then it pops and goes flat (and stops bouncing so much).
 - **Frisbee:** the white rim pops off and rolls away like a hoop, then plastic chunks crack out.
 - **Rubber chicken:** a leg pops off, then both wings, then the head (with feathers everywhere).
 - **Pocket rocket:** fins snap off, then the nose cone and nozzle blow off in little explosions.
 - **Tiny UFO:** lights pop out, then the glass dome shatters and the little alien falls out, then it gets dented.
+
+## Test mode (everything free)
+For now the shop is in **test mode**: every throwable and every upgrade costs $0, so you can try everything right away.
+To bring back the real prices, set `FREE_MODE = false` at the top of `src/main.js` and run `npm run build`.
 
 ## Upgrades
 Arm Strength, Aerodynamics, Springy Ground, Cash per Meter, Boost Pads (launch you forward when you land on them),
