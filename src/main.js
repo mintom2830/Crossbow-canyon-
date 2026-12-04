@@ -1561,7 +1561,7 @@ function update(dt, time) {
 }
 
 // ---------- Areas: five places along the field, discovered by throwing far enough ----------
-const AREA_BONUS = [0, 1500, 4000, 12000, 50000];
+const AREA_BONUS = [0, 1500, 6000, 20000, 60000];
 const AREA_DESC = [
   'Flower meadows, fences, windmills, farms, cows, sheep and a waterfall.',
   'Golden birch forest, falling leaves, deer, rabbits and muddy trails.',

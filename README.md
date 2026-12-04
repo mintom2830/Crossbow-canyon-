@@ -20,16 +20,16 @@ The field is a colorful cartoon valley that goes on and on, built as you throw (
 stays clear and flat enough to read, with distance signs every 50 m, while the hills, rivers and wildlife live around it.
 
 ### Five areas
-Throw far enough to **discover** each one. The first time you get there you earn a discovery bonus, and the shop's
+Each area is 2000 m long. Throw far enough to **discover** each one. The first time you get there you earn a discovery bonus, and the shop's
 **Areas** list shows how close you are to the next one. Each area blends smoothly into the next.
 
 | Area | Starts at | What's there | Bonus |
 |---|---|---|---|
 | 🌻 Countryside | 0 m | Flower meadows, fences, a farm with a red barn, a windmill, cows, sheep, chickens, a waterfall and a rainbow | — |
 | 🌳 Birch Woods | 2000 m | Golden birch forest, falling leaves, deer, rabbits, muddy trails, a woodpecker and a cuckoo | $1,500 |
-| 🌵 Sunny Desert | 2800 m | Dunes, cactus, red mesas, lizards, camels, rolling tumbleweeds, circling vultures | $4,000 |
-| ❄️ Frozen Peaks | 3800 m | Snowy pines, frozen rivers you slide across, goats, penguins, snowmen, ice blocks | $12,000 |
-| ✨ Mystic Valley | 6000 m | Pink blossom trees, glowing crystals and mushrooms, fairies, spirit deer, floating islands | $50,000 |
+| 🌵 Sunny Desert | 4000 m | Dunes, cactus, red mesas, lizards, camels, rolling tumbleweeds, circling vultures | $6,000 |
+| ❄️ Frozen Peaks | 6000 m | Snowy pines, frozen rivers you slide across, goats, penguins, snowmen, ice blocks | $20,000 |
+| ✨ Mystic Valley | 8000 m | Pink blossom trees, glowing crystals and mushrooms, fairies, spirit deer, floating islands | $60,000 |
 
 ### Alive
 - Grass and flowers sway in the wind (gusts roll across the field) and bend away from your thrower, your throw and the animals.
