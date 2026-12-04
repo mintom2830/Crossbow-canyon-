@@ -53,6 +53,7 @@ export function createAmbience(getCtx) {
     beds.cicadas = loop(render(4, cicadas), 3000);
     beds.babble = loop(render(3, babble), 250);
     beds.rustle = bed('highpass', 2600, 0.6);
+    beds.sand = bed('highpass', 3400, 0.5); // sand hissing along in the desert gusts
     master.gain.setTargetAtTime(1, ctx.currentTime, 1.5);
   }
   // Renders `secs` seconds of sound with fill(data, sampleRate) into a buffer that loops seamlessly.
@@ -179,6 +180,7 @@ export function createAmbience(getCtx) {
     beds.cicadas.g.gain.setTargetAtTime(0.035 * BW[2] * low * lvl, now, 0.6);
     beds.rustle.g.gain.setTargetAtTime(0.03 * (BW[1] + BW[0] * 0.4 + BW[4] * 0.5) * (0.3 + wind.z) * low * lvl, now, 0.3);
     beds.babble.g.gain.setTargetAtTime(0.12 * Math.max(0, 1 - near.water / 45) * lvl, now, 0.4);
+    beds.sand.g.gain.setTargetAtTime(0.045 * BW[2] * (0.25 + (near.gust || 0) * 0.75) * (0.4 + wind.z * 0.6) * low * lvl, now, 0.4);
     // little sounds of life now and then
     nextEvent -= dt;
     if (nextEvent <= 0 && !muted) {

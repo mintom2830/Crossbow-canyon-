@@ -90,6 +90,42 @@ function cactus(d, big) {
     part(Cyl(0.2 * s, 0.2 * s, 1.0 * s, seg), g, { p: [-0.75 * s, 1.55 * s, 0] }), part(Sph(0.2 * s, seg, 4), g, { p: [-0.75 * s, 2.05 * s, 0] }));
   return merge(ps);
 }
+// Barrel cactus: a ribbed ball with a crown of flowers
+function barrelCactus(d) {
+  const ribs = (x, y, z, c) => { if (Math.cos(Math.atan2(z, x) * 9) > 0.55) c.multiplyScalar(1.22); };
+  const ps = [part(Sph(0.55, d ? 14 : 8, d ? 8 : 5), '#4f9a45', { s: [1, 1.15, 1], p: [0, 0.5, 0], paint: ribs, grad: [0.72, 1.12] })];
+  for (let i = 0; i < 5; i++) ps.push(part(Ico(0.1, 0), i % 2 ? '#ffd23f' : '#ff7b3a', { p: [Math.cos(i * 1.26) * 0.2, 1.1, Math.sin(i * 1.26) * 0.2] }));
+  return merge(ps);
+}
+// Prickly pear: flat paddles growing out of each other, with pink fruit
+function prickly(d) {
+  const pad = (x, y, z, ry, rz, k) => part(Sph(0.42 * k, d ? 9 : 6, d ? 6 : 4), '#5aa64c', { s: [1, 1.3, 0.3], p: [x, y, z], r: [0, ry, rz], grad: [0.78, 1.12] });
+  const ps = [pad(0, 0.55, 0, 0, 0, 1.1), pad(0.4, 1.2, 0.06, 0.3, -0.5, 0.9), pad(-0.36, 1.15, -0.06, -0.4, 0.45, 0.85), pad(0.08, 1.62, 0.1, 1.2, 0.1, 0.75), pad(0.72, 1.75, 0, 0.2, -0.9, 0.6)];
+  for (const [x, y, z] of [[0.12, 1.95, 0.12], [0.85, 2.0, 0], [-0.55, 1.62, -0.05], [0.55, 1.62, 0.12]]) ps.push(part(Ico(0.08, 0), '#d1236b', { p: [x, y, z], s: [1, 1.3, 1] }));
+  return merge(ps);
+}
+// Organ pipe cactus: a clump of tall columns
+function organ(d) {
+  const ps = [];
+  for (let i = 0; i < 7; i++) {
+    const a = i * 0.9 + 0.3, r = i ? 0.38 + (i % 3) * 0.14 : 0, h = 2.3 + hash1(i * 7.7 + 1) * 2.6;
+    ps.push(part(Cyl(0.19, 0.23, h, d ? 7 : 5), i % 2 ? '#4a9142' : '#53994a', { p: [Math.cos(a) * r, h / 2, Math.sin(a) * r], grad: [0.75, 1.1] }));
+    ps.push(part(Sph(0.19, d ? 7 : 5, 4), i % 2 ? '#4a9142' : '#53994a', { p: [Math.cos(a) * r, h, Math.sin(a) * r] }));
+  }
+  ps.push(part(Ico(0.12, 0), '#ffe8f0', { p: [0, 2.3 + hash1(1) * 2.6 + 0.2, 0] }));
+  return merge(ps);
+}
+// Ocotillo: long thin whips leaning out from one root, red flowers at the tips
+function ocotillo(d) {
+  const ps = [];
+  for (let i = 0; i < (d ? 10 : 7); i++) {
+    const a = i * 0.7, tilt = 0.16 + hash1(i * 3.1) * 0.28, h = 3 + hash1(i * 5.3) * 1.7;
+    const dx = Math.cos(a) * Math.sin(tilt), dy = Math.cos(tilt), dz = Math.sin(a) * Math.sin(tilt);
+    ps.push(part(Cyl(0.035, 0.075, h, 4), '#6e7a3a', { p: [dx * h / 2, dy * h / 2, dz * h / 2], r: [0, -a, -tilt], grad: [0.8, 1.15] }));
+    ps.push(part(Cone(0.09, 0.55, 4), '#e8402a', { p: [dx * (h + 0.25), dy * (h + 0.25), dz * (h + 0.25)], r: [0, -a, -tilt] }));
+  }
+  return merge(ps);
+}
 function blossom(d, leaf) {
   return merge([
     part(Cyl(0.18, 0.32, 2.4, d ? 6 : 4), '#5b3d3a', { p: [0.15, 1.2, 0], r: [0, 0, -0.12] }),
@@ -121,6 +157,10 @@ export const TREE_DEFS = {
   blossom: { make: d => blossom(d, '#f6a6d2'), trunkR: 0.32, trunkH: 2.6, canY: 3.7, canR: 2.1, leaves: ['#ffb3dc', '#ffd1ec', '#f58ccc'] },
   blossomLav: { make: d => blossom(d, '#c7a8f5'), trunkR: 0.32, trunkH: 2.6, canY: 3.7, canR: 2.1, leaves: ['#d8c2ff', '#c7a8f5', '#ffffff'] },
   crystalTree: { make: crystalTree, trunkR: 0.3, trunkH: 2.4, canY: 3, canR: 1.2, leaves: null, glow: true },
+  barrelC: { make: barrelCactus, trunkR: 0.55, trunkH: 1.1, canY: 0, canR: 0, leaves: null, under: true, sc: [0.7, 0.7] },
+  prickly: { make: prickly, trunkR: 0.6, trunkH: 1.6, canY: 0, canR: 0, leaves: null, under: true, sc: [0.8, 0.6] },
+  organ: { make: organ, trunkR: 0.75, trunkH: 4.2, canY: 0, canR: 0, leaves: null, sc: [0.8, 0.5] },
+  ocotillo: { make: ocotillo, trunkR: 0, trunkH: 0, canY: 2.2, canR: 1.3, leaves: ['#e8402a', '#6e7a3a'], sc: [0.8, 0.5] },
   fir: { make: fir, trunkR: 0.42, trunkH: 12, canY: 5.5, canR: 2.6, leaves: ['#2c7040', '#3a8d56', '#7a5a34'], sc: [0.8, 0.75], spread: 2.3 },
   giant: { make: giant, trunkR: 0.85, trunkH: 10.5, canY: 12.2, canR: 3.1, leaves: ['#3d8c3a', '#6fb84a', '#a8d65a', '#e2c447'], sc: [0.85, 0.55], spread: 2.1 },
   fern: { make: fern, trunkR: 0, trunkH: 0, canY: 0.5, canR: 0.9, leaves: ['#3f8f3a', '#4fa346'], under: true, sc: [0.7, 0.7] },
@@ -251,6 +291,14 @@ function mushroom(glow) {
     part(Sph(0.48, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), glow ? '#5ef0ff' : '#e2343a', { s: [1, 0.75, 1], p: [0, 0.62, 0], paint: glow ? null : spots, glow: glow ? 0.8 : undefined }),
     part(Cyl(0.47, 0.47, 0.04, 12), '#f4ead6', { p: [0, 0.63, 0], glow: glow ? 0.4 : undefined })]);
 }
+// An ancient painted urn
+function urn() {
+  return merge([part(Sph(0.42, 10, 8), '#c9773f', { s: [1, 1.15, 1], p: [0, 0.52, 0], grad: [0.8, 1.1] }),
+    part(Cyl(0.43, 0.43, 0.08, 12), '#2f2520', { p: [0, 0.62, 0] }), part(Cyl(0.4, 0.4, 0.06, 12), '#e8b84a', { p: [0, 0.4, 0] }),
+    part(Cyl(0.17, 0.25, 0.42, 10), '#c9773f', { p: [0, 1.07, 0] }), part(Cyl(0.26, 0.19, 0.08, 10), '#b5652f', { p: [0, 1.3, 0] }),
+    part(Cyl(0.2, 0.23, 0.12, 10), '#b5652f', { p: [0, 0.06, 0] }),
+    part(new THREE.TorusGeometry(0.15, 0.04, 5, 8), '#b5652f', { p: [0.34, 0.98, 0], r: [Math.PI / 2, 0, 0] }), part(new THREE.TorusGeometry(0.15, 0.04, 5, 8), '#b5652f', { p: [-0.34, 0.98, 0], r: [Math.PI / 2, 0, 0] })]);
+}
 function porcini() {
   return merge([part(Cyl(0.2, 0.27, 0.6, 8), '#efe3c8', { p: [0, 0.3, 0], s: [1, 1, 1], grad: [0.85, 1.05] }),
     part(Sph(0.46, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), '#8a5a34', { s: [1, 0.68, 1], p: [0, 0.55, 0], grad: [0.8, 1.15] }),
@@ -281,6 +329,7 @@ export const PROP_DEFS = {
   iceblock: { make: iceblock, hx: 0.62, hy: 0.62, hz: 0.62, cy: 0.62, base: 0, breakAt: 9, retain: 0.7, bonus: 14, sound: 'ice', shards: ['#bfe9ff', '#e6f7ff'], label: 'Ice block' },
   crystal: { make: crystal, hx: 0.5, hy: 0.9, hz: 0.5, cy: 0.9, base: 0, breakAt: 5, retain: 0.85, bonus: 20, sound: 'crystal', shards: ['#b98bff', '#7af0ff', '#ff9be4'], label: 'Crystal' },
   mushroom: { make: () => mushroom(false), hx: 0.5, hy: 0.45, hz: 0.5, cy: 0.45, base: 0, breakAt: 3.5, retain: 0.9, bonus: 6, sound: 'squelch', shards: ['#e2343a', '#f4ead6'], label: 'Toadstool' },
+  urn: { make: urn, hx: 0.42, hy: 0.67, hz: 0.42, cy: 0.67, base: 0, breakAt: 3.5, retain: 0.9, bonus: 18, sound: 'pot', shards: ['#c9773f', '#2f2520', '#e8b84a'], label: 'Ancient urn' },
   porcini: { make: porcini, hx: 0.46, hy: 0.42, hz: 0.46, cy: 0.42, base: 0, breakAt: 3.5, retain: 0.9, bonus: 6, sound: 'squelch', shards: ['#8a5a34', '#efe3c8'], label: 'Mushroom' },
   glowshroom: { make: () => mushroom(true), hx: 0.5, hy: 0.45, hz: 0.5, cy: 0.45, base: 0, breakAt: 3.5, retain: 0.9, bonus: 12, sound: 'crystal', shards: ['#5ef0ff', '#f4ead6'], label: 'Glow shroom' },
 };
@@ -459,7 +508,97 @@ function cascade() {
   return { geo: merge(ps), boxes: [[0, 6.5, 3.2, 8.5, 6.5, 4.5]], r: 11, glow: true,
     falls: [[0, 13.7, -2.95, 3.0, 13.6]], foams: [[0, 0.22, -5.2, 3.2]], mist: [0, 0.6, -5.4], pool: [0, -7.4, 5.8] };
 }
-const LM_MAKERS = { windmill, farm, house, cabin, tower, bigrock, mesa, arch, adobe, chalet, icespire, bigshroom, island, spire, toadstool, log, cascade };
+// ---------- Ancient ruins in the desert canyon ----------
+const SAND = ['#dcb57e', '#cfa56c', '#e6c48e', '#d4ab72'];
+const ss = i => SAND[((Math.round(i) % SAND.length) + SAND.length) % SAND.length];
+const drift = (x, z, s) => part(Ico(s, 1), '#e9cf98', { p: [x, -s * 0.55, z], s: [1.4, 0.75, 1.2], grad: [0.85, 1.05] }); // a sand drift
+// A temple platform with two rows of columns (some broken), a beam or two still in place, and fallen drums
+function temple() {
+  const flute = (x, y, z, c) => { if (Math.cos(Math.atan2(z, x) * 10) > 0.45) c.multiplyScalar(0.88); };
+  const ps = [part(Box(15, 1.0, 10), '#cfa56c', { p: [0, 0.5, 0], grad: [0.78, 1] }), part(Box(13.4, 0.8, 8.4), '#dcb57e', { p: [0, 1.4, 0], grad: [0.85, 1] }),
+    part(Box(5, 0.5, 1.4), '#d4ab72', { p: [0, 0.25, -5.6] }), drift(-6.5, -4.5, 2.2), drift(7, 4.5, 2.6)];
+  const H = [6.5, 6.5, 3.1, 6.5, 1.6, 0.9, 6.5, 4.2, 6.5, 6.5], boxes = [[0, 0.9, 0, 7.5, 0.9, 5]];
+  H.forEach((h, i) => {
+    const x = -5.4 + (i % 5) * 2.7, z = i < 5 ? -2.8 : 2.8;
+    ps.push(part(Box(1.3, 0.3, 1.3), '#cfa56c', { p: [x, 1.95, z] }), part(Cyl(0.5, 0.56, h, 10), ss(i), { p: [x, 1.8 + h / 2, z], paint: flute, grad: [0.85, 1.05] }));
+    if (h > 6) ps.push(part(Box(1.45, 0.45, 1.45), '#e6c48e', { p: [x, 1.8 + h + 0.22, z] }));
+    boxes.push([x, 1.8 + h / 2, z, 0.55, h / 2, 0.55]);
+  });
+  ps.push(part(Box(4.3, 0.8, 1.35), '#d8b07a', { p: [-4.05, 9.2, -2.8] }), part(Box(4.3, 0.8, 1.35), '#d8b07a', { p: [4.05, 9.2, 2.8] }));
+  for (const [x, z, a] of [[8.8, -1.2, 0.4], [10.1, 1.4, -0.3], [-9.2, 2.6, 1.2], [3.2, -6.6, 1.5]]) ps.push(part(Cyl(0.5, 0.5, 1.35, 10), '#d4ab72', { p: [x, 0.42, z], r: [0, a, Math.PI / 2], paint: flute }));
+  return { geo: merge(ps), boxes, r: 10 };
+}
+// A tall obelisk with carved bands, and its broken tip lying beside it
+function obelisk() {
+  const ps = [part(Box(3.4, 1, 3.4), '#cfa56c', { p: [0, 0.5, 0] }), part(Box(2.5, 0.6, 2.5), '#d4ab72', { p: [0, 1.3, 0] }),
+    part(Cyl(0.78, 1.22, 11, 4), '#dcb57e', { p: [0, 7.1, 0], r: [0, Math.PI / 4, 0], grad: [0.82, 1.08] })];
+  for (let i = 0; i < 5; i++) { const y = 3.2 + i * 1.9, k = 1.22 - ((y - 1.6) / 11) * 0.44; ps.push(part(Cyl(k + 0.03, k + 0.03, 0.22, 4), '#b78a55', { p: [0, y, 0], r: [0, Math.PI / 4, 0] })); }
+  ps.push(part(Cone(0.6, 1.2, 4), '#e8b84a', { p: [3.6, 0.55, 1.4], r: [0.3, 0.6, Math.PI / 2 - 0.15], glow: 0.15 }), drift(1.2, 2.6, 1.6), drift(-1.8, -1.6, 1.3));
+  return { geo: merge(ps), boxes: [[0, 6.5, 0, 1.2, 6.5, 1.2]], r: 5, glow: true };
+}
+// A crumbling stepped pyramid with a stairway up the front and a little shrine on top
+function pyramid() {
+  const ps = [], boxes = [];
+  for (let i = 0; i < 6; i++) {
+    const w = 22 - i * 3.6;
+    ps.push(part(Box(w, 2.2, w), ss(i), { p: [0, 1.1 + i * 2.2, 0], grad: [0.82, 1.04] }));
+    boxes.push([0, 1.1 + i * 2.2, 0, w / 2, 1.1, w / 2]);
+  }
+  const L = Math.hypot(9, 13.2), stair = (x, y, z, c) => { if (((Math.floor(z * 2.5) % 2) + 2) % 2) c.multiplyScalar(0.84); };
+  ps.push(part(Box(4.4, 0.5, L), '#e6c48e', { p: [0, 6.6, -6.5], r: [-Math.atan2(13.2, 9), 0, 0], paint: stair }));
+  ps.push(part(Box(4.2, 3, 4.2), '#cfa56c', { p: [0, 14.7, 0] }), part(Box(1.3, 2, 0.2), '#3a2a1e', { p: [0, 14.2, -2.12] }), part(Box(5, 0.5, 5), '#dcb57e', { p: [0, 16.45, 0] }));
+  for (const [x, z, k] of [[10.5, -9.5, 1.2], [9, -11.2, 0.8], [11.8, -7.5, 0.9], [-10.8, 10.4, 1]]) ps.push(part(Box(1.6 * k, 1.1 * k, 1.3 * k), '#d4ab72', { p: [x, 0.4 * k, z], r: [0.2, x, 0.1] }));
+  ps.push(drift(-9, -10, 3), drift(10.5, 9, 3.4));
+  return { geo: merge(ps), boxes, r: 13 };
+}
+// A giant weathered stone head, half buried in the sand
+function stonehead() {
+  const stripes = (x, y, z, c) => { if (((Math.floor(y * 1.6) % 2) + 2) % 2) c.set('#c8995e'); };
+  return { geo: merge([part(Box(5.8, 4.6, 4.2), '#dcb57e', { p: [0, 3.3, 1.0], paint: stripes }), part(Ico(3.1, 1), '#d8b07a', { s: [0.86, 1.12, 0.95], p: [0, 2.6, -0.5], grad: [0.85, 1.05] }),
+    part(Box(3.6, 0.55, 1.1), '#cfa56c', { p: [0, 4.0, -2.75] }), part(Box(0.75, 1.5, 1.2), '#d4ab72', { p: [0, 2.75, -3.35], r: [-0.12, 0, 0] }),
+    part(Box(0.95, 0.35, 0.3), '#5a4630', { p: [-0.95, 3.45, -3.3] }), part(Box(0.95, 0.35, 0.3), '#5a4630', { p: [0.95, 3.45, -3.3] }),
+    part(Box(1.6, 0.25, 0.3), '#8a6a44', { p: [0, 1.75, -3.28] }), part(Box(0.15, 2.4, 0.2), '#a8794a', { p: [1.6, 3.4, -2.6], r: [0, 0, 0.35] }),
+    drift(0, -1.5, 4.6), drift(3.5, 2, 3)]), boxes: [[0, 3, 0, 3, 3, 3]], r: 6 };
+}
+// A crumbling stone wall with an archway, built of blocks
+function ruinwall() {
+  const ps = [], boxes = [];
+  const col = (x0, n, top) => { for (let r = 0; r < top; r++) for (let i = 0; i < n; i++) { if (r === top - 1 && hash1(x0 * 7 + i * 3.1 + r) < 0.4) continue; ps.push(part(Box(1.18, 0.62, 1.2), ss(i + r * 3 + x0), { p: [x0 + i * 1.2 + (r % 2 ? 0.3 : 0), 0.31 + r * 0.62, 0] })); } };
+  col(-9, 5, 8); col(3.6, 4, 5); col(-3.3, 1, 7); col(2.3, 1, 7);
+  ps.push(part(new THREE.TorusGeometry(2.2, 0.62, 6, 10, Math.PI), '#d4ab72', { p: [-0.5, 4.4, 0] }));
+  for (const [x, z, a] of [[6.5, -2.2, 0.5], [7.6, -1.4, 1.2], [-6, -2.6, 0.2], [0.8, -2.4, 2]]) ps.push(part(Box(1.18, 0.62, 1.2), '#d4ab72', { p: [x, 0.3, z], r: [0.1, a, 0.15] }));
+  ps.push(drift(-6, 1.6, 2), drift(6, 1.5, 1.6));
+  boxes.push([-6.3, 2.5, 0, 3.2, 2.5, 0.7], [5.6, 1.6, 0, 2.6, 1.6, 0.7], [-2.7, 2.2, 0, 0.7, 2.2, 0.7], [1.7, 2.2, 0, 0.7, 2.2, 0.7]);
+  return { geo: merge(ps), boxes, r: 9 };
+}
+// Hoodoos: tall pillars of banded rock, each with a dark cap stone
+function hoodoos() {
+  const bands = ['#c4683e', '#e09a62', '#b5552f', '#e8b07a', '#cf7a48'], ps = [], boxes = [];
+  for (const [x, z, h, r] of [[0, 0, 11, 1.5], [3.6, 1.8, 8, 1.2], [-3.2, 2.4, 6.5, 1.1], [1.2, 4.6, 9.5, 1.3]]) {
+    const n = Math.round(h / 1.4);
+    for (let i = 0; i < n; i++) { const k = 1 - 0.18 * Math.sin(i * 1.7 + x); ps.push(part(Cyl(r * k * 0.9, r * k, h / n + 0.02, 7), bands[(((i + Math.round(x)) % bands.length) + bands.length) % bands.length], { p: [x, (i + 0.5) * (h / n), z], r: [0, i, 0] })); }
+    ps.push(part(Ico(r * 1.35, 0), '#7a4a32', { s: [1.2, 0.55, 1.1], p: [x, h + r * 0.3, z] }));
+    boxes.push([x, h / 2, z, r * 0.8, h / 2, r * 0.8]);
+  }
+  return { geo: merge(ps), boxes, r: 7 };
+}
+// A huge ancient gateway standing over the throwing lane (pillars outside the lane, the lintel high above it)
+function gate() {
+  const ps = [], boxes = [];
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 7; i++) ps.push(part(Box(3.4 - (i % 2) * 0.2, 3.2, 3.4 - (i % 2) * 0.2), ss(i + (s > 0 ? 1 : 0)), { p: [s * 24 + (i % 3 - 1) * 0.08, 1.6 + i * 3.2, 0], grad: [0.88, 1.04] }));
+    ps.push(part(Box(4.6, 1, 4.6), '#e6c48e', { p: [s * 24, 22.9, 0] }), part(Box(4.6, 1.2, 4.6), '#cfa56c', { p: [s * 24, 0.4, 0] }), drift(s * 24, -2.6, 3), drift(s * 25.5, 2.4, 2.4));
+    boxes.push([s * 24, 11.7, 0, 2.2, 11.7, 2.2]);
+  }
+  for (let i = 0; i < 9; i++) { if (i === 0) continue; ps.push(part(Box(5.96, 2.8, 3.6), ss(i * 2), { p: [-24 + i * 6, 24.8, 0], grad: [0.86, 1.04] })); }
+  ps.push(part(Box(2.6, 1.4, 3.6), ss(3), { p: [-25.4, 24.0, 0], r: [0, 0, 0.12] }), part(Box(4, 2.4, 3.2), '#d4ab72', { p: [-29.5, 1.1, -3], r: [0.2, 0.6, 0.15] }));
+  ps.push(part(Box(51, 0.45, 3.9), '#b78a55', { p: [0.6, 23.3, 0] }), part(Cyl(2.1, 2.1, 0.35, 16), '#e8b84a', { p: [0, 24.8, -1.95], r: [Math.PI / 2, 0, 0], glow: 0.25 }),
+    part(Cyl(1.3, 1.3, 0.4, 16), '#c98f2e', { p: [0, 24.8, -2.05], r: [Math.PI / 2, 0, 0], glow: 0.2 }));
+  boxes.push([1.5, 24.8, 0, 26, 1.5, 1.85]);
+  return { geo: merge(ps), boxes, r: 3, glow: true, noAO: true };
+}
+const LM_MAKERS = { windmill, farm, house, cabin, tower, bigrock, mesa, arch, adobe, chalet, icespire, bigshroom, island, spire, toadstool, log, cascade,
+  temple, obelisk, pyramid, stonehead, ruinwall, hoodoos, gate };
 const lmCache = {};
 export const landmark = type => lmCache[type] || (lmCache[type] = LM_MAKERS[type]());
 

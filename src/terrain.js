@@ -35,15 +35,15 @@ export const BIOMES = [
     props: [['mushroom', 1.6], ['porcini', 1.3], ['crate', 0.3], ['pumpkin', 0.15]], propGroups: 2.2, fences: 0.3,
     landmarks: [['cascade', 1.7], ['toadstool', 1.1], ['log', 0.9], ['cabin', 0.6], ['tower', 0.5], ['bigrock', 0.5]],
     leaves: { rate: 6, colors: ['#7cc24a', '#a8d65a', '#e9c63c', '#f2a83a'] }, weather: 1 },
-  { id: 'desert', name: 'Sunny Desert', icon: '🌵', start: 4000,
-    hill: 5, wall: 28, dune: 7, ridge: 0, mesa: 1, river: 0.15, snowLine: 999, wind: 1.4,
-    c: { grass: '#b4b65e', lane: '#bcbd66', tip: '#d8d27a', dirt: '#d6a56c', mud: '#8a5b37', sand: '#efd394', rock: '#cc7c4c', snow: '#f4f8fc', bed: '#b39463',
+  { id: 'desert', name: 'Desert', icon: '🌵', start: 4000,
+    hill: 5, wall: 28, dune: 4.5, ridge: 0, mesa: 0.35, canyon: 1, river: 0.15, snowLine: 999, wind: 1.5,
+    c: { grass: '#b4b65e', lane: '#bcbd66', tip: '#d8d27a', dirt: '#d6a56c', mud: '#8a5b37', sand: '#efd394', rock: '#c97548', snow: '#f4f8fc', bed: '#b39463',
       sky: '#3f9de9', horizon: '#ffe6c0', fog: '#fbe1bb', hemiSky: '#fff1dc', hemiGround: '#b88a52', sun: '#ffe6b8', mtn: '#c98a5e', mtnSnow: '#e9b98a', water: '#3fc0d0', waterDeep: '#1f7b96' },
     fogNear: 190, fogFar: 820, sunI: 2.6, hemiI: 1.3,
     grassD: 0.07, grassH: [0.3, 0.55], flowerD: 0.06, flowers: ['#ff7b3a', '#ff5c8a', '#ffd23f'],
-    trees: [['cactus', 20], ['cactusBig', 4]], rocks: 9,
-    props: [['barrel', 1], ['crate', 0.7], ['cactusS', 1.2], ['pot', 0.9]], fences: 0,
-    landmarks: [['mesa', 1.3], ['arch', 0.5], ['adobe', 0.8]],
+    trees: [['cactus', 12], ['cactusBig', 5], ['organ', 5], ['ocotillo', 5], ['barrelC', 14], ['prickly', 12]], rocks: 12,
+    props: [['urn', 1.1], ['pot', 0.9], ['cactusS', 1.2], ['barrel', 0.5], ['crate', 0.25]], fences: 0,
+    landmarks: [['temple', 1], ['obelisk', 1], ['ruinwall', 1], ['stonehead', 0.7], ['pyramid', 0.6], ['hoodoos', 1.1], ['arch', 0.5], ['adobe', 0.35]], lmX: [24, 22],
     leaves: null, weather: 2 },
   { id: 'peaks', name: 'Frozen Peaks', icon: '❄️', start: 6000,
     hill: 12, wall: 80, dune: 0, ridge: 55, mesa: 0, river: 0.4, snowLine: 0, wind: 1.6,
@@ -154,6 +154,17 @@ export function riversBetween(z0, z1) {
 }
 
 // ---------- Height ----------
+// Desert canyon: the lane runs along a wide canyon floor between layered red-rock walls with flat tops.
+// Each side has two cliffs with a ledge between them; here and there a side canyon cuts back into the wall.
+function canyonH(x, z) {
+  const ax = Math.abs(x), sd = x < 0 ? 1 : 0;
+  let xw = 56 + (fbm(z * 0.0042 + sd * 17.3, 3.1 + sd * 5.3, 2) - 0.5) * 48 + (vnoise(z * 0.045 + sd * 9.7, 4.4) - 0.5) * 6;
+  xw += smooth(0.6, 0.76, vnoise(z * 0.0085 + sd * 31.1, 12.7)) * 95; // side canyons
+  if (ax <= xw) return 0;
+  const H = 34 + fbm(x * 0.006 + 2.1, z * 0.006 - 4.4, 2) * 30, ledge = 7 + vnoise(z * 0.02 + sd * 5.5, 2.9) * 12;
+  const k = 0.5 + vnoise(z * 0.013, sd * 7.1 + 1.3) * 0.2;
+  return H * k * smooth(xw, xw + 7, ax) + H * (1 - k) * smooth(xw + 7 + ledge, xw + 14 + ledge, ax);
+}
 // Gentle rises and dips along the lane. It only changes along z, so the lane stays level from side to side;
 // it is flat at the start and around every river crossing, so the thrower and the bridges sit at 0.
 let lzK = NaN, lzV = 0;
@@ -177,11 +188,11 @@ export function terrainH(x, z) {
   let h = L;
   if (ax > LANE) {
     weights(z);
-    let hill = 0, wall = 0, dune = 0, ridge = 0, mesa = 0;
+    let hill = 0, wall = 0, dune = 0, ridge = 0, mesa = 0, canyon = 0;
     for (let i = 0; i < 5; i++) {
       const w = W[i]; if (!w) continue;
       const b = BIOMES[i];
-      hill += b.hill * w; wall += b.wall * w; dune += b.dune * w; ridge += b.ridge * w; mesa += b.mesa * w;
+      hill += b.hill * w; wall += b.wall * w; dune += b.dune * w; ridge += b.ridge * w; mesa += b.mesa * w; canyon += (b.canyon || 0) * w;
     }
     let g = Math.max(-2, (fbm(x * 0.0075, z * 0.0075, 4) - 0.3) * hill * 1.7);
     // smaller knolls and slopes on top of the big hills
@@ -194,6 +205,7 @@ export function terrainH(x, z) {
     if (dune > 0) { const d = 1 - Math.abs(Math.sin(x * 0.03 + z * 0.018 + vnoise(x * 0.012, z * 0.012) * 5)); g += d * d * dune * smooth(LANE, 60, ax); }
     if (ridge > 0) g += ridged(x * 0.0055 + 3.1, z * 0.0055, 4) * ridge * smooth(50, 170, ax);
     if (mesa > 0) { const m = fbm(x * 0.0045 + 40, z * 0.0045 - 7, 3); g += smooth(0.56, 0.6, m) * 26 * mesa * smooth(45, 90, ax); }
+    if (canyon > 0) g += canyonH(x, z) * canyon;
     h = L + g * smooth(LANE, LANE + BLEND, ax);
   }
   if (ax > XMAX + 60) { RI.r = null; RI.d = 1e9; RI.fallT = 0; } // rivers end in the hills
@@ -299,6 +311,7 @@ export function surfaceAt(x, z) {
 }
 
 // ---------- Colours ----------
+const STRATA = ['#c4683e', '#de9a62', '#b5552f', '#e8b98a', '#cc7448', '#a94c2c', '#e3a86f'].map(c => new THREE.Color(c)); // canyon rock layers
 const FIELD = ['#e8cf63', '#5fa33f', '#a57a4a', '#d9c24e', '#a98ad8', '#78b84a'].map(c => new THREE.Color(c));
 const _t = new THREE.Color();
 // Vertex colour of the terrain. Must be called right after terrainH(x, z) (it reads the river lookup).
@@ -334,6 +347,11 @@ export function terrainColor(x, z, h, ny, out) {
     }
   } else if (key === 'ice') out.copy(BIOMES[3].col.ice);
   else out.copy(B.col[key] || B.col.grass);
+  // layered rock in the desert canyon walls (flat ledges and tops show it faintly through the sand)
+  if (B.id === 'desert' && h > 3 && key !== 'ice') {
+    const t = Math.floor((h + vnoise(x * 0.015, z * 0.015) * 4) / 4.2);
+    out.lerp(STRATA[((t % 7) + 7) % 7], (key === 'rock' ? 0.85 : 0.35) * smooth(3, 8, h));
+  }
   // snow on the high ground
   let sl = 0; for (let i = 0; i < 5; i++) if (W[i]) sl += BIOMES[i].snowLine * W[i];
   if (h > sl && key !== 'ice') out.lerp(_t.set(ny > 0.62 ? '#f4f8fc' : '#c9d3df'), smooth(sl, sl + 10, h) * (ny > 0.55 ? 1 : 0.4));

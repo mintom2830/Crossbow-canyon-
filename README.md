@@ -27,7 +27,7 @@ Each area is 2000 m long. Throw far enough to **discover** each one. The first t
 |---|---|---|---|
 | 🌻 Countryside | 0 m | Flower meadows, fences, a farm with a red barn, a windmill, cows, sheep, chickens, a waterfall and a rainbow | — |
 | 🌲 Forest | 2000 m | Tall spruces and giant trees, ferns, mushrooms everywhere (and giant toadstools), mossy fallen logs, waterfalls pouring off cliffs, wooden bridges with lanterns, deer, rabbits, a woodpecker and a cuckoo | $1,500 |
-| 🌵 Sunny Desert | 4000 m | Dunes, cactus, red mesas, lizards, camels, rolling tumbleweeds, circling vultures | $6,000 |
+| 🌵 Desert | 4000 m | A red-rock canyon, five kinds of cactus, blowing sand and dust devils, ancient ruins (temples, obelisks, a stepped pyramid, a giant stone head, giant gateways over the lane), hoodoos, lizards, camels, tumbleweeds, circling vultures | $6,000 |
 | ❄️ Frozen Peaks | 6000 m | Snowy pines, frozen rivers you slide across, goats, penguins, snowmen, ice blocks | $20,000 |
 | ✨ Mystic Valley | 8000 m | Pink blossom trees, glowing crystals and mushrooms, fairies, spirit deer, floating islands | $60,000 |
 
@@ -52,8 +52,17 @@ in the Forest have timber arches and lanterns, and smaller wooden footbridges cr
 spruces and giant trees crowd up to the edge of the lane, and mushrooms grow all over the forest floor, around the trees and
 on fallen logs. Big ones in the lane can be smashed.
 
+### The Desert
+The lane runs along the floor of a wide canyon. Layered red-rock walls rise on both sides in two cliffs with a ledge
+between them, and side canyons cut back into them here and there. Saguaros, organ pipe cactus, ocotillo, prickly pear and
+barrel cactus grow on the canyon floor between ancient ruins: temples with broken columns, obelisks, a crumbling stepped
+pyramid, a giant stone head half buried in the sand, old walls with archways, and rock hoodoos. Every so often a giant
+ancient gateway stands right over the lane (its top is solid, so a throw can hit it). The wind blows sand along the
+ground in streaks, dust devils spin across the canyon, and when the wind gusts the air fills with sandy haze and you can
+hear the sand hiss. Painted ancient urns can be smashed for a big bonus.
+
 ### Smash things
-Fences, bridge rails, crates, hay bales, pumpkins, barrels, clay pots, mushrooms, small cactus, snowmen, ice blocks and crystals all break when your throw
+Fences, bridge rails, crates, hay bales, pumpkins, barrels, clay pots, ancient urns, mushrooms, small cactus, snowmen, ice blocks and crystals all break when your throw
 hits them hard enough, and each one smashed pays a little bonus. Trees, rocks and buildings are solid: your throw bounces off them.
 
 ### Camera and feel
@@ -144,4 +153,4 @@ npm run build   # bundles src/main.js + three.js into index.html
 For testing, `window.__toss` in the browser console has helpers: `__toss.look(x, y, z, lookX, lookY, lookZ)` moves the
 camera anywhere in the world (call `__toss.look()` to go back), `__toss.simulate(...)` runs a whole throw instantly,
 `__toss.world` / `__toss.wildlife` expose stats, `__toss.fx.level` is the speed-effect strength, and
-`__toss.audioState()` shows the sound levels.
+`__toss.audioState()` shows the sound levels, and `__toss.world.dustDevil(x, z)` starts a dust devil.

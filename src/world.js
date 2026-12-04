@@ -22,7 +22,7 @@ function makeCols(steps) {
   return out.concat(half);
 }
 // Terrain columns: fine in the lane, coarser further out (two levels of detail).
-const COLS = [makeCols([[21, 1.5], [60, 3], [140, 7], [XMAX, 26], [T.XFAR, 75]]), makeCols([[21, 3.5], [60, 7.8], [140, 16], [XMAX, 52], [T.XFAR, 150]])];
+const COLS = [makeCols([[21, 1.5], [60, 3], [140, 4], [XMAX, 26], [T.XFAR, 75]]), makeCols([[21, 3.5], [60, 7.8], [140, 9], [XMAX, 52], [T.XFAR, 150]])];
 const ROWSTEP = [1.5, 4];
 
 // GLSL helpers shared by the custom shaders
@@ -259,11 +259,13 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     const home = HOME[ch.ci];
     if (home) for (const [type, x, z, yaw] of home) lms.push({ type, x, z, yaw });
     else if (ch.ci > 2) {
+      // now and then a giant ancient gateway stands over the lane in the desert
+      if (Wc[2] > 0.95 && hash2(ch.ci, 77) < 0.13 && !nearRiver(0, z0 + 24, 40)) lms.push({ type: 'gate', x: 0, z: z0 + 24, yaw: 0 });
       const b = BIOMES[T.biomeIndexAt(zc)], n = R() < 0.7 ? 1 : R() < 0.5 ? 2 : 0;
       for (let i = 0; i < n; i++) {
         const type = pickW(b.landmarks, R()), side = R() < 0.5 ? -1 : 1;
         const L = M.landmark(type);
-        const x = side * (58 + R() * 120), z = z0 + R() * CH;
+        const x = side * (b.lmX ? b.lmX[0] + L.r * 0.7 + R() * b.lmX[1] : 58 + R() * 120), z = z0 + R() * CH;
         if (nearRiver(x, z, 26)) continue;
         const yaw = type === 'windmill' ? side * (0.2 + R() * 0.3) : side * (Math.PI / 2 - 0.45 - R() * 0.4);
         lms.push({ type, x, z, yaw, L });
@@ -308,7 +310,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
         ch.boxes.push({ x: l.x + bx * cs + bz * sn, y: y + by, z: l.z - bx * sn + bz * cs, hx: swap ? hz : hx, hy, hz: swap ? hx : hz });
       }
       ch.excl.push([l.x, l.z, L.r + 2]);
-      if (!L.float) ao.push([l.x, l.z, L.r * 0.8]);
+      if (!L.float && !L.noAO) ao.push([l.x, l.z, L.r * 0.8]);
       if (L.pasture) ch.pastures.push({ x: l.x + L.pasture[0] * cs + L.pasture[1] * sn, z: l.z - L.pasture[0] * sn + L.pasture[1] * cs });
     }
     if (ch.ci >= 1 && ch.ci <= 3) ch.pastures.push({ x: -44, z: z0 + 24 }, { x: 46, z: z0 + 30 });
@@ -1108,13 +1110,78 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     for (const vis of riverVis.values()) fix(vis.props);
   }
 
+  // ---------- Blowing sand (desert): low streamers racing over the ground, and dust devils ----------
+  const SANDN = 70;
+  const sandTex = canvasTex(128, 32, (x, w, h) => {
+    const g = x.createLinearGradient(0, 0, w, 0);
+    g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.3, 'rgba(255,255,255,0.75)'); g.addColorStop(0.7, 'rgba(255,255,255,0.5)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = g; x.fillRect(0, 0, w, h);
+    x.fillStyle = 'rgba(255,255,255,0.35)';
+    for (let i = 0; i < 16; i++) x.fillRect(Math.random() * w * 0.6, Math.random() * h, w * (0.2 + Math.random() * 0.4), 1.5);
+    const v = x.createLinearGradient(0, 0, 0, h);
+    v.addColorStop(0, 'rgba(0,0,0,1)'); v.addColorStop(0.5, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,1)');
+    x.globalCompositeOperation = 'destination-out'; x.fillStyle = v; x.fillRect(0, 0, w, h);
+  });
+  const sandGeo = new THREE.BufferGeometry(); // a low upright sheet crossed with a flat one
+  sandGeo.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0, -0.5, 0.08, -0.5, 0.5, 0.08, -0.5, 0.5, 0.08, 0.5, -0.5, 0.08, 0.5], 3));
+  sandGeo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1], 2));
+  sandGeo.setIndex([0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6]);
+  const sandA = new Float32Array(SANDN); sandGeo.setAttribute('iAlpha', new THREE.InstancedBufferAttribute(sandA, 1).setUsage(THREE.DynamicDrawUsage));
+  const sandMesh = new THREE.InstancedMesh(sandGeo, iaPatch(new THREE.MeshBasicMaterial({ map: sandTex, color: 0xfff7e6, transparent: true, depthWrite: false, side: THREE.DoubleSide }), 'sand'), SANDN);
+  sandMesh.frustumCulled = false; sandMesh.renderOrder = 3; sandMesh.count = 0;
+  scene.add(sandMesh);
+  const sandS = Array.from({ length: SANDN }, () => ({ life: 0, max: 1 }));
+  const devils = [{ t: 0 }, { t: 0 }];
+  let sandLevel = 0;
+  function updateSand(dt, t, cam) {
+    const gust = Math.max(0, Math.sin(t * 0.61)), wind = U.wind.value;
+    const gy0 = T.groundHeight(cam.x, cam.z), low = 1 - smooth(18, 60, cam.y - gy0);
+    sandLevel += (BW[2] * low * (0.45 + 0.55 * gust) - sandLevel) * Math.min(1, dt * 1.5);
+    if (sandLevel < 0.01) { sandMesh.count = 0; return; }
+    const sp0 = 5 + 8 * wind.z, yaw = Math.atan2(-wind.y, wind.x);
+    _q.setFromAxisAngle(UPV, yaw);
+    for (let i = 0; i < SANDN; i++) {
+      const q = sandS[i];
+      q.life -= dt;
+      if (q.life <= 0 || Math.abs(q.x - cam.x) > 60 || q.z < cam.z - 25 || q.z > cam.z + 110) {
+        q.x = cam.x + (Math.random() - 0.5) * 100 - wind.x * 12; q.z = cam.z - 10 + Math.random() * 110 - wind.y * 12;
+        q.max = q.life = 2 + Math.random() * 2.5; q.len = 5 + Math.random() * 8; q.h = 0.5 + Math.random() * 1.6; q.w = 1 + Math.random() * 2; q.sp = 0.75 + Math.random() * 0.5;
+      }
+      q.x += wind.x * sp0 * q.sp * dt; q.z += wind.y * sp0 * q.sp * dt;
+      const wet = T.waterAt(q.x, q.z), gy = wet ? WL : T.groundHeight(q.x, q.z);
+      sandMesh.setMatrixAt(i, _m4.compose(_p.set(q.x, gy - 0.05, q.z), _q, _s.set(q.len, q.h, q.w)));
+      sandA[i] = wet ? 0 : sandLevel * 0.85 * Math.min(1, (q.max - q.life) / 0.6, q.life / 0.8);
+    }
+    sandMesh.count = SANDN; sandMesh.instanceMatrix.needsUpdate = true; sandGeo.attributes.iAlpha.needsUpdate = true;
+    // dust devils: spinning columns of sand that wander across the canyon floor
+    for (const d of devils) {
+      if (d.t <= 0) {
+        if (BW[2] > 0.6 && Math.random() < dt * 0.12) {
+          const side = Math.random() < 0.5 ? -1 : 1;
+          Object.assign(d, { x: side * (LANE + 4 + Math.random() * 30), z: cam.z + 45 + Math.random() * 110, t: 9 + Math.random() * 8, r: 0.8 + Math.random() * 0.6, h: 8 + Math.random() * 9, ph: Math.random() * 6 });
+          d.max = d.t;
+        }
+        continue;
+      }
+      d.t -= dt;
+      d.x += (wind.x * 1.5 + Math.sin(t * 0.7 + d.ph) * 1.2) * dt; d.z += (wind.y * 1.5 + Math.cos(t * 0.5 + d.ph) * 1.2) * dt;
+      const k = Math.min(1, (d.max - d.t) / 1.5, d.t / 2) * BW[2], gy = T.groundHeight(d.x, d.z);
+      for (let i = 0; i < 5; i++) {
+        if (Math.random() > k) continue;
+        const hh = Math.pow(Math.random(), 1.3) * d.h, rr = d.r * (0.4 + (hh / d.h) * 2.2), a = Math.random() * 6.283;
+        fxp.set(d.x + Math.cos(a) * rr, gy + hh, d.z + Math.sin(a) * rr);
+        emit(fxp, _v.set(-Math.sin(a) * 6 + wind.x * 2, 2 + Math.random() * 2.5, Math.cos(a) * 6 + wind.y * 2), Math.random() < 0.5 ? '#c99d66' : '#b8895a', 0.8 + Math.random() * 0.6, 0.9 + Math.random() * 1.3, 1.5);
+      }
+    }
+  }
+
   // ---------- Per-frame ----------
   const mix5 = (key, out) => { out.setRGB(0, 0, 0); for (let i = 0; i < 5; i++) if (BW[i]) { const c = BIOMES[i].col[key]; out.r += c.r * BW[i]; out.g += c.g * BW[i]; out.b += c.b * BW[i]; } return out; };
   const num5 = key => { let s = 0; for (let i = 0; i < 5; i++) if (BW[i]) s += BIOMES[i][key] * BW[i]; return s; };
   const BW = new Float32Array(5);
   const wOff = V3(), wVel = V3();
   let leafT = 0, mistT = 0;
-  const nearInfo = { water: 1e9, fall: 1e9 };
+  const nearInfo = { water: 1e9, fall: 1e9, gust: 0 };
   function update(dt, t, ctx) {
     const cam = ctx.cam;
     U.time.value = t;
@@ -1128,6 +1195,10 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     // high up the haze stays fairly close, so the far ends of the world melt into it
     scene.fog.near = num5('fogNear') + cam.y * 0.6;
     scene.fog.far = num5('fogFar') + cam.y * 1.2;
+    // desert gusts fill the air with sand haze
+    nearInfo.gust = Math.max(0, Math.sin(t * 0.61));
+    const haze = BW[2] * nearInfo.gust ** 2 * 0.4;
+    if (haze > 0.005) { scene.fog.near *= 1 - haze * 0.7; scene.fog.far *= 1 - haze; scene.fog.color.lerp(_c.set('#ecd2a2'), haze); }
     mix5('hemiSky', hemi.color); mix5('hemiGround', hemi.groundColor); hemi.intensity = num5('hemiI');
     mix5('sun', sun.color); sun.intensity = num5('sunI') * (0.92 + 0.08 * Math.sin(t * 0.05));
     mix5('mtn', mtnRock.color); mix5('mtnSnow', mtnSnow.color);
@@ -1221,6 +1292,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
       }
     }
     if (mistT > 0.05) mistT = 0;
+    updateSand(dt, t, cam);
     flushShadows();
     if (warm.length) { const t0 = performance.now(); while (warm.length && performance.now() - t0 < 1.5) warm.shift()(); }
   }
@@ -1230,12 +1302,15 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
   function setPointScale(s) { wU.uScale.value = s; }
   // Spots for animals: pastures near farms, open ground beside the lane.
   function pasturesNear(z0, z1) { const out = []; for (const ch of chunks.values()) if (ch.z0 + CH > z0 && ch.z0 < z1) out.push(...ch.pastures); return out; }
+  // for testing: the blowing sand's strength and live dust devils, and a way to start one
+  const sandState = () => ({ level: +sandLevel.toFixed(2), streamers: sandMesh.count, devils: devils.filter(d => d.t > 0).length });
+  function dustDevil(x, z) { Object.assign(devils[0], { x, z, t: 14, max: 14, r: 1, h: 13, ph: 0 }); }
   function stats() { let g = 0, f = 0, tr = 0; for (const ch of chunks.values()) { g += ch.grass ? ch.grass.count : 0; f += ch.flowers ? ch.flowers.count : 0; tr += ch.trees.length; } return { chunks: chunks.size, grass: g, flowers: f, trees: tr, rivers: riverVis.size }; }
 
   return {
     update, prime, collide, reset, impactFX, rollFX, splash, mark, leafBurst, setPointScale, pasturesNear, stats, shadow,
     groundHeight: T.groundHeight, groundNormal: T.groundNormal, surfaceAt: T.surfaceAt, waterAt: T.waterAt,
     biomeIndexAt: T.biomeIndexAt, weights: T.weights, BIOMES, SURF, WL, LANE, U, nearInfo, sun, GRAD,
-    chunks, riverVis,
+    chunks, riverVis, sandState, dustDevil,
   };
 }
