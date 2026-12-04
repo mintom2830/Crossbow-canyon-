@@ -28,7 +28,7 @@ Each area is 2000 m long. Throw far enough to **discover** each one. The first t
 | 🌻 Countryside | 0 m | Flower meadows, fences, a farm with a red barn, a windmill, cows, sheep, chickens, a waterfall and a rainbow | — |
 | 🌲 Forest | 2000 m | Tall spruces and giant trees, ferns, mushrooms everywhere (and giant toadstools), mossy fallen logs, waterfalls pouring off cliffs, wooden bridges with lanterns, deer, rabbits, a woodpecker and a cuckoo | $1,500 |
 | 🌵 Desert | 4000 m | A red-rock canyon, five kinds of cactus, blowing sand and dust devils, ancient ruins (temples, obelisks, a stepped pyramid, a giant stone head, giant gateways over the lane), hoodoos, lizards, camels, tumbleweeds, circling vultures | $6,000 |
-| ❄️ Frozen Peaks | 6000 m | Snowy pines, frozen rivers you slide across, goats, penguins, snowmen, ice blocks | $20,000 |
+| 🏔️ Snow Mountains | 6000 m | Falling snow and snow showers, frozen lakes (some right across the lane, so your throw slides over them) and mountain tarns, snowy log cabins and A-frame lodges with smoking chimneys and icicles, ice-fishing huts, snowy firs and pines, frozen rivers, woodpiles, snowmen, ice blocks, goats, penguins | $20,000 |
 | ✨ Mystic Valley | 8000 m | Pink blossom trees, glowing crystals and mushrooms, fairies, spirit deer, floating islands | $60,000 |
 
 ### Alive
@@ -61,8 +61,15 @@ ancient gateway stands right over the lane (its top is solid, so a throw can hit
 ground in streaks, dust devils spin across the canyon, and when the wind gusts the air fills with sandy haze and you can
 hear the sand hiss. Painted ancient urns can be smashed for a big bonus.
 
+### The Snow Mountains
+The lane runs up a snowy valley between steep mountainsides. Snow falls all the time, and every few minutes a snow shower
+rolls through: the flakes get thicker and the far end of the valley fades into white. Frozen lakes lie right across the
+lane, so a throw that lands on one slides a long way over the ice; smaller lakes sit in hollows up on the mountainsides,
+each with an ice-fishing hut. Snowy log cabins and A-frame lodges with warm windows, icicles along the eaves and smoke
+curling from their chimneys stand among snow-covered firs and pines, next to woodpiles, snowmen and blocks of ice.
+
 ### Smash things
-Fences, bridge rails, crates, hay bales, pumpkins, barrels, clay pots, ancient urns, mushrooms, small cactus, snowmen, ice blocks and crystals all break when your throw
+Fences, bridge rails, crates, hay bales, pumpkins, barrels, clay pots, ancient urns, mushrooms, small cactus, woodpiles, snowmen, ice blocks and crystals all break when your throw
 hits them hard enough, and each one smashed pays a little bonus. Trees, rocks and buildings are solid: your throw bounces off them.
 
 ### Camera and feel

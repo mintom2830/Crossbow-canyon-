@@ -1601,7 +1601,7 @@ const AREA_DESC = [
   'Flower meadows, fences, windmills, farms, cows, sheep and a waterfall.',
   'Tall trees, mushrooms, waterfalls and wooden bridges, with deer and rabbits.',
   'Cacti, red-rock canyons, blowing sand and ancient ruins, with lizards and camels.',
-  'Snowy pines, ice you can slide on, frozen rivers, goats and penguins.',
+  'Falling snow, frozen lakes you can slide across and snowy cabins, with goats and penguins.',
   'Pink blossom trees, glowing crystals, fairies and floating islands.',
 ];
 let shownArea = -1, areaT = 0, vignette = 0, hitStop = 0;

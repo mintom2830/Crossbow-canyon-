@@ -166,6 +166,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
   const GRASS = M.grassGeo(), FLOWER = M.flowerGeo(), ROCK = M.rockGeo(), SHROOM = [0, 1, 2].map(M.shroomPatchGeo);
   const FOAM_GEO = new THREE.CircleGeometry(1, 24);
   const cascades = new Set(); // waterfalls that are landmarks (not on a river)
+  const chimneys = new Set(); // smoking chimneys of the snowy cabins
   // Models are built the first time they're needed; build the rest a little at a time in spare moments,
   // so reaching a new area doesn't stutter.
   const warm = [...Object.keys(M.TREE_DEFS).flatMap(t => [() => M.treeGeo(t, 1), () => M.treeGeo(t, 0)]),
@@ -275,8 +276,9 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     for (const l of lms) {
       const L = l.L || M.landmark(l.type);
       let lo = Infinity, hi = -Infinity;
-      for (const [dx, dz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const h = T.terrainH(l.x + dx * L.r * 0.7, l.z + dz * L.r * 0.7); lo = Math.min(lo, h); hi = Math.max(hi, h); }
-      if (hi - lo > 7 && !HOME[ch.ci]) continue;
+      let wet = false;
+      for (const [dx, dz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const h = T.terrainH(l.x + dx * L.r * 0.7, l.z + dz * L.r * 0.7); lo = Math.min(lo, h); hi = Math.max(hi, h); if (T.LK.L && T.LK.d < 1.6) wet = true; }
+      if ((hi - lo > 7 || lo < WL + 0.2 || wet) && !HOME[ch.ci]) continue;
       let y = L.float ? lo + 16 + hash2(ch.ci, 5) * 12 : lo - 0.25;
       if (L.pool) { // a waterfall's stone basin sits just above the ground inside it; the cliff behind must reach the ground
         const cs = Math.cos(l.yaw), sn = Math.sin(l.yaw), at = (lx, lz) => T.terrainH(l.x + lx * cs + lz * sn, l.z - lx * sn + lz * cs);
@@ -304,6 +306,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
         const c = { mist: g.localToWorld(V3(...L.mist)), w: L.falls[0][3] * 0.5, top: y + L.falls[0][1], dir: V3(0, 0, -1).applyAxisAngle(UPV, l.yaw) };
         ch.falls.push(c); cascades.add(c);
       }
+      if (L.smoke) { g.updateMatrixWorld(true); const c = { p: g.localToWorld(V3(...L.smoke)), t: Math.random() }; ch.smokes.push(c); chimneys.add(c); }
       scene.add(g); ch.lms.push(g);
       const cs = Math.cos(l.yaw), sn = Math.sin(l.yaw), swap = Math.abs(sn) > 0.7;
       for (const [bx, by, bz, hx, hy, hz] of L.boxes) {
@@ -329,7 +332,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
           if (T.pickBiome(x, z) !== bi || !clear(x, z)) continue;
           if (nearRiver(x, z, 3.5)) continue;
           const h = T.terrainH(x, z);
-          if (h < WL + 0.3 || quickSlope(x, z) > 2.6) continue;
+          if (h < WL + 0.3 || (T.LK.L && T.LK.d < 1.3) || quickSlope(x, z) > 2.6) continue;
           const s = def.sc ? def.sc[0] + R() * def.sc[1] : 0.85 + R() * 0.65;
           (trees[type] = trees[type] || []).push({ type, x, y: h - 0.15, z, s, yaw: R() * 6.28, b: 0.86 + R() * 0.28 });
         }
@@ -348,7 +351,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
       const n = Math.round(BIOMES[bi].rocks * Wc[bi] * (0.6 + R() * 0.8));
       for (let i = 0; i < n; i++) {
         const side = R() < 0.5 ? -1 : 1, z = z0 + R() * CH, x = side * (LANE + 3 + Math.pow(R(), 1.5) * 150);
-        if (!clear(x, z) || nearRiver(x, z, 2)) continue;
+        if (!clear(x, z) || nearRiver(x, z, 2) || T.terrainH(x, z) < WL + 0.3 || (T.LK.L && T.LK.d < 1.3)) continue;
         const s = 0.35 + Math.pow(R(), 2.2) * 2.4;
         rocks.push({ x, y: T.terrainH(x, z) - 0.1 * s, z, s, yaw: R() * 6.28, col: BIOMES[T.pickBiome(x, z)].col.rock, b: 0.9 + R() * 0.2 });
       }
@@ -370,7 +373,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     if (fenceK > 0.15 && R() < fenceK + 0.1 && ch.ci >= 0) {
       for (const side of [-1, 1]) for (let sgi = 0; sgi < 16; sgi++) {
         const x = side * 23.5, z = z0 + 1.5 + sgi * 3;
-        if (R() < 0.07 || nearRiver(x, z, 5) || T.surfaceAt(x, z).id === 'dirt' || T.surfaceAt(x, z - 1.4).id === 'dirt' || T.surfaceAt(x, z + 1.4).id === 'dirt') continue;
+        if (R() < 0.07 || nearRiver(x, z, 5) || T.onLake(x, z, 1.35) || T.surfaceAt(x, z).id === 'dirt' || T.surfaceAt(x, z - 1.4).id === 'dirt' || T.surfaceAt(x, z + 1.4).id === 'dirt') continue;
         addProp('fence', x, z, 0, 1);
       }
     }
@@ -460,7 +463,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
   }
   function makeChunk(ci, lod) {
     const ch = { ci, z0: ci * CH, lod: -1, terrain: null, grass: null, flowers: null, trees: [], treeMeshes: {}, rocks: [], rockMesh: null,
-      props: [], propMeshes: [], lms: [], boxes: [], anims: [], excl: [], pastures: [], falls: [] };
+      props: [], propMeshes: [], lms: [], boxes: [], anims: [], excl: [], pastures: [], falls: [], smokes: [] };
     populate(ch);
     setLod(ch, lod);
     chunks.set(ci, ch);
@@ -472,6 +475,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     for (const m of [...Object.values(ch.treeMeshes), ch.rockMesh, ch.aoMesh, ...ch.propMeshes]) if (m) { scene.remove(m); m.dispose(); }
     for (const g of ch.lms) scene.remove(g);
     for (const c of ch.falls) cascades.delete(c);
+    for (const c of ch.smokes) chimneys.delete(c);
     chunks.delete(ch.ci);
   }
   // Streams chunks around the camera: builds the most important missing work first, within a time budget.
@@ -667,6 +671,47 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     for (const r of want) if (!riverVis.has(r.k)) { buildRiver(r); if (!all) break; }
   }
 
+  // ---------- Frozen lakes: ice, snowy stones on the shore, and an ice-fishing hut on the bigger ones ----------
+  const lakeVis = new Map();
+  const FISH_HUT = M.fishHutGeo();
+  function lakeGeo(L) {
+    const N = 56, pos = [L.x0, L.y + 0.02, L.z0], uv = [0, 0], idx = [], c = Math.cos(L.ang), sn = Math.sin(L.ang);
+    for (let i = 0; i < N; i++) {
+      const a = (i / N) * Math.PI * 2, k = 1.32 / (1 + 0.08 * Math.sin(a * 3 + L.k) + 0.05 * Math.sin(a * 5 + L.k * 2));
+      const u = Math.cos(a) * k * L.rx, v = Math.sin(a) * k * L.rz;
+      pos.push(L.x0 + u * c - v * sn, L.y + 0.02, L.z0 + u * sn + v * c); uv.push(Math.cos(a), Math.sin(a));
+      idx.push(0, 1 + ((i + 1) % N), 1 + i);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(idx); g.computeVertexNormals(); g.computeBoundingSphere();
+    return g;
+  }
+  function buildLake(L) {
+    const vis = { L, objs: [] }, add = o => { scene.add(o); vis.objs.push(o); return o; };
+    const ice = add(new THREE.Mesh(lakeGeo(L), iceMat)); ice.receiveShadow = true; ice.renderOrder = 1;
+    const c = Math.cos(L.ang), sn = Math.sin(L.ang), at = (u, v) => [L.x0 + u * L.rx * c - v * L.rz * sn, L.z0 + u * L.rx * sn + v * L.rz * c];
+    const rocks = [];
+    for (let i = 0; i < 14; i++) {
+      const a = hash2(L.k, i + 70) * 6.283, k = 1.12 + hash2(L.k, i + 90) * 0.25, [x, z] = at(Math.cos(a) * k, Math.sin(a) * k);
+      if (Math.abs(x) < LANE + 2) continue;
+      const s = 0.5 + hash2(L.k, i + 110) * 1.3;
+      rocks.push({ x, y: T.terrainH(x, z) - 0.2 * s, z, s, yaw: i });
+    }
+    const rm = instanced(ROCK, rockMat, rocks, (q, m) => composeYaw(q.x, q.y, q.z, q.yaw, q.s, q.s * 0.8, q.s, m), (q, cc) => cc.set(q.s > 1 ? '#c9d3df' : '#aab6c6'), true);
+    if (rm) vis.objs.push(rm);
+    if (!L.across) { // someone is ice fishing
+      const [x, z] = at(-0.25, 0.2), hut = add(new THREE.Mesh(FISH_HUT, landGlowMat));
+      hut.position.set(x, L.y + 0.02, z); hut.rotation.y = hash2(L.k, 5) * 6.28; hut.castShadow = true;
+    }
+    lakeVis.set(L.k, vis);
+  }
+  function streamLakes(cz, all) {
+    const want = T.lakesBetween(cz - 300, cz + 700), keep = new Set(want.map(L => L.k));
+    for (const vis of [...lakeVis.values()]) if (!keep.has(vis.L.k)) { for (const o of vis.objs) { scene.remove(o); if (o.isInstancedMesh) o.dispose(); else if (o.geometry !== FISH_HUT) o.geometry.dispose(); } lakeVis.delete(vis.L.k); }
+    for (const L of want) if (!lakeVis.has(L.k)) { buildLake(L); if (!all) break; }
+  }
+
   // ---------- Sky, sun, fog ----------
   const SKY_SUN = V3(0.35, 0.32, 1).normalize();
   const skyU = { top: { value: new THREE.Color() }, horizon: { value: new THREE.Color() }, sunDir: { value: SKY_SUN }, sunCol: { value: new THREE.Color(1, 0.9, 0.65) } };
@@ -746,17 +791,17 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     { color: '#fffbe6', size: 0.09, vel: [0.4, 0.15, 0.3], sway: 0.6, op: 0.75, tw: 0.3 },  // pollen and dandelion fluff
     { color: '#fff3c4', size: 0.07, vel: [0.1, 0.05, 0.1], sway: 0.4, op: 0.6, tw: 0.8 },   // motes in the forest light
     { color: '#f3d9a2', size: 0.06, vel: [5.5, 0.1, 1.5], sway: 0.3, op: 0.7, tw: 0 },      // blowing sand
-    { color: '#ffffff', size: 0.13, vel: [0.6, -1.6, 0.3], sway: 0.8, op: 0.95, tw: 0 },    // snowfall
+    { color: '#ffffff', size: 0.15, vel: [0.6, -1.5, 0.3], sway: 1.0, op: 0.95, tw: 0, dens: 1 }, // snowfall (heavier in showers)
     { color: '#ffd1f4', size: 0.12, vel: [0.1, 0.35, 0.1], sway: 0.7, op: 0.95, tw: 1 },   // glowing sparkles
   ].map(w => ({ ...w, col: new THREE.Color(w.color) }));
-  const NW = 700;
+  const NW = 1400; // the snow uses them all, the other kinds of weather about half
   const wGeo = new THREE.BufferGeometry();
   { const p = new Float32Array(NW * 3), s = new Float32Array(NW); for (let i = 0; i < NW; i++) { p[i * 3] = Math.random(); p[i * 3 + 1] = Math.random(); p[i * 3 + 2] = Math.random(); s[i] = Math.random(); }
     wGeo.setAttribute('position', new THREE.BufferAttribute(p, 3)); wGeo.setAttribute('aSeed', new THREE.BufferAttribute(s, 1)); }
-  const wU = { uCam: { value: V3() }, uOff: { value: V3() }, uBox: { value: V3(70, 26, 70) }, uTime: U.time, uSize: { value: 0.1 }, uScale: { value: 500 }, uSway: { value: 0.5 }, uTw: { value: 0 }, uOp: { value: 0.8 }, uColor: { value: new THREE.Color() } };
+  const wU = { uDens: { value: 0.5 }, uCam: { value: V3() }, uOff: { value: V3() }, uBox: { value: V3(70, 26, 70) }, uTime: U.time, uSize: { value: 0.1 }, uScale: { value: 500 }, uSway: { value: 0.5 }, uTw: { value: 0 }, uOp: { value: 0.8 }, uColor: { value: new THREE.Color() } };
   const weather = new THREE.Points(wGeo, new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, uniforms: wU,
-    vertexShader: `attribute float aSeed; uniform vec3 uCam; uniform vec3 uOff; uniform vec3 uBox; uniform float uTime; uniform float uSize; uniform float uScale; uniform float uSway; uniform float uTw; uniform float uOp; varying float vA;
+    vertexShader: `attribute float aSeed; uniform float uDens; uniform vec3 uCam; uniform vec3 uOff; uniform vec3 uBox; uniform float uTime; uniform float uSize; uniform float uScale; uniform float uSway; uniform float uTw; uniform float uOp; varying float vA;
       void main(){
         vec3 p = fract(position + uOff / uBox) - 0.5;
         vec3 wp = uCam + p * uBox;
@@ -764,8 +809,8 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
         vec4 mv = viewMatrix * vec4(wp, 1.0);
         float edge = 1.0 - smoothstep(0.36, 0.5, max(abs(p.x), max(abs(p.y), abs(p.z))));
         vA = uOp * edge * mix(1.0, 0.35 + 0.65 * abs(sin(uTime * 2.5 + aSeed * 50.0)), uTw);
-        gl_PointSize = min(uSize * uScale / max(-mv.z, 0.5), 40.0);
-        gl_Position = projectionMatrix * mv;
+        gl_PointSize = min(uSize * uScale * (0.55 + fract(aSeed * 13.7) * 0.9) / max(-mv.z, 0.5), 40.0);
+        gl_Position = aSeed > uDens ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * mv; // flakes beyond the density sit outside the view
       }`,
     fragmentShader: `uniform vec3 uColor; varying float vA;
       void main(){ vec2 c = gl_PointCoord - 0.5; float d = dot(c, c); if (d > 0.25) discard; gl_FragColor = vec4(uColor, vA * (1.0 - d * 3.2));
@@ -1197,6 +1242,8 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     scene.fog.far = num5('fogFar') + cam.y * 1.2;
     // desert gusts fill the air with sand haze
     nearInfo.gust = Math.max(0, Math.sin(t * 0.61));
+    const snowHaze = BW[3] * (0.5 + 0.5 * Math.sin(t * 0.045 + 1)) ** 2 * 0.35;
+    if (snowHaze > 0.005) { scene.fog.near *= 1 - snowHaze * 0.6; scene.fog.far *= 1 - snowHaze; scene.fog.color.lerp(_c.set('#f2f6fb'), snowHaze); }
     const haze = BW[2] * nearInfo.gust ** 2 * 0.4;
     if (haze > 0.005) { scene.fog.near *= 1 - haze * 0.7; scene.fog.far *= 1 - haze; scene.fog.color.lerp(_c.set('#ecd2a2'), haze); }
     mix5('hemiSky', hemi.color); mix5('hemiGround', hemi.groundColor); hemi.intensity = num5('hemiI');
@@ -1215,6 +1262,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
 
     stream(cam.z, ctx.budget || 7, cam.y);
     streamRivers(cam.z);
+    streamLakes(cam.z);
 
     // grass pushed by moving things
     const P = U.push.value;
@@ -1238,6 +1286,8 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     wU.uSway.value += (WS.sway - wU.uSway.value) * Math.min(1, dt * 2);
     wU.uTw.value += (WS.tw - wU.uTw.value) * Math.min(1, dt * 2);
     wU.uOp.value += (WS.op * (0.4 + 0.6 * Math.abs(BW[wi] * 2 - 1)) - wU.uOp.value) * Math.min(1, dt * 2);
+    const shower = 0.5 + 0.5 * Math.sin(t * 0.045 + 1); // snow showers come and go
+    wU.uDens.value += ((WS.dens ? 0.45 + 0.55 * shower : 0.5) - wU.uDens.value) * Math.min(1, dt);
     wVel.lerp(_v.set(WS.vel[0] * (0.5 + U.wind.value.z), WS.vel[1], WS.vel[2] * (0.5 + U.wind.value.z)), Math.min(1, dt));
     wOff.addScaledVector(wVel, dt);
     wU.uOff.value.copy(wOff); wU.uCam.value.copy(cam);
@@ -1283,6 +1333,13 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
         }
       }
     }
+    for (const c of chimneys) { // smoke curling up from the cabins' chimneys
+      c.t -= dt;
+      if (c.t > 0 || Math.abs(c.p.z - cam.z) > 180) continue;
+      c.t = 0.12 + Math.random() * 0.08;
+      fxp.copy(c.p).add(_v.set((Math.random() - 0.5) * 0.3, 0, (Math.random() - 0.5) * 0.3));
+      emit(fxp, _v.set(U.wind.value.x * 0.9 + (Math.random() - 0.5) * 0.4, 1.3 + Math.random() * 0.5, U.wind.value.y * 0.9 + (Math.random() - 0.5) * 0.4), Math.random() < 0.5 ? '#dfe3ea' : '#c9ced8', 3 + Math.random(), 1.1 + Math.random() * 0.9, 0.35);
+    }
     for (const c of cascades) { // waterfalls in the forest that are not on a river
       const d = c.mist.distanceTo(cam);
       nearInfo.fall = Math.min(nearInfo.fall, d);
@@ -1298,7 +1355,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
   }
 
   // Builds everything around z at once (used at start).
-  function prime(z) { stream(z, 1e9); streamRivers(z, true); }
+  function prime(z) { stream(z, 1e9); streamRivers(z, true); streamLakes(z, true); }
   function setPointScale(s) { wU.uScale.value = s; }
   // Spots for animals: pastures near farms, open ground beside the lane.
   function pasturesNear(z0, z1) { const out = []; for (const ch of chunks.values()) if (ch.z0 + CH > z0 && ch.z0 < z1) out.push(...ch.pastures); return out; }
@@ -1311,6 +1368,6 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     update, prime, collide, reset, impactFX, rollFX, splash, mark, leafBurst, setPointScale, pasturesNear, stats, shadow,
     groundHeight: T.groundHeight, groundNormal: T.groundNormal, surfaceAt: T.surfaceAt, waterAt: T.waterAt,
     biomeIndexAt: T.biomeIndexAt, weights: T.weights, BIOMES, SURF, WL, LANE, U, nearInfo, sun, GRAD,
-    chunks, riverVis, sandState, dustDevil,
+    chunks, riverVis, sandState, dustDevil, lakeVis, lakesBetween: T.lakesBetween, chimneys,
   };
 }

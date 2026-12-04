@@ -45,16 +45,16 @@ export const BIOMES = [
     props: [['urn', 1.1], ['pot', 0.9], ['cactusS', 1.2], ['barrel', 0.5], ['crate', 0.25]], fences: 0,
     landmarks: [['temple', 1], ['obelisk', 1], ['ruinwall', 1], ['stonehead', 0.7], ['pyramid', 0.6], ['hoodoos', 1.1], ['arch', 0.5], ['adobe', 0.35]], lmX: [24, 22],
     leaves: null, weather: 2 },
-  { id: 'peaks', name: 'Frozen Peaks', icon: '❄️', start: 6000,
+  { id: 'peaks', name: 'Snow Mountains', icon: '🏔️', start: 6000,
     hill: 12, wall: 80, dune: 0, ridge: 55, mesa: 0, river: 0.4, snowLine: 0, wind: 1.6,
     c: { grass: '#dde8f3', lane: '#e2ebf5', tip: '#ffffff', dirt: '#b9c3cf', mud: '#7e8a99', sand: '#dfe7f0', rock: '#8a96a8', snow: '#e4edf7', bed: '#8aa2b8', ice: '#a9def6',
       sky: '#5a9de6', horizon: '#e4f1ff', fog: '#e0ecf8', hemiSky: '#eef6ff', hemiGround: '#a9b8c9', sun: '#f2f6ff', mtn: '#8d9db3', mtnSnow: '#ffffff', water: '#9fd6f0', waterDeep: '#6fb8de' },
     fogNear: 130, fogFar: 620, sunI: 1.6, hemiI: 1.05,
     grassD: 0, grassH: [0.3, 0.5], flowerD: 0.04, flowers: ['#ffffff', '#cfe6ff'],
-    trees: [['pineSnow', 34], ['pine', 8]], rocks: 10,
-    props: [['snowman', 1], ['iceblock', 1.1], ['crate', 0.4]], fences: 0,
-    landmarks: [['chalet', 1], ['icespire', 1]],
-    leaves: null, weather: 3 },
+    trees: [['pineSnow', 38], ['firSnow', 16], ['pine', 4]], rocks: 10,
+    props: [['snowman', 1], ['iceblock', 1.1], ['woodpile', 0.6], ['crate', 0.3]], fences: 0.25,
+    landmarks: [['snowcabin', 1.6], ['lodge', 0.8], ['chalet', 0.8], ['icespire', 0.5]], lmX: [30, 60],
+    leaves: { rate: 3, colors: ['#ffffff', '#eef4fb', '#f7fbff'] }, weather: 3 },
   { id: 'mystic', name: 'Mystic Valley', icon: '✨', start: 8000,
     hill: 16, wall: 50, dune: 0, ridge: 14, mesa: 0.5, river: 0.9, snowLine: 75, wind: 0.8,
     c: { grass: '#86dca0', lane: '#90e4aa', tip: '#d7ffe4', dirt: '#c79bb6', mud: '#6b4a6e', sand: '#f0d6e6', rock: '#9c88c4', snow: '#fbeefa', bed: '#7a8fb0',
@@ -102,7 +102,7 @@ export function bnum(key, z) {
 
 // ---------- Rivers ----------
 // Rivers cross the field. Each one starts at a waterfall off to one side, meanders through the hills, runs
-// straight across the lane (under a wooden bridge) and away. In the Frozen Peaks they are frozen solid.
+// straight across the lane (under a wooden bridge) and away. In the Snow Mountains they are frozen solid.
 const rivers = new Map();
 export function riverSlot(k) {
   let r = rivers.get(k);
@@ -153,6 +153,76 @@ export function riversBetween(z0, z1) {
   return out;
 }
 
+// ---------- Frozen lakes (Snow Mountains) ----------
+// Lakes frozen solid, with a wobbly shoreline. Some lie across the lane (a throw can slide right over them).
+const LSLOT = 330;
+const lakes = new Map();
+export function lakeSlot(k) {
+  let L = lakes.get(k);
+  if (L !== undefined) return L;
+  L = null;
+  if (k > 0) {
+    const zc = k * LSLOT + 90 + hash2(k, 51) * (LSLOT - 180);
+    weights(zc, W2);
+    if (W2[3] > 0.6 && hash2(k, 52) < 0.85) {
+      const across = hash2(k, 53) < 0.5, rx = across ? 55 + hash2(k, 54) * 35 : 26 + hash2(k, 54) * 16, rz = across ? 24 + hash2(k, 55) * 20 : 20 + hash2(k, 55) * 10;
+      const x0 = across ? (hash2(k, 56) - 0.5) * 30 : 0;
+      let ok = true;
+      for (let j = Math.floor(zc / RSLOT) - 1; j <= Math.floor(zc / RSLOT) + 1; j++) { const r = riverSlot(j); if (r && Math.abs(r.z0 - zc) < rz * 1.4 + 70) ok = false; }
+      if (ok) L = { k, x0, z0: zc, rx, rz, ang: (hash2(k, 59) - 0.5) * 0.5, across, y: WL };
+    }
+  }
+  lakes.set(k, L);
+  if (L && !L.across && !sideLake(L)) { lakes.set(k, null); L = null; }
+  return L;
+}
+// A lake beside the lane is a mountain tarn: a shelf of ice cut into the slope, with a steep bank behind it and a
+// snowy bank holding it in on the downhill side. It goes on the side of the lane where the slope is gentler.
+let noLake = false;
+function sideLake(L) {
+  const sRI = { ...RI }, sW = W.slice(), c = Math.cos(L.ang), sn = Math.sin(L.ang), first = hash2(L.k, 57) < 0.5 ? -1 : 1;
+  noLake = true;
+  let best = Infinity;
+  for (const side of [first, -first]) {
+    const x0 = side * (LANE + L.rx * 1.75 + 6 + hash2(L.k, 58) * 10);
+    let mn = Infinity, mx = -Infinity;
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2, u = Math.cos(a) * L.rx, v = Math.sin(a) * L.rz;
+      const h = terrainH(x0 + u * c - v * sn, L.z0 + u * sn + v * c);
+      mn = Math.min(mn, h); mx = Math.max(mx, h);
+    }
+    if (mx - mn < best - 4) { best = mx - mn; L.x0 = x0; L.y = Math.max(WL, terrainH(x0, L.z0) - 0.5); }
+  }
+  noLake = false; Object.assign(RI, sRI); W.set(sW);
+  return best < 80;
+}
+// Normalised distance from a lake's middle (1 is about the shore)
+export function lakeD(L, x, z) {
+  const dx = x - L.x0, dz = z - L.z0, c = Math.cos(L.ang), s = Math.sin(L.ang);
+  const u = (dx * c + dz * s) / L.rx, v = (-dx * s + dz * c) / L.rz, a = Math.atan2(v, u);
+  return Math.hypot(u, v) * (1 + 0.08 * Math.sin(a * 3 + L.k) + 0.05 * Math.sin(a * 5 + L.k * 2));
+}
+// Scratch result of the last lake lookup
+export const LK = { L: null, d: 9 };
+export function lakeAt(x, z) {
+  LK.L = null; LK.d = 9;
+  const k0 = Math.floor(z / LSLOT);
+  for (let k = k0 - 1; k <= k0 + 1; k++) {
+    const L = lakeSlot(k);
+    if (!L || Math.abs(z - L.z0) > L.rz * 2.05 + L.rx * 0.5 || Math.abs(x - L.x0) > L.rx * 2.05) continue;
+    const d = lakeD(L, x, z);
+    if (d < LK.d) { LK.L = L; LK.d = d; }
+  }
+  return LK.L;
+}
+// Is this spot on (or right at the shore of) a frozen lake? Leaves the lake in LK.
+export function onLake(x, z, pad = 1.3) { return !!lakeAt(x, z) && LK.d < pad; }
+export function lakesBetween(z0, z1) {
+  const out = [];
+  for (let k = Math.floor(z0 / LSLOT) - 1; k <= Math.floor(z1 / LSLOT) + 1; k++) { const L = lakeSlot(k); if (L && L.z0 > z0 - 80 && L.z0 < z1 + 80) out.push(L); }
+  return out;
+}
+
 // ---------- Height ----------
 // Desert canyon: the lane runs along a wide canyon floor between layered red-rock walls with flat tops.
 // Each side has two cliffs with a ledge between them; here and there a side canyon cuts back into the wall.
@@ -177,6 +247,8 @@ export function laneH(z) {
     a *= smooth(30, 160, z);
     const k0 = Math.floor(z / RSLOT);
     for (let k = k0 - 1; k <= k0 + 1; k++) { const r = riverSlot(k); if (r) a *= smooth(r.hw + 12, r.hw + 80, Math.abs(z - r.z0)); }
+    const l0 = Math.floor(z / LSLOT);
+    for (let k = l0 - 1; k <= l0 + 1; k++) { const L = lakeSlot(k); if (L && L.across) a *= smooth(L.rz * 1.4, L.rz * 1.4 + 70, Math.abs(z - L.z0)); }
   }
   lzK = z; lzV = a;
   return a;
@@ -220,6 +292,13 @@ export function terrainH(x, z) {
     }
     h = res;
   }
+  if (noLake) return h;
+  LK.L = null; LK.d = 9;
+  if (ax < XMAX + 200 && lakeAt(x, z) && LK.d < 1.8) {
+    const Lk = LK.L, d = LK.d;
+    if (!Lk.across) h = Math.max(h, lerp(Lk.y + 0.6, h, smooth(1.12, 1.8, d))); // the bank that holds a tarn in
+    if (d < 1.4) h = Math.min(h, lerp(Lk.y - 1.2 - 1.4 * (1 - Math.min(1, d)), h, smooth(0.85, 1.32, d)));
+  }
   return h;
 }
 export const deckY = (r, z) => { const u = (z - r.z0) / r.span; return u > -1 && u < 1 ? 0.62 * (1 - u * u) : -99; };
@@ -231,6 +310,7 @@ export function groundHeight(x, z) {
     if (r.frozen && h < WL && RI.fallT < 0.5) h = WL;
     if (r.bridge && Math.abs(x) < BRIDGE_HW) { const dy = deckY(r, z); if (dy > h) h = dy; }
   }
+  if (LK.L && LK.d < 1.34 && h < LK.L.y) h = LK.L.y; // lake ice
   return h;
 }
 export function groundNormal(x, z, out) {
@@ -306,6 +386,7 @@ export function surfaceAt(x, z) {
     if (h < WL + 0.05 && RI.fallT < 0.5) return r.frozen ? SURF.ice : SURF.bed;
     near = RI.d < r.hw + 9;
   }
+  if (LK.L && LK.d < 1.34 && h < LK.L.y + 0.05) return SURF.ice;
   const ny = Math.abs(x) > LANE + 3 ? slopeY(x, z) : 1;
   return SURF[landSurface(x, z, ny, near)];
 }
