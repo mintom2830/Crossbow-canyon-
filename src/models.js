@@ -1,0 +1,376 @@
+// Stylised low-poly models for the world: trees, rocks, grass, flowers, breakable props and landmarks.
+// Each one is a single merged geometry with baked vertex colours (see geo.js).
+import * as THREE from 'three';
+import { part, merge } from './geo.js';
+import { hash1 } from './noise.js';
+
+const Box = (x, y, z) => new THREE.BoxGeometry(x, y, z);
+const Cyl = (t, b, h, s = 8) => new THREE.CylinderGeometry(t, b, h, s);
+const Cone = (r, h, s = 8) => new THREE.ConeGeometry(r, h, s);
+const Ico = (r, d = 1) => new THREE.IcosahedronGeometry(r, d);
+const Sph = (r, w = 10, h = 8, ...rest) => new THREE.SphereGeometry(r, w, h, ...rest);
+const Oct = r => new THREE.OctahedronGeometry(r, 0);
+
+// ---------- Trees (hi and lo detail) ----------
+function oak(d) {
+  return merge([
+    part(Cyl(0.26, 0.42, 2.6, d ? 6 : 4), '#7a5131', { p: [0, 1.3, 0], grad: [0.8, 1] }),
+    part(Ico(1.75, d), '#4ea83a', { p: [0, 3.7, 0], grad: [0.68, 1.12] }),
+    part(Ico(1.25, d), '#57b241', { p: [1.05, 3.25, 0.35], grad: [0.68, 1.1] }),
+    part(Ico(1.3, d), '#479f35', { p: [-0.95, 3.45, -0.4], grad: [0.68, 1.1] }),
+    part(Ico(1.1, d), '#5fbb47', { p: [0.1, 4.75, 0.2], grad: [0.8, 1.15] }),
+  ]);
+}
+function bush(d) {
+  return merge([
+    part(Ico(1, d), '#4f9f3d', { s: [1.3, 0.85, 1.1], p: [0, 0.55, 0], grad: [0.7, 1.1] }),
+    part(Ico(0.7, d), '#5cad45', { p: [0.7, 0.5, 0.2], grad: [0.7, 1.1] }),
+  ]);
+}
+function birch(d, leaf) {
+  const bark = (x, y, z, c) => { if (hash1(Math.round(y * 3.3) * 7.1 + Math.round(Math.atan2(z, x) * 1.5)) < 0.22) c.set('#2f2b28'); };
+  return merge([
+    part(Cyl(0.15, 0.22, 5.4, d ? 7 : 5), '#f2efe6', { p: [0, 2.7, 0], paint: bark }),
+    part(Ico(1.25, d), leaf, { s: [1, 1.45, 1], p: [0, 5.4, 0], grad: [0.72, 1.12] }),
+    part(Ico(0.95, d), leaf, { s: [1, 1.35, 1], p: [0.7, 4.4, 0.25], grad: [0.72, 1.1] }),
+    part(Ico(0.85, d), leaf, { s: [1, 1.3, 1], p: [-0.6, 4.7, -0.3], grad: [0.72, 1.1] }),
+  ]);
+}
+function pine(d, snow) {
+  const cap = snow ? (x, y, z, c) => { if (y > 0.05) c.set('#f6f9fd'); } : null;
+  return merge([
+    part(Cyl(0.2, 0.3, 1.8, d ? 6 : 4), '#6b4528', { p: [0, 0.9, 0] }),
+    part(Cone(1.9, 2.7, d ? 8 : 6), '#2f7a45', { p: [0, 2.6, 0], grad: [0.72, 1.05], paint: cap }),
+    part(Cone(1.45, 2.3, d ? 8 : 6), '#348450', { p: [0, 3.95, 0], grad: [0.72, 1.05], paint: cap }),
+    part(Cone(0.95, 1.9, d ? 8 : 6), '#3a8d56', { p: [0, 5.15, 0], grad: [0.75, 1.1], paint: cap }),
+  ]);
+}
+function cactus(d, big) {
+  const s = big ? 1.6 : 1, g = '#4f9a45', seg = d ? 8 : 5;
+  const ps = [
+    part(Cyl(0.34 * s, 0.4 * s, 3.2 * s, seg), g, { p: [0, 1.6 * s, 0], grad: [0.8, 1.1] }),
+    part(Sph(0.34 * s, seg, 5), g, { p: [0, 3.2 * s, 0] }),
+    part(Cyl(0.2 * s, 0.2 * s, 0.9 * s, seg), g, { p: [0.55 * s, 1.5 * s, 0], r: [0, 0, Math.PI / 2] }),
+    part(Cyl(0.2 * s, 0.2 * s, 1.2 * s, seg), g, { p: [0.95 * s, 2.0 * s, 0], grad: [0.85, 1.1] }),
+    part(Sph(0.2 * s, seg, 4), g, { p: [0.95 * s, 2.6 * s, 0] }),
+    part(Ico(0.13 * s, 0), '#ff6fa8', { p: [0, 3.55 * s, 0] }),
+  ];
+  if (big) ps.push(part(Cyl(0.2 * s, 0.2 * s, 0.7 * s, seg), g, { p: [-0.45 * s, 1.1 * s, 0], r: [0, 0, Math.PI / 2] }),
+    part(Cyl(0.2 * s, 0.2 * s, 1.0 * s, seg), g, { p: [-0.75 * s, 1.55 * s, 0] }), part(Sph(0.2 * s, seg, 4), g, { p: [-0.75 * s, 2.05 * s, 0] }));
+  return merge(ps);
+}
+function blossom(d, leaf) {
+  return merge([
+    part(Cyl(0.18, 0.32, 2.4, d ? 6 : 4), '#5b3d3a', { p: [0.15, 1.2, 0], r: [0, 0, -0.12] }),
+    part(Cyl(0.12, 0.16, 1.5, 5), '#5b3d3a', { p: [-0.45, 2.6, 0], r: [0, 0, 0.7] }),
+    part(Ico(1.6, d), leaf, { p: [0.3, 3.6, 0], grad: [0.78, 1.12] }),
+    part(Ico(1.15, d), leaf, { p: [-1.1, 3.3, 0.3], grad: [0.78, 1.1] }),
+    part(Ico(1.05, d), leaf, { p: [1.25, 3.25, -0.3], grad: [0.78, 1.1] }),
+    part(Ico(0.95, d), leaf, { p: [0.1, 4.6, 0.2], grad: [0.85, 1.15] }),
+  ]);
+}
+function crystalTree(d) {
+  return merge([
+    part(Cyl(0.16, 0.26, 2.2, 5), '#6f5a8a', { p: [0, 1.1, 0] }),
+    part(Oct(1.1), '#7af0ff', { s: [0.7, 1.6, 0.7], p: [0, 3.2, 0], glow: 0.5 }),
+    part(Oct(0.7), '#c58bff', { s: [0.7, 1.5, 0.7], p: [0.8, 2.6, 0.2], r: [0, 0, -0.5], glow: 0.5 }),
+    part(Oct(0.6), '#ff9be4', { s: [0.7, 1.5, 0.7], p: [-0.7, 2.7, -0.2], r: [0, 0, 0.5], glow: 0.5 }),
+  ]);
+}
+// trunkR / trunkH / canopy (y, r) are used for collisions; leaves is the canopy colour for falling leaves
+export const TREE_DEFS = {
+  oak: { make: oak, trunkR: 0.4, trunkH: 2.8, canY: 3.9, canR: 2.2, leaves: ['#4ea83a', '#7cc24a', '#a8d65a'] },
+  bush: { make: bush, trunkR: 0, trunkH: 0, canY: 0.6, canR: 1.2, leaves: ['#4f9f3d', '#7cc24a'] },
+  birch: { make: d => birch(d, '#a5d64a'), trunkR: 0.22, trunkH: 4.2, canY: 5.0, canR: 1.7, leaves: ['#a5d64a', '#d9e65a', '#e9c63c'] },
+  birchGold: { make: d => birch(d, '#e7c13c'), trunkR: 0.22, trunkH: 4.2, canY: 5.0, canR: 1.7, leaves: ['#e7c13c', '#f2a83a', '#ffd76a'] },
+  pine: { make: d => pine(d, false), trunkR: 0.3, trunkH: 1.8, canY: 3.4, canR: 1.8, leaves: null },
+  pineSnow: { make: d => pine(d, true), trunkR: 0.3, trunkH: 1.8, canY: 3.4, canR: 1.8, leaves: null, snow: true },
+  cactus: { make: d => cactus(d, false), trunkR: 0.4, trunkH: 3.4, canY: 2, canR: 0, leaves: null },
+  cactusBig: { make: d => cactus(d, true), trunkR: 0.65, trunkH: 5.4, canY: 3, canR: 0, leaves: null },
+  blossom: { make: d => blossom(d, '#f6a6d2'), trunkR: 0.32, trunkH: 2.6, canY: 3.7, canR: 2.1, leaves: ['#ffb3dc', '#ffd1ec', '#f58ccc'] },
+  blossomLav: { make: d => blossom(d, '#c7a8f5'), trunkR: 0.32, trunkH: 2.6, canY: 3.7, canR: 2.1, leaves: ['#d8c2ff', '#c7a8f5', '#ffffff'] },
+  crystalTree: { make: crystalTree, trunkR: 0.3, trunkH: 2.4, canY: 3, canR: 1.2, leaves: null, glow: true },
+};
+const treeCache = {};
+export function treeGeo(type, lod) {
+  const key = type + lod;
+  return treeCache[key] || (treeCache[key] = TREE_DEFS[type].make(lod ? 0 : 1));
+}
+
+// ---------- Rocks ----------
+export function rockGeo() {
+  const g = part(Ico(1, 1), '#ffffff', { grad: [0.75, 1.08] });
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const k = 0.78 + 0.4 * hash1(Math.round(x * 5) * 3.1 + Math.round(y * 5) * 7.3 + Math.round(z * 5) * 1.7);
+    p.setXYZ(i, x * k * 1.15, Math.max(-0.35, y * k * 0.75), z * k);
+  }
+  g.computeVertexNormals();
+  g.computeBoundingSphere();
+  return g;
+}
+
+// ---------- Grass and flowers (normalised height 0..1, scaled per instance) ----------
+export function grassGeo() {
+  const pos = [], col = [], nor = [];
+  for (let b = 0; b < 5; b++) {
+    const a = (b / 5) * Math.PI * 2 + hash1(b * 3.7) * 1.2, r = 0.05 + hash1(b * 9.1) * 0.2;
+    const cx = Math.cos(a) * r, cz = Math.sin(a) * r, yaw = hash1(b * 5.3) * Math.PI;
+    const w = 0.05 + hash1(b * 2.9) * 0.03, lx = Math.cos(yaw) * w, lz = Math.sin(yaw) * w;
+    const tl = (hash1(b * 4.4) - 0.5) * 0.35, h = 0.7 + hash1(b * 6.6) * 0.3;
+    pos.push(cx - lx, 0, cz - lz, cx + lx, 0, cz + lz, cx + Math.cos(a) * tl, h, cz + Math.sin(a) * tl);
+    col.push(0.42, 0.5, 0.36, 0.42, 0.5, 0.36, 1, 1, 1);
+    nor.push(0, 1, 0, 0, 1, 0, 0, 1, 0);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.computeBoundingSphere();
+  return g;
+}
+export function flowerGeo() {
+  const ps = [part(Box(0.035, 0.82, 0.01), '#3f8f34', { p: [0, 0.41, 0], petal: 0 }), part(Box(0.01, 0.82, 0.035), '#3f8f34', { p: [0, 0.41, 0], petal: 0 })];
+  ps.push(part(Box(0.12, 0.02, 0.05), '#4f9f3d', { p: [0.06, 0.35, 0], r: [0, 0, 0.5], petal: 0 }));
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2;
+    ps.push(part(Sph(0.085, 5, 3), '#ffffff', { s: [1, 0.35, 0.6], p: [Math.cos(a) * 0.1, 0.86, Math.sin(a) * 0.1], r: [0, -a, 0.25], petal: 1 }));
+  }
+  ps.push(part(Sph(0.055, 6, 4), '#ffd23f', { p: [0, 0.88, 0], s: [1, 0.6, 1], petal: 0 }));
+  const g = merge(ps);
+  // normals up, so flowers light like the meadow around them
+  const n = g.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0);
+  return g;
+}
+
+// ---------- Breakable props ----------
+// hx/hy/hz: half size of the collision box; breakAt: impact speed (m/s) that smashes it; retain: how much
+// of the thrower's speed is kept after smashing through; bonus: cash for smashing it.
+function crate() {
+  const ps = [part(Box(1, 1, 1), '#c99256')];
+  const dk = '#7d5530';
+  for (const x of [-1, 1]) for (const z of [-1, 1]) ps.push(part(Box(0.13, 1.06, 0.13), dk, { p: [x * 0.47, 0, z * 0.47] }));
+  for (const y of [-1, 1]) {
+    for (const z of [-1, 1]) ps.push(part(Box(1.06, 0.13, 0.13), dk, { p: [0, y * 0.47, z * 0.47] }));
+    for (const x of [-1, 1]) ps.push(part(Box(0.13, 0.13, 1.06), dk, { p: [x * 0.47, y * 0.47, 0] }));
+  }
+  for (const z of [-1, 1]) ps.push(part(Box(1.25, 0.12, 0.04), dk, { p: [0, 0, z * 0.51], r: [0, 0, 0.78] }));
+  return merge(ps);
+}
+function fence() {
+  const c = '#a8743f';
+  return merge([
+    part(Box(0.16, 1.25, 0.16), c, { p: [0, 0.62, -1.5] }), part(Box(0.16, 1.25, 0.16), c, { p: [0, 0.62, 1.5] }),
+    part(Box(0.08, 0.15, 3.15), '#b88250', { p: [0, 0.5, 0] }), part(Box(0.08, 0.15, 3.15), '#b88250', { p: [0, 0.98, 0] }),
+    part(Box(0.08, 0.13, 3.3), '#9d6a3a', { p: [0, 0.74, 0], r: [0.34, 0, 0] }),
+  ]);
+}
+function rail() {
+  const c = '#9a6a3c';
+  return merge([part(Box(0.14, 1.0, 0.14), c, { p: [0, 0.5, -0.75] }), part(Box(0.1, 0.12, 1.62), '#b07a46', { p: [0, 0.95, 0] }), part(Box(0.08, 0.1, 1.62), '#b07a46', { p: [0, 0.5, 0] })]);
+}
+function hay() {
+  const end = (x, y, z, c) => { if (Math.abs(y) > 0.54 && Math.hypot(x, z) < 0.74) c.set(Math.hypot(x, z) < 0.3 ? '#b88a30' : '#d4a845'); };
+  return merge([part(Cyl(0.75, 0.75, 1.1, 14), '#e6c35a', { r: [0, 0, Math.PI / 2], p: [0, 0.75, 0], paint: end })]);
+}
+function pumpkin() {
+  const ribs = (x, y, z, c) => { if (Math.sin(Math.atan2(z, x) * 8) > 0.6) c.multiplyScalar(0.8); };
+  return merge([part(Sph(0.5, 14, 9), '#f28a1e', { s: [1, 0.72, 1], p: [0, 0.36, 0], paint: ribs }), part(Cyl(0.05, 0.07, 0.22, 6), '#5d7a2a', { p: [0, 0.78, 0], r: [0.2, 0, 0.2] })]);
+}
+function barrel() {
+  return merge([
+    part(Cyl(0.44, 0.44, 1.05, 12), '#9a5f32', { p: [0, 0.53, 0], paint: (x, y, z, c) => { if (Math.sin(Math.atan2(z, x) * 10) > 0.85) c.multiplyScalar(0.78); } }),
+    part(Cyl(0.47, 0.47, 0.08, 12), '#4a4a50', { p: [0, 0.22, 0] }), part(Cyl(0.47, 0.47, 0.08, 12), '#4a4a50', { p: [0, 0.84, 0] }),
+  ]);
+}
+function cactusS() {
+  return merge([part(Cyl(0.24, 0.28, 1.2, 8), '#5aa64c', { p: [0, 0.6, 0] }), part(Sph(0.24, 8, 4), '#5aa64c', { p: [0, 1.2, 0] }),
+    part(Cyl(0.14, 0.14, 0.5, 6), '#5aa64c', { p: [0.32, 0.7, 0], r: [0, 0, Math.PI / 2] }), part(Cyl(0.14, 0.14, 0.45, 6), '#5aa64c', { p: [0.5, 0.92, 0] }), part(Ico(0.1, 0), '#ffd23f', { p: [0, 1.45, 0] })]);
+}
+function pot() {
+  return merge([part(Cyl(0.36, 0.24, 0.7, 10), '#c96b3c', { p: [0, 0.35, 0], grad: [0.8, 1.05] }), part(new THREE.TorusGeometry(0.33, 0.06, 5, 12), '#b85f34', { p: [0, 0.7, 0], r: [Math.PI / 2, 0, 0] }),
+    part(Cyl(0.37, 0.37, 0.06, 10), '#f0d2a0', { p: [0, 0.46, 0] })]);
+}
+function snowman() {
+  return merge([
+    part(Sph(0.55, 12, 9), '#f7fbff', { p: [0, 0.5, 0] }), part(Sph(0.4, 12, 9), '#f7fbff', { p: [0, 1.25, 0] }), part(Sph(0.3, 12, 9), '#f7fbff', { p: [0, 1.85, 0] }),
+    part(Cone(0.06, 0.32, 6), '#ff7b1f', { p: [0, 1.85, 0.42], r: [Math.PI / 2, 0, 0] }),
+    part(Sph(0.045, 5, 4), '#1d1d1d', { p: [-0.1, 1.95, 0.26] }), part(Sph(0.045, 5, 4), '#1d1d1d', { p: [0.1, 1.95, 0.26] }),
+    part(Cyl(0.22, 0.22, 0.3, 10), '#24242a', { p: [0, 2.22, 0] }), part(Cyl(0.32, 0.32, 0.04, 10), '#24242a', { p: [0, 2.08, 0] }),
+    part(Cyl(0.025, 0.025, 0.8, 4), '#6b4528', { p: [0.55, 1.35, 0], r: [0, 0, 1.0] }), part(Cyl(0.025, 0.025, 0.8, 4), '#6b4528', { p: [-0.55, 1.35, 0], r: [0, 0, -1.0] }),
+    part(Box(0.9, 0.12, 0.12), '#e2343a', { p: [0, 1.58, 0], s: [0.55, 1, 3.2] }),
+  ]);
+}
+function iceblock() { return merge([part(Box(1.2, 1.2, 1.2), '#bfe9ff', { p: [0, 0.6, 0], glow: 0.25, grad: [0.85, 1.1] }), part(Box(0.6, 0.6, 0.6), '#e6f7ff', { p: [0.25, 1.35, -0.1], r: [0.3, 0.5, 0], glow: 0.3 })]); }
+function crystal() {
+  return merge([part(Oct(0.6), '#b98bff', { s: [0.55, 1.7, 0.55], p: [0, 0.95, 0], glow: 0.7 }), part(Oct(0.45), '#7af0ff', { s: [0.55, 1.6, 0.55], p: [0.4, 0.6, 0.1], r: [0, 0, -0.5], glow: 0.7 }),
+    part(Oct(0.4), '#ff9be4', { s: [0.55, 1.6, 0.55], p: [-0.35, 0.55, -0.15], r: [0.2, 0, 0.55], glow: 0.7 }), part(Ico(0.45, 0), '#7a6a92', { s: [1.4, 0.4, 1.2], p: [0, 0.1, 0] })]);
+}
+function mushroom(glow) {
+  const spots = (x, y, z, c) => { if (y > 0.05 && hash1(Math.round(x * 9) * 3.3 + Math.round(z * 9) * 1.7 + Math.round(y * 9)) < 0.18) c.set('#ffffff'); };
+  return merge([part(Cyl(0.13, 0.17, 0.7, 7), '#f4ead6', { p: [0, 0.35, 0] }),
+    part(Sph(0.48, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), glow ? '#5ef0ff' : '#e2343a', { s: [1, 0.75, 1], p: [0, 0.62, 0], paint: glow ? null : spots, glow: glow ? 0.8 : undefined }),
+    part(Cyl(0.47, 0.47, 0.04, 12), '#f4ead6', { p: [0, 0.63, 0], glow: glow ? 0.4 : undefined })]);
+}
+export const PROP_DEFS = {
+  crate: { make: crate, hx: 0.55, hy: 0.55, hz: 0.55, cy: 0.5, base: 0.5, breakAt: 6, retain: 0.78, bonus: 8, sound: 'wood', shards: ['#c99256', '#7d5530'], label: 'Crate' },
+  fence: { make: fence, hx: 0.14, hy: 0.62, hz: 1.55, cy: 0.62, base: 0, breakAt: 5, retain: 0.85, bonus: 4, sound: 'wood', shards: ['#a8743f', '#b88250'], label: 'Fence' },
+  rail: { make: rail, hx: 0.12, hy: 0.5, hz: 0.8, cy: 0.5, base: 0, breakAt: 4.5, retain: 0.85, bonus: 4, sound: 'wood', shards: ['#9a6a3c', '#b07a46'], label: 'Railing' },
+  hay: { make: hay, hx: 0.58, hy: 0.75, hz: 0.78, cy: 0.75, base: 0, breakAt: 5, retain: 0.7, bonus: 6, sound: 'hay', shards: ['#e6c35a', '#d4a845'], label: 'Hay bale' },
+  pumpkin: { make: pumpkin, hx: 0.5, hy: 0.4, hz: 0.5, cy: 0.38, base: 0, breakAt: 4, retain: 0.85, bonus: 7, sound: 'squelch', shards: ['#f28a1e', '#ffc35a'], label: 'Pumpkin' },
+  barrel: { make: barrel, hx: 0.45, hy: 0.53, hz: 0.45, cy: 0.53, base: 0, breakAt: 7, retain: 0.75, bonus: 10, sound: 'wood', shards: ['#9a5f32', '#4a4a50'], label: 'Barrel' },
+  cactusS: { make: cactusS, hx: 0.35, hy: 0.7, hz: 0.3, cy: 0.7, base: 0, breakAt: 4, retain: 0.85, bonus: 6, sound: 'squelch', shards: ['#5aa64c', '#7cc66a'], label: 'Cactus' },
+  pot: { make: pot, hx: 0.37, hy: 0.38, hz: 0.37, cy: 0.38, base: 0, breakAt: 3.5, retain: 0.9, bonus: 9, sound: 'pot', shards: ['#c96b3c', '#f0d2a0'], label: 'Clay pot' },
+  snowman: { make: snowman, hx: 0.55, hy: 1.1, hz: 0.55, cy: 1.1, base: 0, breakAt: 4, retain: 0.85, bonus: 12, sound: 'snow', shards: ['#f7fbff', '#ff7b1f', '#24242a'], label: 'Snowman' },
+  iceblock: { make: iceblock, hx: 0.62, hy: 0.62, hz: 0.62, cy: 0.62, base: 0, breakAt: 9, retain: 0.7, bonus: 14, sound: 'ice', shards: ['#bfe9ff', '#e6f7ff'], label: 'Ice block' },
+  crystal: { make: crystal, hx: 0.5, hy: 0.9, hz: 0.5, cy: 0.9, base: 0, breakAt: 5, retain: 0.85, bonus: 20, sound: 'crystal', shards: ['#b98bff', '#7af0ff', '#ff9be4'], label: 'Crystal' },
+  mushroom: { make: () => mushroom(false), hx: 0.5, hy: 0.45, hz: 0.5, cy: 0.45, base: 0, breakAt: 3.5, retain: 0.9, bonus: 6, sound: 'squelch', shards: ['#e2343a', '#f4ead6'], label: 'Toadstool' },
+  glowshroom: { make: () => mushroom(true), hx: 0.5, hy: 0.45, hz: 0.5, cy: 0.45, base: 0, breakAt: 3.5, retain: 0.9, bonus: 12, sound: 'crystal', shards: ['#5ef0ff', '#f4ead6'], label: 'Glow shroom' },
+};
+const propCache = {};
+export const propGeo = type => propCache[type] || (propCache[type] = PROP_DEFS[type].make());
+
+// ---------- Landmarks (big set pieces off to the sides) ----------
+// boxes: collision boxes [cx, cy, cz, hx, hy, hz] in the landmark's own coordinates.
+function windmill() {
+  const body = merge([
+    part(Cyl(2.0, 3.0, 11, 8), '#f3e9d2', { p: [0, 5.5, 0], grad: [0.85, 1.05] }),
+    part(Cone(2.7, 3.0, 8), '#8a3b2c', { p: [0, 12.5, 0] }),
+    part(Box(1.2, 2.2, 0.3), '#6b4528', { p: [0, 1.1, -2.85] }),
+    part(Box(0.7, 0.9, 0.2), '#5c9bd6', { p: [0, 6.5, -2.32] }), part(Box(0.7, 0.9, 0.2), '#5c9bd6', { p: [0, 9.2, -2.1] }),
+    part(Cyl(3.4, 3.6, 0.5, 10), '#a08060', { p: [0, 0.25, 0] }),
+  ]);
+  const ps = [part(Cyl(0.45, 0.45, 1.0, 8), '#5a3a26', { r: [Math.PI / 2, 0, 0] })];
+  for (let i = 0; i < 4; i++) {
+    const a = (i * Math.PI) / 2, c = Math.cos(a), s = Math.sin(a);
+    ps.push(part(Box(0.22, 6.6, 0.12), '#6b4a32', { p: [-s * 3.4, c * 3.4, -0.3], r: [0, 0, a] }));
+    ps.push(part(Box(1.3, 5.4, 0.06), '#efe7d8', { p: [-s * 3.8 + c * 0.7, c * 3.8 + s * 0.7, -0.32], r: [0, 0, a], paint: (x, y, z, col) => { if (Math.abs((y * 2.5) % 1) < 0.12) col.set('#6b4a32'); } }));
+  }
+  return { geo: body, blades: merge(ps), bladePos: [0, 11.0, -3.0], boxes: [[0, 6, 0, 3, 6.5, 3]], r: 8 };
+}
+function barnParts(ps, ox, oz) {
+  const red = '#c8432f', white = '#f4f1ea';
+  ps.push(part(Box(8, 5.2, 10), red, { p: [ox, 2.6, oz], grad: [0.85, 1] }));
+  ps.push(part(Box(5.1, 0.35, 10.6), '#59606a', { p: [ox - 2.35, 6.0, oz], r: [0, 0, 0.62] }), part(Box(5.1, 0.35, 10.6), '#59606a', { p: [ox + 2.35, 6.0, oz], r: [0, 0, -0.62] }));
+  ps.push(part(Box(7.6, 2.4, 9.9), red, { p: [ox, 5.7, oz], s: [0.62, 1, 1] }));
+  ps.push(part(Box(3.2, 3.6, 0.2), '#8f2c1f', { p: [ox, 1.8, oz - 5.05] }));
+  for (const s of [-1, 1]) ps.push(part(Box(0.18, 4.8, 0.12), white, { p: [ox, 1.8, oz - 5.15], r: [0, 0, s * 0.72] }));
+  ps.push(part(Box(3.5, 0.2, 0.14), white, { p: [ox, 3.65, oz - 5.15] }), part(Box(0.2, 3.8, 0.14), white, { p: [ox - 1.7, 1.8, oz - 5.15] }), part(Box(0.2, 3.8, 0.14), white, { p: [ox + 1.7, 1.8, oz - 5.15] }));
+  ps.push(part(Box(1.4, 1.4, 0.15), '#f7d77a', { p: [ox, 5.3, oz - 5.1] }));
+}
+function farm() {
+  const ps = [];
+  barnParts(ps, 0, 0);
+  ps.push(part(Cyl(2.2, 2.2, 12, 14), '#cfd8dc', { p: [7.2, 6, 2.5], paint: (x, y, z, c) => { if (Math.abs(y % 2.4) < 0.18) c.set('#9aa6ad'); } }));
+  ps.push(part(Sph(2.25, 14, 7, 0, Math.PI * 2, 0, Math.PI / 2), '#b8c3c9', { p: [7.2, 12, 2.5] }));
+  ps.push(part(Cyl(0.75, 0.75, 1.1, 12), '#e6c35a', { p: [-5.5, 0.75, -3], r: [0, 0, Math.PI / 2] }), part(Cyl(0.75, 0.75, 1.1, 12), '#e6c35a', { p: [-5.6, 0.75, -1.2], r: [0, 0.3, Math.PI / 2] }));
+  ps.push(part(Cyl(0.75, 0.75, 1.1, 12), '#e1bd52', { p: [-5.5, 2.1, -2.1], r: [0, 0, Math.PI / 2] }));
+  // a little fenced paddock in front
+  for (let i = 0; i < 6; i++) ps.push(part(Box(0.14, 1.1, 0.14), '#a8743f', { p: [-4 + i * 1.6, 0.55, -9] }));
+  ps.push(part(Box(8.2, 0.12, 0.08), '#b88250', { p: [0, 0.5, -9] }), part(Box(8.2, 0.12, 0.08), '#b88250', { p: [0, 0.95, -9] }));
+  return { geo: merge(ps), boxes: [[0, 3.5, 0, 4.2, 4.5, 5.3], [7.2, 6, 2.5, 2.3, 7, 2.3]], r: 13, pasture: [-2, -16] };
+}
+function house() {
+  const ps = [
+    part(Box(6, 3.6, 5), '#f3e3c3', { p: [0, 1.8, 0], grad: [0.88, 1] }),
+    part(Cyl(3.6, 3.6, 6.6, 3), '#a3412f', { p: [0, 4.3, 0], r: [-Math.PI / 2, 0, Math.PI / 2], s: [1, 1, 0.62] }),
+    part(Box(0.8, 2.2, 0.8), '#8a8078', { p: [1.6, 5.4, 0.8] }),
+    part(Box(1.1, 2, 0.15), '#7a4a2a', { p: [0, 1.0, -2.55] }),
+  ];
+  for (const x of [-1.9, 1.9]) ps.push(part(Box(1.0, 1.0, 0.15), '#7fc4ef', { p: [x, 2.1, -2.55] }), part(Box(1.25, 0.15, 0.2), '#ffffff', { p: [x, 1.55, -2.6] }));
+  ps.push(part(Ico(0.8, 0), '#4f9f3d', { p: [3.6, 0.5, -2.6], s: [1, 0.7, 1] }), part(Ico(0.7, 0), '#5cad45', { p: [-3.5, 0.45, -2.7], s: [1, 0.7, 1] }));
+  return { geo: merge(ps), boxes: [[0, 2.5, 0, 3.2, 3.2, 2.7]], r: 7 };
+}
+function cabin() {
+  const ps = [];
+  for (let i = 0; i < 6; i++) {
+    ps.push(part(Cyl(0.32, 0.32, 6.6, 7), i % 2 ? '#8a5a34' : '#7a4e2c', { p: [0, 0.32 + i * 0.6, -2.4], r: [0, 0, Math.PI / 2] }));
+    ps.push(part(Cyl(0.32, 0.32, 6.6, 7), i % 2 ? '#8a5a34' : '#7a4e2c', { p: [0, 0.32 + i * 0.6, 2.4], r: [0, 0, Math.PI / 2] }));
+    ps.push(part(Cyl(0.32, 0.32, 5.2, 7), i % 2 ? '#7a4e2c' : '#8a5a34', { p: [-3, 0.32 + i * 0.6, 0], r: [Math.PI / 2, 0, 0] }));
+    ps.push(part(Cyl(0.32, 0.32, 5.2, 7), i % 2 ? '#7a4e2c' : '#8a5a34', { p: [3, 0.32 + i * 0.6, 0], r: [Math.PI / 2, 0, 0] }));
+  }
+  ps.push(part(Box(7.4, 0.3, 3.6), '#4a5b3a', { p: [0, 4.3, -1.35], r: [0.62, 0, 0] }), part(Box(7.4, 0.3, 3.6), '#4a5b3a', { p: [0, 4.3, 1.35], r: [-0.62, 0, 0] }));
+  ps.push(part(Box(0.9, 2.8, 0.9), '#8f8a84', { p: [2.2, 4.8, 1.2] }), part(Box(1.1, 1.9, 0.2), '#5a3a20', { p: [0, 1.0, -2.75] }));
+  return { geo: merge(ps), boxes: [[0, 2.5, 0, 3.4, 3, 2.8]], r: 7 };
+}
+function tower() {
+  const ps = [];
+  for (const x of [-1.4, 1.4]) for (const z of [-1.4, 1.4]) ps.push(part(Cyl(0.16, 0.2, 9, 6), '#7a5131', { p: [x, 4.5, z] }));
+  ps.push(part(Box(3.8, 0.3, 3.8), '#8a6038', { p: [0, 7.5, 0] }), part(Cone(3.2, 2.2, 4), '#5a3a26', { p: [0, 10.2, 0], r: [0, Math.PI / 4, 0] }));
+  for (const s of [-1, 1]) ps.push(part(Box(3.8, 0.9, 0.12), '#9a6a3c', { p: [0, 8.1, s * 1.85] }), part(Box(0.12, 0.9, 3.8), '#9a6a3c', { p: [s * 1.85, 8.1, 0] }));
+  for (let i = 0; i < 6; i++) ps.push(part(Box(3, 0.1, 0.1), '#7a5131', { p: [0, 1 + i * 1.1, -1.4], r: [0, 0, i % 2 ? 0.5 : -0.5] }));
+  return { geo: merge(ps), boxes: [[0, 4.5, 0, 1.8, 5.5, 1.8]], r: 4 };
+}
+function bigrock() {
+  const moss = (x, y, z, c) => { if (y > 0.35) c.set('#5f9a45'); };
+  return { geo: merge([part(Ico(4, 1), '#8f9088', { s: [1.3, 0.8, 1], p: [0, 2, 0], paint: moss }), part(Ico(2.6, 1), '#9a9a90', { p: [4, 1.3, 1.5], paint: moss }), part(Ico(2, 1), '#868780', { p: [-3.5, 1, -2], paint: moss })]),
+    boxes: [[0, 2.5, 0, 5.2, 3.2, 4]], r: 8 };
+}
+function mesa() {
+  const ps = [];
+  const bands = ['#cc7c4c', '#e09a62', '#b8643c', '#e8b07a', '#c46e42'];
+  for (let i = 0; i < 6; i++) ps.push(part(Cyl(15 - i * 1.2, 16 - i * 1.2, 4.6, 9), bands[i % bands.length], { p: [0, 2.3 + i * 4.5, 0], r: [0, i * 0.4, 0] }));
+  ps.push(part(Cyl(10.5, 10.8, 0.6, 9), '#a8b05a', { p: [0, 27.3, 0] }));
+  return { geo: merge(ps), boxes: [[0, 13, 0, 15, 14, 15]], r: 18 };
+}
+function arch() {
+  return { geo: merge([part(new THREE.TorusGeometry(9, 2.2, 7, 14, Math.PI), '#d4895a', { p: [0, 0, 0], paint: (x, y, z, c) => { if (Math.abs(y % 2.2) < 0.5) c.set('#b8643c'); } }),
+    part(Ico(3, 0), '#c47a4c', { p: [9, 0.5, 0], s: [1, 0.5, 1] }), part(Ico(3, 0), '#c47a4c', { p: [-9, 0.5, 0], s: [1, 0.5, 1] })]),
+    boxes: [[9, 4, 0, 2.6, 5, 2.4], [-9, 4, 0, 2.6, 5, 2.4]], r: 12 };
+}
+function adobe() {
+  return { geo: merge([part(Box(6, 3.4, 5), '#d9a774', { p: [0, 1.7, 0], grad: [0.86, 1.02] }), part(Box(3.4, 2.2, 3), '#e0b182', { p: [-0.9, 4.5, 0.5] }),
+    part(Box(1.1, 2, 0.15), '#5a3a20', { p: [0.8, 1, -2.55] }), part(Box(0.8, 0.8, 0.15), '#2f2a40', { p: [-1.6, 2.2, -2.55] }),
+    ...[-2, -1, 0, 1, 2].map(i => part(Cyl(0.09, 0.09, 1, 5), '#7a5131', { p: [i * 1.1, 3.1, -2.8], r: [Math.PI / 2, 0, 0] }))]),
+    boxes: [[0, 2.2, 0, 3.2, 3, 2.7]], r: 7 };
+}
+function chalet() {
+  return { geo: merge([part(Box(6, 3.4, 5), '#8a5a34', { p: [0, 1.7, 0], grad: [0.8, 1] }),
+    part(Box(7, 0.4, 4.2), '#f6f9fd', { p: [0, 4.6, -1.5], r: [0.82, 0, 0] }), part(Box(7, 0.4, 4.2), '#f6f9fd', { p: [0, 4.6, 1.5], r: [-0.82, 0, 0] }),
+    part(Box(1.1, 2, 0.15), '#5a3a20', { p: [0, 1, -2.55] }), part(Box(1, 1, 0.15), '#ffd77a', { p: [-1.8, 2.1, -2.55], glow: 0.6 }), part(Box(1, 1, 0.15), '#ffd77a', { p: [1.8, 2.1, -2.55], glow: 0.6 }),
+    part(Box(0.8, 2, 0.8), '#8f8a84', { p: [2, 5.4, 0.8] })]),
+    boxes: [[0, 2.5, 0, 3.2, 3.2, 2.8]], r: 7, glow: true };
+}
+function icespire() {
+  return { geo: merge([part(Cone(2.2, 14, 6), '#bfe9ff', { p: [0, 7, 0], glow: 0.3, grad: [0.85, 1.1] }), part(Cone(1.4, 9, 6), '#d6f2ff', { p: [2.4, 4.5, 1], r: [0, 0, -0.25], glow: 0.3 }),
+    part(Cone(1.2, 7, 6), '#a6dcf5', { p: [-2, 3.5, -0.8], r: [0.15, 0, 0.3], glow: 0.3 })]), boxes: [[0, 6, 0, 2.6, 7, 2.6]], r: 5, glow: true };
+}
+function bigshroom() {
+  const spots = (x, y, z, c) => { if (y > 0.5 && hash1(Math.round(x * 1.2) * 3.3 + Math.round(z * 1.2) * 1.7 + Math.round(y * 1.2)) < 0.2) c.set('#fff2fb'); };
+  return { geo: merge([part(Cyl(1.0, 1.5, 9, 10), '#f4ead6', { p: [0, 4.5, 0], grad: [0.85, 1.05] }),
+    part(Sph(6, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), '#e66ad0', { s: [1, 0.6, 1], p: [0, 8.6, 0], paint: spots, glow: 0.35 }),
+    part(Cyl(5.9, 5.9, 0.3, 16), '#ffd6f2', { p: [0, 8.6, 0], glow: 0.5 })]), boxes: [[0, 4.5, 0, 1.6, 5, 1.6], [0, 10, 0, 6, 1.8, 6]], r: 7, glow: true };
+}
+function island() {
+  return { geo: merge([part(Cone(6, 9, 8), '#8a6a7a', { p: [0, -4.5, 0], r: [Math.PI, 0, 0], grad: [1.1, 0.75] }), part(Cyl(6.1, 6.1, 1, 10), '#86dca0', { p: [0, 0.5, 0] }),
+    part(Cyl(0.3, 0.4, 2.4, 5), '#5b3d3a', { p: [1, 2.2, 0] }), part(Ico(1.8, 1), '#f6a6d2', { p: [1, 4.2, 0] }), part(Ico(1.2, 1), '#ffc8e6', { p: [-0.4, 3.6, 0.6] }),
+    part(Box(0.9, 7, 0.2), '#bff0ff', { p: [-5.6, -3, 0], glow: 0.5 })]), boxes: [], r: 7, glow: true, float: true };
+}
+function spire() {
+  return { geo: merge([part(Oct(3), '#b98bff', { s: [0.7, 3.4, 0.7], p: [0, 9, 0], glow: 0.55 }), part(Oct(2), '#7af0ff', { s: [0.7, 3, 0.7], p: [3, 5, 1], r: [0, 0, -0.35], glow: 0.55 }),
+    part(Oct(1.8), '#ff9be4', { s: [0.7, 3, 0.7], p: [-2.6, 4.6, -1], r: [0.2, 0, 0.4], glow: 0.55 }), part(Ico(3.5, 0), '#7a6a92', { s: [1.4, 0.45, 1.2], p: [0, 0.6, 0] })]),
+    boxes: [[0, 7, 0, 3, 8, 3]], r: 6, glow: true };
+}
+const LM_MAKERS = { windmill, farm, house, cabin, tower, bigrock, mesa, arch, adobe, chalet, icespire, bigshroom, island, spire };
+const lmCache = {};
+export const landmark = type => lmCache[type] || (lmCache[type] = LM_MAKERS[type]());
+
+// ---------- River pieces ----------
+// A wooden bridge deck that follows the arch y(z).
+export function bridgeGeo(halfW, span, deckFn, z0, water) {
+  const ps = [];
+  for (let z = -span; z < span; z += 0.5) {
+    const y0 = deckFn(z0 + z), y1 = deckFn(z0 + z + 0.5), a = Math.atan2(y1 - y0, 0.5);
+    ps.push(part(Box(halfW * 2 + 0.3, 0.12, 0.44), (Math.round(z * 2) % 3) ? '#b88250' : '#a8743f', { p: [0, (y0 + y1) / 2 - 0.06, z + 0.25], r: [-a, 0, 0] }));
+  }
+  for (const s of [-1, 1]) for (let z = -span; z < span; z += 1.6) {
+    const y = deckFn(z0 + z + 0.8);
+    ps.push(part(Box(0.2, 0.26, 1.62), '#7a5131', { p: [s * (halfW - 0.1), y - 0.22, z + 0.8], r: [-Math.atan2(deckFn(z0 + z + 1.6) - deckFn(z0 + z), 1.6), 0, 0] }));
+  }
+  for (const zz of [-0.55, 0, 0.55]) for (const s of [-1, 1]) {
+    const z = zz * span, top = deckFn(z0 + z) - 0.1;
+    ps.push(part(Cyl(0.16, 0.16, top - water + 1.6, 6), '#6b4528', { p: [s * (halfW - 0.3), (top + water - 1.6) / 2, z] }));
+  }
+  return merge(ps);
+}

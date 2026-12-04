@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import { createWorld } from './world.js';
+import { createWildlife } from './wildlife.js';
+import { createAmbience } from './ambience.js';
 
 // =====================================================================
 // Data
@@ -27,7 +30,7 @@ const UPGRADES = [
 // Save
 // =====================================================================
 const SAVE_KEY = 'tossTycoonSave_v1';
-let save = { money: 0, best: 0, owned: ['rock'], equipped: 'rock', up: {} };
+let save = { money: 0, best: 0, owned: ['rock'], equipped: 'rock', up: {}, area: 0 };
 try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s) save = Object.assign(save, s); } catch (e) { /* fresh save */ }
 const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* storage unavailable */ } };
 const lvl = id => save.up[id] || 0;
@@ -55,7 +58,6 @@ const equipped = () => THROWABLES.find(x => x.id === save.equipped) || THROWABLE
 
 const $ = id => document.getElementById(id);
 const fmt = n => n >= 1e6 ? '$' + (n / 1e6).toFixed(2) + 'M' : n >= 1e4 ? '$' + (n / 1e3).toFixed(1) + 'K' : '$' + Math.floor(n).toLocaleString();
-const hash = i => { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
 
 // =====================================================================
 // Physics constants (meters, seconds). Field runs along +Z, Y is up.
@@ -63,7 +65,6 @@ const hash = i => { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s
 const G = 30;
 const SUBSTEPS = 4;
 const FLIGHT_SCALE = 1.6; // thrown objects are drawn larger so they read well from the chase camera
-const FIELD_HALF = 25;
 
 // =====================================================================
 // Renderer / scene / camera
@@ -75,9 +76,6 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 
 const scene = new THREE.Scene();
-const HORIZON = new THREE.Color('#d4ebff');
-scene.fog = new THREE.Fog(HORIZON, 140, 620);
-scene.background = HORIZON;
 
 const camera = new THREE.PerspectiveCamera(60, 1, 0.3, 2500);
 const lookTarget = new THREE.Vector3();
@@ -85,68 +83,19 @@ const lookTarget = new THREE.Vector3();
 const std = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.8, metalness: 0, ...extra });
 const shadowAll = (g, receive = true) => { g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = receive; } }); return g; };
 
-// ---------- Sky dome ----------
-const SKY_SUN = new THREE.Vector3(0.35, 0.32, 1).normalize();
-const sky = new THREE.Mesh(
-  new THREE.SphereGeometry(2000, 32, 16),
-  new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { top: { value: new THREE.Color('#2f7fd6') }, horizon: { value: HORIZON }, sunDir: { value: SKY_SUN } },
-    vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-    fragmentShader: `uniform vec3 top; uniform vec3 horizon; uniform vec3 sunDir; varying vec3 vDir;
-      void main(){
-        float h = max(vDir.y, 0.0);
-        vec3 col = mix(horizon, top, pow(h, 0.55));
-        float s = max(dot(normalize(vDir), sunDir), 0.0);
-        col += vec3(1.0, 0.9, 0.65) * (pow(s, 900.0) * 3.0 + pow(s, 12.0) * 0.18);
-        gl_FragColor = vec4(col, 1.0);
-        #include <colorspace_fragment>
-      }`,
-  })
-);
-sky.renderOrder = -1;
-scene.add(sky);
-
-// ---------- Lights ----------
-scene.add(new THREE.HemisphereLight(0xdff0ff, 0x4f7a3a, 1.3));
-const sun = new THREE.DirectionalLight(0xfff3dd, 2.4);
-const SUN_OFFSET = new THREE.Vector3(10, 55, 20);
-sun.castShadow = true;
-sun.shadow.mapSize.set(1024, 1024);
-Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 250 });
-sun.shadow.camera.updateProjectionMatrix();
-sun.shadow.bias = -0.0005;
-sun.shadow.normalBias = 0.03;
-scene.add(sun, sun.target);
-
-// ---------- Ground ----------
-function grassTexture(striped) {
-  const c = document.createElement('canvas'); c.width = c.height = 256;
-  const x = c.getContext('2d');
-  if (striped) {
-    x.fillStyle = '#63b34d'; x.fillRect(0, 0, 256, 128);
-    x.fillStyle = '#56a443'; x.fillRect(0, 128, 256, 128);
-  } else { x.fillStyle = '#4b8d3b'; x.fillRect(0, 0, 256, 256); }
-  for (let i = 0; i < 2600; i++) {
-    x.fillStyle = Math.random() < 0.5 ? `rgba(255,255,210,${Math.random() * 0.07})` : `rgba(0,40,0,${Math.random() * 0.09})`;
-    x.fillRect(Math.random() * 256, Math.random() * 256, 2, 2 + Math.random() * 4);
-  }
-  if (striped) { x.fillStyle = 'rgba(255,255,255,.28)'; x.fillRect(0, 0, 256, 2); x.fillRect(0, 128, 256, 2); }
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  return t;
-}
-// Ground textures tile every 20 m so the meshes can be snapped to 20 m steps under the camera.
-const roughTex = grassTexture(false); roughTex.repeat.set(150, 150);
-const rough = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000), std(0xffffff, { map: roughTex, roughness: 1 }));
-rough.rotation.x = -Math.PI / 2; rough.receiveShadow = true; scene.add(rough);
-
-const fairTex = grassTexture(true); fairTex.repeat.set(FIELD_HALF * 2 / 20, 70);
-const fairway = new THREE.Mesh(new THREE.PlaneGeometry(FIELD_HALF * 2, 1400),
-  std(0xffffff, { map: fairTex, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
-fairway.rotation.x = -Math.PI / 2; fairway.position.y = 0.02; fairway.receiveShadow = true; scene.add(fairway);
+// ---------- The living world (terrain, plants, rivers, sky, weather, props) ----------
+const world = createWorld({
+  scene, camera, renderer, emit, burst, spawnShard,
+  sfx: { beep, sweep, noiseBurst },
+  hooks: { onSmash: (def, bonus, pos) => onSmash(def, bonus, pos) },
+});
+const wildlife = createWildlife({
+  scene, world, emit, burst, gradient: world.GRAD,
+  sfx: { beep, sweep, noiseBurst },
+  hooks: { onBonk: id => onBonk(id) },
+});
+const ambience = createAmbience(() => actx);
+const LANE = world.LANE;
 
 // throwing circle
 const circle = new THREE.Mesh(new THREE.RingGeometry(1.5, 1.75, 48), new THREE.MeshBasicMaterial({ color: 0xffffff, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
@@ -168,7 +117,8 @@ const labelCache = new Map();
 const distLabel = n => { if (!labelCache.has(n)) labelCache.set(n, labelTexture(n + ' m')); return labelCache.get(n); };
 
 // ---------- Distance markers every 50 m ----------
-const lineGeo = new THREE.PlaneGeometry(FIELD_HALF * 2, 0.35);
+const MARK_X = 22; // marker posts stand just outside the lane
+const lineGeo = new THREE.PlaneGeometry(MARK_X * 2 - 2, 0.35);
 const lineMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
 const postGeo = new THREE.CylinderGeometry(0.08, 0.08, 2.2, 8);
 const postMat = std(0xf2f2f2);
@@ -178,11 +128,11 @@ for (let i = 0; i < 15; i++) {
   const line = new THREE.Mesh(lineGeo, lineMat); line.rotation.x = -Math.PI / 2; line.position.y = 0.05; g.add(line);
   const signs = [];
   for (const s of [-1, 1]) {
-    const post = new THREE.Mesh(postGeo, postMat); post.position.set(s * (FIELD_HALF + 2), 1.1, 0); post.castShadow = true; g.add(post);
+    const post = new THREE.Mesh(postGeo, postMat); post.position.set(s * MARK_X, 1.1, 0); post.castShadow = true; g.add(post);
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: distLabel(50) }));
-    sp.scale.set(5, 2.5, 1); sp.position.set(s * (FIELD_HALF + 2), 3.3, 0); g.add(sp); signs.push(sp);
+    sp.scale.set(5, 2.5, 1); sp.position.set(s * MARK_X, 3.3, 0); g.add(sp); signs.push(sp);
   }
-  g.userData = { n: -1, signs };
+  g.userData = { n: -1, signs, line, posts: g.children.filter(c => c.geometry === postGeo) };
   scene.add(g); markers.push(g);
 }
 function updateMarkers(cz) {
@@ -192,94 +142,13 @@ function updateMarkers(cz) {
     m.visible = z > 0;
     if (!m.visible) return;
     m.position.z = z;
-    if (m.userData.n !== z) { m.userData.n = z; m.userData.signs.forEach(s => { s.material.map = distLabel(z); }); }
-  });
-}
-
-// ---------- Trees & bushes (instanced, recycled by 40 m tiles) ----------
-const TILE = 40, TILES = 18, PER_SIDE = 3;
-const MAX_TREES = TILES * PER_SIDE * 2;
-const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.22, 0.32, 2.2, 6), std(0x6b4423), MAX_TREES);
-const leavesA = new THREE.InstancedMesh(new THREE.ConeGeometry(1.9, 3.4, 7), std(0x2f7d36, { flatShading: true }), MAX_TREES);
-const leavesB = new THREE.InstancedMesh(new THREE.ConeGeometry(1.4, 2.6, 7), std(0x3b9443, { flatShading: true }), MAX_TREES);
-const bushes = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), std(0x3f8f3a, { flatShading: true }), MAX_TREES);
-[trunks, leavesA, leavesB, bushes].forEach(m => { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; scene.add(m); });
-let treeBase = null;
-const dummy = new THREE.Object3D();
-function updateTrees(cz) {
-  const startTile = Math.floor((cz - 80) / TILE);
-  if (startTile === treeBase) return;
-  treeBase = startTile;
-  let n = 0;
-  for (let ti = 0; ti < TILES; ti++) {
-    const tile = startTile + ti;
-    for (const side of [-1, 1]) {
-      for (let k = 0; k < PER_SIDE; k++) {
-        const seed = tile * 31 + k * 7 + (side > 0 ? 3 : 0);
-        const z = tile * TILE + hash(seed) * TILE;
-        const x = side * (FIELD_HALF + 9 + hash(seed + 1) * 70);
-        const s = 0.8 + hash(seed + 2) * 0.9;
-        const ry = hash(seed + 3) * 6.28;
-        dummy.rotation.set(0, ry, 0);
-        dummy.scale.set(s, s, s);
-        dummy.position.set(x, 1.1 * s, z); dummy.updateMatrix(); trunks.setMatrixAt(n, dummy.matrix);
-        dummy.position.set(x, 3.6 * s, z); dummy.updateMatrix(); leavesA.setMatrixAt(n, dummy.matrix);
-        dummy.position.set(x, 5.1 * s, z); dummy.updateMatrix(); leavesB.setMatrixAt(n, dummy.matrix);
-        const bs = 0.6 + hash(seed + 4) * 0.8;
-        dummy.scale.set(bs * 1.3, bs, bs * 1.1);
-        dummy.position.set(side * (FIELD_HALF + 3 + hash(seed + 5) * 6), bs * 0.5, tile * TILE + hash(seed + 6) * TILE);
-        dummy.updateMatrix(); bushes.setMatrixAt(n, dummy.matrix);
-        n++;
-      }
+    if (m.userData.n !== z) {
+      m.userData.n = z; m.userData.signs.forEach(s => { s.material.map = distLabel(z); });
+      // posts and signs stand on the ground; the line is only painted where the lane is dry and flat
+      const u = m.userData;
+      u.posts.forEach((p, k) => { const gy = Math.max(world.WL, world.groundHeight(p.position.x, z)); p.position.y = gy + 1.1; u.signs[k].position.y = gy + 3.3; });
+      u.line.visible = !world.waterAt(0, z) && Math.abs(world.groundHeight(0, z)) < 0.03 && !world.waterAt(-MARK_X + 2, z) && !world.waterAt(MARK_X - 2, z);
     }
-  }
-  [trunks, leavesA, leavesB, bushes].forEach(m => { m.count = n; m.instanceMatrix.needsUpdate = true; });
-}
-
-// ---------- Distant mountains (follow camera, never get closer) ----------
-const mountains = new THREE.Group();
-{
-  const rockMat = std(0x8aa6bd, { flatShading: true, fog: false });
-  const snowMat = std(0xf1f6fb, { flatShading: true, fog: false });
-  for (let i = 0; i < 22; i++) {
-    const a = (i / 22) * Math.PI * 2 + hash(i) * 0.2;
-    const h = 140 + hash(i + 50) * 260, r = h * (0.9 + hash(i + 9) * 0.6);
-    const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 6 + Math.floor(hash(i + 3) * 4)), rockMat);
-    const d = 1150 + hash(i + 20) * 250;
-    m.position.set(Math.sin(a) * d, h / 2 - 8, Math.cos(a) * d);
-    m.rotation.y = hash(i + 7) * 3;
-    const cap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.3, h * 0.3, m.geometry.parameters.radialSegments), snowMat);
-    cap.position.y = h * 0.35 + 0.5; m.add(cap);
-    mountains.add(m);
-  }
-}
-scene.add(mountains);
-
-// ---------- Clouds ----------
-const cloudGeo = new THREE.IcosahedronGeometry(1, 2);
-const cloudMat = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0xe8f0fa, emissiveIntensity: 0.75 });
-const clouds = [];
-for (let i = 0; i < 30; i++) {
-  const g = new THREE.Group();
-  const puffs = 4 + Math.floor(hash(i + 100) * 3);
-  for (let p = 0; p < puffs; p++) {
-    const m = new THREE.Mesh(cloudGeo, cloudMat);
-    const s = 7 + hash(i * 10 + p) * 7;
-    m.scale.set(s, s * 0.7, s);
-    m.position.set((p - puffs / 2) * 8 + hash(i + p) * 4, hash(i * 3 + p) * 4, hash(i * 5 + p) * 6);
-    g.add(m);
-  }
-  scene.add(g); clouds.push(g);
-}
-let cloudBase = null;
-function updateClouds(cz) {
-  const start = Math.floor((cz - 240) / 120);
-  if (start === cloudBase) return;
-  cloudBase = start;
-  clouds.forEach((c, i) => {
-    const tile = start + Math.floor(i / 3), k = i % 3, seed = tile * 17 + k * 5;
-    const side = hash(seed + 3) < 0.5 ? -1 : 1;
-    c.position.set(side * (50 + hash(seed) * 260), 90 + hash(seed + 1) * 120, tile * 120 + hash(seed + 2) * 120);
   });
 }
 
@@ -556,7 +425,7 @@ const bestFlag = new THREE.Group();
 scene.add(bestFlag);
 function placeBestFlag() {
   bestFlag.visible = save.best > 0;
-  bestFlag.position.set(4.5, 0, save.best);
+  bestFlag.position.set(4.5, Math.max(world.WL, world.groundHeight(4.5, save.best)), save.best);
   if (bestFlag.userData.n !== save.best) {
     bestFlag.userData.n = save.best;
     const m = bestFlag.userData.sp.material;
@@ -754,11 +623,16 @@ function newRound() {
   blob.visible = false;
   pads.forEach(p => scene.remove(p.mesh)); pads = [];
   for (let i = 0; i < lvl('pads'); i++) {
-    const z = 60 + Math.random() * (80 + save.best * 0.9 + i * 60);
-    const mesh = new THREE.Mesh(padGeo, padMat); mesh.position.set(0, 0.08, z + 3.5); mesh.receiveShadow = true;
+    let z = 0;
+    for (let k = 0; k < 12; k++) { // keep pads off rivers and bridges
+      z = 60 + Math.random() * (80 + save.best * 0.9 + i * 60);
+      if ([0, 3.5, 7].every(d => !world.waterAt(0, z + d) && Math.abs(world.groundHeight(0, z + d)) < 0.02)) break;
+    }
+    const mesh = new THREE.Mesh(padGeo, padMat); mesh.position.set(0, world.groundHeight(0, z + 3.5) + 0.08, z + 3.5); mesh.receiveShadow = true;
     scene.add(mesh); pads.push({ z, mesh });
   }
   coins.forEach(c => scene.remove(c.mesh)); coins = [];
+  world.reset();
   if (flex.t < 0) $('flexMsg').style.display = 'none';
   const reach = Math.max(150, save.best * 1.3);
   for (let i = 0; i < 14; i++) {
@@ -771,6 +645,7 @@ function newRound() {
   thrower.group.position.set(0, 0, 0);
   placeBestFlag();
   camera.position.copy(AIM_CAM); lookTarget.copy(AIM_LOOK); camera.fov = 60; camera.updateProjectionMatrix();
+  wildlife.prime(camera.position, thrower.group.position);
   aimArrow.visible = true;
   $('aim').style.display = 'flex';
   $('powerWrap').classList.add('dim');
@@ -862,7 +737,7 @@ function release() {
   body.vel.set(0, Math.sin(angle) * speed, Math.cos(angle) * speed);
   obj = {
     th, mesh, body, pos: body.pos, vel: body.vel, // pos/vel are the body's own vectors
-    rot: 0, fuel: th.thrust ? 4.3 : 0, rolling: false, stopped: false, bonus: 0,
+    rot: 0, fuel: th.thrust ? 4.3 : 0, rolling: false, stopped: false, bonus: 0, smashed: 0, skips: 0, inWater: false, waterT: 0,
     physOrient: SPIN_FROM_RELEASE.has(th.id), breaks: 0, size: 1, squash: V3(1, 1, 1), sleepT: 0, lastTouch: -9, lastImpactFx: -9,
   };
   releaseSpin(obj);
@@ -906,9 +781,10 @@ const coinWorld = new THREE.Vector3(), dir = new THREE.Vector3();
 // (or a sphere). Ground contacts apply bounce and friction impulses at the touching points, so things
 // tumble, roll, skid and come to rest on a flat side like real objects.
 const MAX_H = 1 / 240;     // longest physics step
-const GRASS_DRAG = 0.25;   // grass slows sliding/rolling objects: a little in proportion to speed...
-const GRASS_DECEL = 1.5;   // ...and a steady amount (m/s^2), so rolling things come to a natural stop
-const SIDE_GRIP = 0.8;     // extra grass drag on sideways motion, so bounces wander but stay roughly down-field
+// How the ground slows things depends on what it is made of (world SURF table: grass, dirt, mud, sand,
+// snow, ice, rock, wood, river bed). On grass: a little drag in proportion to speed, a steady 1.5 m/s^2,
+// and extra sideways grip so bounces wander but stay roughly down-field.
+const GRASS_DECEL = 1.5;
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 function hullPoints(geo, sx = 1, sy = 1, sz = 1) {
   const a = geo.attributes.position, seen = new Set(), out = [];
@@ -971,57 +847,73 @@ function applyImpulse(b, r, jx, jy, jz) {
   b.vel.addScaledVector(_J, b.invM);
   b.w.addScaledVector(_rxJ.copy(r).cross(_J), b.invI);
 }
-// Resolves contact with the ground plane (y = 0): bounce along the normal and Coulomb friction at every
-// touching point, solved together (sequential impulses with accumulated, clamped totals) so several points
-// touching at once don't add up to extra bounce. Returns the hardest impact speed.
+// Resolves contact with the terrain: the ground under the body is taken as a plane (height and slope at the
+// body's centre). Bounce along its normal and Coulomb friction at every touching point, solved together
+// (sequential impulses with accumulated, clamped totals) so several points touching at once don't add up to
+// extra bounce. Bounce and grip depend on the surface. Returns the hardest impact speed.
+const gN = V3(0, 1, 0), _vt = V3(0, 0, 0), cT = new Float32Array(MAXC * 3);
 function collideGround(b) {
   let impact = 0, pen = 0, nc = 0;
+  const gh = world.groundHeight(b.pos.x, b.pos.z);
+  if (b.pos.y - b.R > gh + 0.6) { b.touching = false; return 0; }
+  world.groundNormal(b.pos.x, b.pos.z, gN);
+  if (gN.y < 0.35) gN.set(0, 1, 0); // a ledge (bridge edge, cliff): treat as flat
+  const nx = gN.x, ny = gN.y, nz = gN.z;
+  if ((b.pos.y - gh) * ny > b.R) { b.touching = false; return 0; }
+  const surf = b.surf = world.surfaceAt(b.pos.x, b.pos.z);
+  const e = Math.min(0.95, b.e * surf.e), mu = b.mu * surf.mu;
   const n = b.sphere ? 1 : b.pts.length;
   for (let i = 0; i < n && nc < MAXC; i++) {
     const r = cR[nc];
-    if (b.sphere) r.set(0, -b.sphere, 0); else r.copy(b.pts[i]).applyQuaternion(b.q);
-    const y = b.pos.y + r.y;
-    if (y > 0) continue;
-    if (-y >= pen) { pen = -y; b.contact.copy(b.pos).add(r); }
-    const vn = _vp.copy(b.w).cross(r).add(b.vel).y; // how fast this point hits the ground
+    if (b.sphere) r.set(-nx * b.sphere, -ny * b.sphere, -nz * b.sphere); else r.copy(b.pts[i]).applyQuaternion(b.q);
+    const d = r.x * nx + (b.pos.y + r.y - gh) * ny + r.z * nz; // height of this point above the ground plane
+    if (d > 0) continue;
+    if (-d >= pen) { pen = -d; b.contact.copy(b.pos).add(r); }
+    _vp.copy(b.w).cross(r).add(b.vel);
+    const vn = _vp.x * nx + _vp.y * ny + _vp.z * nz; // how fast this point hits the ground
     if (-vn > impact) impact = -vn;
-    cTarget[nc] = -vn > 2 ? -b.e * vn : 0; // bounce back (gentle touches just stop)
-    cK[nc] = b.invM + b.invI * (r.x * r.x + r.z * r.z);
-    cN[nc] = cTx[nc] = cTz[nc] = 0;
+    cTarget[nc] = -vn > 2 ? -e * vn : 0; // bounce back (gentle touches just stop)
+    const cx = r.y * nz - r.z * ny, cy = r.z * nx - r.x * nz, cz = r.x * ny - r.y * nx;
+    cK[nc] = b.invM + b.invI * (cx * cx + cy * cy + cz * cz);
+    cN[nc] = cT[nc * 3] = cT[nc * 3 + 1] = cT[nc * 3 + 2] = 0;
     nc++;
   }
   b.touching = nc > 0;
   for (let it = 0; it < 4 && nc; it++) {
     for (let c = 0; c < nc; c++) {
       const r = cR[c];
-      // normal: push until the point moves up at its bounce speed; total push can never pull
+      // normal: push until the point moves away at its bounce speed; total push can never pull
       let vp = _vp.copy(b.w).cross(r).add(b.vel);
-      const acc = Math.max(0, cN[c] + (cTarget[c] - vp.y) / cK[c]);
-      if (acc !== cN[c]) { applyImpulse(b, r, 0, acc - cN[c], 0); cN[c] = acc; }
+      const vn = vp.x * nx + vp.y * ny + vp.z * nz;
+      const acc = Math.max(0, cN[c] + (cTarget[c] - vn) / cK[c]);
+      if (acc !== cN[c]) { const dj = acc - cN[c]; applyImpulse(b, r, nx * dj, ny * dj, nz * dj); cN[c] = acc; }
       // friction: oppose the sliding of the point, at most mu x the push
       vp = _vp.copy(b.w).cross(r).add(b.vel);
-      const vt = Math.hypot(vp.x, vp.z);
+      const vn2 = vp.x * nx + vp.y * ny + vp.z * nz;
+      _vt.set(vp.x - nx * vn2, vp.y - ny * vn2, vp.z - nz * vn2);
+      const vt = _vt.length();
       if (vt < 1e-6) continue;
-      const tx = vp.x / vt, tz = vp.z / vt;
-      const cx = r.y * tz, cy = r.z * tx - r.x * tz, cz = -r.y * tx; // r x t
-      const kT = b.invM + b.invI * (cx * cx + cy * cy + cz * cz);
-      let ax = cTx[c] - tx * vt / kT, az = cTz[c] - tz * vt / kT;
-      const lim = b.mu * cN[c], al = Math.hypot(ax, az);
-      if (al > lim) { ax *= lim / al; az *= lim / al; }
-      applyImpulse(b, r, ax - cTx[c], 0, az - cTz[c]);
-      cTx[c] = ax; cTz[c] = az;
+      const tx = _vt.x / vt, ty = _vt.y / vt, tz = _vt.z / vt;
+      const qx = r.y * tz - r.z * ty, qy = r.z * tx - r.x * tz, qz = r.x * ty - r.y * tx; // r x t
+      const kT = b.invM + b.invI * (qx * qx + qy * qy + qz * qz), o3 = c * 3;
+      let ax = cT[o3] - tx * vt / kT, ay = cT[o3 + 1] - ty * vt / kT, az = cT[o3 + 2] - tz * vt / kT;
+      const lim = mu * cN[c], al = Math.hypot(ax, ay, az);
+      if (al > lim) { const k = lim / al; ax *= k; ay *= k; az *= k; }
+      applyImpulse(b, r, ax - cT[o3], ay - cT[o3 + 1], az - cT[o3 + 2]);
+      cT[o3] = ax; cT[o3 + 1] = ay; cT[o3 + 2] = az;
     }
   }
-  if (pen > 0) b.pos.y += pen;
+  if (pen > 0) b.pos.addScaledVector(gN, pen);
   return impact;
 }
-// Rolling resistance and grass drag while touching; returns true once the body has settled.
+// Rolling resistance and ground drag while touching (by surface); returns true once the body has settled.
 function settleBody(b, h, state) {
   if (b.touching) {
-    b.w.multiplyScalar(Math.exp(-b.roll * h));
+    const sf = b.surf || world.SURF.grass;
+    b.w.multiplyScalar(Math.exp(-b.roll * sf.roll * h));
     const hs = Math.hypot(b.vel.x, b.vel.z);
     if (hs > 1e-6) {
-      const k = Math.max(0, hs * Math.exp(-GRASS_DRAG * h) - b.decel * h) / hs;
+      const k = Math.max(0, hs * Math.exp(-sf.drag * h) - b.decel * (sf.decel / GRASS_DECEL) * h) / hs;
       b.vel.x *= k; b.vel.z *= k;
     }
   }
@@ -1046,6 +938,10 @@ function stepPhysics(dt) {
     b.vel.y -= G * th.mass * h;
     integrateBody(b, h);
     if (!o.physOrient) b.q.copy(o.mesh.quaternion);
+    if (water(o, h)) continue;
+    // fences, crates, trees, rocks, buildings and the bridge rails
+    const hit = world.collide(b, flightTime);
+    if (hit > 7) { b.contact.copy(b.pos); onImpact(o, hit, true); }
     const impact = collideGround(b);
     if (b.touching) {
       o.lastTouch = flightTime;
@@ -1062,7 +958,7 @@ function stepPhysics(dt) {
       }
       if (impact > 4.6) onImpact(o, impact);
     }
-    if (b.touching) b.vel.x *= Math.exp(-SIDE_GRIP * h);
+    if (b.touching) b.vel.x *= Math.exp(-(b.surf || world.SURF.grass).side * h);
     if (settleBody(b, h, o)) o.stopped = true;
     for (const c of coins) {
       if (c.taken) continue;
@@ -1075,6 +971,45 @@ function stepPhysics(dt) {
     }
   }
   o.rolling = flightTime - o.lastTouch < 0.2;
+}
+
+// Rivers: a fast, flat throw skips off the water like a stone; otherwise the object splashes in, floats
+// and drifts with the current (and the throw ends there). Returns true while the object is in the water.
+function water(o, h) {
+  const b = o.body, w = world.waterAt(b.pos.x, b.pos.z);
+  if (!w || w.frozen) { o.inWater = false; return false; }
+  const bottom = b.pos.y - b.R;
+  if (!o.inWater) {
+    if (bottom > w.level) return false;
+    const hs = Math.hypot(b.vel.x, b.vel.z), vy = -b.vel.y;
+    if (vy > 0 && hs > 14 && vy < hs * 0.5 && o.skips < 5) { // skip!
+      o.skips++;
+      b.vel.y = vy * 0.5 + 2; b.vel.x *= 0.88; b.vel.z *= 0.82; b.pos.y = w.level + b.R;
+      b.w.multiplyScalar(0.8);
+      world.splash(b.pos.x, b.pos.z, 0.25, true);
+      toast(`💦 Skip${o.skips > 1 ? ' x' + o.skips : ''}!`);
+      return false;
+    }
+    o.inWater = true; o.waterT = 0;
+    const s = Math.min(1, Math.hypot(hs, vy) / 30);
+    world.splash(b.pos.x, b.pos.z, s, false);
+    wildlife.startle(b.pos.x, b.pos.z, 8);
+    b.vel.multiplyScalar(0.3); b.w.multiplyScalar(0.5);
+    shake = Math.max(shake, 0.25 * s);
+    if (!o.splashed) { o.splashed = true; toast('🌊 Splash!'); }
+  }
+  // floating: buoyancy, heavy water drag, carried by the current
+  o.waterT += h;
+  const sub = Math.min(1, Math.max(0, (w.level - bottom) / (2 * b.R)));
+  b.vel.y += G * 1.7 * sub * h;
+  b.vel.multiplyScalar(Math.exp(-2.2 * h));
+  const k = Math.min(1, 1.5 * h);
+  b.vel.x += (w.fx - b.vel.x) * k; b.vel.z += (w.fz - b.vel.z) * k;
+  b.w.multiplyScalar(Math.exp(-1.5 * h));
+  if (w.depth < b.R * 1.2) collideGround(b); // shallow edge: it can still touch the bed
+  if (o.waterT > 3.2) o.stopped = true;
+  if (Math.random() < h * 3) world.splash(b.pos.x, b.pos.z, 0, true);
+  return true;
 }
 
 // Spin given to objects at release (tumbling rock, backspin on the baseball, a flailing chicken).
@@ -1143,15 +1078,19 @@ const BREAK_SOUNDS = {
 
 // ---------- Impacts: dust, sounds, breaking, feathers, sparks ----------
 const fxPos = V3(0, 0, 0);
-function onImpact(o, impact) {
+// obstacle: hit a tree, rock or building rather than the ground (no dust, but it can still break).
+function onImpact(o, impact, obstacle) {
   if (flightTime - o.lastImpactFx < 0.08) return; // one effect per landing
   o.lastImpactFx = flightTime;
   const b = o.body, strength = Math.min(1, impact / 20), def = BREAKS[o.th.id];
-  fxPos.set(b.contact.x, 0.08, b.contact.z);
-  burst(fxPos, '#b8955e', 6 + impact * 0.5, 4, 0.4, 0.8);
-  burst(fxPos, '#4f9a3c', impact * 0.5, 5, 0.22, 0.8);
-  beep(140, 0.07, 'sine', 0.05 + 0.06 * strength);
+  fxPos.set(b.contact.x, b.contact.y + 0.08, b.contact.z);
+  if (!obstacle) {
+    // dust, mud, sand, snow or ice chips by surface; a ground mark; a shockwave through the grass
+    world.impactFX(b.contact.x, b.contact.y, b.contact.z, b.surf || world.SURF.grass, impact, b.vel.x, b.vel.z);
+    wildlife.startle(b.contact.x, b.contact.z, 6 + impact * 0.7);
+  }
   shake = Math.max(shake, 0.25 * strength);
+  if (impact > 12) impactFeedback(strength);
   const broke = !!def && impact > def.at && o.breaks < def.stages.length; // the baseball never breaks
   if (broke) breakObject(o, impact);
   else if (o.th.id === 'rock') noiseBurst(0.08, 'lowpass', 900, 300, 0.08 * strength);
@@ -1172,7 +1111,7 @@ function onImpact(o, impact) {
 // Broken-off pieces and shards are small rigid bodies of their own.
 const fragGeos = [new THREE.DodecahedronGeometry(1, 0), new THREE.TetrahedronGeometry(1, 0), new THREE.OctahedronGeometry(1, 0)];
 const fragMats = {};
-const MAX_FRAGS = 30;
+const MAX_FRAGS = 48;
 let frags = [];
 function addFragment(mesh, b) {
   scene.add(mesh);
@@ -1189,6 +1128,12 @@ function updateFragments(dt) {
       integrateBody(f.b, h);
       collideGround(f.b);
       if (settleBody(f.b, h, f)) f.asleep = true;
+    }
+    const w = world.waterAt(f.b.pos.x, f.b.pos.z);
+    if (w && !w.frozen && f.b.pos.y < w.level) { // in a river: splash in, then drift and settle
+      if (!f.wet) { f.wet = true; world.splash(f.b.pos.x, f.b.pos.z, 0, true); }
+      f.b.vel.multiplyScalar(Math.exp(-4 * dt)); f.b.vel.y += G * 0.8 * dt;
+      f.b.vel.x += w.fx * dt; f.b.vel.z += w.fz * dt;
     }
     f.mesh.position.copy(f.b.pos); f.mesh.quaternion.copy(f.b.q);
   }
@@ -1278,7 +1223,7 @@ function breakObject(o, impact) {
     const count = n + Math.floor(Math.random() * 2) + (impact > 16 ? 2 : 0);
     for (let i = 0; i < count; i++) {
       const v = V3(b.vel.x * 0.5 + (Math.random() - 0.5) * 9, 3 + Math.random() * 7 + impact * 0.15, b.vel.z * 0.55 + (Math.random() - 0.5) * 7);
-      const at = V3(b.contact.x + (Math.random() - 0.5) * 0.4, 0.25 + Math.random() * 0.3, b.contact.z + (Math.random() - 0.5) * 0.4);
+      const at = V3(b.contact.x + (Math.random() - 0.5) * 0.4, b.contact.y + 0.25 + Math.random() * 0.3, b.contact.z + (Math.random() - 0.5) * 0.4);
       spawnShard(at, v, 0.06 + Math.random() * 0.12, color, flat);
     }
     burst(fxPos, color, 12, 6, 0.25, 0.8);
@@ -1331,14 +1276,14 @@ function finish() {
   if (newBest) save.best = meters;
   persist();
   orbitA = Math.atan2(camera.position.x - obj.pos.x, camera.position.z - obj.pos.z);
-  const res = { meters, base, jackMult, earned, newBest, bonus: obj.bonus };
+  const res = { meters, base, jackMult, earned, newBest, bonus: obj.bonus, smashed: obj.smashed };
   if (jackpot) startJackpot(res); else showResult(res);
 }
 
 function showResult(r) {
   $('rDist').textContent = r.meters + ' m';
   $('rEarn').innerHTML = (r.jackMult > 1 ? `<div class="jpLine">🎰 JACKPOT x${r.jackMult}!</div>` : '')
-    + '+' + fmt(r.earned) + (r.bonus ? ` <span class="small">(incl. ${fmt(r.bonus * r.jackMult)} coins)</span>` : '');
+    + '+' + fmt(r.earned) + (r.bonus ? ` <span class="small">(incl. ${fmt(r.bonus * r.jackMult)} coins${r.smashed ? ` & ${r.smashed} smashed` : ''})</span>` : '');
   $('rBest').textContent = r.newBest ? '🏆 NEW BEST!' : 'Best: ' + save.best + ' m';
   $('result').style.display = 'block';
   if (r.newBest) {
@@ -1554,6 +1499,7 @@ function update(dt, time) {
   // --- flight ---
   if (phase === 'flying') {
     flightTime += dt;
+    prevObjPos.copy(obj.pos);
     stepPhysics(dt);
     syncObjMesh(1 - Math.exp(-dt * 12));
     puffT -= dt;
@@ -1567,9 +1513,8 @@ function update(dt, time) {
       puffT = 0.035;
       emit(obj.mesh.position, _v.set(0, 0, 0), '#ffffff', 0.6, 0.16, 0.5);
     }
-    if (obj.rolling && obj.vel.lengthSq() > 2 && Math.random() < 0.35) {
-      emit(tmp.set(obj.pos.x, 0.08, obj.pos.z), _v.set((Math.random() - 0.5) * 2, 1.2, -obj.vel.z * 0.1), '#b8955e', 0.5, 0.3);
-    }
+    if (obj.rolling && !obj.inWater && obj.body.surf) world.rollFX(obj.pos.x, obj.body.contact.y, obj.pos.z, obj.body.surf, Math.hypot(obj.vel.x, obj.vel.z), obj.body.R);
+    checkArea(obj.pos.z);
     if (obj.stopped || flightTime > 90) finish();
     updateHud();
   }
@@ -1584,21 +1529,88 @@ function update(dt, time) {
   updateParticles(dt);
   updateCamera(dt);
 
-  // --- world streaming around the camera ---
-  const cx = camera.position.x, cz = camera.position.z;
-  rough.position.set(Math.round(cx / 20) * 20, 0, Math.round(cz / 20) * 20);
-  fairway.position.z = Math.round(cz / 20) * 20 + 500;
-  sky.position.copy(camera.position);
-  scene.fog.near = 140 + camera.position.y * 1.5;
-  scene.fog.far = 620 + camera.position.y * 4;
-  mountains.position.set(cx, 0, cz);
-  updateMarkers(cz);
-  updateTrees(cz);
-  updateClouds(cz);
+  // --- the living world around the camera ---
+  focus.copy(debug.cam ? debug.cam.look : obj && phase !== 'angle' ? obj.pos : thrower.group.position);
+  const flying = !!obj && phase === 'flying';
+  objCtx.active = flying;
+  if (obj) { objCtx.pos = obj.pos; objCtx.vel = obj.vel; objCtx.R = obj.body.R; }
+  const animals = wildlife.update(dt, time, { cam: camera.position, focus, obj: objCtx, prev: prevObjPos });
+  pushers.length = 0;
+  if (obj && phase !== 'angle' && !obj.inWater) pushers.push({ x: obj.pos.x, y: obj.pos.y - obj.body.R, z: obj.pos.z, r: Math.max(1.3, obj.body.R * 3.5) });
+  pushers.push({ x: thrower.group.position.x, y: 0, z: thrower.group.position.z + 0.1, r: 0.9 });
+  for (const a of animals) { if (pushers.length >= 4) break; pushers.push(a); }
+  world.update(dt, time, { cam: camera.position, focus, pushers, budget: 6 });
+  updateMarkers(camera.position.z);
+  ambience.update(dt, camera.position, world.U.wind.value, world.nearInfo, flying ? obj.vel.length() : 0);
+  // blob shadow follows the ground (or the water)
+  if (obj) {
+    const gy = Math.max(world.WL, world.groundHeight(obj.pos.x, obj.pos.z));
+    blob.position.y = gy + 0.06;
+    blob.visible = phase === 'flying' && obj.pos.y - gy < 30;
+  }
+  // speed lines and the impact flash
+  const sp = flying ? obj.vel.length() : 0;
+  speedFx += ((sp > 32 ? Math.min(0.55, (sp - 32) / 70) : 0) - speedFx) * Math.min(1, dt * 4);
+  $('speedFx').style.opacity = speedFx.toFixed(3);
+  if (vignette > 0) { vignette = Math.max(0, vignette - dt * 3); $('vignette').style.opacity = vignette.toFixed(3); }
+  areaT -= dt;
+  if (areaT <= 0) { areaT = 0.3; showArea(world.biomeIndexAt(flying || phase === 'done' ? focus.z : camera.position.z)); }
+}
 
-  focus.copy(obj && phase !== 'angle' ? obj.pos : thrower.group.position); focus.y = 0;
-  sun.position.copy(focus).add(SUN_OFFSET);
-  sun.target.position.copy(focus);
+// ---------- Areas: five places along the field, discovered by throwing far enough ----------
+const AREA_BONUS = [0, 750, 3000, 12000, 50000];
+const AREA_DESC = [
+  'Flower meadows, fences, windmills, farms, cows, sheep and a waterfall.',
+  'Golden birch forest, falling leaves, deer, rabbits and muddy trails.',
+  'Dunes, cactus, red mesas, lizards, camels and tumbleweeds.',
+  'Snowy pines, ice you can slide on, frozen rivers, goats and penguins.',
+  'Pink blossom trees, glowing crystals, fairies and floating islands.',
+];
+let shownArea = -1, areaT = 0, speedFx = 0, vignette = 0, hitStop = 0;
+const objCtx = { active: false, pos: null, vel: null, R: 0 }, prevObjPos = new THREE.Vector3(), pushers = [];
+function showArea(i) {
+  if (i === shownArea) return;
+  shownArea = i;
+  const b = world.BIOMES[i];
+  $('area').textContent = b.icon + ' ' + b.name;
+  $('area').style.background = ['rgba(46,120,40,.6)', 'rgba(150,110,20,.6)', 'rgba(190,110,40,.6)', 'rgba(60,110,170,.6)', 'rgba(140,60,170,.6)'][i];
+}
+// The first time a throw reaches a new area: a banner, a bonus and a sound.
+function checkArea(z) {
+  const i = world.biomeIndexAt(z);
+  if (i <= (save.area || 0)) return;
+  save.area = i;
+  const b = world.BIOMES[i], bonus = AREA_BONUS[i];
+  save.money += bonus; persist();
+  showBanner(`${b.icon} NEW AREA: ${b.name.toUpperCase()}!`, `Discovered at ${b.start} m · +${fmt(bonus)} bonus`, 3000);
+  [523, 659, 784, 1046, 1318].forEach((f, k) => setTimeout(() => beep(f, 0.2, 'triangle', 0.05), k * 90));
+  updateHud();
+}
+// Smashing a fence, crate, pumpkin... earns a little bonus (counted with the throw's money).
+let toastN = 0;
+function onSmash(def, bonus, pos) {
+  if (!obj) return;
+  obj.bonus += bonus; obj.smashed++;
+  toast(`💥 ${def.label}! <b>+${fmt(bonus)}</b>`);
+  wildlife.startle(pos.x, pos.z, 10);
+  hitStop = Math.max(hitStop, 0.035);
+}
+const BONK = { cow: '🐄 Moo! Bonk!', sheep: '🐑 Baa! Bonk!', chicken: '🐔 Bawk!', rabbit: '🐰 Boing!', snowRabbit: '🐰 Boing!', deer: '🦌 Bonk!', goat: '🐐 Bonk!', penguin: '🐧 Honk!', lizard: '🦎 Zip!', camel: '🐪 Bonk!', spirit: '✨ Bonk!', tumbleweed: '🌾 Tumbleweed!' };
+function onBonk(id) { toast(BONK[id] || 'Bonk!'); }
+function toast(html) {
+  const box = $('toasts');
+  if (box.children.length > 3) box.firstChild.remove();
+  const d = document.createElement('div');
+  d.innerHTML = html; box.appendChild(d);
+  toastN++;
+  setTimeout(() => d.remove(), 1500);
+}
+// Big hits: a short freeze-frame, a white flash at the edges and a punch of the camera's zoom.
+let fovKick = 0;
+function impactFeedback(s) {
+  hitStop = Math.max(hitStop, 0.05 + 0.07 * s);
+  vignette = Math.max(vignette, 0.35 + 0.5 * s);
+  fovKick = Math.min(fovKick - 3 - 5 * s, 0);
 }
 
 function updateCamera(dt) {
@@ -1618,10 +1630,11 @@ function updateCamera(dt) {
   } else if (phase === 'flying') {
     const p = obj.mesh.position;
     const high = Math.min(p.y * 0.1, 10); // rise above the object when it is high, so the field stays in view
-    camOffZ += (-6.5 - high * 0.3 - camOffZ) * k * 0.6;
+    const slowRoll = obj.rolling && obj.vel.length() < 9 ? 1 : 0; // creep in closer as it rolls to a stop
+    camOffZ += (-6.5 - high * 0.3 + slowRoll * 1.6 - camOffZ) * k * 0.6;
     chaseCam.z = p.z + camOffZ;
     chaseCam.x += (p.x - 1.5 - chaseCam.x) * k;
-    chaseCam.y += (Math.max(p.y + 2.0 + high, 1.4) - chaseCam.y) * k * 1.6;
+    chaseCam.y += (Math.max(p.y + 2.0 + high - slowRoll * 0.6, world.groundHeight(chaseCam.x, chaseCam.z) + 1.4) - chaseCam.y) * k * 1.6;
     chaseLook.x += (p.x - chaseLook.x) * k * 2;
     chaseLook.y += (p.y + 0.4 - chaseLook.y) * k * 3;
     chaseLook.z = p.z + 5;
@@ -1638,11 +1651,16 @@ function updateCamera(dt) {
     camera.position.lerp(tmp, k * 0.5);
     lookTarget.lerp(p, k);
   }
+  fov += fovKick; fovKick *= Math.exp(-dt * 6);
   if (Math.abs(camera.fov - fov) > 0.05) {
-    camera.fov += (fov - camera.fov) * k;
+    camera.fov += (fov - camera.fov) * Math.max(k, fovKick < -0.5 ? 0.5 : 0);
     camera.updateProjectionMatrix();
     pMat.uniforms.scale.value = renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
+    world.setPointScale(pMat.uniforms.scale.value);
   }
+  // never inside a hill, a bank or the water
+  const camFloor = Math.max(world.WL + 0.6, world.groundHeight(camera.position.x, camera.position.z) + 0.9);
+  if (camera.position.y < camFloor) camera.position.y = camFloor;
   camera.lookAt(lookTarget);
   if (debug.cam) { camera.position.copy(debug.cam.pos); camera.lookAt(debug.cam.look); return; }
   if (shake > 0) {
@@ -1662,6 +1680,15 @@ function renderShop() {
   $('bodyInfo').innerHTML = `<div><b>💪 Your body: ${TIERS[ti].name}</b> · ${Math.round(mt * 100)}% muscle</div>
     <div class="mbar"><div style="width:${(mt * 100).toFixed(1)}%"></div></div>
     <div class="desc">Every upgrade grows your muscles (Arm Strength the most).${next ? ` Next look: <b>${next.name}</b> at ${Math.round(next.at * 100)}%.` : ' Maximum muscle!'}</div>`;
+  $('areas').innerHTML = world.BIOMES.map((b, i) => {
+    const open = i <= (save.area || 0), pct = Math.min(100, (save.best / Math.max(1, b.start)) * 100);
+    return `<div class="item area ${open ? '' : 'locked'}"><div class="icon">${b.icon}</div><div class="info">
+      <div class="name">${b.name} <span style="color:#9ecbff">${b.start ? 'from ' + b.start + ' m' : 'start'}</span></div>
+      <div class="desc">${AREA_DESC[i]}</div>
+      ${open ? `<div class="tag" style="color:#7fe39a">✓ Discovered${AREA_BONUS[i] ? ' · bonus ' + fmt(AREA_BONUS[i]) : ''}</div>`
+        : `<div class="tag">🔒 Throw ${b.start} m to discover it (+${fmt(AREA_BONUS[i])})</div><div class="bar"><div style="width:${pct.toFixed(1)}%"></div></div>`}
+    </div></div>`;
+  }).join('');
   $('throwables').innerHTML = THROWABLES.map(th => {
     const owned = save.owned.includes(th.id), eq = save.equipped === th.id;
     const label = eq ? 'Equipped' : owned ? 'Equip' : priceLabel(thPrice(th));
@@ -1720,19 +1747,24 @@ function resize() {
   setAimCamera(camera.aspect);
   pMat.uniforms.scale.value = renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
   pMat.uniforms.maxSize.value = 26 * renderer.getPixelRatio();
+  world.setPointScale(pMat.uniforms.scale.value);
 }
 window.addEventListener('resize', resize);
 resize();
 
 // Debug/testing hooks: slow motion and a fixed camera (used to film animations).
 const debug = { timeScale: 1, cam: null };
-let last = performance.now();
+let last = performance.now(), simTime = 0;
 function loop(now) {
-  const dt = Math.min(0.05, (now - last) / 1000) * debug.timeScale; last = now;
-  update(dt, now / 1000);
+  const real = Math.min(0.05, (now - last) / 1000); last = now;
+  let dt = real * debug.timeScale;
+  if (hitStop > 0) { hitStop -= real; dt *= 0.12; } // freeze-frame on big hits
+  simTime += dt;
+  update(dt, simTime);
   renderer.render(scene, camera);
   requestAnimationFrame(loop);
 }
+world.prime(0);
 newRound();
 $('loading').style.display = 'none';
 requestAnimationFrame(loop);
@@ -1742,7 +1774,14 @@ window.__toss = {
   get phase() { return phase; }, get obj() { return obj; }, save,
   set: (a, p) => { angle = a; power = p; }, startSwing, newRound, persist,
   setJackpotChance: c => { jackpotChance = c; },
-  debug, V3: (x, y, z) => new THREE.Vector3(x, y, z),
+  debug, V3: (x, y, z) => new THREE.Vector3(x, y, z), world, wildlife,
+  // Look at any spot (for screenshots): builds the world there at once.
+  look: (px, py, pz, lx, ly, lz) => {
+    if (px == null) { debug.cam = null; return; }
+    debug.cam = { pos: new THREE.Vector3(px, py, pz), look: new THREE.Vector3(lx, ly, lz) };
+    camera.position.copy(debug.cam.pos);
+    world.prime(pz); wildlife.prime(debug.cam.pos, debug.cam.look);
+  },
   // Runs a whole throw instantly (no rendering) and reports where it stopped. For tuning/tests.
   simulate: (id, a, p, ups = {}, over = {}) => {
     const keep = { eq: save.equipped, up: save.up }, th = THROWABLES.find(t => t.id === id), thKeep = { ...th };

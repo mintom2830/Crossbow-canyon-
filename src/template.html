@@ -87,6 +87,22 @@
   #result .jpLine { white-space: nowrap; color: #ff8af0; font-size: 21px; font-weight: 900; margin-bottom: 4px; text-shadow: 0 0 12px rgba(255,77,210,.7); }
   #result .small { display: block; font-size: 14px; color: #ffe9a0; font-weight: 700; }
   #loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 800; font-size: 22px; background: #5aa9ff; }
+  /* ---------- Living world HUD ---------- */
+  #area { margin-top: 6px; font-size: 15px; background: rgba(0,0,0,.42); transition: background .6s; }
+  #toasts { position: fixed; top: 30%; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none; z-index: 5; }
+  #toasts div { color: #fff; font-weight: 900; font-size: 18px; text-shadow: 0 2px 0 rgba(0,0,0,.45), 0 4px 10px rgba(0,0,0,.35); white-space: nowrap; animation: toast 1.5s ease-out forwards; }
+  #toasts div b { color: #ffd84a; }
+  @keyframes toast { 0% { transform: translateY(14px) scale(.6); opacity: 0 } 12% { transform: translateY(0) scale(1.08); opacity: 1 } 20% { transform: scale(1) } 75% { opacity: 1 } 100% { transform: translateY(-26px); opacity: 0 } }
+  #speedFx { position: fixed; inset: -10%; pointer-events: none; opacity: 0; mix-blend-mode: screen;
+    background: repeating-conic-gradient(from 0deg at 50% 50%, rgba(255,255,255,0) 0deg 3.2deg, rgba(255,255,255,.55) 3.4deg 3.7deg, rgba(255,255,255,0) 3.9deg 7.1deg);
+    -webkit-mask: radial-gradient(circle at 50% 50%, transparent 32%, #000 78%); mask: radial-gradient(circle at 50% 50%, transparent 32%, #000 78%);
+    animation: speedSpin 0.35s linear infinite; }
+  @keyframes speedSpin { from { transform: rotate(0deg) scale(1) } 50% { transform: rotate(1.4deg) scale(1.03) } to { transform: rotate(0deg) scale(1) } }
+  #vignette { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(circle at 50% 50%, rgba(255,255,255,0) 55%, rgba(255,250,230,.55) 100%); transition: opacity .1s; }
+  .area .icon { filter: none; }
+  .area.locked .icon { filter: grayscale(1) brightness(.6); }
+  .area .bar { height: 6px; background: #3a3e58; border-radius: 3px; margin-top: 5px; overflow: hidden; }
+  .area .bar div { height: 100%; background: linear-gradient(90deg, #3ddc5a, #9ef06a); }
 </style>
 </head>
 <body>
@@ -94,7 +110,8 @@
 <div id="hud">
   <div>
     <div class="pill" id="money">$0</div><br>
-    <div class="pill" id="dist" style="margin-top:6px">0 m</div>
+    <div class="pill" id="dist" style="margin-top:6px">0 m</div><br>
+    <div class="pill" id="area">🌻 Countryside</div>
   </div>
   <button id="shopBtn">🛒 Shop</button>
 </div>
@@ -116,6 +133,9 @@
   </div>
   <div id="hint">Tap to set the ANGLE</div>
 </div>
+<div id="speedFx"></div>
+<div id="vignette"></div>
+<div id="toasts"></div>
 <div id="flexMsg"><div id="flexTitle"></div><div id="flexSub"></div></div>
 <div id="jackpot">
   <div class="dim"></div>
@@ -140,6 +160,8 @@
   <div id="shopMoney" style="color:#ffd84a;font-weight:800;font-size:20px"></div>
   <div id="bodyInfo"></div>
   <div id="jpNote"></div>
+  <h3>Areas</h3>
+  <div id="areas"></div>
   <h3>Things to throw</h3>
   <div id="throwables"></div>
   <h3>Upgrades</h3>

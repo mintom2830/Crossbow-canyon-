@@ -15,6 +15,49 @@ no install, server or internet connection needed.
 
 The red **BEST** flag on the field marks your record.
 
+## A living world
+The field is a colorful cartoon valley that goes on and on, built as you throw (no loading screens). The middle lane
+stays clear and flat enough to read, with distance signs every 50 m, while the hills, rivers and wildlife live around it.
+
+### Five areas
+Throw far enough to **discover** each one. The first time you get there you earn a discovery bonus, and the shop's
+**Areas** list shows how close you are to the next one. Each area blends smoothly into the next.
+
+| Area | Starts at | What's there | Bonus |
+|---|---|---|---|
+| 🌻 Countryside | 0 m | Flower meadows, fences, a farm with a red barn, a windmill, cows, sheep, chickens, a waterfall and a rainbow | — |
+| 🌳 Birch Woods | 1000 m | Golden birch forest, falling leaves, deer, rabbits, muddy trails, a woodpecker and a cuckoo | $750 |
+| 🌵 Sunny Desert | 2200 m | Dunes, cactus, red mesas, lizards, camels, rolling tumbleweeds, circling vultures | $3,000 |
+| ❄️ Frozen Peaks | 3800 m | Snowy pines, frozen rivers you slide across, goats, penguins, snowmen, ice blocks | $12,000 |
+| ✨ Mystic Valley | 6000 m | Pink blossom trees, glowing crystals and mushrooms, fairies, spirit deer, floating islands | $50,000 |
+
+### Alive
+- Grass and flowers sway in the wind (gusts roll across the field) and bend away from your thrower, your throw and the animals.
+- Trees sway, shake and drop leaves when something hits them, and leaves drift down on their own. Clouds drift over and cast shadows.
+- Butterflies, songbirds that take off together, flocks overhead, rabbits, and animals that graze, wander and run away.
+  Hit one and it gets bonked into the air, sees stars, then runs off.
+- Fish jump out of the rivers, and in the desert tumbleweeds roll along with the wind.
+- Pollen, falling snow, desert dust or fairy sparkles float in the air, depending on where you are.
+
+### The ground matters
+Every surface has its own bounce, roll and grip: **grass**, **dirt**, sticky **mud** (big splat, stops fast), soft **sand**
+(you sink in), slippery **ice** (slides forever) and **water**. Thrown things leave marks: craters, skid tracks and mud splats.
+Hit a river flat and fast and your throw **skips** like a stone; otherwise it splashes in, floats and drifts with the current.
+Wooden bridges cross every river in the lane.
+
+### Smash things
+Fences, bridge rails, crates, hay bales, pumpkins, barrels, clay pots, small cactus, snowmen, ice blocks, crystals and mushrooms all break when your throw
+hits them hard enough, and each one smashed pays a little bonus. Trees, rocks and buildings are solid: your throw bounces off them.
+
+### Feel
+The camera swoops after your throw with a speed rush and zoom, slows for a moment on big hits, and shakes on impact.
+Each area has its own sounds: wind that follows the gusts, birdsong, distant cows, bees, rushing rivers, a waterfall's roar,
+a hawk's cry in the desert, cracking ice, and soft chimes in the Mystic Valley. Everything is made in code: no image, model or sound files.
+
+### Runs on phones
+The world is streamed in 48 m chunks around the camera (simpler far chunks, old ones freed), the grass, flowers, trees, rocks,
+props and animals are drawn with instancing, particles and animals come from fixed pools, and far-away things are culled.
+
 ## Things to throw
 Rock → Baseball → Football → Frisbee (glides) → Rubber Chicken (super bouncy) → Pocket Rocket (has thrust) → Tiny UFO.
 Each one also pays a bigger money multiplier.
@@ -53,9 +96,23 @@ When you leave the shop after upgrading, your thrower flexes while the muscles g
 The shop shows your current muscle level and the next look.
 
 ## Development
-The game source is in `src/` (`main.js` uses [three.js](https://threejs.org)). `index.html` is generated from it:
+The game source is in `src/` (it uses [three.js](https://threejs.org)). `index.html` is generated from it:
 
 ```sh
 npm install
 npm run build   # bundles src/main.js + three.js into index.html
 ```
+
+| File | What it does |
+|---|---|
+| `main.js` | Thrower, throwables, physics, camera, shop, money, jackpot, HUD |
+| `terrain.js` | The shape of the land: heights, rivers, surfaces and the five areas (all pure functions of x, z) |
+| `world.js` | Builds and streams the world: terrain chunks, grass, trees, props, rivers, bridges, sky, weather, effects |
+| `models.js` | Low-poly models for trees, rocks, flowers, props, landmarks and bridges |
+| `wildlife.js` | Animals, birds, butterflies and fish, and how they behave |
+| `ambience.js` | Ambient sound for each area |
+| `noise.js`, `geo.js` | Noise functions and mesh-building helpers |
+
+For testing, `window.__toss` in the browser console has helpers: `__toss.look(x, y, z, lookX, lookY, lookZ)` moves the
+camera anywhere in the world (call `__toss.look()` to go back), `__toss.simulate(...)` runs a whole throw instantly,
+and `__toss.world` / `__toss.wildlife` expose stats.
