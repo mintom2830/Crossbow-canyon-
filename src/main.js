@@ -2657,7 +2657,7 @@ function keepClear(dt) {
       const ahead = phase === 'done' ? 0.9 : 0.2; // (the slow orbit at the end looks further ahead)
       _cv.copy(c).addScaledVector(camVel, ahead); _lv.copy(camPiv).addScaledVector(phase === 'done' ? ZV3 : camVf, ahead);
       const lenA = _cv.distanceTo(_lv);
-      if (lenA > 1) tSoft = Math.min(tSoft, world.camProbe(_lv, _cv, 0.8, 2) * lenA / len);
+      if (lenA > 1) { const tA = world.camProbe(_lv, _cv, 0.8, 2); if (tA < 1) tSoft = Math.min(tSoft, tA * lenA / len); }
       let tLand = 1; // the land along the line, where lifting was not enough
       for (let i = 2; i <= 10; i++) {
         const f = i / 10, x = camPiv.x + (c.x - camPiv.x) * f, z = camPiv.z + (c.z - camPiv.z) * f;
