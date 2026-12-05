@@ -160,6 +160,19 @@
   #boostBtn b { color: #ffe14d; }
   #boostBtn span { display: block; font-size: 11px; font-weight: 700; opacity: .85; letter-spacing: .5px; }
   @keyframes boostPulse { 0%, 100% { transform: translateX(-50%) scale(1) } 50% { transform: translateX(-50%) scale(1.06) } }
+  /* stage 4: the rewards over the object, and the result panel shrunk to the record and the button */
+  #rewards { position: fixed; left: 0; top: 0; display: none; flex-direction: column-reverse; align-items: center; gap: 5px; pointer-events: none; z-index: 5; will-change: transform; }
+  #rewards.on { display: flex; }
+  #rewards .tail { width: 3px; height: 22px; border-radius: 2px; background: linear-gradient(rgba(255,255,255,.95), rgba(255,255,255,.1)); }
+  #rewards .chip { background: rgba(22,22,34,.82); color: #fff; font-weight: 800; font-size: 15px; padding: 5px 12px; border-radius: 14px; white-space: nowrap; box-shadow: 0 3px 10px rgba(0,0,0,.3); animation: chipIn .38s cubic-bezier(.3,1.6,.5,1) both; }
+  #rewards .chip b { color: #ffd84a; }
+  #rewards .chip.total { background: linear-gradient(#ffe27a, #ffad2a); color: #4a2600; font-size: 24px; font-weight: 900; padding: 6px 18px; border-radius: 18px; }
+  #rewards .chip.total.done { animation: chipPop .35s cubic-bezier(.3,1.8,.5,1); }
+  @keyframes chipIn { from { opacity: 0; transform: translateY(16px) scale(.5); } to { opacity: 1; transform: none; } }
+  @keyframes chipPop { 50% { transform: scale(1.18); } }
+  #result.compact { padding: 12px 24px 14px; bottom: 18px; }
+  #result.compact h2, #result.compact .earn, #result.compact .extras { display: none !important; }
+  #result.compact button { margin-top: 8px; }
   #result .extras { font-size: 14px; color: #ffe9a0; font-weight: 800; margin: -2px 0 6px; line-height: 1.45; }
 </style>
 </head>
@@ -200,6 +213,7 @@
 <button id="boostBtn"></button>
 <div id="combo"><div id="comboN">x2</div><div id="comboL">BOUNCE COMBO</div><div id="comboM"></div></div>
 <div id="stamp"><div id="stampN"></div><div id="stampS"></div></div>
+<div id="rewards"></div>
 <div id="flexMsg"><div id="flexTitle"></div><div id="flexSub"></div></div>
 <div id="jackpot">
   <div class="dim"></div>

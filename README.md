@@ -187,6 +187,19 @@ steps (1/240 s for your throw, 1/120 s for debris), and damped springs for the g
 and stretch.
 
 ### Camera and feel
+The camera runs itself through four stages on every throw:
+1. **Launch:** as you let go, the view kicks out wider with a quick zoom punch and a slight shake (harder throws punch more),
+   and the camera pulls back over your shoulder before it swings in behind the throw.
+2. **Flight:** smooth cinematic tracking from behind and a little to the side, with a wider view that opens up with speed,
+   a slow drift so the shot never sits still, and a gentle lean into sideways motion.
+3. **Impact:** on the first landing the camera drops low beside the throw, just above the ground, and watches it bounce
+   and roll along the ground. Every hard hit kicks up a ring of dust in the colour of the ground (snow, sand, mud, grass
+   or splash), jolts the camera, freezes for a split second and buzzes your phone. It rises a little with big bounces,
+   and a throw that bounces high goes back to the flight shot.
+4. **Stop:** when the throw comes to rest the camera slowly circles it, low and close at first, then rising. Your rewards
+   pop up over it one by one, each with a little sound: distance, bounce combo, bonuses, pickups and the jackpot. Then
+   the total counts up. The result panel shrinks to a small bar at the bottom so you can watch.
+
 - **Smooth chase camera:** the camera follows a smoothed path, a little ahead of your throw, so it never jitters, and leans
   in tighter at top speed and while things roll.
 - **High throws:** when your throw goes way up, the camera pulls back and looks up at it so you can see both the throw and the
