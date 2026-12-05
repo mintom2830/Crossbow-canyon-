@@ -178,13 +178,18 @@ export function createEvents({ scene, world, emit, sfx }) {
   // =====================================================================
   const funnelGeo = (k) => {
     const pts = [];
-    for (let i = 0; i <= 30; i++) { const y = (i / 30) ** 1.25 * TOR_H; pts.push(new THREE.Vector2(torR(y) * k, y)); }
-    return new THREE.LatheGeometry(pts, 48);
+    for (let i = 0; i <= 48; i++) { const y = (i / 48) ** 1.25 * TOR_H; pts.push(new THREE.Vector2(torR(y) * k, y)); }
+    return new THREE.LatheGeometry(pts, 64);
   };
-  const torMat = (colA, colB, alpha, speed) => new THREE.ShaderMaterial({
+  // Three see-through layers that turn at different speeds: a dense dusty core, a cloudy body, and an outer shell of
+  // thin spiralling wind streaks. Soft 3D noise rides round the funnel and up it (faster low down, where it's
+  // narrow), so it turns smoothly instead of scrolling stripes. Thicker at the edges, like a real cloud of dust,
+  // and shaded away from the sun.
+  const torU = { uTime: { value: 0 }, uFade: { value: 0 }, uLight: { value: 1 }, uSun: { value: V3(0, 1, 0) } };
+  const torMat = (colA, colB, alpha, speed, twist, mode) => new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: true,
-    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTime: { value: 0 }, uColA: { value: new THREE.Color(colA) }, uColB: { value: new THREE.Color(colB) }, uAlpha: { value: alpha }, uSpeed: { value: speed }, uLight: { value: 1 }, uFade: { value: 0 } }]),
-    vertexShader: `uniform float uTime; varying vec2 vUv; varying float vRim;
+    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...torU, uColA: { value: new THREE.Color(colA) }, uColB: { value: new THREE.Color(colB) }, uAlpha: { value: alpha }, uSpeed: { value: speed }, uTwist: { value: twist }, uMode: { value: mode } },
+    vertexShader: `uniform float uTime; varying vec2 vUv; varying float vRim; varying vec3 vN;
       #include <fog_pars_vertex>
       void main(){
         vUv = uv;
@@ -193,40 +198,90 @@ export function createEvents({ scene, world, emit, sfx }) {
         p.x += sin(uTime * 0.55 + p.y * 0.035) * 7.0 * k;
         p.z += cos(uTime * 0.43 + p.y * 0.03) * 5.0 * k;
         vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);
+        vN = normalize(mat3(modelMatrix) * normal);
         vRim = 1.0 - abs(dot(normalize(normalMatrix * normal), normalize(-mvPosition.xyz)));
         gl_Position = projectionMatrix * mvPosition;
         #include <fog_vertex>
       }`,
-    fragmentShader: `uniform float uTime, uAlpha, uSpeed, uLight, uFade; uniform vec3 uColA, uColB; varying vec2 vUv; varying float vRim;
+    fragmentShader: `uniform float uTime, uAlpha, uSpeed, uTwist, uMode, uLight, uFade; uniform vec3 uColA, uColB, uSun;
+      varying vec2 vUv; varying float vRim; varying vec3 vN;
       #include <fog_pars_fragment>
+      float h3(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+      float n3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y),
+                   mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }
       void main(){
-        float a = vUv.x * 6.2832, v = vUv.y;
-        float s1 = sin(a * 3.0 + v * 10.0 - uTime * uSpeed * 2.6);
-        float s2 = sin(a * 5.0 - v * 17.0 - uTime * uSpeed * 3.9 + s1 * 1.3);
-        float s3 = sin(a * 2.0 + v * 4.0 - uTime * uSpeed * 1.2);
-        float n = clamp(0.5 + 0.26 * s1 + 0.16 * s2 + 0.12 * s3, 0.0, 1.0);
-        float alpha = uAlpha * uFade * (0.3 + 0.7 * n) * (0.4 + 0.6 * vRim) * smoothstep(0.0, 0.04, v) * (1.0 - smoothstep(0.8, 1.0, v));
-        gl_FragColor = vec4(mix(uColA, uColB, clamp(n * 0.85 + v * 0.3, 0.0, 1.0)) * uLight, alpha);
+        float v = vUv.y;
+        float a = vUv.x * 6.2832 + v * uTwist - uTime * uSpeed * (2.2 - 1.2 * v);
+        vec3 q = vec3(cos(a) * 1.6, sin(a) * 1.6, v * 7.0 - uTime * 0.7);
+        float n = n3(q) * 0.6 + n3(q * 2.3 + 4.1) * 0.3 + n3(q * 5.1 - 2.7) * 0.1;
+        float body = smoothstep(0.0, 0.05, v) * (1.0 - smoothstep(0.72, 1.0, v));
+        float alpha;
+        if (uMode > 0.5) { // wind streaks: thin bright bands spiralling up, broken up by the noise
+          float band = sin(a * 3.0 + v * 26.0 + n * 3.0);
+          alpha = smoothstep(0.82, 0.97, band) * smoothstep(0.3, 0.6, n) * (0.35 + 0.65 * vRim);
+        } else {
+          alpha = smoothstep(0.25, 0.75, n) * (0.35 + 0.65 * pow(vRim, 1.3)) + 0.12;
+        }
+        alpha *= uAlpha * uFade * body;
+        float lit = 0.72 + 0.38 * max(dot(normalize(vN), uSun), 0.0);
+        vec3 col = mix(uColA, uColB, clamp(n * 0.9 + v * 0.35, 0.0, 1.0)) * lit * uLight;
+        gl_FragColor = vec4(col, alpha);
         #include <colorspace_fragment>
         #include <fog_fragment>
       }`,
   });
   const tornadoG = new THREE.Group();
-  const torOuter = new THREE.Mesh(funnelGeo(1), torMat('#9c8b74', '#d9ccb6', 0.5, 1));
-  const torInner = new THREE.Mesh(funnelGeo(0.66), torMat('#5e5446', '#8f826e', 0.75, 1.7));
-  torOuter.renderOrder = 3; torInner.renderOrder = 2;
-  tornadoG.add(torInner, torOuter);
+  const torCore = new THREE.Mesh(funnelGeo(0.5), torMat('#4e463b', '#7d715f', 0.85, 1.9, 5, 0));
+  const torBody = new THREE.Mesh(funnelGeo(0.82), torMat('#8a7b66', '#cdbfa6', 0.55, 1.35, 3.5, 0));
+  const torWind = new THREE.Mesh(funnelGeo(1.18), torMat('#e9e2d4', '#ffffff', 0.55, 1.05, 7, 1));
+  torCore.renderOrder = 2; torBody.renderOrder = 3; torWind.renderOrder = 4;
+  // a skirt of dust whirling round the foot of it
+  const skirtMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, fog: true,
+    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...torU, uCol: { value: new THREE.Color('#d8cab0') } },
+    vertexShader: `varying vec2 vP;
+      #include <fog_pars_vertex>
+      void main(){ vP = position.xy; vec4 mvPosition = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mvPosition;
+        #include <fog_vertex>
+      }`,
+    fragmentShader: `uniform float uTime, uFade, uLight; uniform vec3 uCol; varying vec2 vP;
+      #include <fog_pars_fragment>
+      void main(){
+        float r = length(vP), a = atan(vP.y, vP.x) - uTime * 2.4 + r * 0.32;
+        float n = 0.5 + 0.25 * sin(a * 4.0 + r * 0.5) + 0.25 * sin(a * 7.0 - r * 0.9 + uTime);
+        float alpha = smoothstep(2.5, 5.5, r) * (1.0 - smoothstep(9.0, 16.0, r)) * smoothstep(0.35, 0.8, n) * 0.5 * uFade;
+        gl_FragColor = vec4(uCol * uLight, alpha);
+        #include <colorspace_fragment>
+        #include <fog_fragment>
+      }`,
+  });
+  const torSkirt = new THREE.Mesh(new THREE.CircleGeometry(16, 48), skirtMat);
+  torSkirt.rotation.x = -Math.PI / 2; torSkirt.position.y = 1.4; torSkirt.renderOrder = 1;
+  tornadoG.add(torSkirt, torCore, torBody, torWind);
   tornadoG.visible = false;
   scene.add(tornadoG);
-  const DEB_N = 80;
+  // Debris: planks, leaves, clods and hay spiral up round the funnel, then get flung out and tumble back down.
+  const DEB_N = 90;
   const debris = new THREE.InstancedMesh(box(1, 1, 1), new THREE.MeshToonMaterial({ gradientMap: world.GRAD }), DEB_N);
   debris.frustumCulled = false; debris.visible = false; debris.castShadow = true;
   const debs = [];
-  const DEB_COLS = ['#7a5232', '#5c3a20', '#4f7f34', '#6b9a3e', '#8a8a86', '#a87a4c', '#c9b48a'];
+  const DEB_KINDS = [ // colours and sizes: planks, leaves, clods of earth, hay, stones
+    { c: ['#8a5a32', '#a8743f', '#6b4425'], s: [1.4, 0.1, 0.28] }, { c: ['#4f8f34', '#6faa3e', '#8cbf4a'], s: [0.4, 0.04, 0.32] },
+    { c: ['#5c3a20', '#6e4a2a'], s: [0.45, 0.38, 0.42] }, { c: ['#e0c46a', '#cdb054'], s: [0.7, 0.18, 0.5] }, { c: ['#8a8a86', '#a09a90'], s: [0.32, 0.28, 0.3] },
+  ];
+  const respawn = d => {
+    d.state = 0; d.y = Math.random() * 3; d.top = TOR_H * (0.3 + Math.random() * 0.55);
+    d.a = Math.random() * TAU; d.rk = 0.55 + Math.random() * 0.6; d.rise = 5 + Math.random() * 7; d.grow = 0;
+    d.wob = Math.random() * TAU;
+  };
   for (let i = 0; i < DEB_N; i++) {
-    const d = { h0: Math.random(), a0: Math.random() * TAU, w: 0.9 + Math.random() * 0.9, rk: 0.6 + Math.random() * 0.6, sx: 0.2 + Math.random() * 1.4, sy: 0.08 + Math.random() * 0.2, sz: 0.3 + Math.random() * 0.9, rot: V3(Math.random() * 6, Math.random() * 6, Math.random() * 6), spin: V3(Math.random() * 6 - 3, Math.random() * 6 - 3, Math.random() * 6 - 3) };
+    const K = DEB_KINDS[i % DEB_KINDS.length], j = 0.6 + Math.random() * 0.9;
+    const d = { sx: K.s[0] * j, sy: K.s[1] * j, sz: K.s[2] * j, rot: V3(Math.random() * 6, Math.random() * 6, Math.random() * 6), spin: V3(Math.random() * 8 - 4, Math.random() * 8 - 4, Math.random() * 8 - 4),
+      pos: V3(0, 0, 0), vel: V3(0, 0, 0), t: 0 };
+    respawn(d); d.y = Math.random() * d.top; d.grow = 1;
     debs.push(d);
-    debris.setColorAt(i, _c.set(DEB_COLS[i % DEB_COLS.length]));
+    debris.setColorAt(i, _c.set(K.c[i % K.c.length]));
   }
   debris.instanceColor.needsUpdate = true;
   scene.add(debris);
@@ -237,7 +292,6 @@ export function createEvents({ scene, world, emit, sfx }) {
     place(x0, z0) { Object.assign(this, { on: true, x0, z0, x: x0, z: z0, ph: Math.random() * 6, t: 0, fade: 0 }); tornadoG.visible = debris.visible = true; },
     clear() { this.on = false; tornadoG.visible = debris.visible = false; this.near = 0; },
   };
-  let torDust = 0;
   function updateTornado(dt, t, cam) {
     if (!tornado.on) return;
     const T = tornado;
@@ -248,15 +302,31 @@ export function createEvents({ scene, world, emit, sfx }) {
     const w = world.waterAt(T.x, T.z);
     T.y = w && !w.frozen ? w.level : world.groundHeight(T.x, T.z);
     tornadoG.position.set(T.x, T.y - 0.5, T.z);
-    const light = 1 - 0.45 * world.mood.night;
-    for (const m of [torOuter, torInner]) { const u = m.material.uniforms; u.uTime.value = t; u.uFade.value = T.fade; u.uLight.value = light; }
-    for (let i = 0; i < DEB_N; i++) { // debris whirls round and up, then falls back in
-      const d = debs[i], hk = (d.h0 + T.t * 0.05 * d.w) % 1, y = Math.pow(hk, 1.3) * TOR_H * 0.85;
-      const r = torR(y) * d.rk, a = d.a0 + T.t * d.w * (2.2 - hk * 1.2);
-      torBend(y, t, _w);
-      _p.set(T.x + _w.x + Math.cos(a) * r, T.y + y, T.z + _w.z + Math.sin(a) * r);
+    torU.uTime.value = t; torU.uFade.value = T.fade; torU.uLight.value = 1 - 0.45 * world.mood.night;
+    torU.uSun.value.copy(world.sun.position).sub(world.sun.target.position).normalize();
+    for (let i = 0; i < DEB_N; i++) {
+      const d = debs[i];
+      d.grow = Math.min(1, d.grow + dt * 1.5);
+      if (d.state === 0) { // spiralling up: quicker round the narrow neck
+        d.y += d.rise * dt;
+        const r = torR(d.y) * d.rk;
+        d.a += dt * (14 / (r + 3)) * (1.2 - d.y / TOR_H * 0.5);
+        torBend(d.y, t, _w);
+        d.pos.set(T.x + _w.x + Math.cos(d.a) * r, T.y + d.y + Math.sin(T.t * 3 + d.wob) * 0.6, T.z + _w.z + Math.sin(d.a) * r);
+        if (d.y > d.top) { // flung out along its path
+          d.state = 1; d.t = 0;
+          const sp = (14 / (r + 3)) * r;
+          d.vel.set(-Math.sin(d.a) * sp + Math.cos(d.a) * 6, 2 + Math.random() * 4, Math.cos(d.a) * sp + Math.sin(d.a) * 6);
+        }
+      } else { // tumbling back down, then picked up again at the foot
+        d.t += dt;
+        d.vel.y -= 9.8 * dt * 0.6; d.vel.multiplyScalar(1 - dt * 0.35);
+        d.pos.addScaledVector(d.vel, dt);
+        if (d.t > 3.5 || d.pos.y < T.y - 1) respawn(d);
+      }
+      const k = T.fade * d.grow * (d.state ? Math.min(1, (3.5 - d.t) * 2) : 1);
       _q.setFromEuler(_e.set(d.rot.x + T.t * d.spin.x, d.rot.y + T.t * d.spin.y, d.rot.z + T.t * d.spin.z));
-      debris.setMatrixAt(i, _m4.compose(_p, _q, _s.set(d.sx, d.sy, d.sz).multiplyScalar(T.fade)));
+      debris.setMatrixAt(i, _m4.compose(d.pos, _q, _s.set(d.sx, d.sy, d.sz).multiplyScalar(Math.max(0.001, k))));
     }
     debris.instanceMatrix.needsUpdate = true;
     // dust boiling up round the base
@@ -272,6 +342,7 @@ export function createEvents({ scene, world, emit, sfx }) {
       }
     }
   }
+  let torDust = 0;
 
   // =====================================================================
   // Crossing: a railway or road across the field, between two tunnels, with trains or traffic

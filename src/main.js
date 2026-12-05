@@ -9,7 +9,9 @@ import { createZones } from './zones.js';
 import { createLanding } from './landing.js';
 import { createEvents } from './events.js';
 import { biomeIndexAt } from './terrain.js';
-import { G, STEP, V3, GRASS_DECEL, hullPoints, makeBody, integrateBody, applyImpulse, collideGround, settleBody, bindWorld, exchange } from './physics.js';
+import { G, STEP, V3, GRASS_DECEL, hullPoints, makeBody, integrateBody, applyImpulse, collideGround, settleBody, bindWorld, exchange, boxInertia } from './physics.js';
+import { MESHY, meshyMat } from './meshy.js';
+import { createShopView } from './shopview.js';
 
 // =====================================================================
 // Data
@@ -28,26 +30,26 @@ const THROWABLES = [
 // (perks: [level, name, what it does]).
 const UP_CATS = [['throw', '🎯 Throwing'], ['ground', '🌱 Landing & ground'], ['reward', '💰 Rewards'], ['skill', '🎮 Skill']];
 const UPGRADES = [
-  { id: 'arm', cat: 'throw', name: 'Strength', icon: '💪', note: 'Throw farther', base: 50, growth: 1.55, max: 30, desc: l => `Throw power +${l * 8}%`,
+  { id: 'arm', cat: 'throw', name: 'Strength', icon: '💪', note: 'Throw farther', fx: l => `+${l * 8}%`, base: 50, growth: 1.55, max: 30, desc: l => `Throw power +${l * 8}%`,
     perks: [[10, 'Sweet Spot', 'the PERFECT zone on the power meter is twice as wide'], [25, 'Titan Throw', 'PERFECT throws get +15% power instead of +10%']] },
-  { id: 'aero', cat: 'throw', name: 'Aerodynamics', icon: '🌬️', note: 'Less air resistance: throws keep their speed', base: 120, growth: 1.6, max: 20, desc: l => `Air resistance -${Math.round((1 - Math.pow(0.9, l)) * 100)}%`,
+  { id: 'aero', cat: 'throw', name: 'Aerodynamics', icon: '🌬️', note: 'Less air resistance: throws keep their speed', fx: l => `-${Math.round((1 - Math.pow(0.9, l)) * 100)}%`, base: 120, growth: 1.6, max: 20, desc: l => `Air resistance -${Math.round((1 - Math.pow(0.9, l)) * 100)}%`,
     perks: [[10, 'Glider', 'everything you throw glides a little, like a frisbee'], [20, 'Slipstream', 'boost rings and updrafts push 25% harder']] },
-  { id: 'rocket', cat: 'throw', name: 'Rocket Boost', icon: '🚀', note: 'Tap while flying to accelerate midair', base: 800, growth: 1.75, max: 12,
+  { id: 'rocket', cat: 'throw', name: 'Rocket Boost', icon: '🚀', note: 'Tap while flying to accelerate midair', fx: l => l ? `${rocketCharges(l)}× ${rocketDV(l)} m/s` : 'off', base: 800, growth: 1.75, max: 12,
     desc: l => l ? `${rocketCharges(l)} boost${rocketCharges(l) > 1 ? 's' : ''} per throw, +${rocketDV(l)} m/s each` : 'Tap while flying to boost (locked)',
     perks: [[4, 'Second Burn', '2 boosts per throw'], [8, 'Third Burn', '3 boosts per throw'], [12, 'Afterburner', '4 boosts, and each one lifts you higher']] },
-  { id: 'bounce', cat: 'ground', name: 'Bounce', icon: '🦘', note: 'Bounce higher', base: 200, growth: 1.65, max: 15, desc: l => `Bounce +${l * 4}%`,
+  { id: 'bounce', cat: 'ground', name: 'Bounce', icon: '🦘', note: 'Bounce higher', fx: l => `+${l * 4}%`, base: 200, growth: 1.65, max: 15, desc: l => `Bounce +${l * 4}%`,
     perks: [[8, 'Combo King', 'each combo bounce pays +20% instead of +15%']] },
-  { id: 'roll', cat: 'ground', name: 'Rolling', icon: '🎳', note: 'Travel farther after landing', base: 150, growth: 1.6, max: 15, desc: l => `Ground friction -${Math.round((1 - rollFactor(l)) * 100)}%`,
+  { id: 'roll', cat: 'ground', name: 'Rolling', icon: '🎳', note: 'Travel farther after landing', fx: l => `-${Math.round((1 - rollFactor(l)) * 100)}%`, base: 150, growth: 1.6, max: 15, desc: l => `Ground friction -${Math.round((1 - rollFactor(l)) * 100)}%`,
     perks: [[10, 'All-Terrain', 'mud, sand and snow slow you no more than grass']] },
-  { id: 'pads', cat: 'ground', name: 'Boost Pads', icon: '⚡', note: 'Pads on the field that launch you', base: 500, growth: 1.8, max: 10, desc: l => `${l} boost pads on the field` },
-  { id: 'luck', cat: 'reward', name: 'Luck', icon: '🍀', note: 'Find rare rewards: 💎 gems, 🌟 lucky stars, 🧰 chests, 🪙 golden coins, bigger 🎰 jackpots', base: 400, growth: 1.9, max: 10,
+  { id: 'pads', cat: 'ground', name: 'Boost Pads', icon: '⚡', note: 'Pads on the field that launch you', fx: l => `${l} pads`, base: 500, growth: 1.8, max: 10, desc: l => `${l} boost pads on the field` },
+  { id: 'luck', cat: 'reward', name: 'Luck', icon: '🍀', note: 'Find rare rewards: 💎 gems, 🌟 lucky stars, 🧰 chests, 🪙 golden coins, bigger 🎰 jackpots', fx: l => `💎 ${Math.round(gemChance(l) * 100)}%`, base: 400, growth: 1.9, max: 10,
     desc: l => `💎 ${Math.round(gemChance(l) * 100)}% 🌟 ${Math.round(starChance(l) * 100)}% 🧰 ${Math.round(chestChance(l) * 100)}% 🪙 ${Math.round(goldenChance(l) * 100)}% 🎰x25+ ${bigJackpotPct(l)}%`,
     perks: [[5, 'Treasure Hunter', 'a treasure chest on every throw'], [10, 'Golden Touch', 'jackpot chance 25% → 33%']] },
-  { id: 'magnet', cat: 'reward', name: 'Magnet', icon: '🧲', note: 'Collect nearby coins and gems', base: 200, growth: 1.65, max: 10,
+  { id: 'magnet', cat: 'reward', name: 'Magnet', icon: '🧲', note: 'Collect nearby coins and gems', fx: l => `${magnetR(l).toFixed(0)} m`, base: 200, growth: 1.65, max: 10,
     desc: l => l ? `Pulls in coins and gems within ${magnetR(l).toFixed(0)} m` : 'Coins only when you touch them (3 m)',
     perks: [[6, 'Coin Shower', '50% more coins and gems on the field']] },
-  { id: 'cash', cat: 'reward', name: 'Cash per Meter', icon: '💰', note: 'More money for every meter', base: 300, growth: 1.7, max: 25, desc: l => `Money x${(1 + l * 0.25).toFixed(2)}` },
-  { id: 'meter', cat: 'skill', name: 'Slow Meter', icon: '🐢', note: 'Easier aiming', base: 250, growth: 2.0, max: 5, desc: l => `Aim meters ${l * 12}% slower` },
+  { id: 'cash', cat: 'reward', name: 'Cash per Meter', icon: '💰', note: 'More money for every meter', fx: l => `x${(1 + l * 0.25).toFixed(2)}`, base: 300, growth: 1.7, max: 25, desc: l => `Money x${(1 + l * 0.25).toFixed(2)}` },
+  { id: 'meter', cat: 'skill', name: 'Slow Meter', icon: '🐢', note: 'Easier aiming', fx: l => `-${l * 12}%`, base: 250, growth: 2.0, max: 5, desc: l => `Aim meters ${l * 12}% slower` },
 ];
 const perk = (id, at) => lvl(id) >= at;
 // Upgrade effects
@@ -70,6 +72,8 @@ try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s) save = Object
 save.area = Math.min(save.area || 0, biomeIndexAt(save.best || 0));
 const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* storage unavailable */ } };
 const lvl = id => save.up[id] || 0;
+// The money shown at the top: it lags behind the bank while reward coins are flying into it (see showRewards).
+const moneyShow = { v: 0, hold: false };
 // Testing: everything in the shop costs $0. Set to false to bring back the real prices.
 const FREE_MODE = true;
 const thPrice = th => (FREE_MODE ? 0 : th.price);
@@ -257,14 +261,19 @@ function buildModel(id) {
   };
   switch (id) {
     case 'rock':
+      if (MESHY.stone?.pieces) { // the hand-painted Meshy stone: its body, and the chip that snaps off first
+        for (const p of MESHY.stone.pieces) add(p.geo, meshyMat('stone'), [p.c.x, p.c.y, p.c.z]);
+        if (MESHY.stone.pieces.length < 2) add(new THREE.BufferGeometry(), meshyMat('stone')); // (keeps part 1)
+        break;
+      }
       add(new THREE.DodecahedronGeometry(0.3, 0), std(0x8a8580, { flatShading: true }), null, null, [1, 0.8, 0.9]);
       add(new THREE.DodecahedronGeometry(0.16, 0), std(0x7a7570, { flatShading: true }), [0.15, 0.1, 0.1]);
       break;
     case 'ball': {
       add(new THREE.SphereGeometry(0.22, 24, 16), std(0xf6f2e8, { roughness: 0.6 }));
       const st = std(0xd2302f);
-      add(new THREE.TorusGeometry(0.205, 0.014, 6, 40), st, null, [0, 0.5, 0]);
-      add(new THREE.TorusGeometry(0.205, 0.014, 6, 40), st, null, [Math.PI / 2, 0, 0.6]);
+      add(new THREE.TorusGeometry(0.214, 0.013, 6, 48), st, null, [0, 0.5, 0]); // the red seams, just proud of the leather
+      add(new THREE.TorusGeometry(0.214, 0.013, 6, 48), st, null, [Math.PI / 2, 0, 0.6]);
       break;
     }
     case 'football': {
@@ -358,13 +367,19 @@ function buildThrower() {
   const torso = new THREE.Group(); torso.position.y = HIP_Y; body.add(torso);
   const upper = new THREE.Group(); upper.position.y = -HIP_Y; torso.add(upper);
   const mesh = (geo, mat, parent = upper) => { const m = new THREE.Mesh(geo, mat); parent.add(m); return m; };
-  P.legs = P.hips.map(h => { const l = mesh(new THREE.CapsuleGeometry(0.11, 0.6, 4, 10), mats.pants, h); l.position.y = 0.45 - HIP_Y; return l; });
-  P.shoes = P.hips.map(h => { const sh = mesh(new THREE.BoxGeometry(0.17, 0.1, 0.32), mats.shoe, h); sh.position.set(0, 0.05 - HIP_Y, 0.05); return sh; });
+  // each leg: a thigh from the hip, a knee joint, and a shin with the shoe below it
+  const KNEE_Y = -0.42;
+  P.knees = P.hips.map(h => { const k = new THREE.Group(); k.position.y = KNEE_Y; h.add(k); return k; });
+  const thighs = P.hips.map(h => { const l = mesh(new THREE.CapsuleGeometry(0.115, 0.3, 4, 10), mats.pants, h); l.position.y = KNEE_Y / 2; return l; });
+  const shins = P.knees.map(k => { const l = mesh(new THREE.CapsuleGeometry(0.1, 0.3, 4, 10), mats.pants, k); l.position.y = -0.2; return l; });
+  P.legs = [...thighs, ...shins];
+  P.shoes = P.knees.map(k => { const sh = mesh(new THREE.BoxGeometry(0.17, 0.1, 0.32), mats.shoe, k); sh.position.set(0, 0.05 - HIP_Y - KNEE_Y, 0.05); return sh; });
   P.waist = mesh(new THREE.CapsuleGeometry(0.22, 0.3, 4, 12), mats.shirt); P.waist.position.y = 1.05;
   P.chest = mesh(new THREE.SphereGeometry(0.3, 22, 16), mats.shirt); P.chest.position.y = 1.38;
   P.pecs = [-1, 1].map(() => mesh(new THREE.SphereGeometry(0.13, 16, 12), mats.shirt));
   P.traps = [-1, 1].map(() => mesh(new THREE.SphereGeometry(0.1, 14, 10), mats.shirt));
   P.neck = mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.22, 12), mats.skin); P.neck.position.y = 1.66;
+  const headFrom = upper.children.length; // (the head's parts go on a neck joint below, so it can turn and nod)
   const head = mesh(new THREE.SphereGeometry(0.19, 20, 16), mats.skin); head.position.y = 1.82;
   for (const sd of [-1, 1]) {
     mesh(new THREE.SphereGeometry(0.026, 10, 8), mats.dark).position.set(sd * 0.068, 1.84, 0.165);
@@ -382,6 +397,8 @@ function buildThrower() {
   mesh(new THREE.SphereGeometry(0.2, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), mats.cap, P.cap).position.y = 1.86;
   mesh(new THREE.BoxGeometry(0.3, 0.025, 0.2), mats.cap, P.cap).position.set(0, 1.87, 0.22);
   P.headband = mesh(new THREE.TorusGeometry(0.19, 0.035, 8, 28), mats.cap); P.headband.rotation.x = Math.PI / 2; P.headband.position.y = 1.9;
+  P.head = new THREE.Group(); P.head.position.y = 1.7; upper.add(P.head);
+  for (const part of upper.children.slice(headFrom).filter(o => o !== P.abs && o !== P.head)) P.head.attach(part);
   P.belt = new THREE.Group(); upper.add(P.belt); P.belt.position.y = 0.86;
   mesh(new THREE.CylinderGeometry(0.235, 0.235, 0.12, 24), mats.strap, P.belt);
   mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.05, 24), mats.gold, P.belt).rotation.x = Math.PI / 2;
@@ -460,16 +477,20 @@ function setHeld() {
   thrower.R.anchor.visible = true;
 }
 
-function poseToward(legF, legB, lean, twist, k) {
+function poseToward(legF, legB, lean, twist, k, kneeF = 0.06, kneeB = 0.06, side = 0) {
   pose.legF += (legF - pose.legF) * k; pose.legB += (legB - pose.legB) * k;
   pose.lean += (lean - pose.lean) * k; pose.twist += (twist - pose.twist) * k;
+  pose.kneeF += (kneeF - pose.kneeF) * k; pose.kneeB += (kneeB - pose.kneeB) * k;
+  pose.side += (side - pose.side) * k; pose.squash += (1 - pose.squash) * k;
 }
 
 // Arm angles: rotation.x of the shoulder pivot. 0 / 2π = hanging, π = straight up, 3π/2 = straight forward.
 const TAU = Math.PI * 2;
 const arm = { r: TAU, l: TAU, z: 0.12, ez: 0, ex: 0 };
 // Legs (hip swing; negative = forward), torso lean (positive = forward) and twist.
-const pose = { legF: 0, legB: 0, lean: 0, twist: 0 };
+// kneeF/kneeB: knee bends (positive folds the shin back), side: torso tilt toward the throwing arm, squash: the
+// cartoon squash (under 1) and stretch (over 1) of the whole body.
+const pose = { legF: 0, legB: 0, lean: 0, twist: 0, kneeF: 0, kneeB: 0, side: 0, squash: 1 };
 
 // Keyframe track: [[time, value, ease?], ...]. The ease applies to the segment ending at that key:
 // smooth (default), 'in' (speeds up, for the whip) or 'out' (slows down).
@@ -485,7 +506,9 @@ function track(keys, t) {
   }
   return keys[keys.length - 1][1];
 }
-// The throw: wind-up (0-0.32 s), stride and whip (to ~0.5 s, release happens mid-whip), follow-through (to 0.9 s).
+// The throw: wind-up with the front knee lifted and the weight back (0-0.32 s), a long stride and a whip through the
+// hips, then the shoulders (to ~0.5 s; release happens mid-whip), and a follow-through where the back leg kicks up
+// behind (to 0.9 s). The body squashes as it loads and stretches as it lets go.
 const THROW_END = 0.9;
 const throwAnim = { t: -1, s0: null, whooshed: false, planted: false };
 function throwTracks(s0) {
@@ -494,8 +517,12 @@ function throwTracks(s0) {
     rootZ:   [[0, 0], [0.32, -0.1], [0.5, 0.45], [THROW_END, 0.62]],
     lean:    [[0, s0.lean], [0.32, -0.24], [0.5, 0.3, 'in'], [THROW_END, 0.5]],
     twist:   [[0, s0.twist], [0.32, -0.4], [0.5, 0.32, 'in'], [THROW_END, 0.45]],
-    legF:    [[0, s0.legF], [0.24, -1.0], [0.42, -0.5], [0.5, -0.32], [THROW_END, -0.18]],
-    legB:    [[0, s0.legB], [0.32, 0.08], [0.5, 0.42], [THROW_END, 0.8]],
+    legF:    [[0, s0.legF], [0.24, -1.15], [0.42, -0.55], [0.5, -0.36], [THROW_END, -0.2]],
+    legB:    [[0, s0.legB], [0.32, 0.02], [0.5, 0.45], [THROW_END, 0.75]],
+    kneeF:   [[0, s0.kneeF], [0.24, 1.45], [0.42, 0.35], [0.5, 0.42], [0.62, 0.3], [THROW_END, 0.22]],
+    kneeB:   [[0, s0.kneeB], [0.32, 0.42], [0.5, 0.35], [0.62, 0.95], [THROW_END, 1.25]],
+    side:    [[0, s0.side], [0.32, 0.2], [0.52, -0.16, 'in'], [THROW_END, -0.1]],
+    squash:  [[0, s0.squash], [0.3, 0.94], [0.47, 1.06, 'in'], [0.62, 0.98], [THROW_END, 1]],
     armR:    [[0, s0.armR], [0.32, 1.35], [0.53, TAU - 0.15, 'in'], [THROW_END, TAU + 0.55, 'out']],
     elbowR:  [[0, s0.ex], [0.32, -1.25], [0.38, -1.15], [0.47, -0.08, 'in'], [THROW_END, -0.4]],
     armL:    [[0, s0.armL], [0.3, 4.35], [0.52, TAU + 0.3], [THROW_END, TAU + 0.15]],
@@ -1317,7 +1344,7 @@ function startCinematic(res) {
   clearTimeout(cine.timer);
   const p = obj.pos;
   landing.plantFlag(p.x, world.groundHeight(p.x + 0.9, p.z - 0.4), p.z, res.newBest);
-  $('stampN').textContent = res.meters + ' m';
+  countText($('stampN'), res.meters, 0.34, v => v + ' m'); // the distance rolls up as the stamp slams down
   const lines = bonusLines(res);
   $('stampS').innerHTML = (res.newBest ? '<div class="nb">🏆 NEW BEST!</div>' : '') + lines.join(' · ');
   const el = $('stamp');
@@ -1330,6 +1357,16 @@ function startCinematic(res) {
   }, 190);
   if (res.newBest) { fireworks(4, 350); [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => beep(f, 0.3, 'triangle', 0.05), 300 + i * 90)); }
   cine.timer = setTimeout(endCinematic, res.newBest ? 1700 : 1250);
+}
+function countText(el, to, dur, f) {
+  const t0 = performance.now();
+  el.textContent = f(0);
+  const step = now => {
+    const k = Math.min(1, (now - t0) / 1000 / dur);
+    el.textContent = f(Math.round(to * (1 - Math.pow(1 - k, 3))));
+    if (k < 1 && el.isConnected) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
 }
 function endCinematic() {
   if (!cine.active) return;
@@ -1362,7 +1399,7 @@ function setAimCamera(aspect) {
 }
 
 function updateHud() {
-  $('money').textContent = fmt(save.money);
+  $('money').textContent = fmt(moneyShow.hold ? moneyShow.v : save.money);
   if (obj && (phase === 'flying' || phase === 'done')) {
     const m = Math.max(0, Math.floor(obj.pos.z));
     const hgt = Math.floor(obj.pos.y);
@@ -1474,6 +1511,7 @@ function startSwing() {
   throwAnim.t = 0; throwAnim.whooshed = false; throwAnim.planted = false;
   throwAnim.keys = throwTracks({
     rootRot: thrower.group.rotation.y, lean: pose.lean, twist: pose.twist, legF: pose.legF, legB: pose.legB,
+    kneeF: pose.kneeF, kneeB: pose.kneeB, side: pose.side, squash: pose.squash,
     armR: arm.r, armL: arm.l, ex: arm.ex,
   });
   aimArrow.visible = false;
@@ -1539,6 +1577,8 @@ function release() {
     e: Math.min(0.92, th.bounce * (1 + lvl('bounce') * 0.04)), mu: th.mu * (0.35 + 0.65 * rk), roll: th.roll * rk,
     decel: GRASS_DECEL * rk, dragK: rk, allTerrain: perk('roll', 10),
   });
+  // the stone tumbles freely in the air as an uneven solid (see tumble() in physics.js): it wobbles as it turns
+  if (th.id === 'rock') { const h = MESHY.stone?.half || V3(0.3, 0.24, 0.27); body.I = boxInertia(h.x, h.y, h.z); }
   const wet = round.ev.includes('rain');
   if (wet) { // rain: slippery ground, everything slides and rolls on
     body.mu *= 0.5; body.decel *= 0.35; body.dragK *= 0.45; body.roll *= 0.6;
@@ -1610,7 +1650,7 @@ const ellipsoidPoints = (rx, ry, rz) => hullPoints(new THREE.IcosahedronGeometry
 function ringPoints(r, y, n) { const out = []; for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; out.push(V3(Math.cos(a) * r, y, Math.sin(a) * r)); } return out; }
 // Collision shapes in each model's own coordinates (before FLIGHT_SCALE).
 const SHAPES = {
-  rock: () => ({ pts: hullPoints(new THREE.DodecahedronGeometry(0.3, 0), 1, 0.8, 0.9) }),
+  rock: () => ({ pts: MESHY.stone?.hull || hullPoints(new THREE.DodecahedronGeometry(0.3, 0), 1, 0.8, 0.9) }),
   ball: () => ({ sphere: 0.22 }),
   football: () => ({ pts: ellipsoidPoints(0.2, 0.2, 0.34) }),
   frisbee: () => ({ pts: [...ringPoints(0.36, 0.035, 16), ...ringPoints(0.32, -0.035, 16)] }),
@@ -1772,7 +1812,7 @@ function water(o, h) {
 function releaseSpin(o) {
   const w = o.body.w, r = () => (Math.random() - 0.5);
   // mostly end-over-end tumbling: sideways spin would send things off across the field
-  if (o.th.id === 'rock') { o.body.q.setFromEuler(new THREE.Euler(r() * 6, r() * 6, r() * 6)); w.set(4 + r() * 10, r() * 3, r() * 2); }
+  if (o.th.id === 'rock') { o.body.q.setFromEuler(new THREE.Euler(r() * 6, r() * 6, r() * 6)); w.set(7 + r() * 8, r() * 4, r() * 3); }
   else if (o.th.id === 'ball') w.set(-10 + r() * 2, r() * 2, r() * 1);
   else if (o.th.id === 'chicken') w.set(r() * 14, r() * 3, r() * 2);
 }
@@ -2037,6 +2077,7 @@ function finish() {
   const jackpot = Math.random() < jpChance(); // pure luck: 25% of throws
   const jackMult = jackpot ? rollMultiplier() : 1;
   const earned = base * jackMult;
+  moneyShow.v = save.money; moneyShow.hold = true; // the counter at the top waits for the reward coins to fly in
   save.money += earned; // banked right away; the jackpot show is just for fun
   const newBest = meters > save.best;
   if (newBest) save.best = meters;
@@ -2049,37 +2090,103 @@ function finish() {
 }
 
 // ---------- Stage 4: the rewards come up over the object, one by one, and the money counts up ----------
+// Each reward pops in and counts up its own number; then the total rolls up with a ticking sound, shines,
+// and a stream of coins flies from it into the money counter at the top, which ticks up as each one lands.
 const hudEls = [document.querySelector('#hud > div'), $('shopBtn')];
-const rw = { on: false, timers: [], total: 0, countT: -1, tot: null };
+const rw = { on: false, timers: [], total: 0, countT: -1, tot: null, counts: [], coins: [], earned: 0, landed: 0 };
+const easeOut = t => 1 - Math.pow(1 - t, 3);
 function showRewards(r) {
   hideRewards();
   const el = $('rewards');
   el.innerHTML = '<div class="tail"></div>';
-  const chips = [`📏 ${r.meters} m <b>+${fmt(r.distCash)}</b>`, ...bonusLines(r)];
-  if (r.bonus) chips.push(`🪙 Pickups${r.smashed ? ` & ${r.smashed} smashed` : ''} <b>+${fmt(r.bonus)}</b>`);
-  if (r.jackMult > 1) chips.push(`🎰 Jackpot <b>x${r.jackMult}</b>`);
+  // [html for a value v (0..1 of the way there), seconds to count]
+  const chips = [[v => `📏 ${Math.round(r.meters * v)} m <b>+${fmt(r.distCash * v)}</b>`, 0.55], ...bonusLines(r).map(t => [() => t, 0])];
+  if (r.bonus) chips.push([v => `🪙 Pickups${r.smashed ? ` & ${r.smashed} smashed` : ''} <b>+${fmt(r.bonus * v)}</b>`, 0.45]);
+  if (r.jackMult > 1) chips.push([v => `🎰 Jackpot <b>x${Math.max(1, Math.round(r.jackMult * v))}</b>`, 0.4]);
+  if (r.newBest) chips.push([() => '🏆 <b>NEW BEST!</b>', 0, 'best']);
   rw.on = true; el.classList.add('on');
-  chips.forEach((html, i) => rw.timers.push(setTimeout(() => {
-    const c = document.createElement('div'); c.className = 'chip'; c.innerHTML = html; el.appendChild(c);
+  moneyShow.v = save.money - r.earned; moneyShow.hold = true; updateHud();
+  chips.forEach(([html, dur, cls], i) => rw.timers.push(setTimeout(() => {
+    const c = document.createElement('div'); c.className = 'chip' + (cls ? ' ' + cls : ''); c.innerHTML = html(dur ? 0 : 1); el.appendChild(c);
+    if (dur) rw.counts.push({ c, html, dur, t: 0 });
     beep(660 + i * 110, 0.07, 'triangle', 0.03);
-  }, 100 + i * 190)));
+  }, 100 + i * 230)));
   rw.timers.push(setTimeout(() => {
-    const c = document.createElement('div'); c.className = 'chip total'; c.textContent = '💰 +' + fmt(0); el.appendChild(c);
-    rw.tot = c; rw.total = r.earned; rw.countT = 0;
-  }, 180 + chips.length * 190));
+    const c = document.createElement('div'); c.className = 'chip total'; c.innerHTML = '<span>💰 +' + fmt(0) + '</span>'; el.appendChild(c);
+    rw.tot = c; rw.total = r.earned; rw.countT = 0; rw.earned = r.earned;
+  }, 200 + chips.length * 230));
 }
 function hideRewards() {
-  rw.timers.forEach(clearTimeout); rw.timers = []; rw.on = false; rw.tot = null; rw.countT = -1;
+  rw.timers.forEach(clearTimeout); rw.timers = []; rw.on = false; rw.tot = null; rw.countT = -1; rw.counts = [];
+  for (const c of rw.coins) c.el.remove();
+  rw.coins = []; moneyShow.hold = false;
   const el = $('rewards'); el.classList.remove('on'); el.innerHTML = '';
+  updateHud();
+}
+// Coins from the total to the money counter, on curved paths, a few at a time.
+function launchCoins() {
+  const from = rw.tot.getBoundingClientRect(), to = $('money').getBoundingClientRect();
+  const n = Math.max(6, Math.min(18, Math.round(4 + Math.log10(Math.max(10, rw.earned)) * 2.6)));
+  const x1 = to.left + to.width * 0.5, y1 = to.top + to.height * 0.5;
+  rw.landed = 0;
+  for (let i = 0; i < n; i++) {
+    const el = document.createElement('i'); el.className = 'flyCoin'; document.body.appendChild(el);
+    const x0 = from.left + from.width * (0.25 + Math.random() * 0.5), y0 = from.top + from.height * 0.5;
+    // the bend: out to one side and up, so the stream fans out before it gathers into the counter
+    const cx = (x0 + x1) / 2 + (Math.random() - 0.5) * 240, cy = Math.min(y0, y1) - 40 - Math.random() * 120;
+    rw.coins.push({ el, x0, y0, cx, cy, x1, y1, t: -i * 0.055, dur: 0.6 + Math.random() * 0.2, n, spin: Math.random() * 360 });
+  }
+}
+function coinLanded(c) {
+  rw.landed++;
+  const last = rw.landed >= c.n;
+  moneyShow.v = last ? save.money : Math.min(save.money, moneyShow.v + rw.earned / c.n);
+  $('money').textContent = fmt(moneyShow.v);
+  const m = $('money'); m.classList.remove('gain'); void m.offsetWidth; m.classList.add('gain');
+  beep(1250 + rw.landed * 45, 0.045, 'triangle', 0.035); if (rw.landed % 2) beep(2500 + rw.landed * 60, 0.03, 'sine', 0.015);
+  if (last) {
+    moneyShow.hold = false;
+    const plus = document.createElement('div'); plus.className = 'moneyPlus'; plus.textContent = '+' + fmt(rw.earned);
+    const r = m.getBoundingClientRect(); plus.style.left = (r.right + 6) + 'px'; plus.style.top = r.top + 'px';
+    document.body.appendChild(plus); setTimeout(() => plus.remove(), 1300);
+    beep(1568, 0.16, 'triangle', 0.05); setTimeout(() => beep(2093, 0.22, 'triangle', 0.045), 70);
+  }
 }
 function updateRewards(dt) {
+  // flying coins (they finish their trip even if the rewards are put away)
+  for (let i = rw.coins.length - 1; i >= 0; i--) {
+    const c = rw.coins[i];
+    c.t += dt / c.dur;
+    if (c.t < 0) continue;
+    if (c.t >= 1) { c.el.remove(); rw.coins.splice(i, 1); coinLanded(c); continue; }
+    const t = c.t * c.t * (3 - 2 * c.t), u = 1 - t; // smooth start and end along a curve
+    const x = u * u * c.x0 + 2 * u * t * c.cx + t * t * c.x1, y = u * u * c.y0 + 2 * u * t * c.cy + t * t * c.y1;
+    const sc = c.t < 0.15 ? 0.4 + c.t * 5 : 1.15 - 0.55 * t;
+    c.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%) scale(${sc.toFixed(2)}) rotateY(${(c.spin + c.t * 720).toFixed(0)}deg)`;
+    c.el.style.opacity = 1;
+  }
   if (!rw.on || !obj) return;
-  if (rw.countT >= 0 && rw.tot) { // the total counts up, ticking
+  for (let i = rw.counts.length - 1; i >= 0; i--) { // each reward counts up its own number
+    const k = rw.counts[i], before = k.t;
+    k.t = Math.min(1, k.t + dt / k.dur);
+    k.c.innerHTML = k.html(easeOut(k.t));
+    if (Math.floor(before * 6) !== Math.floor(k.t * 6)) beep(700 + k.t * 500, 0.025, 'square', 0.007);
+    if (k.t >= 1) rw.counts.splice(i, 1);
+  }
+  if (rw.countT >= 0 && rw.tot) { // the total counts up, ticking and pulsing, then shines and pays out in coins
     const before = rw.countT;
-    rw.countT = Math.min(1, rw.countT + dt / 0.9);
-    rw.tot.textContent = '💰 +' + fmt(Math.round(rw.total * (1 - Math.pow(1 - rw.countT, 3))));
-    if (Math.floor(before * 10) !== Math.floor(rw.countT * 10)) beep(880 + rw.countT * 700, 0.035, 'square', 0.01);
-    if (rw.countT >= 1) { rw.countT = -1; rw.tot.classList.add('done'); beep(1320, 0.2, 'triangle', 0.05); }
+    rw.countT = Math.min(1, rw.countT + dt / 1.0);
+    rw.tot.firstChild.textContent = '💰 +' + fmt(Math.round(rw.total * easeOut(rw.countT)));
+    if (Math.floor(before * 12) !== Math.floor(rw.countT * 12)) {
+      beep(880 + rw.countT * 700, 0.035, 'square', 0.01);
+      rw.tot.style.transform = `scale(${(1.06 + 0.05 * rw.countT).toFixed(3)})`;
+    } else rw.tot.style.transform = '';
+    if (rw.countT >= 1) {
+      rw.countT = -1; rw.tot.style.transform = ''; rw.tot.classList.add('done');
+      beep(1320, 0.2, 'triangle', 0.05);
+      const sp = document.createElement('i'); sp.className = 'ring'; rw.tot.appendChild(sp);
+      if (rw.earned > 0) launchCoins(); else moneyShow.hold = false;
+    }
   }
   // pinned just above the object on screen while the camera circles it (kept inside the screen)
   _rp.copy(obj.mesh.position); _rp.y += obj.body.R + 0.3;
@@ -2273,6 +2380,8 @@ function update(dt, time) {
     thrower.group.position.z = track(K.rootZ, t);
     pose.lean = track(K.lean, t); pose.twist = track(K.twist, t);
     pose.legF = track(K.legF, t); pose.legB = track(K.legB, t);
+    pose.kneeF = track(K.kneeF, t); pose.kneeB = track(K.kneeB, t);
+    pose.side = track(K.side, t); pose.squash = track(K.squash, t);
     arm.r = track(K.armR, t); arm.l = track(K.armL, t);
     arm.ex = elbowX = track(K.elbowR, t);
     splay = 0.12 + 0.2 * curMuscle + 0.25 * Math.sin(Math.PI * Math.min(1, Math.max(0, (t - 0.25) / 0.4)));
@@ -2291,13 +2400,15 @@ function update(dt, time) {
     if (phase === 'throwing' && arm.r >= Math.PI * 1.5 - angle) release();
     if (t >= THROW_END) throwAnim.t = -1;
   } else if (phase === 'angle' || phase === 'power') {
-    arm.r += (WINDUP + Math.sin(time * 6) * 0.03 - arm.r) * k;
+    // ready stance, coiling up as the power builds: the throwing arm draws further back, the hips and shoulders
+    // turn away, the knees bend and the weight sinks onto the back leg
+    const pw = phase === 'power' ? power : 0;
+    arm.r += (WINDUP - 0.35 * pw + Math.sin(time * 6) * 0.03 - arm.r) * k;
     arm.l += (Math.PI * 1.5 - angle - arm.l) * k;
-    elbowX = -0.8; // throwing hand cocked back behind the shoulder
-    thrower.group.rotation.y += (-0.35 - thrower.group.rotation.y) * k;
-    // ready stance: feet apart, a little bounce while the power meter runs
+    elbowX = -0.8 - 0.25 * pw; // throwing hand cocked back behind the shoulder
+    thrower.group.rotation.y += (-0.35 - 0.25 * pw - thrower.group.rotation.y) * k;
     const bob = phase === 'power' ? Math.sin(time * 10) * 0.03 : 0;
-    poseToward(-0.14, 0.16, -0.04 + bob, 0, k);
+    poseToward(-0.2 - 0.12 * pw, 0.18 + 0.08 * pw, -0.04 - 0.1 * pw + bob, -0.12 * pw, k, 0.22 + 0.35 * pw, 0.2 + 0.3 * pw, 0.06 + 0.12 * pw);
   } else {
     arm.r += (TAU - arm.r) * k * 0.5;
     arm.l += (TAU - arm.l) * k * 0.5;
@@ -2313,10 +2424,22 @@ function update(dt, time) {
   thrower.L.elbow.rotation.set(0, 0, arm.ez);
   thrower.P.hips[0].rotation.x = pose.legF;
   thrower.P.hips[1].rotation.x = pose.legB;
-  thrower.torso.rotation.set(pose.lean, pose.twist, 0);
-  // keep the lower foot on the ground when the legs swing apart
-  const footLift = 1 - Math.cos(Math.min(Math.abs(pose.legF), Math.abs(pose.legB)));
-  thrower.group.position.y = -(HIP_Y - 0.05) * footLift * thrower.body.scale.y;
+  thrower.P.knees[0].rotation.x = pose.kneeF;
+  thrower.P.knees[1].rotation.x = pose.kneeB;
+  // breathing, a little sway, and the cartoon squash and stretch (keeping the body's volume)
+  const breath = throwAnim.t < 0 ? Math.sin(time * 2.1) : 0;
+  thrower.torso.rotation.set(pose.lean + breath * 0.012, pose.twist + Math.sin(time * 0.7) * 0.03 * (throwAnim.t < 0 ? 1 : 0), pose.side);
+  thrower.torso.scale.set(1 + breath * 0.008, 1 + breath * 0.012, 1 + breath * 0.012);
+  const bs = 1 + 0.12 * curMuscle, sq = pose.squash;
+  thrower.body.scale.set(bs / Math.sqrt(sq), bs * sq, bs / Math.sqrt(sq));
+  // the head keeps its eyes on the target while the body turns and leans under it
+  thrower.P.head.rotation.set(-pose.lean * 0.55, -(pose.twist + thrower.group.rotation.y) * 0.55, -pose.side * 0.6);
+  // the lowest foot stays on the ground, whatever the legs are doing
+  thrower.group.position.y = 0;
+  thrower.group.updateMatrixWorld(true);
+  let footY = Infinity;
+  for (const sh of thrower.P.shoes) { sh.getWorldPosition(tmp); footY = Math.min(footY, tmp.y); }
+  thrower.group.position.y = -(footY - 0.05 * bs * sq);
 
   // --- flight ---
   if (phase === 'flying') {
@@ -2584,7 +2707,7 @@ function updateCamera(dt) {
     camera.fov += (fov - camera.fov) * Math.max(k, fovKick < -0.5 ? 0.5 : 0);
     camera.updateProjectionMatrix();
     pMat.uniforms.scale.value = renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
-    world.setPointScale(pMat.uniforms.scale.value);
+    world.setPointScale(pMat.uniforms.scale.value); zones.setPointScale(pMat.uniforms.scale.value);
   }
   // never inside a hill, a bank or the water
   const camFloor = Math.max(world.WL + 0.6, world.groundHeight(camera.position.x, camera.position.z) + 0.9);
@@ -2612,62 +2735,97 @@ function groundOrWater(x, z) { const w = world.waterAt(x, z); return w && !w.fro
 // =====================================================================
 // Shop
 // =====================================================================
+// Three tabs: Items (a turning 3D preview of the chosen thing and a grid of 3D thumbnails), Upgrades (round
+// badges whose ring fills with the level; the effect now → next; perks as stars; tap a tile for its details)
+// and Areas. Few words: numbers, icons and bars do the talking.
+const shopView = createShopView(buildModel);
+let shopTab = 'items', shopPick = null, openUp = '';
+// How each thing to throw compares (0..1): range (low air drag), bounce, glide (lift and thrust), cash.
+const thStats = th => [
+  ['🎯 Range', Math.min(1, Math.log(0.0042 / th.drag) / Math.log(0.0042 / 0.0005))],
+  ['🦘 Bounce', th.bounce / 0.8],
+  ['🪂 Glide', Math.min(1, (th.lift + (th.thrust || 0) * 0.2) / 0.85)],
+  ['💰 Cash', th.value / 6],
+];
+const thumbHtml = (th, cls = '') => { const src = shopView.thumb(th.id); return src ? `<img ${cls} src="${src}" alt="">` : `<div class="emo">${th.icon}</div>`; };
+function thButton(th) {
+  const owned = save.owned.includes(th.id), eq = save.equipped === th.id;
+  const label = eq ? '✓ Equipped' : owned ? 'Equip' : priceLabel(thPrice(th));
+  return `<button class="buy ${eq ? 'equipped' : ''}" data-th="${th.id}" ${eq || (!owned && save.money < thPrice(th)) ? 'disabled' : ''}>${label}</button>`;
+}
 function renderShop() {
-  $('shopMoney').textContent = 'You have ' + fmt(save.money) + (FREE_MODE ? ' · 🧪 Test mode: everything is FREE' : '');
-  $('jpNote').innerHTML = `🎰 Every throw has a <b>${Math.round(jpChance() * 100)}% chance</b> to hit the JACKPOT and multiply its money by x3 to x100!`;
-  const mt = muscleTarget(), ti = tierFor(mt), next = TIERS[ti + 1];
-  $('bodyInfo').innerHTML = `<div><b>💪 Your body: ${TIERS[ti].name}</b> · ${Math.round(mt * 100)}% muscle</div>
-    <div class="mbar"><div style="width:${(mt * 100).toFixed(1)}%"></div></div>
-    <div class="desc">Every upgrade grows your muscles (Strength the most).${next ? ` Next look: <b>${next.name}</b> at ${Math.round(next.at * 100)}%.` : ' Maximum muscle!'}</div>`;
-  $('areas').innerHTML = world.BIOMES.map((b, i) => {
-    const open = i <= (save.area || 0), pct = Math.min(100, (save.best / Math.max(1, b.start)) * 100);
-    return `<div class="item area ${open ? '' : 'locked'}"><div class="icon">${b.icon}</div><div class="info">
-      <div class="name">${b.name} <span style="color:#9ecbff">${b.start ? 'from ' + b.start + ' m' : 'start'}</span></div>
-      <div class="desc">${AREA_DESC[i]}</div>
-      ${open ? `<div class="tag" style="color:#7fe39a">✓ Discovered${AREA_BONUS[i] ? ' · bonus ' + fmt(AREA_BONUS[i]) : ''}</div>`
-        : `<div class="tag">🔒 Throw ${b.start} m to discover it (+${fmt(AREA_BONUS[i])})</div><div class="bar"><div style="width:${pct.toFixed(1)}%"></div></div>`}
-    </div></div>`;
-  }).join('');
-  $('throwables').innerHTML = THROWABLES.map(th => {
-    const owned = save.owned.includes(th.id), eq = save.equipped === th.id;
-    const label = eq ? 'Equipped' : owned ? 'Equip' : priceLabel(thPrice(th));
-    return `<div class="item"><div class="icon">${th.icon}</div><div class="info"><div class="name">${th.name}</div>
-      <div class="desc">${th.desc} · $ x${th.value}</div></div>
-      <button data-th="${th.id}" class="${eq ? 'equipped' : ''}" ${eq || (!owned && save.money < thPrice(th)) ? 'disabled' : ''}>${label}</button></div>`;
-  }).join('');
-  // upgrades, in sections; each shows its level bar, effect now → next level, and its perks
-  const total = UPGRADES.reduce((a, u) => a + lvl(u.id), 0), totalMax = UPGRADES.reduce((a, u) => a + u.max, 0);
+  $('shopMoney').textContent = fmt(save.money);
+  const mt = muscleTarget(), ti = tierFor(mt);
   const perksOn = UPGRADES.reduce((a, u) => a + (u.perks || []).filter(([at]) => lvl(u.id) >= at).length, 0);
   const perksAll = UPGRADES.reduce((a, u) => a + (u.perks || []).length, 0);
-  $('upgrades').innerHTML = `<div class="upSum">Upgrade levels <b>${total}/${totalMax}</b> · Perks <b>⭐ ${perksOn}/${perksAll}</b></div>`
-    + (perkNote ? `<div class="perkNote">${perkNote}</div>` : '')
-    + UP_CATS.map(([cat, title]) => `<h4>${title}</h4>` + UPGRADES.filter(u => u.cat === cat).map(u => {
+  $('shopChips').innerHTML = `<div class="chip" title="Every upgrade grows your muscles">💪 ${TIERS[ti].name} <div class="mini"><i style="width:${(mt * 100).toFixed(1)}%"></i></div></div>`
+    + `<div class="chip jp" title="Chance a throw hits the JACKPOT (money x3 to x100)">🎰 ${Math.round(jpChance() * 100)}%</div>`
+    + `<div class="chip" title="Perks unlocked">⭐ ${perksOn}/${perksAll}</div>`
+    + (FREE_MODE ? '<div class="chip test" title="Test mode: everything costs $0">🧪 FREE</div>' : '');
+  for (const b of $('shopTabs').children) b.classList.toggle('on', b.dataset.tab === shopTab);
+  for (const t of ['items', 'up', 'areas']) $('tab-' + t).classList.toggle('on', t === shopTab);
+
+  // ---- Items: the chosen one turning in 3D, the rest as cards ----
+  const pick = THROWABLES.find(t => t.id === shopPick) || equipped();
+  shopPick = pick.id;
+  const feat = $('feature');
+  feat.innerHTML = `<div class="stage"></div><div class="finfo"><div class="fname">${pick.name}</div><div class="fdesc">${pick.desc}</div>
+    ${thStats(pick).map(([k, v]) => `<div class="stat"><span class="k">${k}</span><div class="sb"><i style="width:${(Math.max(0.06, v) * 100).toFixed(0)}%"></i></div></div>`).join('')}
+    ${thButton(pick)}</div>`;
+  const stage = feat.querySelector('.stage');
+  if (!(shopTab === 'items' && shopView.show(pick.id, stage))) stage.innerHTML = thumbHtml(pick);
+  $('throwables').innerHTML = THROWABLES.map(th => {
+    const owned = save.owned.includes(th.id), eq = save.equipped === th.id;
+    return `<div class="card${eq ? ' eq' : ''}${owned || save.money >= thPrice(th) ? '' : ' poor'}${th.id === pick.id ? ' sel' : ''}" data-pick="${th.id}">
+      <span class="cx">$ x${th.value}</span>${thumbHtml(th)}<div class="cn">${th.name}</div>${thButton(th)}</div>`;
+  }).join('');
+
+  // ---- Upgrades: badge tiles by section ----
+  $('upgrades').innerHTML = (perkNote ? `<div class="perkNote">${perkNote}</div>` : '')
+    + UP_CATS.map(([cat, title]) => `<div class="ucat">${title}</div><div class="grid">` + UPGRADES.filter(u => u.cat === cat).map(u => {
       const l = lvl(u.id), maxed = l >= u.max, c = upCost(u);
-      const perks = (u.perks || []).map(([at, name, what]) => l >= at
-        ? `<div class="perk on">⭐ <b>${name}</b>: ${what}</div>`
-        : `<div class="perk">🔒 Lv ${at} <b>${name}</b>: ${what}</div>`).join('');
-      return `<div class="item up${u.id === flashUp ? ' flash' : ''}"><div class="icon">${u.icon}</div><div class="info">
-        <div class="name">${u.name} <span class="lv">Lv ${l}/${u.max}</span></div>
-        <div class="note">${u.note}</div>
-        <div class="lvbar"><div style="width:${(l / u.max * 100).toFixed(1)}%"></div>${(u.perks || []).map(([at]) => `<i style="left:${(at / u.max * 100).toFixed(1)}%"></i>`).join('')}</div>
-        <div class="desc">${u.desc(l)}${maxed ? '' : ' → <span class="next">' + u.desc(l + 1) + '</span>'}</div>
-        ${perks}
-        <div class="tag">💪 ${u.id === 'arm' ? 'Grows muscles a lot' : 'Grows muscles a little'}</div></div>
-        <button data-up="${u.id}" ${maxed || save.money < c ? 'disabled' : ''}>${maxed ? 'MAX' : priceLabel(c)}</button></div>`;
-    }).join('')).join('');
+      const stars = (u.perks || []).map(([at]) => `<span class="${l >= at ? '' : 'off'}">⭐</span>`).join('');
+      const perks = (u.perks || []).map(([at, name, what]) => `<div class="perk${l >= at ? ' on' : ''}">${l >= at ? '⭐' : '🔒 Lv ' + at} <b>${name}</b>: ${what}</div>`).join('');
+      return `<div class="utile cat-${cat}${maxed ? ' max' : ''}${u.id === flashUp ? ' flash' : ''}${u.id === openUp ? ' open' : ''}" data-more="${u.id}">
+        <span class="info-i">i</span>
+        <div class="badge" style="--p:${(l / u.max).toFixed(3)}"><span>${u.icon}</span><b>${maxed ? 'MAX' : l}</b></div>
+        <div class="un">${u.name}</div>
+        <div class="ufx">${u.fx(l)}${maxed ? '' : ` <span class="nx">→ ${u.fx(l + 1)}</span>`}</div>
+        <div class="stars">${stars}</div>
+        <div class="more"><div class="note">${u.note}</div><div class="desc">${u.desc(l)}</div>${perks}<div class="tag">💪 Lv ${l}/${u.max}${u.id === 'arm' ? ' · grows muscles a lot' : ''}</div></div>
+        <button class="buy" data-up="${u.id}" ${maxed || save.money < c ? 'disabled' : ''}>${maxed ? 'MAX' : priceLabel(c)}</button></div>`;
+    }).join('') + '</div>').join('');
+
+  // ---- Areas ----
+  $('areas').innerHTML = world.BIOMES.map((b, i) => {
+    const open = i <= (save.area || 0), pct = Math.min(100, (save.best / Math.max(1, b.start)) * 100);
+    return `<div class="atile${open ? '' : ' locked'}" title="${AREA_DESC[i]}"><div class="ai">${b.icon}</div><div class="an">${b.name}</div>
+      <div class="ad">${b.start ? b.start.toLocaleString() + ' m' : 'Start'}${AREA_BONUS[i] ? ' · +' + fmt(AREA_BONUS[i]) : ''}</div>
+      ${open ? '<div class="ok">✓ Discovered</div>' : `<div class="bar"><div style="width:${pct.toFixed(1)}%"></div></div>`}</div>`;
+  }).join('');
   flashUp = '';
 }
 let perkNote = '', flashUp = '';
 $('shop').addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b || b.disabled) return;
+  const tab = e.target.closest('[data-tab]');
+  if (tab) { shopTab = tab.dataset.tab; if (shopTab !== 'items') shopView.stop(); renderShop(); return; }
+  const b = e.target.closest('button');
+  if (!b) { // tapping a card shows it in 3D; tapping an upgrade tile opens its details
+    const card = e.target.closest('[data-pick]'), tile = e.target.closest('[data-more]');
+    if (card && card.dataset.pick !== shopPick) { shopPick = card.dataset.pick; beep(520, 0.05, 'triangle', 0.04); renderShop(); }
+    else if (tile) { openUp = openUp === tile.dataset.more ? '' : tile.dataset.more; renderShop(); }
+    return;
+  }
+  if (b.disabled) return;
   if (b.dataset.th) {
     const th = THROWABLES.find(x => x.id === b.dataset.th);
-    if (!save.owned.includes(th.id)) { if (save.money < thPrice(th)) return; save.money -= thPrice(th); save.owned.push(th.id); beep(700, 0.1); }
-    save.equipped = th.id;
+    if (!save.owned.includes(th.id)) { if (save.money < thPrice(th)) return; save.money -= thPrice(th); save.owned.push(th.id); beep(700, 0.1); bumpMoney(); }
+    save.equipped = th.id; shopPick = th.id;
+    [660, 880].forEach((f, i) => setTimeout(() => beep(f, 0.08, 'triangle', 0.05), i * 60));
   } else if (b.dataset.up) {
     const u = UPGRADES.find(x => x.id === b.dataset.up), c = upCost(u);
     if (save.money < c || lvl(u.id) >= u.max) return;
-    save.money -= c; save.up[u.id] = lvl(u.id) + 1; beep(700, 0.1);
+    save.money -= c; save.up[u.id] = lvl(u.id) + 1; beep(700, 0.1); bumpMoney();
     flashUp = u.id;
     const p = (u.perks || []).find(([at]) => at === lvl(u.id));
     if (p) { // a milestone: a new perk
@@ -2677,14 +2835,17 @@ $('shop').addEventListener('click', e => {
   } else return;
   persist(); renderShop(); updateHud();
 });
+function bumpMoney() { const m = $('shopMoney'); m.classList.remove('bump'); void m.offsetWidth; m.classList.add('bump'); }
 $('shopBtn').addEventListener('click', e => {
   e.stopPropagation();
   if (phase === 'flying' || phase === 'throwing') return;
-  renderShop(); $('shop').style.display = 'block';
+  shopPick = null; renderShop(); $('shop').style.display = 'block';
 });
 $('shopBtn').addEventListener('pointerdown', e => e.stopPropagation());
+$('closeShopX').addEventListener('click', () => $('closeShop').click());
 $('closeShop').addEventListener('click', () => {
   $('shop').style.display = 'none';
+  shopView.stop(); openUp = '';
   perkNote = '';
   newRound();
   const target = muscleTarget();
@@ -2711,7 +2872,7 @@ function resize() {
   setAimCamera(camera.aspect);
   pMat.uniforms.scale.value = renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
   pMat.uniforms.maxSize.value = 26 * renderer.getPixelRatio();
-  world.setPointScale(pMat.uniforms.scale.value);
+  world.setPointScale(pMat.uniforms.scale.value); zones.setPointScale(pMat.uniforms.scale.value);
   events.setPixelRatio(renderer.getPixelRatio());
 }
 window.addEventListener('resize', resize);
@@ -2747,7 +2908,7 @@ window.__toss = {
   get power() { return power; }, tap: () => input(), zones, chest: () => chests[0] || null, chests: () => chests, picks: () => coins, slowMo: () => slowMo.t >= 0, cine: () => cine.active,
   events, round, setNext: o => { nextRound = o; },
   setJackpotChance: c => { jackpotChance = c; },
-  gfx: (q, lock) => post.setQuality(q, lock), post,
+  gfx: (q, lock) => post.setQuality(q, lock), post, throwT: () => throwAnim.t, pose: () => ({ ...pose }),
   debug, V3: (x, y, z) => new THREE.Vector3(x, y, z), world, wildlife, fx: speedFx, audioState: () => ambience.state(),
   // Look at any spot (for screenshots): builds the world there at once.
   look: (px, py, pz, lx, ly, lz) => {

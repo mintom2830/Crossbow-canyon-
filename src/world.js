@@ -1025,24 +1025,47 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     }
     rockG.concat(snowG).forEach(g => g.dispose());
   }
-  // The hand-painted Meshy mountain, in a ring of 32: hazed with the biome's mountain colour, and capped
-  // (above 60% of its height, much lower in the Snow Mountains) with the biome's snow colour, like the simple cones were.
-  const mtnCap = { value: new THREE.Color('#ffffff') }, mtnLine = { value: 0.6 };
-  const mtnTex = MZ('mountain') && texToon('mountain', { fog: false });
-  if (mtnTex) {
-    mtnTex.onBeforeCompile = sh => {
-      sh.uniforms.uCap = mtnCap; sh.uniforms.uLine = mtnLine;
-      sh.vertexShader = 'varying float vH;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvH = position.y;');
-      sh.fragmentShader = 'uniform vec3 uCap; uniform float uLine; varying float vH;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, uCap * (0.82 + 0.18 * texture2D(map, vMapUv).g), smoothstep(uLine, uLine + 0.2, vH) * 0.9);');
+  // The hand-painted Meshy mountains, in two ranges for depth: a near ring of 32 and, behind it, a taller far
+  // ring of 22. Both are hazed with the biome's mountain colour and capped (above 60% of their height, much
+  // lower in the Snow Mountains) with its snow colour. For a cleaner cartoon look the painted texture is
+  // flattened toward its average colour (more so far away), and aerial perspective melts them into the sky's
+  // horizon colour: the far range most, and every mountain more toward its misty foot.
+  const mtnCap = { value: new THREE.Color('#ffffff') }, mtnLine = { value: 0.6 }, mtnHaze = { value: new THREE.Color('#cfe3f2') };
+  const mtnMats = [];
+  function mtnMat(key, hazeK, flat) {
+    const m = texToon('mountain', { fog: false }), hk = { value: hazeK }, fl = { value: flat };
+    m.onBeforeCompile = sh => {
+      Object.assign(sh.uniforms, { uCap: mtnCap, uLine: mtnLine, uHaze: mtnHaze, uHazeK: hk, uFlat: fl });
+      sh.vertexShader = 'varying float vH, vDist;\n' + sh.vertexShader
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvH = position.y;')
+        .replace('#include <project_vertex>', '#include <project_vertex>\nvDist = -mvPosition.z;');
+      sh.fragmentShader = 'uniform vec3 uCap, uHaze; uniform float uLine, uHazeK, uFlat; varying float vH, vDist;\n' + sh.fragmentShader
+        .replace('#include <map_fragment>', `#include <map_fragment>
+          vec3 mtnT = texture2D( map, vMapUv ).rgb;
+          diffuseColor.rgb = mix( diffuseColor.rgb, diffuse * vec3( dot( mtnT, vec3( 0.3, 0.5, 0.2 ) ) * 1.05 ), uFlat ); // calmer paint
+          diffuseColor.rgb = mix( diffuseColor.rgb, uCap * ( 0.84 + 0.16 * mtnT.g ), smoothstep( uLine, uLine + 0.2, vH ) * 0.9 );`)
+        .replace('#include <opaque_fragment>', `float mtnHz = uHazeK + ( 1.0 - uHazeK ) * 0.42 * ( 1.0 - smoothstep( 0.0, 0.35, vH ) ); // misty feet
+          mtnHz += smoothstep( 1050.0, 1650.0, vDist ) * 0.22; // and farther is paler
+          outgoingLight = mix( outgoingLight, uHaze, clamp( mtnHz, 0.0, 0.9 ) );
+          #include <opaque_fragment>`);
     };
-    mtnTex.customProgramCacheKey = () => 'mtn-tex';
-    const N = 32, mm = new THREE.InstancedMesh(MESHY.mountain.parts.hi, mtnTex, N);
-    for (let i = 0; i < N; i++) {
-      const a = (i / N) * Math.PI * 2 + hash2(i, 1) * 0.18, h = 150 + hash2(i, 2) * 250, w = h * (0.72 + hash2(i, 3) * 0.38), d = 1170 + hash2(i, 5) * 230;
-      mm.setMatrixAt(i, composeYaw(Math.sin(a) * d, -10, Math.cos(a) * d, hash2(i, 6) * 6.28, w, h, w, _m4));
-    }
-    mm.frustumCulled = false;
-    mountains.add(mm);
+    m.customProgramCacheKey = () => 'mtn-tex-' + key;
+    mtnMats.push(m);
+    return m;
+  }
+  const mtnTex = MZ('mountain') && mtnMat('near', 0.06, 0.12);
+  if (mtnTex) {
+    const ring = (n, mat, seed, place) => {
+      const mm = new THREE.InstancedMesh(MESHY.mountain.parts.hi, mat, n);
+      for (let i = 0; i < n; i++) { const [a, d, h, w] = place(i); mm.setMatrixAt(i, composeYaw(Math.sin(a) * d, -10, Math.cos(a) * d, hash2(i, seed) * 6.28, w, h, w, _m4)); }
+      mm.frustumCulled = false;
+      mountains.add(mm);
+      return mm;
+    };
+    // near range
+    ring(32, mtnTex, 6, i => { const h = 150 + hash2(i, 2) * 250; return [(i / 32) * Math.PI * 2 + hash2(i, 1) * 0.18, 1090 + hash2(i, 5) * 200, h, h * (0.72 + hash2(i, 3) * 0.38)]; });
+    // far range: taller and broader, standing between and behind the near peaks
+    ring(22, mtnMat('far', 0.52, 0.7), 16, i => { const h = 300 + hash2(i, 12) * 260; return [(i + 0.5) / 22 * Math.PI * 2 + hash2(i, 11) * 0.12, 1440 + hash2(i, 15) * 120, h, h * (0.95 + hash2(i, 13) * 0.4)]; });
   }
   scene.add(mountains);
 
@@ -2254,7 +2277,11 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     U.cloudAmt.value = 0.16 + 0.06 * Math.sin(t * 0.03);
     applyMood(dt, t);
     U.wind.value.z *= 1 + gust * 0.8; // gusts: everything light sways harder for a few seconds
-    if (mtnTex) { mtnTex.color.copy(mtnRock.color).lerp(WHITE, 0.3); mtnCap.value.copy(mtnSnow.color); mtnLine.value = 0.6 - BW[3] * 0.36; }
+    if (mtnTex) {
+      for (const m of mtnMats) m.color.copy(mtnRock.color).lerp(WHITE, 0.3);
+      mtnCap.value.copy(mtnSnow.color); mtnLine.value = 0.6 - BW[3] * 0.36;
+      mtnHaze.value.copy(skyU.horizon.value).lerp(scene.fog.color, 0.35); // the colour of the air just above the horizon
+    }
 
     stream(cam.z, ctx.budget || 7, cam.y);
     streamRivers(cam.z);

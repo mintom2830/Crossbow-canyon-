@@ -22,8 +22,83 @@ export function createZones({ scene, world }) {
   scene.add(group);
 
   // ---- rings: a gold torus, a shimmering disc inside it and chevrons pointing down the lane ----
-  const torusGeo = new THREE.TorusGeometry(RING_R, 0.32, 10, 48);
-  const torusMat = new THREE.MeshBasicMaterial({ color: '#ffd84a', toneMapped: false });
+  // The hoop: a smooth tube whose core burns brighter than white (so it glows) and fades out softly at its edges,
+  // with pulses of energy racing round it. A soft halo in the ring's plane spreads the glow around it.
+  const torusGeo = new THREE.TorusGeometry(RING_R, 0.3, 16, 96);
+  const ringU = { uTime: { value: 0 }, uFlash: { value: 0 } };
+  const torusMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: true,
+    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...ringU },
+    vertexShader: `varying vec2 vUv; varying float vFace;
+      #include <fog_pars_vertex>
+      void main(){ vUv = uv; vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+        vFace = abs(dot(normalize(normalMatrix * normal), normalize(-mvPosition.xyz)));
+        gl_Position = projectionMatrix * mvPosition;
+        #include <fog_vertex>
+      }`,
+    fragmentShader: `uniform float uTime, uFlash; varying vec2 vUv; varying float vFace;
+      #include <fog_pars_fragment>
+      void main(){
+        float core = pow(vFace, 1.6);
+        float pulse = pow(0.5 + 0.5 * sin((vUv.x * 5.0 - uTime * 1.4) * 6.2832), 10.0) + pow(0.5 + 0.5 * sin((vUv.x * 3.0 + uTime * 0.9) * 6.2832), 16.0) * 0.6;
+        vec3 col = mix(vec3(1.0, 0.55, 0.08), vec3(1.0, 0.85, 0.35), core) * (0.35 + 0.75 * core + 1.1 * pulse * core + 1.5 * uFlash);
+        gl_FragColor = vec4(col * smoothstep(0.0, 0.4, vFace), 1.0);
+        ${FOG_FADE}
+      }`,
+  });
+  const haloGeo = new THREE.PlaneGeometry((RING_R + 2.2) * 2, (RING_R + 2.2) * 2);
+  const haloMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: true,
+    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...ringU },
+    vertexShader: `varying vec2 vP;
+      #include <fog_pars_vertex>
+      void main(){ vP = position.xy; vec4 mvPosition = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mvPosition;
+        #include <fog_vertex>
+      }`,
+    fragmentShader: `uniform float uTime, uFlash; varying vec2 vP;
+      #include <fog_pars_fragment>
+      void main(){
+        float d = length(vP) - ${RING_R.toFixed(2)};
+        float g = exp(-d * d / 0.4) * 0.14 + exp(-d * d / 3.0) * 0.05;
+        g *= 0.85 + 0.15 * sin(atan(vP.y, vP.x) * 6.0 - uTime * 3.0);
+        gl_FragColor = vec4(vec3(1.0, 0.75, 0.3) * g * (1.0 + 2.0 * uFlash), 1.0);
+        ${FOG_FADE}
+      }`,
+  });
+  // Energy sparks circling each ring: they ride round it, drifting in and out, and twinkle.
+  const SPARKS = 44;
+  const sparkGeo = new THREE.BufferGeometry();
+  {
+    const seed = new Float32Array(SPARKS * 4);
+    for (let i = 0; i < SPARKS; i++) seed.set([Math.random() * 6.2832, 0.35 + Math.random() * 0.9, Math.random(), Math.random() < 0.5 ? -1 : 1], i * 4);
+    sparkGeo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(SPARKS * 3), 3));
+    sparkGeo.setAttribute('aSeed', new THREE.Float32BufferAttribute(seed, 4));
+    sparkGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), RING_R + 3);
+  }
+  const sparkMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: true,
+    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...ringU, uScale: { value: 500 }, uPh: { value: 0 } },
+    vertexShader: `attribute vec4 aSeed; uniform float uTime, uScale, uFlash; varying float vA;
+      #include <fog_pars_vertex>
+      void main(){
+        float a = aSeed.x + uTime * aSeed.y * aSeed.w;
+        float r = ${RING_R.toFixed(2)} + sin(uTime * (1.3 + aSeed.z) + aSeed.z * 20.0) * (0.5 + aSeed.z * 0.9);
+        vec3 p = vec3(cos(a) * r, sin(a) * r, sin(uTime * 2.0 + aSeed.z * 30.0) * 0.6);
+        vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);
+        vA = 0.55 + 0.45 * sin(uTime * (5.0 + aSeed.z * 6.0) + aSeed.x * 7.0);
+        gl_PointSize = min((0.16 + 0.14 * aSeed.z) * (1.0 + uFlash) * uScale / max(-mvPosition.z, 0.5), 28.0);
+        gl_Position = projectionMatrix * mvPosition;
+        #include <fog_vertex>
+      }`,
+    fragmentShader: `varying float vA;
+      #include <fog_pars_fragment>
+      void main(){
+        vec2 c = gl_PointCoord - 0.5; float d = dot(c, c);
+        float g = exp(-d * 30.0) * 1.8 + exp(-d * 8.0) * 0.25;
+        gl_FragColor = vec4(vec3(1.0, 0.86, 0.5) * g * vA, 1.0);
+        ${FOG_FADE}
+      }`,
+  });
   const discGeo = new THREE.CircleGeometry(RING_R - 0.2, 40);
   const discMat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: true,
@@ -86,11 +161,13 @@ export function createZones({ scene, world }) {
       const y = world.groundHeight(0, z) + 4.5 + rand() * top;
       const g = new THREE.Group();
       const torus = new THREE.Mesh(torusGeo, torusMat), disc = new THREE.Mesh(discGeo, discMat);
+      const halo = new THREE.Mesh(haloGeo, haloMat), sparks = new THREE.Points(sparkGeo, sparkMat);
+      halo.renderOrder = 2; torus.renderOrder = 4; sparks.renderOrder = 5; sparks.rotation.z = rand() * 6.28; // (each ring's sparks start elsewhere)
       const c1 = new THREE.Mesh(chevGeo, chevMat), c2 = new THREE.Mesh(chevGeo, chevMat);
       c1.rotation.z = Math.PI; c1.position.y = 0.4; c2.rotation.z = Math.PI; c2.position.y = -1.0; // chevrons point down the lane (as seen from behind)
       c1.rotation.y = c2.rotation.y = Math.PI; c1.scale.setScalar(0.9); c2.scale.setScalar(0.9);
       c1.renderOrder = c2.renderOrder = disc.renderOrder = 3;
-      g.add(torus, disc, c1, c2);
+      g.add(halo, torus, disc, c1, c2, sparks);
       g.position.set((rand() - 0.5) * 2, y, z);
       group.add(g);
       rings.push({ g, x: g.position.x, y, z, hit: false, t: -1, ph: rand() * 6 });
@@ -126,7 +203,7 @@ export function createZones({ scene, world }) {
   }
 
   function update(dt, t, emit, cam) {
-    discMat.uniforms.uTime.value = t; draftMat.uniforms.uTime.value = t;
+    discMat.uniforms.uTime.value = t; draftMat.uniforms.uTime.value = t; ringU.uTime.value = t;
     let flash = 0;
     for (const r of rings) {
       if (r.t >= 0) { // a ring that was flown through swells and fades away
@@ -140,7 +217,7 @@ export function createZones({ scene, world }) {
         r.g.rotation.z = Math.sin(t * 0.7 + r.ph) * 0.08;
       }
     }
-    discMat.uniforms.uFlash.value = flash * 0.6;
+    discMat.uniforms.uFlash.value = flash * 0.6; ringU.uFlash.value = flash;
     for (const d of drafts) { // leaves and sparkles rising in the column, near the camera only
       if (Math.abs(d.z - cam.z) > 160) continue;
       d.puff -= dt;
@@ -152,5 +229,7 @@ export function createZones({ scene, world }) {
     }
   }
 
-  return { build, clear, update, ringCrossed, draftAt, get rings() { return rings; }, get drafts() { return drafts; }, RING_R, DRAFT_R };
+  // (point sizes in pixels per metre at 1 m, from the camera's field of view and the screen height)
+  function setPointScale(s) { sparkMat.uniforms.uScale.value = s; }
+  return { build, clear, update, ringCrossed, draftAt, setPointScale, get rings() { return rings; }, get drafts() { return drafts; }, RING_R, DRAFT_R };
 }

@@ -135,6 +135,90 @@
   #stamp.slam #stampS { animation: rise .5s .3s both; }
   @keyframes slam { 0% { transform: scale(3.4) rotate(-10deg); opacity: 0 } 55% { transform: scale(.9) rotate(1deg); opacity: 1 } 100% { transform: scale(1) rotate(-2deg) } }
   @keyframes rise { from { transform: translateY(16px); opacity: 0 } to { transform: none; opacity: 1 } }
+  /* ---------- Shop: tabs, 3D previews, upgrade badges ---------- */
+  #shop { background: radial-gradient(ellipse at 50% 0%, #2b2f52 0%, #12131f 60%) fixed; }
+  .shopTop { position: sticky; top: -20px; z-index: 2; display: flex; align-items: center; gap: 10px; margin: -20px -20px 0; padding: 14px 20px 10px; background: rgba(18,19,31,.92); backdrop-filter: blur(6px); }
+  .shopTitle { font-size: 24px; font-weight: 900; }
+  #shopMoney { margin-left: auto; background: #3a2c08; color: #ffd84a; font-weight: 900; font-size: 18px; padding: 6px 14px; border-radius: 999px; box-shadow: inset 0 0 0 2px #7a5a10; }
+  #shopMoney.bump { animation: bump .35s cubic-bezier(.2,1.8,.4,1); }
+  #shop .x { width: 38px; height: 38px; border-radius: 50%; border: none; background: #33375a; color: #fff; font-size: 18px; font-weight: 900; cursor: pointer; }
+  #shopChips { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0 4px; }
+  .chip { display: flex; align-items: center; gap: 6px; background: #23263a; border-radius: 999px; padding: 5px 11px; font-size: 13px; font-weight: 800; color: #dfe3ff; }
+  .chip .mini { width: 54px; height: 6px; background: #3a3e58; border-radius: 3px; overflow: hidden; }
+  .chip .mini i { display: block; height: 100%; background: linear-gradient(90deg, #ff8a2a, #ffd84a); }
+  .chip.jp { background: linear-gradient(90deg, #4a1560, #7a2b00); color: #ffe9a0; }
+  .chip.test { background: #1d4d33; color: #9ff0bd; }
+  .tabs { display: flex; gap: 6px; margin: 10px 0 12px; background: #1b1d2e; padding: 4px; border-radius: 14px; }
+  .tabs button { flex: 1; border: none; background: none; color: #9aa0c4; font-weight: 900; font-size: 15px; padding: 9px 4px; border-radius: 10px; cursor: pointer; }
+  .tabs button.on { background: #33375a; color: #fff; box-shadow: 0 2px 0 #14152a; }
+  .tab { display: none; } .tab.on { display: block; animation: tabIn .25s ease-out; }
+  @keyframes tabIn { from { opacity: 0; transform: translateY(6px) } to { opacity: 1; transform: none } }
+  @keyframes bump { 0% { transform: scale(1) } 40% { transform: scale(1.18) } 100% { transform: scale(1) } }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  /* the turning 3D preview of the chosen thing to throw */
+  #feature { display: flex; align-items: center; gap: 12px; background: radial-gradient(circle at 30% 45%, #3c4373 0%, #23263a 62%); border-radius: 18px; padding: 8px 14px 8px 4px; margin-bottom: 10px; min-height: 150px; }
+  #feature .stage { position: relative; width: 150px; height: 150px; flex: none; }
+  #feature .stage::after { content: ''; position: absolute; left: 22%; right: 22%; bottom: 10px; height: 14px; border-radius: 50%; background: radial-gradient(rgba(0,0,0,.45), transparent 70%); z-index: 0; }
+  #feature .featCv, #feature .stage img { position: relative; z-index: 1; width: 150px; height: 150px; display: block; }
+  #feature .stage .emo { font-size: 84px; line-height: 150px; text-align: center; }
+  #feature .finfo { flex: 1; min-width: 0; }
+  #feature .fname { font-size: 20px; font-weight: 900; }
+  #feature .fdesc { font-size: 13px; color: #b9bdd6; margin: 2px 0 6px; }
+  .stat { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 800; color: #9aa0c4; margin: 3px 0; }
+  .stat .k { width: 58px; }
+  .stat .sb { flex: 1; height: 7px; background: #3a3e58; border-radius: 4px; overflow: hidden; }
+  .stat .sb i { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, #3ddc5a, #ffd84a); transition: width .4s; }
+  #feature button { margin-top: 8px; }
+  .buy { font-weight: 900; padding: 9px 12px; border-radius: 11px; border: none; cursor: pointer; background: #ffd84a; color: #222; box-shadow: 0 3px 0 #a8801a; width: 100%; font-size: 15px; }
+  .buy:active { transform: translateY(2px); box-shadow: 0 1px 0 #a8801a; }
+  .buy:disabled { background: #555; color: #999; box-shadow: none; cursor: default; }
+  .buy.equipped { background: #2e9b4f; color: #fff; box-shadow: 0 3px 0 #1d6b35; }
+  /* thing-to-throw cards */
+  .card { position: relative; background: #23263a; border-radius: 14px; padding: 6px 8px 8px; text-align: center; cursor: pointer; border: 2px solid transparent; transition: transform .12s; }
+  .card:active { transform: scale(.97); }
+  .card.sel { border-color: #9ecbff; background: #2a2e48; }
+  .card.eq::before { content: '✓'; position: absolute; top: 6px; left: 8px; width: 22px; height: 22px; line-height: 22px; border-radius: 50%; background: #2e9b4f; color: #fff; font-weight: 900; font-size: 13px; }
+  .card img, .card .emo { width: 96px; height: 96px; display: block; margin: 0 auto; }
+  .card .emo { font-size: 58px; line-height: 96px; }
+  .card.poor img, .card.poor .emo { filter: brightness(.45) saturate(.35); }
+  .card.poor .cn::before { content: '🔒 '; }
+  .card .cn { font-weight: 900; font-size: 14px; margin: 2px 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card .cx { position: absolute; top: 6px; right: 8px; font-size: 11px; font-weight: 900; color: #ffd84a; background: rgba(0,0,0,.35); padding: 2px 6px; border-radius: 999px; }
+  /* upgrade tiles: a round badge with its icon and a ring that fills with its level */
+  .ucat { display: flex; align-items: center; gap: 8px; margin: 14px 0 8px; font-size: 14px; font-weight: 900; color: #ffd84a; letter-spacing: .5px; }
+  .ucat:first-child { margin-top: 0; }
+  .ucat::after { content: ''; flex: 1; height: 2px; background: linear-gradient(90deg, #3a3e58, transparent); }
+  #upgrades .grid { align-items: start; }
+  .utile.open { grid-column: 1 / -1; }
+  .utile { position: relative; background: #23263a; border-radius: 14px; padding: 10px 8px 8px; text-align: center; cursor: pointer; }
+  .utile.flash { animation: upFlash .6s ease-out; }
+  .badge { --p: 0; --c: #3ddc5a; position: relative; width: 66px; height: 66px; margin: 0 auto 4px; border-radius: 50%;
+    background: conic-gradient(var(--c) calc(var(--p) * 1turn), #3a3e58 0); display: grid; place-items: center; }
+  .badge::before { content: ''; position: absolute; inset: 5px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, var(--b1), var(--b2)); box-shadow: inset 0 -4px 0 rgba(0,0,0,.25); }
+  .badge span { position: relative; font-size: 30px; filter: drop-shadow(0 2px 0 rgba(0,0,0,.3)); }
+  .badge b { position: absolute; bottom: -4px; right: -4px; min-width: 24px; height: 22px; padding: 0 5px; line-height: 22px; border-radius: 11px; background: #12131f; color: #fff; font-size: 12px; font-weight: 900; box-shadow: 0 0 0 2px var(--c); }
+  .cat-throw .badge { --b1: #ff9b5a; --b2: #c4421d; --c: #ffb36b; }
+  .cat-ground .badge { --b1: #7fe36a; --b2: #2e8a3c; --c: #9ef06a; }
+  .cat-reward .badge { --b1: #ffe36a; --b2: #c98a12; --c: #ffd84a; }
+  .cat-skill .badge { --b1: #8fd0ff; --b2: #2e6fbf; --c: #9ecbff; }
+  .utile.max .badge { --c: #ffd84a; box-shadow: 0 0 14px rgba(255,216,74,.6); }
+  .utile .un { font-weight: 900; font-size: 14px; }
+  .utile .ufx { font-size: 13px; font-weight: 800; color: #dfe3ff; margin: 1px 0 3px; }
+  .utile .ufx .nx { color: #7fe39a; }
+  .utile .stars { font-size: 12px; letter-spacing: 1px; margin-bottom: 6px; min-height: 16px; }
+  .utile .stars .off { filter: grayscale(1) brightness(.5); }
+  .utile .more { display: none; text-align: left; font-size: 12px; color: #b9bdd6; margin: 6px 0 2px; }
+  .utile.open .more { display: block; }
+  .utile .info-i { position: absolute; top: 6px; right: 8px; width: 18px; height: 18px; border-radius: 50%; background: #33375a; color: #9ecbff; font: 900 11px/18px sans-serif; }
+  /* areas */
+  .atile { background: #23263a; border-radius: 14px; padding: 10px; text-align: center; }
+  .atile .ai { font-size: 40px; }
+  .atile.locked .ai { filter: grayscale(1) brightness(.6); }
+  .atile .an { font-weight: 900; font-size: 14px; }
+  .atile .ad { font-size: 12px; color: #9ecbff; font-weight: 800; margin: 2px 0 6px; }
+  .atile .ok { color: #7fe39a; font-weight: 900; font-size: 13px; }
+  .atile .bar { height: 7px; background: #3a3e58; border-radius: 4px; overflow: hidden; }
+  .atile .bar div { height: 100%; background: linear-gradient(90deg, #3ddc5a, #9ef06a); }
   /* ---------- Upgrades ---------- */
   #upgrades h4 { margin: 14px 0 6px; font-size: 15px; color: #ffd84a; letter-spacing: .5px; }
   .upSum { font-size: 13px; color: #b9bdd6; margin-bottom: 4px; }
@@ -167,7 +251,24 @@
   #rewards .chip { background: rgba(22,22,34,.82); color: #fff; font-weight: 800; font-size: 15px; padding: 5px 12px; border-radius: 14px; white-space: nowrap; box-shadow: 0 3px 10px rgba(0,0,0,.3); animation: chipIn .38s cubic-bezier(.3,1.6,.5,1) both; }
   #rewards .chip b { color: #ffd84a; }
   #rewards .chip.total { background: linear-gradient(#ffe27a, #ffad2a); color: #4a2600; font-size: 24px; font-weight: 900; padding: 6px 18px; border-radius: 18px; }
-  #rewards .chip.total.done { animation: chipPop .35s cubic-bezier(.3,1.8,.5,1); }
+  #rewards .chip.total { position: relative; overflow: visible; transition: transform .06s; }
+  #rewards .chip.total::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    background: linear-gradient(105deg, transparent 35%, rgba(255,255,255,.85) 50%, transparent 65%) -150% 0 / 250% 100% no-repeat; }
+  #rewards .chip.total.done { animation: chipPop .35s cubic-bezier(.3,1.8,.5,1); box-shadow: 0 0 22px rgba(255,190,40,.75), 0 3px 10px rgba(0,0,0,.3); }
+  #rewards .chip.total.done::after { animation: shine .7s .05s ease-out both; }
+  #rewards .chip.total .ring { position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px; border-radius: 50%; border: 3px solid #ffe27a; animation: ringOut .6s ease-out forwards; }
+  #rewards .chip.best { background: linear-gradient(90deg, #7a2bd0, #d02b8a); color: #fff; }
+  #rewards .chip.best b { color: #fff; letter-spacing: 1px; }
+  @keyframes shine { to { background-position: 150% 0; } }
+  @keyframes ringOut { from { transform: scale(.6); opacity: 1 } to { transform: scale(6); opacity: 0 } }
+  .flyCoin { position: fixed; left: 0; top: 0; width: 22px; height: 22px; border-radius: 50%; z-index: 8; pointer-events: none; opacity: 0; will-change: transform;
+    background: radial-gradient(circle at 35% 30%, #fff6b0 0 18%, #ffd84a 40%, #e0981a 75%); box-shadow: inset 0 0 0 2px #c27a10, 0 0 10px rgba(255,200,60,.8); }
+  .flyCoin::after { content: '$'; position: absolute; inset: 0; text-align: center; font: 900 13px/22px sans-serif; color: #a86200; }
+  #money { display: inline-block; transition: color .2s; }
+  #money.gain { animation: gain .24s cubic-bezier(.3,1.8,.5,1); }
+  @keyframes gain { 50% { transform: scale(1.22); color: #fff3a0; text-shadow: 0 0 12px rgba(255,216,74,.9); } }
+  .moneyPlus { position: fixed; z-index: 8; pointer-events: none; font-weight: 900; font-size: 18px; color: #7dff6b; text-shadow: 0 2px 4px rgba(0,0,0,.6); animation: plusUp 1.3s ease-out forwards; }
+  @keyframes plusUp { 0% { transform: translateY(8px) scale(.6); opacity: 0 } 15% { transform: none; opacity: 1 } 70% { opacity: 1 } 100% { transform: translateY(-18px); opacity: 0 } }
   @keyframes chipIn { from { opacity: 0; transform: translateY(16px) scale(.5); } to { opacity: 1; transform: none; } }
   @keyframes chipPop { 50% { transform: scale(1.18); } }
   #result.compact { padding: 12px 24px 14px; bottom: 18px; }
@@ -235,16 +336,18 @@
   <button id="again">Throw again</button>
 </div>
 <div id="shop"><div class="inner">
-  <h2>🛒 Shop</h2>
-  <div id="shopMoney" style="color:#ffd84a;font-weight:800;font-size:20px"></div>
-  <div id="bodyInfo"></div>
-  <div id="jpNote"></div>
-  <h3>Areas</h3>
-  <div id="areas"></div>
-  <h3>Things to throw</h3>
-  <div id="throwables"></div>
-  <h3>Upgrades</h3>
-  <div id="upgrades"></div>
+  <div class="shopTop">
+    <div class="shopTitle">🛒 Shop</div>
+    <div id="shopMoney"></div>
+    <button class="x" id="closeShopX" aria-label="Close">✕</button>
+  </div>
+  <div id="shopChips"></div>
+  <div class="tabs" id="shopTabs">
+    <button data-tab="items">🎯 Items</button><button data-tab="up">⬆️ Upgrades</button><button data-tab="areas">🗺️ Areas</button>
+  </div>
+  <div class="tab" id="tab-items"><div id="feature"></div><div id="throwables" class="grid"></div></div>
+  <div class="tab" id="tab-up"><div id="upgrades"></div></div>
+  <div class="tab" id="tab-areas"><div id="areas" class="grid"></div></div>
   <button class="close" id="closeShop">Back to throwing</button>
   <div style="margin-top:18px;font-size:12px;color:#777">
     <a href="#" id="reset" style="color:#777">Reset progress</a>

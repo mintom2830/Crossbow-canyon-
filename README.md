@@ -10,6 +10,10 @@ no install, server or internet connection needed.
 2. Tap again to lock in the **power**. Stop the meter at the very top (the gold zone) for a **PERFECT** throw.
 3. Your thrower winds up (knee lift and lean back), strides forward and whips it over the top. The camera holds on the
    follow-through for a moment, then chases your throw down the field as it flies, bounces, tumbles and rolls.
+   While you aim, your thrower coils up as the power builds: the arm draws back, the hips and shoulders turn away and the
+   knees bend. The throw itself goes from the legs up: a long stride, then the hips whip round, then the shoulders and
+   arm, and the back leg kicks up in the follow-through. The body squashes as it loads and stretches as it lets go, the
+   head keeps its eyes on the target, and the feet stay planted on the ground.
 4. You earn money for every meter. Grab floating gold coins in the air for bonus cash, and look out for rare gems,
    lucky stars, treasure chests and golden coins. Every round brings its own wind, time of day and world events.
 5. With the **Rocket Boost** upgrade, tap (or press Space) while your throw is flying to fire a boost.
@@ -27,13 +31,17 @@ The red **BEST** flag on the field marks your record.
   swirls of air. Very fast throws turn icy blue and set off a sonic-boom ring.
 - **Bounce combos:** every bounce in a row (off the ground, off obstacles, or skipping on water) builds a combo shown on
   the right of the screen. Each bounce after the first adds +15% to the throw's money, up to x3.
-- **Boost zones:** gold **boost rings** float over the field: fly through one to get shot forward. Swirling **updrafts**
+- **Boost zones:** glowing gold **boost rings** float over the field: fly through one to get shot forward. Each ring
+  is a smooth glowing hoop with soft edges and pulses of energy racing round it, ringed by twinkling sparks. Swirling **updrafts**
   (columns of wind) lift anything that flies or rolls into them. They move around every throw and reach further as your
   record grows.
 - **Cinematic landings:** a hard first landing sends a shockwave ring over the ground and throws up a crown of dust with a
   deep thud, and a big one slows time for a moment. When your throw stops, cinema bars slide in, the camera swoops down
-  beside it, a flag springs up, and the distance slams onto the screen with your bonuses before the result appears
+  beside it, a flag springs up, and the distance rolls up onto the screen with your bonuses before the result appears
   (tap to skip).
+- **Reward show:** each reward pops in and counts up its own number, a gold **NEW BEST** badge appears when you beat
+  your record, and the total rolls up with a ticking sound and a shine. Then a stream of coins flies from it into the
+  money counter at the top, which ticks up as each coin lands.
 
 ## World events
 Every round is a little different. Each round has its own **wind** and **time of day**, and most rounds bring a
@@ -46,7 +54,7 @@ Every round is a little different. Each round has its own **wind** and **time of
 
 | Event | What happens |
 |---|---|
-| 🌪️ Tornado | A twister wanders across the field under dark storm clouds, sucking in anything that flies close. Fly into it and your throw is pulled in, spun round and lifted high, then flung far down the field for a bonus. |
+| 🌪️ Tornado | A twister wanders across the field under dark storm clouds, sucking in anything that flies close. It is built from three see-through layers that turn at different speeds (a dusty core, a cloudy body and thin spiralling wind streaks), with a skirt of dust at its foot, and planks, leaves, clods and hay spiral up round it before being flung out. Fly into it and your throw is pulled in, spun round and lifted high, then flung far down the field for a bonus. |
 | 🌧️ Rainstorm | Heavy rain with lightning and thunder. The ground is wet and slippery, so throws skid, slide and roll much farther (watch for **Slippery!**). |
 | 🚂 Train crossing | A railway crosses the field between two tunnels. A train comes through with flashing crossing lights and a horn, timed to arrive about when your throw does. Bounce off it, or land on the roof and ride along for a bonus. |
 | 🚗 Busy road | A road crosses the field with cars, vans and trucks going both ways. Bounce off them or ride on a roof. |
@@ -82,8 +90,8 @@ Each area is 2000 m long. Throw far enough to **discover** each one. The first t
 The countryside and forest are built from hand-painted cartoon 3D models made with [Meshy AI](https://www.meshy.ai),
 all in the same style: oak trees, bushes, grass clumps, wildflowers, toadstools, rocks and boulders, wooden fences,
 wooden bridges (the main bridge's deck and railings, and the forest footbridges), a farmhouse, two windmills, fallen
-tree trunks, a waterfall cliff around a pool, the big rocky snow-capped mountains on the horizon, and the rolling green
-hills on both sides of the field.
+tree trunks, a waterfall cliff around a pool, the big rocky snow-capped mountains on the horizon, the rolling green
+hills on both sides of the field, and the mossy stone you throw first.
 
 The models only bring the shapes and painted textures. The game brings them to life:
 - **Wind:** oaks and bushes sway, and the grass clumps and flowers bend in the gusts and away from anything that passes.
@@ -91,7 +99,9 @@ The models only bring the shapes and painted textures. The game brings them to l
 - **Collisions:** your throw bounces off the farmhouse, windmills, fallen logs and waterfall cliffs, and hits trees and rocks.
 - **Breakable:** fences, bridge railings and toadstools shatter when hit, like everything else.
 - **Lighting:** they get the same cartoon shading, shadows, dusk, night and storm light as the rest of the world.
-  The mountains take on each area's colors, with much more snow in the Snow Mountains.
+  The mountains take on each area's colors, with much more snow in the Snow Mountains. They stand in two ranges: a
+  near one with clear cartoon colours, and a taller, softer one behind it that fades into the sky's colour. Mist
+  gathers round the feet of both, so the horizon has depth in every area and at every time of day.
 - **Placement:** every model is placed by the world generator, so the field stays endless and different everywhere.
 - **Speed:** trees and rocks far from the lane use a lighter copy with its colors baked in, so phones keep up.
 
@@ -200,7 +210,8 @@ and stretch.
   like real chrome.
 - **Shadows:** sharper shadow maps with soft edges.
 - **Ground:** fields, sand and snow have soft patches of lighter, darker and sun-dried colour at a few sizes. The grass
-  blades follow these patches.
+  blades follow these patches. Muddy patches fade in softly through dry grass and earth instead of ending in a hard dark
+  edge.
 - **Colour grade per area and mood:** each area has its own colour grade (warm countryside, deep green forest, dusty
   desert, cool snow, rich Fantasy World). Each mood adds its own on top: golden-purple dusk, blue night and grey storm.
   Bright greens are toned from acid lime to a richer grass green. Highlights roll off softly instead of clipping, and
@@ -246,7 +257,7 @@ Each area has its own sounds: wind that follows the gusts and leaves rustling in
 woodpecker and a cuckoo), crickets in the grass, cicadas in the desert, bees, distant cows, frogs and babbling water near
 rivers, a waterfall's roar, a hawk's cry in the desert, cracking ice, and soft chimes in the Fantasy World. World events
 add their own: pouring rain and rolling thunder, the tornado's roar, a train's rumble and horn, passing traffic, and owls
-and louder crickets at night. Insect sounds fade as your throw climbs high. Everything is made in code: no image, model or sound files.
+and louder crickets at night. Insect sounds fade as your throw climbs high. Every sound is made in code: there are no sound files.
 
 ### Runs on phones
 The world is streamed in 48 m chunks around the camera (simpler far chunks, old ones freed), the grass, flowers, trees, rocks,
@@ -259,6 +270,9 @@ The glow and sun rays are drawn at half and quarter size, and the picture qualit
 ## Things to throw
 Rock → Baseball → Football → Frisbee (glides) → Rubber Chicken (super bouncy) → Pocket Rocket (has thrust) → Tiny UFO.
 Each one also pays a bigger money multiplier.
+
+The rock is a mossy, cracked stone made with Meshy AI. It turns in the air like a real lopsided solid: its spin keeps
+the same momentum but wanders between its axes, so it wobbles and tumbles naturally instead of spinning like a wheel.
 
 ## Real physics on landing
 Everything you throw is a real tumbling object with its own shape, weight, spin, bounce and grip on the grass:
@@ -279,8 +293,14 @@ For now the shop is in **test mode**: every throwable and every upgrade costs $0
 To bring back the real prices, set `FREE_MODE = false` at the top of `src/main.js` and run `npm run build`.
 
 ## Upgrades
-Ten upgrades in four groups. Each has levels, and most unlock **perks** (⭐) at milestone levels: the gold ticks on its
-level bar. The shop shows what the next level does and which perks are still locked.
+The shop has three tabs and uses as few words as it can: numbers, icons and bars do the talking.
+- **Items:** the thing you pick turns slowly in 3D at the top, with bars for its range, bounce, glide and cash, and the
+  rest are shown as 3D pictures. Items you can't afford yet have a 🔒.
+- **Upgrades:** each upgrade is a round badge whose ring fills up with its level, with its effect now → next level and
+  its perks as stars. Tap a badge for its details.
+- **Areas:** how far you are from each area and its discovery bonus.
+
+Ten upgrades in four groups. Each has levels, and most unlock **perks** (⭐) at milestone levels.
 
 | Upgrade | Effect | Perks |
 |---|---|---|
@@ -322,11 +342,11 @@ npm run build   # bundles src/boot.js, src/main.js, the 3D models and three.js i
 | `main.js` | Thrower, throwables, physics, camera, shop and upgrades, money, coins and rare finds, jackpot, HUD, perfect timing, combos, rocket boost, slow motion, landing show, world events (rolling them each round, wind, and how the tornado, vehicles and balloons push your throw) |
 | `events.js` | World event visuals: rain and lightning, stars and shooting stars, the tornado, railways and roads with trains and traffic, hot-air balloons |
 | `fx.js` | Wind trails, air streaks and screen speed lines for fast throws |
-| `zones.js` | Boost rings and updrafts along the lane |
+| `zones.js` | Boost rings (glowing hoops with energy pulses and sparks) and updrafts along the lane |
 | `landing.js` | Landing shockwaves and the flag that springs up where a throw stops |
 | `terrain.js` | The shape of the land: heights, rivers, surfaces and the five areas (all pure functions of x, z) |
 | `world.js` | Builds and streams the world: terrain chunks, grass, trees, props, rivers, bridges, sky, weather, dusk, night and storm lighting, effects, and the reactive world (springs, squash and stretch, breaking apart, pebbles, dandelions, craters, trampolines) |
-| `physics.js` | Rigid bodies: integration, ground contact with friction and bounce by surface, sleeping, momentum exchange |
+| `physics.js` | Rigid bodies: integration, free tumbling of uneven solids in the air, ground contact with friction and bounce by surface, sleeping, momentum exchange |
 | `debris.js` | Pooled debris bodies: broken boards, staves and panels, rock chunks, pebbles, clods, and shoved barrels, crates, hay and pumpkins |
 | `models.js` | Low-poly models for trees, rocks, flowers, props, landmarks and bridges |
 | `wildlife.js` | Animals, birds, butterflies and fish, and how they behave |
@@ -335,6 +355,7 @@ npm run build   # bundles src/boot.js, src/main.js, the 3D models and three.js i
 | `look.js` | The cartoon rim light, patched into three.js's built-in shaders |
 | `noise.js`, `geo.js` | Noise functions and mesh-building helpers |
 | `boot.js` | Starting point: unpacks the 3D models, then starts the game |
+| `shopview.js` | The 3D pictures in the shop: a small renderer of its own draws each thing to throw once as a picture, and turns the chosen one on its own canvas |
 | `meshy.js` | Loads the Meshy-made 3D models (`assets/models/*.glb`) and hands them to the world: sizes, collision boxes, windmill sails, the waterfall's water spots. If they fail to load, the game uses its own simple models |
 
 The 3D models in `assets/models/` were made with Meshy AI (stylized cartoon, GLB) and then made smaller for the game with

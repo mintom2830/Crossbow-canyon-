@@ -363,28 +363,29 @@ export function pickBiome(x, z) {
   for (let i = 0; i < 5; i++) { acc += W[i]; if (d < acc) return i; }
   return 4;
 }
-let lastBiome = 0;
+let lastBiome = 0, lastM = 0, lastTh = 9; // (the puddle noise and the level where mud starts, for the colours)
 // Land surface (no water). ny: terrain normal's y (steep slopes are bare rock).
 function landSurface(x, z, ny, nearRiver) {
   const b = lastBiome = pickBiome(x, z), ax = Math.abs(x);
+  lastTh = 9;
   if (ax > LANE + 3 && ny < 0.74) return 'rock';
-  const m = fbm(x * 0.12 + 5.3, z * 0.12 - 2.1, 2); // puddles a few metres across
+  const m = lastM = fbm(x * 0.12 + 5.3, z * 0.12 - 2.1, 2); // puddles a few metres across
   switch (BIOMES[b].id) {
     case 'country':
       if (ax < 220 && trackAt(x, z, 160, 21, 1.5, false)) return 'dirt';
       if (nearRiver && RI.r && RI.d < RI.r.hw + 3.2) return 'sand'; // sandy banks along the rivers
       if (z > 60 && fbm(x * 0.05 + 17.3, z * 0.05 - 8.9, 2) > 0.735) return 'rock'; // flat stone outcrops
-      return m > (nearRiver ? 0.64 : 0.725) ? 'mud' : 'grass';
+      return m > (lastTh = nearRiver ? 0.64 : 0.725) ? 'mud' : 'grass';
     case 'forest':
       if (trackAt(x, z, 130, 41, 1.3, true)) return 'dirt';
-      return m > (nearRiver ? 0.64 : 0.72) ? 'mud' : 'grass';
+      return m > (lastTh = nearRiver ? 0.64 : 0.72) ? 'mud' : 'grass';
     case 'desert':
       if (Math.abs(x - Math.sin(z * 0.013) * 2.5) < 3.4) return 'dirt';
       return nearRiver ? 'grass' : 'sand';
     case 'peaks':
       return fbm(x * 0.045, z * 0.045 + 9, 3) > 0.645 ? 'ice' : 'snow';
     default:
-      return m > 0.79 ? 'mud' : 'grass';
+      return m > (lastTh = 0.79) ? 'mud' : 'grass';
   }
 }
 function slopeY(x, z) {
@@ -409,7 +410,7 @@ export function surfaceAt(x, z) {
 // ---------- Colours ----------
 const STRATA = ['#c4683e', '#de9a62', '#b5552f', '#e8b98a', '#cc7448', '#a94c2c', '#e3a86f'].map(c => new THREE.Color(c)); // canyon rock layers
 const FIELD = ['#e8cf63', '#5fa33f', '#a57a4a', '#d9c24e', '#a98ad8', '#78b84a'].map(c => new THREE.Color(c));
-const _t = new THREE.Color();
+const _t = new THREE.Color(), _m = new THREE.Color();
 // Vertex colour of the terrain. Must be called right after terrainH(x, z) (it reads the river lookup).
 export function terrainColor(x, z, h, ny, out) {
   const r = RI.r, d = RI.d, fallT = RI.fallT;
@@ -423,7 +424,7 @@ export function terrainColor(x, z, h, ny, out) {
   }
   const near = !!r && d < r.hw + 9;
   const key = landSurface(x, z, ny, near), B = BIOMES[lastBiome];
-  if (key === 'grass') {
+  if (key === 'grass' || key === 'mud') {
     out.setRGB(0, 0, 0);
     for (let i = 0; i < 5; i++) {
       if (!W[i]) continue;
@@ -440,6 +441,15 @@ export function terrainColor(x, z, h, ny, out) {
     if ((B.id === 'country' || B.id === 'mystic') && ax > 8) {
       const f = fbm(x * 0.04, z * 0.04 + 50, 2);
       if (f > 0.56) out.lerp(_t.set(B.id === 'mystic' ? '#c9a5ef' : '#c4dc5a'), smooth(0.56, 0.7, f) * 0.35);
+    }
+    // muddy patches fade in softly over a few metres: trampled, sun-dried grass at the rim, then bare earth,
+    // and in the middle damp earth that is only a little darker (a mid-tone, never a dark stain)
+    const mt = smooth(lastTh - 0.1, lastTh + 0.13, lastM);
+    if (mt > 0) {
+      _t.copy(out).lerp(B.col.tip, 0.3).lerp(B.col.dirt, 0.3);
+      _m.copy(B.col.dirt).lerp(B.col.mud, 0.4).lerp(out, 0.12);
+      if (mt < 0.45) out.lerp(_t, (mt / 0.45) * 0.85);
+      else out.lerp(_t, 0.85).lerp(_m, (mt - 0.45) / 0.55);
     }
   } else if (key === 'ice') out.copy(BIOMES[3].col.ice);
   else out.copy(B.col[key] || B.col.grass);
