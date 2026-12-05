@@ -186,6 +186,30 @@ light ones bounce off heavy ones), rolling resistance and bounces that die away 
 steps (1/240 s for your throw, 1/120 s for debris), and damped springs for the grass, flowers, branches, trees and squash
 and stretch.
 
+### Graphics and lighting
+- **Glow:** only things brighter than white glow: the sun, coins, gems, boost rings, sparks, crystals and lit windows
+  at night. The moon gets a soft halo.
+- **Sun rays:** when you look toward the sun, rays of light stream out from behind hills, trees and clouds. They are
+  strongest at dusk and in the forest, faint by moonlight and gone in storms.
+- **Haze toward the sun:** far-away hills and mountains in the sun's direction fade into a warm, sunlit haze, which
+  gives the valley depth.
+- **Rim light:** when the sun is behind something, its edges catch a bright rim of sunlight, like backlit leaves, fur
+  and grass. Shapes stay clear against the sky and the ground, even in shadow.
+- **Clouds:** clouds have bright tops, soft blue-grey bellies and a glowing silver lining when the sun is behind them.
+- **Shiny things:** thrown objects, coins and gold reflect the sky of the area and the round's mood, so the UFO looks
+  like real chrome.
+- **Shadows:** sharper shadow maps with soft edges.
+- **Ground:** fields, sand and snow have soft patches of lighter, darker and sun-dried colour at a few sizes. The grass
+  blades follow these patches.
+- **Colour grade per area and mood:** each area has its own colour grade (warm countryside, deep green forest, dusty
+  desert, cool snow, rich Fantasy World). Each mood adds its own on top: golden-purple dusk, blue night and grey storm.
+  Bright greens are toned from acid lime to a richer grass green. Highlights roll off softly instead of clipping, and
+  a soft vignette frames the view.
+- **Fits the device:** the game draws at full quality (4x anti-aliasing, glow and sun rays) and steps down by itself
+  if the frame rate stays low. First it lowers the resolution, then it turns off the glow and the rays. It remembers
+  the setting. A phone capped at 30 fps in battery-saver mode isn't mistaken for a slow one. Add `?gfx=high`, `?gfx=med`
+  or `?gfx=low` to the address to choose a level yourself.
+
 ### Camera and feel
 The camera runs itself through four stages on every throw:
 1. **Launch:** as you let go, the view kicks out wider with a quick zoom punch and a slight shake (harder throws punch more),
@@ -230,6 +254,7 @@ props and animals are drawn with instancing, particles and animals come from fix
 Debris uses simple collision shapes (a few points per piece), comes from fixed pools (one draw call per kind of piece),
 goes to sleep once it settles and is only simulated near the action. Pebbles and dandelions are only placed near the camera.
 Models are built ahead of time in spare moments, and rivers are built one at a time, so reaching a new area doesn't stutter.
+The glow and sun rays are drawn at half and quarter size, and the picture quality steps down by itself on slow devices.
 
 ## Things to throw
 Rock → Baseball → Football → Frisbee (glides) → Rubber Chicken (super bouncy) → Pocket Rocket (has thrust) → Tiny UFO.
@@ -306,6 +331,8 @@ npm run build   # bundles src/boot.js, src/main.js, the 3D models and three.js i
 | `models.js` | Low-poly models for trees, rocks, flowers, props, landmarks and bridges |
 | `wildlife.js` | Animals, birds, butterflies and fish, and how they behave |
 | `ambience.js` | Ambient sound for each area |
+| `post.js` | Post-processing: the multisampled HDR scene target, glow, sun rays, haze toward the sun, colour grade per area and mood, vignette, and the automatic quality levels |
+| `look.js` | The cartoon rim light, patched into three.js's built-in shaders |
 | `noise.js`, `geo.js` | Noise functions and mesh-building helpers |
 | `boot.js` | Starting point: unpacks the 3D models, then starts the game |
 | `meshy.js` | Loads the Meshy-made 3D models (`assets/models/*.glb`) and hands them to the world: sizes, collision boxes, windmill sails, the waterfall's water spots. If they fail to load, the game uses its own simple models |
@@ -322,7 +349,7 @@ node tools/pack-models.mjs path/to/meshy-glbs oak,bush   # just some
 
 For testing, `window.__toss` in the browser console has helpers: `__toss.look(x, y, z, lookX, lookY, lookZ)` moves the
 camera anywhere in the world (call `__toss.look()` to go back), `__toss.simulate(...)` runs a whole throw instantly,
-`__toss.world` / `__toss.wildlife` expose stats, `__toss.fx.level` is the speed-effect strength, and
+`__toss.world` / `__toss.wildlife` expose stats, `__toss.gfx('low' | 'med' | 'high', lock)` sets the picture quality, `__toss.fx.level` is the speed-effect strength, and
 `__toss.audioState()` shows the sound levels, `__toss.world.dustDevil(x, z)` starts a dust devil,
 `__toss.world.test` sets off reactions directly (smash, push, shakeTree, shatterRock, jiggle, crater), and
 `__toss.setNext({ events: ['tornado', 'treasure'], wind: [0, 5], time: 'dusk', golden: true })` followed by

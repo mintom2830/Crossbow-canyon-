@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import './look.js'; // cartoon rim light, patched into the built-in shaders first
+import { createPost } from './post.js';
 import { createWorld } from './world.js';
 import { createWildlife } from './wildlife.js';
 import { createAmbience } from './ambience.js';
@@ -103,10 +105,11 @@ const FLIGHT_SCALE = 1.6; // thrown objects are drawn larger so they read well f
 // Renderer / scene / camera
 // =====================================================================
 const canvas = $('game');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+// (no canvas antialiasing: the scene is drawn into a multisampled target and finished by the post passes)
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
+const post = createPost(renderer);
 
 const scene = new THREE.Scene();
 
@@ -123,6 +126,42 @@ const world = createWorld({
   hooks: { onSmash: (def, bonus, pos) => onSmash(def, bonus, pos), onTramp: (pos, v) => onTramp(pos, v) },
 });
 bindWorld(world);
+
+// Sky reflections for the shiny things (thrown objects, coins, gold, the thrower's gear): a small sky dome in the
+// area's and the round's colours, turned into an environment map. Redone only when those colours change.
+const envU = { top: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, gnd: { value: new THREE.Color() }, sun: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3() } };
+const envScene = new THREE.Scene();
+envScene.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), new THREE.ShaderMaterial({
+  side: THREE.BackSide, uniforms: envU,
+  vertexShader: 'varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `uniform vec3 top, hor, gnd, sun, sunDir; varying vec3 vDir;
+    void main(){
+      vec3 d = normalize(vDir);
+      vec3 c = d.y > 0.0 ? mix(hor, top, pow(d.y, 0.5)) : mix(hor * 0.8, gnd, pow(-d.y, 0.4));
+      float s = max(dot(d, sunDir), 0.0);
+      c += sun * (pow(s, 400.0) * 30.0 + pow(s, 10.0) * 0.5);
+      gl_FragColor = vec4(c, 1.0);
+    }`,
+})));
+const pmrem = new THREE.PMREMGenerator(renderer);
+let envRT = null, envT = 0;
+const envKey = new Float32Array(9);
+function refreshEnv(dt, force) {
+  envT -= dt;
+  if (!force && envT > 0) return;
+  envT = 1.5;
+  envU.top.value.copy(world.skyU.top.value); envU.hor.value.copy(world.skyU.horizon.value);
+  envU.gnd.value.copy(world.hemi.groundColor).multiplyScalar(0.6); envU.sun.value.copy(world.sunCol);
+  envU.sunDir.value.copy(world.skySun);
+  const k = [...envU.top.value.toArray(), ...envU.hor.value.toArray(), ...envU.gnd.value.toArray()];
+  let diff = 0; for (let i = 0; i < 9; i++) diff += Math.abs(k[i] - envKey[i]);
+  if (!force && diff < 0.04) return;
+  envKey.set(k);
+  const rt = pmrem.fromScene(envScene, 0.02);
+  scene.environment = rt.texture; scene.environmentIntensity = 0.6;
+  if (envRT) envRT.dispose();
+  envRT = rt;
+}
 const wildlife = createWildlife({
   scene, world, emit, burst, gradient: world.GRAD,
   sfx: { beep, sweep, noiseBurst },
@@ -2664,7 +2703,9 @@ $('reset').addEventListener('click', e => {
 // =====================================================================
 function resize() {
   const w = window.innerWidth, h = window.innerHeight;
-  renderer.setSize(w, h, false);
+  post.setSize(w, h);
+  const sm = post.quality === 'low' ? 1024 : 2048; // sharper, softer-edged shadows unless the device is slow
+  if (world.sun.shadow.mapSize.x !== sm) { world.sun.shadow.mapSize.set(sm, sm); if (world.sun.shadow.map) { world.sun.shadow.map.dispose(); world.sun.shadow.map = null; } }
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
   setAimCamera(camera.aspect);
@@ -2674,19 +2715,22 @@ function resize() {
   events.setPixelRatio(renderer.getPixelRatio());
 }
 window.addEventListener('resize', resize);
+post.onResize = resize; // (the quality can change the resolution)
 resize();
 
 // Debug/testing hooks: slow motion and a fixed camera (used to film animations).
 const debug = { timeScale: 1, cam: null };
 let last = performance.now(), simTime = 0;
 function loop(now) {
+  post.watch(Math.min(0.25, (now - last) / 1000));
   const real = Math.min(0.05, (now - last) / 1000); last = now;
   let dt = real * debug.timeScale;
   if (hitStop > 0) { hitStop -= real; dt *= 0.12; } // freeze-frame on big hits
   dt *= slowMoScale(real); // slow motion (passing the record, big landings)
   simTime += dt;
   update(dt, simTime);
-  renderer.render(scene, camera);
+  refreshEnv(real);
+  post.render(scene, camera, { bw: world.bw, mood: world.mood, sunDir: world.skySun, sunCol: world.sunCol });
   requestAnimationFrame(loop);
 }
 world.prime(0);
@@ -2703,6 +2747,7 @@ window.__toss = {
   get power() { return power; }, tap: () => input(), zones, chest: () => chests[0] || null, chests: () => chests, picks: () => coins, slowMo: () => slowMo.t >= 0, cine: () => cine.active,
   events, round, setNext: o => { nextRound = o; },
   setJackpotChance: c => { jackpotChance = c; },
+  gfx: (q, lock) => post.setQuality(q, lock), post,
   debug, V3: (x, y, z) => new THREE.Vector3(x, y, z), world, wildlife, fx: speedFx, audioState: () => ambience.state(),
   // Look at any spot (for screenshots): builds the world there at once.
   look: (px, py, pz, lx, ly, lz) => {

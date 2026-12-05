@@ -63,6 +63,16 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
   }
   const CLOUD_PARS = 'uniform sampler2D uCloudTex; uniform vec2 uCloudOff; uniform float uCloudAmt; varying vec3 vWP;\n';
   const CLOUD_FRAG = 'diffuseColor.rgb *= 1.0 - uCloudAmt * smoothstep(0.35, 0.75, texture2D(uCloudTex, vWP.xz / 420.0 + uCloudOff).r);\n';
+  // Painterly ground: soft patches of lighter, darker and sun-dried colour at two sizes (two turned, scaled samples
+  // of the same blob texture), so fields, sand and snow aren't one flat colour. Grass blades follow the patches.
+  const PATCH_FRAG = `{
+    vec2 pw = vWP.xz;
+    float pn1 = texture2D(uCloudTex, pw / 150.0 + vec2(0.37, 0.11)).r;
+    float pn2 = texture2D(uCloudTex, mat2(0.8, -0.6, 0.6, 0.8) * pw / 23.0 + vec2(0.71, 0.29)).r;
+    float pn3 = texture2D(uCloudTex, mat2(0.6, 0.8, -0.8, 0.6) * pw / 5.5).r;
+    diffuseColor.rgb *= 0.86 + 0.16 * pn1 + 0.1 * pn2 + 0.06 * pn3;
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.14, 1.04, 0.7), 0.5 * smoothstep(0.25, 0.85, pn2) * (1.0 - pn1));
+  }\n`;
   const addU = (sh, keys) => { for (const k of keys) sh.uniforms['u' + k[0].toUpperCase() + k.slice(1)] = U[k]; };
 
   // ---------- Materials ----------
@@ -73,7 +83,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
   terrainMat.onBeforeCompile = sh => {
     addU(sh, ['cloudTex', 'cloudOff', 'cloudAmt']);
     sh.vertexShader = 'varying vec3 vWP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = CLOUD_PARS + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + CLOUD_FRAG);
+    sh.fragmentShader = CLOUD_PARS + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + CLOUD_FRAG + PATCH_FRAG);
   };
   terrainMat.customProgramCacheKey = () => 'terrain';
   // Glow in the object's own colour, per vertex (crystals, magic mushrooms, lit windows).
@@ -175,7 +185,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
           vColor.rgb = mix(vColor.rgb, vColor.rgb * instanceColor.rgb, aPetal);
         #endif`);
       sh.vertexShader = vs;
-      sh.fragmentShader = CLOUD_PARS + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + CLOUD_FRAG);
+      sh.fragmentShader = CLOUD_PARS + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + CLOUD_FRAG + PATCH_FRAG);
     };
     mat.customProgramCacheKey = () => key;
     return mat;
@@ -987,7 +997,8 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
   scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xfff3dd, 2.4);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.radius = 2.5; // soft edges (PCF over a small disc)
   Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: 1, far: 260 });
   sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.04;
@@ -1037,7 +1048,46 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
 
   // ---------- Clouds (instanced puffs drifting with the wind) ----------
   const CLOUDS = 30, PUFFS = 5;
-  const cloudMat = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0xe8f0fa, emissiveIntensity: 0.72 });
+  // Clouds are shaded by the sun: bright tops, soft blue-grey bellies, and a glowing silver lining when the sun is
+  // behind them (bright enough to bloom). color/emissive/emissiveIntensity work as they did on the old material.
+  const cloudU = {
+    ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
+    uCol: { value: new THREE.Color(1, 1, 1) }, uEm: { value: new THREE.Color(0xe8f0fa) }, uEmI: { value: 0.72 },
+    uLight: { value: sunDir }, uSun: { value: SKY_SUN }, uSunCol: { value: skyU.sunCol.value }, uSky: { value: hemi.color }, uSunI: { value: 1 },
+  };
+  const cloudMat = new THREE.ShaderMaterial({
+    uniforms: cloudU, fog: true,
+    vertexShader: `#include <common>
+      #include <fog_pars_vertex>
+      varying vec3 vN; varying vec3 vW;
+      void main(){
+        mat4 m = modelMatrix;
+        #ifdef USE_INSTANCING
+        m = m * instanceMatrix;
+        #endif
+        vec4 wp = m * vec4(position, 1.0);
+        vW = wp.xyz; vN = normalize(mat3(m) * normal);
+        vec4 mvPosition = viewMatrix * wp;
+        gl_Position = projectionMatrix * mvPosition;
+        #include <fog_vertex>
+      }`,
+    fragmentShader: `#include <common>
+      #include <fog_pars_fragment>
+      uniform vec3 uCol, uEm, uLight, uSun, uSunCol, uSky; uniform float uEmI, uSunI; varying vec3 vN; varying vec3 vW;
+      void main(){
+        vec3 n = normalize(vN), v = normalize(cameraPosition - vW);
+        float lit = smoothstep(-0.35, 0.5, dot(n, uLight)) * 0.75 + 0.25 * smoothstep(-0.6, 0.9, n.y);
+        vec3 base = uEm * uEmI + uSunCol * 0.32 * uSunI;
+        vec3 col = uCol * mix(base * mix(vec3(0.8, 0.84, 0.95), uSky, 0.25) * 0.82, base, lit);
+        float fres = pow(1.0 - max(dot(n, v), 0.0), 2.0);
+        float back = max(dot(-v, uSun), 0.0);
+        col += uSunCol * uSunI * fres * (0.08 + 2.4 * pow(back, 8.0));
+        gl_FragColor = vec4(col, 1.0);
+        #include <fog_fragment>
+      }`,
+  });
+  cloudMat.color = cloudU.uCol.value; cloudMat.emissive = cloudU.uEm.value;
+  Object.defineProperty(cloudMat, 'emissiveIntensity', { get: () => cloudU.uEmI.value, set: v => { cloudU.uEmI.value = v; } });
   const cloudMesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 2), cloudMat, CLOUDS * PUFFS);
   cloudMesh.frustumCulled = false;
   const cloudBase = [];
@@ -2151,6 +2201,8 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     U.glowK.value *= 1 + 0.5 * dusk + 0.8 * storm + 2.4 * night; // lit windows, crystals and mushrooms shine out
     U.cloudAmt.value += 0.3 * storm - 0.12 * night;
     cloudMat.emissiveIntensity = 0.72 * (1 - 0.35 * storm) * (1 - 0.7 * night);
+    cloudU.uSunI.value = (1 - 0.8 * storm) * (1 - 0.75 * night);
+    rainbowMat.uniforms.uA.value = 0.3 * (1 - 0.95 * night) * (1 - 0.4 * storm); // no rainbows in the dark
     if (mood.flash > 0.01) { // lightning lights everything up for a moment
       const f = Math.min(1, mood.flash);
       skyU.top.value.lerp(FLASH, f * 0.55); skyU.horizon.value.lerp(FLASH, f * 0.7); scene.fog.color.lerp(FLASH, f * 0.45);
@@ -2195,6 +2247,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     mix5('water', waterMat.uniforms.uShallow.value); mix5('waterDeep', waterMat.uniforms.uDeep.value);
     U.glowK.value = 0.9 + 0.25 * Math.sin(t * 2);
     const da = t * 0.012;
+    SKY_SUN.set(0.35, 0.32 - 0.15 * mood.dusk, 1).normalize(); // the sun sits lower at dusk
     sunDir.set(0.25 * Math.sin(da) + 0.12, 0.9 - 0.55 * mood.dusk, 0.36 + 0.12 * Math.cos(da * 0.7) - 0.3 * mood.dusk).normalize();
     sun.position.copy(ctx.focus).addScaledVector(sunDir, 90);
     sun.target.position.copy(ctx.focus);
@@ -2337,7 +2390,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     groundHeight: T.groundHeight, groundNormal: T.groundNormal, surfaceAt: T.surfaceAt, waterAt: T.waterAt,
     biomeIndexAt: T.biomeIndexAt, weights: T.weights, BIOMES, SURF, WL, LANE, U, nearInfo, sun, GRAD,
     chunks, riverVis, sandState, dustDevil, lakeVis, lakesBetween: T.lakesBetween, chimneys, sparkles, wisps, skyIsles,
-    mood, fog: scene.fog, clearStrip, unclearStrip,
+    mood, fog: scene.fog, clearStrip, unclearStrip, bw: BW, skySun: SKY_SUN, sunCol: skyU.sunCol.value, skyU, hemi,
     debris, flatten, scatter, puff, get gust() { return gust; },
     // for tests and filming: set things off directly
     test: {
