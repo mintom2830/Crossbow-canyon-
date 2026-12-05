@@ -2664,6 +2664,7 @@ function keepClear(dt) {
         if (camPiv.y + (c.y - camPiv.y) * f < gh(x, z) + 0.15) { tLand = (i - 1) / 10; break; }
       }
       const free = Math.min(tSoft, tLand), stop = tHard; // (the land is eased round: it never needs a hard stop)
+      if (pullS[0] > len) { pullS[0] = len; pullS[1] = Math.min(0, pullS[1]); } // (never more than the whole arm)
       camPull = Math.max(0, ease2(pullS, free < 1 ? Math.max(0, len - Math.max(1, free * len - 0.3)) : 0, 10, 2.5, dt));
       const arm = Math.max(0.8, Math.min(len - camPull, stop < 1 ? stop * len - 0.2 : len)); // never into it
       if (len - arm > pullS[0]) { pullS[0] = len - arm; pullS[1] = Math.max(0, pullS[1]); }
@@ -2674,7 +2675,9 @@ function keepClear(dt) {
   world.camPush(c, 0.4, dt); // off any trunk, out of any leafy crown or post it has come to
   // the floor: here (hard: it is never below this) and just ahead of where it is heading (it starts to rise in
   // good time, even moving fast)
-  if (dt > 0) camVel.lerp(_cv.subVectors(c, camLast).divideScalar(dt), 1 - Math.exp(-dt * 10));
+  // (a jump, such as a new throw or a snap to a far-off object, is no speed)
+  if (dt > 0 && c.distanceToSquared(camLast) < 400) camVel.lerp(_cv.subVectors(c, camLast).divideScalar(dt), 1 - Math.exp(-dt * 10));
+  else camVel.set(0, 0, 0);
   camLast.copy(c);
   const g = gh(c.x, c.z);
   let need = Math.max(world.WL + 0.6, g + 0.9), hard = Math.max(world.WL + 0.35, g + 0.45);
@@ -3023,7 +3026,7 @@ requestAnimationFrame(loop);
 window.__toss = {
   get phase() { return phase; }, get obj() { return obj; }, save,
   camPos: () => [camera.position.x, camera.position.y, camera.position.z, Math.round(camera.fov)], flightTime: () => flightTime,
-  get camera() { return camera; }, // for tests: step the game at a fixed rate without rendering (camera checks)
+  get camera() { return camera; }, get simTime() { return simTime; }, // for tests: step the game at a fixed rate without rendering (camera checks)
   step: (dt, n = 1) => { for (let i = 0; i < n; i++) { let d = dt; if (hitStop > 0) { hitStop -= dt; d *= 0.12; } d *= slowMoScale(dt); simTime += d; update(d, simTime); } },
   camStage: () => ({ stage: camDir.stage, t: +camDir.t.toFixed(2), low: +camDir.low.toFixed(2), fov: +camera.fov.toFixed(1), y: +(camera.position.y - groundOrWater(camera.position.x, camera.position.z)).toFixed(2), pull: +camPull.toFixed(2), lift: +camLift.toFixed(2), rise: +camRise.toFixed(2) }),
   set: (a, p) => { angle = a; power = p; }, startSwing, newRound, persist,
