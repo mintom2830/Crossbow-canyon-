@@ -284,11 +284,43 @@ slopes, hills and deep valleys, with darker hollows and lighter ridges. The land
 never see the edge of the world. Areas blend over about 400 m of ground, trees, animals, light, fog and sound.
 
 ### Sound
-Each area has its own sounds: wind that follows the gusts and leaves rustling in it, birdsong (warblers, doves, crows, a
-woodpecker and a cuckoo), crickets in the grass, cicadas in the desert, bees, distant cows, frogs and babbling water near
-rivers, a waterfall's roar, a hawk's cry in the desert, cracking ice, and soft chimes in the Fantasy World. World events
-add their own: pouring rain and rolling thunder, the tornado's roar, a train's rumble and horn, passing traffic, and owls
-and louder crickets at night. Insect sounds fade as your throw climbs high. Every sound is made in code: there are no sound files.
+Every sound is made in code: there are no sound files. Effects are built the way real sounds are made. A low thump
+gives a hit its body. Swarms of tiny clicks make crunching grass, gravel, snow, sand and splinters. Struck objects ring
+at their own resonances: hollow planks, a stone's clack, ringing ice, a barrel's iron hoops, a coin. Birds sing
+syllables that glide in pitch. Everything goes through one mix with a gentle limiter, so many sounds at once never
+clip, and an outdoor reverb, the soft echo of hills and trees. Sounds come from where they happen: something off to one
+side is heard on that side, and something far away is quieter, duller and echoes more. Each sound also comes in a few
+variations, played at a slightly different pitch every time, so no two hits are alike.
+
+- **Wind**: a stream of wind at each ear, each wandering with its own turbulence, so the air breathes and moves around
+  you. Under it is a low rumble, and a whistle rises in the gusts. It roars past when the camera rushes along with a
+  fast throw. Leaves flutter in the trees as the gusts go through.
+- **Birds**: each kind has its own song. A songbird repeats a phrase built from a few syllables. There is a clear
+  two-note whistle, a finch's falling trill, sparrows' sharp chips, a dove's breathy coo, a cuckoo, a woodpecker
+  drumming, crows' harsh caws, a hawk's scream over the desert, an eagle in the mountains, and owls and frogs at night.
+  Each bird sings from somewhere around you, near or far, and sometimes the same bird sings again from the same spot. A
+  flock you scare up bursts off with beating wings and alarm calls.
+- **Footsteps**: the thrower's feet sound like the ground they're on: crunchy grass, gravel, a soft puff of sand, squeaky
+  snow, sucking mud, hollow planks. Each step has a heel strike and a roll onto the toe. The stride lands heavily, the
+  back toe scrapes along as the hips turn, and the clothes rustle as the body coils.
+- **Impacts**: every ground sounds different. Grass crunches and clods of earth patter back down. Dirt throws up
+  rattling pebbles. Sand goes 'pfff' and rains back. Snow lands with a muffled flump. Mud splats and sucks. Ice clacks
+  and rings, and on a hard hit it cracks and the frozen lake makes its 'pew'. Stone clacks and chips scatter. A bridge's
+  planks boom hollow. The thing you threw has its own voice too: a stone's clack, a baseball's tok, a football's
+  hollow bwomp, a frisbee's plastic clatter, a rocket's metal clank. Trees thunk deep and their leaves thrash. Buildings
+  thump, and broken pieces knock and clatter as they tumble.
+- **Breaking wood**: fences, rails, crates, barrels, carts and woodpiles break in layers. First the knock of the hit,
+  then the fibres snapping one after another, the crack, splinters tearing apart, and the boards knocking into each
+  other as it bursts. Big things add a deep boom and a groan as they give way. A barrel's hoops ring as they spring
+  off.
+- **Coins**: a bright, bell-like 'ting-ting'. Each coin picked up soon after the last climbs a note higher up a
+  pentatonic scale, so a line of coins plays a little tune. Gems and stars ring a run of bells. The Magnet's pull
+  shimmers. At the end, each coin flying into your money counter clinks onto the pile.
+
+Each area also has its own sounds: crickets in the grass, cicadas in the desert, bees, distant cows, rivers, babbling
+water and a waterfall's roar, cracking ice, and soft chimes in the Fantasy World. World events add their own: pouring
+rain and rolling thunder, the tornado's roar, a train's rumble and horn, passing traffic, and louder crickets at night.
+Insects and birds fade as your throw climbs high.
 
 ### Runs on phones
 The world is streamed in 48 m chunks around the camera (simpler far chunks, old ones freed), the grass, flowers, trees, rocks,
@@ -381,7 +413,9 @@ npm run build   # bundles src/boot.js, src/main.js, the 3D models and three.js i
 | `debris.js` | Pooled debris bodies: broken boards, staves and panels, rock chunks, pebbles, clods, and shoved barrels, crates, hay and pumpkins |
 | `models.js` | Low-poly models for trees, rocks, flowers, props, landmarks and bridges |
 | `wildlife.js` | Animals, birds, butterflies and fish, and how they behave |
-| `ambience.js` | Ambient sound for each area |
+| `synth.js` | Sound synthesis: footsteps, impacts by surface, knocks, breaking wood, coins, birdsong and wings, each rendered in code from thumps, filtered noise, swarms of tiny clicks, ringing partials and gliding tones |
+| `sound.js` | The sound engine: one mix with a limiter and an outdoor reverb, sounds placed where they happen (pan, distance), banks of variations rendered ahead of time |
+| `ambience.js` | Ambient sound for each area: the wind (two turbulent streams, a rumble, a whistle in the gusts), leaves, water, insects, birds singing from around you |
 | `post.js` | Post-processing: the multisampled HDR scene target, glow, sun rays, haze toward the sun, colour grade per area and mood, vignette, and the automatic quality levels |
 | `look.js` | The cartoon rim light, patched into three.js's built-in shaders |
 | `noise.js`, `geo.js` | Noise functions and mesh-building helpers |
@@ -403,7 +437,9 @@ For testing, `window.__toss` in the browser console has helpers: `__toss.look(x,
 camera anywhere in the world (call `__toss.look()` to go back), `__toss.debug.poseT = 0.45` holds the throw at that
 moment (set it before `__toss.startSwing()`, `null` to let it run) and `__toss.pose()` shows the body's pose, `__toss.simulate(...)` runs a whole throw instantly,
 `__toss.world` / `__toss.wildlife` expose stats, `__toss.gfx('low' | 'med' | 'high', lock)` sets the picture quality, `__toss.fx.level` is the speed-effect strength, and
-`__toss.audioState()` shows the sound levels, `__toss.world.dustDevil(x, z)` starts a dust devil,
+`__toss.audioState()` shows the ambient sound levels, `__toss.snd.stats()` the sound engine's (voices playing, banks
+rendered), `__toss.snd.impact('snow', 0.8)` / `.woodBreak('barrel')` / `.coin()` / `.step('mud', 1, 'plant')` play one sound,
+`__toss.ambience.test('trill')` has a bird sing, `__toss.world.dustDevil(x, z)` starts a dust devil,
 `__toss.world.test` sets off reactions directly (smash, push, shakeTree, shatterRock, jiggle, crater), and
 `__toss.setNext({ events: ['tornado', 'treasure'], wind: [0, 5], time: 'dusk', golden: true })` followed by
 `__toss.newRound()` sets up the next round's events.

@@ -12,8 +12,9 @@ import { createEvents } from './events.js';
 import { biomeIndexAt } from './terrain.js';
 import { G, STEP, V3, GRASS_DECEL, hullPoints, makeBody, integrateBody, applyImpulse, collideGround, settleBody, bindWorld, exchange } from './physics.js';
 import { createShopView } from './shopview.js';
-import { HIP_Y, THIGH, SHIN, TAU, THROW_END, T_PLANT, T_LAYBACK, T_REL_MAX, createRig, throwTracks } from './rig.js';
+import { HIP_Y, THIGH, SHIN, TAU, THROW_END, T_LIFT, T_PLANT, T_LAYBACK, T_REL_MAX, createRig, throwTracks } from './rig.js';
 import { createThrowFx } from './throwfx.js';
+import { createSound } from './sound.js';
 
 // =====================================================================
 // Data
@@ -125,10 +126,14 @@ const lookTarget = new THREE.Vector3();
 const std = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.8, metalness: 0, ...extra });
 const shadowAll = (g, receive = true) => { g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = receive; } }); return g; };
 
+// ---------- Sound: every effect synthesised (synth.js), played through one bus with an outdoor reverb (sound.js) ----------
+const snd = createSound();
+snd.setListener(camera);
+
 // ---------- The living world (terrain, plants, rivers, sky, weather, props) ----------
 const world = createWorld({
   scene, camera, renderer, emit, burst, spawnShard,
-  sfx: { beep, sweep, noiseBurst },
+  sfx: { beep, sweep, noiseBurst, snd },
   hooks: {
     onSmash: (def, bonus, pos) => onSmash(def, bonus, pos), onTramp: (pos, v, tp) => onTramp(pos, v, tp),
     discAdd: d => disc.add(d), discFree: d => disc.free(d), // (chunks are only built once everything below is set up)
@@ -173,10 +178,10 @@ function refreshEnv(dt, force) {
 }
 const wildlife = createWildlife({
   scene, world, emit, burst, gradient: world.GRAD,
-  sfx: { beep, sweep, noiseBurst },
+  sfx: { beep, sweep, noiseBurst, snd },
   hooks: { onBonk: id => onBonk(id) },
 });
-const ambience = createAmbience(() => actx);
+const ambience = createAmbience(() => snd.peek(), snd);
 const speedFx = createSpeedFx({ scene, camera, screenEl: $('speedFx') });
 const fxCtx = { active: false, pos: null, vel: null, R: 0, power: 0, rolling: false, inWater: false, gold: false, screen: { x: 0, y: 0 } };
 // Boost rings and updrafts along the lane, and the landing shockwaves and flag.
@@ -184,7 +189,7 @@ const zones = createZones({ scene, world });
 // Discoveries every 50-100 m down the field: a secret chest, an old cart, a giant mushroom, a golden tree, a hidden
 // cave, a beehive, a rainbow ring (discover.js). Each spot pays once, ever; the first of each kind gets a banner.
 const disc = createDiscoveries({
-  scene, zones, emit, burst, sfx: { beep, sweep, noiseBurst }, toast: h => toast(h), banner: (a, b, ms) => showBanner(a, b, ms), fmt, buildChest,
+  scene, zones, emit, burst, sfx: { beep, sweep, noiseBurst, snd }, toast: h => toast(h), banner: (a, b, ms) => showBanner(a, b, ms), fmt, buildChest,
   getSave: () => save, persist, luck: () => 1 + lvl('luck') * 0.1, reach: () => lvl('magnet') * 0.4,
   kick: k => { addShake(k); hitStop = Math.max(hitStop, 0.04); fovKick = Math.max(fovKick, 0) + 12 * k; },
 });
@@ -494,7 +499,7 @@ function setHeld() {
 }
 
 // The throw's clock and its one-off moments (sounds, dust, the release).
-const throwAnim = { t: -1, keys: null, pw: 0, whooshed: false, planted: false, landed: false };
+const throwAnim = { t: -1, keys: null, pw: 0, lifted: false, whooshed: false, planted: false, dragged: false, landed: false };
 const WINDUP = 2.25;
 
 // ---------- Best flag ----------
@@ -685,29 +690,29 @@ function updateParticles(dt) {
 let actx = null;
 function beep(f, d, type = 'sine', vol = 0.06) {
   try {
-    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    actx = actx || snd.ctx();
     const o = actx.createOscillator(), g = actx.createGain();
     o.type = type; o.frequency.value = f; g.gain.value = vol;
     g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + d);
-    o.connect(g).connect(actx.destination); o.start(); o.stop(actx.currentTime + d);
+    o.connect(g).connect(snd.out()); o.start(); o.stop(actx.currentTime + d);
   } catch (e) { /* audio unavailable */ }
 }
 
 // A tone that slides from f0 to f1 (squeaks, zaps).
 function sweep(f0, f1, d, type = 'sine', vol = 0.06) {
   try {
-    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    actx = actx || snd.ctx();
     const o = actx.createOscillator(), g = actx.createGain(), now = actx.currentTime;
     o.type = type; o.frequency.setValueAtTime(f0, now); o.frequency.exponentialRampToValueAtTime(f1, now + d);
     g.gain.setValueAtTime(vol, now); g.gain.exponentialRampToValueAtTime(0.0001, now + d);
-    o.connect(g).connect(actx.destination); o.start(now); o.stop(now + d);
+    o.connect(g).connect(snd.out()); o.start(now); o.stop(now + d);
   } catch (e) { /* audio unavailable */ }
 }
 
 // Short filtered-noise burst (thuds, cracks, scrapes).
 function noiseBurst(len, type, f0, f1, gain) {
   try {
-    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    actx = actx || snd.ctx();
     const now = actx.currentTime;
     const buf = actx.createBuffer(1, Math.floor(actx.sampleRate * len), actx.sampleRate), d = buf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -715,20 +720,20 @@ function noiseBurst(len, type, f0, f1, gain) {
     const f = actx.createBiquadFilter(); f.type = type;
     f.frequency.setValueAtTime(f0, now); f.frequency.exponentialRampToValueAtTime(f1, now + len);
     const g = actx.createGain(); g.gain.setValueAtTime(Math.max(0.0002, gain), now); g.gain.exponentialRampToValueAtTime(0.0001, now + len);
-    src.connect(f).connect(g).connect(actx.destination); src.start(now); src.stop(now + len);
+    src.connect(f).connect(g).connect(snd.out()); src.start(now); src.stop(now + len);
   } catch (e) { /* audio unavailable */ }
 }
 // Rock cracking: a sharp snap plus a low thump.
 function crack(strength) {
-  noiseBurst(0.16, 'highpass', 2200, 700, 0.18 + 0.15 * strength);
-  noiseBurst(0.3, 'lowpass', 600, 120, 0.12 + 0.1 * strength);
-  beep(65, 0.18, 'sine', 0.12);
+  noiseBurst(0.16, 'highpass', 2200, 700, 0.14 + 0.12 * strength);
+  snd.impact('rock', 0.6 + 0.4 * strength);
+  snd.hit('stone', 1);
 }
 
 // A filtered-noise "whoosh" for the arm swing; louder and higher with more power.
 function whoosh(strength) {
   try {
-    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    actx = actx || snd.ctx();
     const now = actx.currentTime, len = 0.4;
     const buf = actx.createBuffer(1, Math.floor(actx.sampleRate * len), actx.sampleRate), d = buf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -741,7 +746,7 @@ function whoosh(strength) {
     g.gain.setValueAtTime(0.0001, now);
     g.gain.exponentialRampToValueAtTime(0.12 + 0.18 * strength, now + 0.14);
     g.gain.exponentialRampToValueAtTime(0.0001, now + len);
-    src.connect(f).connect(g).connect(actx.destination); src.start(now); src.stop(now + len);
+    src.connect(f).connect(g).connect(snd.out()); src.start(now); src.stop(now + len);
   } catch (e) { /* audio unavailable */ }
 }
 
@@ -763,12 +768,11 @@ function collectPick(o, c) {
   o.bonus += v;
   const at = c.pull >= 0 ? o.pos : c.home;
   burst(at, P.color, c.kind === 'coin' ? 26 : 46, c.kind === 'coin' ? 7 : 9, 0.4);
-  if (c.kind === 'coin') { beep(1200, 0.07, 'square', 0.05); setTimeout(() => beep(1600, 0.08, 'square', 0.05), 70); return; }
+  if (c.kind === 'coin') { snd.coin(); return; } // a bright ting-ting, climbing the scale coin after coin
   o.finds[c.kind]++;
   toast(`${P.label} <b>+${fmt(v)}</b>`);
   burst(at, '#ffffff', 20, 6, 0.3, 0.6);
-  const notes = c.kind === 'star' ? [1046, 1318, 1568, 2093, 2637] : [1568, 2093, 2637];
-  notes.forEach((f, i) => setTimeout(() => beep(f, 0.18, 'triangle', 0.05), i * 60));
+  snd.chimes(c.kind === 'star' ? [1046.5, 1318.5, 1568, 2093, 2637] : [1568, 2093, 2637], 0.06, 0.2);
   if (c.kind === 'star') { addShake(0.15); vignette = Math.max(vignette, 0.4); hitStop = Math.max(hitStop, 0.04); }
   if (c.kind === 'golden') { // the big one: a fanfare, fireworks and a moment of slow motion
     if (c.beam) c.beam.visible = false;
@@ -776,8 +780,8 @@ function collectPick(o, c) {
     startSlowMo(0.45, 0.3); addShake(0.35); vignette = Math.max(vignette, 0.7); hitStop = Math.max(hitStop, 0.08);
     confetti(at, 70, 8); fireworks(3, 150);
     burst(at, '#fff6c2', 60, 12, 0.5, 1);
-    [523, 659, 784, 1046, 1318, 1568, 2093].forEach((f, i) => setTimeout(() => beep(f, 0.3, 'triangle', 0.06), i * 75));
-    setTimeout(() => sweep(400, 1600, 0.6, 'sine', 0.05), 520);
+    snd.chimes([523.3, 659.3, 784, 1046.5, 1318.5, 1568, 2093], 0.075, 0.24, 1.6);
+    setTimeout(() => sweep(400, 1600, 0.6, 'sine', 0.04), 520);
   }
 }
 // Rare finds spawned during the round (falling stars at night): a pickup floating at (x, y, z).
@@ -1116,12 +1120,12 @@ function balloonHits(o, b) {
 // A held tone with a soft start and end (horns).
 function held(f, d, type, vol, delay = 0) {
   try {
-    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    actx = actx || snd.ctx();
     const t = actx.currentTime + delay, o = actx.createOscillator(), g = actx.createGain(), fl = actx.createBiquadFilter();
     o.type = type; o.frequency.value = f; fl.type = 'lowpass'; fl.frequency.value = 1800;
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.06);
     g.gain.setValueAtTime(vol, t + Math.max(0.07, d - 0.15)); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
-    o.connect(fl).connect(g).connect(actx.destination); o.start(t); o.stop(t + d + 0.02);
+    o.connect(fl).connect(g).connect(snd.out()); o.start(t); o.stop(t + d + 0.02);
   } catch (e) { /* audio unavailable */ }
 }
 function horn(kind, at) {
@@ -1480,7 +1484,7 @@ function endFlex() {
 
 function startSwing() {
   phase = 'throwing';
-  Object.assign(throwAnim, { t: 0, pw: power, whooshed: false, planted: false, landed: false });
+  Object.assign(throwAnim, { t: 0, pw: power, lifted: false, whooshed: false, planted: false, dragged: false, landed: false });
   throwAnim.keys = throwTracks(bodyRig.snapshot(), power);
   throwFx.clear();
   aimArrow.visible = false;
@@ -1730,7 +1734,7 @@ function stepPhysics(dt) {
       if (c.taken) continue;
       if (c.pull >= 0) { c.pull += h; if (c.pull >= PULL_T) collectPick(o, c); continue; }
       const d2 = c.home.distanceToSquared(b.pos);
-      if (d2 < 9) collectPick(o, c); else if (d2 < magR2) { c.pull = 0; if (!o.magnetT) { o.magnetT = 1; beep(520, 0.12, 'sine', 0.03); } }
+      if (d2 < 9) collectPick(o, c); else if (d2 < magR2) { c.pull = 0; if (!o.magnetT) { o.magnetT = 1; snd.magnet(); } }
     }
     for (const ch of chests) if (!ch.taken && b.pos.distanceToSquared(ch.center) < chestR2) openChest(o, ch);
     // rain: the first slide on the wet ground
@@ -1853,6 +1857,8 @@ const BREAK_SOUNDS = {
 };
 
 // ---------- Impacts: dust, sounds, breaking, feathers, sparks ----------
+// the sound each thrown thing makes as it hits (the chicken squeaks instead)
+const OBJ_VOICE = { rock: 'stone', ball: 'ball', football: 'leather', frisbee: 'plastic', rocket: 'metal', ufo: 'metal' };
 const fxPos = V3(0, 0, 0);
 // obstacle: hit a tree, rock or building rather than the ground (no dust, but it can still break).
 function onImpact(o, impact, obstacle) {
@@ -1869,7 +1875,7 @@ function onImpact(o, impact, obstacle) {
   if (impact > 12) impactFeedback(strength);
   const broke = !!def && impact > def.at && o.breaks < def.stages.length; // the baseball never breaks
   if (broke) breakObject(o, impact);
-  else if (o.th.id === 'rock') noiseBurst(0.08, 'lowpass', 900, 300, 0.08 * strength);
+  else if (OBJ_VOICE[o.th.id]) snd.hit(OBJ_VOICE[o.th.id], strength, fxPos); // its own knock: stone, leather, plastic, metal
   if (o.th.id === 'chicken') {
     if (!broke) beep(900 + Math.random() * 300, 0.12, 'sawtooth', 0.03);
     for (let i = 0; i < 6 + impact * (broke ? 1.5 : 0.6); i++) {
@@ -1880,7 +1886,6 @@ function onImpact(o, impact, obstacle) {
     for (let i = 0; i < 10 + impact; i++) {
       emit(fxPos, _v.set((Math.random() - 0.5) * 12, 2 + Math.random() * 7, (Math.random() - 0.5) * 12), Math.random() < 0.5 ? '#ffd24a' : '#ff7a2e', 0.45, 0.1, -18);
     }
-    if (!broke) noiseBurst(0.12, 'highpass', 3000, 1500, 0.05 * strength);
   }
 }
 
@@ -2119,13 +2124,13 @@ function coinLanded(c) {
   moneyShow.v = last ? save.money : Math.min(save.money, moneyShow.v + rw.earned / c.n);
   $('money').textContent = fmt(moneyShow.v);
   const m = $('money'); m.classList.remove('gain'); void m.offsetWidth; m.classList.add('gain');
-  beep(1250 + rw.landed * 45, 0.045, 'triangle', 0.035); if (rw.landed % 2) beep(2500 + rw.landed * 60, 0.03, 'sine', 0.015);
+  snd.clink(rw.landed); // each coin drops onto the pile
   if (last) {
     moneyShow.hold = false;
     const plus = document.createElement('div'); plus.className = 'moneyPlus'; plus.textContent = '+' + fmt(rw.earned);
     const r = m.getBoundingClientRect(); plus.style.left = (r.right + 6) + 'px'; plus.style.top = r.top + 'px';
     document.body.appendChild(plus); setTimeout(() => plus.remove(), 1300);
-    beep(1568, 0.16, 'triangle', 0.05); setTimeout(() => beep(2093, 0.22, 'triangle', 0.045), 70);
+    snd.chimes([1568, 2093], 0.07, 0.18);
   }
 }
 function updateRewards(dt) {
@@ -2319,14 +2324,14 @@ const _tip = new THREE.Vector3(), _mid = new THREE.Vector3(), DUST = '#b8955e';
 // hand, the release, the back toe dragging and the back foot coming down.
 function throwMoments(t) {
   const pw = throwAnim.pw;
+  if (!throwAnim.lifted && t >= T_LIFT * 0.6) { throwAnim.lifted = true; snd.cloth(pw); } // clothes rustle as the body coils
   if (!throwAnim.whooshed && t >= T_PLANT - 0.03) { throwAnim.whooshed = true; whoosh(pw); }
   if (!throwAnim.planted && t >= T_PLANT) { // the front foot lands: the stride takes the weight
     throwAnim.planted = true;
     bodyRig.toeWorld(0, tmp); tmp.y = 0.04;
     burst(tmp, DUST, 8 + Math.round(10 * pw), 1.4 + 1.8 * pw, 0.16, 0.5);
     for (let i = 0; i < 6; i++) emit(tmp, _v.set((Math.random() - 0.5) * 2.8, 0.1 + Math.random() * 0.25, (Math.random() - 0.2) * 2.8), DUST, 0.6, 0.22 + 0.12 * pw, -0.5);
-    beep(70, 0.12, 'sine', 0.09 + 0.05 * pw);
-    noiseBurst(0.1, 'lowpass', 500, 120, 0.06 + 0.05 * pw);
+    snd.step(groundUnder(tmp), pw, 'plant');
     addShake(0.03 + 0.06 * pw);
   }
   if (t >= T_PLANT && t <= 0.6) { // the smear: the hand and the forearm's middle
@@ -2337,16 +2342,21 @@ function throwMoments(t) {
   if (phase === 'throwing' && t >= T_LAYBACK && (arm.s >= releaseAt() || t >= T_REL_MAX)) release();
   if (t > 0.5 && t < 0.62 && Math.random() < 0.6) { // the back toe drags through the dirt
     bodyRig.toeWorld(1, tmp); tmp.y = 0.03;
+    if (!throwAnim.dragged) { throwAnim.dragged = true; snd.step(groundUnder(tmp), pw, 'drag'); }
     emit(tmp, _v.set((Math.random() - 0.5) * 0.6, 0.2 + Math.random() * 0.3, -0.4 - Math.random() * 0.6), DUST, 0.45, 0.12 + 0.06 * pw, -0.5);
   }
   if (!throwAnim.landed && t >= 0.84) { // the back foot steps through and comes down
     throwAnim.landed = true;
     bodyRig.toeWorld(1, tmp); tmp.y = 0.04;
     burst(tmp, DUST, 6, 1.1, 0.14, 0.4);
-    beep(95, 0.06, 'sine', 0.04);
+    snd.step(groundUnder(tmp), 0.45, 'step');
   }
   if (t >= THROW_END && debug.poseT == null) throwAnim.t = -1;
 }
+// What the thrower is standing on (for the sound of their feet), and a step when a foot is put down.
+const groundUnder = p => world.surfaceAt(p.x, p.z).id;
+const _ft = new THREE.Vector3();
+function footDown(i) { bodyRig.toeWorld(i, _ft); snd.step(groundUnder(_ft), 0.3, 'shuffle'); }
 // The release comes mid-whip (arm.s, the forearm turning over the top), where the hand is moving along the aim:
 // earlier (the forearm still laid back) for a high throw, later (the forearm come through past upright) for a flat one.
 function releaseAt() { return THREE.MathUtils.clamp(0.3 - Math.PI / 2 - 0.6 * angle, -2.4, -0.2); }
@@ -2387,7 +2397,7 @@ function update(dt, time) {
     // double-biceps pose, square to the camera: upper arms out to the sides, forearms up
     ease(arm, 'r', TAU); ease(arm, 'l', TAU); ease(arm, 'z', 1.7); ease(arm, 'lz', 1.7); ease(arm, 'ez', 1.74);
     ease(arm, 'y', 0); ease(arm, 's', 0); ease(arm, 'ly', 0); ease(arm, 'ex', 0); ease(arm, 'lex', 0);
-    bodyRig.easeTo(bodyRig.stance('flex'), k, dt);
+    bodyRig.easeTo(bodyRig.stance('flex'), k, dt, footDown);
   } else if (throwAnim.t >= 0) {
     throwAnim.t = debug.poseT ?? throwAnim.t + dt;
     bodyRig.play(throwAnim.keys, throwAnim.t);
@@ -2400,13 +2410,13 @@ function update(dt, time) {
     ease(arm, 'l', TAU); ease(arm, 'lz', Math.PI / 2 + 0.85 * angle); ease(arm, 'ly', Math.PI / 2 + rig.sh.yaw); ease(arm, 'lex', -0.3);
     const W = bodyRig.stance('aim', pw);
     if (phase === 'power') W.pel.y += Math.sin(time * 10) * 0.012;
-    bodyRig.easeTo(W, k, dt);
+    bodyRig.easeTo(W, k, dt, footDown);
   } else {
     // standing where the throw left them, arms dropping to the sides
     const k2 = k * 0.5;
     ease(arm, 'r', TAU, k2); ease(arm, 'l', TAU, k2); ease(arm, 'z', splay, k2); ease(arm, 'lz', splay, k2);
     ease(arm, 'y', 0, k2); ease(arm, 's', 0, k2); ease(arm, 'ly', 0, k2); ease(arm, 'ex', 0, k2); ease(arm, 'lex', 0, k2); ease(arm, 'ez', 0, k2);
-    bodyRig.easeTo(bodyRig.stance('idle'), k * 0.3, dt);
+    bodyRig.easeTo(bodyRig.stance('idle'), k * 0.3, dt, footDown);
   }
   // pose the body (the legs reach the feet by IK), squashing and stretching with the throw
   bodyRig.apply(1 + 0.12 * curMuscle, time, throwAnim.t < 0 && flex.t < 0);
@@ -2469,6 +2479,7 @@ function update(dt, time) {
   chevTex.offset.y = (chevTex.offset.y + dt * 1.5) % 1;
   zones.update(dt, time, emit, camera.position);
   disc.update(dt, time, camera.position, obj);
+  if (phase !== 'flying') snd.idle(); // render the next sound waiting to be ready ahead of time
   landing.update(dt, time);
   updateLetterbox();
   if (bestFlag.visible) bestFlag.userData.cloth.rotation.y = Math.sin(time * 3) * 0.25;
@@ -2897,7 +2908,7 @@ window.__toss = {
   events, round, setNext: o => { nextRound = o; },
   setJackpotChance: c => { jackpotChance = c; },
   gfx: (q, lock) => post.setQuality(q, lock), post, throwT: () => throwAnim.t, pose: () => JSON.parse(JSON.stringify({ rig, arm })),
-  debug, V3: (x, y, z) => new THREE.Vector3(x, y, z), world, wildlife, fx: speedFx, audioState: () => ambience.state(),
+  debug, V3: (x, y, z) => new THREE.Vector3(x, y, z), world, wildlife, fx: speedFx, audioState: () => ambience.state(), snd, ambience,
   // Look at any spot (for screenshots): builds the world there at once.
   look: (px, py, pz, lx, ly, lz) => {
     if (px == null) { debug.cam = null; return; }

@@ -279,7 +279,7 @@ export function createWildlife({ scene, world, emit, burst, sfx, hooks, gradient
     honk: () => { sfx.sweep(380, 560, 0.18, 'square', 0.025); setTimeout(() => sfx.sweep(400, 580, 0.16, 'square', 0.02), 200); },
     grumble: () => sfx.sweep(130, 85, 0.55, 'sawtooth', 0.05),
     chime: () => [1047, 1319, 1568].forEach((f, i) => setTimeout(() => sfx.beep(f, 0.35, 'sine', 0.035), i * 70)),
-    flutter: () => { sfx.noiseBurst(0.35, 'bandpass', 2600, 1200, 0.07); for (let i = 0; i < 4; i++) setTimeout(() => sfx.sweep(3300 + Math.random() * 900, 4400, 0.05, 'sine', 0.025), i * 70); },
+    flutter: at => sfx.snd.flap(3, at), // wings beating as the flock bursts up, and their alarm calls
   };
   let lastSound = 0;
   const say = (name, t, force) => { if (!force && t - lastSound < 0.5) return; lastSound = t; SND[name] && SND[name](); };
@@ -529,7 +529,7 @@ export function createWildlife({ scene, world, emit, burst, sfx, hooks, gradient
           const a = (threat.on ? Math.atan2(o.x - threat.x, o.z - threat.z) : R() * 6.28) + rr(-0.7, 0.7);
           o.vx = Math.sin(a) * rr(6, 9); o.vz = Math.cos(a) * rr(6, 9); o.vy = rr(3, 5);
         }
-        if (t - flutterSoundT > 0.6) { flutterSoundT = t; SND.flutter(); }
+        if (t - flutterSoundT > 0.6) { flutterSoundT = t; SND.flutter(_p.set(e.x, e.y + 0.3, e.z)); }
       }
     } else {
       e.timer += dt;

@@ -77,16 +77,12 @@ export function createDebris({ scene, waterAt, splash, sfx, collideStatic, onBre
   function wake(S) { S.asleep = false; S.sleepT = 0; }
 
   // A hit on the ground or a wall: a knock, a click or a thud, by how hard (not too many at once).
-  const SOUNDS = {
-    wood: s => { sfx.beep(150 + Math.random() * 90, 0.07, 'triangle', 0.03 + 0.07 * s); sfx.noiseBurst(0.05, 'bandpass', 1400, 600, 0.03 + 0.05 * s); },
-    stone: s => { sfx.beep(700 + Math.random() * 500, 0.03, 'square', 0.012 + 0.025 * s); sfx.noiseBurst(0.04, 'highpass', 3000, 1500, 0.02 + 0.04 * s); },
-    soft: s => { sfx.noiseBurst(0.12, 'lowpass', 700, 150, 0.04 + 0.08 * s); },
-    barrel: s => { sfx.beep(90, 0.14, 'triangle', 0.05 + 0.08 * s); sfx.noiseBurst(0.08, 'lowpass', 900, 200, 0.04 + 0.06 * s); },
-  };
+  // (synth.js: a hollow plank, a stone's click, a muffled thud, a barrel's boom with its hoops ringing)
+  const SOUNDS = { wood: 'wood', stone: 'stone', soft: 'soft', barrel: 'barrel' };
   function knock(S, v) {
     if (soundT > 0 || v < 2.5) return;
     soundT = 0.045;
-    (SOUNDS[S.K.sound] || SOUNDS.wood)(Math.min(1, v / 14) * Math.min(1, S.s * 1.5));
+    sfx.snd.knock(SOUNDS[S.K.sound] || 'wood', Math.min(1, v / 14) * Math.min(1, S.s * 1.5), S.b.pos);
   }
 
   function step(S, h, W) {

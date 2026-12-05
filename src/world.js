@@ -1364,17 +1364,9 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
 
   // ---------- Effects ----------
   const SPLAT = { mud: 1, sand: 1, snow: 1, dirt: 1, grass: 1, ice: 1 };
-  const surfSound = {
-    grass: s => { sfx.noiseBurst(0.12, 'lowpass', 700, 200, 0.06 + 0.08 * s); },
-    dirt: s => { sfx.noiseBurst(0.16, 'lowpass', 900, 200, 0.08 + 0.1 * s); },
-    mud: s => { sfx.noiseBurst(0.22, 'lowpass', 500, 90, 0.18 + 0.14 * s); sfx.sweep(180, 60, 0.18, 'sine', 0.08 + 0.05 * s); },
-    sand: s => { sfx.noiseBurst(0.3, 'bandpass', 1800, 500, 0.07 + 0.08 * s); },
-    snow: s => { sfx.noiseBurst(0.2, 'lowpass', 1400, 300, 0.07 + 0.08 * s); },
-    ice: s => { sfx.beep(2400 + Math.random() * 800, 0.07, 'triangle', 0.04 + 0.03 * s); sfx.noiseBurst(0.06, 'highpass', 5000, 3000, 0.05 + 0.06 * s); },
-    wood: s => { sfx.beep(170, 0.1, 'triangle', 0.1 + 0.06 * s); sfx.noiseBurst(0.06, 'lowpass', 1500, 400, 0.08); },
-    rock: s => { sfx.beep(110, 0.06, 'square', 0.03 + 0.03 * s); sfx.noiseBurst(0.08, 'highpass', 2500, 1200, 0.06 + 0.05 * s); },
-    bed: s => { sfx.noiseBurst(0.15, 'lowpass', 600, 150, 0.06 + 0.05 * s); },
-  };
+  // each ground has its own landing sound (synth.js): grass crunching, gravel, a puff of sand, snow, a splat
+  // of mud, ringing ice, a stone clack, hollow planks, a wet riverbed
+  const SURF_SOUND = new Set(['grass', 'dirt', 'mud', 'sand', 'snow', 'ice', 'wood', 'rock', 'bed']);
   const fxp = V3();
   // A landing: dust, flying bits, a ground mark and a shockwave through the grass, all by surface.
   function impactFX(x, y, z, surf, impact, vx, vz) {
@@ -1404,7 +1396,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     }
     if (SPLAT[surf.id]) mark(x, z, 0.7 + s * 1.6, surf.mark, surf.markA * (0.5 + 0.5 * s));
     if (surf.id === 'grass' || surf.id === 'dirt') U.shock.value.set(x, z, 0.3, Math.min(1, 0.3 + s));
-    (surfSound[surf.id] || surfSound.grass)(s);
+    sfx.snd.impact(SURF_SOUND.has(surf.id) ? surf.id : 'grass', s, fxp);
     // the ground reacts, in proportion to the hit: grass pressed flat around it (springing back up after),
     // pebbles and loose pieces thrown up and away, petals knocked off, dandelion seeds sent flying...
     if (impact < 2.5) return;
@@ -1607,7 +1599,9 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     burst(fxp, '#e8dcc4', 10, 3, 0.55, 1);
     if (type === 'crystal' || type === 'glowshroom' || type === 'iceblock') for (let i = 0; i < 24; i++) emit(fxp, _v.set((Math.random() - 0.5) * 8, Math.random() * 7, (Math.random() - 0.5) * 8), d.shards[i % d.shards.length], 1.2, 0.16, -2);
     if (type === 'hay') for (let i = 0; i < 26; i++) emit(fxp, _v.set((Math.random() - 0.5) * 7, 1 + Math.random() * 5, (Math.random() - 0.5) * 7), '#f0d070', 1.6, 0.14, -2.5);
-    (PROP_SOUND[d.sound] || PROP_SOUND.wood)(Math.min(1, Math.hypot(vx, vy, vz) / 20));
+    const hs = Math.min(1, Math.hypot(vx, vy, vz) / 20);
+    if (d.sound === 'wood') sfx.snd.woodBreak(type, 0.4 + 0.6 * hs, fxp); // the crack, splinters and boards clattering
+    else (PROP_SOUND[d.sound] || PROP_SOUND.wood)(hs);
     hooks.onSmash(d, Math.round(d.bonus * (1 + Math.max(0, cz) / 500)), fxp);
   }
   // A shoved prop hits something hard: it breaks apart where it is.
@@ -1651,7 +1645,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     }
     fxp.set(r.x, r.y + r.s * 0.4, r.z);
     burst(fxp, '#cfc8bb', 22, 6, 0.5, 1); burst(fxp, '#a29c90', 12, 3.5, 0.9, 1.4);
-    sfx.noiseBurst(0.28, 'lowpass', 1800, 160, 0.3); sfx.beep(70, 0.22, 'square', 0.07); sfx.noiseBurst(0.1, 'highpass', 4000, 2000, 0.14);
+    sfx.snd.impact('rock', 1, fxp); sfx.snd.hit('stone', 1, fxp); sfx.noiseBurst(0.28, 'lowpass', 1800, 160, 0.2);
     hooks.onSmash(ROCK_DEF, Math.round(ROCK_DEF.bonus * (1 + Math.max(0, r.z) / 500)), fxp);
   }
   // Pebbles lying in the grass are part of the ground until something lands or rolls next to them: then
@@ -1989,8 +1983,8 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
 
   // ---------- Collisions with props, trees, rocks, buildings ----------
   const PROP_SOUND = {
-    wood: s => { sfx.noiseBurst(0.12, 'bandpass', 1400, 500, 0.22 + 0.1 * s); sfx.beep(140, 0.12, 'triangle', 0.12); sfx.noiseBurst(0.3, 'lowpass', 800, 150, 0.1); },
-    hay: s => { sfx.noiseBurst(0.35, 'bandpass', 2500, 900, 0.14 + 0.06 * s); },
+    wood: s => { sfx.snd.knock('wood', s); },
+    hay: s => { sfx.snd.leaves(0.5 + 0.5 * s); sfx.snd.knock('soft', s); }, // dry straw
     squelch: s => { sfx.noiseBurst(0.2, 'lowpass', 700, 100, 0.2 + 0.1 * s); sfx.sweep(300, 90, 0.15, 'sine', 0.08); },
     pot: s => { sfx.noiseBurst(0.14, 'highpass', 2500, 1200, 0.2 + 0.1 * s); sfx.beep(900, 0.06, 'triangle', 0.05); sfx.beep(600, 0.1, 'triangle', 0.05); },
     snow: s => { sfx.noiseBurst(0.3, 'lowpass', 1600, 300, 0.16 + 0.08 * s); },
@@ -2115,7 +2109,8 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
             b.pos.addScaledVector(_n, h.pen);
             S2.b.vel.y += Math.min(2.5, v * 0.15); // a little hop, so it tips and tumbles instead of sliding
             if (d.soft) jiggle(p, v / 8);
-            (PROP_SOUND[d.sound] || PROP_SOUND.wood)(Math.min(1, v / 25) * 0.5);
+            if (d.sound === 'wood') sfx.snd.knock(p.type === 'barrel' ? 'barrel' : 'wood', Math.min(1, v / 14), b.pos);
+            else (PROP_SOUND[d.sound] || PROP_SOUND.wood)(Math.min(1, v / 25) * 0.5);
             hit = Math.max(hit, v);
           } else hit = Math.max(hit, bounceOff(b, h.pen, 0.35));
         } else {
@@ -2145,7 +2140,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
           if (v > 2) {
             shakeTree(tr, Math.min(1.2, v / 10), -_n.x, -_n.z);
             if (!S) leafBurst(tr.x, tr.y + def.canY * tr.s, tr.z, Math.round(4 + v), def.leaves);
-            sfx.beep(95, 0.12, 'sine', 0.06 + Math.min(0.08, v * 0.004)); sfx.noiseBurst(0.1, 'lowpass', 900, 200, 0.12);
+            sfx.snd.knock('trunk', Math.min(1, v / 14), b.pos); // a deep woody thunk
             hit = Math.max(hit, v);
           }
         } else if (def.canR && !S) { // canopy: soft, the leaves slow it down
@@ -2157,7 +2152,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
             if (!def.trunkR && !def.rigid) jiggle(tr, Math.min(1, sp / 14)); // bushes squash and bounce back
             b.vel.multiplyScalar(def.trunkR ? 0.72 : 0.6);
             leafBurst(b.pos.x, b.pos.y, b.pos.z, Math.round(6 + sp * 0.8), def.leaves);
-            sfx.noiseBurst(0.3, 'bandpass', 2200, 800, 0.1 + Math.min(0.12, sp * 0.006));
+            sfx.snd.leaves(Math.min(1, sp / 20), b.pos);
             hit = Math.max(hit, 0.1);
           }
         }
@@ -2175,7 +2170,8 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
         // stone is hard and slippery: it bounces things away at an angle rather than stopping them
         const v = bounceSurf(b, pen, SURF.rock.e * 0.45, SURF.rock.mu * 0.3);
         if (v > 3) {
-          sfx.beep(120, 0.06, 'square', 0.04); fxp.copy(b.pos); burst(fxp, '#cfc8bb', 6, 3, 0.3, 0.6);
+          if (S) sfx.snd.knock('stone', Math.min(1, v / 14), b.pos); else sfx.snd.impact('rock', Math.min(1, v / 20), b.pos);
+          fxp.copy(b.pos); burst(fxp, '#cfc8bb', 6, 3, 0.3, 0.6);
           if (v > 9 && !S) for (let i = 0; i < 3; i++) debris.spawn('stone', _p.copy(b.pos).addScaledVector(_n, -R), randQ(), _vel.set((Math.random() - 0.5) * 5, 2 + Math.random() * 3, (Math.random() - 0.5) * 5), ZV, { s: 0.05 + Math.random() * 0.05, color: rockTint(r, _c2).getHex() }); // chips fly off
           hit = Math.max(hit, v);
         }
@@ -2189,13 +2185,13 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
         else if (sweep) { const tt = sweepSphere(prev, b.pos, r.x, r.y, r.z, rr, false); if (tt >= 0) { at(tt); pen = 0; } }
         if (pen < 0) continue;
         const v = bounceSurf(b, pen, SURF.rock.e * 0.45, SURF.rock.mu * 0.3);
-        if (v > 3) { sfx.beep(120, 0.06, 'square', 0.04); fxp.copy(b.pos); burst(fxp, '#cfc8bb', 6, 3, 0.3, 0.6); hit = Math.max(hit, v); }
+        if (v > 3) { if (S) sfx.snd.knock('stone', Math.min(1, v / 14), b.pos); else sfx.snd.impact('rock', Math.min(1, v / 20), b.pos); fxp.copy(b.pos); burst(fxp, '#cfc8bb', 6, 3, 0.3, 0.6); hit = Math.max(hit, v); }
       }
       for (const bx of ch.boxes) {
         if (bx.gone || Math.abs(bx.x - b.pos.x) > bx.hx + M2 || Math.abs(bx.z - b.pos.z) > bx.hz + M2) continue;
         let h = hitBox(b, R, bx.x, bx.y, bx.z, bx.hx, bx.hy, bx.hz);
         if (!h && sweep) { const tt = sweepBox(prev, b.pos, bx.x, bx.y, bx.z, bx.hx + R, bx.hy + R, bx.hz + R); if (tt >= 0) { at(tt); h = SWEPT; } }
-        if (h) { const v = bounceOff(b, h.pen, 0.3); if (v > 3) { sfx.beep(80, 0.15, 'sine', 0.14); sfx.noiseBurst(0.12, 'lowpass', 1000, 200, 0.12); hit = Math.max(hit, v); } }
+        if (h) { const v = bounceOff(b, h.pen, 0.3); if (v > 3) { sfx.snd.knock('thump', Math.min(1, v / 16), b.pos); hit = Math.max(hit, v); } }
       }
       if (!S && ch.tramps) for (const tp of ch.tramps) trampHit(b, tp);
     }
