@@ -9,8 +9,7 @@ import { createZones } from './zones.js';
 import { createLanding } from './landing.js';
 import { createEvents } from './events.js';
 import { biomeIndexAt } from './terrain.js';
-import { G, STEP, V3, GRASS_DECEL, hullPoints, makeBody, integrateBody, applyImpulse, collideGround, settleBody, bindWorld, exchange, boxInertia } from './physics.js';
-import { MESHY, meshyMat } from './meshy.js';
+import { G, STEP, V3, GRASS_DECEL, hullPoints, makeBody, integrateBody, applyImpulse, collideGround, settleBody, bindWorld, exchange } from './physics.js';
 import { createShopView } from './shopview.js';
 
 // =====================================================================
@@ -261,11 +260,6 @@ function buildModel(id) {
   };
   switch (id) {
     case 'rock':
-      if (MESHY.stone?.pieces) { // the hand-painted Meshy stone: its body, and the chip that snaps off first
-        for (const p of MESHY.stone.pieces) add(p.geo, meshyMat('stone'), [p.c.x, p.c.y, p.c.z]);
-        if (MESHY.stone.pieces.length < 2) add(new THREE.BufferGeometry(), meshyMat('stone')); // (keeps part 1)
-        break;
-      }
       add(new THREE.DodecahedronGeometry(0.3, 0), std(0x8a8580, { flatShading: true }), null, null, [1, 0.8, 0.9]);
       add(new THREE.DodecahedronGeometry(0.16, 0), std(0x7a7570, { flatShading: true }), [0.15, 0.1, 0.1]);
       break;
@@ -1577,8 +1571,6 @@ function release() {
     e: Math.min(0.92, th.bounce * (1 + lvl('bounce') * 0.04)), mu: th.mu * (0.35 + 0.65 * rk), roll: th.roll * rk,
     decel: GRASS_DECEL * rk, dragK: rk, allTerrain: perk('roll', 10),
   });
-  // the stone tumbles freely in the air as an uneven solid (see tumble() in physics.js): it wobbles as it turns
-  if (th.id === 'rock') { const h = MESHY.stone?.half || V3(0.3, 0.24, 0.27); body.I = boxInertia(h.x, h.y, h.z); }
   const wet = round.ev.includes('rain');
   if (wet) { // rain: slippery ground, everything slides and rolls on
     body.mu *= 0.5; body.decel *= 0.35; body.dragK *= 0.45; body.roll *= 0.6;
@@ -1650,7 +1642,7 @@ const ellipsoidPoints = (rx, ry, rz) => hullPoints(new THREE.IcosahedronGeometry
 function ringPoints(r, y, n) { const out = []; for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; out.push(V3(Math.cos(a) * r, y, Math.sin(a) * r)); } return out; }
 // Collision shapes in each model's own coordinates (before FLIGHT_SCALE).
 const SHAPES = {
-  rock: () => ({ pts: MESHY.stone?.hull || hullPoints(new THREE.DodecahedronGeometry(0.3, 0), 1, 0.8, 0.9) }),
+  rock: () => ({ pts: hullPoints(new THREE.DodecahedronGeometry(0.3, 0), 1, 0.8, 0.9) }),
   ball: () => ({ sphere: 0.22 }),
   football: () => ({ pts: ellipsoidPoints(0.2, 0.2, 0.34) }),
   frisbee: () => ({ pts: [...ringPoints(0.36, 0.035, 16), ...ringPoints(0.32, -0.035, 16)] }),
@@ -1812,7 +1804,7 @@ function water(o, h) {
 function releaseSpin(o) {
   const w = o.body.w, r = () => (Math.random() - 0.5);
   // mostly end-over-end tumbling: sideways spin would send things off across the field
-  if (o.th.id === 'rock') { o.body.q.setFromEuler(new THREE.Euler(r() * 6, r() * 6, r() * 6)); w.set(7 + r() * 8, r() * 4, r() * 3); }
+  if (o.th.id === 'rock') { o.body.q.setFromEuler(new THREE.Euler(r() * 6, r() * 6, r() * 6)); w.set(4 + r() * 10, r() * 3, r() * 2); }
   else if (o.th.id === 'ball') w.set(-10 + r() * 2, r() * 2, r() * 1);
   else if (o.th.id === 'chicken') w.set(r() * 14, r() * 3, r() * 2);
 }

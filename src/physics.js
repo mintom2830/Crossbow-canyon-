@@ -42,37 +42,8 @@ export function makeBody(shape, scale, props) {
 const _dq = new THREE.Quaternion(), _axis = V3(0, 0, 0);
 export function integrateBody(b, h) {
   b.pos.addScaledVector(b.vel, h);
-  if (b.I && !b.touching) { tumble(b, h); return; }
   const wl = b.w.length();
   if (wl > 1e-6) { _dq.setFromAxisAngle(_axis.copy(b.w).divideScalar(wl), wl * h); b.q.premultiply(_dq).normalize(); }
-}
-// Torque-free tumbling of an uneven body in the air (b.I: its principal moments of inertia about its own x, y, z,
-// relative). Its angular momentum stays fixed in space while the spin axis wanders through the body, so a stone
-// wobbles as it turns, and one spun near its middle axis flips over now and then, as real thrown things do.
-// (midpoint step: the spin at half a step sets the turn, which keeps the wobble steady over long flights)
-const _qi = new THREE.Quaternion(), _q0 = new THREE.Quaternion(), _L = V3(0, 0, 0), _wt = V3(0, 0, 0);
-function spinFrom(b, q, out) { // spin (world) for angular momentum _L at orientation q
-  out.copy(_L).applyQuaternion(_qi.copy(q).invert());
-  return out.set(out.x / b.I.x, out.y / b.I.y, out.z / b.I.z).applyQuaternion(q);
-}
-function turn(q, w, h) {
-  const wl = w.length();
-  if (wl > 1e-6) { _dq.setFromAxisAngle(_axis.copy(w).divideScalar(wl), wl * h); q.premultiply(_dq).normalize(); }
-}
-function tumble(b, h) {
-  const I = b.I;
-  _L.copy(b.w).applyQuaternion(_qi.copy(b.q).invert());
-  _L.set(_L.x * I.x, _L.y * I.y, _L.z * I.z).applyQuaternion(b.q);
-  _q0.copy(b.q);
-  turn(b.q, b.w, h / 2);
-  spinFrom(b, b.q, _wt);
-  b.q.copy(_q0); turn(b.q, _wt, h);
-  spinFrom(b, b.q, b.w);
-}
-// Principal moments (relative, averaging 1) of a solid filling the box of half-sizes a, b, c.
-export function boxInertia(a, b, c) {
-  const I = V3(b * b + c * c, a * a + c * c, a * a + b * b);
-  return I.divideScalar((I.x + I.y + I.z) / 3);
 }
 const _vp = V3(0, 0, 0), _J = V3(0, 0, 0), _rxJ = V3(0, 0, 0);
 // Contact points touching the ground this step (reused arrays, no garbage).

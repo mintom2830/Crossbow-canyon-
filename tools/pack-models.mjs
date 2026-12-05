@@ -43,7 +43,6 @@ const SPEC = {
   waterfall: { src: 'waterfall', size: { w: 26 }, tex: 1024, colour: LIME },
   mountain: { src: 'mountain', size: { h: 1 }, tex: 512, keep: 0.16, keepErr: 0.03, uvw: 1 },
   hills: { src: 'terrain', size: { w: 1 }, tex: 512, keep: 0.25, keepErr: 0.02, colour: LIME },
-  stone: { src: 'stone', size: { w: 1 }, tex: 512, colour: { brightness: 0.9, saturation: 0.92 } }, // the thrown rock (meshy.js centres and sizes it)
 };
 const only = process.argv[3];
 

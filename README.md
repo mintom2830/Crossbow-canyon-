@@ -91,7 +91,7 @@ The countryside and forest are built from hand-painted cartoon 3D models made wi
 all in the same style: oak trees, bushes, grass clumps, wildflowers, toadstools, rocks and boulders, wooden fences,
 wooden bridges (the main bridge's deck and railings, and the forest footbridges), a farmhouse, two windmills, fallen
 tree trunks, a waterfall cliff around a pool, the big rocky snow-capped mountains on the horizon, the rolling green
-hills on both sides of the field, and the mossy stone you throw first.
+hills on both sides of the field.
 
 The models only bring the shapes and painted textures. The game brings them to life:
 - **Wind:** oaks and bushes sway, and the grass clumps and flowers bend in the gusts and away from anything that passes.
@@ -271,9 +271,6 @@ The glow and sun rays are drawn at half and quarter size, and the picture qualit
 Rock → Baseball → Football → Frisbee (glides) → Rubber Chicken (super bouncy) → Pocket Rocket (has thrust) → Tiny UFO.
 Each one also pays a bigger money multiplier.
 
-The rock is a mossy, cracked stone made with Meshy AI. It turns in the air like a real lopsided solid: its spin keeps
-the same momentum but wanders between its axes, so it wobbles and tumbles naturally instead of spinning like a wheel.
-
 ## Real physics on landing
 Everything you throw is a real tumbling object with its own shape, weight, spin, bounce and grip on the grass:
 a lumpy rock tumbles and flops onto a flat side, a baseball rolls smoothly, a football bounces wildly end over end,
@@ -346,7 +343,7 @@ npm run build   # bundles src/boot.js, src/main.js, the 3D models and three.js i
 | `landing.js` | Landing shockwaves and the flag that springs up where a throw stops |
 | `terrain.js` | The shape of the land: heights, rivers, surfaces and the five areas (all pure functions of x, z) |
 | `world.js` | Builds and streams the world: terrain chunks, grass, trees, props, rivers, bridges, sky, weather, dusk, night and storm lighting, effects, and the reactive world (springs, squash and stretch, breaking apart, pebbles, dandelions, craters, trampolines) |
-| `physics.js` | Rigid bodies: integration, free tumbling of uneven solids in the air, ground contact with friction and bounce by surface, sleeping, momentum exchange |
+| `physics.js` | Rigid bodies: integration, ground contact with friction and bounce by surface, sleeping, momentum exchange |
 | `debris.js` | Pooled debris bodies: broken boards, staves and panels, rock chunks, pebbles, clods, and shoved barrels, crates, hay and pumpkins |
 | `models.js` | Low-poly models for trees, rocks, flowers, props, landmarks and bridges |
 | `wildlife.js` | Animals, birds, butterflies and fish, and how they behave |

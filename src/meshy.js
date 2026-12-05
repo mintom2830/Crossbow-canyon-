@@ -1,7 +1,7 @@
 // The hand-painted 3D models made with Meshy AI (see tools/pack-models.mjs and assets/models/).
 // They are built into the page as binary GLB files; loadMeshy() unpacks them before the game starts and
 // hands them to the world: the oak and bush trees, rocks, fences, bridge railings, toadstools, the farmhouse,
-// the windmills, the fallen log, the waterfall cliff and the thrown stone replace the simple shapes they used to be, and the
+// the windmills, the fallen log and the waterfall cliff replace the simple shapes they used to be, and the
 // grass clusters, wildflowers, mountains and hills are added on top. The world brings them to life:
 // wind sway, bending grass, flowing water, collisions and breaking things (see world.js).
 // If anything goes wrong while loading, the game falls back to its own simple models.
@@ -26,9 +26,8 @@ import millTower from '../assets/models/millTower.glb';
 import waterfall from '../assets/models/waterfall.glb';
 import mountain from '../assets/models/mountain.glb';
 import hills from '../assets/models/hills.glb';
-import stone from '../assets/models/stone.glb';
 
-const FILES = { oak, bush, grass, flowers, mushrooms, fence, rocks, log, bridge, farmhouse, windmill, millTower, waterfall, mountain, hills, stone };
+const FILES = { oak, bush, grass, flowers, mushrooms, fence, rocks, log, bridge, farmhouse, windmill, millTower, waterfall, mountain, hills };
 
 // name -> { parts: { hi, lo, rotor, deck, rail }: BufferGeometry, tex: Texture, ex: extras (size, hub...) }
 export const MESHY = {};
@@ -103,24 +102,6 @@ function setup() {
 
   // ---- Rocks: as wide and low as the old ones, half sunk into the ground ----
   for (const p of ['hi', 'lo']) fit(geoOf('rocks', p), 1.6, 1.15, 1.6, 0, -0.32, 0);
-
-  // ---- The thrown stone: centred on its middle, 0.62 m across, cut into its body and a chip that snaps off first.
-  // Its collision shape: the outermost point in each of 48 directions (a close convex hull of the real model).
-  {
-    const g = geoOf('stone'); g.computeBoundingBox();
-    const c = g.boundingBox.getCenter(new THREE.Vector3()), s = g.boundingBox.getSize(new THREE.Vector3());
-    const k = 0.62 / Math.max(s.x, s.z);
-    fit(g, k, k, k, -c.x * k, -c.y * k, -c.z * k);
-    const half = s.multiplyScalar(k / 2), p = g.attributes.position, hull = [], v = new THREE.Vector3(), d = new THREE.Vector3();
-    for (let i = 0; i < 48; i++) {
-      const y = 1 - (i + 0.5) / 24, r = Math.sqrt(1 - y * y), a = i * 2.39996;
-      d.set(Math.cos(a) * r, y, Math.sin(a) * r);
-      let best = -1, bi = 0;
-      for (let j = 0; j < p.count; j++) { const t = v.fromBufferAttribute(p, j).dot(d); if (t > best) { best = t; bi = j; } }
-      if (!hull.some(q => q.distanceToSquared(v.fromBufferAttribute(p, bi)) < 1e-6)) hull.push(v.fromBufferAttribute(p, bi).clone());
-    }
-    Object.assign(MESHY.stone, { half, hull, pieces: splitGeo(g, (x, y) => x > half.x * 0.5 && y > -half.y * 0.15 ? 1 : 0) });
-  }
 
   // ---- Breakable props ----
   fit(geoOf('fence'), 1, 0.89, 0.97);
