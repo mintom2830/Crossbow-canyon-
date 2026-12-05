@@ -5,6 +5,7 @@ import { createAmbience } from './ambience.js';
 import { createSpeedFx } from './fx.js';
 import { createZones } from './zones.js';
 import { createLanding } from './landing.js';
+import { createEvents } from './events.js';
 import { biomeIndexAt } from './terrain.js';
 
 // =====================================================================
@@ -36,8 +37,8 @@ const UPGRADES = [
   { id: 'roll', cat: 'ground', name: 'Rolling', icon: '🎳', note: 'Travel farther after landing', base: 150, growth: 1.6, max: 15, desc: l => `Ground friction -${Math.round((1 - rollFactor(l)) * 100)}%`,
     perks: [[10, 'All-Terrain', 'mud, sand and snow slow you no more than grass']] },
   { id: 'pads', cat: 'ground', name: 'Boost Pads', icon: '⚡', note: 'Pads on the field that launch you', base: 500, growth: 1.8, max: 10, desc: l => `${l} boost pads on the field` },
-  { id: 'luck', cat: 'reward', name: 'Luck', icon: '🍀', note: 'Find rare rewards: 💎 gems, 🌟 lucky stars, 🧰 treasure chests, bigger 🎰 jackpots', base: 400, growth: 1.9, max: 10,
-    desc: l => `💎 ${Math.round(gemChance(l) * 100)}% 🌟 ${Math.round(starChance(l) * 100)}% 🧰 ${Math.round(chestChance(l) * 100)}% 🎰x25+ ${bigJackpotPct(l)}%`,
+  { id: 'luck', cat: 'reward', name: 'Luck', icon: '🍀', note: 'Find rare rewards: 💎 gems, 🌟 lucky stars, 🧰 chests, 🪙 golden coins, bigger 🎰 jackpots', base: 400, growth: 1.9, max: 10,
+    desc: l => `💎 ${Math.round(gemChance(l) * 100)}% 🌟 ${Math.round(starChance(l) * 100)}% 🧰 ${Math.round(chestChance(l) * 100)}% 🪙 ${Math.round(goldenChance(l) * 100)}% 🎰x25+ ${bigJackpotPct(l)}%`,
     perks: [[5, 'Treasure Hunter', 'a treasure chest on every throw'], [10, 'Golden Touch', 'jackpot chance 25% → 33%']] },
   { id: 'magnet', cat: 'reward', name: 'Magnet', icon: '🧲', note: 'Collect nearby coins and gems', base: 200, growth: 1.65, max: 10,
     desc: l => l ? `Pulls in coins and gems within ${magnetR(l).toFixed(0)} m` : 'Coins only when you touch them (3 m)',
@@ -54,6 +55,7 @@ const magnetR = l => 3 + 1.6 * l;                              // coin pickup ra
 const gemChance = l => 0.05 + 0.03 * l;                        // chance a coin is a gem instead
 const starChance = l => 0.01 + 0.012 * l;                      // ... or a lucky star
 const chestChance = l => (l >= 5 ? 1 : 0.2 + 0.08 * l);        // chance of a treasure chest on the field
+const goldenChance = l => 0.1 + 0.02 * l;                      // chance of a rare golden coin (worth 100 coins)
 
 // =====================================================================
 // Save
@@ -132,6 +134,7 @@ const fxCtx = { active: false, pos: null, vel: null, R: 0, power: 0, rolling: fa
 // Boost rings and updrafts along the lane, and the landing shockwaves and flag.
 const zones = createZones({ scene, world });
 const landing = createLanding({ scene });
+const events = createEvents({ scene, world, emit, sfx: { horn: (k, at) => horn(k, at), thunder: d => thunder(d) } });
 // A ring that marks the object on screen when it is far away (very high, fast throws).
 const locator = (() => {
   const c = document.createElement('canvas'); c.width = c.height = 64;
@@ -513,15 +516,17 @@ const starGeo = (() => {
   g.center(); return g;
 })();
 const starMat = std(0xffe14d, { emissive: 0xffa800, emissiveIntensity: 0.85, metalness: 0.3, roughness: 0.3 });
+const goldenMat = std(0xffe066, { metalness: 0.45, roughness: 0.25, emissive: 0xffb000, emissiveIntensity: 1.15 });
 const PICKS = {
   coin: { geo: coinGeo, mat: coinMat, mult: 1, color: '#ffd84a' },
+  golden: { geo: coinGeo, mat: goldenMat, mult: 100, color: '#ffd84a', label: '🪙 GOLDEN COIN!', scale: 2.4 },
   gem: { geo: gemGeo, mat: gemMat, mult: 4, color: '#5ef0ff', label: '💎 Gem!' },
   star: { geo: starGeo, mat: starMat, mult: 12, color: '#ffe14d', label: '🌟 Lucky star!' },
 };
 const PULL_T = 0.3; // how long a coin takes to fly to the throw when the Magnet catches it
 
-// ---------- Treasure chest: sits on the lane; reach it to open it (Luck makes it more common) ----------
-let chest = null;
+// ---------- Treasure chests: sit on the lane; reach one to open it (Luck makes them more common) ----------
+let chests = [];
 const chestMats = {
   wood: std(0x8a4b22, { roughness: 0.85 }), dark: std(0x5c2f14, { roughness: 0.9 }),
   gold: std(0xffc93a, { metalness: 0.55, roughness: 0.35, emissive: 0x5a3a00, emissiveIntensity: 0.6 }),
@@ -561,7 +566,9 @@ function placeChest(lo, hi) {
   const c = buildChest(), y = world.groundHeight(x, z);
   c.g.position.set(x, y, z); c.g.rotation.y = (Math.random() - 0.5) * 0.6;
   scene.add(c.g);
-  return { ...c, x, y, z, center: new THREE.Vector3(x, y + 0.6, z), taken: false, t: -1, sp: 0 };
+  const ch = { ...c, x, y, z, center: new THREE.Vector3(x, y + 0.6, z), taken: false, t: -1, sp: Math.random() * 0.1 };
+  chests.push(ch);
+  return ch;
 }
 
 // ---------- Blob shadow under the flying object ----------
@@ -723,8 +730,27 @@ function collectPick(o, c) {
   const notes = c.kind === 'star' ? [1046, 1318, 1568, 2093, 2637] : [1568, 2093, 2637];
   notes.forEach((f, i) => setTimeout(() => beep(f, 0.18, 'triangle', 0.05), i * 60));
   if (c.kind === 'star') { addShake(0.15); vignette = Math.max(vignette, 0.4); hitStop = Math.max(hitStop, 0.04); }
+  if (c.kind === 'golden') { // the big one: a fanfare, fireworks and a moment of slow motion
+    if (c.beam) c.beam.visible = false;
+    showBanner('🪙 GOLDEN COIN!', `Worth 100 coins · +${fmt(v)}`, 2400);
+    startSlowMo(0.45, 0.3); addShake(0.35); vignette = Math.max(vignette, 0.7); hitStop = Math.max(hitStop, 0.08);
+    confetti(at, 70, 8); fireworks(3, 150);
+    burst(at, '#fff6c2', 60, 12, 0.5, 1);
+    [523, 659, 784, 1046, 1318, 1568, 2093].forEach((f, i) => setTimeout(() => beep(f, 0.3, 'triangle', 0.06), i * 75));
+    setTimeout(() => sweep(400, 1600, 0.6, 'sine', 0.05), 520);
+  }
 }
-function openChest(o) {
+// Rare finds spawned during the round (falling stars at night): a pickup floating at (x, y, z).
+function spawnPick(kind, x, y, z) {
+  const mesh = new THREE.Mesh(PICKS[kind].geo, PICKS[kind].mat);
+  mesh.position.set(x, y, z);
+  mesh.scale.setScalar(PICKS[kind].scale || (kind === 'star' ? 1.15 : 1));
+  scene.add(mesh);
+  const c = { mesh, kind, taken: false, pull: -1, home: mesh.position.clone(), sp: 0 };
+  coins.push(c);
+  return c;
+}
+function openChest(o, chest) {
   chest.taken = true; chest.t = 0;
   const v = Math.floor((100 + chest.z * 1.5) * (1 + lvl('luck') * 0.1));
   o.bonus += v; o.finds.chest++;
@@ -738,18 +764,22 @@ function updatePicks(dt, time) {
   for (const c of coins) {
     if (c.taken) continue;
     if (c.kind === 'coin') c.mesh.rotation.y = Math.sin(time * 1.5 + c.home.z) * 1.1;
+    else if (c.kind === 'golden') { c.mesh.rotation.y = time * 3; if (c.beam) { c.beam.material.opacity = 0.7 + 0.3 * Math.sin(time * 5); c.beam.visible = c.pull < 0; } }
     else { c.mesh.rotation.y = time * 2 + c.home.z; if (c.kind === 'gem') c.mesh.rotation.z = Math.sin(time * 1.3 + c.home.z) * 0.15; }
     if (c.pull >= 0 && obj) { // flying to the throw (Magnet)
       const k = Math.min(1, c.pull / PULL_T);
       c.mesh.position.lerpVectors(c.home, obj.mesh.position, k * k);
-      c.mesh.scale.setScalar((c.kind === 'star' ? 1.15 : 1) * (1 - 0.55 * k));
+      c.mesh.scale.setScalar((PICKS[c.kind].scale || (c.kind === 'star' ? 1.15 : 1)) * (1 - 0.55 * k));
       emit(c.mesh.position, _v.set(0, 0, 0), PICKS[c.kind].color, 0.35, 0.2, 0);
     } else if (c.kind !== 'coin' && Math.abs(c.home.z - camera.position.z) < 150) { // rare finds sparkle
       c.sp -= dt;
-      if (c.sp <= 0) { c.sp = 0.12; emit(_cp.copy(c.home).add(_v.set((Math.random() - 0.5) * 2.2, (Math.random() - 0.5) * 2.2, (Math.random() - 0.5) * 2.2)), _v.set(0, 0.6, 0), Math.random() < 0.5 ? '#ffffff' : PICKS[c.kind].color, 0.6, 0.22, 0); }
+      const big = c.kind === 'golden' ? 2.4 : 1;
+      if (c.sp <= 0) { c.sp = 0.12 / big; emit(_cp.copy(c.home).add(_v.set((Math.random() - 0.5) * 2.2 * big, (Math.random() - 0.5) * 2.2 * big, (Math.random() - 0.5) * 2.2 * big)), _v.set(0, 0.6, 0), Math.random() < 0.5 ? '#ffffff' : PICKS[c.kind].color, 0.6, 0.22 * big, 0); }
     }
   }
-  if (!chest) return;
+  for (const chest of chests) updateChest(chest, dt, time);
+}
+function updateChest(chest, dt, time) {
   if (chest.t >= 0) { // opening: the lid flips back, gold sprays out, the beam fades
     chest.t += dt;
     const k = Math.min(1, chest.t / 0.35), back = 1 + 2.4 * Math.pow(k - 1, 3) + 1.4 * Math.pow(k - 1, 2);
@@ -790,6 +820,281 @@ function updateBoostBtn() {
   const el = $('boostBtn');
   el.style.display = n > 0 ? 'block' : 'none';
   el.innerHTML = `🚀 BOOST <b>x${n}</b><span>tap anywhere</span>`;
+}
+
+// =====================================================================
+// World events: every round is a little different (wind, time of day), and now and then something big
+// happens: a tornado, a rainstorm, a train or traffic crossing the field, hot air balloons, a treasure hunt,
+// a starry night with falling stars, a rare golden coin. events.js draws them; the game side lives here.
+// =====================================================================
+const EVENT_INFO = {
+  tornado: { icon: '🌪️', name: 'Tornado', sub: 'Fly into it for a wild ride!' },
+  rain: { icon: '🌧️', name: 'Rainstorm', sub: 'Wet ground: things slide much farther' },
+  train: { icon: '🚂', name: 'Train crossing', sub: 'Land on the roof and hitch a ride!' },
+  traffic: { icon: '🚗', name: 'Busy road', sub: 'Bounce off the traffic' },
+  balloons: { icon: '🎈', name: 'Balloon festival', sub: 'Bounce off the balloons' },
+  treasure: { icon: '🧰', name: 'Treasure hunt', sub: 'Treasure chests are hidden down the field' },
+  night: { icon: '🌠', name: 'Starry night', sub: 'Catch the falling stars!' },
+};
+const EVENT_W = [['tornado', 1], ['rain', 1.1], ['train', 0.9], ['traffic', 0.8], ['balloons', 1], ['treasure', 0.9], ['night', 1]];
+// pairs that don't happen together (no balloons in a storm or near a tornado, one crossing at a time)
+const EVENT_CLASH = { rain: ['night', 'balloons'], night: ['rain'], balloons: ['rain', 'tornado'], tornado: ['balloons'], train: ['traffic'], traffic: ['train'] };
+const round = { n: 0, id: 0, wind: new THREE.Vector3(), windSpeed: 0, time: 'day', ev: [], golden: false };
+const moodTarget = { dusk: 0, night: 0, storm: 0 };
+let nextRound = null; // for tests: { events, wind: [x, z], time, golden } used by the next round
+let lastEvents = [];
+const starQueue = []; // falling stars waiting to fall: { t, x, z }
+function pickWeighted(list) { let tot = 0; for (const [, w] of list) tot += w; let r = Math.random() * tot; for (const [k, w] of list) { r -= w; if (r <= 0) return k; } return list[list.length - 1][0]; }
+function rollEvents() {
+  const r = Math.random(), n = r < 0.22 ? 0 : r < 0.8 ? 1 : 2, out = [];
+  for (let k = 0; k < n; k++) {
+    const pool = EVENT_W.filter(([id]) => !out.includes(id) && !lastEvents.includes(id) && !out.some(o => (EVENT_CLASH[o] || []).includes(id)));
+    if (!pool.length) break;
+    out.push(pickWeighted(pool));
+  }
+  return out;
+}
+// Lays out this round's conditions and events (called by newRound). calm: no events and no wind (tests).
+function setupRound(calm) {
+  events.reset();
+  starQueue.length = 0;
+  round.id++;
+  const o = nextRound; nextRound = null;
+  // wind: up to 8 m/s from any direction (it pushes the throw through the air drag)
+  let ws = 0, wa = 0;
+  if (o && o.wind) { ws = Math.hypot(o.wind[0], o.wind[1]); wa = Math.atan2(o.wind[0], o.wind[1]); }
+  else if (!calm) { ws = Math.round(Math.pow(Math.random(), 1.3) * 80) / 10; wa = Math.random() * Math.PI * 2; }
+  round.wind.set(Math.sin(wa) * ws, 0, Math.cos(wa) * ws); round.windSpeed = ws;
+  world.mood.wind = ws > 0.3 ? { x: Math.sin(wa), z: Math.cos(wa), s: 0.25 + (ws / 8) * 1.05 } : null;
+  round.time = o && o.time ? o.time : !calm && round.n > 0 && Math.random() < 0.2 ? 'dusk' : 'day';
+  let ev = o && o.events ? [...o.events] : calm || round.n === 0 ? [] : rollEvents();
+  const reach = Math.max(170, save.best);
+  ev = ev.filter(id => {
+    if (id === 'tornado') events.tornado.place((Math.random() - 0.5) * 10, Math.max(75, reach * (0.3 + Math.random() * 0.35)));
+    else if (id === 'train' || id === 'traffic') return events.buildCrossing(id === 'train' ? 'train' : 'road', Math.max(70, reach * 0.3), Math.max(170, reach * 0.85));
+    else if (id === 'balloons') {
+      const n = 3 + Math.floor(Math.random() * 3);
+      for (let i = 0; i < n; i++) {
+        const z = 55 + ((i + 0.2 + Math.random() * 0.6) / n) * (reach * 1.1 - 55);
+        events.addBalloon((Math.random() < 0.5 ? -1 : 1) * (1.5 + Math.random() * 11), 14 + Math.random() * 24, z);
+      }
+    } else if (id === 'treasure') {
+      const n = 3 + Math.floor(Math.random() * 2);
+      for (let i = 0; i < n; i++) placeChest(60 + (i / n) * (reach * 1.25 - 60), 60 + ((i + 1) / n) * (reach * 1.25 - 60));
+    } else if (id === 'night') {
+      round.time = 'night';
+      for (let i = 0; i < 2; i++) starQueue.push({ t: 1.4 + i * 1.6, x: (Math.random() - 0.5) * 3, z: 60 + Math.random() * (reach - 60) });
+    }
+    return true;
+  });
+  round.ev = ev; lastEvents = ev;
+  moodTarget.dusk = round.time === 'dusk' ? 1 : 0;
+  moodTarget.night = round.time === 'night' ? 1 : 0;
+  moodTarget.storm = ev.includes('rain') ? 1 : ev.includes('tornado') ? 0.6 : 0;
+  events.setRain(ev.includes('rain') ? 1 : 0); events.setNight(moodTarget.night);
+  if (calm) Object.assign(world.mood, moodTarget);
+  // a rare golden coin, worth 100 ordinary ones, somewhere along the likely flight
+  round.golden = o && o.golden != null ? o.golden : !calm && Math.random() < goldenChance(lvl('luck'));
+  if (round.golden) placeGolden(reach);
+  round.n++;
+  updateCond();
+  if (calm || flex.t >= 0 || (!ev.length && !round.golden)) return;
+  const I = ev.map(id => EVENT_INFO[id]);
+  const gold = round.golden ? '🪙 A golden coin is out there!' : '';
+  if (I.length === 1) showBanner(`${I[0].icon} ${I[0].name.toUpperCase()}!`, I[0].sub + (gold ? ' · ' + gold : ''), 3200);
+  else if (I.length === 2) showBanner(`${I[0].icon} ${I[1].icon} DOUBLE EVENT!`, `${I[0].name} + ${I[1].name}` + (gold ? ' · ' + gold : ''), 3200);
+  else showBanner('🪙 GOLDEN COIN SPOTTED!', 'Worth 100 coins: go and get it!', 3000);
+  [392, 523, 659].forEach((f, i) => setTimeout(() => beep(f, 0.18, 'triangle', 0.045), 120 + i * 90));
+}
+function placeGolden(reach) {
+  let x = 0, z = 0;
+  for (let k = 0; k < 10; k++) { x = (Math.random() - 0.5) * 2; z = Math.max(50, reach * (0.25 + Math.random() * 0.55)); if (!world.waterAt(x, z)) break; }
+  const c = spawnPick('golden', x, world.groundHeight(x, z) + 3 + Math.random() * 9, z);
+  c.beam = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({ map: beamTex, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false, fog: false }));
+  c.beam.position.copy(c.home).y -= 0.5; c.beam.scale.set(2.2, 1.6, 2.2); c.beam.renderOrder = 3;
+  scene.add(c.beam);
+}
+// The little pill under the area name: time of day, the wind and the round's events.
+function updateCond() {
+  const w = round.wind, ws = round.windSpeed;
+  const dir = ws < 0.3 ? 'calm' : Math.abs(w.z) >= Math.abs(w.x) ? (w.z > 0 ? 'tailwind' : 'headwind') : 'crosswind';
+  const arrow = ws < 0.3 ? '' : ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'][Math.round(((Math.atan2(-w.x, w.z) / (Math.PI * 2)) * 8 + 8)) % 8];
+  const time = round.time === 'night' ? '🌙' : round.time === 'dusk' ? '🌇' : '☀️';
+  $('cond').innerHTML = `${time} 💨 ${ws < 0.3 ? 'Calm' : `${arrow} ${ws.toFixed(1)} m/s ${dir}`}` + round.ev.map(id => ' ' + EVENT_INFO[id].icon).join('') + (round.golden ? ' 🪙' : '');
+}
+// Falling stars at night: two land on the field as the round starts, more ahead of a flying throw.
+function updateEvents(dt) {
+  for (const k of ['dusk', 'night', 'storm']) world.mood[k] += (moodTarget[k] - world.mood[k]) * Math.min(1, dt * 1.2);
+  for (let i = starQueue.length - 1; i >= 0; i--) {
+    const q = starQueue[i];
+    if ((q.t -= dt) > 0) continue;
+    starQueue.splice(i, 1);
+    const id = round.id, gy = world.groundHeight(q.x, q.z), at = new THREE.Vector3(q.x, gy + 1.6, q.z);
+    events.fallStar(at, p => {
+      if (round.id !== id) return;
+      spawnPick('star', p.x, p.y, p.z);
+      burst(p, '#fff3b0', 50, 10, 0.5, 0.9); burst(p, '#ffffff', 20, 5, 0.35, 0.6);
+      const d = camera.position.distanceTo(p), v = Math.max(0.15, 1 - d / 250);
+      noiseBurst(0.35, 'lowpass', 1400, 200, 0.12 * v); [1568, 2093, 2637].forEach((f, k) => setTimeout(() => beep(f, 0.2, 'sine', 0.04 * v), k * 60));
+      if (d < 120) addShake(0.08);
+    }, 1.6);
+  }
+  if (obj && phase === 'flying' && round.time === 'night' && round.ev.includes('night')) {
+    obj.starT -= dt;
+    if (obj.starT <= 0 && obj.starsCalled < 4 && obj.vel.z > 8) { // one lands just ahead of the throw
+      obj.starT = 2 + Math.random(); obj.starsCalled++;
+      const z = obj.pos.z + obj.vel.z * 1.6 + 6, x = THREE.MathUtils.clamp(obj.pos.x + obj.vel.x * 1.6, -LANE + 3, LANE - 3);
+      starQueue.push({ t: 0, x, z });
+      toast('🌠 A falling star!');
+    }
+  }
+}
+
+// ---------- How the events touch the throw ----------
+const _rv = new THREE.Vector3(), _ax = new THREE.Vector3(), _n3 = new THREE.Vector3();
+// Tornado: sucks things in, whirls them round and up, then flings them out down the field.
+function tornadoForce(o, b, h) {
+  const T = events.tornado;
+  if (T.fade < 0.5 || o.torDone) return;
+  const yb = b.pos.y - T.y;
+  if (yb < -3 || yb > T.H + 8) { if (o.tor) flingOut(o, b); return; }
+  T.axisAt(Math.max(0, yb), _ax);
+  const dx = b.pos.x - _ax.x, dz = b.pos.z - _ax.z, d = Math.hypot(dx, dz) || 0.01, R = T.R(Math.max(0, yb));
+  const rx = dx / d, rz = dz / d, tx = -rz, tz = rx;
+  if (o.tor) {
+    o.torT += h;
+    const k = Math.min(1, 5 * h), rr = Math.max(2, R * 0.55);
+    b.vel.x += (tx * 21 + rx * (rr - d) * 2.2 + T.vx - b.vel.x) * k;
+    b.vel.z += (tz * 21 + rz * (rr - d) * 2.2 + T.vz - b.vel.z) * k;
+    b.vel.y = Math.min(26, b.vel.y + (G * o.th.mass + 30) * h);
+    b.w.x += (Math.random() - 0.5) * 60 * h; b.w.z += (Math.random() - 0.5) * 60 * h;
+    if (yb > T.H * 0.8 || o.torT > 3.4) flingOut(o, b);
+  } else if (d < R + b.R + 0.5) {
+    o.tor = true; o.torT = 0; o.ev.tornado++;
+    if (!o.physOrient) startSpin(o);
+    toast('🌪️ Caught in the tornado!');
+    addShake(0.35); vignette = Math.max(vignette, 0.5); fovKick += 6;
+    noiseBurst(1.4, 'lowpass', 900, 120, 0.25); sweep(110, 420, 1.3, 'sawtooth', 0.03);
+  } else if (d < R + 18) { // the suction
+    const a = 34 * (1 - (d - R) / 18);
+    b.vel.x += (-rx * a + tx * a * 0.6) * h; b.vel.z += (-rz * a + tz * a * 0.6) * h;
+  }
+}
+function flingOut(o, b) {
+  o.tor = false; o.torDone = true;
+  b.vel.x *= 0.4; b.vel.z = Math.max(b.vel.z, 0) * 0.3 + 32; b.vel.y = Math.max(b.vel.y, 13);
+  const bonus = 40 + Math.floor(Math.max(0, b.pos.z) * 0.25);
+  o.bonus += bonus;
+  toast(`🌪️ Flung out! <b>+${fmt(bonus)}</b>`);
+  comboHop(o, b.pos);
+  addShake(0.3); whoosh(1); fovKick += 8;
+  burst(b.pos, '#d9ccb6', 30, 9, 0.6, 0.8);
+}
+// A sphere against an axis-aligned box: the push-out direction and depth, or null.
+function sphereBox(p, R, bx) {
+  const cx = Math.max(bx.x - bx.hx, Math.min(bx.x + bx.hx, p.x)), cy = Math.max(bx.y - bx.hy, Math.min(bx.y + bx.hy, p.y)), cz = Math.max(bx.z - bx.hz, Math.min(bx.z + bx.hz, p.z));
+  let nx = p.x - cx, ny = p.y - cy, nz = p.z - cz;
+  const d = Math.hypot(nx, ny, nz);
+  if (d > R) return null;
+  if (d < 1e-4) return { x: 0, y: 1, z: 0, pen: bx.y + bx.hy + R - p.y }; // inside: out through the top
+  return { x: nx / d, y: ny / d, z: nz / d, pen: R - d };
+}
+const VEH_NAME = { train: '🚂 Clang!', car: '🚗 Honk!', truck: '🚚 Honk honk!' };
+// Trains, cars and trucks: solid moving boxes. Land on a roof and it carries you along.
+function vehicleHits(o, b, h) {
+  const X = events.crossing;
+  if (Math.abs(b.pos.z - X.z) > 12) return;
+  for (const bx of X.boxes) {
+    if (!bx.on) continue;
+    const c = sphereBox(b.pos, b.R * 0.9, bx);
+    if (!c) continue;
+    b.pos.x += c.x * c.pen; b.pos.y += c.y * c.pen; b.pos.z += c.z * c.pen;
+    const vn = (b.vel.x - bx.vx) * c.x + b.vel.y * c.y + b.vel.z * c.z;
+    const roof = c.y > 0.7;
+    if (vn < 0) {
+      const e = roof ? 0.3 : 0.45;
+      b.vel.x -= (1 + e) * vn * c.x; b.vel.y -= (1 + e) * vn * c.y; b.vel.z -= (1 + e) * vn * c.z;
+      if (-vn > 5 && o.clock - o.vehT > 0.3) {
+        o.vehT = o.clock; o.ev.hits++;
+        toast(VEH_NAME[bx.kind]); addShake(0.25); hitStop = Math.max(hitStop, 0.04);
+        beep(bx.kind === 'train' ? 150 : 260, 0.25, 'square', 0.05); noiseBurst(0.3, 'bandpass', 2200, 600, 0.16);
+        if (bx.kind !== 'train') horn('car', b.pos);
+        burst(b.pos, '#ffffff', 16, 6, 0.3, 0.5);
+        if (roof) comboHop(o, b.pos);
+      }
+    }
+    if (roof) { // riding on the roof: carried along with it
+      b.vel.x += (bx.vx - b.vel.x) * Math.min(1, 6 * h); b.vel.z *= Math.exp(-2 * h);
+      b.w.multiplyScalar(Math.exp(-3 * h));
+      o.rideT += h;
+      if (o.rideT > 0.5 && !o.ev.ride) {
+        o.ev.ride = bx.kind;
+        const bonus = 60 + Math.floor(b.pos.z * 0.3);
+        o.bonus += bonus;
+        toast(`${bx.kind === 'train' ? '🚂 Hitched a ride on the train!' : '🚗 Hitched a ride!'} <b>+${fmt(bonus)}</b>`);
+        [523, 659, 784].forEach((f, i) => setTimeout(() => beep(f, 0.15, 'triangle', 0.05), i * 80));
+      }
+      if (b.pos.x < X.xL + 12 || b.pos.x > X.xR - 12) { // the tunnel is coming: jump off onto the field
+        b.vel.set(bx.vx * 0.2, 10, 9); b.pos.y += 0.2;
+        toast('🤸 Jumped off!');
+      }
+    }
+  }
+}
+// Hot air balloons: the envelope is springy (a big bounce up and forward); the basket is hard.
+function balloonHits(o, b) {
+  for (const B of events.balloons) {
+    const dx = b.pos.x - B.c.x, dy = (b.pos.y - B.c.y) / 1.15, dz = b.pos.z - B.c.z, d = Math.hypot(dx, dy, dz), R = B.R + b.R;
+    if (d < R && d > 1e-3) {
+      _n3.set(dx, dy / 1.15, dz).normalize();
+      b.pos.addScaledVector(_n3, (R - d) * 1.05);
+      const vn = b.vel.dot(_n3);
+      if (vn < 0 && o.clock - B.hitT > 0.3) { // a fresh hit: a springy bounce, with a kick up (and on, unless it hit head-on)
+        B.hitT = o.clock;
+        b.vel.addScaledVector(_n3, -1.85 * vn);
+        b.vel.y += 7; if (_n3.z > -0.3) b.vel.z += 5;
+        events.wobble(B); o.ev.balloons++;
+        const bonus = 25 + Math.floor(B.z * 0.1);
+        o.bonus += bonus;
+        toast(`🎈 Boing! <b>+${fmt(bonus)}</b>`);
+        comboHop(o, b.pos);
+        sweep(200, 700, 0.3, 'sine', 0.08); beep(90, 0.2, 'sine', 0.08);
+        addShake(0.15);
+        burst(b.pos, '#ffffff', 18, 6, 0.3, 0.5);
+      } else if (vn < 0) b.vel.addScaledVector(_n3, -vn); // still touching: slide along it
+    }
+    const c = sphereBox(b.pos, b.R * 0.9, B.basket);
+    if (c) {
+      b.pos.x += c.x * c.pen; b.pos.y += c.y * c.pen; b.pos.z += c.z * c.pen;
+      const vn = b.vel.x * c.x + b.vel.y * c.y + b.vel.z * c.z;
+      if (vn < 0) { b.vel.x -= 1.4 * vn * c.x; b.vel.y -= 1.4 * vn * c.y; b.vel.z -= 1.4 * vn * c.z; if (-vn > 4) { beep(140, 0.12, 'square', 0.04); noiseBurst(0.15, 'bandpass', 1500, 500, 0.1); } }
+    }
+  }
+}
+
+// ---------- Event sounds ----------
+// A held tone with a soft start and end (horns).
+function held(f, d, type, vol, delay = 0) {
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const t = actx.currentTime + delay, o = actx.createOscillator(), g = actx.createGain(), fl = actx.createBiquadFilter();
+    o.type = type; o.frequency.value = f; fl.type = 'lowpass'; fl.frequency.value = 1800;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.06);
+    g.gain.setValueAtTime(vol, t + Math.max(0.07, d - 0.15)); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    o.connect(fl).connect(g).connect(actx.destination); o.start(t); o.stop(t + d + 0.02);
+  } catch (e) { /* audio unavailable */ }
+}
+function horn(kind, at) {
+  const d = at ? camera.position.distanceTo(at) : 60, v = Math.max(0.15, 1 - d / 300);
+  if (kind === 'train') { for (const f of [311, 370, 466]) { held(f, 0.7, 'sawtooth', 0.02 * v); held(f, 1.1, 'sawtooth', 0.02 * v, 0.85); } }
+  else { held(415, 0.16, 'square', 0.025 * v); held(415, 0.28, 'square', 0.025 * v, 0.22); }
+}
+function thunder(delay) {
+  setTimeout(() => {
+    noiseBurst(2 + Math.random(), 'lowpass', 380, 50, 0.35);
+    if (delay < 0.9) noiseBurst(0.3, 'highpass', 2500, 600, 0.12);
+    beep(46, 1.3, 'sine', 0.1);
+  }, delay * 1000);
 }
 
 // =====================================================================
@@ -948,11 +1253,17 @@ function bonusLines(r) {
   if (r.combo >= 2) out.push(`🔥 ${r.combo}-bounce combo ${multText(comboMult(r.combo))}`);
   if (r.rings) out.push(`⚡ ${r.rings} boost ring${r.rings > 1 ? 's' : ''}`);
   if (r.finds) {
-    if (r.finds.chest) out.push('🧰 Treasure chest');
+    if (r.finds.golden) out.push('🪙 GOLDEN COIN');
+    if (r.finds.chest) out.push(`🧰 ${r.finds.chest > 1 ? r.finds.chest + ' treasure chests' : 'Treasure chest'}`);
     if (r.finds.star) out.push(`🌟 ${r.finds.star} lucky star${r.finds.star > 1 ? 's' : ''}`);
     if (r.finds.gem) out.push(`💎 ${r.finds.gem} gem${r.finds.gem > 1 ? 's' : ''}`);
   }
   if (r.boosts) out.push(`🚀 ${r.boosts} rocket boost${r.boosts > 1 ? 's' : ''}`);
+  if (r.ev) {
+    if (r.ev.tornado) out.push('🌪️ Tornado ride');
+    if (r.ev.ride) out.push(r.ev.ride === 'train' ? '🚂 Train ride' : '🚗 Car ride');
+    if (r.ev.balloons) out.push(`🎈 ${r.ev.balloons} balloon bounce${r.ev.balloons > 1 ? 's' : ''}`);
+  }
   return out;
 }
 function startCinematic(res) {
@@ -1012,7 +1323,8 @@ function updateHud() {
   } else $('dist').textContent = 'Best: ' + save.best + ' m';
 }
 
-function newRound() {
+function newRound(calm) {
+  calm = calm === true; // (also called as a click handler)
   phase = 'angle'; meterT = 0; power = 0;
   if (obj) { scene.remove(obj.mesh); obj = null; }
   clearFragments();
@@ -1030,7 +1342,7 @@ function newRound() {
     mesh.rotation.x = -Math.atan((world.groundHeight(0, z + 7) - world.groundHeight(0, z)) / 7); // lie on the slope
     scene.add(mesh); pads.push({ z, mesh });
   }
-  coins.forEach(c => scene.remove(c.mesh)); coins = [];
+  coins.forEach(c => { scene.remove(c.mesh); if (c.beam) scene.remove(c.beam); }); coins = [];
   world.reset();
   if (flex.t < 0) $('flexMsg').style.display = 'none';
   const reach = Math.max(150, save.best * 1.3), L = lvl('luck');
@@ -1042,8 +1354,9 @@ function newRound() {
     if (kind === 'star') mesh.scale.setScalar(1.15);
     scene.add(mesh); coins.push({ mesh, kind, taken: false, pull: -1, home: mesh.position.clone(), sp: Math.random() * 0.2 });
   }
-  if (chest) scene.remove(chest.g);
-  chest = Math.random() < chestChance(L) ? placeChest(Math.max(40, save.best * 0.45), Math.max(150, save.best * 1.1)) : null;
+  chests.forEach(c => scene.remove(c.g)); chests = [];
+  if (Math.random() < chestChance(L)) placeChest(Math.max(40, save.best * 0.45), Math.max(150, save.best * 1.1));
+  setupRound(calm);
   setHeld();
   throwAnim.t = -1;
   thrower.group.position.set(0, 0, 0);
@@ -1143,6 +1456,10 @@ function release() {
     e: Math.min(0.92, th.bounce * (1 + lvl('bounce') * 0.04)), mu: th.mu * (0.35 + 0.65 * rk), roll: th.roll * rk,
     decel: GRASS_DECEL * rk, dragK: rk, allTerrain: perk('roll', 10),
   });
+  const wet = round.ev.includes('rain');
+  if (wet) { // rain: slippery ground, everything slides and rolls on
+    body.mu *= 0.5; body.decel *= 0.35; body.dragK *= 0.45; body.roll *= 0.6;
+  }
   body.pos.set(handPos.x, Math.max(body.R + 0.05, handPos.y), Math.max(handPos.z, 0.4));
   body.vel.set(0, Math.sin(angle) * speed, Math.cos(angle) * speed);
   obj = {
@@ -1153,8 +1470,14 @@ function release() {
     timing, timingCash, gold: timing === 'perfect', record: save.best, recordHit: false,
     combo: 0, maxCombo: 0, clock: 0, airT: 0, contactT: 0, lastHop: -9, rings: 0, drafts: 0, draft: null, landed: false,
     // upgrades: rocket boosts left this throw, the current burn, rare finds picked up
-    boostsLeft: rocketCharges(lvl('rocket')), boosts: 0, boostT: 0, boostA: 0, finds: { gem: 0, star: 0, chest: 0 }, magnetT: 0,
+    boostsLeft: rocketCharges(lvl('rocket')), boosts: 0, boostT: 0, boostA: 0, finds: { gem: 0, star: 0, chest: 0, golden: 0 }, magnetT: 0,
+    // world events: tornado ride, vehicle hits and rides, balloon bounces, falling stars, wet ground
+    ev: { tornado: 0, ride: '', balloons: 0, hits: 0 }, tor: false, torT: 0, torDone: false, vehT: -9, rideT: 0, starT: 0.8, starsCalled: 0, wet, slipped: false,
   };
+  if (events.crossing.train) { // the train comes through just about when the throw gets there
+    const vz = Math.max(8, body.vel.z * 0.72);
+    events.timeTrain(THREE.MathUtils.clamp((events.crossing.z - body.pos.z) / vz + 0.2, 0.8, 14));
+  }
   releaseSpin(obj);
   syncObjMesh(1);
   phase = 'flying';
@@ -1348,11 +1671,12 @@ function stepPhysics(dt) {
   const dragK = th.drag * Math.pow(0.9, lvl('aero'));
   const magR2 = magnetR(lvl('magnet')) ** 2, chestR2 = (3.5 + lvl('magnet')) ** 2;
   const lift = th.lift + (perk('aero', 10) ? 0.12 : 0); // Aerodynamics' Glider perk: everything glides a little
+  const wind = round.wind, windy = round.windSpeed > 0.05;
   for (let i = 0; i < n; i++) {
     o.clock += h;
-    if (!b.touching) { // air: drag, lift and a little spin damping
+    if (!b.touching) { // air: drag (against the moving air: the round's wind), lift and a little spin damping
       const sp = b.vel.length();
-      b.vel.addScaledVector(b.vel, -sp * dragK * h);
+      if (windy) { _rv.copy(b.vel).sub(wind); b.vel.addScaledVector(_rv, -_rv.length() * dragK * h); } else b.vel.addScaledVector(b.vel, -sp * dragK * h);
       // lift only works while it flies cleanly: once it has hit the ground and tumbles, a frisbee or a chicken
       // has none, and the UFO only a little (it defies physics a bit)
       const liftK = o.lastTouch < 0 ? 1 : th.id === 'ufo' ? 0.4 : 0;
@@ -1378,6 +1702,10 @@ function stepPhysics(dt) {
     const draft = zones.draftAt(b.pos);
     if (draft) { const k = slip(); if (b.vel.y < 32 * k) b.vel.y = Math.min(32 * k, b.vel.y + 62 * k * h); b.vel.z += 5 * k * h; }
     if (draft !== o.draft) { o.draft = draft; if (draft && !draft.used) { draft.used = true; enterDraft(o, draft); } }
+    // world events: the tornado, trains and traffic, balloons
+    if (events.tornado.on) tornadoForce(o, b, h);
+    if (events.crossing.on) vehicleHits(o, b, h);
+    if (events.balloons.length) balloonHits(o, b);
     if (water(o, h)) continue;
     // fences, crates, trees, rocks, buildings and the bridge rails
     const hit = world.collide(b, flightTime);
@@ -1418,7 +1746,9 @@ function stepPhysics(dt) {
       const d2 = c.home.distanceToSquared(b.pos);
       if (d2 < 9) collectPick(o, c); else if (d2 < magR2) { c.pull = 0; if (!o.magnetT) { o.magnetT = 1; beep(520, 0.12, 'sine', 0.03); } }
     }
-    if (chest && !chest.taken && b.pos.distanceToSquared(chest.center) < chestR2) openChest(o);
+    for (const ch of chests) if (!ch.taken && b.pos.distanceToSquared(ch.center) < chestR2) openChest(o, ch);
+    // rain: the first slide on the wet ground
+    if (o.wet && b.touching && !o.slipped && Math.hypot(b.vel.x, b.vel.z) > 9) { o.slipped = true; toast('💦 Slippery!'); }
   }
   o.rolling = flightTime - o.lastTouch < 0.2;
 }
@@ -1737,7 +2067,7 @@ function finish() {
   persist();
   orbitA = Math.atan2(camera.position.x - obj.pos.x, camera.position.z - obj.pos.z);
   const res = { meters, base, jackMult, earned, newBest, bonus: obj.bonus, smashed: obj.smashed,
-    timing: obj.timing, timingCash: obj.timingCash, combo: obj.maxCombo, rings: obj.rings, finds: obj.finds, boosts: obj.boosts };
+    timing: obj.timing, timingCash: obj.timingCash, combo: obj.maxCombo, rings: obj.rings, finds: obj.finds, boosts: obj.boosts, ev: obj.ev };
   startCinematic(res); // the result (or the jackpot show) follows the landing show
 }
 
@@ -1994,6 +2324,16 @@ function update(dt, time) {
   updateFragments(dt);
   if (obj && obj.th.id === 'ufo') obj.mesh.userData.parts.forEach((c, i) => { if (i > 2 && c.parent === obj.mesh) c.visible = Math.floor(time * 6 + i) % 2 === 0; });
 
+  // world events
+  updateEvents(dt);
+  events.update(dt, time, camera.position);
+  if (obj && phase === 'flying') {
+    if (obj.tor) for (let i = 0; i < 3; i++) emit(obj.pos, _v.set((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8), Math.random() < 0.5 ? '#b8a68c' : '#d9ccb6', 0.6, 0.6, 0);
+    if (obj.wet && obj.rolling && !obj.inWater && Math.hypot(obj.vel.x, obj.vel.z) > 4) // spray off the wet ground
+      for (let i = 0; i < 2; i++) emit(obj.body.contact, _v.set(-obj.vel.x * 0.15 + (Math.random() - 0.5) * 3, 1.5 + Math.random() * 2.5, -obj.vel.z * 0.15 + (Math.random() - 0.5) * 3), '#dfeaf6', 0.45, 0.2, 9);
+    if (world.mood.night > 0.5 && !obj.rolling) emit(obj.mesh.position, _v.set(0, 0, 0), Math.random() < 0.5 ? '#fff3c4' : '#c8dcff', 0.5, 0.22, 0); // a little glowing trail in the dark
+  }
+
   // coins spin, pads scroll
   updatePicks(dt, time);
   updateBoostBtn();
@@ -2022,7 +2362,8 @@ function update(dt, time) {
   for (const a of animals) { if (pushers.length >= 4) break; pushers.push(a); }
   world.update(dt, time, { cam: camera.position, focus, pushers, budget: 6 });
   updateMarkers(camera.position.z);
-  ambience.update(dt, camera.position, world.U.wind.value, world.nearInfo, flying ? obj.vel.length() : 0);
+  ambience.update(dt, camera.position, world.U.wind.value, world.nearInfo, flying ? obj.vel.length() : 0,
+    { rain: events.rain, tornado: events.tornado.on ? events.tornado.near : 0, traffic: events.crossing.near, night: world.mood.night });
   // wind trails, speed streaks and screen speed lines on powerful throws
   if (obj) tmp.copy(obj.pos).project(camera);
   fxCtx.active = flying; fxCtx.screen.x = obj ? tmp.x : 0; fxCtx.screen.y = obj ? tmp.y : 0;
@@ -2294,6 +2635,7 @@ function resize() {
   pMat.uniforms.scale.value = renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
   pMat.uniforms.maxSize.value = 26 * renderer.getPixelRatio();
   world.setPointScale(pMat.uniforms.scale.value);
+  events.setPixelRatio(renderer.getPixelRatio());
 }
 window.addEventListener('resize', resize);
 resize();
@@ -2321,7 +2663,8 @@ window.__toss = {
   get phase() { return phase; }, get obj() { return obj; }, save,
   camPos: () => [camera.position.x, camera.position.y, camera.position.z, Math.round(camera.fov)], flightTime: () => flightTime,
   set: (a, p) => { angle = a; power = p; }, startSwing, newRound, persist,
-  get power() { return power; }, tap: () => input(), zones, chest: () => chest, picks: () => coins, slowMo: () => slowMo.t >= 0, cine: () => cine.active,
+  get power() { return power; }, tap: () => input(), zones, chest: () => chests[0] || null, chests: () => chests, picks: () => coins, slowMo: () => slowMo.t >= 0, cine: () => cine.active,
+  events, round, setNext: o => { nextRound = o; },
   setJackpotChance: c => { jackpotChance = c; },
   debug, V3: (x, y, z) => new THREE.Vector3(x, y, z), world, wildlife, fx: speedFx, audioState: () => ambience.state(),
   // Look at any spot (for screenshots): builds the world there at once.
@@ -2335,7 +2678,9 @@ window.__toss = {
   simulate: (id, a, p, ups = {}, over = {}, opts = {}) => {
     const keep = { eq: save.equipped, up: save.up }, th = THROWABLES.find(t => t.id === id), thKeep = { ...th };
     Object.assign(th, over);
-    save.equipped = id; save.up = ups; newRound();
+    save.equipped = id; save.up = ups;
+    if (opts.events || opts.wind) nextRound = { events: opts.events || [], wind: opts.wind, golden: false };
+    newRound(!(opts.events || opts.wind));
     if (opts.noZones) zones.clear();
     angle = a; power = p; release(); flightTime = 0;
     let bounces = 0, wasTouching = -9, first = null;
@@ -2346,8 +2691,8 @@ window.__toss = {
       if (obj.lastTouch > wasTouching + 0.1) { bounces++; if (first == null) first = +obj.pos.z.toFixed(1); }
       wasTouching = obj.lastTouch;
     }
-    const r = { dist: +obj.pos.z.toFixed(1), first, x: +obj.pos.x.toFixed(1), t: +flightTime.toFixed(1), bounces, breaks: obj.breaks, frags: frags.length, rings: obj.rings, drafts: obj.drafts, combo: obj.maxCombo, bonus: obj.bonus, finds: { ...obj.finds }, boosts: obj.boosts };
-    save.equipped = keep.eq; save.up = keep.up; Object.assign(th, thKeep); newRound();
+    const r = { dist: +obj.pos.z.toFixed(1), first, x: +obj.pos.x.toFixed(1), t: +flightTime.toFixed(1), bounces, breaks: obj.breaks, frags: frags.length, rings: obj.rings, drafts: obj.drafts, combo: obj.maxCombo, bonus: obj.bonus, finds: { ...obj.finds }, boosts: obj.boosts, ev: { ...obj.ev } };
+    save.equipped = keep.eq; save.up = keep.up; Object.assign(th, thKeep); newRound(true);
     return r;
   },
 };

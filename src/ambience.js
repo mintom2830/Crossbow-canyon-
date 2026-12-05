@@ -54,6 +54,12 @@ export function createAmbience(getCtx) {
     beds.babble = loop(render(3, babble), 250);
     beds.rustle = bed('highpass', 2600, 0.6);
     beds.sand = bed('highpass', 3400, 0.5); // sand hissing along in the desert gusts
+    // world events: rain on everything, the roar of a tornado, the rumble of a train or traffic
+    beds.rain = bed('bandpass', 2600, 0.35);
+    beds.rainLow = bed('lowpass', 500, 0.5);
+    beds.tornado = bed('lowpass', 260, 0.9);
+    beds.torHowl = bed('bandpass', 420, 4);
+    beds.traffic = bed('lowpass', 170, 1.2);
     master.gain.setTargetAtTime(1, ctx.currentTime, 1.5);
   }
   // Renders `secs` seconds of sound with fill(data, sampleRate) into a buffer that loops seamlessly.
@@ -145,6 +151,7 @@ export function createAmbience(getCtx) {
     dove() { const pan = rp(); tone(520, 560, 0.25, 'sine', 0.03, pan); tone(600, 540, 0.5, 'sine', 0.035, pan, 0.32); tone(540, 500, 0.35, 'sine', 0.025, pan, 0.9); },
     crow() { const pan = rp(); for (let i = 0; i < 2 + Math.floor(Math.random() * 2); i++) { tone(700, 560, 0.22, 'sawtooth', 0.012, pan, i * 0.38); hiss(0.2, 'bandpass', 1300, 3, 0.04, pan, i * 0.38); } },
     frog() { const pan = rp(); for (let i = 0; i < 2; i++) { tone(260, 190, 0.09, 'square', 0.012, pan, i * 0.16); tone(130, 95, 0.1, 'sine', 0.04, pan, i * 0.16); } },
+    owl() { const pan = rp(); tone(420, 380, 0.35, 'sine', 0.035, pan); tone(400, 360, 0.25, 'sine', 0.025, pan, 0.55); tone(410, 370, 0.6, 'sine', 0.035, pan, 0.85, 4); },
   };
   // which events happen where
   const BIOME_EVENTS = [
@@ -157,7 +164,7 @@ export function createAmbience(getCtx) {
   const pick = list => { let tot = 0; for (const [, w] of list) tot += w; let r = Math.random() * tot; for (const [k, w] of list) { r -= w; if (r <= 0) return k; } return list[0][0]; };
 
   const BW = new Float32Array(5);
-  function update(dt, cam, wind, near, speed) {
+  function update(dt, cam, wind, near, speed, ev = {}) {
     if (!started) { const c = getCtx(); if (c && c.state === 'running') start(); else return; }
     if (ctx.state !== 'running') return;
     const now = ctx.currentTime;
@@ -176,16 +183,25 @@ export function createAmbience(getCtx) {
     beds.pad.g.gain.setTargetAtTime(0.05 * BW[4] * lvl, now, 1);
     // insects and leaves: loudest close to the ground, gone when the camera flies high
     const low = Math.max(0, 1 - Math.max(0, cam.y - 3) / 35);
-    beds.crickets.g.gain.setTargetAtTime(0.05 * (BW[0] + BW[1] * 0.6 + BW[4] * 0.8) * low * lvl, now, 0.6);
+    beds.crickets.g.gain.setTargetAtTime(0.05 * (BW[0] + BW[1] * 0.6 + BW[4] * 0.8) * low * lvl * (1 + 1.2 * (ev.night || 0)) * (1 - 0.8 * (ev.rain || 0)), now, 0.6);
     beds.cicadas.g.gain.setTargetAtTime(0.035 * BW[2] * low * lvl, now, 0.6);
     beds.rustle.g.gain.setTargetAtTime(0.03 * (BW[1] + BW[0] * 0.4 + BW[4] * 0.5) * (0.3 + wind.z) * low * lvl, now, 0.3);
     beds.babble.g.gain.setTargetAtTime(0.12 * Math.max(0, 1 - near.water / 45) * lvl, now, 0.4);
     beds.sand.g.gain.setTargetAtTime(0.045 * BW[2] * (0.25 + (near.gust || 0) * 0.75) * (0.4 + wind.z * 0.6) * low * lvl, now, 0.4);
+    const rain = ev.rain || 0, tor = ev.tornado || 0, night = ev.night || 0;
+    beds.rain.g.gain.setTargetAtTime(0.09 * rain * lvl, now, 0.5);
+    beds.rainLow.g.gain.setTargetAtTime(0.06 * rain * lvl, now, 0.5);
+    beds.tornado.g.gain.setTargetAtTime(0.35 * tor * tor * lvl, now, 0.3);
+    beds.torHowl.g.gain.setTargetAtTime(0.06 * tor * lvl, now, 0.3);
+    beds.torHowl.flt.frequency.setTargetAtTime(380 + 160 * Math.sin(now * 0.7), now, 0.3);
+    beds.traffic.g.gain.setTargetAtTime(0.22 * (ev.traffic || 0) * lvl, now, 0.3);
+    // at night the crickets sing louder
     // little sounds of life now and then
     nextEvent -= dt;
     if (nextEvent <= 0 && !muted) {
       let bi = 0; for (let i = 1; i < 5; i++) if (BW[i] > BW[bi]) bi = i;
-      if (near.water < 60 && bi !== 2 && bi !== 3 && Math.random() < 0.35) EVENTS.frog(); // frogs by the water
+      if (night > 0.5 && Math.random() < 0.6) EVENTS[Math.random() < 0.7 ? 'owl' : 'frog'](); // no songbirds at night
+      else if (rain > 0.5) { /* the birds keep quiet in the rain */ } else if (near.water < 60 && bi !== 2 && bi !== 3 && Math.random() < 0.35) EVENTS.frog(); // frogs by the water
       else EVENTS[pick(BIOME_EVENTS[bi])]();
       nextEvent = 1.2 + Math.random() * (bi === 2 || bi === 3 ? 6 : 3.5);
     }

@@ -297,7 +297,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
       }
       const g = new THREE.Group();
       const body = new THREE.Mesh(L.geo, L.glow ? landGlowMat : landMat); body.castShadow = true; body.receiveShadow = true; g.add(body);
-      g.position.set(l.x, y, l.z); g.rotation.y = l.yaw; g.userData.type = l.type;
+      g.position.set(l.x, y, l.z); g.rotation.y = l.yaw; g.userData.type = l.type; g.userData.r = L.r;
       if (L.blades) {
         const bl = new THREE.Mesh(L.blades, landMat); bl.position.set(...L.bladePos); bl.castShadow = true; g.add(bl);
         ch.anims.push({ kind: 'spin', o: bl, speed: 0.9 + hash2(ch.ci, 9) * 0.6 });
@@ -462,6 +462,8 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     ch.grass = instanced(GRASS, grassMat, grass, (g, m) => composeYaw(g.x, g.y, g.z, g.yaw, 1, g.h, 1, m), (g, c) => c.copy(g.col).multiplyScalar(g.k), false);
     ch.flowers = instanced(FLOWER, flowerMat, flowers, (f, m) => composeYaw(f.x, f.y, f.z, f.yaw, f.h * 1.1, f.h, f.h * 1.1, m), (f, c) => c.set(f.col), false);
     if (ch.grass) ch.grass.receiveShadow = true;
+    ch.small = [grass, flowers, ...shrooms];
+    hideIn(ch);
   }
   const fbmF = (x, z) => fbm(x * 0.045 + 40, z * 0.045 - 13, 2);
   function removeGrass(ch) {
@@ -483,6 +485,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     populate(ch);
     setLod(ch, lod);
     chunks.set(ci, ch);
+    hideIn(ch);
     return ch;
   }
   function freeChunk(ch) {
@@ -752,16 +755,18 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
 
   // ---------- Sky, sun, fog ----------
   const SKY_SUN = V3(0.35, 0.32, 1).normalize();
-  const skyU = { top: { value: new THREE.Color() }, horizon: { value: new THREE.Color() }, sunDir: { value: SKY_SUN }, sunCol: { value: new THREE.Color(1, 0.9, 0.65) } };
+  const skyU = { top: { value: new THREE.Color() }, horizon: { value: new THREE.Color() }, sunDir: { value: SKY_SUN }, sunCol: { value: new THREE.Color(1, 0.9, 0.65) }, moon: { value: 0 }, storm: { value: 0 } };
   const sky = new THREE.Mesh(new THREE.SphereGeometry(2000, 32, 16), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false, uniforms: skyU,
     vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform vec3 top; uniform vec3 horizon; uniform vec3 sunDir; uniform vec3 sunCol; varying vec3 vDir;
+    fragmentShader: `uniform vec3 top; uniform vec3 horizon; uniform vec3 sunDir; uniform vec3 sunCol; uniform float moon; uniform float storm; varying vec3 vDir;
       void main(){
         float h = max(vDir.y, 0.0);
         vec3 col = mix(horizon, top, pow(h, 0.55));
         float s = max(dot(normalize(vDir), sunDir), 0.0);
-        col += sunCol * (pow(s, 900.0) * 3.0 + pow(s, 12.0) * 0.2);
+        col += sunCol * (pow(s, 900.0) * 3.0 + pow(s, 12.0) * 0.2) * (1.0 - moon) * (1.0 - 0.95 * storm);
+        // at night the same spot holds a big pale moon with a soft halo
+        col += sunCol * (smoothstep(0.99905, 0.99925, s) * 1.6 + pow(s, 80.0) * 0.22 + pow(s, 8.0) * 0.05) * moon * (1.0 - 0.9 * storm);
         gl_FragColor = vec4(col, 1.0);
         #include <colorspace_fragment>
       }`,
@@ -802,7 +807,8 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
 
   // ---------- Clouds (instanced puffs drifting with the wind) ----------
   const CLOUDS = 30, PUFFS = 5;
-  const cloudMesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 2), new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0xe8f0fa, emissiveIntensity: 0.72 }), CLOUDS * PUFFS);
+  const cloudMat = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0xe8f0fa, emissiveIntensity: 0.72 });
+  const cloudMesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 2), cloudMat, CLOUDS * PUFFS);
   cloudMesh.frustumCulled = false;
   const cloudBase = [];
   for (let i = 0; i < CLOUDS; i++) {
@@ -1198,6 +1204,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
       if (!ch) continue;
       testProps(ch.props);
       for (const tr of ch.trees) {
+        if (tr.gone) continue;
         const dx = b.pos.x - tr.x, dz = b.pos.z - tr.z, d2 = dx * dx + dz * dz, def = tr.def;
         const reach = Math.max(def.trunkR, def.canR) * tr.s + R;
         if (d2 > reach * reach) continue;
@@ -1220,6 +1227,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
         }
       }
       for (const r of ch.rocks) {
+        if (r.gone) continue;
         const rr = r.s * 0.95 + R, dx = b.pos.x - r.x, dy = b.pos.y - (r.y + r.s * 0.2), dz = b.pos.z - r.z, d2 = dx * dx + dy * dy + dz * dz;
         if (d2 > rr * rr) continue;
         const d = Math.sqrt(d2) || 1;
@@ -1228,6 +1236,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
         if (v > 3) { sfx.beep(120, 0.06, 'square', 0.04); fxp.copy(b.pos); burst(fxp, '#cfc8bb', 6, 3, 0.3, 0.6); hit = Math.max(hit, v); }
       }
       for (const bx of ch.boxes) {
+        if (bx.gone) continue;
         const h = hitBox(b, R, bx.x, bx.y, bx.z, bx.hx, bx.hy, bx.hz);
         if (h) { const v = bounceOff(b, h.pen, 0.3); if (v > 3) { sfx.beep(80, 0.15, 'sine', 0.14); sfx.noiseBurst(0.12, 'lowpass', 1000, 200, 0.12); hit = Math.max(hit, v); } }
       }
@@ -1239,6 +1248,41 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     const fix = (list, mesh) => { for (const p of list) if (p.broken && p.mesh) { p.broken = false; p.mesh.setMatrixAt(p.idx, composeYaw(p.x, p.gy + p.def.base * p.s, p.z, p.yaw, p.s, p.s, p.s, _m4)); p.mesh.instanceMatrix.needsUpdate = true; } };
     for (const ch of chunks.values()) fix(ch.props);
     for (const vis of riverVis.values()) fix(vis.props);
+  }
+
+  // ---------- A strip cleared across the field for a railway or road (a world event) ----------
+  // Trees, rocks, props, grass and buildings inside it are hidden (and stop colliding) until the strip is removed.
+  let strip = null;
+  const stripHidden = [];
+  const inStrip = (x, z, r) => strip && Math.abs(z - strip.z) < strip.hw + r && Math.abs(x) < strip.xr + r;
+  function hideItem(it) {
+    it.gone = true;
+    it.saved = new THREE.Matrix4(); it.mesh.getMatrixAt(it.idx, it.saved);
+    it.mesh.setMatrixAt(it.idx, ZERO); it.mesh.instanceMatrix.needsUpdate = true;
+    stripHidden.push(it);
+  }
+  function hideIn(ch) {
+    if (!strip || Math.abs(ch.z0 + CH / 2 - strip.z) > CH + strip.hw) return;
+    for (const t of ch.trees) if (!t.gone && t.mesh && inStrip(t.x, t.z, Math.max(t.def.canR, t.def.trunkR) * t.s)) hideItem(t);
+    for (const r of ch.rocks) if (!r.gone && r.mesh && inStrip(r.x, r.z, r.s)) hideItem(r);
+    for (const p of ch.props) if (!p.gone && !p.broken && p.mesh && inStrip(p.x, p.z, Math.max(p.hx, p.hz))) { p.broken = true; hideItem(p); }
+    if (ch.small) for (const list of ch.small) for (const g of list) if (!g.gone && g.mesh && inStrip(g.x, g.z, 0.6)) hideItem(g);
+    for (const g of ch.lms) if (g.visible && inStrip(g.position.x, g.position.z, (g.userData.r || 6) * 0.8)) { g.visible = false; stripHidden.push({ lm: g }); }
+    for (const bx of ch.boxes) if (!bx.gone && inStrip(bx.x, bx.z, Math.max(bx.hx, bx.hz))) { bx.gone = true; stripHidden.push({ box: bx }); }
+  }
+  function clearStrip(z, hw, xr) {
+    unclearStrip();
+    strip = { z, hw, xr };
+    for (const ch of chunks.values()) hideIn(ch);
+  }
+  function unclearStrip() {
+    for (const it of stripHidden) {
+      if (it.lm) { it.lm.visible = true; continue; }
+      if (it.box) { it.box.gone = false; continue; }
+      it.gone = false; if (it.def && it.def.breakAt != null) it.broken = false;
+      it.mesh.setMatrixAt(it.idx, it.saved); it.mesh.instanceMatrix.needsUpdate = true;
+    }
+    stripHidden.length = 0; strip = null;
   }
 
   // ---------- Blowing sand (desert): low streamers racing over the ground, and dust devils ----------
@@ -1306,6 +1350,47 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     }
   }
 
+  // ---------- Round moods: dusk, night and storms (main.js sets these for the world events) ----------
+  // Each one tints the sky, fog, lights, mountains, water and clouds on top of the biome's own look.
+  // flash: a lightning flash (fades by itself); wind: the round's wind, shown by the grass, trees and clouds.
+  const mood = { dusk: 0, night: 0, storm: 0, flash: 0, wind: null };
+  const MOOD = {
+    dusk: { sky: '#3d4f9c', horizon: '#ffad72', fog: '#efb894', sun: '#ff8a3c', hemiSky: '#ffd2b4', hemiGround: '#6b4c3c', mtn: '#7c5c7c', mtnSnow: '#ffcaa8', water: '#e0965e', waterDeep: '#3a3c7c', cloud: '#ffb48a' },
+    night: { sky: '#030818', horizon: '#15234c', fog: '#121b38', sun: '#c4d2ff', hemiSky: '#4a5a9c', hemiGround: '#141a2c', mtn: '#1c2442', mtnSnow: '#56648e', water: '#1c3264', waterDeep: '#08102a', cloud: '#202a48' },
+    storm: { sky: '#4c5763', horizon: '#87919b', fog: '#838d97', sun: '#c8d0d8', hemiSky: '#a6b2be', hemiGround: '#3c483a', mtn: '#58646f', mtnSnow: '#b6bec6', water: '#58788a', waterDeep: '#284052', cloud: '#717b86' },
+  };
+  for (const k in MOOD) for (const c in MOOD[k]) MOOD[k][c] = new THREE.Color(MOOD[k][c]);
+  const CLOUD_E = new THREE.Color(0xe8f0fa), FLASH = new THREE.Color('#e6ecff');
+  function applyMood(dt, t) {
+    mood.flash = Math.max(0, mood.flash - dt * 3.2);
+    skyU.moon.value = mood.night; skyU.storm.value = mood.storm;
+    cloudMat.color.setRGB(1, 1, 1); cloudMat.emissive.copy(CLOUD_E);
+    for (const k of ['dusk', 'storm', 'night']) {
+      const a = mood[k]; if (a < 0.002) continue;
+      const M = MOOD[k];
+      skyU.top.value.lerp(M.sky, a); skyU.horizon.value.lerp(M.horizon, a); skyU.sunCol.value.lerp(M.sun, a);
+      scene.fog.color.lerp(M.fog, a);
+      hemi.color.lerp(M.hemiSky, a); hemi.groundColor.lerp(M.hemiGround, a); sun.color.lerp(M.sun, a);
+      mtnRock.color.lerp(M.mtn, a); mtnSnow.color.lerp(M.mtnSnow, a);
+      waterMat.uniforms.uShallow.value.lerp(M.water, a); waterMat.uniforms.uDeep.value.lerp(M.waterDeep, a);
+      cloudMat.color.lerp(M.cloud, a * 0.8); cloudMat.emissive.lerp(M.cloud, a);
+    }
+    const { dusk, night, storm } = mood;
+    sun.intensity *= (1 - 0.3 * dusk) * (1 - 0.72 * storm) * (1 - 0.8 * night);
+    hemi.intensity *= (1 - 0.08 * dusk) * (1 - 0.3 * storm) * (1 - 0.58 * night);
+    scene.fog.near *= (1 - 0.55 * storm) * (1 - 0.15 * night);
+    scene.fog.far *= (1 - 0.45 * storm) * (1 - 0.2 * night);
+    U.glowK.value *= 1 + 0.5 * dusk + 0.8 * storm + 2.4 * night; // lit windows, crystals and mushrooms shine out
+    U.cloudAmt.value += 0.3 * storm - 0.12 * night;
+    cloudMat.emissiveIntensity = 0.72 * (1 - 0.35 * storm) * (1 - 0.7 * night);
+    if (mood.flash > 0.01) { // lightning lights everything up for a moment
+      const f = Math.min(1, mood.flash);
+      skyU.top.value.lerp(FLASH, f * 0.55); skyU.horizon.value.lerp(FLASH, f * 0.7); scene.fog.color.lerp(FLASH, f * 0.45);
+      hemi.intensity += f * 2.2; cloudMat.emissive.lerp(FLASH, f);
+    }
+    if (mood.wind) U.wind.value.set(mood.wind.x, mood.wind.z, mood.wind.s);
+  }
+
   // ---------- Per-frame ----------
   const mix5 = (key, out) => { out.setRGB(0, 0, 0); for (let i = 0; i < 5; i++) if (BW[i]) { const c = BIOMES[i].col[key]; out.r += c.r * BW[i]; out.g += c.g * BW[i]; out.b += c.b * BW[i]; } return out; };
   const num5 = key => { let s = 0; for (let i = 0; i < 5; i++) if (BW[i]) s += BIOMES[i][key] * BW[i]; return s; };
@@ -1341,10 +1426,11 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     mix5('water', waterMat.uniforms.uShallow.value); mix5('waterDeep', waterMat.uniforms.uDeep.value);
     U.glowK.value = 0.9 + 0.25 * Math.sin(t * 2);
     const da = t * 0.012;
-    sunDir.set(0.25 * Math.sin(da) + 0.12, 0.9, 0.36 + 0.12 * Math.cos(da * 0.7)).normalize();
+    sunDir.set(0.25 * Math.sin(da) + 0.12, 0.9 - 0.55 * mood.dusk, 0.36 + 0.12 * Math.cos(da * 0.7) - 0.3 * mood.dusk).normalize();
     sun.position.copy(ctx.focus).addScaledVector(sunDir, 90);
     sun.target.position.copy(ctx.focus);
     U.cloudAmt.value = 0.16 + 0.06 * Math.sin(t * 0.03);
+    applyMood(dt, t);
 
     stream(cam.z, ctx.budget || 7, cam.y);
     streamRivers(cam.z);
@@ -1371,7 +1457,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     wU.uSize.value += (WS.size - wU.uSize.value) * Math.min(1, dt * 2);
     wU.uSway.value += (WS.sway - wU.uSway.value) * Math.min(1, dt * 2);
     wU.uTw.value += (WS.tw - wU.uTw.value) * Math.min(1, dt * 2);
-    wU.uOp.value += (WS.op * (0.4 + 0.6 * Math.abs(BW[wi] * 2 - 1)) - wU.uOp.value) * Math.min(1, dt * 2);
+    wU.uOp.value += (WS.op * (0.4 + 0.6 * Math.abs(BW[wi] * 2 - 1)) * (1 - 0.8 * mood.storm) - wU.uOp.value) * Math.min(1, dt * 2);
     const shower = 0.5 + 0.5 * Math.sin(t * 0.045 + 1); // snow showers come and go
     wU.uDens.value += ((WS.dens ? 0.45 + 0.55 * shower : 0.5) - wU.uDens.value) * Math.min(1, dt);
     wVel.lerp(_v.set(WS.vel[0] * (0.5 + U.wind.value.z), WS.vel[1], WS.vel[2] * (0.5 + U.wind.value.z)), Math.min(1, dt));
@@ -1472,5 +1558,6 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     groundHeight: T.groundHeight, groundNormal: T.groundNormal, surfaceAt: T.surfaceAt, waterAt: T.waterAt,
     biomeIndexAt: T.biomeIndexAt, weights: T.weights, BIOMES, SURF, WL, LANE, U, nearInfo, sun, GRAD,
     chunks, riverVis, sandState, dustDevil, lakeVis, lakesBetween: T.lakesBetween, chimneys, sparkles, wisps, skyIsles,
+    mood, fog: scene.fog, clearStrip, unclearStrip,
   };
 }

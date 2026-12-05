@@ -93,6 +93,7 @@
   #loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 800; font-size: 22px; background: #5aa9ff; }
   /* ---------- Living world HUD ---------- */
   #area { margin-top: 6px; font-size: 15px; background: rgba(0,0,0,.42); transition: background .6s; }
+  #cond { margin-top: 6px; font-size: 13px; padding: 5px 12px; background: rgba(0,0,0,.36); font-weight: 700; }
   #toasts { position: fixed; top: 30%; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none; z-index: 5; }
   #toasts div { color: #fff; font-weight: 900; font-size: 18px; text-shadow: 0 2px 0 rgba(0,0,0,.45), 0 4px 10px rgba(0,0,0,.35); white-space: nowrap; animation: toast 1.5s ease-out forwards; }
   #toasts div b { color: #ffd84a; }
@@ -169,7 +170,8 @@
   <div>
     <div class="pill" id="money">$0</div><br>
     <div class="pill" id="dist" style="margin-top:6px">0 m</div><br>
-    <div class="pill" id="area">🌻 Countryside</div>
+    <div class="pill" id="area">🌻 Countryside</div><br>
+    <div class="pill" id="cond">☀️ 💨 Calm</div>
   </div>
   <button id="shopBtn">🛒 Shop</button>
 </div>

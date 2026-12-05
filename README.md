@@ -11,7 +11,7 @@ no install, server or internet connection needed.
 3. Your thrower winds up (knee lift and lean back), strides forward and whips it over the top. The camera holds on the
    follow-through for a moment, then chases your throw down the field as it flies, bounces, tumbles and rolls.
 4. You earn money for every meter. Grab floating gold coins in the air for bonus cash, and look out for rare gems,
-   lucky stars and treasure chests.
+   lucky stars, treasure chests and golden coins. Every round brings its own wind, time of day and world events.
 5. With the **Rocket Boost** upgrade, tap (or press Space) while your throw is flying to fire a boost.
 6. Spend money in the **Shop** on better things to throw and upgrades.
 
@@ -34,6 +34,33 @@ The red **BEST** flag on the field marks your record.
   deep thud, and a big one slows time for a moment. When your throw stops, cinema bars slide in, the camera swoops down
   beside it, a flag springs up, and the distance slams onto the screen with your bonuses before the result appears
   (tap to skip).
+
+## World events
+Every round is a little different. Each round has its own **wind** and **time of day**, and most rounds bring a
+**world event** (sometimes two at once), announced with a banner. The small pill under the area name shows the round:
+☀️ day, 🌇 dusk or 🌙 night, the wind's direction and speed, and an icon for each event.
+
+- **Wind:** up to 8 m/s from any direction. A tailwind carries your throw farther, a headwind holds it back, and a
+  crosswind pushes it sideways. The grass, trees and clouds lean with it.
+- **Dusk:** about one round in five, the sun sets and the sky turns gold and orange.
+
+| Event | What happens |
+|---|---|
+| 🌪️ Tornado | A twister wanders across the field under dark storm clouds, sucking in anything that flies close. Fly into it and your throw is pulled in, spun round and lifted high, then flung far down the field for a bonus. |
+| 🌧️ Rainstorm | Heavy rain with lightning and thunder. The ground is wet and slippery, so throws skid, slide and roll much farther (watch for **Slippery!**). |
+| 🚂 Train crossing | A railway crosses the field between two tunnels. A train comes through with flashing crossing lights and a horn, timed to arrive about when your throw does. Bounce off it, or land on the roof and ride along for a bonus. |
+| 🚗 Busy road | A road crosses the field with cars, vans and trucks going both ways. Bounce off them or ride on a roof. |
+| 🎈 Balloon festival | Hot-air balloons float over the field at different heights. Hit one and it bounces your throw up and forward (**Boing!**), with a bonus for every balloon. |
+| 🧰 Treasure hunt | 3 or 4 extra treasure chests are hidden down the field. |
+| 🌠 Starry night | A dark night with the moon, a sky full of stars and shooting stars. Falling stars crash onto the field and leave a lucky star where they land, more fall ahead of your throw while it flies, and your throw glows. |
+
+Some events never come together (no balloons in a storm or near a tornado, one crossing at a time), the same event
+doesn't come twice in a row, and the first round is always calm.
+
+### Golden coins
+Now and then a rare **golden coin** 🪙 floats over the field under a beam of light. It is worth **100 normal coins**:
+grab it for a fanfare, fireworks and a moment of slow motion. Each round has a 10% chance of one, plus 2% for every
+level of **Luck**.
 
 ## A living world
 The field is a colorful cartoon valley that goes on and on, built as you throw (no loading screens). The middle lane
@@ -121,8 +148,9 @@ never see the edge of the world. Areas blend over about 400 m of ground, trees, 
 ### Sound
 Each area has its own sounds: wind that follows the gusts and leaves rustling in it, birdsong (warblers, doves, crows, a
 woodpecker and a cuckoo), crickets in the grass, cicadas in the desert, bees, distant cows, frogs and babbling water near
-rivers, a waterfall's roar, a hawk's cry in the desert, cracking ice, and soft chimes in the Fantasy World. Insect sounds
-fade as your throw climbs high. Everything is made in code: no image, model or sound files.
+rivers, a waterfall's roar, a hawk's cry in the desert, cracking ice, and soft chimes in the Fantasy World. World events
+add their own: pouring rain and rolling thunder, the tornado's roar, a train's rumble and horn, passing traffic, and owls
+and louder crickets at night. Insect sounds fade as your throw climbs high. Everything is made in code: no image, model or sound files.
 
 ### Runs on phones
 The world is streamed in 48 m chunks around the camera (simpler far chunks, old ones freed), the grass, flowers, trees, rocks,
@@ -163,7 +191,7 @@ level bar. The shop shows what the next level does and which perks are still loc
 | 🦘 Bounce | Bounce higher (+4% a level) | Lv 8 **Combo King**: each combo bounce pays +20% instead of +15% |
 | 🎳 Rolling | Travel farther after landing: less ground friction, grip and rolling resistance | Lv 10 **All-Terrain**: mud, sand and snow slow you no more than grass |
 | ⚡ Boost Pads | Pads on the field that launch you when you land on them | — |
-| 🍀 Luck | Find rare rewards: 💎 gems (worth 4 coins), 🌟 lucky stars (12 coins), 🧰 treasure chests, and bigger jackpots | Lv 5 **Treasure Hunter**: a chest on every throw · Lv 10 **Golden Touch**: jackpot chance 25% → 33% |
+| 🍀 Luck | Find rare rewards: 💎 gems (worth 4 coins), 🌟 lucky stars (12 coins), 🧰 treasure chests, 🪙 golden coins (100 coins), and bigger jackpots | Lv 5 **Treasure Hunter**: a chest on every throw · Lv 10 **Golden Touch**: jackpot chance 25% → 33% |
 | 🧲 Magnet | Collect nearby coins: coins and gems within range fly to your throw (up to 19 m), and chests open from further away | Lv 6 **Coin Shower**: 50% more coins and gems |
 | 💰 Cash per Meter | More money for every meter | — |
 | 🐢 Slow Meter | Slower aim meters for easier aiming | — |
@@ -192,12 +220,13 @@ npm run build   # bundles src/main.js + three.js into index.html
 
 | File | What it does |
 |---|---|
-| `main.js` | Thrower, throwables, physics, camera, shop and upgrades, money, coins and rare finds, jackpot, HUD, perfect timing, combos, rocket boost, slow motion, landing show |
+| `main.js` | Thrower, throwables, physics, camera, shop and upgrades, money, coins and rare finds, jackpot, HUD, perfect timing, combos, rocket boost, slow motion, landing show, world events (rolling them each round, wind, and how the tornado, vehicles and balloons push your throw) |
+| `events.js` | World event visuals: rain and lightning, stars and shooting stars, the tornado, railways and roads with trains and traffic, hot-air balloons |
 | `fx.js` | Wind trails, air streaks and screen speed lines for fast throws |
 | `zones.js` | Boost rings and updrafts along the lane |
 | `landing.js` | Landing shockwaves and the flag that springs up where a throw stops |
 | `terrain.js` | The shape of the land: heights, rivers, surfaces and the five areas (all pure functions of x, z) |
-| `world.js` | Builds and streams the world: terrain chunks, grass, trees, props, rivers, bridges, sky, weather, effects |
+| `world.js` | Builds and streams the world: terrain chunks, grass, trees, props, rivers, bridges, sky, weather, dusk, night and storm lighting, effects |
 | `models.js` | Low-poly models for trees, rocks, flowers, props, landmarks and bridges |
 | `wildlife.js` | Animals, birds, butterflies and fish, and how they behave |
 | `ambience.js` | Ambient sound for each area |
@@ -206,4 +235,6 @@ npm run build   # bundles src/main.js + three.js into index.html
 For testing, `window.__toss` in the browser console has helpers: `__toss.look(x, y, z, lookX, lookY, lookZ)` moves the
 camera anywhere in the world (call `__toss.look()` to go back), `__toss.simulate(...)` runs a whole throw instantly,
 `__toss.world` / `__toss.wildlife` expose stats, `__toss.fx.level` is the speed-effect strength, and
-`__toss.audioState()` shows the sound levels, and `__toss.world.dustDevil(x, z)` starts a dust devil.
+`__toss.audioState()` shows the sound levels, `__toss.world.dustDevil(x, z)` starts a dust devil, and
+`__toss.setNext({ events: ['tornado', 'treasure'], wind: [0, 5], time: 'dusk', golden: true })` followed by
+`__toss.newRound()` sets up the next round's events.
