@@ -453,7 +453,7 @@ camera anywhere in the world (call `__toss.look()` to go back), `__toss.debug.po
 moment (set it before `__toss.startSwing()`, `null` to let it run) and `__toss.pose()` shows the body's pose, `__toss.simulate(...)` runs a whole throw instantly,
 `__toss.world` / `__toss.wildlife` expose stats, `__toss.camStage()` shows the camera's shot and how far it is drawn in
 (`pull`), lifted over the land (`lift`) and raised over low things (`rise`), `__toss.debug.paused = true` with
-`__toss.step(1 / 60, n)` steps the game by hand (for filming and camera tests), `__toss.gfx('low' | 'med' | 'high', lock)` sets the picture quality, `__toss.fx.level` is the speed-effect strength, and
+`__toss.step(1 / 60, n)` steps the game by hand (for filming and camera tests; `__toss.simTime` is the game clock), `__toss.gfx('low' | 'med' | 'high', lock)` sets the picture quality, `__toss.fx.level` is the speed-effect strength, and
 `__toss.audioState()` shows the ambient sound levels, `__toss.snd.stats()` the sound engine's (voices playing, banks
 rendered), `__toss.snd.impact('snow', 0.8)` / `.woodBreak('barrel')` / `.coin()` / `.step('mud', 1, 'plant')` play one sound,
 `__toss.ambience.test('trill')` has a bird sing, `__toss.world.dustDevil(x, z)` starts a dust devil,
