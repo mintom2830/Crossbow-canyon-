@@ -3,11 +3,12 @@
 //    around it (they are laid down where the object was, so the spiral hangs in the air like a real wake);
 //  - speed streaks: short lines of rushing air around the object's path that whip past the camera;
 //  - screen speed lines: anime-style streaks at the screen's edges, centred on the object.
-// Everything fades in with speed and with how hard the throw was, and costs a few draw calls.
+// Everything grows with speed: the trails get longer, wider and brighter, a second pair of swirls joins in,
+// and at very high speed they glow and a sonic-boom ring bursts off the object. A few draw calls in all.
 import * as THREE from 'three';
 
 const N = 44;            // points in a trail
-const LIFE = 0.55;       // seconds a trail point lasts
+const LIFE = 0.55;       // seconds a trail point lasts (at full speed up to about twice that)
 const STREAKS = 56;
 
 function ribbon(color, opacity) {
@@ -38,7 +39,23 @@ function ribbon(color, opacity) {
 
 export function createSpeedFx({ scene, camera, screenEl }) {
   const core = ribbon('#ffffff', 0.8), swirlA = ribbon('#e4f5ff', 0.75), swirlB = ribbon('#e4f5ff', 0.75);
-  for (const r of [core, swirlA, swirlB]) scene.add(r.mesh);
+  const swirlC = ribbon('#f4fbff', 0.6), swirlD = ribbon('#f4fbff', 0.6); // the second pair, at high speed
+  const RIBS = [core, swirlA, swirlB, swirlC, swirlD];
+  for (const r of RIBS) scene.add(r.mesh);
+  const WHITE = new THREE.Color('#ffffff'), HOT = new THREE.Color('#9fe8ff'), GOLD = new THREE.Color('#ffd84a');
+
+  // ---- sonic boom: a ring of air that bursts off the object when it goes really fast ----
+  const boomMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uA: { value: 0 } },
+    vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `uniform float uA; varying vec2 vUv;
+      void main(){ float r = length(vUv - 0.5) * 2.0; float a = smoothstep(0.62, 0.86, r) * smoothstep(1.0, 0.88, r) * uA; gl_FragColor = vec4(1.0, 1.0, 1.0, a);
+        #include <colorspace_fragment>
+      }`,
+  });
+  const boom = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), boomMat);
+  boom.frustumCulled = false; boom.renderOrder = 6; boom.visible = false; scene.add(boom);
+  let boomT = -1, boomCool = 0;
 
   // ---- speed streaks: billboards stretched along the direction of travel ----
   const plane = new THREE.PlaneGeometry(1, 1);
@@ -94,11 +111,11 @@ export function createSpeedFx({ scene, camera, screenEl }) {
   let frameT = 0, frameI = 0, screenOp = 0;
 
   const V = new THREE.Vector3(), U = new THREE.Vector3(), W = new THREE.Vector3(), D = new THREE.Vector3(), C = new THREE.Vector3(), S = new THREE.Vector3(), P = new THREE.Vector3();
-  let level = 0, swirlPh = 0, time = 0;
+  let level = 0, hyper = 0, swirlPh = 0, time = 0, life = LIFE;
 
   function reset() {
-    for (const r of [core, swirlA, swirlB]) { r.pts.forEach(p => { p.t = -99; }); r.mesh.visible = false; }
-    sLife.fill(-1); streaks.visible = false; level = 0; screenOp = 0;
+    for (const r of RIBS) { r.pts.forEach(p => { p.t = -99; }); r.mesh.visible = false; }
+    sLife.fill(-1); streaks.visible = false; level = 0; hyper = 0; screenOp = 0; boomT = -1; boom.visible = false;
     if (screenEl) screenEl.style.opacity = '0';
   }
 
@@ -111,7 +128,7 @@ export function createSpeedFx({ scene, camera, screenEl }) {
     let any = false;
     for (let i = 0; i < N; i++) {
       const p = r.pts[(r.head - i + N) % N], q = r.pts[(r.head - Math.min(N - 1, i + 1) + N) % N];
-      const age = time - p.t, k = age < LIFE ? 1 - age / LIFE : 0;
+      const age = time - p.t, k = age < life ? 1 - age / life : 0;
       const o = i * 6;
       if (k <= 0) { // expired: fold the rest of the ribbon onto the last live point
         for (let j = 0; j < 6; j++) r.pos[o + j] = i ? r.pos[o - 6 + j] : (j % 3 === 0 ? p.x : j % 3 === 1 ? p.y : p.z);
@@ -131,12 +148,33 @@ export function createSpeedFx({ scene, camera, screenEl }) {
     r.mesh.visible = any;
   }
 
-  // ctx: { active, pos, vel, R, power, rolling, inWater, screen: {x, y} in -1..1 }
+  // ctx: { active, pos, vel, R, power, rolling, inWater, gold, screen: {x, y} in -1..1 }
   function update(dt, ctx) {
     time += dt;
-    const sp = ctx.active ? ctx.vel.length() : 0;
-    const want = ctx.active && !ctx.rolling && !ctx.inWater ? Math.min(1, Math.max(0, (sp - 20) / 45)) * (0.35 + 0.65 * ctx.power) : 0;
+    const sp = ctx.active ? ctx.vel.length() : 0, air = ctx.active && !ctx.rolling && !ctx.inWater;
+    // faint from 12 m/s, full by about 65 m/s; past that the trails keep growing ('hyper') up to about 150 m/s
+    const want = air ? Math.min(1, Math.max(0, (sp - 12) / 53)) * (0.55 + 0.45 * ctx.power) : 0;
+    const wantH = air ? Math.min(1, Math.max(0, (sp - 60) / 90)) : 0;
     level += (want - level) * Math.min(1, dt * (want > level ? 6 : 3));
+    hyper += (wantH - hyper) * Math.min(1, dt * (wantH > hyper ? 4 : 2.5));
+    life = LIFE * (0.75 + 0.5 * level + 0.8 * hyper);
+    // colour: white, turning icy blue-white at very high speed (or gold after a perfect release)
+    const col = core.mesh.material.uniforms.uColor.value.copy(WHITE).lerp(HOT, hyper * 0.55);
+    if (ctx.gold) col.lerp(GOLD, 0.55);
+    for (const r of [swirlA, swirlB, swirlC, swirlD]) r.mesh.material.uniforms.uColor.value.copy(col).lerp(WHITE, 0.35);
+    core.mesh.material.uniforms.uOp.value = 0.55 + 0.3 * level + 0.15 * hyper;
+    // sonic boom when it first passes about 100 m/s
+    boomCool -= dt;
+    if (air && sp > 100 && boomCool <= 0 && level > 0.6) {
+      boomCool = 2.5; boomT = 0; boom.visible = true;
+      boom.position.copy(ctx.pos); boom.lookAt(D.copy(ctx.pos).add(ctx.vel));
+    }
+    if (boomT >= 0) {
+      boomT += dt;
+      const k = boomT / 0.55;
+      boom.scale.setScalar(1 + k * 9); boomMat.uniforms.uA.value = 0.85 * (1 - k) * (1 - k);
+      if (k >= 1) { boomT = -1; boom.visible = false; }
+    }
 
     // trails: lay a point down every frame while the throw is fast
     if (ctx.active && level > 0.02) {
@@ -144,18 +182,22 @@ export function createSpeedFx({ scene, camera, screenEl }) {
       U.set(0, 1, 0); if (Math.abs(V.y) > 0.95) U.set(1, 0, 0);
       W.crossVectors(V, U).normalize(); U.crossVectors(W, V).normalize();
       swirlPh += dt * (9 + sp * 0.08);
-      const rad = ctx.R * 2.2 + 0.25, p = ctx.pos;
-      push(core, p.x, p.y, p.z, Math.max(0.12, ctx.R * 1.1) * level);
+      const rad = ctx.R * 2.2 + 0.25 + hyper * 0.7, p = ctx.pos, sw = 0.09 * level * (1 + hyper * 1.2);
+      push(core, p.x, p.y, p.z, Math.max(0.12, ctx.R * 1.1) * level * (1 + hyper * 1.6));
       const c = Math.cos(swirlPh), s = Math.sin(swirlPh);
-      push(swirlA, p.x + (U.x * c + W.x * s) * rad, p.y + (U.y * c + W.y * s) * rad, p.z + (U.z * c + W.z * s) * rad, 0.09 * level);
-      push(swirlB, p.x - (U.x * c + W.x * s) * rad, p.y - (U.y * c + W.y * s) * rad, p.z - (U.z * c + W.z * s) * rad, 0.09 * level);
+      push(swirlA, p.x + (U.x * c + W.x * s) * rad, p.y + (U.y * c + W.y * s) * rad, p.z + (U.z * c + W.z * s) * rad, sw);
+      push(swirlB, p.x - (U.x * c + W.x * s) * rad, p.y - (U.y * c + W.y * s) * rad, p.z - (U.z * c + W.z * s) * rad, sw);
+      // the second pair joins in as the throw gets fast, a quarter turn apart and a little wider
+      const k2 = Math.min(1, Math.max(0, (level - 0.55) / 0.35)), r2 = rad * 1.25, c2 = Math.cos(swirlPh * 0.8 + 1.57), s2 = Math.sin(swirlPh * 0.8 + 1.57);
+      push(swirlC, p.x + (U.x * c2 + W.x * s2) * r2, p.y + (U.y * c2 + W.y * s2) * r2, p.z + (U.z * c2 + W.z * s2) * r2, sw * 0.8 * k2);
+      push(swirlD, p.x - (U.x * c2 + W.x * s2) * r2, p.y - (U.y * c2 + W.y * s2) * r2, p.z - (U.z * c2 + W.z * s2) * r2, sw * 0.8 * k2);
     }
-    build(core, 1); build(swirlA, 1); build(swirlB, 1);
+    for (const r of RIBS) build(r, 1);
 
     // streaks of rushing air around the path ahead; they stay put in the air and whip past
     if (level > 0.02 || streaks.visible) {
       V.copy(ctx.vel || V); if (V.lengthSq() < 1e-6) V.set(0, 0, 1); V.normalize();
-      sMat.uniforms.uDir.value.copy(V);
+      sMat.uniforms.uDir.value.copy(V); sMat.uniforms.uW.value = 0.05 + hyper * 0.05;
       U.set(0, 1, 0); if (Math.abs(V.y) > 0.95) U.set(1, 0, 0);
       W.crossVectors(V, U).normalize(); U.crossVectors(W, V).normalize();
       camera.getWorldDirection(C);
@@ -175,8 +217,8 @@ export function createSpeedFx({ scene, camera, screenEl }) {
           sLife[i] = Math.random() * 0.2;
         }
         sLife[i] += dt;
-        sLen[i] = Math.min(9, 0.5 + sp * 0.075);
-        sA[i] = Math.min(1, sLife[i] * 5) * Math.min(1, (1.4 - sLife[i]) * 3) * level * 0.55;
+        sLen[i] = Math.min(9 + hyper * 7, 0.5 + sp * 0.075);
+        sA[i] = Math.min(1, sLife[i] * 5) * Math.min(1, (1.4 - sLife[i]) * 3) * level * (0.45 + 0.35 * hyper);
         if (sA[i] > 0.003) any = true;
       }
       sg.attributes.aPos.needsUpdate = true; sg.attributes.aLen.needsUpdate = true; sg.attributes.aA.needsUpdate = true;
@@ -185,7 +227,7 @@ export function createSpeedFx({ scene, camera, screenEl }) {
 
     // screen speed lines centred on the object
     if (screenEl) {
-      const target = level > 0.25 ? Math.min(0.75, (level - 0.25) * 1.2) : 0;
+      const target = level > 0.25 ? Math.min(0.9, (level - 0.25) * 1.2 + hyper * 0.35) : 0;
       screenOp += (target - screenOp) * Math.min(1, dt * 5);
       screenEl.style.opacity = screenOp.toFixed(3);
       if (screenOp > 0.01) {
@@ -196,5 +238,5 @@ export function createSpeedFx({ scene, camera, screenEl }) {
       }
     }
   }
-  return { update, reset, get level() { return level; } };
+  return { update, reset, get level() { return level; }, get hyper() { return hyper; } };
 }

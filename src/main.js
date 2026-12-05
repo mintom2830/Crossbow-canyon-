@@ -3,6 +3,8 @@ import { createWorld } from './world.js';
 import { createWildlife } from './wildlife.js';
 import { createAmbience } from './ambience.js';
 import { createSpeedFx } from './fx.js';
+import { createZones } from './zones.js';
+import { createLanding } from './landing.js';
 import { biomeIndexAt } from './terrain.js';
 
 // =====================================================================
@@ -100,7 +102,10 @@ const wildlife = createWildlife({
 });
 const ambience = createAmbience(() => actx);
 const speedFx = createSpeedFx({ scene, camera, screenEl: $('speedFx') });
-const fxCtx = { active: false, pos: null, vel: null, R: 0, power: 0, rolling: false, inWater: false, screen: { x: 0, y: 0 } };
+const fxCtx = { active: false, pos: null, vel: null, R: 0, power: 0, rolling: false, inWater: false, gold: false, screen: { x: 0, y: 0 } };
+// Boost rings and updrafts along the lane, and the landing shockwaves and flag.
+const zones = createZones({ scene, world });
+const landing = createLanding({ scene });
 // A ring that marks the object on screen when it is far away (very high, fast throws).
 const locator = (() => {
   const c = document.createElement('canvas'); c.width = c.height = 64;
@@ -614,6 +619,193 @@ let obj = null;
 let orbitA = 0, trauma = 0, flightTime = 0, puffT = 0;
 // Camera shake: hits add 'trauma', the shake is trauma squared, so small knocks barely show and it settles smoothly.
 const addShake = a => { trauma = Math.min(1, trauma + a); };
+
+// =====================================================================
+// Thrills: perfect timing, bounce combos, boost rings, record slow motion and the landing show
+// =====================================================================
+// ---------- Perfect timing: stop the power meter at the very top ----------
+const PERFECT_AT = 0.96, GREAT_AT = 0.88;
+let timing = '', timingCash = 1, perfectStreak = 0;
+function judgeTiming() {
+  if (power >= PERFECT_AT) {
+    timing = 'perfect'; perfectStreak++;
+    timingCash = 1.25 + Math.min(0.5, 0.1 * (perfectStreak - 1)); // +25%, +10% more for each perfect in a row
+  } else if (power >= GREAT_AT) { timing = 'great'; perfectStreak = 0; timingCash = 1.1; }
+  else { timing = ''; perfectStreak = 0; timingCash = 1; return; }
+  const el = $('timing'), perfect = timing === 'perfect';
+  el.innerHTML = `<div class="t">${perfect ? 'PERFECT!' : 'GREAT!'}</div><div class="s">${perfect
+    ? `+10% power · +${Math.round((timingCash - 1) * 100)}% cash${perfectStreak > 1 ? ` · ${perfectStreak} in a row!` : ''}`
+    : '+4% power · +10% cash'}</div>`;
+  el.className = ''; void el.offsetWidth; el.className = 'on ' + timing;
+  if (perfect) {
+    [1318, 1760, 2637].forEach((f, i) => setTimeout(() => beep(f, 0.22, 'triangle', 0.05), i * 55));
+    beep(659, 0.4, 'sine', 0.05);
+    hitStop = Math.max(hitStop, 0.07);
+    fovKick = Math.min(fovKick, 0) - 4;
+    vignette = Math.max(vignette, 0.35);
+  } else { beep(988, 0.14, 'triangle', 0.05); setTimeout(() => beep(1318, 0.16, 'triangle', 0.04), 60); }
+}
+const timingSpeed = () => timing === 'perfect' ? 1.1 : timing === 'great' ? 1.04 : 1;
+
+// ---------- Bounce combos: every bounce in a row (ground, obstacles, water skips) raises the multiplier ----------
+const comboMult = n => Math.min(3, 1 + 0.15 * Math.max(0, n - 1));
+const multText = m => 'x' + (Math.round(m * 100) / 100); // 1.15 -> x1.15, 1.3 -> x1.3
+const COMBO_HEAT = ['#ffffff', '#ffffff', '#ffffff', '#9ef06a', '#5ef0ff', '#ffd84a', '#ff9a2e', '#ff4d6a', '#ff4dd2'];
+const PENTA = [523, 587, 659, 784, 880, 1046, 1175, 1318, 1568, 1760, 2093];
+function comboHop(o, at) {
+  if (o.clock - o.lastHop < 0.12) return; // one hop per bounce
+  o.lastHop = o.clock;
+  o.combo++; o.maxCombo = Math.max(o.maxCombo, o.combo);
+  const n = o.combo;
+  if (n < 2) return; // the first landing starts the chain
+  const col = COMBO_HEAT[Math.min(n, COMBO_HEAT.length - 1)], el = $('combo');
+  $('comboN').textContent = 'x' + n;
+  $('comboM').textContent = '💰 ' + multText(comboMult(n));
+  el.style.setProperty('--c', col);
+  el.className = 'on'; void el.offsetWidth; el.className = 'on pop';
+  beep(PENTA[Math.min(n - 2, PENTA.length - 1)], 0.16, 'triangle', 0.05);
+  if (n >= 4) beep(PENTA[Math.min(n, PENTA.length - 1)], 0.12, 'sine', 0.03);
+  burst(at, col, 10 + n * 3, 5 + n * 0.5, 0.3, 0.7);
+  if (n >= 5) addShake(0.1);
+}
+function endCombo(o) {
+  if (o.combo >= 2) {
+    toast(`🔥 ${o.combo}-bounce combo! <b>💰 ${multText(comboMult(o.combo))}</b>`);
+    $('combo').className = 'on fade';
+  }
+  o.combo = 0;
+}
+
+// ---------- Boost rings and updrafts ----------
+const _rp = new THREE.Vector3();
+function ringBoost(o, r) {
+  const b = o.body;
+  b.vel.z += 12 + Math.abs(b.vel.z) * 0.12;
+  b.vel.y = Math.max(b.vel.y, 0) + 6;
+  b.vel.x *= 0.5; // and nudged back toward the lane
+  o.rings++;
+  toast(o.rings > 1 ? `⚡ BOOST x${o.rings}!` : '⚡ BOOST!');
+  burst(_rp.set(r.x, r.g.position.y, r.z), '#ffd84a', 36, 9, 0.4, 0.8);
+  burst(_rp, '#ffffff', 14, 5, 0.3, 0.5);
+  sweep(450, 1700, 0.35, 'triangle', 0.05); beep(1568, 0.25, 'sine', 0.04);
+  addShake(0.2);
+  fovKick = Math.max(fovKick, 0) + 8;
+}
+function enterDraft(o, d) {
+  o.drafts++;
+  toast('🌪️ UPDRAFT!');
+  sweep(220, 900, 0.8, 'sine', 0.04);
+  noiseBurst(0.8, 'bandpass', 400, 1800, 0.08);
+  burst(o.pos, '#e8fbff', 16, 5, 0.3, 0.6);
+}
+
+// ---------- Slow motion (in real time): eases down to `scale`, holds, eases back ----------
+const slowMo = { t: -1, hold: 0, scale: 1 };
+function startSlowMo(hold, scale) {
+  if (slowMo.t >= 0 && slowMo.scale <= scale) return; // a stronger one is already running
+  Object.assign(slowMo, { t: 0, hold, scale });
+}
+function slowMoScale(real) {
+  if (slowMo.t < 0) return 1;
+  slowMo.t += real;
+  const t = slowMo.t, IN = 0.12, OUT = 0.55;
+  let k;
+  if (t < IN) k = t / IN;
+  else if (t < IN + slowMo.hold) k = 1;
+  else if (t < IN + slowMo.hold + OUT) k = 1 - (t - IN - slowMo.hold) / OUT;
+  else { slowMo.t = -1; return 1; }
+  k = k * k * (3 - 2 * k);
+  return 1 + (slowMo.scale - 1) * k;
+}
+// Black cinema bars at the top and bottom of the screen.
+let lbUntil = 0, lbOn = false;
+function updateLetterbox() {
+  const on = cine.active || performance.now() < lbUntil;
+  if (on !== lbOn) { lbOn = on; $('letterbox').classList.toggle('on', on); }
+}
+
+// ---------- Passing the record: slow motion, a banner, confetti at the BEST flag ----------
+const CONFETTI = ['#ffd84a', '#ff4dd2', '#5ef0ff', '#7dff6b', '#ff6b3d', '#ffffff'];
+function confetti(at, n, speed = 8) {
+  for (let i = 0; i < n; i++) {
+    _v.set(Math.random() - 0.5, Math.random() * 0.9 + 0.2, Math.random() - 0.5).normalize().multiplyScalar(speed * (0.5 + Math.random() * 0.6));
+    emit(at, _v, CONFETTI[i % CONFETTI.length], 1.4 + Math.random() * 0.8, 0.26 + Math.random() * 0.12, -5);
+  }
+}
+function recordMoment() {
+  obj.recordHit = true;
+  startSlowMo(1.25, 0.22);
+  lbUntil = performance.now() + 2100;
+  showBanner('🏆 NEW RECORD!', `Past your best of ${obj.record} m`, 2400);
+  confetti(_rp.copy(bestFlag.position).add(_v.set(0, 5, 0)), 90, 9);
+  confetti(_rp.copy(obj.pos), 40, 6);
+  [784, 988, 1175, 1568].forEach((f, i) => setTimeout(() => beep(f, 0.28, 'triangle', 0.06), i * 85));
+  sweep(180, 1100, 0.7, 'sawtooth', 0.025);
+  vignette = Math.max(vignette, 0.7);
+  fovKick = Math.min(fovKick, 0) - 6;
+  addShake(0.25);
+}
+
+// ---------- Landing: a shockwave over the ground, a crown of dust, a deep thud ----------
+const _gn = new THREE.Vector3();
+function landingFX(o, impact, first) {
+  const b = o.body, s = Math.min(1, (impact - 6) / 24), surf = b.surf || world.SURF.grass, c = b.contact;
+  world.groundNormal(c.x, c.z, _gn);
+  const col = surf.id === 'snow' || surf.id === 'ice' ? '#e8f6ff' : '#fff2d0';
+  landing.shock(c.x, c.y, c.z, s, col, 0, _gn);
+  if (s > 0.4) landing.shock(c.x, c.y, c.z, s * 0.6, col, 0.12, _gn);
+  const n = 16 + Math.floor(s * 30);
+  for (let i = 0; i < n; i++) { // dust thrown up and out in a ring
+    const a = (i / n) * Math.PI * 2 + Math.random() * 0.25, sp = 4 + s * 9 + Math.random() * 3;
+    emit(c, _v.set(Math.cos(a) * sp, 2.5 + Math.random() * (3 + s * 6), Math.sin(a) * sp), Math.random() < 0.7 ? surf.dust : surf.bits, 0.9 + s * 0.6, 0.35 + s * 0.4, -9);
+  }
+  sweep(150, 38, 0.5, 'sine', 0.12 + s * 0.14);
+  noiseBurst(0.4, 'lowpass', 500, 70, 0.1 + s * 0.16);
+  if (first && impact > 14) { startSlowMo(0.16 + s * 0.18, 0.3); fovKick = Math.min(fovKick, 0) - 3 - 4 * s; }
+}
+
+// ---------- The landing show: cinema bars, the distance stamped on screen, a flag, then the result ----------
+const cine = { active: false, timer: 0, res: null };
+function bonusLines(r) {
+  const out = [];
+  if (r.timing === 'perfect') out.push(`🎯 Perfect +${Math.round((r.timingCash - 1) * 100)}%`);
+  else if (r.timing === 'great') out.push('👍 Great +10%');
+  if (r.combo >= 2) out.push(`🔥 ${r.combo}-bounce combo ${multText(comboMult(r.combo))}`);
+  if (r.rings) out.push(`⚡ ${r.rings} boost ring${r.rings > 1 ? 's' : ''}`);
+  return out;
+}
+function startCinematic(res) {
+  cine.active = true; cine.res = res;
+  clearTimeout(cine.timer);
+  const p = obj.pos;
+  landing.plantFlag(p.x, world.groundHeight(p.x + 0.9, p.z - 0.4), p.z, res.newBest);
+  $('stampN').textContent = res.meters + ' m';
+  const lines = bonusLines(res);
+  $('stampS').innerHTML = (res.newBest ? '<div class="nb">🏆 NEW BEST!</div>' : '') + lines.join(' · ');
+  const el = $('stamp');
+  el.className = ''; void el.offsetWidth; el.className = 'on slam';
+  setTimeout(() => { // the stamp hits the screen
+    if (!cine.active) return;
+    beep(70, 0.35, 'sine', 0.16); noiseBurst(0.25, 'lowpass', 900, 120, 0.22);
+    addShake(0.3);
+    confetti(_rp.copy(p).add(_v.set(0.9, 2.2, -0.4)), res.newBest ? 70 : 30, res.newBest ? 8 : 5);
+  }, 190);
+  if (res.newBest) { fireworks(4, 350); [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => beep(f, 0.3, 'triangle', 0.05), 300 + i * 90)); }
+  cine.timer = setTimeout(endCinematic, res.newBest ? 1700 : 1250);
+}
+function endCinematic() {
+  if (!cine.active) return;
+  cine.active = false; clearTimeout(cine.timer);
+  $('stamp').className = '';
+  if (cine.res.jackMult > 1) startJackpot(cine.res); else showResult(cine.res);
+}
+function resetThrills() {
+  cine.active = false; clearTimeout(cine.timer);
+  $('stamp').className = ''; $('combo').className = ''; $('timing').className = '';
+  slowMo.t = -1; lbUntil = 0;
+  timing = ''; timingCash = 1;
+  landing.reset();
+}
 // Over-the-shoulder aiming camera; pulled further back on narrow (portrait) screens.
 const AIM_CAM = new THREE.Vector3(), AIM_LOOK = new THREE.Vector3();
 const FLEX_CAM = new THREE.Vector3(), FLEX_LOOK = new THREE.Vector3();
@@ -639,6 +831,8 @@ function newRound() {
   if (obj) { scene.remove(obj.mesh); obj = null; }
   clearFragments();
   speedFx.reset();
+  resetThrills();
+  zones.build(Math.max(220, save.best * 1.25));
   pads.forEach(p => scene.remove(p.mesh)); pads = [];
   for (let i = 0; i < lvl('pads'); i++) {
     let z = 0;
@@ -747,7 +941,7 @@ let camZoom = 0, rollK = 0, camInit = true;
 function release() {
   const th = equipped();
   const strength = 1 + lvl('arm') * 0.08;
-  const speed = (16 + power * 36) * strength;
+  const speed = (16 + power * 36) * strength * timingSpeed();
   thrower.R.anchor.getWorldPosition(handPos);
   thrower.R.anchor.visible = false;
   const mesh = buildModel(th.id);
@@ -762,6 +956,9 @@ function release() {
     th, mesh, body, pos: body.pos, vel: body.vel, // pos/vel are the body's own vectors
     rot: 0, fuel: th.thrust ? 4.3 : 0, rolling: false, stopped: false, bonus: 0, smashed: 0, skips: 0, inWater: false, waterT: 0,
     physOrient: SPIN_FROM_RELEASE.has(th.id), breaks: 0, size: 1, squash: V3(1, 1, 1), sleepT: 0, lastTouch: -9, lastImpactFx: -9,
+    // thrills: timing bonus, the record to beat, bounce combo, boost rings and updrafts, first landing
+    timing, timingCash, gold: timing === 'perfect', record: save.best, recordHit: false,
+    combo: 0, maxCombo: 0, clock: 0, airT: 0, contactT: 0, lastHop: -9, rings: 0, drafts: 0, draft: null, landed: false,
   };
   releaseSpin(obj);
   syncObjMesh(1);
@@ -772,6 +969,7 @@ function release() {
   relCam.copy(camera.position); chaseCam.copy(camera.position);
   holdLook.copy(lookTarget); chaseLook.copy(lookTarget);
   burst(handPos, '#ffffff', 10 + power * 22, 3 + power * 5, 0.14, 0.35);
+  if (timing === 'perfect') { burst(handPos, '#ffd84a', 34, 7, 0.3, 0.6); beep(1760, 0.3, 'sine', 0.04); }
   addShake(0.1 + power * 0.18);
   beep(220, 0.12, 'square');
 }
@@ -779,12 +977,13 @@ function release() {
 function input() {
   if ($('shop').style.display === 'block') return;
   if (flex.t >= 0) { endFlex(); return; }
+  if (cine.active) { endCinematic(); return; }
   if (phase === 'angle') {
     phase = 'power'; meterT = 0;
     $('powerWrap').classList.remove('dim');
-    $('hint').textContent = 'Tap to set the POWER';
+    $('hint').textContent = 'Tap to set the POWER · ⭐ top = PERFECT';
     beep(440, 0.06);
-  } else if (phase === 'power') startSwing();
+  } else if (phase === 'power') { judgeTiming(); startSwing(); }
 }
 canvas.addEventListener('pointerdown', e => { e.preventDefault(); input(); });
 window.addEventListener('keydown', e => {
@@ -792,6 +991,7 @@ window.addEventListener('keydown', e => {
   e.preventDefault();
   if ($('shop').style.display === 'block') return;
   if (jpShow.active) jackpotTap();
+  else if (cine.active) endCinematic();
   else if (phase === 'done') newRound(); else input();
 });
 
@@ -944,11 +1144,13 @@ function settleBody(b, h, state) {
   return state.sleepT > 0.3;
 }
 
+const _pp = new THREE.Vector3();
 function stepPhysics(dt) {
   const o = obj, th = o.th, b = o.body;
   const n = Math.max(SUBSTEPS, Math.ceil(dt / MAX_H)), h = dt / n;
   const dragK = th.drag * Math.pow(0.9, lvl('aero'));
   for (let i = 0; i < n; i++) {
+    o.clock += h;
     if (!b.touching) { // air: drag, lift and a little spin damping
       const sp = b.vel.length();
       b.vel.addScaledVector(b.vel, -sp * dragK * h);
@@ -961,13 +1163,31 @@ function stepPhysics(dt) {
     }
     if (o.fuel > 0) { o.fuel -= h; b.vel.addScaledVector(dir.copy(b.vel).normalize(), th.thrust * 13.3 * h); }
     b.vel.y -= G * th.mass * h;
+    _pp.copy(b.pos);
     integrateBody(b, h);
     if (!o.physOrient) b.q.copy(o.mesh.quaternion);
+    // boost rings shoot it forward; updrafts lift it
+    const ring = zones.ringCrossed(_pp, b.pos);
+    if (ring) ringBoost(o, ring);
+    const draft = zones.draftAt(b.pos);
+    if (draft) { if (b.vel.y < 32) b.vel.y = Math.min(32, b.vel.y + 62 * h); b.vel.z += 5 * h; }
+    if (draft !== o.draft) { o.draft = draft; if (draft && !draft.used) { draft.used = true; enterDraft(o, draft); } }
     if (water(o, h)) continue;
     // fences, crates, trees, rocks, buildings and the bridge rails
     const hit = world.collide(b, flightTime);
-    if (hit > 7) { b.contact.copy(b.pos); onImpact(o, hit, true); }
+    if (hit > 7) { b.contact.copy(b.pos); onImpact(o, hit, true); comboHop(o, b.pos); }
+    const wasTouching = b.touching;
     const impact = collideGround(b);
+    // bounce combo: each touch-down after real air time counts; resting on the ground ends the chain
+    if (b.touching) {
+      if (!wasTouching && o.airT >= 0.28 && impact > 6) comboHop(o, b.contact);
+      o.airT = 0; o.contactT += h;
+      if (o.contactT > 0.35 && o.combo) endCombo(o);
+      if (!o.landed || impact > 22) { // the first landing (and any huge one after a boost) gets the full show
+        const first = !o.landed; o.landed = true;
+        if (impact > 6) landingFX(o, impact, first);
+      }
+    } else { o.airT += h; o.contactT = 0; }
     if (b.touching) {
       o.lastTouch = flightTime;
       if (!o.physOrient) startSpin(o);
@@ -1013,6 +1233,7 @@ function water(o, h) {
       b.w.multiplyScalar(0.8);
       world.splash(b.pos.x, b.pos.z, 0.25, true);
       toast(`💦 Skip${o.skips > 1 ? ' x' + o.skips : ''}!`);
+      comboHop(o, b.pos);
       return false;
     }
     o.inWater = true; o.waterT = 0;
@@ -1299,7 +1520,9 @@ function finish() {
   phase = 'done';
   const meters = Math.max(0, Math.floor(obj.pos.z));
   const mult = (1 + lvl('cash') * 0.25) * obj.th.value;
-  const base = Math.floor(meters * mult) + obj.bonus;
+  if (obj.combo) endCombo(obj);
+  // perfect timing and bounce combos multiply the distance money
+  const base = Math.floor(meters * mult * obj.timingCash * comboMult(obj.maxCombo)) + obj.bonus;
   const jackpot = Math.random() < jackpotChance; // pure luck: 25% of throws
   const jackMult = jackpot ? rollMultiplier() : 1;
   const earned = base * jackMult;
@@ -1308,14 +1531,18 @@ function finish() {
   if (newBest) save.best = meters;
   persist();
   orbitA = Math.atan2(camera.position.x - obj.pos.x, camera.position.z - obj.pos.z);
-  const res = { meters, base, jackMult, earned, newBest, bonus: obj.bonus, smashed: obj.smashed };
-  if (jackpot) startJackpot(res); else showResult(res);
+  const res = { meters, base, jackMult, earned, newBest, bonus: obj.bonus, smashed: obj.smashed,
+    timing: obj.timing, timingCash: obj.timingCash, combo: obj.maxCombo, rings: obj.rings };
+  startCinematic(res); // the result (or the jackpot show) follows the landing show
 }
 
 function showResult(r) {
   $('rDist').textContent = r.meters + ' m';
   $('rEarn').innerHTML = (r.jackMult > 1 ? `<div class="jpLine">🎰 JACKPOT x${r.jackMult}!</div>` : '')
     + '+' + fmt(r.earned) + (r.bonus ? ` <span class="small">(incl. ${fmt(r.bonus * r.jackMult)} coins${r.smashed ? ` & ${r.smashed} smashed` : ''})</span>` : '');
+  const lines = bonusLines(r);
+  $('rExtras').innerHTML = lines.join('<br>');
+  $('rExtras').style.display = lines.length ? 'block' : 'none';
   $('rBest').textContent = r.newBest ? '🏆 NEW BEST!' : 'Best: ' + save.best + ' m';
   $('result').style.display = 'block';
   if (r.newBest) {
@@ -1461,6 +1688,7 @@ function update(dt, time) {
     n.setAttribute('y2', (100 - 80 * Math.sin(angle)).toFixed(1));
     $('angleText').textContent = deg + '°';
     $('powerFill').style.width = (power * 100).toFixed(1) + '%';
+    $('powerBar').classList.toggle('hot', phase === 'power' && power >= PERFECT_AT);
     aimArrow.rotation.x = Math.PI / 2 - angle;
     const len = 1.2 + power * 2.2;
     shaft.scale.y = len; headM.position.y = len + 0.2;
@@ -1533,6 +1761,7 @@ function update(dt, time) {
     flightTime += dt;
     prevObjPos.copy(obj.pos);
     stepPhysics(dt);
+    if (!obj.recordHit && obj.record >= 25 && obj.pos.z > obj.record) recordMoment();
     syncObjMesh(1 - Math.exp(-dt * 12));
     puffT -= dt;
     if (obj.fuel > 0) {
@@ -1556,6 +1785,9 @@ function update(dt, time) {
   // coins spin, pads scroll
   for (const c of coins) c.mesh.rotation.y = Math.sin(time * 1.5 + c.mesh.position.z) * 1.1;
   chevTex.offset.y = (chevTex.offset.y + dt * 1.5) % 1;
+  zones.update(dt, time, emit, camera.position);
+  landing.update(dt, time);
+  updateLetterbox();
   if (bestFlag.visible) bestFlag.userData.cloth.rotation.y = Math.sin(time * 3) * 0.25;
 
   updateParticles(dt);
@@ -1581,7 +1813,7 @@ function update(dt, time) {
   // wind trails, speed streaks and screen speed lines on powerful throws
   if (obj) tmp.copy(obj.pos).project(camera);
   fxCtx.active = flying; fxCtx.screen.x = obj ? tmp.x : 0; fxCtx.screen.y = obj ? tmp.y : 0;
-  if (obj) { fxCtx.pos = obj.pos; fxCtx.vel = obj.vel; fxCtx.R = obj.body.R; fxCtx.power = obj.power; fxCtx.rolling = obj.rolling; fxCtx.inWater = obj.inWater; }
+  if (obj) { fxCtx.pos = obj.pos; fxCtx.vel = obj.vel; fxCtx.R = obj.body.R; fxCtx.power = obj.power; fxCtx.rolling = obj.rolling; fxCtx.inWater = obj.inWater; fxCtx.gold = obj.gold; }
   speedFx.update(dt, fxCtx);
   // a ring marks the object when it is far from the camera (very high throws)
   if (obj && phase === 'flying' && !obj.rolling) {
@@ -1710,6 +1942,14 @@ function updateCamera(dt) {
     camera.position.lerpVectors(relCam, chaseCam, b);
     lookTarget.lerpVectors(holdLook, chaseLook, b);
     fov = 60 + (spK * 14 + camZoom * 8) * b;
+  } else if (phase === 'done' && cine.active) {
+    // the landing show: swoop down low beside the object and circle it slowly
+    orbitA += dt * 0.45;
+    const p = obj.mesh.position;
+    tmp.set(p.x + Math.sin(orbitA) * 5, p.y + 1.2, p.z + Math.cos(orbitA) * 5);
+    camera.position.lerp(tmp, k * 0.8);
+    lookTarget.lerp(_v.set(p.x, p.y + 0.6, p.z), k * 1.4);
+    fov = 52;
   } else if (phase === 'done') {
     orbitA += dt * (jpShow.active ? 0.6 : 0.35);
     const p = obj.mesh.position, rad = jpShow.active ? 13 : 8;
@@ -1829,6 +2069,7 @@ function loop(now) {
   const real = Math.min(0.05, (now - last) / 1000); last = now;
   let dt = real * debug.timeScale;
   if (hitStop > 0) { hitStop -= real; dt *= 0.12; } // freeze-frame on big hits
+  dt *= slowMoScale(real); // slow motion (passing the record, big landings)
   simTime += dt;
   update(dt, simTime);
   renderer.render(scene, camera);
@@ -1844,6 +2085,7 @@ window.__toss = {
   get phase() { return phase; }, get obj() { return obj; }, save,
   camPos: () => [camera.position.x, camera.position.y, camera.position.z, Math.round(camera.fov)], flightTime: () => flightTime,
   set: (a, p) => { angle = a; power = p; }, startSwing, newRound, persist,
+  get power() { return power; }, tap: () => input(), zones, slowMo: () => slowMo.t >= 0, cine: () => cine.active,
   setJackpotChance: c => { jackpotChance = c; },
   debug, V3: (x, y, z) => new THREE.Vector3(x, y, z), world, wildlife, fx: speedFx, audioState: () => ambience.state(),
   // Look at any spot (for screenshots): builds the world there at once.
@@ -1865,7 +2107,7 @@ window.__toss = {
       if (obj.lastTouch > wasTouching + 0.1) { bounces++; if (first == null) first = +obj.pos.z.toFixed(1); }
       wasTouching = obj.lastTouch;
     }
-    const r = { dist: +obj.pos.z.toFixed(1), first, x: +obj.pos.x.toFixed(1), t: +flightTime.toFixed(1), bounces, breaks: obj.breaks, frags: frags.length };
+    const r = { dist: +obj.pos.z.toFixed(1), first, x: +obj.pos.x.toFixed(1), t: +flightTime.toFixed(1), bounces, breaks: obj.breaks, frags: frags.length, rings: obj.rings, drafts: obj.drafts, combo: obj.maxCombo };
     save.equipped = keep.eq; save.up = keep.up; Object.assign(th, thKeep); newRound();
     return r;
   },

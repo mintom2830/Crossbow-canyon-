@@ -7,13 +7,31 @@ no install, server or internet connection needed.
 
 ## How to play
 1. Tap (or press Space) to lock in the **angle**. Watch the dial at the bottom, or your thrower's pointing arm.
-2. Tap again to lock in the **power**.
+2. Tap again to lock in the **power**. Stop the meter at the very top (the gold zone) for a **PERFECT** throw.
 3. Your thrower winds up (knee lift and lean back), strides forward and whips it over the top. The camera holds on the
    follow-through for a moment, then chases your throw down the field as it flies, bounces, tumbles and rolls.
 4. You earn money for every meter. Grab floating gold coins in the air for bonus cash.
 5. Spend money in the **Shop** on better things to throw and upgrades.
 
 The red **BEST** flag on the field marks your record.
+
+## Every throw is exciting
+- **Perfect timing:** stop the power meter in the gold zone at the top for **PERFECT!** (+10% throw power, +25% money,
+  and a gold wind trail). Each perfect in a row adds another +10% money (up to +75%). Just below it, the white zone
+  gives **GREAT!** (+4% power, +10% money).
+- **Record slow motion:** when your throw flies past your BEST flag, time slows right down, cinema bars slide in,
+  **NEW RECORD!** flashes up and confetti bursts from the flag.
+- **Wind trails grow with speed:** the faster your throw goes, the longer, wider and brighter its wind trail, with more
+  swirls of air. Very fast throws turn icy blue and set off a sonic-boom ring.
+- **Bounce combos:** every bounce in a row (off the ground, off obstacles, or skipping on water) builds a combo shown on
+  the right of the screen. Each bounce after the first adds +15% to the throw's money, up to x3.
+- **Boost zones:** gold **boost rings** float over the field: fly through one to get shot forward. Swirling **updrafts**
+  (columns of wind) lift anything that flies or rolls into them. They move around every throw and reach further as your
+  record grows.
+- **Cinematic landings:** a hard first landing sends a shockwave ring over the ground and throws up a crown of dust with a
+  deep thud, and a big one slows time for a moment. When your throw stops, cinema bars slide in, the camera swoops down
+  beside it, a flag springs up, and the distance slams onto the screen with your bonuses before the result appears
+  (tap to skip).
 
 ## A living world
 The field is a colorful cartoon valley that goes on and on, built as you throw (no loading screens). The middle lane
@@ -86,8 +104,8 @@ hits them hard enough, and each one smashed pays a little bonus. Trees, rocks an
 - **High throws:** when your throw goes way up, the camera pulls back and looks up at it so you can see both the throw and the
   valley ahead. A small ring marks your throw when it is far away.
 - **Shake:** a small camera shake on hard landings, breaks, boost pads, big splashes and the jackpot. Soft landings don't shake.
-- **Speed:** powerful throws leave a white wind trail with swirls of air around it, air streaks rush past, and speed lines
-  appear around the edge of the screen.
+- **Speed:** powerful throws leave a white wind trail with swirls of air around it that grows with speed, air streaks rush
+  past, and speed lines appear around the edge of the screen.
 - **Contact shadows:** soft shadows under your throw, broken pieces, your thrower and the animals. They fade and spread as
   things fly higher. Trees, rocks and landmarks have soft shadows at their base.
 - **Physics:** throws spin in the air the way they really would (a football spirals, a frisbee spins flat and tilts as it
@@ -156,8 +174,10 @@ npm run build   # bundles src/main.js + three.js into index.html
 
 | File | What it does |
 |---|---|
-| `main.js` | Thrower, throwables, physics, camera, shop, money, jackpot, HUD |
+| `main.js` | Thrower, throwables, physics, camera, shop, money, jackpot, HUD, perfect timing, combos, slow motion, landing show |
 | `fx.js` | Wind trails, air streaks and screen speed lines for fast throws |
+| `zones.js` | Boost rings and updrafts along the lane |
+| `landing.js` | Landing shockwaves and the flag that springs up where a throw stops |
 | `terrain.js` | The shape of the land: heights, rivers, surfaces and the five areas (all pure functions of x, z) |
 | `world.js` | Builds and streams the world: terrain chunks, grass, trees, props, rivers, bridges, sky, weather, effects |
 | `models.js` | Low-poly models for trees, rocks, flowers, props, landmarks and bridges |

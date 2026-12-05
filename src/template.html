@@ -17,7 +17,11 @@
   #aim { display: flex; align-items: flex-end; gap: 14px; background: rgba(0,0,0,.45); padding: 10px 14px; border-radius: 16px; }
   #aim svg { display: block; }
   #powerWrap { display: flex; flex-direction: column; gap: 6px; color: #fff; font-weight: 800; font-size: 13px; letter-spacing: .5px; }
-  #powerBar { width: 170px; height: 18px; background: rgba(255,255,255,.15); border-radius: 9px; overflow: hidden; }
+  #powerBar { position: relative; width: 170px; height: 18px; background: rgba(255,255,255,.15); border-radius: 9px; overflow: hidden; transition: box-shadow .08s; }
+  #powerBar .pz { position: absolute; top: 0; bottom: 0; pointer-events: none; }
+  #powerBar .great { left: 88%; width: 8%; background: rgba(255,255,255,.22); border-left: 2px solid rgba(255,255,255,.75); }
+  #powerBar .perfect { left: 96%; right: 0; background: rgba(255,236,140,.6); border-left: 2px solid #fff; }
+  #powerBar.hot { box-shadow: 0 0 10px 3px rgba(255,220,80,.95); }
   #powerFill { height: 100%; width: 0%; background: linear-gradient(90deg, #3ddc5a, #ffd84a 60%, #ff3b3b); border-radius: 9px; }
   .dim { opacity: .45; }
   #hint { color: #fff; background: rgba(0,0,0,.5); padding: 10px 18px; border-radius: 12px; font-weight: 800; font-size: 17px; text-align: center; }
@@ -101,10 +105,41 @@
   .area.locked .icon { filter: grayscale(1) brightness(.6); }
   .area .bar { height: 6px; background: #3a3e58; border-radius: 3px; margin-top: 5px; overflow: hidden; }
   .area .bar div { height: 100%; background: linear-gradient(90deg, #3ddc5a, #9ef06a); }
+  /* ---------- Thrills: timing, combos, cinema bars, distance stamp ---------- */
+  #timing { position: fixed; left: 50%; top: 54%; transform: translateX(-50%); pointer-events: none; font-weight: 900; white-space: nowrap; display: none; text-align: center; z-index: 5; }
+  #timing.on { display: block; animation: tpop 1.3s ease-out forwards; }
+  #timing .t { font-size: clamp(36px, 10vw, 54px); letter-spacing: 2px; }
+  #timing.perfect .t { color: #ffe14d; text-shadow: 0 3px 0 #b8560f, 0 6px 0 rgba(0,0,0,.2), 0 0 26px rgba(255,200,0,.95); }
+  #timing.great .t { color: #8ff3ff; text-shadow: 0 3px 0 #1d6b8a, 0 0 18px rgba(80,220,255,.8); }
+  #timing .s { font-size: 15px; color: #fff; text-shadow: 0 2px 4px rgba(0,0,0,.7); margin-top: 2px; }
+  @keyframes tpop { 0% { transform: translateX(-50%) scale(.3); opacity: 0 } 12% { transform: translateX(-50%) scale(1.18); opacity: 1 } 22% { transform: translateX(-50%) scale(1) } 75% { opacity: 1 } 100% { transform: translateX(-50%) translateY(-34px); opacity: 0 } }
+  #combo { position: fixed; right: 14px; top: 36%; text-align: right; pointer-events: none; display: none; --c: #fff; z-index: 5; }
+  #combo.on { display: block; }
+  #comboN { font-size: 50px; font-weight: 900; line-height: 1; color: var(--c); text-shadow: 0 3px 0 rgba(0,0,0,.45), 0 0 18px var(--c); transform-origin: right center; }
+  #comboL { font-size: 13px; font-weight: 900; letter-spacing: 1.5px; color: #fff; text-shadow: 0 2px 4px rgba(0,0,0,.7); }
+  #comboM { font-size: 17px; font-weight: 900; color: #ffd84a; text-shadow: 0 2px 4px rgba(0,0,0,.7); }
+  #combo.pop #comboN { animation: cpop .32s cubic-bezier(.2,1.8,.4,1); }
+  #combo.fade { animation: cfade .9s .7s forwards; }
+  @keyframes cpop { from { transform: scale(1.9) rotate(-8deg) } to { transform: none } }
+  @keyframes cfade { to { opacity: 0; transform: translateX(40px) } }
+  #letterbox::before, #letterbox::after { content: ''; position: fixed; left: 0; right: 0; height: 0; background: #000; pointer-events: none; transition: height .45s cubic-bezier(.3,.8,.3,1); }
+  #letterbox::before { top: 0; } #letterbox::after { bottom: 0; }
+  #letterbox.on::before, #letterbox.on::after { height: 9vh; }
+  #stamp { position: fixed; left: 50%; top: 36%; transform: translate(-50%, -50%); text-align: center; pointer-events: none; display: none; z-index: 6; white-space: nowrap; }
+  #stamp.on { display: block; }
+  #stampN { font-size: clamp(56px, 16vw, 118px); font-weight: 900; color: #fff; letter-spacing: 2px; text-shadow: 0 4px 0 #b8560f, 0 9px 0 rgba(0,0,0,.25), 0 0 34px rgba(255,200,80,.85); }
+  #stamp.slam #stampN { animation: slam .42s cubic-bezier(.3,1.5,.5,1) both; }
+  #stampS { margin-top: 2px; font-size: 17px; font-weight: 900; color: #ffe9a0; text-shadow: 0 2px 6px rgba(0,0,0,.75); }
+  #stampS .nb { font-size: 26px; color: #7dff6b; margin-bottom: 2px; }
+  #stamp.slam #stampS { animation: rise .5s .3s both; }
+  @keyframes slam { 0% { transform: scale(3.4) rotate(-10deg); opacity: 0 } 55% { transform: scale(.9) rotate(1deg); opacity: 1 } 100% { transform: scale(1) rotate(-2deg) } }
+  @keyframes rise { from { transform: translateY(16px); opacity: 0 } to { transform: none; opacity: 1 } }
+  #result .extras { font-size: 14px; color: #ffe9a0; font-weight: 800; margin: -2px 0 6px; line-height: 1.45; }
 </style>
 </head>
 <body>
 <canvas id="game"></canvas>
+<div id="letterbox"></div>
 <div id="hud">
   <div>
     <div class="pill" id="money">$0</div><br>
@@ -126,7 +161,7 @@
     </svg>
     <div id="powerWrap">
       <span>POWER</span>
-      <div id="powerBar"><div id="powerFill"></div></div>
+      <div id="powerBar"><div id="powerFill"></div><div class="pz great"></div><div class="pz perfect"></div></div>
     </div>
   </div>
   <div id="hint">Tap to set the ANGLE</div>
@@ -134,6 +169,9 @@
 <div id="speedFx"></div>
 <div id="vignette"></div>
 <div id="toasts"></div>
+<div id="timing"></div>
+<div id="combo"><div id="comboN">x2</div><div id="comboL">BOUNCE COMBO</div><div id="comboM"></div></div>
+<div id="stamp"><div id="stampN"></div><div id="stampS"></div></div>
 <div id="flexMsg"><div id="flexTitle"></div><div id="flexSub"></div></div>
 <div id="jackpot">
   <div class="dim"></div>
@@ -150,6 +188,7 @@
 <div id="result">
   <h2 id="rDist">0 m</h2>
   <div class="earn" id="rEarn">+$0</div>
+  <div class="extras" id="rExtras"></div>
   <div class="best" id="rBest"></div>
   <button id="again">Throw again</button>
 </div>
