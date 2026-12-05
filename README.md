@@ -375,20 +375,29 @@ The shop has three tabs and uses as few words as it can: numbers, icons and bars
   its perks as stars. Tap a badge for its details.
 - **Areas:** how far you are from each area and its discovery bonus.
 
-Ten upgrades in four groups. Each has levels, and most unlock **perks** (⭐) at milestone levels.
+Ten upgrades in four groups. Each has levels, and most unlock **perks** (⭐) at milestone levels. Every level is a step
+you can feel: the first levels are the biggest jumps (one level of Strength, Aerodynamics, Bounce or Rolling adds
+roughly 10–30% to a ball's distance), and the later ones keep adding, levelling off so that stacking every upgrade doesn't
+run away.
 
 | Upgrade | Effect | Perks |
 |---|---|---|
-| 💪 Strength | Throw farther (+8% power a level) | Lv 10 **Sweet Spot**: the PERFECT zone is twice as wide · Lv 25 **Titan Throw**: PERFECT throws get +15% power |
-| 🌬️ Aerodynamics | Less air resistance (-10% a level) | Lv 10 **Glider**: everything glides a little · Lv 20 **Slipstream**: boost rings and updrafts push 25% harder |
+| 💪 Strength | Throw farther (+10% throw speed a level); the crack of air at the release grows with it | Lv 10 **Sweet Spot**: the PERFECT zone is twice as wide · Lv 25 **Titan Throw**: PERFECT throws get +15% power |
+| 🌬️ Aerodynamics | Less air resistance (-26% at level 1, down to -85% at the top) and a little glide that carries your throw farther | Lv 10 **Glider**: everything glides a little · Lv 20 **Slipstream**: boost rings and updrafts push 25% harder |
 | 🚀 Rocket Boost | Tap while flying to accelerate midair (+12 to +34 m/s per boost) | Lv 4 / 8 / 12: 2, 3, then 4 boosts per throw · Lv 12 **Afterburner**: boosts lift you higher |
-| 🦘 Bounce | Bounce higher (+4% a level) | Lv 8 **Combo King**: each combo bounce pays +20% instead of +15% |
-| 🎳 Rolling | Travel farther after landing: less ground friction, grip and rolling resistance | Lv 10 **All-Terrain**: mud, sand and snow slow you no more than grass |
-| ⚡ Boost Pads | Pads on the field that launch you when you land on them | — |
-| 🍀 Luck | Find rare rewards: 💎 gems (worth 4 coins), 🌟 lucky stars (12 coins), 🧰 treasure chests, 🪙 golden coins (100 coins), and bigger jackpots | Lv 5 **Treasure Hunter**: a chest on every throw · Lv 10 **Golden Touch**: jackpot chance 25% → 33% |
-| 🧲 Magnet | Collect nearby coins: coins and gems within range fly to your throw (up to 19 m), and chests open from further away | Lv 6 **Coin Shower**: 50% more coins and gems |
-| 💰 Cash per Meter | More money for every meter | — |
-| 🐢 Slow Meter | Slower aim meters for easier aiming | — |
+| 🦘 Bounce | Bounce much higher (the less bouncy the thing you throw, the more it gains: a rock bounces 85% higher at level 1), and hard landings cost less forward speed, so it skips on down the field; a green puff on every big bounce | Lv 8 **Combo King**: each combo bounce pays +20% instead of +15% |
+| 🎳 Rolling | Travel farther after landing: less ground friction, grip and rolling resistance (-23% at level 1, down to -65%), and every touch of the ground costs less speed, so even a tumbling rock rolls on | Lv 10 **All-Terrain**: mud, sand and snow slow you no more than grass |
+| ⚡ Boost Pads | Pads on the field that launch you when you land on them: one more pad a level, and every pad launches 6% harder a level | — |
+| 🍀 Luck | Find rare rewards: 💎 gems (worth 4 coins), 🌟 lucky stars (12 coins), 🧰 treasure chests, 🪙 golden coins (100 coins), and bigger jackpots; at level 10 about half the coins are gems, a golden coin turns up on half the throws, and chests and discoveries pay three times as much | Lv 5 **Treasure Hunter**: a chest on every throw · Lv 10 **Golden Touch**: jackpot chance 25% → 33% |
+| 🧲 Magnet | Collect nearby coins: coins and gems within range fly to your throw (6 m at level 1, up to 29 m), and chests open from further away | Lv 6 **Coin Shower**: 50% more coins and gems |
+| 💰 Cash per Meter | More money for every meter (+30% a level) | — |
+| 🐢 Slow Meter | Slower aim meters (-15% a level) and a wider PERFECT zone (+15% a level) | — |
+
+**Your upgrades at work:** during a throw, a chip pops up on the left each time one of your upgrades does its thing,
+with what it did: 💪 the extra throw speed at the release, 🌬️ the drag it cut, 🦘 how much higher it bounces, 🎳 the
+friction it saved once it rolls on, ⚡ a pad's launch, 🧲 the Magnet's reach as it pulls a coin in, 🍀 a rare find,
+🚀 each boost, 💰 the money multiplier at the end and 🐢 the slower meter while you aim. Upgrades you bought since your
+last throw get a **NEW** tag, so you can see them work straight away.
 
 **Treasure chests** sit on the ground near the lane with a beam of light above them: get your throw to them (rolling
 in works) and they burst open with gold. Progress saves automatically in your browser.

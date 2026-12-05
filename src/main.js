@@ -33,37 +33,53 @@ const THROWABLES = [
 // (perks: [level, name, what it does]).
 const UP_CATS = [['throw', '🎯 Throwing'], ['ground', '🌱 Landing & ground'], ['reward', '💰 Rewards'], ['skill', '🎮 Skill']];
 const UPGRADES = [
-  { id: 'arm', cat: 'throw', name: 'Strength', icon: '💪', note: 'Throw farther', fx: l => `+${l * 8}%`, base: 50, growth: 1.55, max: 30, desc: l => `Throw power +${l * 8}%`,
+  { id: 'arm', cat: 'throw', name: 'Strength', icon: '💪', note: 'Throw farther', fx: l => `+${Math.round((armMult(l) - 1) * 100)}%`, base: 50, growth: 1.55, max: 30, desc: l => `Throw speed +${Math.round((armMult(l) - 1) * 100)}%`,
     perks: [[10, 'Sweet Spot', 'the PERFECT zone on the power meter is twice as wide'], [25, 'Titan Throw', 'PERFECT throws get +15% power instead of +10%']] },
-  { id: 'aero', cat: 'throw', name: 'Aerodynamics', icon: '🌬️', note: 'Less air resistance: throws keep their speed', fx: l => `-${Math.round((1 - Math.pow(0.9, l)) * 100)}%`, base: 120, growth: 1.6, max: 20, desc: l => `Air resistance -${Math.round((1 - Math.pow(0.9, l)) * 100)}%`,
+  { id: 'aero', cat: 'throw', name: 'Aerodynamics', icon: '🌬️', note: 'Less air resistance and a little glide: throws keep their speed and carry farther', fx: l => `-${Math.round((1 - aeroDrag(l)) * 100)}%`, base: 120, growth: 1.6, max: 20,
+    desc: l => l ? `Air resistance -${Math.round((1 - aeroDrag(l)) * 100)}%, and a little glide` : 'Normal air resistance',
     perks: [[10, 'Glider', 'everything you throw glides a little, like a frisbee'], [20, 'Slipstream', 'boost rings and updrafts push 25% harder']] },
   { id: 'rocket', cat: 'throw', name: 'Rocket Boost', icon: '🚀', note: 'Tap while flying to accelerate midair', fx: l => l ? `${rocketCharges(l)}× ${rocketDV(l)} m/s` : 'off', base: 800, growth: 1.75, max: 12,
     desc: l => l ? `${rocketCharges(l)} boost${rocketCharges(l) > 1 ? 's' : ''} per throw, +${rocketDV(l)} m/s each` : 'Tap while flying to boost (locked)',
     perks: [[4, 'Second Burn', '2 boosts per throw'], [8, 'Third Burn', '3 boosts per throw'], [12, 'Afterburner', '4 boosts, and each one lifts you higher']] },
-  { id: 'bounce', cat: 'ground', name: 'Bounce', icon: '🦘', note: 'Bounce higher', fx: l => `+${l * 4}%`, base: 200, growth: 1.65, max: 15, desc: l => `Bounce +${l * 4}%`,
+  { id: 'bounce', cat: 'ground', name: 'Bounce', icon: '🦘', note: 'Bounce higher (the less bouncy the thing you throw, the more it gains)', fx: l => `+${Math.round(bounceGain(equipped().bounce, l) * 100)}%`, base: 200, growth: 1.65, max: 15,
+    desc: l => `${equipped().name}: bounces ${Math.round(bounceGain(equipped().bounce, l) * 100)}% higher`,
     perks: [[8, 'Combo King', 'each combo bounce pays +20% instead of +15%']] },
-  { id: 'roll', cat: 'ground', name: 'Rolling', icon: '🎳', note: 'Travel farther after landing', fx: l => `-${Math.round((1 - rollFactor(l)) * 100)}%`, base: 150, growth: 1.6, max: 15, desc: l => `Ground friction -${Math.round((1 - rollFactor(l)) * 100)}%`,
+  { id: 'roll', cat: 'ground', name: 'Rolling', icon: '🎳', note: 'Travel farther after landing', fx: l => `-${Math.round((1 - rollFactor(l)) * 100)}%`, base: 150, growth: 1.6, max: 15, desc: l => `Ground friction -${Math.round((1 - rollFactor(l)) * 100)}%: rolls and slides on farther`,
     perks: [[10, 'All-Terrain', 'mud, sand and snow slow you no more than grass']] },
-  { id: 'pads', cat: 'ground', name: 'Boost Pads', icon: '⚡', note: 'Pads on the field that launch you', fx: l => `${l} pads`, base: 500, growth: 1.8, max: 10, desc: l => `${l} boost pads on the field` },
+  { id: 'pads', cat: 'ground', name: 'Boost Pads', icon: '⚡', note: 'Pads on the field that launch you', fx: l => `${l} pad${l === 1 ? '' : 's'}`, base: 500, growth: 1.8, max: 10,
+    desc: l => l ? `${l} boost pad${l === 1 ? '' : 's'} on the field${l > 1 ? `, each launching ${Math.round((padPower(l) - 1) * 100)}% harder` : ''}` : 'No pads yet' },
   { id: 'luck', cat: 'reward', name: 'Luck', icon: '🍀', note: 'Find rare rewards: 💎 gems, 🌟 lucky stars, 🧰 chests, 🪙 golden coins, bigger 🎰 jackpots', fx: l => `💎 ${Math.round(gemChance(l) * 100)}%`, base: 400, growth: 1.9, max: 10,
     desc: l => `💎 ${Math.round(gemChance(l) * 100)}% 🌟 ${Math.round(starChance(l) * 100)}% 🧰 ${Math.round(chestChance(l) * 100)}% 🪙 ${Math.round(goldenChance(l) * 100)}% 🎰x25+ ${bigJackpotPct(l)}%`,
     perks: [[5, 'Treasure Hunter', 'a treasure chest on every throw'], [10, 'Golden Touch', 'jackpot chance 25% → 33%']] },
   { id: 'magnet', cat: 'reward', name: 'Magnet', icon: '🧲', note: 'Collect nearby coins and gems', fx: l => `${magnetR(l).toFixed(0)} m`, base: 200, growth: 1.65, max: 10,
     desc: l => l ? `Pulls in coins and gems within ${magnetR(l).toFixed(0)} m` : 'Coins only when you touch them (3 m)',
     perks: [[6, 'Coin Shower', '50% more coins and gems on the field']] },
-  { id: 'cash', cat: 'reward', name: 'Cash per Meter', icon: '💰', note: 'More money for every meter', fx: l => `x${(1 + l * 0.25).toFixed(2)}`, base: 300, growth: 1.7, max: 25, desc: l => `Money x${(1 + l * 0.25).toFixed(2)}` },
-  { id: 'meter', cat: 'skill', name: 'Slow Meter', icon: '🐢', note: 'Easier aiming', fx: l => `-${l * 12}%`, base: 250, growth: 2.0, max: 5, desc: l => `Aim meters ${l * 12}% slower` },
+  { id: 'cash', cat: 'reward', name: 'Cash per Meter', icon: '💰', note: 'More money for every meter', fx: l => `x${cashMult(l).toFixed(1)}`, base: 300, growth: 1.7, max: 25, desc: l => `Money x${cashMult(l).toFixed(1)}` },
+  { id: 'meter', cat: 'skill', name: 'Slow Meter', icon: '🐢', note: 'Easier aiming: slower meters and a wider PERFECT zone', fx: l => `-${Math.round(meterSlow(l) * 100)}%`, base: 250, growth: 2.0, max: 5,
+    desc: l => l ? `Aim meters ${Math.round(meterSlow(l) * 100)}% slower, PERFECT zone ${Math.round(perfectWide(l) * 100)}% wider` : 'Normal speed' },
 ];
 const perk = (id, at) => lvl(id) >= at;
-// Upgrade effects
+// Upgrade effects. Every level is a step you can see: the first levels are the biggest jumps and the later ones
+// still clearly add to them.
+const armMult = l => 1 + 0.1 * l;                              // throw speed
+const aeroDrag = l => 0.15 + 0.85 * Math.pow(0.7, l);          // air resistance factor
+const aeroLift = l => 0.12 * (1 - Math.pow(0.6, l));           // ... and a little carry, like a frisbee's lift
+const bounceE = (e, l) => Math.min(0.86, 1 - (1 - e) * Math.pow(0.88, l)); // springiness (low-bounce things gain most)
+const bounceGain = (e, l) => Math.pow(bounceE(e, l) / e, 2) - 1; // how much higher it bounces (height goes with e^2)
+const bounceKeep = l => 0.35 * (1 - Math.pow(0.6, l));         // share of the forward speed a hard landing would cost that it keeps
 const rocketCharges = l => (l ? 1 + Math.floor(l / 4) : 0);   // boosts per throw
 const rocketDV = l => 10 + 2 * l;                              // speed added by each boost (m/s)
-const rollFactor = l => Math.pow(0.94, l);                     // ground friction factor
-const magnetR = l => 3 + 1.6 * l;                              // coin pickup radius (m)
-const gemChance = l => 0.05 + 0.03 * l;                        // chance a coin is a gem instead
-const starChance = l => 0.01 + 0.012 * l;                      // ... or a lucky star
-const chestChance = l => (l >= 5 ? 1 : 0.2 + 0.08 * l);        // chance of a treasure chest on the field
-const goldenChance = l => 0.1 + 0.02 * l;                      // chance of a rare golden coin (worth 100 coins)
+const rollFactor = l => 0.35 + 0.65 * Math.pow(0.65, l);       // ground friction factor
+const rollKeep = l => 0.35 * (1 - Math.pow(0.45, l));           // share of the forward speed each touch of the ground would cost that it keeps
+const padPower = l => 1 + 0.06 * Math.max(0, l - 1);           // how hard the boost pads launch
+const magnetR = l => 3 + 2.6 * l;                              // coin pickup radius (m)
+const gemChance = l => 0.06 + 0.045 * l;                       // chance a coin is a gem instead
+const starChance = l => 0.015 + 0.02 * l;                      // ... or a lucky star
+const chestChance = l => (l >= 5 ? 1 : 0.25 + 0.15 * l);       // chance of a treasure chest on the field
+const goldenChance = l => 0.1 + 0.04 * l;                      // chance of a rare golden coin (worth 100 coins)
+const luckK = l => 1 + 0.15 * l;                               // jackpot odds (towards the big multipliers)
+const cashMult = l => 1 + 0.3 * l;                             // money for every meter
+const meterSlow = l => 0.15 * l;                               // how much slower the aiming meters move
 
 // =====================================================================
 // Save
@@ -88,14 +104,14 @@ const jpChance = () => jackpotChance * (perk('luck', 10) ? 4 / 3 : 1);
 const JP_MULTS = [3, 5, 10, 25, 50, 100];
 const JP_WEIGHTS = [40, 30, 17, 9, 3, 1];
 function rollMultiplier() {
-  const w = JP_WEIGHTS.map((x, i) => x * Math.pow(1 + 0.08 * lvl('luck'), i));
+  const w = JP_WEIGHTS.map((x, i) => x * Math.pow(luckK(lvl('luck')), i));
   let r = Math.random() * w.reduce((a, b) => a + b, 0);
   for (let i = 0; i < w.length; i++) { r -= w[i]; if (r <= 0) return JP_MULTS[i]; }
   return JP_MULTS[0];
 }
 // Chance (in %) that a jackpot pays x25 or more, at Luck level l.
 function bigJackpotPct(l) {
-  const w = JP_WEIGHTS.map((x, i) => x * Math.pow(1 + 0.08 * l, i));
+  const w = JP_WEIGHTS.map((x, i) => x * Math.pow(luckK(l), i));
   return Math.round(100 * (w[3] + w[4] + w[5]) / w.reduce((a, b) => a + b, 0));
 }
 const equipped = () => THROWABLES.find(x => x.id === save.equipped) || THROWABLES[0];
@@ -190,7 +206,7 @@ const zones = createZones({ scene, world });
 // cave, a beehive, a rainbow ring (discover.js). Each spot pays once, ever; the first of each kind gets a banner.
 const disc = createDiscoveries({
   scene, zones, emit, burst, sfx: { beep, sweep, noiseBurst, snd }, toast: h => toast(h), banner: (a, b, ms) => showBanner(a, b, ms), fmt, buildChest,
-  getSave: () => save, persist, luck: () => 1 + lvl('luck') * 0.1, reach: () => lvl('magnet') * 0.4,
+  getSave: () => save, persist, luck: () => 1 + lvl('luck') * 0.2, reach: () => lvl('magnet') * 0.6,
   kick: k => { addShake(k); hitStop = Math.max(hitStop, 0.04); fovKick = Math.max(fovKick, 0) + 12 * k; },
 });
 const landing = createLanding({ scene });
@@ -772,6 +788,7 @@ function collectPick(o, c) {
   burst(at, P.color, c.kind === 'coin' ? 26 : 46, c.kind === 'coin' ? 7 : 9, 0.4);
   if (c.kind === 'coin') { snd.coin(); return; } // a bright ting-ting, climbing the scale coin after coin
   o.finds[c.kind]++;
+  upTick('luck', `rare find <b>${P.label.split(' ')[0]}</b>`);
   toast(`${P.label} <b>+${fmt(v)}</b>`);
   burst(at, '#ffffff', 20, 6, 0.3, 0.6);
   snd.chimes(c.kind === 'star' ? [1046.5, 1318.5, 1568, 2093, 2637] : [1568, 2093, 2637], 0.06, 0.2);
@@ -798,8 +815,9 @@ function spawnPick(kind, x, y, z) {
 }
 function openChest(o, chest) {
   chest.taken = true; chest.t = 0;
-  const v = Math.floor((100 + chest.z * 1.5) * (1 + lvl('luck') * 0.1));
+  const v = Math.floor((100 + chest.z * 1.5) * (1 + lvl('luck') * 0.2));
   o.bonus += v; o.finds.chest++;
+  upTick('luck', 'rare find <b>🧰</b>');
   toast(`🧰 Treasure chest! <b>+${fmt(v)}</b>`);
   [784, 988, 1175, 1568, 1976].forEach((f, i) => setTimeout(() => beep(f, 0.22, 'triangle', 0.06), i * 70));
   noiseBurst(0.2, 'lowpass', 1200, 300, 0.12);
@@ -851,6 +869,7 @@ function rocketBoost() {
   if (!o || phase !== 'flying' || o.boostsLeft <= 0 || o.inWater) return;
   o.boostsLeft--; o.boosts++;
   o.boostT = 0.4; o.boostA = rocketDV(lvl('rocket')) / 0.4;
+  upTick('rocket', `<b>+${rocketDV(lvl('rocket'))} m/s</b> boost`);
   toast(`🚀 BOOST!${o.boostsLeft ? ` <b>${o.boostsLeft} left</b>` : ''}`);
   sweep(110, 520, 0.5, 'sawtooth', 0.05);
   noiseBurst(0.5, 'bandpass', 500, 2600, 0.14);
@@ -1148,7 +1167,9 @@ function thunder(delay) {
 // =====================================================================
 // ---------- Perfect timing: stop the power meter at the very top ----------
 // Strength's Sweet Spot perk doubles the PERFECT zone (and moves the GREAT zone down with it).
-const perfectAt = () => (perk('arm', 10) ? 0.92 : 0.96), greatAt = () => (perk('arm', 10) ? 0.84 : 0.88);
+// Slow Meter widens both zones a little more at each level.
+const perfectWide = l => 0.15 * l; // (share wider than the base PERFECT zone)
+const perfectAt = () => (perk('arm', 10) ? 0.92 : 0.96) - 0.04 * perfectWide(lvl('meter')), greatAt = () => (perk('arm', 10) ? 0.84 : 0.88) - 0.04 * perfectWide(lvl('meter'));
 let timing = '', timingCash = 1, perfectStreak = 0;
 function judgeTiming() {
   if (power >= perfectAt()) {
@@ -1431,6 +1452,8 @@ function newRound(calm) {
   $('hint').textContent = 'Tap to set the ANGLE';
   $('hint').style.display = 'block';
   $('result').style.display = 'none';
+  clearUpTicks();
+  upTick('meter', `meters <b>-${pctOf(meterSlow(lvl('meter')))}%</b> speed`);
   updateHud();
 }
 
@@ -1548,7 +1571,7 @@ const SKIP_DEG = { rock: 24, frisbee: 32, ufo: 26, ball: 18, football: 16, rocke
 function release() {
   physAcc = 0;
   const th = equipped();
-  const strength = 1 + lvl('arm') * 0.08;
+  const strength = armMult(lvl('arm'));
   const speed = (16 + power * 36) * strength * timingSpeed();
   thrower.R.anchor.getWorldPosition(handPos);
   thrower.R.anchor.visible = false;
@@ -1557,7 +1580,7 @@ function release() {
   scene.add(mesh);
   const rk = rollFactor(lvl('roll')); // the Rolling upgrade: less rolling resistance, ground drag and slowdown
   const body = makeBody(SHAPES[th.id](), FLIGHT_SCALE, {
-    e: Math.min(0.92, th.bounce * (1 + lvl('bounce') * 0.04)), mu: th.mu * (0.35 + 0.65 * rk), roll: th.roll * rk,
+    e: bounceE(th.bounce, lvl('bounce')), mu: th.mu * Math.pow(rk, 0.8), roll: th.roll * rk, // (less grip too: a tumbling rock slides on)
     decel: GRASS_DECEL * rk, dragK: rk, allTerrain: perk('roll', 10),
   });
   const wet = round.ev.includes('rain');
@@ -1574,6 +1597,7 @@ function release() {
     timing, timingCash, gold: timing === 'perfect', record: save.best, recordHit: false,
     combo: 0, maxCombo: 0, clock: 0, airT: 0, contactT: 0, lastHop: -9, rings: 0, drafts: 0, draft: null, landed: false,
     // upgrades: rocket boosts left this throw, the current burn, rare finds picked up
+    rollKeep: rollKeep(lvl('roll')), bounceKeep: bounceKeep(lvl('bounce')),
     boostsLeft: rocketCharges(lvl('rocket')), boosts: 0, boostT: 0, boostA: 0, finds: { gem: 0, star: 0, chest: 0, golden: 0 }, magnetT: 0,
     disc: [], rainbowT: 0, // discoveries found on this throw, the rainbow ring's trail
     // world events: tornado ride, vehicle hits and rides, balloon bounces, falling stars, wet ground
@@ -1583,9 +1607,12 @@ function release() {
     const vz = Math.max(8, body.vel.z * 0.72);
     events.timeTrain(THREE.MathUtils.clamp((events.crossing.z - body.pos.z) / vz + 0.2, 0.8, 14));
   }
+  obj.newUp = UPGRADES.filter(u => lvl(u.id) > ((save.lastLv || {})[u.id] || 0)).map(u => u.id); // bought since the last throw
+  save.lastLv = { ...save.up };
   releaseSpin(obj);
   syncObjMesh(1);
   phase = 'flying';
+  upTick('arm', `<b>+${pctOf(strength - 1)}%</b> throw speed`);
   flightTime = 0;
   obj.power = power;
   camBlock = 0; camP.copy(obj.pos); camPv.copy(obj.vel); camVf.copy(obj.vel); camV.copy(obj.vel); camFwd.set(0, 0, 1); camZoom = 0; rollK = 0; camInit = true; camPull = 0; pullS.fill(0);
@@ -1594,8 +1621,9 @@ function release() {
   holdLook.copy(lookTarget); chaseLook.copy(lookTarget);
   // the release: rings of air punched out along the throw, a burst off the fingertips, a beat of freeze-frame,
   // the crack of the arm coming through and the thrower's grunt
-  throwFx.release(handPos, _v.set(0, Math.sin(angle), Math.cos(angle)), power);
-  burst(handPos, '#ffffff', 10 + power * 22, 3 + power * 5, 0.14, 0.35);
+  const pw = power * (1 + 0.02 * Math.min(30, lvl('arm'))); // (Strength: a bigger crack of air)
+  throwFx.release(handPos, _v.set(0, Math.sin(angle), Math.cos(angle)), pw);
+  burst(handPos, '#ffffff', 10 + pw * 22, 3 + pw * 5, 0.14, 0.35);
   if (timing === 'perfect') { burst(handPos, '#ffd84a', 34, 7, 0.3, 0.6); beep(1760, 0.3, 'sine', 0.04); }
   addShake(0.1 + power * 0.18);
   hitStop = Math.max(hitStop, 0.025 + 0.045 * power);
@@ -1666,14 +1694,15 @@ function stepPhysics(dt) {
   const o = obj, th = o.th, b = o.body;
   // fixed steps: the frame's time is fed in by the accumulator in update() (simulate() passes whole steps too)
   const n = Math.max(1, Math.round(dt / STEP)), h = STEP;
-  const dragK = th.drag * Math.pow(0.9, lvl('aero'));
-  const magR2 = magnetR(lvl('magnet')) ** 2, chestR2 = (3.5 + lvl('magnet')) ** 2;
-  const lift = th.lift + (perk('aero', 10) ? 0.12 : 0); // Aerodynamics' Glider perk: everything glides a little
+  const dragK = th.drag * aeroDrag(lvl('aero'));
+  const magR2 = magnetR(lvl('magnet')) ** 2, chestR2 = (3.5 + 1.5 * lvl('magnet')) ** 2;
+  const lift = th.lift + aeroLift(lvl('aero')) + (perk('aero', 10) ? 0.12 : 0); // (Glider perk: everything glides a little)
   const wind = round.wind, windy = round.windSpeed > 0.05;
   for (let i = 0; i < n; i++) {
     o.clock += h;
     if (!b.touching) { // air: drag (against the moving air: the round's wind), lift and a little spin damping
       const sp = b.vel.length();
+      if (!o.tickAero && o.clock > 0.45) { o.tickAero = true; upTick('aero', `<b>-${pctOf(1 - aeroDrag(lvl('aero')))}%</b> air drag`); }
       if (windy) { _rv.copy(b.vel).sub(wind); b.vel.addScaledVector(_rv, -_rv.length() * dragK * h); } else b.vel.addScaledVector(b.vel, -sp * dragK * h);
       // lift only works while it flies cleanly: once it has hit the ground and tumbles, a frisbee or a chicken
       // has none, and the UFO only a little (it defies physics a bit)
@@ -1709,8 +1738,14 @@ function stepPhysics(dt) {
     // fences, crates, trees, rocks, buildings and the bridge rails
     const hit = world.collide(b, flightTime, _pp, MASS_KG[th.id] || 2);
     if (hit > 7) { b.contact.copy(b.pos); onImpact(o, hit, true); comboHop(o, b.pos); }
-    const wasTouching = b.touching;
+    const wasTouching = b.touching, hs0 = Math.hypot(b.vel.x, b.vel.z);
     const impact = collideGround(b);
+    // Rolling (every touch) and Bounce (hard landings) keep part of the forward speed the ground takes away: a
+    // tumbling rock rolls on and a bouncing one skips on down the field instead of stopping dead
+    if (b.touching && hs0 > 2) {
+      const hs1 = Math.hypot(b.vel.x, b.vel.z), keep = 1 - (1 - o.rollKeep) * (1 - (impact > 6 ? o.bounceKeep : 0));
+      if (hs1 < hs0 && hs1 > 0.05 && keep > 0) { const k = (hs1 + (hs0 - hs1) * keep) / hs1; b.vel.x *= k; b.vel.z *= k; }
+    }
     // bounce combo: each touch-down after real air time counts; resting on the ground ends the chain
     if (b.touching) {
       if (!wasTouching && o.airT >= 0.28 && impact > 6) comboHop(o, b.contact);
@@ -1721,16 +1756,24 @@ function stepPhysics(dt) {
         if (impact > 6) landingFX(o, impact, first);
       }
       if (!wasTouching && impact > 6) camImpact(o, impact, b.contact, (b.surf || world.SURF.grass).id === 'snow' ? '#f4f9ff' : (b.surf || world.SURF.grass).dust);
+      if (!wasTouching && impact > 6 && lvl('bounce')) { // Bounce: a springy green puff, bigger with every level
+        const bl = lvl('bounce');
+        upTick('bounce', `<b>+${pctOf(bounceGain(th.bounce, bl))}%</b> bounce`);
+        if (!quietUI && impact > 9) burst(b.contact, '#9ef06a', 6 + bl, 3 + 0.25 * bl, 0.22, 0.45);
+      }
+      if (o.landed && !o.tickRoll && o.contactT > 0.3 && Math.hypot(b.vel.x, b.vel.z) > 4) { o.tickRoll = true; upTick('roll', `<b>-${pctOf(1 - rollFactor(lvl('roll')))}%</b> friction`); }
     } else { o.airT += h; o.contactT = 0; }
     if (b.touching) {
       o.lastTouch = flightTime;
       if (!o.physOrient) startSpin(o);
       const pad = pads.find(p => b.pos.z > p.z && b.pos.z < p.z + 7 && Math.abs(b.pos.x) < 3.6);
       if (pad) {
-        b.vel.y = Math.max(34.6, Math.abs(b.vel.y) * 1.1);
-        b.vel.z = Math.max(b.vel.z, 28.9) * 1.25;
+        const pp = padPower(lvl('pads')); // each level of Boost Pads makes every pad launch harder
+        b.vel.y = Math.max(34.6 * pp, Math.abs(b.vel.y) * 1.1);
+        b.vel.z = Math.max(b.vel.z, 28.9 * pp) * 1.25;
         b.pos.y += 0.05; b.w.x += 6;
-        burst(b.pos, '#5ef0ff', 40, 10, 0.5);
+        burst(b.pos, '#5ef0ff', 40 + 6 * lvl('pads'), 10 * pp, 0.5);
+        upTick('pads', lvl('pads') > 1 ? `<b>+${pctOf(pp - 1)}%</b> pad launch` : '<b>Launch!</b>');
         beep(880, 0.15, 'triangle'); beep(1320, 0.2, 'sine', 0.04);
         addShake(0.45);
         continue;
@@ -1744,7 +1787,7 @@ function stepPhysics(dt) {
       if (c.taken) continue;
       if (c.pull >= 0) { c.pull += h; if (c.pull >= PULL_T) collectPick(o, c); continue; }
       const d2 = c.home.distanceToSquared(b.pos);
-      if (d2 < 9) collectPick(o, c); else if (d2 < magR2) { c.pull = 0; if (!o.magnetT) { o.magnetT = 1; snd.magnet(); } }
+      if (d2 < 9) collectPick(o, c); else if (d2 < magR2) { c.pull = 0; if (!o.magnetT) { o.magnetT = 1; snd.magnet(); } upTick('magnet', `<b>${magnetR(lvl('magnet')).toFixed(0)} m</b> pull`); }
     }
     for (const ch of chests) if (!ch.taken && b.pos.distanceToSquared(ch.center) < chestR2) openChest(o, ch);
     // rain: the first slide on the wet ground
@@ -2061,8 +2104,9 @@ function syncObjMesh(alpha) {
 function finish() {
   phase = 'done';
   const meters = Math.max(0, Math.floor(obj.pos.z));
-  const mult = (1 + lvl('cash') * 0.25) * obj.th.value;
+  const mult = cashMult(lvl('cash')) * obj.th.value;
   if (obj.combo) endCombo(obj);
+  upTick('cash', `money <b>x${cashMult(lvl('cash')).toFixed(1)}</b>`);
   // perfect timing and bounce combos multiply the distance money
   const base = Math.floor(meters * mult * obj.timingCash * comboMult(obj.maxCombo)) + obj.bonus;
   const jackpot = Math.random() < jpChance(); // pure luck: 25% of throws
@@ -2371,7 +2415,7 @@ function footDown(i) { bodyRig.toeWorld(i, _ft); snd.step(groundUnder(_ft), 0.3,
 // earlier (the forearm still laid back) for a high throw, later (the forearm come through past upright) for a flat one.
 function releaseAt() { return THREE.MathUtils.clamp(0.3 - Math.PI / 2 - 0.6 * angle, -2.4, -0.2); }
 function update(dt, time) {
-  const slow = 1 - lvl('meter') * 0.12;
+  const slow = 1 - meterSlow(lvl('meter'));
 
   // --- aiming meters ---
   if (flex.t >= 0) updateFlex(dt);
@@ -2586,6 +2630,30 @@ function onTramp(pos, v, tp) {
 }
 const BONK = { cow: '🐄 Moo! Bonk!', sheep: '🐑 Baa! Bonk!', chicken: '🐔 Bawk!', rabbit: '🐰 Boing!', snowRabbit: '🐰 Boing!', deer: '🦌 Bonk!', goat: '🐐 Bonk!', penguin: '🐧 Honk!', lizard: '🦎 Zip!', camel: '🐪 Bonk!', spirit: '✨ Bonk!', tumbleweed: '🌾 Tumbleweed!' };
 function onBonk(id) { toast(BONK[id] || 'Bonk!'); }
+// ---------- The upgrade ticker: each upgrade shows itself on the left the moment it does something on a throw ----------
+// One chip per upgrade (it pulses again when the upgrade works again); a NEW tag on upgrades bought since the last throw.
+const upChips = new Map();
+let quietUI = false; // (simulate(): no chips)
+function upTick(id, text) {
+  const l = lvl(id);
+  if (!l || quietUI) return;
+  const u = UPGRADES.find(x => x.id === id), box = $('upTick');
+  let c = upChips.get(id);
+  if (c && c.el.isConnected) {
+    c.el.querySelector('span').innerHTML = text;
+    c.el.classList.remove('pulse', 'out'); void c.el.offsetWidth; c.el.classList.add('pulse');
+    clearTimeout(c.t);
+  } else {
+    while (box.children.length > 4) box.firstChild.remove();
+    const el = document.createElement('div');
+    el.className = `uchip cat-${u.cat}${obj && obj.newUp && obj.newUp.includes(id) ? ' new' : ''}`;
+    el.innerHTML = `<i>${u.icon}</i><span>${text}</span><small>Lv ${l}</small>`;
+    box.appendChild(el); c = { el }; upChips.set(id, c);
+  }
+  c.t = setTimeout(() => { c.el.classList.add('out'); c.t = setTimeout(() => c.el.remove(), 450); }, 2600);
+}
+function clearUpTicks() { for (const c of upChips.values()) { clearTimeout(c.t); c.el.remove(); } upChips.clear(); }
+const pctOf = x => Math.round(x * 100);
 function toast(html) {
   const box = $('toasts');
   if (box.children.length > 3) box.firstChild.remove();
@@ -3044,7 +3112,8 @@ window.__toss = {
   },
   // Runs a whole throw instantly (no rendering) and reports where it stopped. For tuning/tests.
   simulate: (id, a, p, ups = {}, over = {}, opts = {}) => {
-    const keep = { eq: save.equipped, up: save.up }, th = THROWABLES.find(t => t.id === id), thKeep = { ...th };
+    const keep = { eq: save.equipped, up: save.up, last: save.lastLv }, th = THROWABLES.find(t => t.id === id), thKeep = { ...th };
+    quietUI = true;
     Object.assign(th, over);
     save.equipped = id; save.up = ups;
     if (opts.events || opts.wind) nextRound = { events: opts.events || [], wind: opts.wind, golden: false };
@@ -3061,7 +3130,7 @@ window.__toss = {
       wasTouching = obj.lastTouch;
     }
     const r = { surf: world.surfaceAt(obj.pos.x, obj.pos.z).id, skips: obj.skips, debris: world.debris.stats(), dist: +obj.pos.z.toFixed(1), first, x: +obj.pos.x.toFixed(1), t: +flightTime.toFixed(1), bounces, breaks: obj.breaks, frags: frags.length, rings: obj.rings, drafts: obj.drafts, combo: obj.maxCombo, bonus: obj.bonus, finds: { ...obj.finds }, boosts: obj.boosts, ev: { ...obj.ev }, disc: [...obj.disc] };
-    save.equipped = keep.eq; save.up = keep.up; Object.assign(th, thKeep); newRound(true);
+    save.equipped = keep.eq; save.up = keep.up; save.lastLv = keep.last; Object.assign(th, thKeep); quietUI = false; newRound(true);
     return r;
   },
 };

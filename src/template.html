@@ -97,6 +97,22 @@
   #toasts { position: fixed; top: 30%; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none; z-index: 5; }
   #toasts div { color: #fff; font-weight: 900; font-size: 18px; text-shadow: 0 2px 0 rgba(0,0,0,.45), 0 4px 10px rgba(0,0,0,.35); white-space: nowrap; animation: toast 1.5s ease-out forwards; }
   #toasts div b { color: #ffd84a; }
+  /* the upgrade ticker: a chip pops up on the left each time one of your upgrades does its thing during a throw */
+  #upTick { position: fixed; left: 8px; top: 36%; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; pointer-events: none; z-index: 5; }
+  .uchip { --c: #ffb36b; display: flex; align-items: center; gap: 6px; padding: 3px 10px 3px 3px; border-radius: 999px; background: rgba(18, 22, 36, .74);
+    border: 2px solid var(--c); color: #fff; font-weight: 800; font-size: 13px; white-space: nowrap; box-shadow: 0 3px 10px rgba(0,0,0,.3);
+    animation: uIn .38s cubic-bezier(.2, 1.7, .4, 1) both; }
+  .uchip i { font-style: normal; width: 24px; height: 24px; border-radius: 50%; background: var(--c); display: grid; place-items: center; font-size: 14px; }
+  .uchip b { color: var(--c); }
+  .uchip small { font-size: 10px; opacity: .75; font-weight: 700; }
+  .uchip.cat-throw { --c: #ffb36b; } .uchip.cat-ground { --c: #9ef06a; } .uchip.cat-reward { --c: #ffd84a; } .uchip.cat-skill { --c: #9ecbff; }
+  .uchip.pulse { animation: uPulse .4s ease-out; }
+  .uchip.out { animation: uOut .45s ease-in forwards; }
+  .uchip.new { box-shadow: 0 0 0 2px rgba(255,255,255,.85), 0 0 16px var(--c); }
+  .uchip.new::after { content: 'NEW'; font-size: 9px; font-weight: 900; color: #1b1b1b; background: #fff; border-radius: 6px; padding: 1px 4px; }
+  @keyframes uIn { from { transform: translateX(-40px) scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes uPulse { 0% { transform: scale(1); } 35% { transform: scale(1.14); filter: brightness(1.4); } 100% { transform: scale(1); } }
+  @keyframes uOut { to { transform: translateX(-30px); opacity: 0; } }
   @keyframes toast { 0% { transform: translateY(14px) scale(.6); opacity: 0 } 12% { transform: translateY(0) scale(1.08); opacity: 1 } 20% { transform: scale(1) } 75% { opacity: 1 } 100% { transform: translateY(-26px); opacity: 0 } }
   #speedFx { position: fixed; inset: -25%; pointer-events: none; opacity: 0; mix-blend-mode: screen; will-change: transform, opacity;
     background: center / 100% 100% no-repeat;
@@ -312,6 +328,7 @@
 <div id="speedFx"></div>
 <div id="vignette"></div>
 <div id="toasts"></div>
+<div id="upTick"></div>
 <div id="timing"></div>
 <button id="boostBtn"></button>
 <div id="combo"><div id="comboN">x2</div><div id="comboL">BOUNCE COMBO</div><div id="comboM"></div></div>
