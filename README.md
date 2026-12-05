@@ -10,8 +10,10 @@ no install, server or internet connection needed.
 2. Tap again to lock in the **power**. Stop the meter at the very top (the gold zone) for a **PERFECT** throw.
 3. Your thrower winds up (knee lift and lean back), strides forward and whips it over the top. The camera holds on the
    follow-through for a moment, then chases your throw down the field as it flies, bounces, tumbles and rolls.
-4. You earn money for every meter. Grab floating gold coins in the air for bonus cash.
-5. Spend money in the **Shop** on better things to throw and upgrades.
+4. You earn money for every meter. Grab floating gold coins in the air for bonus cash, and look out for rare gems,
+   lucky stars and treasure chests.
+5. With the **Rocket Boost** upgrade, tap (or press Space) while your throw is flying to fire a boost.
+6. Spend money in the **Shop** on better things to throw and upgrades.
 
 The red **BEST** flag on the field marks your record.
 
@@ -150,16 +152,32 @@ For now the shop is in **test mode**: every throwable and every upgrade costs $0
 To bring back the real prices, set `FREE_MODE = false` at the top of `src/main.js` and run `npm run build`.
 
 ## Upgrades
-Arm Strength, Aerodynamics, Springy Ground, Cash per Meter, Boost Pads (launch you forward when you land on them),
-Slow Meter (easier aiming), Lucky Charm (better jackpots). Progress saves automatically in your browser.
+Ten upgrades in four groups. Each has levels, and most unlock **perks** (⭐) at milestone levels: the gold ticks on its
+level bar. The shop shows what the next level does and which perks are still locked.
+
+| Upgrade | Effect | Perks |
+|---|---|---|
+| 💪 Strength | Throw farther (+8% power a level) | Lv 10 **Sweet Spot**: the PERFECT zone is twice as wide · Lv 25 **Titan Throw**: PERFECT throws get +15% power |
+| 🌬️ Aerodynamics | Less air resistance (-10% a level) | Lv 10 **Glider**: everything glides a little · Lv 20 **Slipstream**: boost rings and updrafts push 25% harder |
+| 🚀 Rocket Boost | Tap while flying to accelerate midair (+12 to +34 m/s per boost) | Lv 4 / 8 / 12: 2, 3, then 4 boosts per throw · Lv 12 **Afterburner**: boosts lift you higher |
+| 🦘 Bounce | Bounce higher (+4% a level) | Lv 8 **Combo King**: each combo bounce pays +20% instead of +15% |
+| 🎳 Rolling | Travel farther after landing: less ground friction, grip and rolling resistance | Lv 10 **All-Terrain**: mud, sand and snow slow you no more than grass |
+| ⚡ Boost Pads | Pads on the field that launch you when you land on them | — |
+| 🍀 Luck | Find rare rewards: 💎 gems (worth 4 coins), 🌟 lucky stars (12 coins), 🧰 treasure chests, and bigger jackpots | Lv 5 **Treasure Hunter**: a chest on every throw · Lv 10 **Golden Touch**: jackpot chance 25% → 33% |
+| 🧲 Magnet | Collect nearby coins: coins and gems within range fly to your throw (up to 19 m), and chests open from further away | Lv 6 **Coin Shower**: 50% more coins and gems |
+| 💰 Cash per Meter | More money for every meter | — |
+| 🐢 Slow Meter | Slower aim meters for easier aiming | — |
+
+**Treasure chests** sit on the ground near the lane with a beam of light above them: get your throw to them (rolling
+in works) and they burst open with gold. Progress saves automatically in your browser.
 
 ## Jackpot
 Every throw has a **25% chance** (about 1 in 4) to hit the jackpot. When it does, a slot-machine reel spins and multiplies
-that throw's money by x3, x5, x10, x25, x50 or even x100, with coin rain and fireworks. The **Lucky Charm** 🍀 upgrade
-makes the big multipliers (x25 and up) more likely.
+that throw's money by x3, x5, x10, x25, x50 or even x100, with coin rain and fireworks. The **Luck** 🍀 upgrade
+makes the big multipliers (x25 and up) more likely, and its Golden Touch perk raises the chance to 33%.
 
 ## Get buff
-Every upgrade makes your thrower more muscular: Arm Strength grows the muscles the most, and every other upgrade adds a bit.
+Every upgrade makes your thrower more muscular: Strength grows the muscles the most, and every other upgrade adds a bit.
 When you leave the shop after upgrading, your thrower flexes while the muscles grow. As your muscle level rises you unlock new looks:
 **Rookie** (t-shirt and cap) → **Athlete** (tank top) → **Pro** (red tank top, headband, wristbands) → **Titan** (shirtless with abs and a champion belt).
 The shop shows your current muscle level and the next look.
@@ -174,7 +192,7 @@ npm run build   # bundles src/main.js + three.js into index.html
 
 | File | What it does |
 |---|---|
-| `main.js` | Thrower, throwables, physics, camera, shop, money, jackpot, HUD, perfect timing, combos, slow motion, landing show |
+| `main.js` | Thrower, throwables, physics, camera, shop and upgrades, money, coins and rare finds, jackpot, HUD, perfect timing, combos, rocket boost, slow motion, landing show |
 | `fx.js` | Wind trails, air streaks and screen speed lines for fast throws |
 | `zones.js` | Boost rings and updrafts along the lane |
 | `landing.js` | Landing shockwaves and the flag that springs up where a throw stops |

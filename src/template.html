@@ -134,6 +134,31 @@
   #stamp.slam #stampS { animation: rise .5s .3s both; }
   @keyframes slam { 0% { transform: scale(3.4) rotate(-10deg); opacity: 0 } 55% { transform: scale(.9) rotate(1deg); opacity: 1 } 100% { transform: scale(1) rotate(-2deg) } }
   @keyframes rise { from { transform: translateY(16px); opacity: 0 } to { transform: none; opacity: 1 } }
+  /* ---------- Upgrades ---------- */
+  #upgrades h4 { margin: 14px 0 6px; font-size: 15px; color: #ffd84a; letter-spacing: .5px; }
+  .upSum { font-size: 13px; color: #b9bdd6; margin-bottom: 4px; }
+  .upSum b { color: #fff; }
+  .perkNote { background: linear-gradient(90deg, #6a4a00, #3a2a60); color: #ffe9a0; border-radius: 10px; padding: 8px 12px; margin: 6px 0; font-size: 14px; animation: pop .5s cubic-bezier(.2,1.6,.4,1); transform-origin: center; }
+  .item.up { align-items: flex-start; }
+  .item.up button { align-self: center; }
+  .item .lv { color: #9ecbff; font-weight: 700; font-size: 13px; }
+  .lvbar { position: relative; height: 6px; background: #3a3e58; border-radius: 3px; margin: 4px 0 4px; }
+  .lvbar div { height: 100%; border-radius: 3px; background: linear-gradient(90deg, #3ddc5a, #ffd84a); }
+  .lvbar i { position: absolute; top: -3px; width: 3px; height: 12px; margin-left: -1.5px; background: #ffd84a; border-radius: 2px; box-shadow: 0 0 4px rgba(255,216,74,.8); }
+  .item .next { color: #7fe39a; }
+  .item .note { font-size: 12px; color: #9ecbff; font-weight: 700; }
+  .perk { font-size: 12px; color: #8e93ad; margin-top: 2px; }
+  .perk b { color: #b9bdd6; }
+  .perk.on { color: #ffe9a0; }
+  .perk.on b { color: #ffd84a; }
+  .item.flash { animation: upFlash .6s ease-out; }
+  @keyframes upFlash { from { background: #4a5a2a; } to { background: #23263a; } }
+  #boostBtn { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); display: none; z-index: 4; border: none; cursor: pointer;
+    background: linear-gradient(#ff8a2a, #e2531c); color: #fff; font-weight: 900; font-size: 20px; padding: 10px 22px 8px; border-radius: 999px;
+    box-shadow: 0 4px 0 #9a3510, 0 0 18px rgba(255,140,40,.7); animation: boostPulse 1s ease-in-out infinite; text-align: center; line-height: 1.1; }
+  #boostBtn b { color: #ffe14d; }
+  #boostBtn span { display: block; font-size: 11px; font-weight: 700; opacity: .85; letter-spacing: .5px; }
+  @keyframes boostPulse { 0%, 100% { transform: translateX(-50%) scale(1) } 50% { transform: translateX(-50%) scale(1.06) } }
   #result .extras { font-size: 14px; color: #ffe9a0; font-weight: 800; margin: -2px 0 6px; line-height: 1.45; }
 </style>
 </head>
@@ -170,6 +195,7 @@
 <div id="vignette"></div>
 <div id="toasts"></div>
 <div id="timing"></div>
+<button id="boostBtn"></button>
 <div id="combo"><div id="comboN">x2</div><div id="comboL">BOUNCE COMBO</div><div id="comboM"></div></div>
 <div id="stamp"><div id="stampN"></div><div id="stampS"></div></div>
 <div id="flexMsg"><div id="flexTitle"></div><div id="flexSub"></div></div>
