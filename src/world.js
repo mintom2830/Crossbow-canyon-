@@ -10,6 +10,7 @@ import { MESHY, meshyMat } from './meshy.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { createDebris } from './debris.js';
 import { boxPoints, cylPoints, exchange } from './physics.js';
+import { slotsIn } from './discover.js';
 
 const { LANE, WL, BRIDGE_HW, BIOMES, SURF, XMAX } = T;
 export const CH = 48; // chunk length (m) along the field
@@ -377,6 +378,8 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     }
     if (ch.ci >= 1 && ch.ci <= 3) ch.pastures.push({ x: -44, z: z0 + 24 }, { x: 46, z: z0 + 30 });
     const clear = (x, z, m = 0) => { for (const [ex, ez, er] of ch.excl) if ((x - ex) ** 2 + (z - ez) ** 2 < (er + m) ** 2) return false; return true; };
+    // the discoveries along the lane (trees, rocks and props keep clear of them)
+    const discs = ch.discs = planDiscs(ch, ao, clear);
 
     // now and then a giant springy toadstool (the Meshy mushroom, grown huge) beside the lane in the meadows
     if (trampMat && Wc[0] > 0.5 && ch.ci >= 2 && hash2(ch.ci, 91) < 0.2) {
@@ -387,7 +390,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
         mesh.position.set(x, gy, z); mesh.rotation.y = yaw; mesh.scale.setScalar(s); mesh.castShadow = mesh.receiveShadow = true;
         scene.add(mesh);
         const cs = Math.cos(yaw), sn = Math.sin(yaw), cx = x + (cap.x * cs + cap.z * sn) * s, cz = z + (-cap.x * sn + cap.z * cs) * s, hs = cap.top * s * 0.32;
-        ch.tramps = [{ cx, cz, r: cap.r * s, top: gy + cap.top * s, mesh, s, tramp: true }];
+        (ch.tramps = ch.tramps || []).push({ cx, cz, r: cap.r * s, top: gy + cap.top * s, mesh, s, tramp: true });
         ch.boxes.push({ x: cx, y: gy + hs, y0: gy + hs, z: cz, hx: cap.r * s * 0.28, hy: hs, hz: cap.r * s * 0.28 }); // the stalk
         ch.excl.push([x, z, cap.r * s + 1.5]);
         ao.push([cx, cz, cap.r * s * 1.1]);
@@ -413,6 +416,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
         }
       }
     }
+    for (const d of discs) if (d.trees) for (const t of d.trees) (trees[t.type] = trees[t.type] || []).push(t); // (the bushes hiding the secret chest)
     for (const [type, list] of Object.entries(trees)) {
       const def = M.TREE_DEFS[type], mat = treeMatFor(def) || (def.rigid ? (def.glow ? propGlowMat : propMat) : def.glow ? treeGlowMat : treeMat);
       // only the trees near the lane cast shadows (the sun's shadow only covers the ground around the action);
@@ -463,7 +467,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
       const n = R() < 0.55 ? 1 : R() < 0.25 ? 2 : 0;
       for (let i = 0; i < n; i++) {
         const x = (R() - 0.5) * 22, z = z0 + R() * CH;
-        if (nearRiver(x, z, 7)) continue;
+        if (nearRiver(x, z, 7) || !clear(x, z, 1)) continue;
         const type = propType(x, z), s = 0.9 + R() * 0.3, p = addProp(type, x, z, R() * 6.28, s);
         if (type === 'crate' && R() < 0.4) addProp('crate', x + (R() - 0.5) * 0.2, z + (R() - 0.5) * 0.2, R() * 6.28, s * 0.9, p.gy + 1.0 * s + 0.5 * s * 0.9 - 0.5 * s * 0.9).base = p;
       }
@@ -475,6 +479,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
       const type = propType(x, z);
       for (let k = 0, m = 1 + Math.floor(R() * 3); k < m; k++) addProp(type, x + (R() - 0.5) * 3, z + (R() - 0.5) * 3, R() * 6.28, 0.85 + R() * 0.35);
     }
+    for (const d of discs) if (d.props) d.props.forEach(([type, x, z, yaw, s], i) => { const p = addProp(type, x, z, yaw, s); if (!i) d.p = p; });
     const byType = {};
     for (const p of props) (byType[p.type] = byType[p.type] || []).push(p);
     for (const [type, list] of Object.entries(byType)) {
@@ -660,6 +665,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     setLod(ch, lod);
     chunks.set(ci, ch);
     hideIn(ch);
+    if (hooks.discAdd) for (const d of ch.discs) hooks.discAdd(d);
     return ch;
   }
   function freeChunk(ch) {
@@ -667,6 +673,8 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     if (ch.terrain) { scene.remove(ch.terrain); ch.terrain.geometry.dispose(); }
     for (const m of [...Object.values(ch.treeMeshes), ch.rockMesh, ch.rockMeshM, ch.aoMesh, ...ch.propMeshes]) if (m) { scene.remove(m); m.dispose(); }
     if (ch.tramps) for (const tp of ch.tramps) { scene.remove(tp.mesh); jigs.delete(tp); }
+    if (ch.discMeshes) for (const m of ch.discMeshes) { scene.remove(m); m.dispose(); }
+    if (ch.discs && hooks.discFree) for (const d of ch.discs) hooks.discFree(d);
     for (const m of ch.knolls) { scene.remove(m); m.geometry.dispose(); }
     for (const g of ch.lms) scene.remove(g);
     for (const c of ch.falls) cascades.delete(c);
@@ -1518,6 +1526,8 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     const fd = M.PROP_DEFS.fence, rd = M.PROP_DEFS.rail, pm = dsMat(propMat);
     if (fd.pieces && fd.tex) pieceKinds('fence', fd.pieces, dsMat(meshyMat(fd.tex)), 12);
     if (rd.pieces && rd.tex) pieceKinds('rail', rd.pieces, dsMat(meshyMat(rd.tex)), 8);
+    const cd = M.PROP_DEFS.cart; // the abandoned cart: wheels, handles and the two halves of its bed
+    if (cd.pieces && cd.tex) pieceKinds('cart', cd.pieces, dsMat(meshyMat(cd.tex)), 5);
     // crates come apart into their six sides, barrels into staves and two lids
     pieceKinds('crate', splitGeo(M.propGeo('crate'), (x, y, z) => { const ax = Math.abs(x), ay = Math.abs(y), az = Math.abs(z); return ax >= ay && ax >= az ? (x > 0 ? 0 : 1) : ay >= az ? (y > 0 ? 2 : 3) : (z > 0 ? 4 : 5); }), pm, 6);
     pieceKinds('barrel', splitGeo(M.propGeo('barrel'), (x, y, z) => Math.hypot(x, z) < 0.3 ? (y > 0.53 ? 8 : 9) : Math.floor(((Math.atan2(z, x) + Math.PI) / (Math.PI * 2)) * 8) % 8), pm, 6);
@@ -1573,7 +1583,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
   }
 
   // Breaks a prop apart at its spot (origin: the model's own origin; quat: its turn), flying off with the hit.
-  const BREAK_SHARDS = { fence: 3, rail: 3, crate: 3, barrel: 3 };
+  const BREAK_SHARDS = { fence: 3, rail: 3, crate: 3, barrel: 3, cart: 5 };
   function breakApart(type, d, s, origin, quat, vx, vy, vz, hard) {
     const pcs = PIECES[type];
     fxp.set(0, (d.cy - d.base) * s, 0).applyQuaternion(quat).add(origin); // its middle
@@ -1695,6 +1705,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
   // throws you high and on down the field ----
   const trampMat = MZ('mushrooms') ? (() => { const m = texToon('mushrooms'); m.color.set('#ffd9ef'); m.emissive = new THREE.Color('#ff4fa8'); m.emissiveIntensity = 0.12; return m; })() : null;
   function trampHit(b, tp) {
+    if (tp.gone) return 0;
     const dx = b.pos.x - tp.cx, dz = b.pos.z - tp.cz, d = Math.hypot(dx, dz);
     if (d > tp.r + b.R * 0.5 || b.vel.y > 2) return 0;
     const top = tp.top - (d / tp.r) ** 2 * tp.r * 0.3; // the cap is a dome
@@ -1704,16 +1715,122 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     b.pos.y = top + b.R;
     if (vn < 0.5) return 0;
     // like a trampoline it gives back more than it got (the springy cap), and at least enough to fly
-    b.vel.addScaledVector(_n, vn * 2.1);
-    b.vel.y = Math.min(44, Math.max(b.vel.y, 18));
-    b.vel.z = Math.max(b.vel.z, 7);
+    // (the giant mushroom of the discoveries throws it even higher)
+    b.vel.addScaledVector(_n, vn * (tp.mega ? 2.6 : 2.1));
+    b.vel.y = Math.min(tp.mega ? 58 : 44, Math.max(b.vel.y, tp.mega ? 26 : 18));
+    b.vel.z = Math.max(b.vel.z, tp.mega ? 12 : 7);
     b.w.multiplyScalar(0.8);
     jiggle(tp, 0.45 + Math.min(0.9, vn / 12));
     boing(vn + 10);
     fxp.set(tp.cx, tp.top, tp.cz);
     for (let i = 0; i < 16; i++) emit(fxp, _v.set((Math.random() - 0.5) * 6, 1 + Math.random() * 4, (Math.random() - 0.5) * 6), i % 2 ? '#ffffff' : '#ff9ad2', 0.9, 0.18, -6);
-    if (hooks.onTramp) hooks.onTramp(fxp, vn);
+    if (hooks.onTramp) hooks.onTramp(fxp, vn, tp);
     return vn;
+  }
+
+  // ---- Discoveries (discover.js): something to find every 50-100 m, beside the middle of the lane where the throws
+  // go. Here: where each one stands (on dry, open ground; else across the lane; else it becomes a rainbow ring floating
+  // over the water) and its solid parts: the cart and the hive are props, the giant mushroom a trampoline, the golden
+  // tree a tree, the hidden cave a rock dome. discover.js adds the chest and the ring, and what happens when found. ----
+  // |x| from x[0] to x[0] + x[1], and how much room each needs
+  const DPLACE = {
+    chest: { x: [2.4, 1.2], r: 2.6 }, cart: { x: [2.6, 1.2], r: 2.2 }, hive: { x: [2.2, 1.2], r: 1.4 },
+    shroom: { x: [3.6, 1.6], r: 3 }, goldtree: { x: [5, 2], r: 3.4 }, cave: { x: [10.5, 1.5], r: 5.6 },
+  };
+  // the golden tree: the painted oak, turned to gold (its colours kept as light and shade)
+  const goldTreeMat = (() => {
+    const m = swayPatch(MZ('oak') ? texToon('oak') : toon({ flatShading: true }), 'tree-gold'), sway = m.onBeforeCompile;
+    m.emissive = new THREE.Color('#ffae1a'); m.emissiveIntensity = 0.2;
+    m.onBeforeCompile = sh => {
+      sway(sh);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+        { float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
+          diffuseColor.rgb = mix(vec3(0.42, 0.22, 0.04), vec3(1.0, 0.78, 0.2), smoothstep(0.03, 0.32, l)) * (0.8 + 0.8 * l); }`);
+    };
+    return m;
+  })();
+  let GOLD = null;
+  // the hidden cave's mouth: dark inside
+  const caveMouthGeo = new THREE.CircleGeometry(1, 20, 0, Math.PI), caveMouthMat = new THREE.MeshBasicMaterial({ color: '#100b08' });
+  const CAVE_MOUTH = [0, 0.02, -2.9, 1.45, 1.9]; // x, y, z, half-width, height in the model
+  const DBUILD = {
+    chest(ch, d, ao) { // a secret: tucked in among bushes, its lid toward the thrower
+      d.yaw = Math.PI + (d.v - 0.5) * 0.7;
+      ch.boxes.push({ x: d.x, y: d.gy + 0.45, y0: d.gy + 0.45, z: d.z, hx: 0.85, hy: 0.45, hz: 0.7 });
+      const bush = (dx, dz, s) => ({ type: 'bush', x: d.x + dx, y: T.groundHeight(d.x + dx, d.z + dz) - 0.15, z: d.z + dz, s, yaw: d.u * 6.28 + dx, b: 0.95 });
+      d.trees = [bush(d.side * 0.3, 1.5, 1.25), bush(d.side * 1.8, 0.3, 1.05), bush(d.side * 1.3, -1.3, 0.8)];
+      ao.push([d.x, d.z, 1.3]);
+      d.c = V3(d.x, d.gy + 0.6, d.z); d.r = 4.2; d.top = 1.5;
+    },
+    cart(ch, d, ao) { // standing at an angle, a barrel or crate left beside it
+      d.yaw = d.side * (0.9 + d.v * 1.3);
+      d.props = [['cart', d.x, d.z, d.yaw, 1], [d.v < 0.5 ? 'barrel' : 'crate', d.x + d.side * 1.9, d.z + 1.4, d.u * 6.28, 0.9]];
+      ao.push([d.x, d.z, 1.8]);
+      d.c = V3(d.x, d.gy + 0.8, d.z); d.r = 4.2; d.top = 1.6;
+    },
+    hive(ch, d, ao) { // on its stump, the entrance turned toward the lane
+      d.yaw = d.side * 0.5 + (d.v - 0.5) * 0.4;
+      d.props = [['hive', d.x, d.z, d.yaw, 1]];
+      ao.push([d.x, d.z, 0.8]);
+      d.c = V3(d.x, d.gy + 0.9, d.z); d.r = 4; d.top = 1.6;
+    },
+    shroom(ch, d, ao) { // the meadow toadstool grown enormous: a mega trampoline
+      const pd = M.PROP_DEFS.mushroom, cap = pd.cap, s = 3.6 + d.v * 0.5, yaw = d.u * 6.28, gy = d.gy - 0.05;
+      const mesh = new THREE.Mesh(pd.geo, trampMat);
+      mesh.position.set(d.x, gy, d.z); mesh.rotation.y = yaw; mesh.scale.setScalar(s); mesh.castShadow = mesh.receiveShadow = true;
+      scene.add(mesh);
+      const cs = Math.cos(yaw), sn = Math.sin(yaw), cx = d.x + (cap.x * cs + cap.z * sn) * s, cz = d.z + (-cap.x * sn + cap.z * cs) * s, hs = cap.top * s * 0.32;
+      const tp = { cx, cz, r: cap.r * s, top: gy + cap.top * s, mesh, s, tramp: true, mega: true, disc: d };
+      (ch.tramps = ch.tramps || []).push(tp);
+      ch.boxes.push({ x: cx, y: gy + hs, y0: gy + hs, z: cz, hx: cap.r * s * 0.28, hy: hs, hz: cap.r * s * 0.28 }); // the stalk
+      ao.push([cx, cz, cap.r * s * 1.1]);
+      d.tp = tp; d.c = V3(cx, tp.top, cz); d.r = tp.r + 2.5; d.top = cap.top * s;
+    },
+    goldtree(ch, d, ao) {
+      const G = GOLD || (GOLD = { ...M.TREE_DEFS.oak, leaves: ['#ffd84a', '#ffe98a', '#f2b632', '#fff3b0'] });
+      const s = 1.15 + d.v * 0.25, t = { type: 'goldtree', x: d.x, y: d.gy - 0.15, z: d.z, s, yaw: d.u * 6.28, b: 1, def: G, disc: d };
+      const m = instanced(G.geos ? G.geos[0] : M.treeGeo('oak', 0), goldTreeMat, [t], (q, o) => composeYaw(q.x, q.y, q.z, q.yaw, q.s, q.s, q.s, o), null, true);
+      (ch.discMeshes = ch.discMeshes || []).push(m);
+      ch.trees.push(t); ao.push([d.x, d.z, Math.max(0.6, G.canR * s * 0.85)]);
+      d.c = V3(d.x, d.gy + G.canY * s * 0.8, d.z); d.r = G.canR * s + 2.5; d.top = (G.canY + G.canR) * s;
+    },
+    cave(ch, d, ao) { // a mound of boulders, its dark mouth looking back up the lane
+      d.yaw = d.side * 0.55;
+      const g = new THREE.Group(), body = new THREE.Mesh(MESHY.cave.parts.hi, meshyMat('cave')), mouth = new THREE.Mesh(caveMouthGeo, caveMouthMat);
+      body.castShadow = body.receiveShadow = true;
+      const [mx, my, mz, mw, mh] = CAVE_MOUTH;
+      mouth.position.set(mx, my, mz); mouth.rotation.y = Math.PI; mouth.scale.set(mw, mh, 1);
+      g.add(body, mouth); g.position.set(d.x, d.gy - 0.35, d.z); g.rotation.y = d.yaw; g.userData.r = 5;
+      scene.add(g); ch.lms.push(g);
+      (ch.domes = ch.domes || []).push({ x: d.x, y: d.gy - 1.1, z: d.z, r: 5.1 });
+      ao.push([d.x, d.z, 5.5]);
+      const fx = -Math.sin(d.yaw), fz = -Math.cos(d.yaw);
+      d.out = V3(fx, 0, fz); d.mouth = V3(d.x + fx * 4.4, d.gy + 0.9, d.z + fz * 4.4);
+      d.c = V3(d.x + fx * 2.5, d.gy + 2, d.z + fz * 2.5); d.r = 10; d.top = 4.5;
+    },
+    ring(ch, d) { d.c = V3(d.x, Math.max(d.gy, WL) + 5.5 + d.v * 4, d.z); d.r = 0; d.top = 0; },
+  };
+  function planDiscs(ch, ao, clear) {
+    const out = [];
+    for (const s of slotsIn(ch.z0, ch.z0 + CH)) {
+      const { k, z, u, v } = s;
+      let type = s.type, side = s.side, x = (u - 0.5) * 3;
+      if (type === 'shroom' && !trampMat) type = 'ring';
+      if (type === 'cave' && !MZ('cave')) type = 'ring';
+      const P = DPLACE[type];
+      if (P) {
+        const at = sd => sd * (P.x[0] + u * P.x[1]);
+        const ok = xx => !nearRiver(xx, z, P.r + 2) && !T.onLake(xx, z, P.r * 0.4 + 1.5) && T.terrainH(xx, z) > WL + 0.3 && clear(xx, z, P.r) && quickSlope(xx, z) < 1.6;
+        if (ok(at(side))) x = at(side);
+        else if (ok(at(-side))) { side = -side; x = at(side); }
+        else { type = 'ring'; x = (u - 0.5) * 3; }
+      }
+      const d = { k, type, x, z, gy: T.groundHeight(x, z), side, u, v, yaw: 0 };
+      DBUILD[type](ch, d, ao);
+      if (DPLACE[type]) ch.excl.push([x, z, DPLACE[type].r]);
+      out.push(d);
+    }
+    return out;
   }
 
   // ---- Grass and flowers flattened where things roll and land, springing back up (with a little
@@ -2063,6 +2180,17 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
           hit = Math.max(hit, v);
         }
       }
+      if (ch.domes) for (const r of ch.domes) { // rock domes (the hidden caves): hard and slippery like the rocks
+        if (r.gone) continue;
+        const rr = r.r + R, dx = b.pos.x - r.x, dy = b.pos.y - r.y, dz = b.pos.z - r.z, d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 > (rr + travel) * (rr + travel)) continue;
+        let pen = -1;
+        if (d2 <= rr * rr) { const d = Math.sqrt(d2) || 1; _n.set(dx / d, dy / d, dz / d); pen = rr - d; }
+        else if (sweep) { const tt = sweepSphere(prev, b.pos, r.x, r.y, r.z, rr, false); if (tt >= 0) { at(tt); pen = 0; } }
+        if (pen < 0) continue;
+        const v = bounceSurf(b, pen, SURF.rock.e * 0.45, SURF.rock.mu * 0.3);
+        if (v > 3) { sfx.beep(120, 0.06, 'square', 0.04); fxp.copy(b.pos); burst(fxp, '#cfc8bb', 6, 3, 0.3, 0.6); hit = Math.max(hit, v); }
+      }
       for (const bx of ch.boxes) {
         if (bx.gone || Math.abs(bx.x - b.pos.x) > bx.hx + M2 || Math.abs(bx.z - b.pos.z) > bx.hz + M2) continue;
         let h = hitBox(b, R, bx.x, bx.y, bx.z, bx.hx, bx.hy, bx.hz);
@@ -2110,6 +2238,9 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     if (ch.small) for (const list of ch.small) for (const g of list) if (!g.gone && g.mesh && inStrip(g.x, g.z, 0.6)) hideItem(g);
     for (const g of ch.lms) if (g.visible && inStrip(g.position.x, g.position.z, (g.userData.r || 6) * 0.8)) { g.visible = false; stripHidden.push({ lm: g }); }
     for (const bx of ch.boxes) if (!bx.gone && inStrip(bx.x, bx.z, Math.max(bx.hx, bx.hz))) { bx.gone = true; stripHidden.push({ box: bx }); }
+    if (ch.domes) for (const r of ch.domes) if (!r.gone && inStrip(r.x, r.z, r.r)) { r.gone = true; stripHidden.push({ box: r }); }
+    if (ch.tramps) for (const tp of ch.tramps) if (!tp.gone && inStrip(tp.cx, tp.cz, tp.r)) { tp.gone = true; tp.mesh.visible = false; stripHidden.push({ tramp: tp }); }
+    if (ch.discs) for (const d of ch.discs) if (!d.gone && inStrip(d.x, d.z, 2)) { d.gone = true; stripHidden.push({ disc: d }); }
   }
   function clearStrip(z, hw, xr) {
     unclearStrip();
@@ -2120,6 +2251,8 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     for (const it of stripHidden) {
       if (it.lm) { it.lm.visible = true; continue; }
       if (it.box) { it.box.gone = false; continue; }
+      if (it.tramp) { it.tramp.gone = false; it.tramp.mesh.visible = true; continue; }
+      if (it.disc) { it.disc.gone = false; continue; }
       it.gone = false; if (it.def && it.def.breakAt != null) it.broken = false;
       it.mesh.setMatrixAt(it.idx, it.saved); it.mesh.instanceMatrix.needsUpdate = true;
     }

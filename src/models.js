@@ -355,7 +355,26 @@ export function shroomPatchGeo(kind) {
   }
   return merge(ps);
 }
+// The discoveries' props (used only if the Meshy models fail to load): an old two-wheeled cart lying with its
+// handles up, its long side along x like the Meshy one, and a straw beehive on a stump (entrance toward -z).
+// Which piece of the cart a triangle belongs to when it breaks: 0 and 1 the wheels, 2 the handles, 3 and 4 the bed.
+export const cartPiece = (x, y, z) => Math.abs(z) > 0.66 && x < 0.5 ? (z < 0 ? 0 : 1) : x > 0.75 ? 2 : x < -0.2 ? 3 : 4;
+function cart() {
+  const w = '#a8743f', dk = '#7d5530', ps = [part(Box(1.9, 0.45, 1.15), w, { p: [-0.1, 0.85, 0] })];
+  for (const z of [-1, 1]) {
+    ps.push(part(Cyl(0.6, 0.6, 0.1, 14), dk, { p: [-0.25, 0.62, z * 0.75], r: [Math.PI / 2, 0, 0] }));
+    ps.push(part(Box(1.3, 0.09, 0.09), dk, { p: [0.95, 1.1, z * 0.5], r: [0, 0, 0.35] }));
+  }
+  return merge(ps);
+}
+function beehive() {
+  const rings = (x, y, z, c) => { if (Math.sin(y * 34) > 0.3) c.multiplyScalar(0.85); };
+  return merge([part(Cyl(0.3, 0.36, 0.5, 8), '#8a5a34', { p: [0, 0.25, 0] }), part(Sph(0.5, 14, 10), '#e8b44a', { s: [1, 1.1, 1], p: [0, 0.98, 0], paint: rings }),
+    part(Cyl(0.11, 0.11, 0.08, 10), '#3a2412', { p: [0, 0.8, -0.47], r: [Math.PI / 2, 0, 0] })]);
+}
 export const PROP_DEFS = {
+  cart: { make: cart, hx: 1.38, hy: 0.72, hz: 0.94, cy: 0.72, base: 0, breakAt: 9, retain: 0.75, bonus: 25, sound: 'wood', shards: ['#a8743f', '#7d5530', '#e6c35a'], label: 'Old cart' },
+  hive: { make: beehive, hx: 0.5, hy: 0.75, hz: 0.5, cy: 0.75, base: 0, soft: true, breakAt: 1e9, retain: 1, bonus: 0, sound: 'hay', shards: ['#e8b44a', '#8a5a34'], label: 'Beehive' },
   crate: { make: crate, hx: 0.55, hy: 0.55, hz: 0.55, cy: 0.5, base: 0.5, breakAt: 6, retain: 0.78, bonus: 8, sound: 'wood', shards: ['#c99256', '#7d5530'], label: 'Crate' },
   fence: { make: fence, hx: 0.14, hy: 0.62, hz: 1.55, cy: 0.62, base: 0, breakAt: 5, retain: 0.85, bonus: 4, sound: 'wood', shards: ['#a8743f', '#b88250'], label: 'Fence' },
   rail: { make: rail, hx: 0.12, hy: 0.5, hz: 0.8, cy: 0.5, base: 0, breakAt: 4.5, retain: 0.85, bonus: 4, sound: 'wood', shards: ['#9a6a3c', '#b07a46'], label: 'Railing' },

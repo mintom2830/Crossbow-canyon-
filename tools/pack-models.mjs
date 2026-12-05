@@ -43,6 +43,10 @@ const SPEC = {
   waterfall: { src: 'waterfall', size: { w: 26 }, tex: 1024, colour: LIME },
   mountain: { src: 'mountain', size: { h: 1 }, tex: 512, keep: 0.16, keepErr: 0.03, uvw: 1 },
   hills: { src: 'terrain', size: { w: 1 }, tex: 512, keep: 0.25, keepErr: 0.02, colour: LIME },
+  // the discoveries along the lane (see discover.js)
+  cart: { src: 'cart', size: { h: 1.45 }, tex: 512, keepErr: 0.02 },
+  beehive: { src: 'beehive', size: { h: 1.5 }, tex: 512, keepErr: 0.02, colour: { saturation: 0.95 } },
+  cave: { src: 'cave', size: { w: 10 }, tex: 512, keepErr: 0.02, colour: { brightness: 0.95 } },
 };
 const only = process.argv[3];
 

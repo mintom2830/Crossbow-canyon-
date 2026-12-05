@@ -6,6 +6,7 @@ import { createWildlife } from './wildlife.js';
 import { createAmbience } from './ambience.js';
 import { createSpeedFx } from './fx.js';
 import { createZones } from './zones.js';
+import { createDiscoveries, DISC, slotsIn } from './discover.js';
 import { createLanding } from './landing.js';
 import { createEvents } from './events.js';
 import { biomeIndexAt } from './terrain.js';
@@ -126,7 +127,10 @@ const shadowAll = (g, receive = true) => { g.traverse(o => { if (o.isMesh) { o.c
 const world = createWorld({
   scene, camera, renderer, emit, burst, spawnShard,
   sfx: { beep, sweep, noiseBurst },
-  hooks: { onSmash: (def, bonus, pos) => onSmash(def, bonus, pos), onTramp: (pos, v) => onTramp(pos, v) },
+  hooks: {
+    onSmash: (def, bonus, pos) => onSmash(def, bonus, pos), onTramp: (pos, v, tp) => onTramp(pos, v, tp),
+    discAdd: d => disc.add(d), discFree: d => disc.free(d), // (chunks are only built once everything below is set up)
+  },
 });
 bindWorld(world);
 
@@ -175,6 +179,13 @@ const speedFx = createSpeedFx({ scene, camera, screenEl: $('speedFx') });
 const fxCtx = { active: false, pos: null, vel: null, R: 0, power: 0, rolling: false, inWater: false, gold: false, screen: { x: 0, y: 0 } };
 // Boost rings and updrafts along the lane, and the landing shockwaves and flag.
 const zones = createZones({ scene, world });
+// Discoveries every 50-100 m down the field: a secret chest, an old cart, a giant mushroom, a golden tree, a hidden
+// cave, a beehive, a rainbow ring (discover.js). Each spot pays once, ever; the first of each kind gets a banner.
+const disc = createDiscoveries({
+  scene, zones, emit, burst, sfx: { beep, sweep, noiseBurst }, toast: h => toast(h), banner: (a, b, ms) => showBanner(a, b, ms), fmt, buildChest,
+  getSave: () => save, persist, luck: () => 1 + lvl('luck') * 0.1, reach: () => lvl('magnet') * 0.4,
+  kick: k => { addShake(k); hitStop = Math.max(hitStop, 0.04); fovKick = Math.max(fovKick, 0) + 12 * k; },
+});
 const landing = createLanding({ scene });
 const events = createEvents({ scene, world, emit, sfx: { horn: (k, at) => horn(k, at), thunder: d => thunder(d) } });
 // A ring that marks the object on screen when it is far away (very high, fast throws).
@@ -1325,6 +1336,7 @@ function bonusLines(r) {
     if (r.finds.star) out.push(`🌟 ${r.finds.star} lucky star${r.finds.star > 1 ? 's' : ''}`);
     if (r.finds.gem) out.push(`💎 ${r.finds.gem} gem${r.finds.gem > 1 ? 's' : ''}`);
   }
+  if (r.disc && r.disc.length) out.push(`🔍 ${r.disc.map(t => DISC[t].icon).join('')} ${r.disc.length > 1 ? r.disc.length + ' discoveries' : DISC[r.disc[0]].name}`);
   if (r.boosts) out.push(`🚀 ${r.boosts} rocket boost${r.boosts > 1 ? 's' : ''}`);
   if (r.ev) {
     if (r.ev.tornado) out.push('🌪️ Tornado ride');
@@ -1433,6 +1445,7 @@ function newRound(calm) {
     scene.add(mesh); coins.push({ mesh, kind, taken: false, pull: -1, home: mesh.position.clone(), sp: Math.random() * 0.2 });
   }
   chests.forEach(c => scene.remove(c.g)); chests = [];
+  disc.reset();
   if (Math.random() < chestChance(L)) placeChest(Math.max(40, save.best * 0.45), Math.max(150, save.best * 1.1));
   setupRound(calm);
   setHeld();
@@ -1586,6 +1599,7 @@ function release() {
     combo: 0, maxCombo: 0, clock: 0, airT: 0, contactT: 0, lastHop: -9, rings: 0, drafts: 0, draft: null, landed: false,
     // upgrades: rocket boosts left this throw, the current burn, rare finds picked up
     boostsLeft: rocketCharges(lvl('rocket')), boosts: 0, boostT: 0, boostA: 0, finds: { gem: 0, star: 0, chest: 0, golden: 0 }, magnetT: 0,
+    disc: [], rainbowT: 0, // discoveries found on this throw, the rainbow ring's trail
     // world events: tornado ride, vehicle hits and rides, balloon bounces, falling stars, wet ground
     ev: { tornado: 0, ride: '', balloons: 0, hits: 0 }, tor: false, torT: 0, torDone: false, vehT: -9, rideT: 0, starT: 0.8, starsCalled: 0, wet, slipped: false,
   };
@@ -1700,6 +1714,7 @@ function stepPhysics(dt) {
     // boost rings shoot it forward; updrafts lift it
     const ring = zones.ringCrossed(_pp, b.pos);
     if (ring) ringBoost(o, ring);
+    disc.step(o, _pp, b.pos); // discoveries along the lane
     const draft = zones.draftAt(b.pos);
     if (draft) { const k = slip(); if (b.vel.y < 32 * k) b.vel.y = Math.min(32 * k, b.vel.y + 62 * k * h); b.vel.z += 5 * k * h; }
     if (draft !== o.draft) { o.draft = draft; if (draft && !draft.used) { draft.used = true; enterDraft(o, draft); } }
@@ -2077,7 +2092,7 @@ function finish() {
   orbitA = Math.atan2(camera.position.x - obj.pos.x, camera.position.z - obj.pos.z);
   setCamStage('stop');
   const res = { meters, base, distCash: Math.floor(meters * mult), jackMult, earned, newBest, bonus: obj.bonus, smashed: obj.smashed,
-    timing: obj.timing, timingCash: obj.timingCash, combo: obj.maxCombo, rings: obj.rings, finds: obj.finds, boosts: obj.boosts, ev: obj.ev };
+    timing: obj.timing, timingCash: obj.timingCash, combo: obj.maxCombo, rings: obj.rings, finds: obj.finds, boosts: obj.boosts, ev: obj.ev, disc: obj.disc };
   startCinematic(res); // the result (or the jackpot show) follows the landing show
 }
 
@@ -2486,6 +2501,7 @@ function update(dt, time) {
   updateBoostBtn();
   chevTex.offset.y = (chevTex.offset.y + dt * 1.5) % 1;
   zones.update(dt, time, emit, camera.position);
+  disc.update(dt, time, camera.position, obj);
   landing.update(dt, time);
   updateLetterbox();
   if (bestFlag.visible) bestFlag.userData.cloth.rotation.y = Math.sin(time * 3) * 0.25;
@@ -2568,9 +2584,10 @@ function onSmash(def, bonus, pos) {
   hitStop = Math.max(hitStop, 0.035);
 }
 // The object lands on a giant trampoline mushroom: it is flung high and on down the field.
-function onTramp(pos, v) {
+function onTramp(pos, v, tp) {
   if (!obj) return;
-  toast('🍄 Boing!');
+  toast(tp && tp.mega ? '🍄 MEGA BOING!' : '🍄 Boing!');
+  if (tp) disc.bounced(obj, tp);
   comboHop(obj, pos);
   wildlife.startle(pos.x, pos.z, 12);
   addShake(0.12 + Math.min(0.2, v * 0.008));
@@ -2795,6 +2812,14 @@ function renderShop() {
       <div class="ad">${b.start ? b.start.toLocaleString() + ' m' : 'Start'}${AREA_BONUS[i] ? ' · +' + fmt(AREA_BONUS[i]) : ''}</div>
       ${open ? '<div class="ok">✓ Discovered</div>' : `<div class="bar"><div style="width:${pct.toFixed(1)}%"></div></div>`}</div>`;
   }).join('');
+  // ---- the discoveries collection: each kind found so far (the ones still to find are a mystery) ----
+  const dn = disc.counts(), kinds = Object.entries(DISC);
+  $('discN').textContent = `${kinds.filter(([id]) => dn[id]).length}/${kinds.length}`;
+  $('discs').innerHTML = kinds.map(([id, D]) => {
+    const n = dn[id] || 0;
+    return `<div class="atile${n ? '' : ' locked'}"><div class="ai">${n ? D.icon : '❔'}</div><div class="an">${n ? D.name : '???'}</div>
+      <div class="ad">${n ? D.note : 'Somewhere down the field'}</div>${n ? `<div class="ok">✓ Found${n > 1 ? ' ×' + n : ''}</div>` : ''}</div>`;
+  }).join('');
   flashUp = '';
 }
 let perkNote = '', flashUp = '';
@@ -2897,7 +2922,7 @@ window.__toss = {
   camPos: () => [camera.position.x, camera.position.y, camera.position.z, Math.round(camera.fov)], flightTime: () => flightTime,
   camStage: () => ({ stage: camDir.stage, t: +camDir.t.toFixed(2), low: +camDir.low.toFixed(2), fov: +camera.fov.toFixed(1), y: +(camera.position.y - groundOrWater(camera.position.x, camera.position.z)).toFixed(2) }),
   set: (a, p) => { angle = a; power = p; }, startSwing, newRound, persist,
-  get power() { return power; }, tap: () => input(), zones, chest: () => chests[0] || null, chests: () => chests, picks: () => coins, slowMo: () => slowMo.t >= 0, cine: () => cine.active,
+  get power() { return power; }, tap: () => input(), zones, chest: () => chests[0] || null, chests: () => chests, disc, discSlots: slotsIn, picks: () => coins, slowMo: () => slowMo.t >= 0, cine: () => cine.active,
   events, round, setNext: o => { nextRound = o; },
   setJackpotChance: c => { jackpotChance = c; },
   gfx: (q, lock) => post.setQuality(q, lock), post, throwT: () => throwAnim.t, pose: () => ({ ...pose }),
@@ -2927,7 +2952,7 @@ window.__toss = {
       if (obj.lastTouch > wasTouching + 0.1) { bounces++; if (first == null) first = +obj.pos.z.toFixed(1); }
       wasTouching = obj.lastTouch;
     }
-    const r = { surf: world.surfaceAt(obj.pos.x, obj.pos.z).id, skips: obj.skips, debris: world.debris.stats(), dist: +obj.pos.z.toFixed(1), first, x: +obj.pos.x.toFixed(1), t: +flightTime.toFixed(1), bounces, breaks: obj.breaks, frags: frags.length, rings: obj.rings, drafts: obj.drafts, combo: obj.maxCombo, bonus: obj.bonus, finds: { ...obj.finds }, boosts: obj.boosts, ev: { ...obj.ev } };
+    const r = { surf: world.surfaceAt(obj.pos.x, obj.pos.z).id, skips: obj.skips, debris: world.debris.stats(), dist: +obj.pos.z.toFixed(1), first, x: +obj.pos.x.toFixed(1), t: +flightTime.toFixed(1), bounces, breaks: obj.breaks, frags: frags.length, rings: obj.rings, drafts: obj.drafts, combo: obj.maxCombo, bonus: obj.bonus, finds: { ...obj.finds }, boosts: obj.boosts, ev: { ...obj.ev }, disc: [...obj.disc] };
     save.equipped = keep.eq; save.up = keep.up; Object.assign(th, thKeep); newRound(true);
     return r;
   },

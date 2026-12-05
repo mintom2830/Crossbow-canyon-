@@ -45,8 +45,8 @@
   @media (orientation: landscape) and (min-width: 700px) {
     #bottom { left: auto; right: 16px; align-items: flex-end; }
   }
-  #flexMsg { position: fixed; top: 16%; left: 50%; transform: translateX(-50%); text-align: center; display: none; pointer-events: none; white-space: nowrap; }
-  #flexTitle { color: #fff; font-size: 34px; font-weight: 900; letter-spacing: 1px; text-shadow: 0 3px 0 #b8560f, 0 6px 16px rgba(0,0,0,.45); }
+  #flexMsg { position: fixed; top: 16%; left: 50%; transform: translateX(-50%); text-align: center; display: none; pointer-events: none; width: max-content; max-width: 94vw; } /* (long titles wrap on narrow phones) */
+  #flexTitle { color: #fff; font-size: min(34px, 8.2vw); line-height: 1.15; font-weight: 900; letter-spacing: 1px; text-shadow: 0 3px 0 #b8560f, 0 6px 16px rgba(0,0,0,.45); }
   #flexSub { margin-top: 6px; color: #ffd84a; font-size: 19px; font-weight: 800; text-shadow: 0 2px 6px rgba(0,0,0,.6); }
   #flexMsg.pop { animation: pop .55s cubic-bezier(.2,1.6,.4,1); }
   @keyframes pop { from { transform: translateX(-50%) scale(.3); opacity: 0; } to { transform: translateX(-50%) scale(1); opacity: 1; } }
@@ -217,6 +217,8 @@
   .atile .an { font-weight: 900; font-size: 14px; }
   .atile .ad { font-size: 12px; color: #9ecbff; font-weight: 800; margin: 2px 0 6px; }
   .atile .ok { color: #7fe39a; font-weight: 900; font-size: 13px; }
+  #tab-areas .ucat { margin-top: 18px; }
+  #discN { color: #9ecbff; font-size: 12px; }
   .atile .bar { height: 7px; background: #3a3e58; border-radius: 4px; overflow: hidden; }
   .atile .bar div { height: 100%; background: linear-gradient(90deg, #3ddc5a, #9ef06a); }
   /* ---------- Upgrades ---------- */
@@ -347,7 +349,7 @@
   </div>
   <div class="tab" id="tab-items"><div id="feature"></div><div id="throwables" class="grid"></div></div>
   <div class="tab" id="tab-up"><div id="upgrades"></div></div>
-  <div class="tab" id="tab-areas"><div id="areas" class="grid"></div></div>
+  <div class="tab" id="tab-areas"><div id="areas" class="grid"></div><div class="ucat">🔍 Discoveries <span id="discN"></span></div><div id="discs" class="grid"></div></div>
   <button class="close" id="closeShop">Back to throwing</button>
   <div style="margin-top:18px;font-size:12px;color:#777">
     <a href="#" id="reset" style="color:#777">Reset progress</a>

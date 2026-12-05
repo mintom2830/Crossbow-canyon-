@@ -2,7 +2,8 @@
 // They are built into the page as binary GLB files; loadMeshy() unpacks them before the game starts and
 // hands them to the world: the oak and bush trees, rocks, fences, bridge railings, toadstools, the farmhouse,
 // the windmills, the fallen log and the waterfall cliff replace the simple shapes they used to be, and the
-// grass clusters, wildflowers, mountains and hills are added on top. The world brings them to life:
+// grass clusters, wildflowers, mountains and hills are added on top, and the old cart, the beehive and the
+// cave are three of the discoveries along the lane (see discover.js). The world brings them to life:
 // wind sway, bending grass, flowing water, collisions and breaking things (see world.js).
 // If anything goes wrong while loading, the game falls back to its own simple models.
 import * as THREE from 'three';
@@ -26,8 +27,11 @@ import millTower from '../assets/models/millTower.glb';
 import waterfall from '../assets/models/waterfall.glb';
 import mountain from '../assets/models/mountain.glb';
 import hills from '../assets/models/hills.glb';
+import cart from '../assets/models/cart.glb';
+import beehive from '../assets/models/beehive.glb';
+import cave from '../assets/models/cave.glb';
 
-const FILES = { oak, bush, grass, flowers, mushrooms, fence, rocks, log, bridge, farmhouse, windmill, millTower, waterfall, mountain, hills };
+const FILES = { oak, bush, grass, flowers, mushrooms, fence, rocks, log, bridge, farmhouse, windmill, millTower, waterfall, mountain, hills, cart, beehive, cave };
 
 // name -> { parts: { hi, lo, rotor, deck, rail }: BufferGeometry, tex: Texture, ex: extras (size, hub...) }
 export const MESHY = {};
@@ -116,6 +120,11 @@ function setup() {
   }
   fit(geoOf('mushrooms'), 0.9, 0.9, 0.9);
   Object.assign(M.PROP_DEFS.mushroom, { geo: geoOf('mushrooms'), tex: 'mushrooms', hx: 0.58, hy: 0.45, hz: 0.4, cy: 0.45, cap: capOf(geoOf('mushrooms')) });
+
+  // ---- Discoveries (see discover.js): the old cart comes apart into its two wheels, the handles and the bed in
+  // two halves; the beehive wobbles but holds. The cave is placed by the world itself (MESHY.cave). ----
+  Object.assign(M.PROP_DEFS.cart, { geo: geoOf('cart'), tex: 'cart', pieces: splitGeo(geoOf('cart'), M.cartPiece) });
+  Object.assign(M.PROP_DEFS.hive, { geo: geoOf('beehive'), tex: 'beehive' });
 
   // ---- Landmarks ----
   // boxes: collision boxes [cx, cy, cz, hx, hy, hz]; r: how much room the landmark needs

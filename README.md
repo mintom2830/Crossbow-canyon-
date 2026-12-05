@@ -74,6 +74,28 @@ level of **Luck**.
 The field is a colorful cartoon valley that goes on and on, built as you throw (no loading screens). The middle lane
 stays clear and flat enough to read, with distance signs every 50 m, while the hills, rivers and wildlife live around it.
 
+### Discoveries every 50–100 m
+Between the big areas there is always something to find, about every 75 m (never closer than 50 m, never further
+than 100 m), right beside the middle of the lane where your throws go. Each one sparkles until it is found. A throw
+finds it by bouncing or rolling past close by (flying high over it doesn't count).
+
+| Find | What happens |
+|---|---|
+| 🗝️ Secret chest | Hidden in the bushes, with no beam of light. The lid flips open and gold sprays out: the biggest reward. Each one opens once, and stays open afterwards |
+| 🛞 Abandoned cart | An old wooden cart with a barrel or crate left beside it. Hit it hard and it falls apart into wheels, handles and boards, for more money |
+| 🍄 Giant mushroom | A huge springy toadstool. Land on its cap for a **mega bounce**, far higher than a normal one |
+| 🌳 Golden tree | A tree turned to gold. Gold rains down from its leaves, and hitting it shakes off golden leaves |
+| 🕳️ Hidden cave | A mound of boulders with a dark mouth looking back up the lane. Bats stream out and gems glitter |
+| 🐝 Beehive | The bees come out every time something gets close, and chase your throw for a moment |
+| 🌈 Rainbow ring | Rare: a rainbow-coloured boost ring. Fly through it for a much bigger boost than a gold ring, with a rainbow trail |
+
+The spots are the same in every game, and which kind you find depends on the area (no golden trees in the desert,
+no beehives in the snow), never the same kind twice in a row. The first spot, just down the field, is always the old
+cart. Each spot pays once, ever: the first time you find a kind, a banner shows **NEW DISCOVERY**; after that, a short
+message. The reward grows with distance and with **Luck**, and **Magnet** lets you find them from a little further away.
+The throw's rewards list what it found, and the shop's **Areas** tab keeps your collection (the kinds you haven't found
+yet show as ❔).
+
 ### Five areas
 Each area is 2000 m long. Throw far enough to **discover** each one. The first time you get there you earn a discovery bonus, and the shop's
 **Areas** list shows how close you are to the next one. Each area blends smoothly into the next.
@@ -91,7 +113,7 @@ The countryside and forest are built from hand-painted cartoon 3D models made wi
 all in the same style: oak trees, bushes, grass clumps, wildflowers, toadstools, rocks and boulders, wooden fences,
 wooden bridges (the main bridge's deck and railings, and the forest footbridges), a farmhouse, two windmills, fallen
 tree trunks, a waterfall cliff around a pool, the big rocky snow-capped mountains on the horizon, the rolling green
-hills on both sides of the field.
+hills on both sides of the field, and the discoveries: the abandoned cart, the beehive on its stump and the hidden cave.
 
 The models only bring the shapes and painted textures. The game brings them to life:
 - **Wind:** oaks and bushes sway, and the grass clumps and flowers bend in the gusts and away from anything that passes.
@@ -339,7 +361,8 @@ npm run build   # bundles src/boot.js, src/main.js, the 3D models and three.js i
 | `main.js` | Thrower, throwables, physics, camera, shop and upgrades, money, coins and rare finds, jackpot, HUD, perfect timing, combos, rocket boost, slow motion, landing show, world events (rolling them each round, wind, and how the tornado, vehicles and balloons push your throw) |
 | `events.js` | World event visuals: rain and lightning, stars and shooting stars, the tornado, railways and roads with trains and traffic, hot-air balloons |
 | `fx.js` | Wind trails, air streaks and screen speed lines for fast throws |
-| `zones.js` | Boost rings (glowing hoops with energy pulses and sparks) and updrafts along the lane |
+| `zones.js` | Boost rings (glowing hoops with energy pulses and sparks, and the rare rainbow ring) and updrafts along the lane |
+| `discover.js` | The discoveries every 50–100 m: where each spot is and what kind, the secret chests and rainbow rings, the sparkles over what's still to find, and each find's reward and show. `world.js` builds their solid parts with the land |
 | `landing.js` | Landing shockwaves and the flag that springs up where a throw stops |
 | `terrain.js` | The shape of the land: heights, rivers, surfaces and the five areas (all pure functions of x, z) |
 | `world.js` | Builds and streams the world: terrain chunks, grass, trees, props, rivers, bridges, sky, weather, dusk, night and storm lighting, effects, and the reactive world (springs, squash and stretch, breaking apart, pebbles, dandelions, craters, trampolines) |
