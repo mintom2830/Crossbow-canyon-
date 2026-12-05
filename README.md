@@ -266,11 +266,26 @@ The camera runs itself through four stages on every throw:
    pop up over it one by one, each with a little sound: distance, bounce combo, bonuses, pickups and the jackpot. Then
    the total counts up. The result panel shrinks to a small bar at the bottom so you can watch.
 
-- **Smooth chase camera:** the camera follows a smoothed path, a little ahead of your throw, so it never jitters, and leans
-  in tighter at top speed and while things roll.
+- **Smooth chase camera:** the camera rides on a spring that keeps pace with your throw's speed, so it never falls behind a
+  fast throw, while sudden kicks, bounces and ricochets are eased over a moment instead of jerking the view. It is softer
+  up and down, so bounces barely move it, and it slows into a hard landing instead of stopping dead. Every change of shot
+  (zooming out, dropping low, the slow drift) glides from one framing to the next. It leans in tighter at top speed and
+  while things roll.
+- **Never inside things:** the camera never goes through the ground, a hillside, a tree, a rock, a building or the water,
+  and big things never block your view of the throw:
+  - buildings, ruins, rock domes and boulders between the camera and your throw draw the camera in, easing in early as
+    one comes up and easing back out once it is clear;
+  - it slides round tree trunks and out of leafy crowns instead of passing through them (it keeps to the side it was on);
+  - it glides up over fences, crates, hay, small rocks and low walls, rises over hills and banks so the land never hides
+    your throw, and keeps clear of a steep slope beside the lens. It rises in good time, even moving fast, and settles
+    back slowly, so bumpy ground never makes it bob;
+  - when your throw stops beside something, the circling camera cranes up a little and swings on past it.
 - **High throws:** when your throw goes way up, the camera pulls back and looks up at it so you can see both the throw and the
   valley ahead. A small ring marks your throw when it is far away.
-- **Shake:** a small camera shake on hard landings, breaks, boost pads, big splashes and the jackpot. Soft landings don't shake.
+- **Shake:** a small camera shake on hard landings, breaks, boost pads, big splashes and the jackpot. Soft landings don't
+  shake. It is a slow, smooth sway rather than a buzz, with hardly any tilt of the horizon, and a run of hits (a combo, a
+  chain of coins) adds less and less, so it never piles up into a violent shake. The landing jolt is one soft dip with no
+  wobble.
 - **Speed:** powerful throws leave a white wind trail with swirls of air around it that grows with speed, air streaks rush
   past, and speed lines appear around the edge of the screen.
 - **Contact shadows:** soft shadows under your throw, broken pieces, your thrower and the animals. They fade and spread as
@@ -408,7 +423,7 @@ npm run build   # bundles src/boot.js, src/main.js, the 3D models and three.js i
 | `discover.js` | The discoveries every 50–100 m: where each spot is and what kind, the secret chests and rainbow rings, the sparkles over what's still to find, and each find's reward and show. `world.js` builds their solid parts with the land |
 | `landing.js` | Landing shockwaves and the flag that springs up where a throw stops |
 | `terrain.js` | The shape of the land: heights, rivers, surfaces and the five areas (all pure functions of x, z) |
-| `world.js` | Builds and streams the world: terrain chunks, grass, trees, props, rivers, bridges, sky, weather, dusk, night and storm lighting, effects, and the reactive world (springs, squash and stretch, breaking apart, pebbles, dandelions, craters, trampolines) |
+| `world.js` | Builds and streams the world: terrain chunks, grass, trees, props, rivers, bridges, sky, weather, dusk, night and storm lighting, effects, the reactive world (springs, squash and stretch, breaking apart, pebbles, dandelions, craters, trampolines), and the camera's collision checks (what stands between it and the throw, what it is inside, what to rise over) |
 | `physics.js` | Rigid bodies: integration, ground contact with friction and bounce by surface, sleeping, momentum exchange |
 | `debris.js` | Pooled debris bodies: broken boards, staves and panels, rock chunks, pebbles, clods, and shoved barrels, crates, hay and pumpkins |
 | `models.js` | Low-poly models for trees, rocks, flowers, props, landmarks and bridges |
@@ -436,7 +451,9 @@ node tools/pack-models.mjs path/to/meshy-glbs oak,bush   # just some
 For testing, `window.__toss` in the browser console has helpers: `__toss.look(x, y, z, lookX, lookY, lookZ)` moves the
 camera anywhere in the world (call `__toss.look()` to go back), `__toss.debug.poseT = 0.45` holds the throw at that
 moment (set it before `__toss.startSwing()`, `null` to let it run) and `__toss.pose()` shows the body's pose, `__toss.simulate(...)` runs a whole throw instantly,
-`__toss.world` / `__toss.wildlife` expose stats, `__toss.gfx('low' | 'med' | 'high', lock)` sets the picture quality, `__toss.fx.level` is the speed-effect strength, and
+`__toss.world` / `__toss.wildlife` expose stats, `__toss.camStage()` shows the camera's shot and how far it is drawn in
+(`pull`), lifted over the land (`lift`) and raised over low things (`rise`), `__toss.debug.paused = true` with
+`__toss.step(1 / 60, n)` steps the game by hand (for filming and camera tests), `__toss.gfx('low' | 'med' | 'high', lock)` sets the picture quality, `__toss.fx.level` is the speed-effect strength, and
 `__toss.audioState()` shows the ambient sound levels, `__toss.snd.stats()` the sound engine's (voices playing, banks
 rendered), `__toss.snd.impact('snow', 0.8)` / `.woodBreak('barrel')` / `.coin()` / `.step('mud', 1, 'plant')` play one sound,
 `__toss.ambience.test('trill')` has a bird sing, `__toss.world.dustDevil(x, z)` starts a dust devil,

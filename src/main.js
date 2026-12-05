@@ -757,9 +757,11 @@ function whoosh(strength) {
 let phase = 'angle', physAcc = 0; // physAcc: physics time not yet stepped (see update)
 let meterT = 0, angle = 0.7, power = 0;
 let obj = null;
-let orbitA = 0, trauma = 0, flightTime = 0, puffT = 0;
+let orbitA = 0, orbitW = 0, orbitDir = 1, orbitFlip = 0, trauma = 0, flightTime = 0, puffT = 0;
 // Camera shake: hits add 'trauma', the shake is trauma squared, so small knocks barely show and it settles smoothly.
-const addShake = a => { trauma = Math.min(1, trauma + a); };
+// Each knock adds less the more is already there, so a run of hits (a combo, a chain of coins) never piles up
+// into a violent shake.
+const addShake = a => { trauma = Math.min(0.85, trauma + a * (1 - trauma)); };
 
 // ---------- Coins, gems, lucky stars and treasure ----------
 function collectPick(o, c) {
@@ -1498,8 +1500,16 @@ const handPos = new THREE.Vector3();
 const relCam = new THREE.Vector3(), chaseCam = new THREE.Vector3(), holdLook = new THREE.Vector3(), chaseLook = new THREE.Vector3();
 // Flight camera state: the filtered follow point and velocity, the forward direction, zoom-out and roll-in amounts.
 const camP = new THREE.Vector3(), camV = new THREE.Vector3(), camFwd = new THREE.Vector3(0, 0, 1), camDes = new THREE.Vector3(), lookDes = new THREE.Vector3();
-const prevDes = new THREE.Vector3(), prevLook = new THREE.Vector3();
+// camPv: the follow point's own velocity (it is a spring); camOff/lookOff: the shot, relative to the follow point
+const camPv = new THREE.Vector3(), camVf = new THREE.Vector3(), camOff = new THREE.Vector3(), lookOff = new THREE.Vector3();
 let camZoom = 0, rollK = 0, camInit = true;
+// Keeping the camera out of things: camBase is where the shot wants it, the camera is put where it can be.
+// camPull: how far it is drawn in toward the object (something is in the way); camLift: how far it is raised
+// (the land is in the way, or it would be too low over a slope).
+const camBase = new THREE.Vector3(), camShown = new THREE.Vector3(), camPiv = new THREE.Vector3();
+let camPull = 0, camLift = 0, camBlock = 0; // camBlock: how much the orbit at the end has been in the way of things lately
+const ZV3 = new THREE.Vector3();
+const pullS = [0, 0], liftS = [0, 0], riseS = [0, 0]; // their springs (value, velocity)
 // ---------- The camera director: four automatic stages ----------
 //  1 launch: the throw leaves the hand: the lens punches in and opens out as the camera pulls back, with a slight shake
 //  2 flight: smooth cinematic tracking with a wide lens (wider still with speed and height), drifting and banking gently
@@ -1520,7 +1530,7 @@ function camImpact(o, impact, at, dust) {
     const dx = camera.position.x - o.pos.x, dz = camera.position.z - o.pos.z;
     camDir.side = Math.sign(dx * camFwd.z - dz * camFwd.x) || -1;
   } else if (impact < 12) return; // the small bounces after it: no extra show
-  camDir.jv -= 1.2 + 2.6 * s; // the view dips and springs back
+  camDir.jv -= 0.7 + 1.6 * s; // the view dips and springs back
   addShake(0.1 + 0.28 * s);
   hitStop = Math.max(hitStop, 0.015 + 0.05 * s);
   if (s > 0.3 && navigator.vibrate) navigator.vibrate(Math.round(12 + 35 * s));
@@ -1578,7 +1588,7 @@ function release() {
   phase = 'flying';
   flightTime = 0;
   obj.power = power;
-  camP.copy(obj.pos); camV.copy(obj.vel); camFwd.set(0, 0, 1); camZoom = 0; rollK = 0; camInit = true;
+  camBlock = 0; camP.copy(obj.pos); camPv.copy(obj.vel); camVf.copy(obj.vel); camV.copy(obj.vel); camFwd.set(0, 0, 1); camZoom = 0; rollK = 0; camInit = true; camPull = 0; pullS.fill(0);
   setCamStage('launch'); camDir.low = camDir.lowTarget = 0; camDir.airT = 0; camDir.bank = 0;
   relCam.copy(camera.position); chaseCam.copy(camera.position);
   holdLook.copy(lookTarget); chaseLook.copy(lookTarget);
@@ -2063,7 +2073,7 @@ function finish() {
   const newBest = meters > save.best;
   if (newBest) save.best = meters;
   persist();
-  orbitA = Math.atan2(camera.position.x - obj.pos.x, camera.position.z - obj.pos.z);
+  orbitA = Math.atan2(camera.position.x - obj.pos.x, camera.position.z - obj.pos.z); orbitW = 0; orbitDir = 1; orbitFlip = 0;
   setCamStage('stop');
   const res = { meters, base, distCash: Math.floor(meters * mult), jackMult, earned, newBest, bonus: obj.bonus, smashed: obj.smashed,
     timing: obj.timing, timingCash: obj.timingCash, combo: obj.maxCombo, rings: obj.rings, finds: obj.finds, boosts: obj.boosts, ev: obj.ev, disc: obj.disc };
@@ -2592,9 +2602,104 @@ function impactFeedback(s) {
   fovKick = Math.min(fovKick - 3 - 5 * s, 0);
 }
 
+// The camera's follow point: a critically damped spring that also matches the object's velocity, so it keeps up
+// with the fastest throw without lagging, while a sudden kick or a bounce is eased over a moment instead of
+// jerking the view. wh/wv: how stiff it is along the ground and up and down (softer: bounces barely move it).
+// floor: the ground under it. Coming down, it slows as it nears the ground (an exponential landing, never a
+// sudden stop), and it never sinks below it, which would dip the view after a bounce.
+function followSpring(x, v, tx, tv, dt, wh, wv, floor) {
+  if (x.distanceToSquared(tx) > 900) { x.copy(tx); v.copy(tv); return; } // it was moved (not flown): just go there
+  const n = Math.max(1, Math.ceil(dt / 0.008)), h = dt / n;
+  for (let i = 0; i < n; i++) {
+    v.x += (wh * wh * (tx.x - x.x) + 2 * wh * (tv.x - v.x)) * h;
+    v.y += (wv * wv * (tx.y - x.y) + 2 * wv * (tv.y - v.y)) * h;
+    v.z += (wh * wh * (tx.z - x.z) + 2 * wh * (tv.z - v.z)) * h;
+    v.y = Math.max(v.y, -8 * Math.max(0, x.y - floor));
+    x.addScaledVector(v, h);
+  }
+  if (x.y < floor) { x.y = floor; v.y = Math.max(0, v.y); }
+}
+// A critically damped spring for one number (s: [value, velocity]): eases in and out, never starts or stops dead.
+// up/down: how quick it is rising and falling.
+function ease2(s, want, up, down, dt) {
+  const w = want > s[0] ? up : down;
+  s[1] += (w * w * (want - s[0]) - 2 * w * s[1]) * dt;
+  s[0] += s[1] * dt;
+  return s[0];
+}
+// Keeps the camera out of things, after the shot has said where it wants to be:
+//  1 the land between: following the object, the camera rises until the line from the object to the lens
+//    clears every hill and bank between them
+//  2 everything standing: a spring arm. Looking along the line from the object out to the camera, it is drawn
+//    in to just short of the first thing in the way (a building, a boulder; a trunk or a leafy crown right by
+//    the lens), easing in as something comes close and easing back out once it is clear
+//  3 the floor where it ends up: high enough over the ground, a steep bank right beside the lens, and the low
+//    things (fences, rails, crates, small rocks): it glides up over them
+// The rises are quick and settle back slowly, so bumpy ground never makes it bob.
+let camMinY = -1e9, camRise = 0;
+const camVel = new THREE.Vector3(), camLast = new THREE.Vector3();
+function keepClear(dt) {
+  const c = camera.position, gh = world.groundHeight, following = obj && (phase === 'flying' || phase === 'done');
+  if (following) {
+    camPiv.copy(obj.mesh.position); camPiv.y += 0.3;
+    let los = 0;
+    for (let i = 1; i <= 8; i++) { // the camera height at which the line just clears the land at this point
+      const f = 0.3 + 0.7 * i / 8, x = camPiv.x + (c.x - camPiv.x) * f, z = camPiv.z + (c.z - camPiv.z) * f;
+      los = Math.max(los, camPiv.y + (gh(x, z) + 0.45 - camPiv.y) / f - c.y);
+    }
+    camLift = Math.max(0, ease2(liftS, THREE.MathUtils.clamp(los, 0, 10), 14, 3, dt));
+    c.y += camLift;
+    const len = c.distanceTo(camPiv);
+    if (len > 1) {
+      const tHard = world.camProbe(camPiv, c, 0.4, 2); // the big solid things: never behind or in one
+      // a wider look, and where the camera is heading: start easing in early
+      let tSoft = tHard < 1 ? tHard : world.camProbe(camPiv, c, 1.2, 2);
+      const ahead = phase === 'done' ? 0.9 : 0.2; // (the slow orbit at the end looks further ahead)
+      _cv.copy(c).addScaledVector(camVel, ahead); _lv.copy(camPiv).addScaledVector(phase === 'done' ? ZV3 : camVf, ahead);
+      const lenA = _cv.distanceTo(_lv);
+      if (lenA > 1) tSoft = Math.min(tSoft, world.camProbe(_lv, _cv, 0.8, 2) * lenA / len);
+      let tLand = 1; // the land along the line, where lifting was not enough
+      for (let i = 2; i <= 10; i++) {
+        const f = i / 10, x = camPiv.x + (c.x - camPiv.x) * f, z = camPiv.z + (c.z - camPiv.z) * f;
+        if (camPiv.y + (c.y - camPiv.y) * f < gh(x, z) + 0.15) { tLand = (i - 1) / 10; break; }
+      }
+      const free = Math.min(tSoft, tLand), stop = tHard; // (the land is eased round: it never needs a hard stop)
+      camPull = Math.max(0, ease2(pullS, free < 1 ? Math.max(0, len - Math.max(1, free * len - 0.3)) : 0, 10, 2.5, dt));
+      const arm = Math.max(0.8, Math.min(len - camPull, stop < 1 ? stop * len - 0.2 : len)); // never into it
+      if (len - arm > pullS[0]) { pullS[0] = len - arm; pullS[1] = Math.max(0, pullS[1]); }
+      camPull = Math.max(0, len - arm);
+      if (camPull > 1e-4) c.lerpVectors(camPiv, c, arm / len);
+    }
+  } else { camLift = camPull = 0; liftS[0] = liftS[1] = pullS[0] = pullS[1] = 0; }
+  world.camPush(c, 0.4, dt); // off any trunk, out of any leafy crown or post it has come to
+  // the floor: here (hard: it is never below this) and just ahead of where it is heading (it starts to rise in
+  // good time, even moving fast)
+  if (dt > 0) camVel.lerp(_cv.subVectors(c, camLast).divideScalar(dt), 1 - Math.exp(-dt * 10));
+  camLast.copy(c);
+  const g = gh(c.x, c.z);
+  let need = Math.max(world.WL + 0.6, g + 0.9), hard = Math.max(world.WL + 0.35, g + 0.45);
+  for (let i = 0; i < 6; i++) {
+    const gn = gh(c.x + Math.cos(i * 1.047) * 0.8, c.z + Math.sin(i * 1.047) * 0.8);
+    need = Math.max(need, gn + 0.7); hard = Math.max(hard, gn + 0.25);
+  }
+  const top = world.camTop(c.x, c.z, 0.5);
+  if (top > -1e9) hard = Math.max(hard, top + 0.35);
+  for (let i = 0; i <= 3; i++) {
+    const s = i * 0.12, x = c.x + camVel.x * s, z = c.z + camVel.z * s, tp = world.camTop(x, z, 1.4);
+    need = Math.max(need, gh(x, z) + 0.9, tp + 0.6);
+  }
+  camRise = Math.max(0, ease2(riseS, THREE.MathUtils.clamp(need - c.y, 0, 6), 14, 3, dt));
+  c.y = Math.max(c.y + camRise, hard);
+  camMinY = hard;
+}
+
 function updateCamera(dt) {
   const k = 1 - Math.exp(-dt * 5);
   let fov = 60;
+  // The shots below work on where the camera wants to be, before keepClear moves it out of the way of things.
+  // If something else has moved the camera (a new round), start from there.
+  if (camera.position.distanceToSquared(camShown) > 1e-8) { camBase.copy(camera.position); camLift = camPull = camRise = 0; pullS.fill(0); liftS.fill(0); riseS.fill(0); }
+  camera.position.copy(camBase);
   if (flex.t >= 0) {
     camera.position.lerp(FLEX_CAM, k * 0.4);
     lookTarget.lerp(FLEX_LOOK, k);
@@ -2615,10 +2720,10 @@ function updateCamera(dt) {
     if (camDir.stage === 'impact' && camDir.airT > 0.45 && obj.pos.y - groundOrWater(obj.pos.x, obj.pos.z) > 6) { setCamStage('flight'); camDir.lowTarget = 0; }
     camDir.low += (camDir.lowTarget - camDir.low) * (1 - Math.exp(-dt * (camDir.lowTarget > camDir.low ? 3.5 : 1.8)));
     const L = THREE.MathUtils.smoothstep(camDir.low, 0, 1);
-    // The point the camera follows: predicted from the object's velocity, then pulled onto it, so the chase
-    // is smooth (bounces and sudden kicks don't jerk the view) without lagging behind fast throws.
+    // The point the camera follows: a spring that keeps up with the throw (see followSpring), softer up and down
     camV.lerp(obj.vel, 1 - Math.exp(-dt * 4));
-    camP.addScaledVector(obj.vel, dt).lerp(p, 1 - Math.exp(-dt * 9));
+    camVf.lerp(obj.vel, 1 - Math.exp(-dt * 7)); // the velocity it matches: a sudden change of course is eased in
+    followSpring(camP, camPv, p, camVf, dt, 8, 6, groundOrWater(camP.x, camP.z) + obj.body.R * 0.8);
     const hgt = Math.max(0, camP.y - groundOrWater(camP.x, camP.z));
     // how much of the pulled-back 'high throw' shot to use (eases in and out); the lens widens with it
     camZoom += (THREE.MathUtils.smoothstep(hgt, 14, 150) * (1 - L) - camZoom) * (1 - Math.exp(-dt * 1.6));
@@ -2657,12 +2762,12 @@ function updateCamera(dt) {
       tmp.copy(camP).addScaledVector(camFwd, 1.2); tmp.y = camP.y + 0.35;
       lookDes.lerp(tmp, L);
     }
-    // move along with the target spot, then ease onto it: fast throws never leave the camera behind, and
-    // any jump in the target (zooming out, a bounce) is smoothed away
-    if (camInit) { prevDes.copy(camDes); prevLook.copy(lookDes); camInit = false; }
-    chaseCam.add(tmp.subVectors(camDes, prevDes)).lerp(camDes, 1 - Math.exp(-dt * 4));
-    chaseLook.add(tmp.subVectors(lookDes, prevLook)).lerp(lookDes, 1 - Math.exp(-dt * 6));
-    prevDes.copy(camDes); prevLook.copy(lookDes);
+    // the shot travels with the follow point and eases onto each new framing (zooming out, dropping low, the
+    // slow drift from side to side), so a change of shot is a glide, never a jump
+    if (camInit) { camOff.subVectors(camDes, camP); lookOff.subVectors(lookDes, camP); camInit = false; }
+    camOff.lerp(tmp.subVectors(camDes, camP), 1 - Math.exp(-dt * 3.5));
+    lookOff.lerp(tmp.subVectors(lookDes, camP), 1 - Math.exp(-dt * 5));
+    chaseCam.addVectors(camP, camOff); chaseLook.addVectors(camP, lookOff);
     // 1 LAUNCH: first hold on the thrower's follow-through while turning to track the object, pulling back
     // (more for a harder throw) as it flies off, then take off after it
     holdLook.lerp(tmp.lerpVectors(AIM_LOOK, p, 0.45), Math.min(1, k * 2.5)); // keep both thrower and object in frame
@@ -2683,12 +2788,25 @@ function updateCamera(dt) {
     // backing off a little as the rewards come up over it (wider and higher for the jackpot show)
     camDir.t += dt;
     const p = obj.mesh.position, st = THREE.MathUtils.smoothstep(camDir.t, 0.4, 5), jp = jpShow.active;
-    orbitA += dt * (jp ? 0.55 : 0.16 + 0.1 * st);
-    const R = obj.body.R, rad = jp ? 13 : 4.3 + 2.3 * st + 3 * R, h = jp ? 5 : 1.15 + 1.6 * st + 0.8 * R; // big objects: further back
+    const R = obj.body.R, rad = jp ? 13 : 4.3 + 2.3 * st + 3 * R, h = (jp ? 5 : 1.15 + 1.6 * st + 0.8 * R) + camBlock * 1.4; // big objects: further back
+    // something in the way: it looks a little ahead round the circle, and if a wall, a boulder or a rock dome
+    // stands there (it would have to come in very close) it slows and swings back the other way. If it is in the
+    // way anyway, it cranes up a little and swings on past.
+    camBlock += (Math.min(1, camPull / 3) - camBlock) * (1 - Math.exp(-dt * 1.5));
+    orbitFlip -= dt;
+    if (!jp && orbitFlip <= 0) {
+      _cv.set(p.x + Math.sin(orbitA + orbitDir * 0.7) * rad, p.y + h, p.z + Math.cos(orbitA + orbitDir * 0.7) * rad);
+      _lv.copy(p); _lv.y += 0.3;
+      if (world.camProbe(_lv, _cv, 0.4, 2) < 0.55) { orbitDir = -orbitDir; orbitFlip = 3; }
+    }
+    orbitW += (orbitDir * ((jp ? 0.55 : 0.16 + 0.1 * st) + camBlock * 0.5) - orbitW) * (1 - Math.exp(-dt * 1.5));
+    orbitA += dt * orbitW;
     tmp.set(p.x + Math.sin(orbitA) * rad, p.y + h, p.z + Math.cos(orbitA) * rad);
     tmp.y = Math.max(tmp.y, groundOrWater(tmp.x, tmp.z) + 1);
     camera.position.lerp(tmp, k * (camDir.t < 1.2 ? 0.7 : 0.5));
-    lookTarget.lerp(_v.set(p.x, p.y + (jp ? 0 : 0.35 + 0.55 * st), p.z), k * 1.2); // a little above it: the rewards rise there
+    // a little above it, where the rewards rise (less when the camera is close, so it stays in the picture)
+    const near = THREE.MathUtils.clamp((camShown.distanceTo(p) - 1) / 4, 0, 1);
+    lookTarget.lerp(_v.set(p.x, p.y + (jp ? 0 : (0.35 + 0.55 * st) * near), p.z), k * 1.2);
     fov = jp ? 60 : 50 + 4 * st;
     camDir.bank *= Math.exp(-dt * 3);
   }
@@ -2699,24 +2817,26 @@ function updateCamera(dt) {
     pMat.uniforms.scale.value = renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
     world.setPointScale(pMat.uniforms.scale.value); zones.setPointScale(pMat.uniforms.scale.value);
   }
-  // never inside a hill, a bank or the water
-  const camFloor = Math.max(world.WL + 0.6, world.groundHeight(camera.position.x, camera.position.z) + 0.9);
-  if (camera.position.y < camFloor) camera.position.y = camFloor;
-  // the impact jolt: the camera dips and springs back (a damped spring), the view still on the object
+  // never inside a hill, a bank, the water, a tree, a rock or a building, nor behind one
+  camBase.copy(camera.position);
+  keepClear(dt);
+  // the impact jolt: the camera dips and springs back (a well-damped spring: one soft dip, no wobble)
   if (camDir.jv || camDir.jy) {
-    for (let i = 0, h = dt / 3; i < 3; i++) { camDir.jv += (-90 * camDir.jy - 6.6 * camDir.jv) * h; camDir.jy += camDir.jv * h; }
+    for (let i = 0, h = dt / 3; i < 3; i++) { camDir.jv += (-90 * camDir.jy - 11 * camDir.jv) * h; camDir.jy += camDir.jv * h; }
     if (Math.abs(camDir.jy) < 1e-4 && Math.abs(camDir.jv) < 1e-3) camDir.jy = camDir.jv = 0;
-    camera.position.y = Math.max(camFloor - 0.45, camera.position.y + camDir.jy);
+    camera.position.y = Math.max(camMinY, camera.position.y + camDir.jy);
   }
+  camShown.copy(camera.position);
   camera.lookAt(lookTarget);
   if (camDir.bank) camera.rotateZ(camDir.bank);
   if (debug.cam) { camera.position.copy(debug.cam.pos); camera.lookAt(debug.cam.look); return; }
-  // camera shake: a small, smooth wobble of the view (not random jitter), strongest right after a hard hit
+  // camera shake: a small, smooth wobble of the view (not random jitter), strongest right after a hard hit. Slow
+  // enough to read as a jolt rather than a buzz, and hardly any roll (tilting the horizon is what feels sick).
   if (trauma > 0) {
-    trauma = Math.max(0, trauma - dt * 1.5);
-    const a = trauma * trauma, t = simTime * 24;
+    trauma = Math.max(0, trauma - dt * 1.7);
+    const a = trauma * trauma, t = simTime * 15;
     const n = o => (Math.sin(t + o) + Math.sin(t * 1.71 + o * 2.3) * 0.6 + Math.sin(t * 2.93 + o * 0.7) * 0.3) / 1.9;
-    camera.rotateY(a * 0.035 * n(1.3)); camera.rotateX(a * 0.035 * n(4.1)); camera.rotateZ(a * 0.05 * n(7.7));
+    camera.rotateY(a * 0.022 * n(1.3)); camera.rotateX(a * 0.018 * n(4.1)); camera.rotateZ(a * 0.012 * n(7.7));
   }
 }
 // Height of the ground, or of the water surface over a river.
@@ -2879,9 +2999,10 @@ resize();
 
 // Debug/testing hooks: slow motion and a fixed camera (used to film animations).
 // cam: a fixed camera {pos, look}; poseT: hold the throw at this time (for filming the animation frame by frame)
-const debug = { timeScale: 1, cam: null, poseT: null };
+const debug = { timeScale: 1, cam: null, poseT: null, paused: false };
 let last = performance.now(), simTime = 0;
 function loop(now) {
+  if (debug.paused) { last = now; post.render(scene, camera, { bw: world.bw, mood: world.mood, sunDir: world.skySun, sunCol: world.sunCol }); requestAnimationFrame(loop); return; } // (tests: only __toss.step moves time)
   post.watch(Math.min(0.25, (now - last) / 1000));
   const real = Math.min(0.05, (now - last) / 1000); last = now;
   let dt = real * debug.timeScale;
@@ -2902,7 +3023,9 @@ requestAnimationFrame(loop);
 window.__toss = {
   get phase() { return phase; }, get obj() { return obj; }, save,
   camPos: () => [camera.position.x, camera.position.y, camera.position.z, Math.round(camera.fov)], flightTime: () => flightTime,
-  camStage: () => ({ stage: camDir.stage, t: +camDir.t.toFixed(2), low: +camDir.low.toFixed(2), fov: +camera.fov.toFixed(1), y: +(camera.position.y - groundOrWater(camera.position.x, camera.position.z)).toFixed(2) }),
+  get camera() { return camera; }, // for tests: step the game at a fixed rate without rendering (camera checks)
+  step: (dt, n = 1) => { for (let i = 0; i < n; i++) { let d = dt; if (hitStop > 0) { hitStop -= dt; d *= 0.12; } d *= slowMoScale(dt); simTime += d; update(d, simTime); } },
+  camStage: () => ({ stage: camDir.stage, t: +camDir.t.toFixed(2), low: +camDir.low.toFixed(2), fov: +camera.fov.toFixed(1), y: +(camera.position.y - groundOrWater(camera.position.x, camera.position.z)).toFixed(2), pull: +camPull.toFixed(2), lift: +camLift.toFixed(2), rise: +camRise.toFixed(2) }),
   set: (a, p) => { angle = a; power = p; }, startSwing, newRound, persist,
   get power() { return power; }, tap: () => input(), zones, chest: () => chests[0] || null, chests: () => chests, disc, discSlots: slotsIn, picks: () => coins, slowMo: () => slowMo.t >= 0, cine: () => cine.active,
   events, round, setNext: o => { nextRound = o; },

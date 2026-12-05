@@ -2074,6 +2074,139 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
   }
   const SWEPT = { pen: 0 };
 
+  const _ca = new THREE.Vector3();
+  let cpA = null, cpB = null, cpR = 0, cpNear = 0, cpBest = 1, cpP0 = null, cpT0 = 0;
+  let lx = 0, hx = 0, ly = 0, hy = 0, lz = 0, hz = 0;
+  const cpOff = (x, y, z, ex, ey, ez) => x + ex < lx || x - ex > hx || y + ey < ly || y - ey > hy || z + ez < lz || z - ez > hz;
+  // Where a sweep starts (the object, or for a thin thing the near point) and how much the thing is grown: the
+  // camera's radius, or less if the start is already that close to it (the object lying against a boulder), so
+  // the start is never inside. gC, gA: how far the near point and the object are from its surface. -1: skip it
+  // (the object is in it: a ball in a bush).
+  function cpPick(thin, gC, gA) {
+    if (thin && gC > cpR) { cpP0 = _ca; cpT0 = cpNear; return cpR; }
+    if (gA < 0.05) return -1;
+    cpP0 = cpA; cpT0 = 0; return Math.min(cpR, gA - 0.03);
+  }
+  function cpHit(t) { if (t >= 0) { const T = cpT0 + (1 - cpT0) * t; if (T < cpBest) cpBest = T; } }
+  function cpBall(x, y, z, R0, thin) {
+    if (cpOff(x, y, z, R0, R0, R0)) return;
+    const gC = Math.hypot(_ca.x - x, _ca.y - y, _ca.z - z) - R0, gA = Math.hypot(cpA.x - x, cpA.y - y, cpA.z - z) - R0;
+    const g = cpPick(thin, gC, gA);
+    if (g >= 0) cpHit(sweepSphere(cpP0, cpB, x, y, z, R0 + g, false));
+  }
+  function cpBox(q, thin) {
+    if (cpOff(q.x, q.y, q.z, q.hx, q.hy, q.hz)) return;
+    const gap = p => Math.max(Math.abs(p.x - q.x) - q.hx, Math.abs(p.y - q.y) - q.hy, Math.abs(p.z - q.z) - q.hz);
+    const g = cpPick(thin, gap(_ca), gap(cpA));
+    if (g >= 0) cpHit(sweepBox(cpP0, cpB, q.x, q.y, q.z, q.hx + g, q.hy + g, q.hz + g));
+  }
+  function cpTrunk(x, z, y0, top, R0) { // a post up to where the crown starts
+    if (cpOff(x, (y0 + top) / 2, z, R0, (top - y0) / 2, R0)) return;
+    const gap = p => { const d = Math.hypot(p.x - x, p.z - z) - R0; return p.y > top ? Math.max(d, p.y - top) : d; };
+    const g = cpPick(true, gap(_ca), gap(cpA));
+    if (g < 0) return;
+    const t = sweepSphere(cpP0, cpB, x, 0, z, R0 + g, true);
+    if (t >= 0 && cpP0.y + (cpB.y - cpP0.y) * t < top + g) cpHit(t);
+  }
+  const LOW = 1.3; // half-height below which a thing is 'low' (fences, crates, hay, snowmen, low walls)
+  const lowRock = k => k.s < 1.1, lowBox = q => q.hy < LOW;
+  const cpProps = list => { for (const p of list) if (!p.broken && !lowBox(p) && (cpNear < 1 || !thinProp(p))) cpBox(p, thinProp(p)); };
+  // ---- Camera collision: how far along the line from the object (a) out to the camera (b) it is clear (0..1),
+  // for a camera that is a ball of radius r. Big solid things (buildings, ruins, rock domes, boulders) count all
+  // along the line, so they never stand between the camera and the object. Thin things (trunks, leafy crowns,
+  // tall posts) only count from 'near' on (the part of the line by the camera; near >= 1: not at all): they may
+  // pass between for a moment, and camPush keeps the camera out of them. Low things (fences, rails, crates,
+  // barrels, small rocks) are left to camTop: the camera rises over them instead. ----
+  const thinProp = p => p.hy < 1.6 || Math.max(p.hx, p.hz) < 1.6;
+  function camProbe(a, b, r, near = 0) {
+    cpA = a; cpB = b; cpR = r; cpNear = near; cpBest = 1;
+    _ca.lerpVectors(a, b, near);
+    lx = Math.min(a.x, b.x) - r; hx = Math.max(a.x, b.x) + r; ly = Math.min(a.y, b.y) - r; hy = Math.max(a.y, b.y) + r;
+    lz = Math.min(a.z, b.z) - r; hz = Math.max(a.z, b.z) + r;
+    for (let c = Math.floor((lz - 12) / CH), c1 = Math.floor((hz + 12) / CH); c <= c1; c++) {
+      const ch = chunks.get(c);
+      if (!ch) continue;
+      if (near < 1) for (const tr of ch.trees) {
+        if (tr.gone) continue;
+        const def = tr.def;
+        if (def.trunkR) cpTrunk(tr.x, tr.z, tr.y, tr.y + def.trunkH * tr.s, def.trunkR * tr.s);
+        if (def.canR) cpBall(tr.x, tr.y + def.canY * tr.s, tr.z, def.canR * tr.s * 0.85, true);
+      }
+      for (const k of ch.rocks) if (!k.gone && !lowRock(k)) cpBall(k.x, k.y + k.s * 0.2, k.z, k.s * 0.95, false);
+      if (ch.domes) for (const d of ch.domes) if (!d.gone) cpBall(d.x, d.y, d.z, d.r, false);
+      for (const q of ch.boxes) if (!q.gone && !lowBox(q)) cpBox(q, false);
+      cpProps(ch.props);
+    }
+    for (const vis of riverVis.values()) if (vis.r.z0 > lz - 25 && vis.r.z0 < hz + 25) cpProps(vis.props);
+    return cpBest;
+  }
+  // Pushes a camera (a ball of radius r at p) out of the thin things it is in (trunks, leafy crowns, tall posts):
+  // sideways off a trunk, straight out of a crown, the shortest way out of a post. A slide round them as it
+  // passes, never a jump: if where it wants to be passes right through a trunk, it keeps to the side it was on
+  // and slides round the trunk (at most 5 radians a second) instead of flicking across.
+  let slide = null; // { tr, ang }: the trunk it is sliding round, and where round it, it is
+  function camPush(p, r, dt = 0) {
+    if (slide) {
+      const tr = slide.tr, R = tr.def.trunkR * tr.s + r, dx = p.x - tr.x, dz = p.z - tr.z, d = Math.hypot(dx, dz);
+      if (tr.gone || d > R + 3 || p.y > tr.y + tr.def.trunkH * tr.s) slide = null;
+      else {
+        let da = Math.atan2(dz, dx) - slide.ang;
+        da -= Math.round(da / (2 * Math.PI)) * 2 * Math.PI;
+        const step = 5 * dt * (1 + 4 * Math.max(0, d - R)); // once clear of it, it catches up quickly
+        slide.ang += Math.max(-step, Math.min(step, da));
+        if (Math.abs(da) <= step && d >= R) slide = null; // caught up and clear of it: let go
+        else { const D = Math.max(R, d); p.x = tr.x + Math.cos(slide.ang) * D; p.z = tr.z + Math.sin(slide.ang) * D; }
+      }
+    }
+    const props = list => {
+      for (const q of list) {
+        if (q.broken || lowBox(q) || !thinProp(q)) continue;
+        const ox = q.hx + r - Math.abs(p.x - q.x), oy = q.hy + r - Math.abs(p.y - q.y), oz = q.hz + r - Math.abs(p.z - q.z);
+        if (ox <= 0 || oy <= 0 || oz <= 0) continue;
+        if (oy < ox && oy < oz && p.y > q.y) p.y += oy; else if (ox < oz) p.x += Math.sign(p.x - q.x || 1) * ox; else p.z += Math.sign(p.z - q.z || 1) * oz;
+      }
+    };
+    for (let pass = 0; pass < 2; pass++) {
+      for (let c = Math.floor((p.z - 8) / CH), c1 = Math.floor((p.z + 8) / CH); c <= c1; c++) {
+        const ch = chunks.get(c);
+        if (!ch) continue;
+        for (const tr of ch.trees) {
+          if (tr.gone) continue;
+          const def = tr.def, dx = p.x - tr.x, dz = p.z - tr.z;
+          if (Math.abs(dx) > 12 || Math.abs(dz) > 12) continue;
+          if (def.trunkR && (!slide || slide.tr !== tr)) { // a post with a rounded top, so passing over its top is smooth too
+            const R = def.trunkR * tr.s + r, top = tr.y + def.trunkH * tr.s, dy = Math.max(0, p.y - top), d = Math.hypot(dx, dy, dz);
+            if (d < R) {
+              if (dy === 0 && !slide && dt > 0) slide = { tr, ang: Math.atan2(dz, dx) };
+              if (d > 1e-4) { const k = R / d; p.x = tr.x + dx * k; p.z = tr.z + dz * k; if (dy > 0) p.y = top + dy * k; } else p.x = tr.x + R;
+            }
+          }
+          if (def.canR) {
+            const R = def.canR * tr.s * 0.85 + r, cy = tr.y + def.canY * tr.s, dy = p.y - cy, d = Math.hypot(p.x - tr.x, dy, p.z - tr.z);
+            if (d < R && d > 1e-4) { const k = R / d; p.x = tr.x + (p.x - tr.x) * k; p.y = cy + dy * k; p.z = tr.z + (p.z - tr.z) * k; }
+          }
+        }
+        props(ch.props);
+      }
+      for (const vis of riverVis.values()) if (Math.abs(vis.r.z0 - p.z) < 25) props(vis.props);
+    }
+    return p;
+  }
+  // The top of the low things (see camProbe) under a camera of radius r at x, z, or -Infinity: it stays above them.
+  function camTop(x, z, r) {
+    let top = -Infinity;
+    const props = list => { for (const p of list) if (!p.broken && lowBox(p) && Math.abs(x - p.x) < p.hx + r && Math.abs(z - p.z) < p.hz + r) top = Math.max(top, p.y + p.hy); };
+    for (let c = Math.floor((z - 3) / CH), c1 = Math.floor((z + 3) / CH); c <= c1; c++) {
+      const ch = chunks.get(c);
+      if (!ch) continue;
+      props(ch.props);
+      for (const q of ch.boxes) if (!q.gone && lowBox(q) && Math.abs(x - q.x) < q.hx + r && Math.abs(z - q.z) < q.hz + r) top = Math.max(top, q.y + q.hy);
+      for (const k of ch.rocks) if (!k.gone && lowRock(k) && (x - k.x) ** 2 + (z - k.z) ** 2 < (k.s * 0.95 + r) ** 2) top = Math.max(top, k.y + k.s * 1.15);
+    }
+    for (const vis of riverVis.values()) if (Math.abs(vis.r.z0 - z) < 25) props(vis.props);
+    return top;
+  }
+
   // Checks a body against everything solid nearby: the thrown object (S null), or a shoved barrel, crate,
   // hay bale or pumpkin (S its debris slot). prev: where it was at the start of this step (for the swept
   // test); mass (kg): how hard it shoves what it hits. Returns the hardest hit speed.
@@ -2542,7 +2675,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
   function stats() { let g = 0, f = 0, tr = 0; for (const ch of chunks.values()) { g += ch.grass ? ch.grass.count : 0; f += ch.flowers ? ch.flowers.count : 0; tr += ch.trees.length; } return { chunks: chunks.size, grass: g, flowers: f, trees: tr, rivers: riverVis.size }; }
 
   return {
-    update, prime, collide, reset, impactFX, rollFX, splash, mark, leafBurst, setPointScale, pasturesNear, stats, shadow,
+    update, prime, collide, camProbe, camPush, camTop, reset, impactFX, rollFX, splash, mark, leafBurst, setPointScale, pasturesNear, stats, shadow,
     groundHeight: T.groundHeight, groundNormal: T.groundNormal, surfaceAt: T.surfaceAt, waterAt: T.waterAt,
     biomeIndexAt: T.biomeIndexAt, weights: T.weights, BIOMES, SURF, WL, LANE, U, nearInfo, sun, GRAD,
     chunks, riverVis, sandState, dustDevil, lakeVis, lakesBetween: T.lakesBetween, chimneys, sparkles, wisps, skyIsles,
