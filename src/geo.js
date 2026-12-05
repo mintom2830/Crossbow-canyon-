@@ -87,3 +87,35 @@ export function canvasTex(w, h, draw, repeat = false) {
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
+
+// Cuts a model into pieces (to break it apart): classify(cx, cy, cz) gives each triangle's piece number from
+// its centre (or -1 to drop it). Returns the pieces, each a geometry centred on its own middle (c) with
+// half-sizes (h), ready to be a tumbling rigid body.
+export function splitGeo(geo, classify) {
+  const idx = geo.index, pos = geo.attributes.position, nTri = (idx ? idx.count : pos.count) / 3;
+  const names = Object.keys(geo.attributes).filter(k => !geo.attributes[k].isInterleavedBufferAttribute);
+  const groups = new Map(), vi = [0, 0, 0];
+  for (let t = 0; t < nTri; t++) {
+    for (let j = 0; j < 3; j++) vi[j] = idx ? idx.getX(t * 3 + j) : t * 3 + j;
+    const cx = (pos.getX(vi[0]) + pos.getX(vi[1]) + pos.getX(vi[2])) / 3, cy = (pos.getY(vi[0]) + pos.getY(vi[1]) + pos.getY(vi[2])) / 3, cz = (pos.getZ(vi[0]) + pos.getZ(vi[1]) + pos.getZ(vi[2])) / 3;
+    const g = classify(cx, cy, cz);
+    if (g < 0) continue;
+    if (!groups.has(g)) groups.set(g, []);
+    groups.get(g).push(vi[0], vi[1], vi[2]);
+  }
+  const out = [];
+  for (const k of [...groups.keys()].sort((a, b) => a - b)) {
+    const verts = groups.get(k), g = new THREE.BufferGeometry();
+    for (const name of names) {
+      const a = geo.attributes[name], arr = new Float32Array(verts.length * a.itemSize);
+      for (let i = 0; i < verts.length; i++) for (let c = 0; c < a.itemSize; c++) arr[i * a.itemSize + c] = a.getComponent(verts[i], c);
+      g.setAttribute(name, new THREE.BufferAttribute(arr, a.itemSize));
+    }
+    g.computeBoundingBox();
+    const c = g.boundingBox.getCenter(new THREE.Vector3()), h = g.boundingBox.getSize(new THREE.Vector3()).multiplyScalar(0.5);
+    g.translate(-c.x, -c.y, -c.z);
+    g.computeBoundingSphere();
+    out.push({ geo: g, c, h, n: k });
+  }
+  return out;
+}

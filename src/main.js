@@ -7,6 +7,7 @@ import { createZones } from './zones.js';
 import { createLanding } from './landing.js';
 import { createEvents } from './events.js';
 import { biomeIndexAt } from './terrain.js';
+import { G, STEP, V3, GRASS_DECEL, hullPoints, makeBody, integrateBody, applyImpulse, collideGround, settleBody, bindWorld, exchange } from './physics.js';
 
 // =====================================================================
 // Data
@@ -96,8 +97,6 @@ const fmt = n => n >= 1e6 ? '$' + (n / 1e6).toFixed(2) + 'M' : n >= 1e4 ? '$' + 
 // =====================================================================
 // Physics constants (meters, seconds). Field runs along +Z, Y is up.
 // =====================================================================
-const G = 30;
-const SUBSTEPS = 4;
 const FLIGHT_SCALE = 1.6; // thrown objects are drawn larger so they read well from the chase camera
 
 // =====================================================================
@@ -121,8 +120,9 @@ const shadowAll = (g, receive = true) => { g.traverse(o => { if (o.isMesh) { o.c
 const world = createWorld({
   scene, camera, renderer, emit, burst, spawnShard,
   sfx: { beep, sweep, noiseBurst },
-  hooks: { onSmash: (def, bonus, pos) => onSmash(def, bonus, pos) },
+  hooks: { onSmash: (def, bonus, pos) => onSmash(def, bonus, pos), onTramp: (pos, v) => onTramp(pos, v) },
 });
+bindWorld(world);
 const wildlife = createWildlife({
   scene, world, emit, burst, gradient: world.GRAD,
   sfx: { beep, sweep, noiseBurst },
@@ -606,11 +606,13 @@ const pMat = new THREE.ShaderMaterial({
     }`,
 });
 const points = new THREE.Points(pGeo, pMat); points.frustumCulled = false; scene.add(points);
-const particles = [];
-const tmpColor = new THREE.Color();
+// A fixed pool of particles, reused round-robin (nothing is allocated while playing). Light ones (dust,
+// smoke, feathers, petals of spray: those that barely fall) drift off with the wind and its gusts.
+const particles = Array.from({ length: MAXP }, () => ({ p: V3(), v: V3(), c: new THREE.Color(), life: 0, max: 1, size: 0, grav: 0 }));
+let pNext = 0;
 function emit(pos, vel, color, life, size, grav = -6) {
-  if (particles.length >= MAXP) particles.shift();
-  particles.push({ p: pos.clone(), v: vel.clone(), c: tmpColor.set(color).clone(), life, max: life, size, grav });
+  const q = particles[pNext]; pNext = (pNext + 1) % MAXP;
+  q.p.copy(pos); q.v.copy(vel); q.c.set(color); q.life = q.max = life; q.size = size; q.grav = grav;
 }
 const _v = new THREE.Vector3();
 function burst(pos, color, n, speed = 6, size = 0.35, life = 0.8) {
@@ -621,14 +623,19 @@ function burst(pos, color, n, speed = 6, size = 0.35, life = 0.8) {
 }
 function updateParticles(dt) {
   let n = 0;
-  for (let i = particles.length - 1; i >= 0; i--) {
+  const W = world.U.wind.value, wx = W.x * W.z * 2.2, wz = W.y * W.z * 2.2, damp = Math.pow(0.4, dt), wk = Math.min(1, dt * 0.9);
+  for (let i = 0; i < MAXP; i++) {
     const q = particles[i];
+    if (q.life <= 0) continue;
     q.life -= dt;
-    if (q.life <= 0) { particles.splice(i, 1); continue; }
-    q.v.y += q.grav * dt; q.v.multiplyScalar(Math.pow(0.4, dt));
+    if (q.life <= 0) continue;
+    q.v.y += q.grav * dt; q.v.multiplyScalar(damp);
+    if (q.grav > -3) { q.v.x += (wx - q.v.x) * wk; q.v.z += (wz - q.v.z) * wk; }
     q.p.addScaledVector(q.v, dt);
   }
-  for (const q of particles) {
+  for (let i = 0; i < MAXP; i++) {
+    const q = particles[i];
+    if (q.life <= 0) continue;
     pPos[n * 3] = q.p.x; pPos[n * 3 + 1] = q.p.y; pPos[n * 3 + 2] = q.p.z;
     pCol[n * 3] = q.c.r; pCol[n * 3 + 1] = q.c.g; pCol[n * 3 + 2] = q.c.b;
     const k = q.life / q.max;
@@ -709,7 +716,7 @@ function whoosh(strength) {
 // Game state
 // =====================================================================
 // phases: angle -> power -> throwing -> flying -> done
-let phase = 'angle';
+let phase = 'angle', physAcc = 0; // physAcc: physics time not yet stepped (see update)
 let meterT = 0, angle = 0.7, power = 0;
 let obj = null;
 let orbitA = 0, trauma = 0, flightTime = 0, puffT = 0;
@@ -1442,7 +1449,13 @@ const relCam = new THREE.Vector3(), chaseCam = new THREE.Vector3(), holdLook = n
 const camP = new THREE.Vector3(), camV = new THREE.Vector3(), camFwd = new THREE.Vector3(0, 0, 1), camDes = new THREE.Vector3(), lookDes = new THREE.Vector3();
 const prevDes = new THREE.Vector3(), prevLook = new THREE.Vector3();
 let camZoom = 0, rollK = 0, camInit = true;
+// How heavy each throwable is (kg): how hard it shoves the barrels, crates and pebbles it runs into, and
+// how much it bounces back off them.
+const MASS_KG = { rock: 5, ball: 0.4, football: 0.45, frisbee: 0.2, chicken: 1.2, rocket: 1.5, ufo: 2.5 };
+// The steepest angle (degrees below level) at which each one still skips off water instead of going in.
+const SKIP_DEG = { rock: 24, frisbee: 32, ufo: 26, ball: 18, football: 16, rocket: 16, chicken: 12 };
 function release() {
+  physAcc = 0;
   const th = equipped();
   const strength = 1 + lvl('arm') * 0.08;
   const speed = (16 + power * 36) * strength * timingSpeed();
@@ -1522,21 +1535,6 @@ const coinWorld = new THREE.Vector3(), dir = new THREE.Vector3();
 // Objects are rigid bodies (position, velocity, orientation, spin) with a collision shape made of points
 // (or a sphere). Ground contacts apply bounce and friction impulses at the touching points, so things
 // tumble, roll, skid and come to rest on a flat side like real objects.
-const MAX_H = 1 / 240;     // longest physics step
-// How the ground slows things depends on what it is made of (world SURF table: grass, dirt, mud, sand,
-// snow, ice, rock, wood, river bed). On grass: a little drag in proportion to speed, a steady 1.5 m/s^2,
-// and extra sideways grip so bounces wander but stay roughly down-field.
-const GRASS_DECEL = 1.5;
-const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
-function hullPoints(geo, sx = 1, sy = 1, sz = 1) {
-  const a = geo.attributes.position, seen = new Set(), out = [];
-  for (let i = 0; i < a.count; i++) {
-    const x = a.getX(i) * sx, y = a.getY(i) * sy, z = a.getZ(i) * sz;
-    const key = `${x.toFixed(3)},${y.toFixed(3)},${z.toFixed(3)}`;
-    if (!seen.has(key)) { seen.add(key); out.push(V3(x, y, z)); }
-  }
-  return out;
-}
 const ellipsoidPoints = (rx, ry, rz) => hullPoints(new THREE.IcosahedronGeometry(1, 1), rx, ry, rz);
 function ringPoints(r, y, n) { const out = []; for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; out.push(V3(Math.cos(a) * r, y, Math.sin(a) * r)); } return out; }
 // Collision shapes in each model's own coordinates (before FLIGHT_SCALE).
@@ -1563,111 +1561,11 @@ function tagged(plain, ...parts) {
 // rocket, UFO) fly with their aerodynamic pose and switch to full physics on their first ground touch.
 const SPIN_FROM_RELEASE = new Set(['rock', 'ball', 'chicken']);
 
-function makeBody(shape, scale, props) {
-  const pts = shape.pts ? shape.pts.map(p => p.clone().multiplyScalar(scale)) : null;
-  const sphere = shape.sphere ? shape.sphere * scale : 0;
-  const R = sphere || Math.max(...pts.map(p => p.length()));
-  return {
-    pos: V3(0, 0, 0), vel: V3(0, 0, 0), q: new THREE.Quaternion(), w: V3(0, 0, 0),
-    pts, basePts: pts && pts.map(p => p.clone()), tags: shape.tags || null, removed: new Set(), sphere, baseSphere: sphere, R,
-    invM: 1, invI: 1 / (0.4 * R * R), e: 0.3, mu: 0.5, roll: 1, decel: GRASS_DECEL, touching: false, contact: V3(0, 0, 0),
-    ...props,
-  };
-}
-const _dq = new THREE.Quaternion(), _axis = V3(0, 0, 0);
-function integrateBody(b, h) {
-  b.pos.addScaledVector(b.vel, h);
-  const wl = b.w.length();
-  if (wl > 1e-6) { _dq.setFromAxisAngle(_axis.copy(b.w).divideScalar(wl), wl * h); b.q.premultiply(_dq).normalize(); }
-}
-const _vp = V3(0, 0, 0), _J = V3(0, 0, 0), _rxJ = V3(0, 0, 0);
-// Contact points touching the ground this step (reused arrays, no garbage).
-const MAXC = 64, cR = Array.from({ length: MAXC }, () => V3(0, 0, 0));
-const cTarget = new Float32Array(MAXC), cK = new Float32Array(MAXC), cN = new Float32Array(MAXC), cTx = new Float32Array(MAXC), cTz = new Float32Array(MAXC);
-function applyImpulse(b, r, jx, jy, jz) {
-  _J.set(jx, jy, jz);
-  b.vel.addScaledVector(_J, b.invM);
-  b.w.addScaledVector(_rxJ.copy(r).cross(_J), b.invI);
-}
-// Resolves contact with the terrain: the ground under the body is taken as a plane (height and slope at the
-// body's centre). Bounce along its normal and Coulomb friction at every touching point, solved together
-// (sequential impulses with accumulated, clamped totals) so several points touching at once don't add up to
-// extra bounce. Bounce and grip depend on the surface. Returns the hardest impact speed.
-const gN = V3(0, 1, 0), _vt = V3(0, 0, 0), cT = new Float32Array(MAXC * 3);
-function collideGround(b) {
-  let impact = 0, pen = 0, nc = 0;
-  const gh = world.groundHeight(b.pos.x, b.pos.z);
-  if (b.pos.y - b.R > gh + 0.6) { b.touching = false; return 0; }
-  world.groundNormal(b.pos.x, b.pos.z, gN);
-  if (gN.y < 0.35) gN.set(0, 1, 0); // a ledge (bridge edge, cliff): treat as flat
-  const nx = gN.x, ny = gN.y, nz = gN.z;
-  if ((b.pos.y - gh) * ny > b.R) { b.touching = false; return 0; }
-  const surf = b.surf = world.surfaceAt(b.pos.x, b.pos.z);
-  const e = Math.min(0.95, b.e * surf.e), mu = b.mu * surf.mu;
-  const n = b.sphere ? 1 : b.pts.length;
-  for (let i = 0; i < n && nc < MAXC; i++) {
-    const r = cR[nc];
-    if (b.sphere) r.set(-nx * b.sphere, -ny * b.sphere, -nz * b.sphere); else r.copy(b.pts[i]).applyQuaternion(b.q);
-    const d = r.x * nx + (b.pos.y + r.y - gh) * ny + r.z * nz; // height of this point above the ground plane
-    if (d > 0) continue;
-    if (-d >= pen) { pen = -d; b.contact.copy(b.pos).add(r); }
-    _vp.copy(b.w).cross(r).add(b.vel);
-    const vn = _vp.x * nx + _vp.y * ny + _vp.z * nz; // how fast this point hits the ground
-    if (-vn > impact) impact = -vn;
-    cTarget[nc] = -vn > 2 ? -e * vn * (1 - 0.3 * Math.min(1, Math.max(0, (-vn - 12) / 33))) : 0; // bounce back (gentle touches just stop; very hard hits lose more)
-    const cx = r.y * nz - r.z * ny, cy = r.z * nx - r.x * nz, cz = r.x * ny - r.y * nx;
-    cK[nc] = b.invM + b.invI * (cx * cx + cy * cy + cz * cz);
-    cN[nc] = cT[nc * 3] = cT[nc * 3 + 1] = cT[nc * 3 + 2] = 0;
-    nc++;
-  }
-  b.touching = nc > 0;
-  for (let it = 0; it < 4 && nc; it++) {
-    for (let c = 0; c < nc; c++) {
-      const r = cR[c];
-      // normal: push until the point moves away at its bounce speed; total push can never pull
-      let vp = _vp.copy(b.w).cross(r).add(b.vel);
-      const vn = vp.x * nx + vp.y * ny + vp.z * nz;
-      const acc = Math.max(0, cN[c] + (cTarget[c] - vn) / cK[c]);
-      if (acc !== cN[c]) { const dj = acc - cN[c]; applyImpulse(b, r, nx * dj, ny * dj, nz * dj); cN[c] = acc; }
-      // friction: oppose the sliding of the point, at most mu x the push
-      vp = _vp.copy(b.w).cross(r).add(b.vel);
-      const vn2 = vp.x * nx + vp.y * ny + vp.z * nz;
-      _vt.set(vp.x - nx * vn2, vp.y - ny * vn2, vp.z - nz * vn2);
-      const vt = _vt.length();
-      if (vt < 1e-6) continue;
-      const tx = _vt.x / vt, ty = _vt.y / vt, tz = _vt.z / vt;
-      const qx = r.y * tz - r.z * ty, qy = r.z * tx - r.x * tz, qz = r.x * ty - r.y * tx; // r x t
-      const kT = b.invM + b.invI * (qx * qx + qy * qy + qz * qz), o3 = c * 3;
-      let ax = cT[o3] - tx * vt / kT, ay = cT[o3 + 1] - ty * vt / kT, az = cT[o3 + 2] - tz * vt / kT;
-      const lim = mu * cN[c], al = Math.hypot(ax, ay, az);
-      if (al > lim) { const k = lim / al; ax *= k; ay *= k; az *= k; }
-      applyImpulse(b, r, ax - cT[o3], ay - cT[o3 + 1], az - cT[o3 + 2]);
-      cT[o3] = ax; cT[o3 + 1] = ay; cT[o3 + 2] = az;
-    }
-  }
-  if (pen > 0) b.pos.addScaledVector(gN, pen);
-  return impact;
-}
-// Rolling resistance and ground drag while touching (by surface); returns true once the body has settled.
-function settleBody(b, h, state) {
-  if (b.touching) {
-    let sf = b.surf || world.SURF.grass;
-    if (b.allTerrain && sf.decel > world.SURF.grass.decel) sf = world.SURF.grass; // Rolling's All-Terrain perk
-    b.w.multiplyScalar(Math.exp(-b.roll * sf.roll * h));
-    const hs = Math.hypot(b.vel.x, b.vel.z);
-    if (hs > 1e-6) {
-      const k = Math.max(0, hs * Math.exp(-sf.drag * (b.dragK || 1) * h) - b.decel * (sf.decel / GRASS_DECEL) * h) / hs;
-      b.vel.x *= k; b.vel.z *= k;
-    }
-  }
-  if (b.touching && b.vel.lengthSq() < 0.09 && b.w.lengthSq() < 0.64) state.sleepT += h; else state.sleepT = 0;
-  return state.sleepT > 0.3;
-}
-
 const _pp = new THREE.Vector3();
 function stepPhysics(dt) {
   const o = obj, th = o.th, b = o.body;
-  const n = Math.max(SUBSTEPS, Math.ceil(dt / MAX_H)), h = dt / n;
+  // fixed steps: the frame's time is fed in by the accumulator in update() (simulate() passes whole steps too)
+  const n = Math.max(1, Math.round(dt / STEP)), h = STEP;
   const dragK = th.drag * Math.pow(0.9, lvl('aero'));
   const magR2 = magnetR(lvl('magnet')) ** 2, chestR2 = (3.5 + lvl('magnet')) ** 2;
   const lift = th.lift + (perk('aero', 10) ? 0.12 : 0); // Aerodynamics' Glider perk: everything glides a little
@@ -1708,7 +1606,7 @@ function stepPhysics(dt) {
     if (events.balloons.length) balloonHits(o, b);
     if (water(o, h)) continue;
     // fences, crates, trees, rocks, buildings and the bridge rails
-    const hit = world.collide(b, flightTime);
+    const hit = world.collide(b, flightTime, _pp, MASS_KG[th.id] || 2);
     if (hit > 7) { b.contact.copy(b.pos); onImpact(o, hit, true); comboHop(o, b.pos); }
     const wasTouching = b.touching;
     const impact = collideGround(b);
@@ -1762,11 +1660,15 @@ function water(o, h) {
   if (!o.inWater) {
     if (bottom > w.level) return false;
     const hs = Math.hypot(b.vel.x, b.vel.z), vy = -b.vel.y;
-    if (vy > 0 && hs > 14 && vy < hs * 0.5 && o.skips < 5) { // skip!
+    // skipping depends on the angle: below its critical angle (lower with every skip, as it slows) it
+    // bounces off; the shallower, the more of its bounce and speed it keeps. Each touch the water drags on it.
+    const ang = Math.atan2(vy, hs) * 57.3, crit = (SKIP_DEG[o.th.id] || 18) * (1 - o.skips * 0.07) * (0.7 + 0.3 * Math.min(1, hs / 22));
+    if (vy > 0 && hs > 8.5 && ang < crit && o.skips < 7) { // skip!
       o.skips++;
-      b.vel.y = vy * 0.5 + 2; b.vel.x *= 0.88; b.vel.z *= 0.82; b.pos.y = w.level + b.R;
+      const k = 1 - ang / crit, keep = 0.8 + 0.13 * k;
+      b.vel.y = vy * (0.45 + 0.4 * k) + 1.5; b.vel.x *= keep; b.vel.z *= keep; b.pos.y = w.level + b.R;
       b.w.multiplyScalar(0.8);
-      world.splash(b.pos.x, b.pos.z, 0.25, true);
+      world.splash(b.pos.x, b.pos.z, 0.1 + 0.25 * (1 - k), true);
       toast(`💦 Skip${o.skips > 1 ? ' x' + o.skips : ''}!`);
       comboHop(o, b.pos);
       return false;
@@ -1873,7 +1775,7 @@ function onImpact(o, impact, obstacle) {
     // dust, mud, sand, snow or ice chips by surface; a ground mark; a shockwave through the grass
     world.impactFX(b.contact.x, b.contact.y, b.contact.z, b.surf || world.SURF.grass, impact, b.vel.x, b.vel.z);
     wildlife.startle(b.contact.x, b.contact.z, 6 + impact * 0.7);
-  }
+  } else wildlife.startle(b.contact.x, b.contact.z, 5 + impact * 0.5); // a crash into a fence or a tree scares them too
   if (impact > 9) addShake(Math.min(0.6, (impact - 9) / 28)); // only hard hits shake the camera
   if (impact > 12) impactFeedback(strength);
   const broke = !!def && impact > def.at && o.breaks < def.stages.length; // the baseball never breaks
@@ -1906,7 +1808,7 @@ function addFragment(mesh, b) {
 function updateFragments(dt) {
   for (const f of frags) {
     if (f.asleep) continue;
-    const n = Math.max(2, Math.ceil(dt / MAX_H)), h = dt / n;
+    const n = Math.max(1, Math.round(dt / (STEP * 2))), h = dt / n; // about 1/120 s steps
     for (let i = 0; i < n && !f.asleep; i++) {
       f.b.vel.y -= G * h;
       if (!f.b.touching) f.b.vel.multiplyScalar(Math.exp(-0.2 * h));
@@ -2029,6 +1931,7 @@ const qA = new THREE.Quaternion(), qB = new THREE.Quaternion(), _eul = new THREE
 function syncObjMesh(alpha) {
   const o = obj, m = o.mesh, v = o.vel;
   m.position.copy(o.pos);
+  if (!o.stopped && !o.body.touching) m.position.addScaledVector(v, physAcc); // drawn where it is now, between physics steps
   const moving = v.lengthSq() > 0.3;
   if (moving) dir.copy(v).normalize();
   if (o.physOrient) m.quaternion.copy(o.body.q);
@@ -2295,7 +2198,12 @@ function update(dt, time) {
   if (phase === 'flying') {
     flightTime += dt;
     prevObjPos.copy(obj.pos);
-    stepPhysics(dt);
+    // physics runs in fixed steps of 1/240 s whatever the frame rate (or slow motion): the time left over
+    // waits for the next frame, and the model is drawn that little bit ahead along its path
+    physAcc = Math.min(physAcc + dt, STEP * 48);
+    const steps = Math.floor(physAcc / STEP + 1e-6);
+    physAcc -= steps * STEP;
+    if (steps) stepPhysics(steps * STEP);
     if (!obj.recordHit && obj.record >= 25 && obj.pos.z > obj.record) recordMoment();
     syncObjMesh(1 - Math.exp(-dt * 12));
     puffT -= dt;
@@ -2418,6 +2326,15 @@ function onSmash(def, bonus, pos) {
   toast(`💥 ${def.label}! <b>+${fmt(bonus)}</b>`);
   wildlife.startle(pos.x, pos.z, 10);
   hitStop = Math.max(hitStop, 0.035);
+}
+// The object lands on a giant trampoline mushroom: it is flung high and on down the field.
+function onTramp(pos, v) {
+  if (!obj) return;
+  toast('🍄 Boing!');
+  comboHop(obj, pos);
+  wildlife.startle(pos.x, pos.z, 12);
+  addShake(0.12 + Math.min(0.2, v * 0.008));
+  obj.landed = true;
 }
 const BONK = { cow: '🐄 Moo! Bonk!', sheep: '🐑 Baa! Bonk!', chicken: '🐔 Bawk!', rabbit: '🐰 Boing!', snowRabbit: '🐰 Boing!', deer: '🦌 Bonk!', goat: '🐐 Bonk!', penguin: '🐧 Honk!', lizard: '🦎 Zip!', camel: '🐪 Bonk!', spirit: '✨ Bonk!', tumbleweed: '🌾 Tumbleweed!' };
 function onBonk(id) { toast(BONK[id] || 'Bonk!'); }
@@ -2688,10 +2605,11 @@ window.__toss = {
     while (!obj.stopped && flightTime < 120) {
       if (opts.boostAt && nb < opts.boostAt.length && flightTime >= opts.boostAt[nb]) { rocketBoost(); nb++; }
       flightTime += 1 / 60; stepPhysics(1 / 60);
+      world.debris.update(1 / 60, obj.pos, world.U.wind.value); // shoved barrels and kicked pebbles move too
       if (obj.lastTouch > wasTouching + 0.1) { bounces++; if (first == null) first = +obj.pos.z.toFixed(1); }
       wasTouching = obj.lastTouch;
     }
-    const r = { dist: +obj.pos.z.toFixed(1), first, x: +obj.pos.x.toFixed(1), t: +flightTime.toFixed(1), bounces, breaks: obj.breaks, frags: frags.length, rings: obj.rings, drafts: obj.drafts, combo: obj.maxCombo, bonus: obj.bonus, finds: { ...obj.finds }, boosts: obj.boosts, ev: { ...obj.ev } };
+    const r = { surf: world.surfaceAt(obj.pos.x, obj.pos.z).id, skips: obj.skips, debris: world.debris.stats(), dist: +obj.pos.z.toFixed(1), first, x: +obj.pos.x.toFixed(1), t: +flightTime.toFixed(1), bounces, breaks: obj.breaks, frags: frags.length, rings: obj.rings, drafts: obj.drafts, combo: obj.maxCombo, bonus: obj.bonus, finds: { ...obj.finds }, boosts: obj.boosts, ev: { ...obj.ev } };
     save.equipped = keep.eq; save.up = keep.up; Object.assign(th, thKeep); newRound(true);
     return r;
   },

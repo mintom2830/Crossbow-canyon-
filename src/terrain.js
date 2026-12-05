@@ -22,7 +22,7 @@ export const BIOMES = [
     fogNear: 170, fogFar: 720, sunI: 2.3, hemiI: 1.25,
     grassD: 1, grassH: [0.45, 0.85], flowerD: 1, flowers: ['#ff5c8a', '#ffffff', '#ffd23f', '#b37cff', '#ff7b3a', '#5cc8ff', '#ff3b3b'],
     trees: [['oak', 15], ['bush', 12], ['pine', 3]], rocks: 6,
-    props: [['crate', 1], ['hay', 1.3], ['pumpkin', 0.8], ['barrel', 0.4]], fences: 1,
+    props: [['crate', 1], ['hay', 1.3], ['pumpkin', 0.8], ['barrel', 0.6], ['mushroom', 0.45]], fences: 1,
     landmarks: [['windmill', 1], ['farm', 1.2], ['house', 0.8]],
     leaves: { rate: 1.2, colors: ['#7cc24a', '#a8d65a', '#e2c447'] }, weather: 0 },
   { id: 'forest', name: 'Forest', icon: '🌲', start: 2000,
@@ -70,16 +70,29 @@ for (const b of BIOMES) { b.col = {}; for (const k in b.c) b.col[k] = new THREE.
 
 // How the ground behaves. mu/e/roll multiply the object's own friction, bounce and rolling resistance;
 // decel (m/s^2) and drag (1/s) slow things that slide or roll; side is the sideways grip.
+// How each surface treats a thrown object. e: bounce (x the object's own), mu: grip/friction (x its own),
+// roll: rolling resistance, decel/drag: how fast sliding and rolling die away, side: sideways grip.
+//   Surface   Bounce            Friction
+//   Grass     medium            medium
+//   Dirt      low               medium
+//   Mud       very low          very high
+//   Stone     high              low
+//   Sand      very low          high
+//   Water     angle-dependent   high (see the water code in main.js: skipping, drag, buoyancy)
+//   Mushroom  extremely high    low   (caps and the giant trampoline toadstools)
+//   Ice       medium            very low
 export const SURF = {
   grass: { id: 'grass', name: 'Grass', mu: 1, e: 1, roll: 1, decel: 1.5, drag: 0.25, side: 0.8, dust: '#b8955e', bits: '#4f9a3c', mark: '#3f6e2a', markA: 0.3, track: 0 },
-  dirt: { id: 'dirt', name: 'Dirt', mu: 1.1, e: 1.1, roll: 0.7, decel: 1.0, drag: 0.15, side: 0.6, dust: '#c9a273', bits: '#9c7650', mark: '#6a4628', markA: 0.5, track: 0.3 },
+  dirt: { id: 'dirt', name: 'Dirt', mu: 1.05, e: 0.72, roll: 0.8, decel: 1.2, drag: 0.18, side: 0.7, dust: '#c9a273', bits: '#9c7650', mark: '#6a4628', markA: 0.5, track: 0.3 },
   wood: { id: 'wood', name: 'Wood', mu: 1, e: 1.2, roll: 0.6, decel: 0.9, drag: 0.12, side: 0.5, dust: '#c7a477', bits: '#8a6038', mark: '#000000', markA: 0, track: 0 },
-  mud: { id: 'mud', name: 'Mud', mu: 1.6, e: 0.15, roll: 3, decel: 7, drag: 1.2, side: 2, dust: '#6b4628', bits: '#4f321b', mark: '#3a2312', markA: 0.85, track: 0.75 },
-  sand: { id: 'sand', name: 'Sand', mu: 1.4, e: 0.35, roll: 2.5, decel: 5, drag: 0.6, side: 1.5, dust: '#ead096', bits: '#d6b676', mark: '#b48a52', markA: 0.6, track: 0.55 },
+  mud: { id: 'mud', name: 'Mud', mu: 1.9, e: 0.1, roll: 3.4, decel: 7.5, drag: 1.3, side: 2.2, dust: '#6b4628', bits: '#4f321b', mark: '#3a2312', markA: 0.85, track: 0.75 },
+  sand: { id: 'sand', name: 'Sand', mu: 1.45, e: 0.28, roll: 2.6, decel: 5, drag: 0.6, side: 1.5, dust: '#ead096', bits: '#d6b676', mark: '#b48a52', markA: 0.6, track: 0.55 },
   snow: { id: 'snow', name: 'Snow', mu: 0.8, e: 0.4, roll: 1.8, decel: 3, drag: 0.4, side: 1, dust: '#ffffff', bits: '#e6f0fb', mark: '#a9bed8', markA: 0.7, track: 0.6 },
-  ice: { id: 'ice', name: 'Ice', mu: 0.06, e: 0.9, roll: 0.2, decel: 0.15, drag: 0.03, side: 0.05, dust: '#e8f7ff', bits: '#bfe8ff', mark: '#ffffff', markA: 0.35, track: 0 },
-  rock: { id: 'rock', name: 'Rock', mu: 1, e: 1.15, roll: 0.8, decel: 1.2, drag: 0.15, side: 0.6, dust: '#bdb6aa', bits: '#8d877c', mark: '#000000', markA: 0, track: 0 },
+  ice: { id: 'ice', name: 'Ice', mu: 0.06, e: 1.0, roll: 0.2, decel: 0.15, drag: 0.03, side: 0.05, dust: '#e8f7ff', bits: '#bfe8ff', mark: '#ffffff', markA: 0.35, track: 0 },
+  rock: { id: 'rock', name: 'Stone', mu: 0.55, e: 1.3, roll: 0.6, decel: 0.8, drag: 0.1, side: 0.45, dust: '#bdb6aa', bits: '#8d877c', mark: '#000000', markA: 0, track: 0 },
   bed: { id: 'bed', name: 'Riverbed', mu: 1.2, e: 0.3, roll: 2, decel: 4, drag: 0.8, side: 1.2, dust: '#9fb3a0', bits: '#7c9a7c', mark: '#000000', markA: 0, track: 0 },
+  // not ground: the caps of mushrooms (e here is the actual restitution, not a multiplier)
+  mushroom: { id: 'mushroom', name: 'Mushroom', mu: 0.3, e: 0.98, roll: 0.5, decel: 0.5, drag: 0.1, side: 0.3, dust: '#ffd9ef', bits: '#ff9ad2', mark: '#000000', markA: 0, track: 0 },
 };
 
 // ---------- Biome weights along the field ----------
@@ -359,6 +372,8 @@ function landSurface(x, z, ny, nearRiver) {
   switch (BIOMES[b].id) {
     case 'country':
       if (ax < 220 && trackAt(x, z, 160, 21, 1.5, false)) return 'dirt';
+      if (nearRiver && RI.r && RI.d < RI.r.hw + 3.2) return 'sand'; // sandy banks along the rivers
+      if (z > 60 && fbm(x * 0.05 + 17.3, z * 0.05 - 8.9, 2) > 0.735) return 'rock'; // flat stone outcrops
       return m > (nearRiver ? 0.64 : 0.725) ? 'mud' : 'grass';
     case 'forest':
       if (trackAt(x, z, 130, 41, 1.3, true)) return 'dirt';
@@ -428,6 +443,11 @@ export function terrainColor(x, z, h, ny, out) {
     }
   } else if (key === 'ice') out.copy(BIOMES[3].col.ice);
   else out.copy(B.col[key] || B.col.grass);
+  // the stone outcrops in the meadows: mottled grey, mossy where they sink back into the grass
+  if (key === 'rock' && B.id === 'country' && ny > 0.74) {
+    const f = fbm(x * 0.05 + 17.3, z * 0.05 - 8.9, 2);
+    out.multiplyScalar(0.78 + 0.42 * vnoise(x * 0.55 + 3, z * 0.55)).lerp(B.col.grass, (1 - smooth(0.735, 0.775, f)) * 0.6);
+  }
   // layered rock in the desert canyon walls (flat ledges and tops show it faintly through the sand)
   if (B.id === 'desert' && h > 3 && key !== 'ice') {
     const t = Math.floor((h + vnoise(x * 0.015, z * 0.015) * 4) / 4.2);

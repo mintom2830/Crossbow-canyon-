@@ -3,11 +3,13 @@
 // effects (dust, splashes, ground marks, falling leaves). Everything off-screen is recycled.
 import * as THREE from 'three';
 import { hash2, fbm, rng, smooth } from './noise.js';
-import { toonGradient, canvasTex } from './geo.js';
+import { toonGradient, canvasTex, splitGeo, part, merge } from './geo.js';
 import * as T from './terrain.js';
 import * as M from './models.js';
 import { MESHY, meshyMat } from './meshy.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { createDebris } from './debris.js';
+import { boxPoints, cylPoints, exchange } from './physics.js';
 
 const { LANE, WL, BRIDGE_HW, BIOMES, SURF, XMAX } = T;
 export const CH = 48; // chunk length (m) along the field
@@ -40,7 +42,8 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     time: { value: 0 }, wind: { value: V3(1, 0.4, 0.6) },
     push: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, -99, 0, 0)) },
     shock: { value: new THREE.Vector4(0, 0, 0, 0) },
-    shake: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0)) },
+    shake: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0)) }, shakeH: { value: [1, 1, 1, 1] },
+    trail: { value: Array.from({ length: 16 }, () => new THREE.Vector4(0, 0, 0, 0)) },
     fade: { value: new THREE.Vector2(72, 118) },
     cloudTex: { value: null }, cloudOff: { value: new THREE.Vector2() }, cloudAmt: { value: 0.2 },
     glowK: { value: 1 },
@@ -85,22 +88,30 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     mat.customProgramCacheKey = () => key;
     return mat;
   };
-  // Trees sway in the wind (more at the top) and shake when something hits them.
+  // Trees sway in the wind (more at the top), each branch on its own rhythm, and spring away from a hit and
+  // back (the trunk shuddering after a hard one): uShake holds each shaken tree's spot and how far its top is
+  // pushed right now (worked out as damped springs in update), uShakeH its height.
   const swayPatch = (mat, key) => {
     mat.onBeforeCompile = sh => {
-      addU(sh, ['time', 'wind', 'shake']);
-      sh.vertexShader = 'uniform float uTime; uniform vec3 uWind; uniform vec4 uShake[4];\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      addU(sh, ['time', 'wind', 'shake', 'shakeH']);
+      sh.vertexShader = 'uniform float uTime; uniform vec3 uWind; uniform vec4 uShake[4]; uniform float uShakeH[4];\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
         {
           vec3 root = (instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
           float hh = max(position.y - 1.0, 0.0);
           float ph = root.x * 0.11 + root.z * 0.07;
           float s = sin(uTime * 1.4 + ph) * 0.6 + sin(uTime * 2.9 + ph * 1.7) * 0.25 + 0.35;
           transformed.xz += uWind.xy * uWind.z * s * hh * min(hh, 5.0) * 0.014;
+          float br = hh * min(hh, 4.0) * 0.0045 * (0.45 + uWind.z);
+          transformed.x += sin(uTime * 2.3 + position.x * 1.9 + position.y * 0.8 + ph * 3.0) * br;
+          transformed.z += cos(uTime * 1.9 + position.z * 1.7 + position.y * 0.6 + ph * 2.0) * br;
+          transformed.y += sin(uTime * 2.6 + position.x * 1.3 + position.z * 1.1) * br * 0.4;
+          float sc = length(instanceMatrix[0].xyz);
+          mat3 toLocal = transpose(mat3(instanceMatrix)) / (sc * sc);
           for (int i = 0; i < 4; i++) {
             vec4 S = uShake[i];
-            float m = (1.0 - step(0.8, distance(root.xz, S.xz))) * S.w;
-            transformed.x += m * sin(uTime * 31.0 + float(i)) * hh * 0.09;
-            transformed.z += m * cos(uTime * 27.0 + float(i)) * hh * 0.07;
+            float m = 1.0 - step(0.8, distance(root.xz, S.xy));
+            float k = m * pow(clamp(position.y * sc / uShakeH[i], 0.0, 1.4), 1.6);
+            transformed += toLocal * vec3(S.z, 0.0, S.w) * k;
           }
         }`);
       if (key.includes('glow')) {
@@ -122,8 +133,8 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
   // flattened by impact shockwaves, and shrinking away in the distance.
   const grassPatch = (mat, key, petals) => {
     mat.onBeforeCompile = sh => {
-      addU(sh, ['time', 'wind', 'push', 'shock', 'fade', 'cloudTex', 'cloudOff', 'cloudAmt']);
-      let vs = 'uniform float uTime; uniform vec3 uWind; uniform vec4 uPush[4]; uniform vec4 uShock; uniform vec2 uFade; varying vec3 vWP;\n' + (petals ? 'attribute float aPetal;\n' : '') + sh.vertexShader;
+      addU(sh, ['time', 'wind', 'push', 'trail', 'shock', 'fade', 'cloudTex', 'cloudOff', 'cloudAmt']);
+      let vs = 'uniform float uTime; uniform vec3 uWind; uniform vec4 uPush[4]; uniform vec4 uTrail[16]; uniform vec4 uShock; uniform vec2 uFade; varying vec3 vWP;\n' + (petals ? 'attribute float aPetal;\n' : '') + sh.vertexShader;
       vs = vs.replace('#include <project_vertex>', `
         vec4 wp = modelMatrix * instanceMatrix * vec4(transformed, 1.0);
         vec3 root = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
@@ -138,6 +149,14 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
           float f = (1.0 - smoothstep(P.w * 0.35, P.w, dist)) * (1.0 - smoothstep(0.4, 2.2, P.y - root.y)) * step(0.001, P.w);
           wp.xz += (d / max(dist, 0.001)) * f * bend * (0.25 + hw * 0.9);
           wp.y -= f * bend * hw * 0.55;
+        }
+        for (int i = 0; i < 16; i++) {
+          vec4 P = uTrail[i];
+          if (P.z <= 0.0) continue;
+          vec2 d = root.xz - P.xy; float dist = length(d);
+          float f = (1.0 - smoothstep(P.z * 0.3, P.z, dist)) * P.w;
+          wp.xz += (d / max(dist, 0.001)) * f * bend * (0.25 + hw * 0.9);
+          wp.y -= max(f, 0.0) * bend * hw * 0.55;
         }
         {
           vec2 d = root.xz - uShock.xy; float dist = length(d);
@@ -349,6 +368,22 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     if (ch.ci >= 1 && ch.ci <= 3) ch.pastures.push({ x: -44, z: z0 + 24 }, { x: 46, z: z0 + 30 });
     const clear = (x, z, m = 0) => { for (const [ex, ez, er] of ch.excl) if ((x - ex) ** 2 + (z - ez) ** 2 < (er + m) ** 2) return false; return true; };
 
+    // now and then a giant springy toadstool (the Meshy mushroom, grown huge) beside the lane in the meadows
+    if (trampMat && Wc[0] > 0.5 && ch.ci >= 2 && hash2(ch.ci, 91) < 0.2) {
+      const side = R() < 0.5 ? -1 : 1, x = side * (4 + R() * 10), z = z0 + 6 + R() * (CH - 12);
+      if (!nearRiver(x, z, 6) && !T.onLake(x, z, 1.5) && clear(x, z, 3) && quickSlope(x, z) < 1.3) {
+        const d = M.PROP_DEFS.mushroom, cap = d.cap, s = 2.5 + R() * 0.6, yaw = R() * 6.28, gy = T.groundHeight(x, z) - 0.05;
+        const mesh = new THREE.Mesh(d.geo, trampMat);
+        mesh.position.set(x, gy, z); mesh.rotation.y = yaw; mesh.scale.setScalar(s); mesh.castShadow = mesh.receiveShadow = true;
+        scene.add(mesh);
+        const cs = Math.cos(yaw), sn = Math.sin(yaw), cx = x + (cap.x * cs + cap.z * sn) * s, cz = z + (-cap.x * sn + cap.z * cs) * s, hs = cap.top * s * 0.32;
+        ch.tramps = [{ cx, cz, r: cap.r * s, top: gy + cap.top * s, mesh, s, tramp: true }];
+        ch.boxes.push({ x: cx, y: gy + hs, y0: gy + hs, z: cz, hx: cap.r * s * 0.28, hy: hs, hz: cap.r * s * 0.28 }); // the stalk
+        ch.excl.push([x, z, cap.r * s + 1.5]);
+        ao.push([cx, cz, cap.r * s * 1.1]);
+      }
+    }
+
     // trees
     const trees = {};
     for (let bi = 0; bi < 5; bi++) {
@@ -388,10 +423,9 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
         const side = R() < 0.5 ? -1 : 1, z = z0 + R() * CH, x = side * (LANE + 3 + Math.pow(R(), 1.5) * 150);
         if (!clear(x, z) || nearRiver(x, z, 2) || T.terrainH(x, z) < WL + 0.3 || (T.LK.L && T.LK.d < 1.3)) continue;
         const s = 0.35 + Math.pow(R(), 2.2) * 2.4, pb = T.pickBiome(x, z);
-        rocks.push({ x, y: T.terrainH(x, z) - 0.1 * s, z, s, yaw: R() * 6.28, col: BIOMES[pb].col.rock, b: 0.9 + R() * 0.2, painted: !!rockTexMat && pb <= 1 });
+        rocks.push({ x, y: T.terrainH(x, z) - 0.1 * s, z, s, yaw: R() * 6.28, col: BIOMES[pb].col.rock, b: 0.9 + R() * 0.2, painted: !!rockTexMat && pb <= 1, breakable: s < 0.85 });
       }
     }
-    const rockM = (r, m) => composeYaw(r.x, r.y, r.z, r.yaw, r.s, r.s * (0.7 + hash2(r.x | 0, r.z | 0) * 0.5), r.s, m);
     ch.rockMesh = instanced(ROCK, rockMat, rocks.filter(r => !r.painted), rockM, (r, c) => c.copy(r.col).multiplyScalar(r.b), true);
     ch.rockMeshM = rockTexMat ? instanced(MESHY.rocks.parts.hi, rockTexMat, rocks.filter(r => r.painted), rockM, (r, c) => c.copy(r.col).lerp(WHITE, 0.55).multiplyScalar(r.b), true) : null;
     ch.rocks = rocks;
@@ -527,6 +561,56 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     const tuftM = (g, m) => composeYaw(g.x, g.y, g.z, g.yaw, g.h * 1.15, g.h, g.h * 1.15, m), tuftC = (g, c) => c.copy(WHITE).lerp(g.col, 0.3).multiplyScalar(g.k);
     ch.tufts = [instanced(MESHY.grass ? MESHY.grass.parts.hi : GRASS, tuftMat, tufts, tuftM, tuftC, false), instanced(MESHY.flowers ? MESHY.flowers.parts.hi : FLOWER, bloomMat, blooms, tuftM, tuftC, false)].filter(Boolean);
     ch.small = [grass, flowers, ...shrooms, tufts, blooms];
+    // dandelion clocks in the countryside meadows: knock one (or let a gust catch it) and its seeds float off
+    const dandy = [];
+    if (Wc[0] > 0.2) {
+      const RD = rng(ch.ci * 313 + 9);
+      for (let i = 0, n = Math.round(70 * Wc[0]); i < n; i++) {
+        const z = z0 + RD() * CH, x = (RD() < 0.5 ? -1 : 1) * (0.5 + Math.pow(RD(), 1.3) * 42);
+        if (T.surfaceAt(x, z) !== SURF.grass || T.pickBiome(x, z) !== 0) continue;
+        dandy.push({ x, y: T.terrainH(x, z) - 0.02, z, h: 0.34 + RD() * 0.18, k: 0.42 + RD() * 0.12, yaw: RD() * 6.28, blown: false });
+      }
+    }
+    if (dandy.length) {
+      const full = instanced(DANDY, grassMat, dandy, dandyM, null, false);
+      const bald = new THREE.InstancedMesh(DANDY_BALD, grassMat, dandy.length);
+      for (let i = 0; i < dandy.length; i++) bald.setMatrixAt(i, ZERO);
+      bald.frustumCulled = false; scene.add(bald);
+      ch.dandy = [full, bald]; ch.dandyList = dandy;
+    } else { ch.dandy = null; ch.dandyList = []; }
+    // pebbles lying in the grass in little clusters (countryside and forest): part of the ground until
+    // something lands or rolls next to them (see scatter)
+    const pebbles = [], pk = Wc[0] + Wc[1], clear = (x, z) => ch.excl.every(([ex, ez, er]) => (x - ex) ** 2 + (z - ez) ** 2 >= er * er);
+    if (pk > 0.3 && ch.ci >= 0) {
+      const RP = rng(ch.ci * 6151 + 3);
+      for (let i = 0, n = Math.round(34 * Math.min(1, pk)); i < n; i++) {
+        const cx = (RP() < 0.6 ? (RP() - 0.5) * 2 * (LANE + 6) : (RP() < 0.5 ? -1 : 1) * (LANE + 6 + RP() * 30)), cz = z0 + RP() * CH;
+        for (let k = 0, m = 2 + Math.floor(RP() * 4); k < m; k++) {
+          const x = cx + (RP() - 0.5) * 2.4, z = cz + (RP() - 0.5) * 2.4;
+          if (nearRiver(x, z, 1) || T.terrainH(x, z) < WL + 0.2 || !clear(x, z)) continue;
+          const sf = T.surfaceAt(x, z).id;
+          if (sf !== 'grass' && sf !== 'dirt' && sf !== 'rock' && sf !== 'sand') continue;
+          const s = 0.08 + RP() ** 2 * 0.17, pb = T.pickBiome(x, z);
+          pebbles.push({ x, y: T.groundHeight(x, z) + s * STONE_H.y * 0.35, z, s, yaw: RP() * 6.28, rx: (RP() - 0.5) * 0.7, rz: (RP() - 0.5) * 0.7,
+            col: _c2.copy(BIOMES[pb].col.rock).lerp(WHITE, 0.25).multiplyScalar(0.8 + RP() * 0.35).getHex() });
+        }
+      }
+    }
+    // stone outcrops in the meadows are strewn with loose stones of all sizes
+    if (Wc[0] > 0.3 && ch.ci >= 1) {
+      const RS = rng(ch.ci * 977 + 41);
+      for (let i = 0; i < 320; i++) {
+        const x = (RS() - 0.5) * 90, z = z0 + RS() * CH;
+        if (T.surfaceAt(x, z).id !== 'rock' || T.pickBiome(x, z) !== 0 || !clear(x, z) || (Math.abs(x) > LANE + 3 && quickSlope(x, z) > 1.5)) continue;
+        for (let k = 0, m = 1 + Math.floor(RS() * 3); k < m; k++) {
+          const px = x + (RS() - 0.5) * 1.6, pz = z + (RS() - 0.5) * 1.6, s = 0.1 + RS() ** 1.6 * 0.3;
+          pebbles.push({ x: px, y: T.groundHeight(px, pz) + s * STONE_H.y * 0.3, z: pz, s, yaw: RS() * 6.28, rx: (RS() - 0.5) * 0.6, rz: (RS() - 0.5) * 0.6,
+            col: _c2.copy(BIOMES[0].col.rock).lerp(WHITE, 0.15 + RS() * 0.2).multiplyScalar(0.8 + RS() * 0.3).getHex() });
+        }
+      }
+    }
+    ch.pebbles = pebbles;
+    ch.pebbleMesh = instanced(PEBBLE_GEO, rockMat, pebbles, (q, m) => m.compose(_p.set(q.x, q.y, q.z), _q.setFromEuler(_e.set(q.rx, q.yaw, q.rz)), _s.set(q.s, q.s, q.s)), (q, c) => c.set(q.col), false);
     hideIn(ch);
   }
   const fbmF = (x, z) => fbm(x * 0.045 + 40, z * 0.045 - 13, 2);
@@ -534,6 +618,8 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     for (const k of ['grass', 'flowers']) if (ch[k]) { scene.remove(ch[k]); ch[k].dispose(); ch[k] = null; }
     if (ch.shrooms) { for (const m of ch.shrooms) { scene.remove(m); m.dispose(); } ch.shrooms = null; }
     if (ch.tufts) { for (const m of ch.tufts) { scene.remove(m); m.dispose(); } ch.tufts = null; }
+    if (ch.dandy) { for (const m of ch.dandy) { scene.remove(m); m.dispose(); } ch.dandy = null; ch.dandyList = []; }
+    if (ch.pebbleMesh) { scene.remove(ch.pebbleMesh); ch.pebbleMesh.dispose(); ch.pebbleMesh = null; ch.pebbles = null; }
   }
   function setLod(ch, lod) {
     if (ch.lod === lod) return;
@@ -570,6 +656,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     removeGrass(ch);
     if (ch.terrain) { scene.remove(ch.terrain); ch.terrain.geometry.dispose(); }
     for (const m of [...Object.values(ch.treeMeshes), ch.rockMesh, ch.rockMeshM, ch.aoMesh, ...ch.propMeshes]) if (m) { scene.remove(m); m.dispose(); }
+    if (ch.tramps) for (const tp of ch.tramps) { scene.remove(tp.mesh); jigs.delete(tp); }
     for (const m of ch.knolls) { scene.remove(m); m.geometry.dispose(); }
     for (const g of ch.lms) scene.remove(g);
     for (const c of ch.falls) cascades.delete(c);
@@ -1159,9 +1246,9 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
   scene.add(leafMesh);
   const leaves = Array.from({ length: MAXL }, () => ({ on: false, p: V3(), v: V3(), ph: 0, spin: 0, rest: 0, s: 1, ax: V3(1, 0, 0) }));
   let lNext = 0;
-  function leaf(x, y, z, color, vx = 0, vy = 0, vz = 0) {
+  function leaf(x, y, z, color, vx = 0, vy = 0, vz = 0, size = 1) {
     const li = lNext, L = leaves[li]; lNext = (lNext + 1) % MAXL;
-    L.on = true; L.p.set(x, y, z); L.v.set(vx, vy, vz); L.ph = Math.random() * 6.28; L.spin = 2 + Math.random() * 4; L.rest = 0; L.s = 0.8 + Math.random() * 0.7;
+    L.on = true; L.p.set(x, y, z); L.v.set(vx, vy, vz); L.ph = Math.random() * 6.28; L.spin = 2 + Math.random() * 4; L.rest = 0; L.s = (0.8 + Math.random() * 0.7) * size;
     L.ax.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize();
     leafMesh.setColorAt(li, _c.set(color)); leafMesh.instanceColor.needsUpdate = true;
   }
@@ -1183,7 +1270,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
         leafMesh.setMatrixAt(i, _m4.compose(_p.set(L.p.x, gy + 0.03, L.p.z), _q.setFromAxisAngle(UPV, L.ph), _s.set(s, s, s)));
         continue;
       }
-      L.v.y += (-1.0 - L.v.y) * Math.min(1, dt * 2.5); // falls gently, at about 1 m/s
+      L.v.y += (-1.0 - L.v.y) * Math.min(1, dt * 2.5); // falls gently, at about 1 m/s (after any kick dies away)
       L.v.x += (w.x * w.z * 1.6 + Math.sin(t * 2.3 + L.ph) * 1.4 - L.v.x) * Math.min(1, dt * 1.5);
       L.v.z += (w.y * w.z * 1.6 + Math.cos(t * 1.9 + L.ph) * 1.4 - L.v.z) * Math.min(1, dt * 1.5);
       L.p.addScaledVector(L.v, dt);
@@ -1237,6 +1324,25 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     if (SPLAT[surf.id]) mark(x, z, 0.7 + s * 1.6, surf.mark, surf.markA * (0.5 + 0.5 * s));
     if (surf.id === 'grass' || surf.id === 'dirt') U.shock.value.set(x, z, 0.3, Math.min(1, 0.3 + s));
     (surfSound[surf.id] || surfSound.grass)(s);
+    // the ground reacts, in proportion to the hit: grass pressed flat around it (springing back up after),
+    // pebbles and loose pieces thrown up and away, petals knocked off, dandelion seeds sent flying...
+    if (impact < 2.5) return;
+    flatten(x, z, 0.8 + s * 2, 0.2 + s * 0.6, true);
+    scatter(x, y, z, 1 + s * 2.6, 1.5 + impact * 0.32);
+    if (impact > 5) { petals(x, z, 0.8 + s * 2.2, Math.round(2 + s * 10)); puff(x, z, 1 + s * 2.6, 0.5 + s * 2); }
+    // ...and a hard landing in soft ground digs a little crater, throwing out clods of earth
+    if (impact > 11 && CRATER[surf.id]) {
+      const cs = 0.55 + s * 1.15, col = CRATER[surf.id];
+      crater(x, z, cs, col);
+      mark(x, z, cs * 1.5, surf.mark, Math.min(0.9, surf.markA + 0.25), 28);
+      for (let i = 0, n = Math.round(3 + s * 7); i < n; i++) {
+        const a = Math.random() * 6.28, sp = 1.5 + Math.random() * (2 + 5 * s);
+        _vel.set(Math.cos(a) * sp + vx * 0.06, 3 + Math.random() * (2 + 6 * s), Math.sin(a) * sp + vz * 0.06);
+        _w.set((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14);
+        debris.spawn('clod', _p.set(x + Math.cos(a) * cs * 0.5, y + 0.12, z + Math.sin(a) * cs * 0.5), randQ(), _vel, _w, { s: 0.09 + Math.random() * 0.12 * (0.6 + s), color: col });
+      }
+      debris.blast(x, y, z, 3 + impact * 0.25, 2.5 + s * 2.5);
+    }
   }
   // While rolling or sliding: a little dust, spray or sparkle, and tracks on soft ground.
   const lastTrack = V3(1e9, 0, 0);
@@ -1249,6 +1355,13 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
       emit(fxp, _v.set((Math.random() - 0.5) * 2, 0.8 + Math.random() * 1.4 * k, (Math.random() - 0.5) * 2), col, surf.id === 'ice' ? 0.3 : 0.5, surf.id === 'mud' ? 0.18 : 0.3, surf.id === 'mud' ? -10 : -6);
     }
     if (surf.track > 0 && Math.hypot(x - lastTrack.x, z - lastTrack.z) > 0.45) { lastTrack.set(x, 0, z); mark(x, z, Math.max(0.3, r * 1.1), surf.mark, surf.track * 0.7, 16); }
+    // rolling through the meadow: the grass bends down under it and springs back behind; pebbles get
+    // nudged aside, petals and seeds shaken loose
+    if (surf.id === 'grass' || surf.id === 'dirt' || surf.id === 'sand') {
+      flatten(x, z, Math.max(0.5, r * 2.2), 0.12);
+      if (Math.random() < 0.25) scatter(x, y, z, r + 0.5, 1 + speed * 0.25);
+      if (speed > 4 && Math.random() < 0.2) { petals(x, z, r + 0.6, 2); puff(x, z, r + 0.7, 0.4); }
+    }
   }
   // Something hits open water: a splash, rings, a sound.
   function splash(x, z, strength, small) {
@@ -1265,11 +1378,423 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     sfx.noiseBurst(small ? 0.1 : 0.3, 'highpass', 3000, 6000, small ? 0.03 : 0.06);
     if (!small) sfx.sweep(420, 130, 0.25, 'sine', 0.07);
   }
+  // Trees that get hit: two damped springs per tree. The canopy is pushed over the way the hit went and
+  // swings back and forth a few times as it settles (the branches keep swaying on their own on top, in the
+  // shader); a hard knock on the trunk also sets the whole tree shuddering fast for a moment.
   const shakes = [];
-  function shakeTree(t, amt) {
+  function shakeTree(t, amt, dx = 0, dz = 0) {
     let s = shakes.find(q => q.t === t);
-    if (!s) { if (shakes.length >= 4) shakes.shift(); s = { t, a: 0 }; shakes.push(s); }
-    s.a = Math.min(1.2, s.a + amt);
+    if (!s) {
+      if (shakes.length >= 4) shakes.shift();
+      const H = Math.max(1, ((t.def.canY || 1) + (t.def.canR || 0) * 0.6) * t.s);
+      s = { t, x: 0, z: 0, vx: 0, vz: 0, hx: 0, hz: 0, hvx: 0, hvz: 0, H, w: 4.2 / Math.sqrt(Math.max(0.6, H / 6)) }; // taller trees swing slower
+      shakes.push(s);
+    }
+    let d = Math.hypot(dx, dz);
+    if (d < 1e-4) { const a = Math.random() * 6.28; dx = Math.cos(a); dz = Math.sin(a); d = 1; }
+    const ux = dx / d, uz = dz / d, k = Math.min(1.2, amt);
+    s.vx += ux * k * 4.2 * Math.sqrt(s.H / 6); s.vz += uz * k * 4.2 * Math.sqrt(s.H / 6);
+    if (amt > 0.4) { const j = (amt - 0.3) * 9; s.hvx += ux * j; s.hvz += uz * j; }
+  }
+  function updateShakes(dt) {
+    for (let i = 0; i < 4; i++) {
+      const s = shakes[i];
+      if (!s) { U.shake.value[i].set(0, 0, 0, 0); continue; }
+      for (let k = 0, h = dt / 4; k < 4; k++) {
+        const w = s.w, W = 30;
+        s.vx += (-w * w * s.x - 2 * 0.13 * w * s.vx) * h; s.vz += (-w * w * s.z - 2 * 0.13 * w * s.vz) * h;
+        s.x += s.vx * h; s.z += s.vz * h;
+        s.hvx += (-W * W * s.hx - 2 * 0.09 * W * s.hvx) * h; s.hvz += (-W * W * s.hz - 2 * 0.09 * W * s.hvz) * h;
+        s.hx += s.hvx * h; s.hz += s.hvz * h;
+      }
+      const lim = s.H * 0.22, m = Math.hypot(s.x, s.z);
+      if (m > lim) { s.x *= lim / m; s.z *= lim / m; }
+      U.shake.value[i].set(s.t.x, s.t.z, s.x + s.hx, s.z + s.hz);
+      U.shakeH.value[i] = s.H;
+    }
+    while (shakes.length && Math.abs(shakes[0].x) + Math.abs(shakes[0].z) + Math.abs(shakes[0].vx) * 0.2 + Math.abs(shakes[0].vz) * 0.2 + Math.abs(shakes[0].hx) + Math.abs(shakes[0].hz) < 0.003) shakes.shift();
+  }
+
+  // =====================================================================================================
+  // ---------- The reactive world: things that bend, squash, break apart, scatter and roll ----------
+  // =====================================================================================================
+  // ---- Debris (debris.js): broken boards, staves and panels, rock chunks, pebbles, dirt clods, and the
+  // barrels, crates, hay bales and pumpkins that get shoved along. Real rigid bodies, pooled and sleeping.
+  const debris = createDebris({
+    scene, waterAt: T.waterAt, sfx,
+    splash: (x, z, s, small) => splash(x, z, s, small),
+    collideStatic: (b, S) => collide(b, 0, null, S.mass, S),
+    onBreak: (S, v) => breakDebris(S, v),
+    onLand: (S, imp) => { if (S.K.push) { fxp.copy(S.b.pos); fxp.y -= S.b.R * 0.6; burst(fxp, (S.b.surf || SURF.grass).dust, 4 + imp * 0.4, 2.5, 0.35, 0.6); } },
+  });
+  const ZV = V3(), _w = V3(), _vel = V3(), _t = V3(), _cr = V3(), _cp = V3();
+  const dsMat = (src) => { const m = src.clone(); m.side = THREE.DoubleSide; return m; }; // broken pieces are open where they snapped
+  // the pieces each breakable prop falls apart into: { kind, c: its centre in the model, h: half-size }
+  const PIECES = {};
+  function pieceKinds(type, pieces, mat, cap) {
+    if (!pieces || !pieces.length) return;
+    PIECES[type] = pieces.map((pc, k) => {
+      const name = type + '#' + k, h = pc.h;
+      // wood (~450 kg/m3), a bit lighter for the cartoon world
+      debris.addKind(name, pc.geo, mat, cap, { pts: boxPoints(Math.max(0.03, h.x), Math.max(0.03, h.y), Math.max(0.03, h.z)) },
+        { mass: Math.max(0.6, 8 * h.x * h.y * h.z * 450), e: 0.35, mu: 0.7, roll: 2.5, density: 0.6, sound: 'wood', shadow: true, kick: true, life: 28, air: 0.3 });
+      return { kind: name, c: pc.c, h };
+    });
+  }
+  {
+    const fd = M.PROP_DEFS.fence, rd = M.PROP_DEFS.rail, pm = dsMat(propMat);
+    if (fd.pieces && fd.tex) pieceKinds('fence', fd.pieces, dsMat(meshyMat(fd.tex)), 12);
+    if (rd.pieces && rd.tex) pieceKinds('rail', rd.pieces, dsMat(meshyMat(rd.tex)), 8);
+    // crates come apart into their six sides, barrels into staves and two lids
+    pieceKinds('crate', splitGeo(M.propGeo('crate'), (x, y, z) => { const ax = Math.abs(x), ay = Math.abs(y), az = Math.abs(z); return ax >= ay && ax >= az ? (x > 0 ? 0 : 1) : ay >= az ? (y > 0 ? 2 : 3) : (z > 0 ? 4 : 5); }), pm, 6);
+    pieceKinds('barrel', splitGeo(M.propGeo('barrel'), (x, y, z) => Math.hypot(x, z) < 0.3 ? (y > 0.53 ? 8 : 9) : Math.floor(((Math.atan2(z, x) + Math.PI) / (Math.PI * 2)) * 8) % 8), pm, 6);
+  }
+  // stones: the hand-painted rock (its light copy) at any size, from pebbles and dirt clods to rock chunks
+  // Stones and pebbles: low-poly copies of the Meshy rock (an icosahedron pulled out to the rock's own outline
+  // in every direction), 80 triangles for the debris pieces and 20 for the pebbles lying in the grass, so
+  // thousands of them stay cheap to draw. Centred, 1 m across at scale 1.
+  const rockShape = detail => {
+    const src = MZ('rocks') ? MESHY.rocks.parts.lo : ROCK, sp = src.attributes.position;
+    src.computeBoundingBox();
+    const c = src.boundingBox.getCenter(V3()), dirs = [], rads = [];
+    for (let i = 0; i < sp.count; i++) { const v = V3(sp.getX(i) - c.x, sp.getY(i) - c.y, sp.getZ(i) - c.z); rads.push(v.length()); dirs.push(v.normalize()); }
+    const ico = new THREE.IcosahedronGeometry(1, detail), p = ico.attributes.position, d = V3();
+    for (let i = 0; i < p.count; i++) {
+      d.set(p.getX(i), p.getY(i), p.getZ(i)).normalize();
+      let best = -2, r = 1;
+      for (let k = 0; k < dirs.length; k++) { const dd = dirs[k].dot(d); if (dd > best) { best = dd; r = rads[k]; } }
+      p.setXYZ(i, d.x * r, d.y * r, d.z * r);
+    }
+    const g = part(ico, '#ffffff', { grad: [0.8, 1.06] });
+    g.computeVertexNormals(); g.computeBoundingBox();
+    const b = g.boundingBox, cc = b.getCenter(V3()), sz = b.getSize(V3()), k = 1 / Math.max(sz.x, sz.y, sz.z);
+    g.translate(-cc.x, -cc.y, -cc.z); g.scale(k, k, k); g.computeBoundingBox(); g.computeBoundingSphere();
+    return g;
+  };
+  const STONE_GEO = rockShape(1), PEBBLE_GEO = rockShape(0);
+  const STONE_H = STONE_GEO.boundingBox.getSize(V3()).multiplyScalar(0.5);
+  {
+    const ico = new THREE.IcosahedronGeometry(1, 0).attributes.position, seen = new Set(), pts = [];
+    for (let i = 0; i < ico.count; i++) {
+      const key = `${ico.getX(i).toFixed(3)},${ico.getY(i).toFixed(3)},${ico.getZ(i).toFixed(3)}`;
+      if (!seen.has(key)) { seen.add(key); pts.push(V3(ico.getX(i) * STONE_H.x * 0.92, ico.getY(i) * STONE_H.y * 0.92, ico.getZ(i) * STONE_H.z * 0.92)); }
+    }
+    // granite: ~2600 kg/m3 (a 1 m stone weighs most of a tonne; a 10 cm pebble about a kilo)
+    debris.addKind('stone', STONE_GEO, rockMat, 120, { pts }, { mass: 900, e: 0.42, mu: 0.6, roll: 2.6, density: 2.6, sound: 'stone', kick: true, tint: true, life: 35 });
+    // clods of earth thrown out of a crater: soft, they thud down, barely bounce and crumble away soon
+    debris.addKind('clod', STONE_GEO, rockMat, 50, { pts }, { mass: 700, e: 0.12, mu: 1.1, roll: 6, density: 1.8, sound: 'soft', tint: true, life: 7 });
+  }
+  // whole props that the thrown object shoves along: they tip over, roll (barrels and round hay bales roll a
+  // long way, crates tumble) and can still break if they hit something hard enough
+  const MOVABLE = {
+    crate: { mass: 12, shape: { pts: boxPoints(0.5, 0.5, 0.5) }, roll: 2.2, sound: 'wood' },
+    barrel: { mass: 16, shape: { pts: cylPoints(0.45, 0.53, 10) }, roll: 0.5, sound: 'barrel' },
+    hay: { mass: 22, shape: { pts: cylPoints(0.75, 0.55, 10, 'x') }, roll: 0.9, sound: 'soft' },
+    pumpkin: { mass: 6, shape: { pts: cylPoints(0.48, 0.34, 8) }, roll: 1.2, sound: 'soft' },
+  };
+  for (const [type, m] of Object.entries(MOVABLE)) {
+    const d = M.PROP_DEFS[type], g = M.propGeo(type).clone();
+    g.translate(0, -(d.cy - d.base), 0); // the body turns about the middle
+    debris.addKind('move:' + type, g, propMatFor(d) || propMat, 5, m.shape,
+      { mass: m.mass, e: 0.25, mu: 0.7, roll: m.roll, density: 0.75, sound: m.sound, shadow: true, push: true, breakAt: d.breakAt * 1.6, life: 45, type });
+  }
+
+  // Breaks a prop apart at its spot (origin: the model's own origin; quat: its turn), flying off with the hit.
+  const BREAK_SHARDS = { fence: 3, rail: 3, crate: 3, barrel: 3 };
+  function breakApart(type, d, s, origin, quat, vx, vy, vz, hard) {
+    const pcs = PIECES[type];
+    fxp.set(0, (d.cy - d.base) * s, 0).applyQuaternion(quat).add(origin); // its middle
+    const cx = fxp.x, cy = fxp.y, cz = fxp.z;
+    if (pcs) for (const pc of pcs) {
+      _p.copy(pc.c).multiplyScalar(s).applyQuaternion(quat).add(origin);
+      _n.set(_p.x - cx, 0, _p.z - cz); const l = _n.length() || 1;
+      const pop = 1.2 + Math.random() * 2.6 * hard;
+      _vel.set(vx * 0.42 + (_n.x / l) * pop, Math.max(0, vy * 0.3) + 1.8 + Math.random() * 3.2 * hard, vz * 0.42 + (_n.z / l) * pop);
+      _w.set((Math.random() - 0.5) * 14 * hard, (Math.random() - 0.5) * 8 * hard, (Math.random() - 0.5) * 14 * hard);
+      debris.spawn(pc.kind, _p, quat, _vel, _w, { s });
+    }
+    const n = BREAK_SHARDS[type] && pcs ? BREAK_SHARDS[type] : Math.min(9, 4 + Math.round(d.hx * d.hy * 8 * s));
+    for (let i = 0; i < n; i++) {
+      const col = d.shards[i % d.shards.length];
+      spawnShard(V3(cx + (Math.random() - 0.5) * d.hx * s * 1.6, cy + (Math.random() - 0.3) * d.hy * s * 1.4, cz + (Math.random() - 0.5) * d.hz * s * 1.6),
+        V3(vx * 0.4 + (Math.random() - 0.5) * 7, 3 + Math.random() * 6, vz * 0.4 + (Math.random() - 0.5) * 7), 0.08 + Math.random() * 0.12 * s, col, type === 'fence' || type === 'rail');
+    }
+    fxp.set(cx, cy, cz);
+    burst(fxp, d.shards[0], 14 + 6 * hard, 6, 0.3, 0.8);
+    burst(fxp, '#e8dcc4', 10, 3, 0.55, 1);
+    if (type === 'crystal' || type === 'glowshroom' || type === 'iceblock') for (let i = 0; i < 24; i++) emit(fxp, _v.set((Math.random() - 0.5) * 8, Math.random() * 7, (Math.random() - 0.5) * 8), d.shards[i % d.shards.length], 1.2, 0.16, -2);
+    if (type === 'hay') for (let i = 0; i < 26; i++) emit(fxp, _v.set((Math.random() - 0.5) * 7, 1 + Math.random() * 5, (Math.random() - 0.5) * 7), '#f0d070', 1.6, 0.14, -2.5);
+    (PROP_SOUND[d.sound] || PROP_SOUND.wood)(Math.min(1, Math.hypot(vx, vy, vz) / 20));
+    hooks.onSmash(d, Math.round(d.bonus * (1 + Math.max(0, cz) / 500)), fxp);
+  }
+  // A shoved prop hits something hard: it breaks apart where it is.
+  function breakDebris(S, v) {
+    const type = S.K.type;
+    if (!type) return;
+    const d = M.PROP_DEFS[type], b = S.b;
+    _cp.set(0, -(d.cy - d.base) * S.s, 0).applyQuaternion(b.q).add(b.pos);
+    _q.copy(b.q);
+    const vx = b.vel.x, vy = b.vel.y, vz = b.vel.z;
+    debris.free(S);
+    breakApart(type, d, S.s, _cp, _q, vx, vy, vz, Math.min(1.5, v / 10));
+  }
+  // A prop standing in the world becomes a rigid body (and whatever is stacked on it comes along).
+  function pushProp(p, list) {
+    if (p.broken || !MOVABLE[p.type]) return null;
+    p.broken = true;
+    if (p.mesh) { p.mesh.setMatrixAt(p.idx, ZERO); p.mesh.instanceMatrix.needsUpdate = true; }
+    jigs.delete(p);
+    const S = debris.spawn('move:' + p.type, _cp.set(p.x, p.y, p.z), _q.setFromAxisAngle(UPV, p.yaw), ZV, ZV, { s: p.s });
+    for (const q of list) if (q.base === p) { const S2 = pushProp(q, list); if (S2) S2.b.vel.y += 1; }
+    return S;
+  }
+
+  // ---- Rocks: small ones shatter into chunks and pebbles; big ones are hard and slippery and send things
+  // off at an angle ----
+  const ROCK_DEF = { label: 'Rock', bonus: 10 };
+  const rockM = (r, m) => composeYaw(r.x, r.y, r.z, r.yaw, r.s, r.s * (0.7 + hash2(r.x | 0, r.z | 0) * 0.5), r.s, m);
+  const rockTint = (r, c) => (r.painted ? c.copy(r.col).lerp(WHITE, 0.55) : c.copy(r.col)).multiplyScalar(r.b);
+  const randQ = () => _q.setFromEuler(_e.set(Math.random() * 6.3, Math.random() * 6.3, Math.random() * 6.3));
+  function shatterRock(r, vx, vy, vz) {
+    r.gone = true; r.broken = true;
+    if (r.mesh) { r.mesh.setMatrixAt(r.idx, ZERO); r.mesh.instanceMatrix.needsUpdate = true; }
+    const col = rockTint(r, _c2).getHex(), n = 5 + Math.floor(Math.random() * 3);
+    for (let i = 0; i < n + 6; i++) {
+      const chunk = i < n, a = (i / n) * 6.28 + Math.random() * 0.6, sp = chunk ? 2 + Math.random() * 4 : 3 + Math.random() * 6;
+      _p.set(r.x + Math.cos(a) * r.s * 0.35, r.y + r.s * (0.25 + Math.random() * 0.4), r.z + Math.sin(a) * r.s * 0.35);
+      _vel.set(vx * 0.3 + Math.cos(a) * sp, 2.5 + Math.random() * 4.5, vz * 0.3 + Math.sin(a) * sp);
+      _w.set((Math.random() - 0.5) * 16, (Math.random() - 0.5) * 16, (Math.random() - 0.5) * 16);
+      debris.spawn('stone', _p, randQ(), _vel, _w, { s: chunk ? r.s * (0.3 + Math.random() * 0.2) : 0.05 + Math.random() * 0.08, color: col, life: 40 });
+    }
+    fxp.set(r.x, r.y + r.s * 0.4, r.z);
+    burst(fxp, '#cfc8bb', 22, 6, 0.5, 1); burst(fxp, '#a29c90', 12, 3.5, 0.9, 1.4);
+    sfx.noiseBurst(0.28, 'lowpass', 1800, 160, 0.3); sfx.beep(70, 0.22, 'square', 0.07); sfx.noiseBurst(0.1, 'highpass', 4000, 2000, 0.14);
+    hooks.onSmash(ROCK_DEF, Math.round(ROCK_DEF.bonus * (1 + Math.max(0, r.z) / 500)), fxp);
+  }
+  // Pebbles lying in the grass are part of the ground until something lands or rolls next to them: then
+  // they become little rigid bodies, thrown away from the hit (and the loose ones nearby are kicked again).
+  function scatter(x, y, z, r, strength) {
+    for (let ci = Math.floor((z - r) / CH); ci <= Math.floor((z + r) / CH); ci++) {
+      const ch = chunks.get(ci);
+      if (!ch || !ch.pebbles) continue;
+      for (const q of ch.pebbles) {
+        if (q.gone) continue;
+        const dx = q.x - x, dz = q.z - z, d = Math.hypot(dx, dz);
+        if (d > r) continue;
+        q.gone = q.moved = true;
+        q.mesh.setMatrixAt(q.idx, ZERO); q.mesh.instanceMatrix.needsUpdate = true;
+        const k = strength * (1 - d / r) * (0.6 + Math.random() * 0.8);
+        _vel.set((dx / (d || 1)) * k + (Math.random() - 0.5), k * (0.5 + Math.random() * 0.7), (dz / (d || 1)) * k + (Math.random() - 0.5));
+        _w.set((Math.random() - 0.5) * k * 6, (Math.random() - 0.5) * k * 6, (Math.random() - 0.5) * k * 6);
+        debris.spawn('stone', _p.set(q.x, q.y + 0.03, q.z), _q.setFromEuler(_e.set(q.rx, q.yaw, q.rz)), _vel, _w, { s: q.s, color: q.col, life: 40 });
+      }
+    }
+    debris.blast(x, y, z, strength * 0.6, r);
+  }
+
+  // ---- Squash and stretch: mushrooms, bushes, hay and pumpkins squash when hit and wobble back ----
+  const jigs = new Map(); // thing -> its spring { a: squash (+) / stretch (-), v }
+  function jiggle(o, amt) {
+    let j = jigs.get(o);
+    if (!j) jigs.set(o, j = { a: 0, v: 0 });
+    j.v += Math.min(1.4, amt) * 7;
+  }
+  function shapeOf(o, a) {
+    const sy = 1 - a, sx = 1 + a * 0.55;
+    if (o.tramp) { o.mesh.scale.set(o.s * sx, o.s * sy, o.s * sx); return; }
+    if (o.broken || o.gone || !o.mesh) return;
+    if (o.def && o.def.breakAt != null) composeYaw(o.x, o.gy + o.def.base * o.s, o.z, o.yaw, o.s * sx, o.s * sy, o.s * sx, _m4);
+    else composeYaw(o.x, o.y, o.z, o.yaw, o.s * sx, o.s * sy, o.s * sx, _m4);
+    o.mesh.setMatrixAt(o.idx, _m4); o.mesh.instanceMatrix.needsUpdate = true;
+  }
+  function updateJiggles(dt) {
+    for (const [o, j] of jigs) {
+      const w = o.tramp ? 11 : 15, zt = 0.15; // a springy cap: about 2 wobbles a second, dying away
+      for (let h = dt, k = 0; k < 3; k++) { const st = h / 3; j.v += (-w * w * j.a - 2 * zt * w * j.v) * st; j.a += j.v * st; }
+      j.a = Math.max(-0.35, Math.min(0.55, j.a));
+      if (Math.abs(j.a) < 0.003 && Math.abs(j.v) < 0.03) { shapeOf(o, 0); jigs.delete(o); continue; }
+      shapeOf(o, j.a);
+    }
+  }
+  const boing = v => { sfx.sweep(180, 520 + Math.min(400, v * 25), 0.22, 'sine', 0.08 + Math.min(0.1, v * 0.006)); sfx.noiseBurst(0.08, 'lowpass', 900, 200, 0.05); };
+
+  // ---- Trampoline mushrooms: giant springy toadstools in the meadows. Land on the cap and it squashes and
+  // throws you high and on down the field ----
+  const trampMat = MZ('mushrooms') ? (() => { const m = texToon('mushrooms'); m.color.set('#ffd9ef'); m.emissive = new THREE.Color('#ff4fa8'); m.emissiveIntensity = 0.12; return m; })() : null;
+  function trampHit(b, tp) {
+    const dx = b.pos.x - tp.cx, dz = b.pos.z - tp.cz, d = Math.hypot(dx, dz);
+    if (d > tp.r + b.R * 0.5 || b.vel.y > 2) return 0;
+    const top = tp.top - (d / tp.r) ** 2 * tp.r * 0.3; // the cap is a dome
+    if (b.pos.y - b.R > top || b.pos.y < top - 1.4) return 0;
+    _n.set((dx / tp.r) * 0.6, 1, (dz / tp.r) * 0.6).normalize();
+    const vn = -b.vel.dot(_n);
+    b.pos.y = top + b.R;
+    if (vn < 0.5) return 0;
+    // like a trampoline it gives back more than it got (the springy cap), and at least enough to fly
+    b.vel.addScaledVector(_n, vn * 2.1);
+    b.vel.y = Math.min(44, Math.max(b.vel.y, 18));
+    b.vel.z = Math.max(b.vel.z, 7);
+    b.w.multiplyScalar(0.8);
+    jiggle(tp, 0.45 + Math.min(0.9, vn / 12));
+    boing(vn + 10);
+    fxp.set(tp.cx, tp.top, tp.cz);
+    for (let i = 0; i < 16; i++) emit(fxp, _v.set((Math.random() - 0.5) * 6, 1 + Math.random() * 4, (Math.random() - 0.5) * 6), i % 2 ? '#ffffff' : '#ff9ad2', 0.9, 0.18, -6);
+    if (hooks.onTramp) hooks.onTramp(fxp, vn);
+    return vn;
+  }
+
+  // ---- Grass and flowers flattened where things roll and land, springing back up (with a little
+  // overshoot) once they have passed: a damped spring per spot, shared by every blade (see grassPatch) ----
+  const NTRAIL = 16;
+  const trail = Array.from({ length: NTRAIL }, () => ({ on: false, x: 0, z: 0, r: 0, t: 0, hold: 0, a: 0 }));
+  let lastTrail = null;
+  function flatten(x, z, r, hold = 0.12, fresh = false) {
+    if (!fresh && lastTrail && lastTrail.on && Math.hypot(x - lastTrail.x, z - lastTrail.z) < r * 0.55) { lastTrail.t = Math.min(lastTrail.t, lastTrail.hold * 0.5); return; }
+    let best = trail[0], bs = Infinity; // reuse the spot that has sprung back the most
+    for (const q of trail) { const s = q.on ? Math.abs(q.a) + (q.t < q.hold ? 2 : 0) + 0.01 : -1; if (s < bs) { bs = s; best = q; } }
+    Object.assign(best, { on: true, x, z, r, t: 0, hold, a: 0.4 });
+    lastTrail = best;
+  }
+  function updateTrail(dt) {
+    const W = 4.6, Z = 0.36, WD = W * Math.sqrt(1 - Z * Z);
+    for (let i = 0; i < NTRAIL; i++) {
+      const q = trail[i];
+      if (q.on) {
+        q.t += dt;
+        if (q.t < q.hold) q.a = Math.min(1, q.a + dt * 12);
+        else { const tt = q.t - q.hold; q.a = Math.exp(-Z * W * tt) * (Math.cos(WD * tt) + (Z * W / WD) * Math.sin(WD * tt)); if (tt > 2.6) q.on = false; }
+      }
+      U.trail.value[i].set(q.x, q.z, q.on ? q.r : 0, q.on ? q.a : 0);
+    }
+  }
+  // flowers hit hard lose some petals
+  function petals(x, z, r, n) {
+    let left = n;
+    for (let ci = Math.floor((z - r) / CH); ci <= Math.floor((z + r) / CH) && left > 0; ci++) {
+      const ch = chunks.get(ci);
+      if (!ch || !ch.small) continue;
+      for (const f of ch.small[1]) {
+        if (left <= 0) break;
+        if (f.gone) continue;
+        const dx = f.x - x, dz = f.z - z, d = Math.hypot(dx, dz);
+        if (d > r) continue;
+        const k = 1 - d / r;
+        for (let i = 0; i < 2; i++, left--) leaf(f.x + (Math.random() - 0.5) * 0.3, f.y + f.h * 0.9, f.z + (Math.random() - 0.5) * 0.3, f.col,
+          (dx / (d || 1)) * (1 + 3 * k) + (Math.random() - 0.5) * 2, 1.5 + Math.random() * 3 * k, (dz / (d || 1)) * (1 + 3 * k) + (Math.random() - 0.5) * 2, 0.45 + Math.random() * 0.3);
+      }
+    }
+  }
+
+  // ---- Dandelions: seed heads in the meadows. Disturb one (or let a gust catch it) and its seeds float off
+  // on the wind ----
+  const DANDY = merge([part(new THREE.CylinderGeometry(0.02, 0.028, 0.92, 4), '#6f9a3a', { p: [0, 0.46, 0] }),
+    part(new THREE.IcosahedronGeometry(0.11, 0), '#f6f6ee', { p: [0, 0.98, 0], s: [1, 0.9, 1], grad: [0.82, 1.06] }), part(new THREE.IcosahedronGeometry(0.035, 0), '#b89a3a', { p: [0, 0.98, 0] })]);
+  const DANDY_BALD = merge([part(new THREE.CylinderGeometry(0.02, 0.028, 0.92, 4), '#6f9a3a', { p: [0, 0.46, 0] }), part(new THREE.IcosahedronGeometry(0.04, 0), '#a89040', { p: [0, 0.95, 0], s: [1, 0.6, 1] })]);
+  const dandyM = (q, m) => composeYaw(q.x, q.y, q.z, q.yaw, q.k, q.h, q.k, m);
+  const MAXSEED = 260;
+  const seedGeo = new THREE.BufferGeometry();
+  {
+    const v = [0, -0.045, 0, 0.004, 0.02, 0, -0.004, 0.02, 0]; // the seed and its stalk...
+    for (let i = 0; i < 7; i++) { const a = (i / 7) * 6.283, c = Math.cos(a), s = Math.sin(a); v.push(0, 0.02, 0, c * 0.05 - s * 0.006, 0.04, s * 0.05 + c * 0.006, c * 0.05 + s * 0.006, 0.04, s * 0.05 - c * 0.006); } // ...and its fluffy parachute
+    seedGeo.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+  }
+  const seedMesh = new THREE.InstancedMesh(seedGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 0.92, depthWrite: false }), MAXSEED);
+  seedMesh.frustumCulled = false;
+  for (let i = 0; i < MAXSEED; i++) seedMesh.setMatrixAt(i, ZERO);
+  scene.add(seedMesh);
+  const seeds = Array.from({ length: MAXSEED }, () => ({ on: false, p: V3(), v: V3(), ph: 0, life: 0, max: 1 }));
+  let seedNext = 0;
+  function seed(x, y, z, vx, vy, vz) {
+    const S = seeds[seedNext]; seedNext = (seedNext + 1) % MAXSEED;
+    S.on = true; S.p.set(x, y, z); S.v.set(vx, vy, vz); S.ph = Math.random() * 6.28; S.max = S.life = 7 + Math.random() * 7;
+  }
+  function blowDandelion(ch, q, k) {
+    q.blown = true;
+    ch.dandy[0].setMatrixAt(q.idx, ZERO); ch.dandy[0].instanceMatrix.needsUpdate = true;
+    ch.dandy[1].setMatrixAt(q.idx, dandyM(q, _m4)); ch.dandy[1].instanceMatrix.needsUpdate = true;
+    const top = q.y + q.h * 0.98;
+    for (let i = 0, n = 12 + Math.floor(Math.random() * 8); i < n; i++) {
+      const a = Math.random() * 6.28, sp = (0.3 + Math.random()) * k;
+      seed(q.x + Math.cos(a) * 0.04, top + (Math.random() - 0.5) * 0.06, q.z + Math.sin(a) * 0.04, Math.cos(a) * sp, 0.3 + Math.random() * 0.8 * k, Math.sin(a) * sp);
+    }
+  }
+  function puff(x, z, r, k) {
+    for (let ci = Math.floor((z - r) / CH); ci <= Math.floor((z + r) / CH); ci++) {
+      const ch = chunks.get(ci);
+      if (!ch || !ch.dandy) continue;
+      for (const q of ch.dandyList) { if (q.blown || q.gone) continue; const d = Math.hypot(q.x - x, q.z - z); if (d < r) blowDandelion(ch, q, 0.6 + k * (1 - d / r)); }
+    }
+  }
+  function updateSeeds(dt, t, cam) {
+    const W = U.wind.value;
+    for (let i = 0; i < MAXSEED; i++) {
+      const S = seeds[i];
+      if (!S.on) continue;
+      S.life -= dt;
+      if (S.life <= 0 || Math.abs(S.p.z - cam.z) > 200) { S.on = false; seedMesh.setMatrixAt(i, ZERO); continue; }
+      // drifting with the wind and its gusts, rising and sinking on little puffs of air
+      const k = Math.min(1, dt * 1.4);
+      S.v.x += (W.x * W.z * 2.4 + Math.sin(t * 0.9 + S.ph) * 0.45 - S.v.x) * k;
+      S.v.z += (W.y * W.z * 2.4 + Math.cos(t * 0.7 + S.ph * 1.3) * 0.45 - S.v.z) * k;
+      S.v.y += (-0.12 + 0.32 * Math.sin(t * 0.6 + S.ph * 2) + gust * 0.25 - S.v.y) * k;
+      S.p.addScaledVector(S.v, dt);
+      const gy = T.groundHeight(S.p.x, S.p.z) + 0.05;
+      if (S.p.y < gy) { S.p.y = gy; S.v.set(0, 0, 0); S.life = Math.min(S.life, 1.2); }
+      const sc = Math.min(1, S.life / 1.2) * Math.min(1, (S.max - S.life) * 4);
+      seedMesh.setMatrixAt(i, _m4.compose(S.p, _q.setFromEuler(_e.set(Math.sin(t * 2 + S.ph) * 0.4, S.ph, Math.cos(t * 1.7 + S.ph) * 0.4)), _s.set(sc, sc, sc)));
+    }
+    seedMesh.instanceMatrix.needsUpdate = true;
+  }
+
+  // ---- Craters: a hard landing in soft ground throws up a rim of earth (and flattens the grass around it) ----
+  const CRATER = { grass: '#7a5634', dirt: '#8f6842', mud: '#4f321b', sand: '#d9bd80', snow: '#eef4fb' }; // the earth under each soft surface
+  const MAXK = 20;
+  const rimGeo = (() => {
+    const ps = [];
+    for (let i = 0; i < 13; i++) {
+      const a = (i / 13) * 6.283 + hash2(i, 41) * 0.3, rr = 0.84 + hash2(i, 42) * 0.2, sz = 0.2 + hash2(i, 43) * 0.12;
+      ps.push(part(new THREE.IcosahedronGeometry(sz, 0), '#ffffff', { p: [Math.cos(a) * rr, 0.02, Math.sin(a) * rr], s: [1.35, 0.5, 1.0], r: [0, -a, 0], grad: [0.7, 1.08] }));
+    }
+    return merge(ps);
+  })();
+  const rims = new THREE.InstancedMesh(rimGeo, toon({ flatShading: true }), MAXK);
+  rims.frustumCulled = false; rims.receiveShadow = true;
+  for (let i = 0; i < MAXK; i++) { rims.setMatrixAt(i, ZERO); rims.setColorAt(i, _c.set(0xffffff)); }
+  scene.add(rims);
+  const rimState = Array.from({ length: MAXK }, () => ({ life: 0, p: V3(), q: new THREE.Quaternion(), s: 1 }));
+  let rimNext = 0;
+  function crater(x, z, size, color) {
+    const i = rimNext, st = rimState[i]; rimNext = (rimNext + 1) % MAXK;
+    T.groundNormal(x, z, _n);
+    st.q.setFromUnitVectors(UPV, _n).multiply(_q.setFromAxisAngle(UPV, Math.random() * 6.28));
+    st.p.set(x, T.groundHeight(x, z), z); st.s = size; st.life = 28;
+    rims.setColorAt(i, _c.set(color)); rims.instanceColor.needsUpdate = true;
+    rims.setMatrixAt(i, _m4.compose(st.p, st.q, _s.set(size, size * 0.2, size))); rims.instanceMatrix.needsUpdate = true;
+  }
+  function updateRims(dt) {
+    let dirty = false;
+    for (let i = 0; i < MAXK; i++) {
+      const st = rimState[i];
+      if (st.life <= 0) continue;
+      const grow = st.life > 27.7 ? (28 - st.life) / 0.3 : 1; // pops up fast...
+      st.life -= dt;
+      const sink = st.life < 3 ? 1 - st.life / 3 : 0; // ...and settles back in the end
+      if (st.life <= 0) { rims.setMatrixAt(i, ZERO); dirty = true; continue; }
+      if (grow < 1 || sink > 0) {
+        const k = st.s, hgt = k * Math.min(1, grow) * (1 - sink) * (0.25 + 0.75 * Math.min(1, grow));
+        rims.setMatrixAt(i, _m4.compose(_p.copy(st.p).addScaledVector(UPV, -sink * 0.1 * k), st.q, _s.set(k, Math.max(0.001, hgt), k)));
+        dirty = true;
+      }
+    }
+    if (dirty) rims.instanceMatrix.needsUpdate = true;
+  }
+
+  // ---- Gusts: now and then the wind picks up for a few seconds (more sway, more leaves, seeds fly) ----
+  let gust = 0, gustT = 5, gustLife = 0, gustA = 0;
+  function updateGust(dt) {
+    gustT -= dt;
+    if (gustT <= 0) { gustT = 7 + Math.random() * 10; gustLife = 3; gustA = 0.5 + Math.random() * 0.6; }
+    if (gustLife > 0) { gustLife -= dt; gust = Math.sin(Math.PI * (1 - Math.max(0, gustLife) / 3)) * gustA; } else gust = 0;
   }
 
   // ---------- Collisions with props, trees, rocks, buildings ----------
@@ -1286,20 +1811,8 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     if (p.broken) return;
     p.broken = true;
     if (p.mesh) { p.mesh.setMatrixAt(p.idx, ZERO); p.mesh.instanceMatrix.needsUpdate = true; }
-    const d = p.def, s = p.s;
-    fxp.set(p.x, p.y, p.z);
-    const n = Math.min(9, 4 + Math.round(d.hx * d.hy * 8 * s));
-    for (let i = 0; i < n; i++) {
-      const col = d.shards[i % d.shards.length];
-      spawnShard(V3(p.x + (Math.random() - 0.5) * p.hx * 1.6, p.y + (Math.random() - 0.3) * p.hy * 1.4, p.z + (Math.random() - 0.5) * p.hz * 1.6),
-        V3(vx * 0.4 + (Math.random() - 0.5) * 7, 3 + Math.random() * 6, vz * 0.4 + (Math.random() - 0.5) * 7), 0.12 + Math.random() * 0.16 * s, col, p.type === 'fence' || p.type === 'rail');
-    }
-    burst(fxp, d.shards[0], 18, 6, 0.3, 0.8);
-    burst(fxp, '#e8dcc4', 10, 3, 0.55, 1);
-    if (p.type === 'crystal' || p.type === 'glowshroom' || p.type === 'iceblock') for (let i = 0; i < 24; i++) emit(fxp, _v.set((Math.random() - 0.5) * 8, Math.random() * 7, (Math.random() - 0.5) * 8), d.shards[i % d.shards.length], 1.2, 0.16, -2);
-    if (p.type === 'hay') for (let i = 0; i < 26; i++) emit(fxp, _v.set((Math.random() - 0.5) * 7, 1 + Math.random() * 5, (Math.random() - 0.5) * 7), '#f0d070', 1.6, 0.14, -2.5);
-    (PROP_SOUND[d.sound] || PROP_SOUND.wood)(Math.min(1, Math.hypot(vx, vy, vz) / 20));
-    hooks.onSmash(d, Math.round(d.bonus * (1 + Math.max(0, p.z) / 500)), fxp);
+    jigs.delete(p);
+    breakApart(p.type, p.def, p.s, _cp.set(p.x, p.gy + p.def.base * p.s, p.z), _q.setFromAxisAngle(UPV, p.yaw), vx, vy, vz, Math.min(1.5, Math.hypot(vx, vy, vz) / 12));
     // anything stacked on top falls with it
     for (const q of list) if (q.base === p) smash(q, list, vx * 0.5, vy, vz * 0.5);
   }
@@ -1325,21 +1838,101 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     if (vn < 0) { b.vel.addScaledVector(_n, -(1 + e) * vn); b.vel.multiplyScalar(0.85); b.w.multiplyScalar(0.7); }
     return -vn;
   }
-  // Checks the thrown object against everything solid nearby. Returns the hardest hit speed.
-  function collide(b, t) {
+  // A hit on a hard surface with restitution e and Coulomb friction mu: the bounce along the normal, and the
+  // sliding along the surface slowed by at most mu x the bounce (which also sets it spinning). Slippery,
+  // hard things (stone, mushroom caps) send it off at an angle; grippy ones stop it dead.
+  function bounceSurf(b, pen, e, mu) {
+    const vn = b.vel.dot(_n);
+    b.pos.addScaledVector(_n, pen);
+    if (vn >= 0) return 0;
+    const jn = -(1 + e) * vn;
+    b.vel.addScaledVector(_n, jn);
+    _t.copy(b.vel).addScaledVector(_n, -b.vel.dot(_n));
+    const vt = _t.length();
+    if (vt > 1e-4) {
+      const k = Math.min(1, (mu * jn) / vt);
+      b.vel.addScaledVector(_t, -k);
+      b.w.addScaledVector(_cr.crossVectors(_n, _t), (k * 0.5) / Math.max(0.15, b.R));
+    }
+    return -vn;
+  }
+  // ---- Continuous collision: a fast throw can move further in one physics step than a fence board is
+  // thick, so its path this step (p0 -> its position now) is also tested against boxes (grown by its
+  // radius), trunks and rocks. These return where along the path it first touches (0..1), setting _n to the
+  // surface there, or -1. ----
+  const SW = new Float64Array(9);
+  function sweepBox(p0, p1, bx, by, bz, hx, hy, hz) {
+    SW[0] = p0.x - bx; SW[1] = p0.y - by; SW[2] = p0.z - bz; SW[3] = p1.x - p0.x; SW[4] = p1.y - p0.y; SW[5] = p1.z - p0.z; SW[6] = hx; SW[7] = hy; SW[8] = hz;
+    let t0 = 0, t1 = 1, ax = -1;
+    for (let a = 0; a < 3; a++) {
+      const o = SW[a], d = SW[a + 3], h = SW[a + 6];
+      if (Math.abs(d) < 1e-9) { if (Math.abs(o) > h) return -1; continue; }
+      let ta = (-h - o) / d, tb = (h - o) / d;
+      if (ta > tb) { const tmp = ta; ta = tb; tb = tmp; }
+      if (ta > t0) { t0 = ta; ax = a; }
+      if (tb < t1) t1 = tb;
+      if (t0 > t1) return -1;
+    }
+    if (ax < 0) return -1; // it started inside: the overlap test deals with that
+    _n.set(0, 0, 0).setComponent(ax, -Math.sign(SW[ax + 3]));
+    return t0;
+  }
+  function sweepSphere(p0, p1, cx, cy, cz, r, flat) { // flat: a vertical cylinder (tree trunk), in x and z only
+    const dx = p1.x - p0.x, dy = flat ? 0 : p1.y - p0.y, dz = p1.z - p0.z, fx = p0.x - cx, fy = flat ? 0 : p0.y - cy, fz = p0.z - cz;
+    const a = dx * dx + dy * dy + dz * dz, b2 = fx * dx + fy * dy + fz * dz, c = fx * fx + fy * fy + fz * fz - r * r;
+    if (c <= 0 || a < 1e-9) return -1;
+    const disc = b2 * b2 - a * c;
+    if (disc < 0) return -1;
+    const t = (-b2 - Math.sqrt(disc)) / a;
+    if (t < 0 || t > 1) return -1;
+    _n.set(fx + dx * t, fy + dy * t, fz + dz * t).normalize();
+    return t;
+  }
+  const SWEPT = { pen: 0 };
+
+  // Checks a body against everything solid nearby: the thrown object (S null), or a shoved barrel, crate,
+  // hay bale or pumpkin (S its debris slot). prev: where it was at the start of this step (for the swept
+  // test); mass (kg): how hard it shoves what it hits. Returns the hardest hit speed.
+  function collide(b, t, prev, mass = 3, S = null) {
     const R = b.R * 0.9, ci = Math.floor(b.pos.z / CH);
+    const travel = prev ? Math.sqrt(prev.distanceToSquared(b.pos)) : 0, sweep = travel > R * 0.5, M2 = R + travel;
+    const at = tt => { b.pos.lerpVectors(prev, b.pos, tt).addScaledVector(_n, 0.003); }; // back to where it first touched
     let hit = 0;
     const testProps = list => {
       for (const p of list) {
-        if (p.broken || Math.abs(p.x - b.pos.x) > p.hx + R || Math.abs(p.z - b.pos.z) > p.hz + R || Math.abs(p.y - b.pos.y) > p.hy + R) continue;
-        const h = hitBox(b, R, p.x, p.y, p.z, p.hx, p.hy, p.hz);
+        if (p.broken || Math.abs(p.x - b.pos.x) > p.hx + M2 || Math.abs(p.z - b.pos.z) > p.hz + M2 || Math.abs(p.y - b.pos.y) > p.hy + M2) continue;
+        let h = hitBox(b, R, p.x, p.y, p.z, p.hx, p.hy, p.hz);
+        if (!h && sweep) { const tt = sweepBox(prev, b.pos, p.x, p.y, p.z, p.hx + R, p.hy + R, p.hz + R); if (tt >= 0) { at(tt); h = SWEPT; } }
         if (!h) continue;
-        const vn = -b.vel.dot(_n), sp = b.vel.length();
-        if (vn > p.def.breakAt || sp > p.def.breakAt * 1.7) {
+        const d = p.def, vn = -b.vel.dot(_n), sp = b.vel.length();
+        if (vn > d.breakAt || (!d.bouncy && sp > d.breakAt * 1.7)) { // smashed to pieces
           smash(p, list, b.vel.x, b.vel.y, b.vel.z);
-          b.vel.multiplyScalar(p.def.retain);
+          b.vel.multiplyScalar(d.retain);
           hit = Math.max(hit, vn);
-        } else hit = Math.max(hit, bounceOff(b, h.pen, 0.35));
+        } else if (d.bouncy) { // mushrooms squash and spring back: very bouncy and slippery, the springy cap
+          // throws whatever hits it up and over (it keeps most of its way forward)
+          b.pos.addScaledVector(_n, h.pen);
+          _n.set(_n.x * 0.47, Math.max(0, _n.y) + 1, _n.z * 0.47).normalize();
+          const v = bounceSurf(b, 0, SURF.mushroom.e, SURF.mushroom.mu);
+          jiggle(p, Math.min(1.2, v / 7));
+          if (v > 2) boing(v);
+          hit = Math.max(hit, v * 0.5);
+        } else if (MOVABLE[p.type] && vn > 0.4) { // shoved: it becomes a rigid body and takes some of the momentum
+          const S2 = pushProp(p, list);
+          if (S2) {
+            _cp.copy(b.pos).addScaledVector(_n, -R);
+            const v = exchange(b, mass, S2.b, S2.mass, _n, _cp, 0.3, 0.4);
+            b.pos.addScaledVector(_n, h.pen);
+            S2.b.vel.y += Math.min(2.5, v * 0.15); // a little hop, so it tips and tumbles instead of sliding
+            if (d.soft) jiggle(p, v / 8);
+            (PROP_SOUND[d.sound] || PROP_SOUND.wood)(Math.min(1, v / 25) * 0.5);
+            hit = Math.max(hit, v);
+          } else hit = Math.max(hit, bounceOff(b, h.pen, 0.35));
+        } else {
+          const v = bounceOff(b, h.pen, 0.35);
+          if (d.soft) jiggle(p, v / 8);
+          hit = Math.max(hit, v);
+        }
       }
     };
     for (let c = ci - 1; c <= ci + 1; c++) {
@@ -1349,20 +1942,30 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
       for (const tr of ch.trees) {
         if (tr.gone) continue;
         const dx = b.pos.x - tr.x, dz = b.pos.z - tr.z, d2 = dx * dx + dz * dz, def = tr.def;
-        const reach = Math.max(def.trunkR, def.canR) * tr.s + R;
+        const reach = Math.max(def.trunkR, def.canR) * tr.s + R + travel;
         if (d2 > reach * reach) continue;
-        const d = Math.sqrt(d2), tr2 = def.trunkR * tr.s + R;
-        if (def.trunkR && d < tr2 && b.pos.y < tr.y + def.trunkH * tr.s) { // trunk: solid
-          _n.set(dx / (d || 1), 0, dz / (d || 1));
-          const v = bounceOff(b, tr2 - d, 0.3);
-          if (v > 2) { shakeTree(tr, Math.min(1, v / 12)); leafBurst(tr.x, tr.y + def.canY * tr.s, tr.z, Math.round(4 + v), def.leaves); sfx.beep(95, 0.12, 'sine', 0.12); sfx.noiseBurst(0.1, 'lowpass', 900, 200, 0.12); hit = Math.max(hit, v); }
-        } else if (def.canR) { // canopy: soft, the leaves slow it down
+        const d = Math.sqrt(d2), tr2 = def.trunkR * tr.s + R, below = b.pos.y < tr.y + def.trunkH * tr.s;
+        let pen = -1;
+        if (def.trunkR && below) {
+          if (d < tr2) { pen = tr2 - d; _n.set(dx / (d || 1), 0, dz / (d || 1)); }
+          else if (sweep) { const tt = sweepSphere(prev, b.pos, tr.x, 0, tr.z, tr2, true); if (tt >= 0) { at(tt); pen = 0; } }
+        }
+        if (pen >= 0) { // trunk: solid. The tree springs away from the hit and shudders
+          const v = bounceOff(b, pen, 0.3);
+          if (v > 2) {
+            shakeTree(tr, Math.min(1.2, v / 10), -_n.x, -_n.z);
+            if (!S) leafBurst(tr.x, tr.y + def.canY * tr.s, tr.z, Math.round(4 + v), def.leaves);
+            sfx.beep(95, 0.12, 'sine', 0.06 + Math.min(0.08, v * 0.004)); sfx.noiseBurst(0.1, 'lowpass', 900, 200, 0.12);
+            hit = Math.max(hit, v);
+          }
+        } else if (def.canR && !S) { // canopy: soft, the leaves slow it down
           const cy = tr.y + def.canY * tr.s, dy = b.pos.y - cy, cr = def.canR * tr.s;
           if (d2 + dy * dy < cr * cr && t - (tr.lastHit || -9) > 0.35) {
             tr.lastHit = t;
             const sp = b.vel.length();
+            shakeTree(tr, Math.min(1, sp / 15), b.vel.x, b.vel.z);
+            if (!def.trunkR && !def.rigid) jiggle(tr, Math.min(1, sp / 14)); // bushes squash and bounce back
             b.vel.multiplyScalar(def.trunkR ? 0.72 : 0.6);
-            shakeTree(tr, Math.min(1, sp / 15));
             leafBurst(b.pos.x, b.pos.y, b.pos.z, Math.round(6 + sp * 0.8), def.leaves);
             sfx.noiseBurst(0.3, 'bandpass', 2200, 800, 0.1 + Math.min(0.12, sp * 0.006));
             hit = Math.max(hit, 0.1);
@@ -1371,26 +1974,48 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
       }
       for (const r of ch.rocks) {
         if (r.gone) continue;
-        const rr = r.s * 0.95 + R, dx = b.pos.x - r.x, dy = b.pos.y - (r.y + r.s * 0.2), dz = b.pos.z - r.z, d2 = dx * dx + dy * dy + dz * dz;
-        if (d2 > rr * rr) continue;
-        const d = Math.sqrt(d2) || 1;
-        _n.set(dx / d, dy / d, dz / d);
-        const v = bounceOff(b, rr - d, 0.45);
-        if (v > 3) { sfx.beep(120, 0.06, 'square', 0.04); fxp.copy(b.pos); burst(fxp, '#cfc8bb', 6, 3, 0.3, 0.6); hit = Math.max(hit, v); }
+        const rr = r.s * 0.95 + R, cy = r.y + r.s * 0.2, dx = b.pos.x - r.x, dy = b.pos.y - cy, dz = b.pos.z - r.z, d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 > (rr + travel) * (rr + travel)) continue;
+        let pen = -1;
+        if (d2 <= rr * rr) { const d = Math.sqrt(d2) || 1; _n.set(dx / d, dy / d, dz / d); pen = rr - d; }
+        else if (sweep) { const tt = sweepSphere(prev, b.pos, r.x, cy, r.z, rr, false); if (tt >= 0) { at(tt); pen = 0; } }
+        if (pen < 0) continue;
+        const vn = -b.vel.dot(_n);
+        if (r.breakable && vn > 11) { shatterRock(r, b.vel.x, b.vel.y, b.vel.z); b.vel.multiplyScalar(0.7); hit = Math.max(hit, vn); continue; }
+        // stone is hard and slippery: it bounces things away at an angle rather than stopping them
+        const v = bounceSurf(b, pen, SURF.rock.e * 0.45, SURF.rock.mu * 0.3);
+        if (v > 3) {
+          sfx.beep(120, 0.06, 'square', 0.04); fxp.copy(b.pos); burst(fxp, '#cfc8bb', 6, 3, 0.3, 0.6);
+          if (v > 9 && !S) for (let i = 0; i < 3; i++) debris.spawn('stone', _p.copy(b.pos).addScaledVector(_n, -R), randQ(), _vel.set((Math.random() - 0.5) * 5, 2 + Math.random() * 3, (Math.random() - 0.5) * 5), ZV, { s: 0.05 + Math.random() * 0.05, color: rockTint(r, _c2).getHex() }); // chips fly off
+          hit = Math.max(hit, v);
+        }
       }
       for (const bx of ch.boxes) {
-        if (bx.gone) continue;
-        const h = hitBox(b, R, bx.x, bx.y, bx.z, bx.hx, bx.hy, bx.hz);
+        if (bx.gone || Math.abs(bx.x - b.pos.x) > bx.hx + M2 || Math.abs(bx.z - b.pos.z) > bx.hz + M2) continue;
+        let h = hitBox(b, R, bx.x, bx.y, bx.z, bx.hx, bx.hy, bx.hz);
+        if (!h && sweep) { const tt = sweepBox(prev, b.pos, bx.x, bx.y, bx.z, bx.hx + R, bx.hy + R, bx.hz + R); if (tt >= 0) { at(tt); h = SWEPT; } }
         if (h) { const v = bounceOff(b, h.pen, 0.3); if (v > 3) { sfx.beep(80, 0.15, 'sine', 0.14); sfx.noiseBurst(0.12, 'lowpass', 1000, 200, 0.12); hit = Math.max(hit, v); } }
       }
+      if (!S && ch.tramps) for (const tp of ch.tramps) trampHit(b, tp);
     }
-    for (const vis of riverVis.values()) if (Math.abs(vis.r.z0 - b.pos.z) < 20 && Math.abs(b.pos.x) < BRIDGE_HW + 2) testProps(vis.props);
+    for (const vis of riverVis.values()) if (Math.abs(vis.r.z0 - b.pos.z) < 20 + travel && Math.abs(b.pos.x) < BRIDGE_HW + 2) testProps(vis.props);
+    // the pieces lying about (boards, stones, shoved barrels): momentum passes between them by their masses
+    if (!S) hit = Math.max(hit, debris.hitBy(b, mass));
     return hit;
   }
   function reset() {
     const fix = (list, mesh) => { for (const p of list) if (p.broken && p.mesh) { p.broken = false; p.mesh.setMatrixAt(p.idx, composeYaw(p.x, p.gy + p.def.base * p.s, p.z, p.yaw, p.s, p.s, p.s, _m4)); p.mesh.instanceMatrix.needsUpdate = true; } };
-    for (const ch of chunks.values()) fix(ch.props);
+    for (const ch of chunks.values()) {
+      fix(ch.props);
+      // shattered rocks grow back, pebbles lie where they were, dandelions are whole again
+      for (const r of ch.rocks) if (r.broken && r.mesh) { r.broken = r.gone = false; r.mesh.setMatrixAt(r.idx, rockM(r, _m4)); r.mesh.instanceMatrix.needsUpdate = true; }
+      if (ch.pebbles) for (const q of ch.pebbles) if (q.moved) { q.moved = q.gone = false; q.mesh.setMatrixAt(q.idx, _m4.compose(_p.set(q.x, q.y, q.z), _q.setFromEuler(_e.set(q.rx, q.yaw, q.rz)), _s.set(q.s, q.s, q.s))); q.mesh.instanceMatrix.needsUpdate = true; }
+      if (ch.dandy) for (const q of ch.dandyList) if (q.blown) { q.blown = false; ch.dandy[0].setMatrixAt(q.idx, dandyM(q, _m4)); ch.dandy[1].setMatrixAt(q.idx, ZERO); ch.dandy[0].instanceMatrix.needsUpdate = ch.dandy[1].instanceMatrix.needsUpdate = true; }
+    }
     for (const vis of riverVis.values()) fix(vis.props);
+    debris.clear();
+    for (const [o] of jigs) shapeOf(o, 0);
+    jigs.clear();
   }
 
   // ---------- A strip cleared across the field for a railway or road (a world event) ----------
@@ -1544,6 +2169,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
   function update(dt, t, ctx) {
     const cam = ctx.cam;
     U.time.value = t;
+    updateGust(dt);
     // the wind changes direction and strength slowly, with gusts
     BW.set(T.weights(cam.z + 40));
     const wa = 0.6 + 0.6 * Math.sin(t * 0.021), ws = (0.55 + 0.25 * Math.sin(t * 0.17) + 0.2 * Math.max(0, Math.sin(t * 0.61))) * num5('wind');
@@ -1574,6 +2200,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     sun.target.position.copy(ctx.focus);
     U.cloudAmt.value = 0.16 + 0.06 * Math.sin(t * 0.03);
     applyMood(dt, t);
+    U.wind.value.z *= 1 + gust * 0.8; // gusts: everything light sways harder for a few seconds
     if (mtnTex) { mtnTex.color.copy(mtnRock.color).lerp(WHITE, 0.3); mtnCap.value.copy(mtnSnow.color); mtnLine.value = 0.6 - BW[3] * 0.36; }
 
     stream(cam.z, ctx.budget || 7, cam.y);
@@ -1584,11 +2211,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     const P = U.push.value;
     for (let i = 0; i < 4; i++) { const q = ctx.pushers[i]; if (q) P[i].set(q.x, q.y, q.z, q.r); else P[i].set(0, -99, 0, 0); }
     const sh = U.shock.value; if (sh.w > 0) { sh.z += dt * 14; sh.w = Math.max(0, sh.w - dt * 1.4); }
-    for (let i = 0; i < 4; i++) {
-      const s = shakes[i];
-      if (s) { s.a = Math.max(0, s.a - dt * 1.4); U.shake.value[i].set(s.t.x, 0, s.t.z, s.a); } else U.shake.value[i].set(0, 0, 0, 0);
-    }
-    while (shakes.length && shakes[0].a <= 0) shakes.shift();
+    updateShakes(dt);
     for (const ch of chunks.values()) for (const a of ch.anims) {
       if (a.kind === 'spin') a.o.rotation.z += dt * a.speed * (0.6 + U.wind.value.z * 0.6);
       else { const dy = Math.sin(t * 0.6 + a.ph) * 1.2; a.o.position.y = a.y + dy; for (const b of a.boxes) b.y = b.y0 + dy; }
@@ -1634,6 +2257,18 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
       leaf(tr.x + (Math.random() - 0.5) * cr * 1.6, tr.y + tr.def.canY * tr.s + (Math.random() - 0.5) * cr, tr.z + (Math.random() - 0.5) * cr * 1.6, tr.def.leaves[Math.floor(Math.random() * tr.def.leaves.length)]);
     }
     updateLeaves(dt, t);
+    // the reactive world: flattened grass springing back, squashed things wobbling into shape, debris,
+    // dandelion seeds on the wind, craters settling
+    updateTrail(dt);
+    updateJiggles(dt);
+    debris.update(dt, ctx.focus, U.wind.value);
+    debris.each(S => { if (S.K.push && !S.asleep) shadow(S.b.pos.x, S.b.pos.y, S.b.pos.z, S.b.R * 0.9, 0.45); });
+    updateSeeds(dt, t, cam);
+    updateRims(dt);
+    if (gust > 0.3 && Math.random() < dt * 3 * gust) { // a strong gust catches a dandelion clock now and then
+      const ch = chunks.get(Math.floor((ctx.focus.z + (Math.random() - 0.2) * 40) / CH));
+      if (ch && ch.dandyList.length) { const q = ch.dandyList[Math.floor(Math.random() * ch.dandyList.length)]; if (!q.blown && !q.gone && Math.abs(q.x - cam.x) < 40) blowDandelion(ch, q, 0.4 + gust); }
+    }
     // waterfall mist, and how near the camera is to water (for sound)
     nearInfo.water = nearInfo.fall = 1e9;
     mistT += dt;
@@ -1703,5 +2338,12 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     biomeIndexAt: T.biomeIndexAt, weights: T.weights, BIOMES, SURF, WL, LANE, U, nearInfo, sun, GRAD,
     chunks, riverVis, sandState, dustDevil, lakeVis, lakesBetween: T.lakesBetween, chimneys, sparkles, wisps, skyIsles,
     mood, fog: scene.fog, clearStrip, unclearStrip,
+    debris, flatten, scatter, puff, get gust() { return gust; },
+    // for tests and filming: set things off directly
+    test: {
+      smash: (p, v) => { const ch = chunks.get(Math.floor(p.z / CH)); smash(p, ch ? ch.props : [p], v.x, v.y, v.z); },
+      push: (p, v) => { const ch = chunks.get(Math.floor(p.z / CH)), S = pushProp(p, ch ? ch.props : [p]); if (S) { S.b.vel.copy(v); S.b.w.set(v.z * 1.5, 0, -v.x * 1.5); } return !!S; },
+      shakeTree, shatterRock, jiggle, crater, trampHit,
+    },
   };
 }

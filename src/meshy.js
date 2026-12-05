@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import * as M from './models.js';
-import { toonGradient } from './geo.js';
+import { toonGradient, splitGeo } from './geo.js';
 import { BIOMES } from './terrain.js';
 import oak from '../assets/models/oak.glb';
 import bush from '../assets/models/bush.glb';
@@ -76,6 +76,23 @@ export function meshyMat(name) {
 const geoOf = (name, part = 'hi') => MESHY[name].parts[part];
 const fit = (g, sx, sy, sz, tx = 0, ty = 0, tz = 0) => { g.applyMatrix4(new THREE.Matrix4().makeTranslation(tx, ty, tz).multiply(new THREE.Matrix4().makeScale(sx, sy, sz))); g.computeBoundingBox(); g.computeBoundingSphere(); return g; };
 
+// Cuts a model into its separate boards and posts (to break apart): classify(u, v) picks the piece from where a
+// triangle sits along the model's length (u, 0..1 along z) and height (v, 0..1).
+function cut(g, classify) {
+  g.computeBoundingBox();
+  const b = g.boundingBox, L = b.max.z - b.min.z, H = b.max.y - b.min.y;
+  return splitGeo(g, (x, y, z) => classify((z - b.min.z) / L, (y - b.min.y) / H));
+}
+// The biggest mushroom cap in a model (the trampoline): its middle, radius and top.
+function capOf(g) {
+  const p = g.attributes.position;
+  let top = 0;
+  for (let i = 0; i < p.count; i++) top = Math.max(top, p.getY(i));
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (let i = 0; i < p.count; i++) if (p.getY(i) > top * 0.6) { x0 = Math.min(x0, p.getX(i)); x1 = Math.max(x1, p.getX(i)); z0 = Math.min(z0, p.getZ(i)); z1 = Math.max(z1, p.getZ(i)); }
+  return { x: (x0 + x1) / 2, z: (z0 + z1) / 2, r: Math.max(x1 - x0, z1 - z0) / 2, top };
+}
+
 function setup() {
   // ---- Trees: the oak (trunk moved onto the root, a little smaller than modelled) and the bush ----
   for (const p of ['hi', 'lo']) fit(geoOf('oak', p), 0.8, 0.8, 0.8, 0.22, 0, 0.36);
@@ -88,16 +105,17 @@ function setup() {
 
   // ---- Breakable props ----
   fit(geoOf('fence'), 1, 0.89, 0.97);
-  Object.assign(M.PROP_DEFS.fence, { geo: geoOf('fence'), tex: 'fence' });
+  Object.assign(M.PROP_DEFS.fence, { geo: geoOf('fence'), tex: 'fence', pieces: cut(geoOf('fence'), (u, v) => u < 0.094 ? 0 : u > 0.906 ? 1 : v > 0.55 ? 2 : 3) });
   // a bridge railing: one side of the Meshy bridge, 1.6 m long and 1 m high, standing on its own base
   {
     const g = geoOf('bridge', 'rail'); g.computeBoundingBox();
     const b = g.boundingBox, k = 1.6 / (b.max.z - b.min.z);
     fit(g, k * 1.2, 1.0 / (b.max.y - b.min.y), k, -(b.min.x + b.max.x) / 2 * k * 1.2, -b.min.y / (b.max.y - b.min.y), 0);
-    Object.assign(M.PROP_DEFS.rail, { geo: g, tex: 'bridge' });
+    const posts = [0.08, 0.36, 0.64, 0.91];
+    Object.assign(M.PROP_DEFS.rail, { geo: g, tex: 'bridge', pieces: cut(g, (u, v) => { const k = posts.findIndex(p => Math.abs(u - p) < 0.05); return k >= 0 ? k : v > 0.6 ? 4 : 5; }) });
   }
   fit(geoOf('mushrooms'), 0.9, 0.9, 0.9);
-  Object.assign(M.PROP_DEFS.mushroom, { geo: geoOf('mushrooms'), tex: 'mushrooms', hx: 0.58, hy: 0.45, hz: 0.4, cy: 0.45 });
+  Object.assign(M.PROP_DEFS.mushroom, { geo: geoOf('mushrooms'), tex: 'mushrooms', hx: 0.58, hy: 0.45, hz: 0.4, cy: 0.45, cap: capOf(geoOf('mushrooms')) });
 
   // ---- Landmarks ----
   // boxes: collision boxes [cx, cy, cz, hx, hy, hz]; r: how much room the landmark needs

@@ -104,10 +104,24 @@ The models only bring the shapes and painted textures. The game brings them to l
 - Pollen, falling snow, desert dust or fairy sparkles float in the air, depending on where you are.
 
 ### The ground matters
-Every surface has its own bounce, roll and grip: **grass**, **dirt**, sticky **mud** (big splat, stops fast), soft **sand**
-(you sink in), slippery **ice** (slides forever) and **water**. Thrown things leave marks: craters, skid tracks and mud splats.
-Hit a river flat and fast and your throw **skips** like a stone; otherwise it splashes in, floats and drifts with the current.
-Wooden bridges cross every river in the lane.
+Every surface has its own bounce and grip, so where your throw lands changes how far it goes:
+
+| Surface | Bounce | Friction |
+|---|---|---|
+| Grass | medium | medium |
+| Dirt | low | medium |
+| Mud | very low | very high |
+| Stone | high | low |
+| Sand | very low | high |
+| Water | depends on the angle | high |
+| Mushroom | extremely high | low |
+| Ice | medium | very low |
+
+The countryside has sandy banks along its rivers and flat stone outcrops strewn with loose stones in the meadows.
+Thrown things leave marks: craters, skid tracks and mud splats. Hit a river at a shallow enough angle and your throw
+**skips** like a stone (each object has its own angle: the frisbee skips at up to about 32°, the rock 24°, the ball 18°,
+and each skip needs a shallower angle as it slows). Each skip loses some speed to the water. Otherwise it splashes in,
+floats and drifts with the current. Wooden bridges cross every river in the lane.
 
 ### The Forest
 Rivers cross the Forest every few hundred metres, each one pouring off a tall cliff in a waterfall close to the lane, and
@@ -142,7 +156,35 @@ blossom trees, and soft floating lights drift about.
 
 ### Smash things
 Fences, bridge rails, crates, hay bales, pumpkins, barrels, clay pots, ancient urns, mushrooms, small cactus, woodpiles, snowmen, ice blocks and crystals all break when your throw
-hits them hard enough, and each one smashed pays a little bonus. Trees, rocks and buildings are solid: your throw bounces off them.
+hits them hard enough, and each one smashed pays a little bonus. Trees, big rocks and buildings are solid: your throw bounces off them.
+
+### A world that reacts (cartoon physics)
+Everything in the countryside reacts to your throw, in proportion to how hard it hits, using the Meshy models themselves:
+- **Grass** sways in the wind and its gusts, is pressed flat around a landing and wherever your throw rolls through,
+  then springs back up (with a little overshoot) once it has passed.
+- **Flowers** bend and spring back; a hard landing knocks their **petals** off, and they flutter down.
+  **Dandelion** clocks shed their seeds when something lands or rolls near them, and the seeds float away on the wind
+  (a strong gust sometimes blows one too).
+- **Trees**: every branch sways on its own in the wind. A hit pushes the tree over the way the hit went and it swings back
+  and forth as it settles; a strong hit on the trunk makes it shudder, and leaves fall.
+- **Rocks**: pebbles in the grass scatter and roll when something lands near them; big rocks are hard and slippery and send
+  your throw off at an angle; small rocks shatter into chunks and chips.
+- **Mushrooms** squash when hit and wobble back into shape, very bouncy and slippery: they pop your throw up and over.
+  Giant **trampoline toadstools** grow near the lane in the meadows: land on one and it squashes and flings you high and on down the field.
+- **Destruction**: fences break into their individual boards and posts, crates into panels, barrels into staves and lids.
+  Barrels, crates, hay bales and pumpkins that are only nudged become rigid bodies of their own: they get shoved, tip over
+  and roll away (barrels roll best), and break apart if they hit something hard enough. The pieces bounce, tumble and settle.
+  Wood floats and drifts off down the river, stone sinks.
+- **Water**: splashes and ripples sized to the hit, angle-dependent skipping, and drag that slows your throw.
+- **Ground**: dust, mud, sand or snow kicked up by surface, flying debris, and on a hard landing in soft ground a little crater
+  with clods of earth thrown out of it.
+- **Wildlife** startles and runs from any nearby impact or crash.
+
+Under the hood: rigid bodies with mass, gravity, momentum, friction and restitution (heavy things shove light ones and
+light ones bounce off heavy ones), rolling resistance and bounces that die away naturally, continuous collision detection
+(a fast throw is tested along its whole path each step, so it can't pass through a thin fence board), fixed physics time
+steps (1/240 s for your throw, 1/120 s for debris), and damped springs for the grass, flowers, branches, trees and squash
+and stretch.
 
 ### Camera and feel
 - **Smooth chase camera:** the camera follows a smoothed path, a little ahead of your throw, so it never jitters, and leans
@@ -172,6 +214,8 @@ and louder crickets at night. Insect sounds fade as your throw climbs high. Ever
 ### Runs on phones
 The world is streamed in 48 m chunks around the camera (simpler far chunks, old ones freed), the grass, flowers, trees, rocks,
 props and animals are drawn with instancing, particles and animals come from fixed pools, and far-away things are culled.
+Debris uses simple collision shapes (a few points per piece), comes from fixed pools (one draw call per kind of piece),
+goes to sleep once it settles and is only simulated near the action. Pebbles and dandelions are only placed near the camera.
 Models are built ahead of time in spare moments, and rivers are built one at a time, so reaching a new area doesn't stutter.
 
 ## Things to throw
@@ -243,7 +287,9 @@ npm run build   # bundles src/boot.js, src/main.js, the 3D models and three.js i
 | `zones.js` | Boost rings and updrafts along the lane |
 | `landing.js` | Landing shockwaves and the flag that springs up where a throw stops |
 | `terrain.js` | The shape of the land: heights, rivers, surfaces and the five areas (all pure functions of x, z) |
-| `world.js` | Builds and streams the world: terrain chunks, grass, trees, props, rivers, bridges, sky, weather, dusk, night and storm lighting, effects |
+| `world.js` | Builds and streams the world: terrain chunks, grass, trees, props, rivers, bridges, sky, weather, dusk, night and storm lighting, effects, and the reactive world (springs, squash and stretch, breaking apart, pebbles, dandelions, craters, trampolines) |
+| `physics.js` | Rigid bodies: integration, ground contact with friction and bounce by surface, sleeping, momentum exchange |
+| `debris.js` | Pooled debris bodies: broken boards, staves and panels, rock chunks, pebbles, clods, and shoved barrels, crates, hay and pumpkins |
 | `models.js` | Low-poly models for trees, rocks, flowers, props, landmarks and bridges |
 | `wildlife.js` | Animals, birds, butterflies and fish, and how they behave |
 | `ambience.js` | Ambient sound for each area |
@@ -264,6 +310,7 @@ node tools/pack-models.mjs path/to/meshy-glbs oak,bush   # just some
 For testing, `window.__toss` in the browser console has helpers: `__toss.look(x, y, z, lookX, lookY, lookZ)` moves the
 camera anywhere in the world (call `__toss.look()` to go back), `__toss.simulate(...)` runs a whole throw instantly,
 `__toss.world` / `__toss.wildlife` expose stats, `__toss.fx.level` is the speed-effect strength, and
-`__toss.audioState()` shows the sound levels, `__toss.world.dustDevil(x, z)` starts a dust devil, and
+`__toss.audioState()` shows the sound levels, `__toss.world.dustDevil(x, z)` starts a dust devil,
+`__toss.world.test` sets off reactions directly (smash, push, shakeTree, shatterRock, jiggle, crater), and
 `__toss.setNext({ events: ['tornado', 'treasure'], wind: [0, 5], time: 'dusk', golden: true })` followed by
 `__toss.newRound()` sets up the next round's events.
