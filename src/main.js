@@ -12,6 +12,8 @@ import { createEvents } from './events.js';
 import { biomeIndexAt } from './terrain.js';
 import { G, STEP, V3, GRASS_DECEL, hullPoints, makeBody, integrateBody, applyImpulse, collideGround, settleBody, bindWorld, exchange } from './physics.js';
 import { createShopView } from './shopview.js';
+import { HIP_Y, THIGH, SHIN, TAU, THROW_END, T_PLANT, T_LAYBACK, T_REL_MAX, createRig, throwTracks } from './rig.js';
+import { createThrowFx } from './throwfx.js';
 
 // =====================================================================
 // Data
@@ -355,7 +357,6 @@ function muscleTarget() {
   return Math.pow(0.75 * Math.min(lvl('arm'), 30) / 30 + 0.25 * other / otherMax, 0.6);
 }
 
-const HIP_Y = 0.88;
 function buildThrower() {
   const g = new THREE.Group();
   const body = new THREE.Group(); g.add(body);
@@ -365,20 +366,23 @@ function buildThrower() {
     strap: std(0x2a1a12, { roughness: 0.6 }), abs: std(0xe2ad68), dark: std(0x1d1d1d),
   };
   const P = {};
+  // The pelvis (the point between the hip joints) carries the legs and the trunk, so the hips can move and turn
+  // on their own while the feet stay planted (the legs are posed by IK in rig.js).
+  const pelvis = new THREE.Group(); pelvis.position.y = HIP_Y; body.add(pelvis);
   // Legs hang from hip joints. Index 0 is the left (front, stepping) leg, index 1 the right (back) leg.
-  P.hips = [1, -1].map(sd => { const h = new THREE.Group(); h.position.set(sd * 0.14, HIP_Y, 0); body.add(h); return h; });
-  // Everything above the waist hangs from a torso joint so the body can lean and twist.
+  P.hips = [1, -1].map(sd => { const h = new THREE.Group(); h.position.set(sd * 0.14, 0, 0); pelvis.add(h); return h; });
+  // Everything above the waist hangs from a torso joint so the trunk can turn, tilt and bend over the hips.
   // `upper` undoes the joint's height, so parts below keep their plain standing coordinates.
-  const torso = new THREE.Group(); torso.position.y = HIP_Y; body.add(torso);
+  const torso = new THREE.Group(); pelvis.add(torso);
   const upper = new THREE.Group(); upper.position.y = -HIP_Y; torso.add(upper);
   const mesh = (geo, mat, parent = upper) => { const m = new THREE.Mesh(geo, mat); parent.add(m); return m; };
-  // each leg: a thigh from the hip, a knee joint, and a shin with the shoe below it
-  const KNEE_Y = -0.42;
-  P.knees = P.hips.map(h => { const k = new THREE.Group(); k.position.y = KNEE_Y; h.add(k); return k; });
-  const thighs = P.hips.map(h => { const l = mesh(new THREE.CapsuleGeometry(0.115, 0.3, 4, 10), mats.pants, h); l.position.y = KNEE_Y / 2; return l; });
+  // each leg: a thigh from the hip, a knee joint, a shin, and an ankle joint with the shoe
+  P.knees = P.hips.map(h => { const k = new THREE.Group(); k.position.y = -THIGH; h.add(k); return k; });
+  const thighs = P.hips.map(h => { const l = mesh(new THREE.CapsuleGeometry(0.115, 0.3, 4, 10), mats.pants, h); l.position.y = -THIGH / 2; return l; });
   const shins = P.knees.map(k => { const l = mesh(new THREE.CapsuleGeometry(0.1, 0.3, 4, 10), mats.pants, k); l.position.y = -0.2; return l; });
   P.legs = [...thighs, ...shins];
-  P.shoes = P.knees.map(k => { const sh = mesh(new THREE.BoxGeometry(0.17, 0.1, 0.32), mats.shoe, k); sh.position.set(0, 0.05 - HIP_Y - KNEE_Y, 0.05); return sh; });
+  P.ankles = P.knees.map(k => { const a = new THREE.Group(); a.position.y = -SHIN; k.add(a); return a; });
+  P.shoes = P.ankles.map(a => { const sh = mesh(new THREE.BoxGeometry(0.17, 0.1, 0.32), mats.shoe, a); sh.position.set(0, 0, 0.05); return sh; });
   P.waist = mesh(new THREE.CapsuleGeometry(0.22, 0.3, 4, 12), mats.shirt); P.waist.position.y = 1.05;
   P.chest = mesh(new THREE.SphereGeometry(0.3, 22, 16), mats.shirt); P.chest.position.y = 1.38;
   P.pecs = [-1, 1].map(() => mesh(new THREE.SphereGeometry(0.13, 16, 12), mats.shirt));
@@ -386,12 +390,16 @@ function buildThrower() {
   P.neck = mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.22, 12), mats.skin); P.neck.position.y = 1.66;
   const headFrom = upper.children.length; // (the head's parts go on a neck joint below, so it can turn and nod)
   const head = mesh(new THREE.SphereGeometry(0.19, 20, 16), mats.skin); head.position.y = 1.82;
+  P.brows = [];
   for (const sd of [-1, 1]) {
     mesh(new THREE.SphereGeometry(0.026, 10, 8), mats.dark).position.set(sd * 0.068, 1.84, 0.165);
     const brow = mesh(new THREE.BoxGeometry(0.075, 0.018, 0.02), mats.dark); brow.position.set(sd * 0.068, 1.895, 0.17); brow.rotation.z = sd * 0.25;
+    P.brows.push([brow, sd]);
   }
-  const mouth = mesh(new THREE.TorusGeometry(0.045, 0.011, 6, 14, Math.PI), mats.dark);
-  mouth.position.set(0, 1.77, 0.172); mouth.rotation.z = Math.PI; // smile
+  P.mouth = mesh(new THREE.TorusGeometry(0.045, 0.011, 6, 14, Math.PI), mats.dark);
+  P.mouth.position.set(0, 1.77, 0.172); P.mouth.rotation.z = Math.PI; // smile
+  P.mouthO = mesh(new THREE.SphereGeometry(0.04, 12, 8), mats.dark); // open with effort through the throw
+  P.mouthO.position.set(0, 1.765, 0.166); P.mouthO.scale.set(1, 0.5, 0.45); P.mouthO.visible = false;
   mesh(new THREE.SphereGeometry(0.03, 10, 8), mats.skin).position.set(0, 1.81, 0.19); // nose
   P.abs = new THREE.Group(); upper.add(P.abs);
   for (let r = 0; r < 3; r++) for (const sd of [-1, 1]) {
@@ -424,10 +432,13 @@ function buildThrower() {
   // The thrower faces +Z, so their right hand is on the -X side.
   const R = mkArm(-1), L = mkArm(1);
   shadowAll(g);
-  return { group: g, body, torso, P, mats, R, L };
+  return { group: g, body, pelvis, torso, P, mats, R, L };
 }
 const thrower = buildThrower();
 scene.add(thrower.group);
+const bodyRig = createRig(thrower);
+const { rig, arm } = bodyRig;
+const throwFx = createThrowFx(scene);
 
 let curMuscle = 0;
 // Shapes the body for muscle level m (0..1). `pump` adds a temporary swell while flexing.
@@ -482,57 +493,8 @@ function setHeld() {
   thrower.R.anchor.visible = true;
 }
 
-function poseToward(legF, legB, lean, twist, k, kneeF = 0.06, kneeB = 0.06, side = 0) {
-  pose.legF += (legF - pose.legF) * k; pose.legB += (legB - pose.legB) * k;
-  pose.lean += (lean - pose.lean) * k; pose.twist += (twist - pose.twist) * k;
-  pose.kneeF += (kneeF - pose.kneeF) * k; pose.kneeB += (kneeB - pose.kneeB) * k;
-  pose.side += (side - pose.side) * k; pose.squash += (1 - pose.squash) * k;
-}
-
-// Arm angles: rotation.x of the shoulder pivot. 0 / 2π = hanging, π = straight up, 3π/2 = straight forward.
-const TAU = Math.PI * 2;
-const arm = { r: TAU, l: TAU, z: 0.12, ez: 0, ex: 0 };
-// Legs (hip swing; negative = forward), torso lean (positive = forward) and twist.
-// kneeF/kneeB: knee bends (positive folds the shin back), side: torso tilt toward the throwing arm, squash: the
-// cartoon squash (under 1) and stretch (over 1) of the whole body.
-const pose = { legF: 0, legB: 0, lean: 0, twist: 0, kneeF: 0, kneeB: 0, side: 0, squash: 1 };
-
-// Keyframe track: [[time, value, ease?], ...]. The ease applies to the segment ending at that key:
-// smooth (default), 'in' (speeds up, for the whip) or 'out' (slows down).
-function track(keys, t) {
-  if (t <= keys[0][0]) return keys[0][1];
-  for (let i = 1; i < keys.length; i++) {
-    const [t1, v1, ease] = keys[i];
-    if (t > t1) continue;
-    const [t0, v0] = keys[i - 1];
-    const u = (t - t0) / (t1 - t0);
-    const e = ease === 'in' ? u * u : ease === 'out' ? 1 - (1 - u) * (1 - u) : u * u * (3 - 2 * u);
-    return v0 + (v1 - v0) * e;
-  }
-  return keys[keys.length - 1][1];
-}
-// The throw: wind-up with the front knee lifted and the weight back (0-0.32 s), a long stride and a whip through the
-// hips, then the shoulders (to ~0.5 s; release happens mid-whip), and a follow-through where the back leg kicks up
-// behind (to 0.9 s). The body squashes as it loads and stretches as it lets go.
-const THROW_END = 0.9;
-const throwAnim = { t: -1, s0: null, whooshed: false, planted: false };
-function throwTracks(s0) {
-  return {
-    rootRot: [[0, s0.rootRot], [0.32, -0.6], [0.5, 0.1, 'in'], [THROW_END, 0.3]],
-    rootZ:   [[0, 0], [0.32, -0.1], [0.5, 0.45], [THROW_END, 0.62]],
-    lean:    [[0, s0.lean], [0.32, -0.24], [0.5, 0.3, 'in'], [THROW_END, 0.5]],
-    twist:   [[0, s0.twist], [0.32, -0.4], [0.5, 0.32, 'in'], [THROW_END, 0.45]],
-    legF:    [[0, s0.legF], [0.24, -1.15], [0.42, -0.55], [0.5, -0.36], [THROW_END, -0.2]],
-    legB:    [[0, s0.legB], [0.32, 0.02], [0.5, 0.45], [THROW_END, 0.75]],
-    kneeF:   [[0, s0.kneeF], [0.24, 1.45], [0.42, 0.35], [0.5, 0.42], [0.62, 0.3], [THROW_END, 0.22]],
-    kneeB:   [[0, s0.kneeB], [0.32, 0.42], [0.5, 0.35], [0.62, 0.95], [THROW_END, 1.25]],
-    side:    [[0, s0.side], [0.32, 0.2], [0.52, -0.16, 'in'], [THROW_END, -0.1]],
-    squash:  [[0, s0.squash], [0.3, 0.94], [0.47, 1.06, 'in'], [0.62, 0.98], [THROW_END, 1]],
-    armR:    [[0, s0.armR], [0.32, 1.35], [0.53, TAU - 0.15, 'in'], [THROW_END, TAU + 0.55, 'out']],
-    elbowR:  [[0, s0.ex], [0.32, -1.25], [0.38, -1.15], [0.47, -0.08, 'in'], [THROW_END, -0.4]],
-    armL:    [[0, s0.armL], [0.3, 4.35], [0.52, TAU + 0.3], [THROW_END, TAU + 0.15]],
-  };
-}
+// The throw's clock and its one-off moments (sounds, dust, the release).
+const throwAnim = { t: -1, keys: null, pw: 0, whooshed: false, planted: false, landed: false };
 const WINDUP = 2.25;
 
 // ---------- Best flag ----------
@@ -1450,7 +1412,10 @@ function newRound(calm) {
   setupRound(calm);
   setHeld();
   throwAnim.t = -1;
-  thrower.group.position.set(0, 0, 0);
+  throwFx.clear();
+  // back to the ready stance, straight away (the camera cuts back to the thrower)
+  bodyRig.snap(bodyRig.stance('aim', 0));
+  Object.assign(arm, { r: WINDUP, z: 0.12 + 0.2 * curMuscle, y: 0, s: 0, ex: -0.8, ez: 0, l: TAU, lz: Math.PI / 2 + 0.85 * angle, ly: Math.PI / 2 + rig.sh.yaw, lex: -0.3 });
   placeBestFlag();
   camera.position.copy(AIM_CAM); lookTarget.copy(AIM_LOOK); camera.fov = 60; camera.updateProjectionMatrix();
   wildlife.prime(camera.position, thrower.group.position);
@@ -1515,12 +1480,9 @@ function endFlex() {
 
 function startSwing() {
   phase = 'throwing';
-  throwAnim.t = 0; throwAnim.whooshed = false; throwAnim.planted = false;
-  throwAnim.keys = throwTracks({
-    rootRot: thrower.group.rotation.y, lean: pose.lean, twist: pose.twist, legF: pose.legF, legB: pose.legB,
-    kneeF: pose.kneeF, kneeB: pose.kneeB, side: pose.side, squash: pose.squash,
-    armR: arm.r, armL: arm.l, ex: arm.ex,
-  });
+  Object.assign(throwAnim, { t: 0, pw: power, whooshed: false, planted: false, landed: false });
+  throwAnim.keys = throwTracks(bodyRig.snapshot(), power);
+  throwFx.clear();
   aimArrow.visible = false;
   $('hint').style.display = 'none';
   $('aim').style.display = 'none';
@@ -1616,10 +1578,17 @@ function release() {
   setCamStage('launch'); camDir.low = camDir.lowTarget = 0; camDir.airT = 0; camDir.bank = 0;
   relCam.copy(camera.position); chaseCam.copy(camera.position);
   holdLook.copy(lookTarget); chaseLook.copy(lookTarget);
+  // the release: rings of air punched out along the throw, a burst off the fingertips, a beat of freeze-frame,
+  // the crack of the arm coming through and the thrower's grunt
+  throwFx.release(handPos, _v.set(0, Math.sin(angle), Math.cos(angle)), power);
   burst(handPos, '#ffffff', 10 + power * 22, 3 + power * 5, 0.14, 0.35);
   if (timing === 'perfect') { burst(handPos, '#ffd84a', 34, 7, 0.3, 0.6); beep(1760, 0.3, 'sine', 0.04); }
   addShake(0.1 + power * 0.18);
+  hitStop = Math.max(hitStop, 0.025 + 0.045 * power);
   beep(220, 0.12, 'square');
+  noiseBurst(0.07, 'highpass', 5000, 1800, 0.06 + 0.1 * power);
+  sweep(210 - 30 * power, 115, 0.16, 'triangle', 0.05 + 0.04 * power);
+  noiseBurst(0.14, 'bandpass', 1100, 450, 0.03 + 0.03 * power);
 }
 
 function input() {
@@ -2344,7 +2313,43 @@ function showBanner(title, sub, ms) {
 // =====================================================================
 // Per-frame update
 // =====================================================================
-const tmp = new THREE.Vector3(), focus = new THREE.Vector3();
+const tmp = new THREE.Vector3(), focus = new THREE.Vector3(), throwerAt = new THREE.Vector3();
+const _tip = new THREE.Vector3(), _mid = new THREE.Vector3(), DUST = '#b8955e';
+// The throw's moments, once the body is posed for time t: the effort, the stride landing, the smear behind the
+// hand, the release, the back toe dragging and the back foot coming down.
+function throwMoments(t) {
+  const pw = throwAnim.pw;
+  if (!throwAnim.whooshed && t >= T_PLANT - 0.03) { throwAnim.whooshed = true; whoosh(pw); }
+  if (!throwAnim.planted && t >= T_PLANT) { // the front foot lands: the stride takes the weight
+    throwAnim.planted = true;
+    bodyRig.toeWorld(0, tmp); tmp.y = 0.04;
+    burst(tmp, DUST, 8 + Math.round(10 * pw), 1.4 + 1.8 * pw, 0.16, 0.5);
+    for (let i = 0; i < 6; i++) emit(tmp, _v.set((Math.random() - 0.5) * 2.8, 0.1 + Math.random() * 0.25, (Math.random() - 0.2) * 2.8), DUST, 0.6, 0.22 + 0.12 * pw, -0.5);
+    beep(70, 0.12, 'sine', 0.09 + 0.05 * pw);
+    noiseBurst(0.1, 'lowpass', 500, 120, 0.06 + 0.05 * pw);
+    addShake(0.03 + 0.06 * pw);
+  }
+  if (t >= T_PLANT && t <= 0.6) { // the smear: the hand and the forearm's middle
+    thrower.R.anchor.getWorldPosition(_tip);
+    thrower.R.elbow.getWorldPosition(_mid).lerp(_tip, 0.3);
+    throwFx.sample(_tip, _mid, t, pw);
+  }
+  if (phase === 'throwing' && t >= T_LAYBACK && (arm.s >= releaseAt() || t >= T_REL_MAX)) release();
+  if (t > 0.5 && t < 0.62 && Math.random() < 0.6) { // the back toe drags through the dirt
+    bodyRig.toeWorld(1, tmp); tmp.y = 0.03;
+    emit(tmp, _v.set((Math.random() - 0.5) * 0.6, 0.2 + Math.random() * 0.3, -0.4 - Math.random() * 0.6), DUST, 0.45, 0.12 + 0.06 * pw, -0.5);
+  }
+  if (!throwAnim.landed && t >= 0.84) { // the back foot steps through and comes down
+    throwAnim.landed = true;
+    bodyRig.toeWorld(1, tmp); tmp.y = 0.04;
+    burst(tmp, DUST, 6, 1.1, 0.14, 0.4);
+    beep(95, 0.06, 'sine', 0.04);
+  }
+  if (t >= THROW_END && debug.poseT == null) throwAnim.t = -1;
+}
+// The release comes mid-whip (arm.s, the forearm turning over the top), where the hand is moving along the aim:
+// earlier (the forearm still laid back) for a high throw, later (the forearm come through past upright) for a flat one.
+function releaseAt() { return THREE.MathUtils.clamp(0.3 - Math.PI / 2 - 0.6 * angle, -2.4, -0.2); }
 function update(dt, time) {
   const slow = 1 - lvl('meter') * 0.12;
 
@@ -2371,82 +2376,44 @@ function update(dt, time) {
     aimMat.color.setHSL(phase === 'power' ? (1 - power) * 0.33 : 0.15, 0.95, phase === 'power' ? 0.55 : 0.75);
   }
 
-  // --- thrower arms ---
+  // --- the thrower's body ---
   const k = 1 - Math.exp(-dt * 10);
-  let splay = 0.12 + 0.2 * curMuscle, elbowZ = 0, elbowX = 0; // bigger lats push the arms out
+  const splay = 0.12 + 0.2 * curMuscle; // bigger lats push the arms out
+  const ease = (o, key, v, kk = k) => {
+    if (key === 'r' || key === 'l') o[key] += TAU * Math.round((v - o[key]) / TAU); // the nearest way round
+    o[key] += (v - o[key]) * kk;
+  };
   if (flex.t >= 0) {
-    // double-biceps pose: upper arms out to the sides, forearms up
-    arm.r += (TAU - arm.r) * k; arm.l += (TAU - arm.l) * k;
-    splay = 1.7; elbowZ = 1.74;
-    thrower.group.rotation.y += (0 - thrower.group.rotation.y) * k;
-    poseToward(0, 0, 0, 0, k);
+    // double-biceps pose, square to the camera: upper arms out to the sides, forearms up
+    ease(arm, 'r', TAU); ease(arm, 'l', TAU); ease(arm, 'z', 1.7); ease(arm, 'lz', 1.7); ease(arm, 'ez', 1.74);
+    ease(arm, 'y', 0); ease(arm, 's', 0); ease(arm, 'ly', 0); ease(arm, 'ex', 0); ease(arm, 'lex', 0);
+    bodyRig.easeTo(bodyRig.stance('flex'), k, dt);
   } else if (throwAnim.t >= 0) {
-    throwAnim.t += dt;
-    const t = throwAnim.t, K = throwAnim.keys;
-    thrower.group.rotation.y = track(K.rootRot, t);
-    thrower.group.position.z = track(K.rootZ, t);
-    pose.lean = track(K.lean, t); pose.twist = track(K.twist, t);
-    pose.legF = track(K.legF, t); pose.legB = track(K.legB, t);
-    pose.kneeF = track(K.kneeF, t); pose.kneeB = track(K.kneeB, t);
-    pose.side = track(K.side, t); pose.squash = track(K.squash, t);
-    arm.r = track(K.armR, t); arm.l = track(K.armL, t);
-    arm.ex = elbowX = track(K.elbowR, t);
-    splay = 0.12 + 0.2 * curMuscle + 0.25 * Math.sin(Math.PI * Math.min(1, Math.max(0, (t - 0.25) / 0.4)));
-    if (!throwAnim.whooshed && t >= 0.3) { throwAnim.whooshed = true; whoosh(power); }
-    if (t > 0.3 && t < 0.62) { // motion trail behind the throwing hand
-      thrower.R.anchor.getWorldPosition(tmp);
-      emit(tmp, _v.set(0, 0, 0), '#ffffff', 0.28, 0.13, 0);
-      emit(tmp, _v.set(0, 0, 0), '#cfeaff', 0.22, 0.09, 0);
-    }
-    if (!throwAnim.planted && t >= 0.5) { // front foot lands
-      throwAnim.planted = true;
-      thrower.P.shoes[0].getWorldPosition(tmp); tmp.y = 0.05;
-      burst(tmp, '#b8955e', 12, 2.5, 0.3, 0.7);
-      beep(90, 0.08, 'sine', 0.08);
-    }
-    if (phase === 'throwing' && arm.r >= Math.PI * 1.5 - angle) release();
-    if (t >= THROW_END) throwAnim.t = -1;
+    throwAnim.t = debug.poseT ?? throwAnim.t + dt;
+    bodyRig.play(throwAnim.keys, throwAnim.t);
   } else if (phase === 'angle' || phase === 'power') {
-    // ready stance, coiling up as the power builds: the throwing arm draws further back, the hips and shoulders
-    // turn away, the knees bend and the weight sinks onto the back leg
+    // ready stance, coiling up as the power builds (rig.js): the throwing hand cocked back behind the shoulder and
+    // drawing further back, the glove arm pointing at the target, raised to the aim angle
     const pw = phase === 'power' ? power : 0;
-    arm.r += (WINDUP - 0.35 * pw + Math.sin(time * 6) * 0.03 - arm.r) * k;
-    arm.l += (Math.PI * 1.5 - angle - arm.l) * k;
-    elbowX = -0.8 - 0.25 * pw; // throwing hand cocked back behind the shoulder
-    thrower.group.rotation.y += (-0.35 - 0.25 * pw - thrower.group.rotation.y) * k;
-    const bob = phase === 'power' ? Math.sin(time * 10) * 0.03 : 0;
-    poseToward(-0.2 - 0.12 * pw, 0.18 + 0.08 * pw, -0.04 - 0.1 * pw + bob, -0.12 * pw, k, 0.22 + 0.35 * pw, 0.2 + 0.3 * pw, 0.06 + 0.12 * pw);
+    ease(arm, 'r', WINDUP - 0.35 * pw + Math.sin(time * 6) * 0.03); ease(arm, 'z', splay); ease(arm, 'y', 0); ease(arm, 's', 0);
+    ease(arm, 'ex', -0.8 - 0.25 * pw, Math.min(1, k * 1.5)); ease(arm, 'ez', 0);
+    ease(arm, 'l', TAU); ease(arm, 'lz', Math.PI / 2 + 0.85 * angle); ease(arm, 'ly', Math.PI / 2 + rig.sh.yaw); ease(arm, 'lex', -0.3);
+    const W = bodyRig.stance('aim', pw);
+    if (phase === 'power') W.pel.y += Math.sin(time * 10) * 0.012;
+    bodyRig.easeTo(W, k, dt);
   } else {
-    arm.r += (TAU - arm.r) * k * 0.5;
-    arm.l += (TAU - arm.l) * k * 0.5;
-    thrower.group.rotation.y += (0 - thrower.group.rotation.y) * k * 0.3;
-    poseToward(0, 0, 0, 0, k * 0.3);
+    // standing where the throw left them, arms dropping to the sides
+    const k2 = k * 0.5;
+    ease(arm, 'r', TAU, k2); ease(arm, 'l', TAU, k2); ease(arm, 'z', splay, k2); ease(arm, 'lz', splay, k2);
+    ease(arm, 'y', 0, k2); ease(arm, 's', 0, k2); ease(arm, 'ly', 0, k2); ease(arm, 'ex', 0, k2); ease(arm, 'lex', 0, k2); ease(arm, 'ez', 0, k2);
+    bodyRig.easeTo(bodyRig.stance('idle'), k * 0.3, dt);
   }
-  arm.z += (splay - arm.z) * k;
-  arm.ez += (elbowZ - arm.ez) * k;
-  arm.ex += (elbowX - arm.ex) * Math.min(1, k * 1.5);
-  thrower.R.pivot.rotation.set(arm.r, 0, -arm.z);
-  thrower.L.pivot.rotation.set(arm.l, 0, arm.z);
-  thrower.R.elbow.rotation.set(arm.ex, 0, -arm.ez);
-  thrower.L.elbow.rotation.set(0, 0, arm.ez);
-  thrower.P.hips[0].rotation.x = pose.legF;
-  thrower.P.hips[1].rotation.x = pose.legB;
-  thrower.P.knees[0].rotation.x = pose.kneeF;
-  thrower.P.knees[1].rotation.x = pose.kneeB;
-  // breathing, a little sway, and the cartoon squash and stretch (keeping the body's volume)
-  const breath = throwAnim.t < 0 ? Math.sin(time * 2.1) : 0;
-  thrower.torso.rotation.set(pose.lean + breath * 0.012, pose.twist + Math.sin(time * 0.7) * 0.03 * (throwAnim.t < 0 ? 1 : 0), pose.side);
-  thrower.torso.scale.set(1 + breath * 0.008, 1 + breath * 0.012, 1 + breath * 0.012);
-  const bs = 1 + 0.12 * curMuscle, sq = pose.squash;
-  thrower.body.scale.set(bs / Math.sqrt(sq), bs * sq, bs / Math.sqrt(sq));
-  // the head keeps its eyes on the target while the body turns and leans under it
-  thrower.P.head.rotation.set(-pose.lean * 0.55, -(pose.twist + thrower.group.rotation.y) * 0.55, -pose.side * 0.6);
-  // the lowest foot stays on the ground, whatever the legs are doing
-  thrower.group.position.y = 0;
+  // pose the body (the legs reach the feet by IK), squashing and stretching with the throw
+  bodyRig.apply(1 + 0.12 * curMuscle, time, throwAnim.t < 0 && flex.t < 0);
   thrower.group.updateMatrixWorld(true);
-  let footY = Infinity;
-  for (const sh of thrower.P.shoes) { sh.getWorldPosition(tmp); footY = Math.min(footY, tmp.y); }
-  thrower.group.position.y = -(footY - 0.05 * bs * sq);
+  thrower.pelvis.getWorldPosition(throwerAt);
+  if (throwAnim.t >= 0) throwMoments(throwAnim.t);
+  throwFx.update(dt, throwAnim.t >= 0 ? throwAnim.t : 9);
 
   // --- flight ---
   if (phase === 'flying') {
@@ -2511,18 +2478,21 @@ function update(dt, time) {
   updateRewards(dt);
 
   // --- the living world around the camera ---
-  focus.copy(debug.cam ? debug.cam.look : obj && phase !== 'angle' ? obj.pos : thrower.group.position);
+  focus.copy(debug.cam ? debug.cam.look : obj && phase !== 'angle' ? obj.pos : throwerAt);
   const flying = !!obj && phase === 'flying';
   objCtx.active = flying;
   if (obj) { objCtx.pos = obj.pos; objCtx.vel = obj.vel; objCtx.R = obj.body.R; }
   // soft contact shadows under the object, its broken pieces and the thrower
   if (obj && (phase === 'flying' || phase === 'done') && obj.mesh.visible) world.shadow(obj.pos.x, obj.pos.y - obj.body.R * 0.7, obj.pos.z, Math.max(0.3, obj.body.R * 1.15), 0.62);
   for (const f of frags) if (Math.abs(f.b.pos.z - camera.position.z) < 70) world.shadow(f.b.pos.x, f.b.pos.y - f.b.R * 0.5, f.b.pos.z, Math.max(0.12, f.b.R), 0.45);
-  world.shadow(thrower.group.position.x, thrower.group.position.y, thrower.group.position.z + 0.05, 0.62 * thrower.body.scale.x, 0.45);
+  // the thrower: a soft shadow under the hips and one under each foot
+  const tbs = 1 + 0.12 * curMuscle;
+  world.shadow(throwerAt.x, 0, throwerAt.z + 0.05, 0.5 * tbs, 0.4);
+  for (let i = 0; i < 2; i++) { bodyRig.ankleWorld(i, tmp); world.shadow(tmp.x, tmp.y - 0.05 * tbs, tmp.z + 0.06, 0.2 * tbs, 0.4); }
   const animals = wildlife.update(dt, time, { cam: camera.position, focus, obj: objCtx, prev: prevObjPos });
   pushers.length = 0;
   if (obj && phase !== 'angle' && !obj.inWater) pushers.push({ x: obj.pos.x, y: obj.pos.y - obj.body.R, z: obj.pos.z, r: Math.max(1.3, obj.body.R * 3.5) });
-  pushers.push({ x: thrower.group.position.x, y: 0, z: thrower.group.position.z + 0.1, r: 0.9 });
+  pushers.push({ x: throwerAt.x, y: 0, z: throwerAt.z + 0.1, r: 0.9 });
   for (const a of animals) { if (pushers.length >= 4) break; pushers.push(a); }
   world.update(dt, time, { cam: camera.position, focus, pushers, budget: 6 });
   updateMarkers(camera.position.z);
@@ -2897,7 +2867,8 @@ post.onResize = resize; // (the quality can change the resolution)
 resize();
 
 // Debug/testing hooks: slow motion and a fixed camera (used to film animations).
-const debug = { timeScale: 1, cam: null };
+// cam: a fixed camera {pos, look}; poseT: hold the throw at this time (for filming the animation frame by frame)
+const debug = { timeScale: 1, cam: null, poseT: null };
 let last = performance.now(), simTime = 0;
 function loop(now) {
   post.watch(Math.min(0.25, (now - last) / 1000));
@@ -2925,7 +2896,7 @@ window.__toss = {
   get power() { return power; }, tap: () => input(), zones, chest: () => chests[0] || null, chests: () => chests, disc, discSlots: slotsIn, picks: () => coins, slowMo: () => slowMo.t >= 0, cine: () => cine.active,
   events, round, setNext: o => { nextRound = o; },
   setJackpotChance: c => { jackpotChance = c; },
-  gfx: (q, lock) => post.setQuality(q, lock), post, throwT: () => throwAnim.t, pose: () => ({ ...pose }),
+  gfx: (q, lock) => post.setQuality(q, lock), post, throwT: () => throwAnim.t, pose: () => JSON.parse(JSON.stringify({ rig, arm })),
   debug, V3: (x, y, z) => new THREE.Vector3(x, y, z), world, wildlife, fx: speedFx, audioState: () => ambience.state(),
   // Look at any spot (for screenshots): builds the world there at once.
   look: (px, py, pz, lx, ly, lz) => {

@@ -8,12 +8,21 @@ no install, server or internet connection needed.
 ## How to play
 1. Tap (or press Space) to lock in the **angle**. Watch the dial at the bottom, or your thrower's pointing arm.
 2. Tap again to lock in the **power**. Stop the meter at the very top (the gold zone) for a **PERFECT** throw.
-3. Your thrower winds up (knee lift and lean back), strides forward and whips it over the top. The camera holds on the
-   follow-through for a moment, then chases your throw down the field as it flies, bounces, tumbles and rolls.
-   While you aim, your thrower coils up as the power builds: the arm draws back, the hips and shoulders turn away and the
-   knees bend. The throw itself goes from the legs up: a long stride, then the hips whip round, then the shoulders and
-   arm, and the back leg kicks up in the follow-through. The body squashes as it loads and stretches as it lets go, the
-   head keeps its eyes on the target, and the feet stay planted on the ground.
+3. Your thrower turns side-on, lifts the front knee and rocks the weight back, then strides out and lets it fly over the
+   top. The camera holds on the follow-through for a moment, then chases your throw down the field as it flies, bounces,
+   tumbles and rolls.
+   While you aim, your thrower coils up as the power builds: the throwing hand draws back, the hips and shoulders turn
+   away, the knees bend and the weight sinks onto the back leg, and the other arm points along your aim.
+   The throw goes from the ground up, like a real one. The front foot lands at the end of a long stride and the weight
+   moves onto it. The hips turn first while the shoulders stay back, then the shoulders whip round after them, the trunk
+   drives forward and over to the glove side above the braced front leg, and the arm lays back and snaps over the top
+   as the elbow straightens. In the follow-through the arm sweeps down across the body, the back heel turns out, the toe
+   drags through the dirt and the back leg steps through beside the front foot. Planted feet never slide: the legs
+   reach for them (two-bone IK) and the hips drop into the stride. The harder the throw, the longer the stride and the
+   deeper the drive. The head keeps its eyes on the target the whole way, and the body squashes as it loads and
+   stretches as it lets go.
+   The release hits hard: a smear streaks behind the hand, rings of air punch out along the throw, time stops for a
+   beat, the arm cracks through with a grunt, and the thrower's face screws up with the effort.
 4. You earn money for every meter. Grab floating gold coins in the air for bonus cash, and look out for rare gems,
    lucky stars, treasure chests and golden coins. Every round brings its own wind, time of day and world events.
 5. With the **Rocket Boost** upgrade, tap (or press Space) while your throw is flying to fire a boost.
@@ -358,7 +367,9 @@ npm run build   # bundles src/boot.js, src/main.js, the 3D models and three.js i
 
 | File | What it does |
 |---|---|
-| `main.js` | Thrower, throwables, physics, camera, shop and upgrades, money, coins and rare finds, jackpot, HUD, perfect timing, combos, rocket boost, slow motion, landing show, world events (rolling them each round, wind, and how the tornado, vehicles and balloons push your throw) |
+| `main.js` | Thrower (its build, poses and the throw's moments), throwables, physics, camera, shop and upgrades, money, coins and rare finds, jackpot, HUD, perfect timing, combos, rocket boost, slow motion, landing show, world events (rolling them each round, wind, and how the tornado, vehicles and balloons push your throw) |
+| `rig.js` | The thrower's body mechanics: leg IK with planted feet, the pelvis and trunk (hip-shoulder separation), the head on the target, stepping between stances, and the throw as keyframe tracks scaled by power |
+| `throwfx.js` | The release: the smear behind the throwing hand and the rings of air punched out along the throw |
 | `events.js` | World event visuals: rain and lightning, stars and shooting stars, the tornado, railways and roads with trains and traffic, hot-air balloons |
 | `fx.js` | Wind trails, air streaks and screen speed lines for fast throws |
 | `zones.js` | Boost rings (glowing hoops with energy pulses and sparks, and the rare rainbow ring) and updrafts along the lane |
@@ -389,7 +400,8 @@ node tools/pack-models.mjs path/to/meshy-glbs oak,bush   # just some
 ```
 
 For testing, `window.__toss` in the browser console has helpers: `__toss.look(x, y, z, lookX, lookY, lookZ)` moves the
-camera anywhere in the world (call `__toss.look()` to go back), `__toss.simulate(...)` runs a whole throw instantly,
+camera anywhere in the world (call `__toss.look()` to go back), `__toss.debug.poseT = 0.45` holds the throw at that
+moment (set it before `__toss.startSwing()`, `null` to let it run) and `__toss.pose()` shows the body's pose, `__toss.simulate(...)` runs a whole throw instantly,
 `__toss.world` / `__toss.wildlife` expose stats, `__toss.gfx('low' | 'med' | 'high', lock)` sets the picture quality, `__toss.fx.level` is the speed-effect strength, and
 `__toss.audioState()` shows the sound levels, `__toss.world.dustDevil(x, z)` starts a dust devil,
 `__toss.world.test` sets off reactions directly (smash, push, shakeTree, shatterRock, jiggle, crater), and
