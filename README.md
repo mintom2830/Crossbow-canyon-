@@ -72,11 +72,28 @@ Each area is 2000 m long. Throw far enough to **discover** each one. The first t
 
 | Area | Starts at | What's there | Bonus |
 |---|---|---|---|
-| 🌻 Countryside | 0 m | Flower meadows, fences, a farm with a red barn, a windmill, cows, sheep, chickens, a waterfall and a rainbow | — |
+| 🌻 Countryside | 0 m | Rolling green hills, flower meadows and grass clumps, fences, a farmhouse, a farm with a red barn, a wooden windmill and a stone tower mill, cows, sheep, chickens, a waterfall and a rainbow | — |
 | 🌲 Forest | 2000 m | Tall spruces and giant trees, ferns, mushrooms everywhere (and giant toadstools), mossy fallen logs, waterfalls pouring off cliffs, wooden bridges with lanterns, deer, rabbits, a woodpecker and a cuckoo | $1,500 |
 | 🌵 Desert | 4000 m | A red-rock canyon, five kinds of cactus, blowing sand and dust devils, ancient ruins (temples, obelisks, a stepped pyramid, a giant stone head, giant gateways over the lane), hoodoos, lizards, camels, tumbleweeds, circling vultures | $6,000 |
 | 🏔️ Snow Mountains | 6000 m | Falling snow and snow showers, frozen lakes (some right across the lane, so your throw slides over them) and mountain tarns, snowy log cabins and A-frame lodges with smoking chimneys and icicles, ice-fishing huts, snowy firs and pines, frozen rivers, woodpiles, snowmen, ice blocks, goats, penguins | $20,000 |
 | ✨ Fantasy World | 8000 m | Floating islands with waterfalls pouring off them, a castle in the sky, islands hovering over the lane, giant glowing crystals, magic portals, glowing mushrooms and fairy rings, floating lights, blossom trees, fairies, spirit deer | $60,000 |
+
+### Hand-painted 3D models
+The countryside and forest are built from hand-painted cartoon 3D models made with [Meshy AI](https://www.meshy.ai),
+all in the same style: oak trees, bushes, grass clumps, wildflowers, toadstools, rocks and boulders, wooden fences,
+wooden bridges (the main bridge's deck and railings, and the forest footbridges), a farmhouse, two windmills, fallen
+tree trunks, a waterfall cliff around a pool, the big rocky snow-capped mountains on the horizon, and the rolling green
+hills on both sides of the field.
+
+The models only bring the shapes and painted textures. The game brings them to life:
+- **Wind:** oaks and bushes sway, and the grass clumps and flowers bend in the gusts and away from anything that passes.
+- **Water:** the waterfall's falling water, foam, mist and rippling pool are animated by the game, on top of the cliff model.
+- **Collisions:** your throw bounces off the farmhouse, windmills, fallen logs and waterfall cliffs, and hits trees and rocks.
+- **Breakable:** fences, bridge railings and toadstools shatter when hit, like everything else.
+- **Lighting:** they get the same cartoon shading, shadows, dusk, night and storm light as the rest of the world.
+  The mountains take on each area's colors, with much more snow in the Snow Mountains.
+- **Placement:** every model is placed by the world generator, so the field stays endless and different everywhere.
+- **Speed:** trees and rocks far from the lane use a lighter copy with its colors baked in, so phones keep up.
 
 ### Alive
 - Grass and flowers sway in the wind (gusts roll across the field) and bend away from your thrower, your throw and the animals.
@@ -215,7 +232,7 @@ The game source is in `src/` (it uses [three.js](https://threejs.org)). `index.h
 
 ```sh
 npm install
-npm run build   # bundles src/main.js + three.js into index.html
+npm run build   # bundles src/boot.js, src/main.js, the 3D models and three.js into index.html
 ```
 
 | File | What it does |
@@ -231,6 +248,18 @@ npm run build   # bundles src/main.js + three.js into index.html
 | `wildlife.js` | Animals, birds, butterflies and fish, and how they behave |
 | `ambience.js` | Ambient sound for each area |
 | `noise.js`, `geo.js` | Noise functions and mesh-building helpers |
+| `boot.js` | Starting point: unpacks the 3D models, then starts the game |
+| `meshy.js` | Loads the Meshy-made 3D models (`assets/models/*.glb`) and hands them to the world: sizes, collision boxes, windmill sails, the waterfall's water spots. If they fail to load, the game uses its own simple models |
+
+The 3D models in `assets/models/` were made with Meshy AI (stylized cartoon, GLB) and then made smaller for the game with
+`tools/pack-models.mjs`. It simplifies each mesh, makes a lighter far-away copy with the colors baked in, shrinks
+the textures to WebP and compresses everything. To redo them from Meshy's original GLB files, put the files in a folder
+(named as the `src` names in the script's `SPEC` list: `oak.glb`, `wildflowers.glb`, `fallen_log.glb` and so on) and run:
+
+```sh
+node tools/pack-models.mjs path/to/meshy-glbs        # all models
+node tools/pack-models.mjs path/to/meshy-glbs oak,bush   # just some
+```
 
 For testing, `window.__toss` in the browser console has helpers: `__toss.look(x, y, z, lookX, lookY, lookZ)` moves the
 camera anywhere in the world (call `__toss.look()` to go back), `__toss.simulate(...)` runs a whole throw instantly,

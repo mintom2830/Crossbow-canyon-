@@ -1,10 +1,11 @@
-// Bundles src/main.js (with three.js) into a single self-contained index.html,
-// so the game opens straight from the file with no server or internet needed.
+// Bundles src/boot.js (the game, three.js and the Meshy models in assets/models/) into a single
+// self-contained index.html, so the game opens straight from the file with no server or internet needed.
 import { build } from 'esbuild';
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const result = await build({
-  entryPoints: ['src/main.js'],
+  entryPoints: ['src/boot.js'],
+  loader: { '.glb': 'binary' },
   bundle: true,
   minify: true,
   format: 'iife',

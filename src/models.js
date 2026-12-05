@@ -198,6 +198,7 @@ TREE_DEFS.bush.under = true;
 TREE_DEFS.birch.sc = TREE_DEFS.birchGold.sc = [1.05, 0.65]; // the forest's birches grow tall
 const treeCache = {};
 export function treeGeo(type, lod) {
+  if (TREE_DEFS[type].geos) return TREE_DEFS[type].geos[lod ? 1 : 0]; // a Meshy model (see meshy.js)
   const key = type + lod;
   return treeCache[key] || (treeCache[key] = TREE_DEFS[type].make(lod ? 0 : 1));
 }
@@ -373,7 +374,7 @@ export const PROP_DEFS = {
   glowshroom: { make: () => mushroom(true), hx: 0.5, hy: 0.45, hz: 0.5, cy: 0.45, base: 0, breakAt: 3.5, retain: 0.9, bonus: 12, sound: 'crystal', shards: ['#5ef0ff', '#f4ead6'], label: 'Glow shroom' },
 };
 const propCache = {};
-export const propGeo = type => propCache[type] || (propCache[type] = PROP_DEFS[type].make());
+export const propGeo = type => PROP_DEFS[type].geo || propCache[type] || (propCache[type] = PROP_DEFS[type].make());
 
 // ---------- Landmarks (big set pieces off to the sides) ----------
 // boxes: collision boxes [cx, cy, cz, hx, hy, hz] in the landmark's own coordinates.
@@ -823,16 +824,19 @@ const LM_MAKERS = { windmill, farm, house, cabin, tower, bigrock, mesa, arch, ad
   temple, obelisk, pyramid, stonehead, ruinwall, hoodoos, gate, snowcabin, lodge, isles, skycastle, archisle, crystals, portal };
 const lmCache = {};
 export const landmark = type => lmCache[type] || (lmCache[type] = LM_MAKERS[type]());
+// Swaps in a ready-made landmark (the Meshy models, see meshy.js)
+export function setLandmark(type, L) { lmCache[type] = L; }
 
 // ---------- River pieces ----------
-// A wooden bridge deck that follows the arch y(z).
-export function bridgeGeo(halfW, span, deckFn, z0, water) {
+// A wooden bridge deck that follows the arch y(z). planks: false leaves out the planks and side beams
+// (when a Meshy deck is laid instead) and keeps the posts in the water.
+export function bridgeGeo(halfW, span, deckFn, z0, water, planks = true) {
   const ps = [];
-  for (let z = -span; z < span; z += 0.5) {
+  if (planks) for (let z = -span; z < span; z += 0.5) {
     const y0 = deckFn(z0 + z), y1 = deckFn(z0 + z + 0.5), a = Math.atan2(y1 - y0, 0.5);
     ps.push(part(Box(halfW * 2 + 0.3, 0.12, 0.44), (Math.round(z * 2) % 3) ? '#b88250' : '#a8743f', { p: [0, (y0 + y1) / 2 - 0.06, z + 0.25], r: [-a, 0, 0] }));
   }
-  for (const s of [-1, 1]) for (let z = -span; z < span; z += 1.6) {
+  if (planks) for (const s of [-1, 1]) for (let z = -span; z < span; z += 1.6) {
     const y = deckFn(z0 + z + 0.8);
     ps.push(part(Box(0.2, 0.26, 1.62), '#7a5131', { p: [s * (halfW - 0.1), y - 0.22, z + 0.8], r: [-Math.atan2(deckFn(z0 + z + 1.6) - deckFn(z0 + z), 1.6), 0, 0] }));
   }

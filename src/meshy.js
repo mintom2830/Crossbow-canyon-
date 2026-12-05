@@ -1,0 +1,116 @@
+// The hand-painted 3D models made with Meshy AI (see tools/pack-models.mjs and assets/models/).
+// They are built into the page as binary GLB files; loadMeshy() unpacks them before the game starts and
+// hands them to the world: the oak and bush trees, rocks, fences, bridge railings, toadstools, the farmhouse,
+// the windmills, the fallen log and the waterfall cliff replace the simple shapes they used to be, and the
+// grass clusters, wildflowers, mountains and hills are added on top. The world brings them to life:
+// wind sway, bending grass, flowing water, collisions and breaking things (see world.js).
+// If anything goes wrong while loading, the game falls back to its own simple models.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import * as M from './models.js';
+import { toonGradient } from './geo.js';
+import { BIOMES } from './terrain.js';
+import oak from '../assets/models/oak.glb';
+import bush from '../assets/models/bush.glb';
+import grass from '../assets/models/grass.glb';
+import flowers from '../assets/models/flowers.glb';
+import mushrooms from '../assets/models/mushrooms.glb';
+import fence from '../assets/models/fence.glb';
+import rocks from '../assets/models/rocks.glb';
+import log from '../assets/models/log.glb';
+import bridge from '../assets/models/bridge.glb';
+import farmhouse from '../assets/models/farmhouse.glb';
+import windmill from '../assets/models/windmill.glb';
+import millTower from '../assets/models/millTower.glb';
+import waterfall from '../assets/models/waterfall.glb';
+import mountain from '../assets/models/mountain.glb';
+import hills from '../assets/models/hills.glb';
+
+const FILES = { oak, bush, grass, flowers, mushrooms, fence, rocks, log, bridge, farmhouse, windmill, millTower, waterfall, mountain, hills };
+
+// name -> { parts: { hi, lo, rotor, deck, rail }: BufferGeometry, tex: Texture, ex: extras (size, hub...) }
+export const MESHY = {};
+
+// Quantized (16/8-bit) attributes become plain floats, so the geometry can be moved, scaled and merged freely.
+function toFloat(geo) {
+  const get = ['getX', 'getY', 'getZ', 'getW'];
+  for (const [k, a] of Object.entries(geo.attributes)) {
+    if (a.array instanceof Float32Array && !a.isInterleavedBufferAttribute && !a.normalized) continue;
+    const n = a.count, s = a.itemSize, out = new Float32Array(n * s);
+    for (let i = 0; i < n; i++) for (let j = 0; j < s; j++) out[i * s + j] = a[get[j]](i);
+    geo.setAttribute(k, new THREE.BufferAttribute(out, s));
+  }
+  return geo;
+}
+
+export async function loadMeshy() {
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  await Promise.all(Object.entries(FILES).map(async ([name, bin]) => {
+    const gltf = await loader.parseAsync(bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength), '');
+    const parts = {}; let tex = null;
+    gltf.scene.updateMatrixWorld(true);
+    gltf.scene.traverse(o => {
+      if (!o.isMesh) return;
+      const g = toFloat(o.geometry.clone());
+      g.applyMatrix4(o.matrixWorld);
+      if (g.attributes.normal) g.normalizeNormals();
+      parts[o.name] = g;
+      tex = tex || o.material.map;
+    });
+    const ex = gltf.scene.userData || {};
+    if (parts.rotor) parts.rotor.translate(-ex.hub[0], -ex.hub[1], -ex.hub[2]); // the sails turn about their hub
+    MESHY[name] = { parts, tex, ex };
+  }));
+  setup();
+  return MESHY;
+}
+
+// One plain toon material per model (landmarks and breakable props; trees and grass get the world's own
+// wind shaders on top).
+const GRAD = toonGradient(), mats = {};
+export function meshyMat(name) {
+  return mats[name] || (mats[name] = new THREE.MeshToonMaterial({ map: MESHY[name].tex, gradientMap: GRAD }));
+}
+
+const geoOf = (name, part = 'hi') => MESHY[name].parts[part];
+const fit = (g, sx, sy, sz, tx = 0, ty = 0, tz = 0) => { g.applyMatrix4(new THREE.Matrix4().makeTranslation(tx, ty, tz).multiply(new THREE.Matrix4().makeScale(sx, sy, sz))); g.computeBoundingBox(); g.computeBoundingSphere(); return g; };
+
+function setup() {
+  // ---- Trees: the oak (trunk moved onto the root, a little smaller than modelled) and the bush ----
+  for (const p of ['hi', 'lo']) fit(geoOf('oak', p), 0.8, 0.8, 0.8, 0.22, 0, 0.36);
+  Object.assign(M.TREE_DEFS.oak, { geos: [geoOf('oak'), geoOf('oak', 'lo')], tex: 'oak', trunkR: 0.42, trunkH: 2.6, canY: 4.35, canR: 2.7, leaves: ['#7cc23a', '#a3d14a', '#5fae36'] });
+  for (const p of ['hi', 'lo']) fit(geoOf('bush', p), 1, 0.92, 1);
+  Object.assign(M.TREE_DEFS.bush, { geos: [geoOf('bush'), geoOf('bush', 'lo')], tex: 'bush', canY: 0.7, canR: 1.1, leaves: ['#6fb83a', '#9ccc4a'] });
+
+  // ---- Rocks: as wide and low as the old ones, half sunk into the ground ----
+  for (const p of ['hi', 'lo']) fit(geoOf('rocks', p), 1.6, 1.15, 1.6, 0, -0.32, 0);
+
+  // ---- Breakable props ----
+  fit(geoOf('fence'), 1, 0.89, 0.97);
+  Object.assign(M.PROP_DEFS.fence, { geo: geoOf('fence'), tex: 'fence' });
+  // a bridge railing: one side of the Meshy bridge, 1.6 m long and 1 m high, standing on its own base
+  {
+    const g = geoOf('bridge', 'rail'); g.computeBoundingBox();
+    const b = g.boundingBox, k = 1.6 / (b.max.z - b.min.z);
+    fit(g, k * 1.2, 1.0 / (b.max.y - b.min.y), k, -(b.min.x + b.max.x) / 2 * k * 1.2, -b.min.y / (b.max.y - b.min.y), 0);
+    Object.assign(M.PROP_DEFS.rail, { geo: g, tex: 'bridge' });
+  }
+  fit(geoOf('mushrooms'), 0.9, 0.9, 0.9);
+  Object.assign(M.PROP_DEFS.mushroom, { geo: geoOf('mushrooms'), tex: 'mushrooms', hx: 0.58, hy: 0.45, hz: 0.4, cy: 0.45 });
+
+  // ---- Landmarks ----
+  // boxes: collision boxes [cx, cy, cz, hx, hy, hz]; r: how much room the landmark needs
+  M.setLandmark('house', { geo: geoOf('farmhouse'), mat: meshyMat('farmhouse'), boxes: [[0, 4.2, 0, 3.9, 4.2, 3.8]], r: 8 });
+  const rotor = geoOf('windmill', 'rotor'), rotorMat = meshyMat('windmill');
+  M.setLandmark('windmill', { geo: geoOf('windmill'), mat: rotorMat, blades: rotor, bladeMat: rotorMat, bladePos: MESHY.windmill.ex.hub, boxes: [[0, 4.8, 0, 3.4, 4.8, 3.4]], r: 9, facesLane: true });
+  BIOMES[0].landmarks.push(['millTower', 0.7]); // a second windmill: a tall stone tower mill
+  M.setLandmark('millTower', { geo: geoOf('millTower'), mat: meshyMat('millTower'), blades: rotor, bladeMat: rotorMat, bladePos: MESHY.millTower.ex.hub, boxes: [[0, 8, 0, 2.9, 8, 2.9]], r: 8, facesLane: true });
+  M.setLandmark('log', { geo: geoOf('log'), mat: meshyMat('log'), boxes: [[0, 2.1, 2.0, 5.25, 2.1, 1.7], [0.1, 1.2, -1.7, 1.4, 1.2, 2.0]], r: 7 });
+  // The waterfall: a horseshoe of cliffs (open to -z) around a pool. The water pours down the groove in the
+  // back wall; the world adds the falling water, the foam, the mist and a rippling pool surface (poolWater).
+  M.setLandmark('cascade', { geo: geoOf('waterfall'), mat: meshyMat('waterfall'), r: 13,
+    boxes: [[0, 5.5, 8, 9, 5.5, 3], [-9, 5, 1, 2, 5, 4], [8, 5, 1, 3, 5, 4]],
+    falls: [[-2, 10.6, 5.0, 2.4, 10.3]], foams: [[-2, 0.5, 3.9, 2.4]], mist: [-2, 0.8, 3.5],
+    pool: [-1, 0, 6], cliff: [[0, 8], [-9, 1], [8, 1]], poolWater: [-1.2, 0.42, -0.2, 4.8] });
+}

@@ -6,6 +6,8 @@ import { hash2, fbm, rng, smooth } from './noise.js';
 import { toonGradient, canvasTex } from './geo.js';
 import * as T from './terrain.js';
 import * as M from './models.js';
+import { MESHY, meshyMat } from './meshy.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const { LANE, WL, BRIDGE_HW, BIOMES, SURF, XMAX } = T;
 export const CH = 48; // chunk length (m) along the field
@@ -161,9 +163,26 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
   };
   const grassMat = grassPatch(toon({ side: THREE.DoubleSide }), 'grass', false);
   const flowerMat = grassPatch(toon({ side: THREE.DoubleSide }), 'flower', true);
+  // The Meshy models (hand-painted textures, see meshy.js) get the same wind, bending and shading as the rest.
+  // Every one of these is null if the models did not load, and the world then uses its own simple models.
+  const MZ = n => (MESHY[n] && MESHY[n].tex ? MESHY[n] : null);
+  const texToon = (n, extra = {}) => new THREE.MeshToonMaterial({ gradientMap: GRAD, map: MESHY[n].tex, ...extra });
+  const texTree = {};
+  const treeMatFor = def => (def.tex ? texTree[def.tex] || (texTree[def.tex] = swayPatch(texToon(def.tex), 'tree-tex')) : null);
+  const propMatFor = def => (def.tex ? meshyMat(def.tex) : null);
+  const rockTexMat = MZ('rocks') && texToon('rocks');
+  const tuftMat = MZ('grass') && grassPatch(texToon('grass', { side: THREE.DoubleSide }), 'grass-tex', false);
+  const bloomMat = MZ('flowers') && grassPatch(texToon('flowers', { side: THREE.DoubleSide }), 'grass-tex', false);
+  // the knolls take the colour of the ground they rise from (per vertex) and keep the painted strokes;
+  // and the same drifting cloud shadows as the ground
+  const knollMat = MZ('hills') && texToon('hills', { vertexColors: true });
+  if (knollMat) { knollMat.onBeforeCompile = terrainMat.onBeforeCompile; knollMat.customProgramCacheKey = () => 'knoll'; }
+  const WHITE = new THREE.Color(1, 1, 1);
 
   // ---------- Shared geometries ----------
   const GRASS = M.grassGeo(), FLOWER = M.flowerGeo(), ROCK = M.rockGeo(), SHROOM = [0, 1, 2, 3, 4].map(M.shroomPatchGeo);
+  const shroomMat = [propMat, propMat, propMat, propGlowMat, propGlowMat];
+  if (MZ('mushrooms') && MESHY.mushrooms.parts.lo) SHROOM[0] = MESHY.mushrooms.parts.lo.clone().scale(0.5, 0.5, 0.5); // little red toadstool clusters (vertex-coloured copy)
   const FOAM_GEO = new THREE.CircleGeometry(1, 24);
   const cascades = new Set(); // waterfalls that are landmarks (not on a river)
   const chimneys = new Set(); // smoking chimneys of the snowy cabins
@@ -272,7 +291,8 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
         const L = M.landmark(type);
         const x = side * (b.lmX ? b.lmX[0] + L.r * 0.7 + R() * b.lmX[1] : 58 + R() * 120), z = z0 + R() * CH;
         if (!L.float && nearRiver(x, z, 26)) continue;
-        const yaw = type === 'windmill' ? side * (0.2 + R() * 0.3) : side * (Math.PI / 2 - 0.45 - R() * 0.4);
+        if (lms.some(o => (o.x - x) ** 2 + (o.z - z) ** 2 < ((o.L ? o.L.r : 8) + L.r + 4) ** 2)) continue; // room for both
+        const yaw = L.facesLane ? side * (0.2 + R() * 0.3) : side * (Math.PI / 2 - 0.45 - R() * 0.4);
         lms.push({ type, x, z, yaw, L });
       }
     }
@@ -292,14 +312,14 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
         for (let a = 0; a < 6.28; a += 0.785) for (const f of [0.5, 1]) { const h = at(px + Math.cos(a) * pr * f, pz + Math.sin(a) * pr * f); pmax = Math.max(pmax, h); pmin = Math.min(pmin, h); }
         y = pmax - 0.08;
         let ok = pmax - pmin < 2.3 && !nearRiver(l.x, l.z, 30);
-        for (const [cx, cz] of [[0, 3], [-6, 2.5], [6, 2.5]]) if (at(cx, cz) < y - 2.4) ok = false;
+        for (const [cx, cz] of L.cliff || [[0, 3], [-6, 2.5], [6, 2.5]]) if (at(cx, cz) < y - 2.4) ok = false;
         if (!ok) continue;
       }
       const g = new THREE.Group();
-      const body = new THREE.Mesh(L.geo, L.glow ? landGlowMat : landMat); body.castShadow = true; body.receiveShadow = true; g.add(body);
+      const body = new THREE.Mesh(L.geo, L.mat || (L.glow ? landGlowMat : landMat)); body.castShadow = true; body.receiveShadow = true; g.add(body);
       g.position.set(l.x, y, l.z); g.rotation.y = l.yaw; g.userData.type = l.type; g.userData.r = L.r;
       if (L.blades) {
-        const bl = new THREE.Mesh(L.blades, landMat); bl.position.set(...L.bladePos); bl.castShadow = true; g.add(bl);
+        const bl = new THREE.Mesh(L.blades, L.bladeMat || landMat); bl.position.set(...L.bladePos); bl.castShadow = true; g.add(bl);
         ch.anims.push({ kind: 'spin', o: bl, speed: 0.9 + hash2(ch.ci, 9) * 0.6 });
       }
       const bob = L.float ? { kind: 'bob', o: g, y, ph: hash2(ch.ci * 3 + Math.round(l.x), 3) * 6, boxes: [] } : null;
@@ -308,6 +328,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
         if (!L.fallGeos) L.fallGeos = L.falls.map(([, , , w, h]) => new THREE.PlaneGeometry(w, h, 1, 1));
         L.falls.forEach(([fx, top, fz, , h], i) => { const f = new THREE.Mesh(L.fallGeos[i], L.fallFade ? skyFallMat : fallMat); f.position.set(fx, top - h / 2, fz); f.renderOrder = 2; g.add(f); });
         for (const [fx, fy, fz, r] of L.foams) { const f = new THREE.Mesh(FOAM_GEO, foamMat); f.scale.setScalar(r); f.rotation.x = -Math.PI / 2; f.position.set(fx, fy, fz); f.renderOrder = 2; g.add(f); }
+        if (L.poolWater) { const [px, py, pz, pr] = L.poolWater, w = new THREE.Mesh(POOL_GEO, poolMat); w.scale.setScalar(pr); w.rotation.x = -Math.PI / 2; w.position.set(px, py, pz); w.renderOrder = 1; g.add(w); }
         g.updateMatrixWorld(true);
         const c = { mist: g.localToWorld(V3(...L.mist)), w: L.falls[0][3] * 0.5, top: y + L.falls[0][1], dir: V3(0, 0, -1).applyAxisAngle(UPV, l.yaw) };
         ch.falls.push(c); cascades.add(c);
@@ -348,9 +369,14 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
       }
     }
     for (const [type, list] of Object.entries(trees)) {
-      const def = M.TREE_DEFS[type];
-      ch.treeMeshes[type] = instanced(M.treeGeo(type, 0), def.rigid ? (def.glow ? propGlowMat : propMat) : def.glow ? treeGlowMat : treeMat, list,
-        (t, m) => composeYaw(t.x, t.y, t.z, t.yaw, t.s, t.s, t.s, m), (t, c) => c.setScalar(t.b), true);
+      const def = M.TREE_DEFS[type], mat = treeMatFor(def) || (def.rigid ? (def.glow ? propGlowMat : propMat) : def.glow ? treeGlowMat : treeMat);
+      // only the trees near the lane cast shadows (the sun's shadow only covers the ground around the action);
+      // the ones further out are a separate mesh that doesn't, which saves drawing them all a second time
+      for (const far of [false, true]) {
+        const part = list.filter(t => (Math.abs(t.x) > 70) === far);
+        ch.treeMeshes[far ? type + ':far' : type] = instanced(M.treeGeo(type, 0), mat, part,
+          (t, m) => composeYaw(t.x, t.y, t.z, t.yaw, t.s, t.s, t.s, m), (t, c) => c.setScalar(t.b), !far);
+      }
       for (const t of list) { t.def = def; ch.trees.push(t); ao.push([t.x, t.z, Math.max(0.6, def.canR * t.s * 0.85)]); }
     }
     // rocks
@@ -361,11 +387,13 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
       for (let i = 0; i < n; i++) {
         const side = R() < 0.5 ? -1 : 1, z = z0 + R() * CH, x = side * (LANE + 3 + Math.pow(R(), 1.5) * 150);
         if (!clear(x, z) || nearRiver(x, z, 2) || T.terrainH(x, z) < WL + 0.3 || (T.LK.L && T.LK.d < 1.3)) continue;
-        const s = 0.35 + Math.pow(R(), 2.2) * 2.4;
-        rocks.push({ x, y: T.terrainH(x, z) - 0.1 * s, z, s, yaw: R() * 6.28, col: BIOMES[T.pickBiome(x, z)].col.rock, b: 0.9 + R() * 0.2 });
+        const s = 0.35 + Math.pow(R(), 2.2) * 2.4, pb = T.pickBiome(x, z);
+        rocks.push({ x, y: T.terrainH(x, z) - 0.1 * s, z, s, yaw: R() * 6.28, col: BIOMES[pb].col.rock, b: 0.9 + R() * 0.2, painted: !!rockTexMat && pb <= 1 });
       }
     }
-    ch.rockMesh = instanced(ROCK, rockMat, rocks, (r, m) => composeYaw(r.x, r.y, r.z, r.yaw, r.s, r.s * (0.7 + hash2(r.x | 0, r.z | 0) * 0.5), r.s, m), (r, c) => c.copy(r.col).multiplyScalar(r.b), true);
+    const rockM = (r, m) => composeYaw(r.x, r.y, r.z, r.yaw, r.s, r.s * (0.7 + hash2(r.x | 0, r.z | 0) * 0.5), r.s, m);
+    ch.rockMesh = instanced(ROCK, rockMat, rocks.filter(r => !r.painted), rockM, (r, c) => c.copy(r.col).multiplyScalar(r.b), true);
+    ch.rockMeshM = rockTexMat ? instanced(MESHY.rocks.parts.hi, rockTexMat, rocks.filter(r => r.painted), rockM, (r, c) => c.copy(r.col).lerp(WHITE, 0.55).multiplyScalar(r.b), true) : null;
     ch.rocks = rocks;
     for (const r of rocks) ao.push([r.x, r.z, r.s * 0.95]);
     addAO(ch, ao);
@@ -407,10 +435,33 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     for (const p of props) (byType[p.type] = byType[p.type] || []).push(p);
     for (const [type, list] of Object.entries(byType)) {
       const geo = M.propGeo(type);
-      const mesh = instanced(geo, geo.attributes.aGlow ? propGlowMat : propMat, list, (p, m) => composeYaw(p.x, p.gy + p.def.base * p.s, p.z, p.yaw, p.s, p.s, p.s, m), null, true);
+      const mesh = instanced(geo, propMatFor(M.PROP_DEFS[type]) || (geo.attributes.aGlow ? propGlowMat : propMat), list, (p, m) => composeYaw(p.x, p.gy + p.def.base * p.s, p.z, p.yaw, p.s, p.s, p.s, m), null, true);
       ch.propMeshes.push(mesh);
     }
     ch.props = props;
+    if (knollMat && Wc[0] > 0.5 && ch.ci > 0) addKnolls(ch, R);
+  }
+  // Rolling hills: the Meshy hill module draped over the valley sides (stretched up), so only its painted
+  // mounds rise out of the ground, with soft uneven edges where they sink back in. Far off the lane, where
+  // nothing thrown ever lands: they are only for the view.
+  function addKnolls(ch, R) {
+    const src = MESHY.hills.parts.hi;
+    for (let i = 0, n = R() < 0.6 ? 1 : 2; i < n; i++) {
+      const side = R() < 0.5 ? -1 : 1, W = 70 + R() * 50, x = side * (125 + W * 0.4 + R() * 110), z = ch.z0 + R() * CH, yaw = R() * 6.28;
+      if (!ch.excl.every(([ex, ez, er]) => (x - ex) ** 2 + (z - ez) ** 2 > (er + W * 0.7) ** 2) || nearRiver(x, z, W * 0.8)) continue;
+      const g = src.clone(), p = g.attributes.position, cs = Math.cos(yaw), sn = Math.sin(yaw), up = 2.2 + R() * 1.2;
+      const col = new Float32Array(p.count * 3), avg = MESHY.hills.ex.avg || [0.15, 0.25, 0.04];
+      for (let k = 0; k < p.count; k++) {
+        const lx = p.getX(k) * W, lz = p.getZ(k) * W, wx = x + lx * cs + lz * sn, wz = z - lx * sn + lz * cs, h = T.terrainH(wx, wz);
+        p.setXYZ(k, wx, h + (p.getY(k) - 0.132) * W * up, wz);
+        T.riverInfo(wx, wz); T.terrainColor(wx, wz, h, 0.97, _c);
+        col[k * 3] = _c.r / avg[0]; col[k * 3 + 1] = _c.g / avg[1]; col[k * 3 + 2] = _c.b / avg[2];
+      }
+      g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      g.computeVertexNormals(); g.computeBoundingSphere();
+      const m = new THREE.Mesh(g, knollMat); m.receiveShadow = true;
+      scene.add(m); ch.knolls.push(m);
+    }
   }
 
   function addGrass(ch) {
@@ -458,17 +509,31 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
       }
       shrooms[k].push({ x, y: T.groundHeight(x, z) - 0.02, z, s, yaw: R() * 6.28 });
     }
-    ch.shrooms = shrooms.map((list, k) => instanced(SHROOM[k], k >= 3 ? propGlowMat : propMat, list, (q, m) => composeYaw(q.x, q.y, q.z, q.yaw, q.s, q.s, q.s, m), null, false)).filter(Boolean);
+    ch.shrooms = shrooms.map((list, k) => instanced(SHROOM[k], shroomMat[k], list, (q, m) => composeYaw(q.x, q.y, q.z, q.yaw, q.s, q.s, q.s, m), null, false)).filter(Boolean);
     ch.grass = instanced(GRASS, grassMat, grass, (g, m) => composeYaw(g.x, g.y, g.z, g.yaw, 1, g.h, 1, m), (g, c) => c.copy(g.col).multiplyScalar(g.k), false);
     ch.flowers = instanced(FLOWER, flowerMat, flowers, (f, m) => composeYaw(f.x, f.y, f.z, f.yaw, f.h * 1.1, f.h, f.h * 1.1, m), (f, c) => c.set(f.col), false);
     if (ch.grass) ch.grass.receiveShadow = true;
-    ch.small = [grass, flowers, ...shrooms];
+    // hand-painted grass clusters and wildflower clumps (Meshy) in the green meadows, bending with the rest
+    const tufts = [], blooms = [];
+    if (tuftMat) {
+      const R2 = rng(ch.ci * 911 + 5), nT = Math.round(55 * (Wc[0] + Wc[1] * 0.5)), nB = Math.round(30 * (Wc[0] + Wc[1] * 0.25));
+      for (let i = 0; i < nT + nB; i++) {
+        const tuft = i < nT, z = z0 + R2() * CH, x = (R2() < 0.5 ? -1 : 1) * (LANE + 0.6 + Math.pow(R2(), 1.4) * 55);
+        if (T.surfaceAt(x, z) !== SURF.grass || T.pickBiome(x, z) > 1) continue;
+        const h = tuft ? 0.4 + R2() * 0.45 : 0.5 + R2() * 0.35, tip = BIOMES[T.pickBiome(x, z)].col.tip;
+        (tuft ? tufts : blooms).push({ x, y: T.terrainH(x, z) - 0.05, z, h, yaw: R2() * 6.28, col: tip, k: 0.82 + R2() * 0.3 });
+      }
+    }
+    const tuftM = (g, m) => composeYaw(g.x, g.y, g.z, g.yaw, g.h * 1.15, g.h, g.h * 1.15, m), tuftC = (g, c) => c.copy(WHITE).lerp(g.col, 0.3).multiplyScalar(g.k);
+    ch.tufts = [instanced(MESHY.grass ? MESHY.grass.parts.hi : GRASS, tuftMat, tufts, tuftM, tuftC, false), instanced(MESHY.flowers ? MESHY.flowers.parts.hi : FLOWER, bloomMat, blooms, tuftM, tuftC, false)].filter(Boolean);
+    ch.small = [grass, flowers, ...shrooms, tufts, blooms];
     hideIn(ch);
   }
   const fbmF = (x, z) => fbm(x * 0.045 + 40, z * 0.045 - 13, 2);
   function removeGrass(ch) {
     for (const k of ['grass', 'flowers']) if (ch[k]) { scene.remove(ch[k]); ch[k].dispose(); ch[k] = null; }
     if (ch.shrooms) { for (const m of ch.shrooms) { scene.remove(m); m.dispose(); } ch.shrooms = null; }
+    if (ch.tufts) { for (const m of ch.tufts) { scene.remove(m); m.dispose(); } ch.tufts = null; }
   }
   function setLod(ch, lod) {
     if (ch.lod === lod) return;
@@ -476,12 +541,25 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     ch.terrain = new THREE.Mesh(terrainGeo(ch.ci, lod), terrainMat);
     ch.terrain.receiveShadow = true;
     scene.add(ch.terrain);
-    for (const [type, m] of Object.entries(ch.treeMeshes)) if (m) m.geometry = M.treeGeo(type, lod);
     ch.lod = lod;
+    setNear(ch, ch.near, true);
   }
-  function makeChunk(ci, lod) {
-    const ch = { ci, z0: ci * CH, lod: -1, terrain: null, grass: null, flowers: null, trees: [], treeMeshes: {}, rocks: [], rockMesh: null,
-      props: [], propMeshes: [], lms: [], boxes: [], anims: [], excl: [], pastures: [], falls: [], smokes: [], sparks: [] };
+  // The Meshy trees and rocks are detailed: only the chunks close to the camera show the full textured models;
+  // further away they swap to light copies with the texture baked into vertex colours (like the simple models).
+  function setNear(ch, near, force) {
+    if (ch.near === near && !force) return;
+    ch.near = near;
+    for (const [key, m] of Object.entries(ch.treeMeshes)) {
+      const type = key.split(':')[0], def = M.TREE_DEFS[type];
+      if (!m) continue;
+      if (!def.geos) { m.geometry = M.treeGeo(type, ch.lod); continue; }
+      m.geometry = def.geos[near ? 0 : 1]; m.material = near ? treeMatFor(def) : treeMat;
+    }
+    if (ch.rockMeshM) { ch.rockMeshM.geometry = MESHY.rocks.parts[near ? 'hi' : 'lo']; ch.rockMeshM.material = near ? rockTexMat : rockMat; }
+  }
+  function makeChunk(ci, lod, near) {
+    const ch = { ci, z0: ci * CH, lod: -1, near, terrain: null, grass: null, flowers: null, trees: [], treeMeshes: {}, rocks: [], rockMesh: null,
+      props: [], propMeshes: [], lms: [], boxes: [], anims: [], excl: [], pastures: [], falls: [], smokes: [], sparks: [], knolls: [], rockMeshM: null };
     populate(ch);
     setLod(ch, lod);
     chunks.set(ci, ch);
@@ -491,7 +569,8 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
   function freeChunk(ch) {
     removeGrass(ch);
     if (ch.terrain) { scene.remove(ch.terrain); ch.terrain.geometry.dispose(); }
-    for (const m of [...Object.values(ch.treeMeshes), ch.rockMesh, ch.aoMesh, ...ch.propMeshes]) if (m) { scene.remove(m); m.dispose(); }
+    for (const m of [...Object.values(ch.treeMeshes), ch.rockMesh, ch.rockMeshM, ch.aoMesh, ...ch.propMeshes]) if (m) { scene.remove(m); m.dispose(); }
+    for (const m of ch.knolls) { scene.remove(m); m.geometry.dispose(); }
     for (const g of ch.lms) scene.remove(g);
     for (const c of ch.falls) cascades.delete(c);
     for (const c of ch.smokes) chimneys.delete(c);
@@ -506,12 +585,13 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     const jobs = [];
     for (let ci = lo; ci <= hi; ci++) {
       const z0 = ci * CH, z1 = z0 + CH;
-      const lod = z1 > cz - 70 && z0 < cz + 240 ? 0 : 1;
+      const lod = z1 > cz - 70 && z0 < cz + 240 ? 0 : 1, near = z1 > cz - 40 && z0 < cz + 125;
       const wantGrass = z1 > cz - 45 && z0 < cz + 150;
       const ch = chunks.get(ci), pri = Math.abs(z0 + CH / 2 - (cz + 50));
-      if (!ch) jobs.push([pri, () => { const c = makeChunk(ci, lod); if (wantGrass) addGrass(c); }]);
+      if (!ch) jobs.push([pri, () => { const c = makeChunk(ci, lod, near); if (wantGrass) addGrass(c); }]);
       else {
         if (ch.lod !== lod) jobs.push([pri + (lod ? 400 : 0), () => setLod(ch, lod)]);
+        if (ch.near !== near) jobs.push([pri + (near ? 0 : 300), () => setNear(ch, near)]);
         if (wantGrass && !ch.grass && !ch.flowers && !ch.noGrass) jobs.push([pri - 20, () => { addGrass(ch); if (!ch.grass && !ch.flowers) ch.noGrass = true; }]);
         if (!wantGrass && (ch.grass || ch.flowers)) { removeGrass(ch); ch.noGrass = false; }
       }
@@ -629,7 +709,46 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
       vec3 hue(float h){ return clamp(abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0); }
       void main(){ float t = (vR - uIn) / (uOut - uIn); gl_FragColor = vec4(hue(t * 0.8) * uA * sin(3.14159 * clamp(t, 0.0, 1.0)), 1.0); }`,
   });
+  // The still pool at the foot of a waterfall: slow drifting ripples, rings spreading from where the water
+  // lands (the back of the pool, -y in the disc's uv) and white churn right under the fall.
+  const POOL_GEO = new THREE.CircleGeometry(1, 40);
+  const poolMat = new THREE.ShaderMaterial({
+    transparent: true, fog: true, depthWrite: false,
+    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTime: { value: 0 }, uDeep: { value: new THREE.Color() }, uShallow: { value: new THREE.Color() } }]),
+    vertexShader: waterMat.vertexShader,
+    fragmentShader: `uniform float uTime; uniform vec3 uDeep; uniform vec3 uShallow; varying vec2 vUv; varying vec3 vWP;
+      ${GLSL_NOISE}
+      #include <fog_pars_fragment>
+      void main(){
+        vec2 c = vUv * 2.0 - 1.0; float r = length(c);
+        float d = length(c - vec2(-0.17, -0.95));
+        float ring = (sin(d * 20.0 - uTime * 3.6) * 0.5 + 0.5) * smoothstep(1.7, 0.2, d);
+        float n = n2(vWP.xz * 0.6 + vec2(uTime * 0.25, uTime * 0.18)) * 0.6 + n2(vWP.xz * 1.7 - uTime * 0.3) * 0.4;
+        vec3 col = mix(uDeep, uShallow, smoothstep(0.3, 1.0, r) * 0.55 + n * 0.35);
+        col = mix(col, vec3(1.0), smoothstep(0.55, 0.95, ring * 0.65 + n * 0.45) * 0.4);
+        col = mix(col, vec3(0.95, 0.99, 1.0), smoothstep(0.45, 0.0, d) * 0.75);
+        col += step(0.988, h21(floor(vWP.xz * 3.0) + floor(uTime * 3.0))) * 0.35;
+        gl_FragColor = vec4(col, smoothstep(1.0, 0.84, r) * 0.82);
+        #include <colorspace_fragment>
+        #include <fog_fragment>
+      }`,
+  });
+  poolMat.uniforms.uTime = U.time; poolMat.uniforms.uDeep = waterMat.uniforms.uDeep; poolMat.uniforms.uShallow = waterMat.uniforms.uShallow;
   const RAIL = M.propGeo('rail');
+  const railMat = propMatFor(M.PROP_DEFS.rail) || propMat;
+  // A Meshy bridge laid across a river: tiles of its planks (part 'deck', or 'hi' with the railings too)
+  // end to end along z, each tilted to follow the arch y(z).
+  function meshyDeckGeo(halfW, span, deckFn, z0, part) {
+    const src = MESHY.bridge.parts[part], ex = MESHY.bridge.ex, L = ex.size[2];
+    const n = Math.max(1, Math.round((2 * span) / L)), len = (2 * span) / n, sx = halfW, sy = part === 'hi' ? halfW : 1.5, gs = [];
+    for (let i = 0; i < n; i++) {
+      const za = -span + i * len, zb = za + len, ya = deckFn(z0 + za), yb = deckFn(z0 + zb);
+      _m4.compose(_p.set(0, (ya + yb) / 2 - ex.deckTop * sy, (za + zb) / 2), _q.setFromAxisAngle(_v.set(1, 0, 0), -Math.atan2(yb - ya, len)), _s.set(sx, sy, len / L));
+      gs.push(src.clone().applyMatrix4(_m4));
+    }
+    const g = mergeGeometries(gs); gs.forEach(q => q.dispose());
+    return g;
+  }
   const riverVis = new Map();
   function stripGeo(r, x0, x1) {
     const xs = []; for (let x = x0; x < x1; x += Math.abs(x) < 22 ? 2 : 4) xs.push(x); xs.push(x1);
@@ -652,13 +771,14 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     const water = add(new THREE.Mesh(stripGeo(r, x0, x1), r.frozen ? iceMat : waterMat));
     water.renderOrder = 1; water.receiveShadow = !!r.frozen;
     if (r.bridge) {
-      const b = add(new THREE.Mesh(M.bridgeGeo(BRIDGE_HW, r.span, z => T.deckY(r, z), r.z0, WL), landMat));
+      const b = add(new THREE.Mesh(M.bridgeGeo(BRIDGE_HW, r.span, z => T.deckY(r, z), r.z0, WL, !MZ('bridge')), landMat));
       b.position.z = r.z0; b.castShadow = true; b.receiveShadow = true;
+      if (MZ('bridge')) { const d = add(new THREE.Mesh(meshyDeckGeo(BRIDGE_HW + 0.15, r.span, z => T.deckY(r, z), r.z0, 'deck'), meshyMat('bridge'))); d.position.z = r.z0; d.castShadow = true; d.receiveShadow = true; }
       for (const s of [-1, 1]) for (let zz = -r.span; zz < r.span - 0.3; zz += 1.6) {
         const z = r.z0 + zz + 0.8, gy = T.deckY(r, z), d = M.PROP_DEFS.rail;
-        vis.props.push({ type: 'rail', def: d, x: s * (BRIDGE_HW - 0.12), z, gy, yaw: 0, s: 1, y: gy + d.cy, hx: d.hx, hy: d.hy, hz: d.hz, broken: false });
+        vis.props.push({ type: 'rail', def: d, x: s * (BRIDGE_HW - 0.12), z, gy, yaw: s > 0 ? 0 : Math.PI, s: 1, y: gy + d.cy, hx: d.hx, hy: d.hy, hz: d.hz, broken: false });
       }
-      vis.propMesh = instanced(RAIL, propMat, vis.props, (p, m) => composeYaw(p.x, p.gy, p.z, p.yaw, 1, 1, 1, m), null, true);
+      vis.propMesh = instanced(RAIL, railMat, vis.props, (p, m) => composeYaw(p.x, p.gy, p.z, p.yaw, 1, 1, 1, m), null, true);
       vis.objs.push(vis.propMesh);
       if (r.forest) { // timber arches and lanterns
         const f = add(new THREE.Mesh(M.bridgeFrameGeo(BRIDGE_HW, r.span, z => T.deckY(r, z), r.z0), landGlowMat));
@@ -673,8 +793,9 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
         const ux = -sl / n, uz = 1 / n, hA = T.terrainH(x - ux * span, zr - uz * span), hB = T.terrainH(x + ux * span, zr + uz * span);
         if (Math.abs(hA - hB) > 1.0 || Math.min(hA, hB) < WL + 0.2 || Math.max(hA, hB) > 6) continue;
         const base = Math.max(hA, hB) - 0.1, deck = z => base + 0.75 * (1 - Math.min(1, (z / span) ** 2));
-        const fb = add(new THREE.Mesh(M.bridgeGeo(1.15, span, deck, 0, WL), landMat));
+        const fb = add(new THREE.Mesh(M.bridgeGeo(1.15, span, deck, 0, WL, !MZ('bridge')), landMat));
         fb.position.set(x, 0, zr); fb.rotation.y = Math.atan2(ux, uz); fb.castShadow = true; fb.receiveShadow = true;
+        if (MZ('bridge')) { const d = add(new THREE.Mesh(meshyDeckGeo(1.15, span, deck, 0, 'hi'), meshyMat('bridge'))); d.position.copy(fb.position); d.rotation.y = fb.rotation.y; d.castShadow = true; d.receiveShadow = true; }
         const fr = add(new THREE.Mesh(M.bridgeFrameGeo(1.15, span, deck, 0, 1.5), landGlowMat));
         fr.position.copy(fb.position); fr.rotation.y = fb.rotation.y; fr.castShadow = true;
         made++; i++;
@@ -799,9 +920,31 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
       const c = new THREE.ConeGeometry(r * 0.3, h * 0.3, seg); c.rotateY(hash2(i, 6) * 3); c.translate(Math.sin(a) * d, h * 0.85 - 7.5, Math.cos(a) * d); snowG.push(c);
     }
     const mergeG = gs => { const pos = []; for (const g of gs) { const ng = g.toNonIndexed(); pos.push(...ng.attributes.position.array); } const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); o.computeVertexNormals(); return o; };
-    const rm = new THREE.Mesh(mergeG(rockG), mtnRock), sm = new THREE.Mesh(mergeG(snowG), mtnSnow);
-    rm.frustumCulled = sm.frustumCulled = false;
-    mountains.add(rm, sm);
+    if (!MZ('mountain')) {
+      const rm = new THREE.Mesh(mergeG(rockG), mtnRock), sm = new THREE.Mesh(mergeG(snowG), mtnSnow);
+      rm.frustumCulled = sm.frustumCulled = false;
+      mountains.add(rm, sm);
+    }
+    rockG.concat(snowG).forEach(g => g.dispose());
+  }
+  // The hand-painted Meshy mountain, in a ring of 32: hazed with the biome's mountain colour, and capped
+  // (above 60% of its height, much lower in the Snow Mountains) with the biome's snow colour, like the simple cones were.
+  const mtnCap = { value: new THREE.Color('#ffffff') }, mtnLine = { value: 0.6 };
+  const mtnTex = MZ('mountain') && texToon('mountain', { fog: false });
+  if (mtnTex) {
+    mtnTex.onBeforeCompile = sh => {
+      sh.uniforms.uCap = mtnCap; sh.uniforms.uLine = mtnLine;
+      sh.vertexShader = 'varying float vH;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvH = position.y;');
+      sh.fragmentShader = 'uniform vec3 uCap; uniform float uLine; varying float vH;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, uCap * (0.82 + 0.18 * texture2D(map, vMapUv).g), smoothstep(uLine, uLine + 0.2, vH) * 0.9);');
+    };
+    mtnTex.customProgramCacheKey = () => 'mtn-tex';
+    const N = 32, mm = new THREE.InstancedMesh(MESHY.mountain.parts.hi, mtnTex, N);
+    for (let i = 0; i < N; i++) {
+      const a = (i / N) * Math.PI * 2 + hash2(i, 1) * 0.18, h = 150 + hash2(i, 2) * 250, w = h * (0.72 + hash2(i, 3) * 0.38), d = 1170 + hash2(i, 5) * 230;
+      mm.setMatrixAt(i, composeYaw(Math.sin(a) * d, -10, Math.cos(a) * d, hash2(i, 6) * 6.28, w, h, w, _m4));
+    }
+    mm.frustumCulled = false;
+    mountains.add(mm);
   }
   scene.add(mountains);
 
@@ -1431,6 +1574,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     sun.target.position.copy(ctx.focus);
     U.cloudAmt.value = 0.16 + 0.06 * Math.sin(t * 0.03);
     applyMood(dt, t);
+    if (mtnTex) { mtnTex.color.copy(mtnRock.color).lerp(WHITE, 0.3); mtnCap.value.copy(mtnSnow.color); mtnLine.value = 0.6 - BW[3] * 0.36; }
 
     stream(cam.z, ctx.budget || 7, cam.y);
     streamRivers(cam.z);
