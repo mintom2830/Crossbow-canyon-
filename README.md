@@ -535,6 +535,39 @@ Measured with the CPU slowed 4× (about a mid-range phone), whole throws with up
 The 310 ms freeze at the start of a replay is gone, and the frame where the throw leaves the hand went from about
 60 ms to about 40 ms the first time (about 20 ms after that).
 
+## Softer, cleaner cartoon look
+The thick black sketch lines are gone. The game now looks more like a polished cartoon: thin, smooth, coloured edges,
+soft shading and soft shadows. The map, the throws, the physics, the controls and every upgrade are unchanged.
+
+**Thin coloured outlines**
+- Lines are about 60% thinner (about one screen point wide) and smooth, with no jagged steps.
+- They are no longer black. Each line is a deeper shade of the thing it outlines: dark green on trees and bushes, warm
+  brown on trunks and fences, soft dark grey on rocks, a deeper skin and shirt colour on the thrower.
+- Only the outer shape of a thing gets a line. Bends and folds inside a tree or a rock (and hills seen side-on) don't,
+  so trees and rocks no longer look scribbled.
+- Lines fade with distance. Far hills and mountains have none, so the background stays soft and painterly.
+- No lines at all on grass, flowers, leaves or coins. The coins inside the boost rings used to make rows of black dots
+  when seen edge-on; now the rings have only their clean glowing edge.
+- Clouds get a very faint blue-grey edge instead of a dark one.
+- The lines are found from how far away each pixel is, in the same final pass as the colour grade. That pass now reads
+  5 depth values per pixel instead of 9, so it is a little lighter for phones, and lines don't flicker as you move.
+
+**Softer light and shadows**
+- Shadows are softer at their edges, slightly lighter, and tinted blue instead of grey-black, like shade outdoors.
+- The shadow under each thing that rests on the ground is the same soft blue.
+- The bright rim light around the edges of things is gentler and fades in over a wider band, so edge-on shapes no
+  longer get a thin bright line along them.
+- Colours are slightly softer and more pastel, with dark areas kept warm instead of going black.
+
+**Impact marks.** Where a throw hits the ground, the mark is now an uneven, soft-edged splat with a few scattered
+flecks, instead of a hard round ring. The ring of earth thrown up around a crater is now a dozen uneven, rounded lumps
+and a few clods, each crater a little differently stretched, instead of a smooth doughnut.
+
+**The buttons and panels.** The hand-drawn style is kept, but the heavy black borders are now thin, each in a deeper
+shade of the button's own colour (pink on a pink button, mint on a mint one), and the hard black drop shadows are now
+soft coloured ones. Text keeps a thin outline so it stays easy to read over the sky and the grass. The gauges have
+softer lines too, and each area's name tag has a border in that area's colour.
+
 ## Development
 The game source is in `src/` (it uses [three.js](https://threejs.org)). `index.html` is generated from it:
 
@@ -562,8 +595,8 @@ npm run build   # bundles src/boot.js, src/main.js, the 3D models and three.js i
 | `synth.js` | Sound synthesis: footsteps, impacts by surface, knocks, breaking wood, coins, birdsong and wings, each rendered in code from thumps, filtered noise, swarms of tiny clicks, ringing partials and gliding tones |
 | `sound.js` | The sound engine: one mix with a limiter and an outdoor reverb, sounds placed where they happen (pan, distance), banks of variations rendered ahead of time |
 | `ambience.js` | Ambient sound for each area: the wind (two turbulent streams, a rumble, a whistle in the gusts), leaves, water, insects, birds singing from around you |
-| `post.js` | Post-processing: the multisampled HDR scene target, glow, sun rays, haze toward the sun, colour grade per area and mood, vignette, and the automatic quality levels |
-| `look.js` | The cartoon rim light, patched into three.js's built-in shaders |
+| `post.js` | Post-processing: the multisampled HDR scene target, glow, sun rays, haze toward the sun, the thin coloured outlines, colour grade per area and mood, vignette, and the automatic quality levels |
+| `look.js` | The cartoon rim light, patched into three.js's built-in shaders, and the helper that keeps a material free of outlines (grass, leaves, coins) |
 | `noise.js`, `geo.js` | Noise functions and mesh-building helpers |
 | `boot.js` | Starting point: unpacks the 3D models, then starts the game |
 | `shopview.js` | The 3D pictures in the shop: a small renderer of its own draws each thing to throw once as a picture, and turns the chosen one on its own canvas |

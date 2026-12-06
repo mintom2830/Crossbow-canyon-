@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import './look.js'; // cartoon rim light, patched into the built-in shaders first
+import { noLine } from './look.js'; // (importing it first patches the cartoon rim light into the built-in shaders)
 import { createPost } from './post.js';
 import { createWorld } from './world.js';
 import { createWildlife } from './wildlife.js';
@@ -589,11 +589,11 @@ let pads = [];
 
 // ---------- Coins ----------
 const coinGeo = new THREE.CylinderGeometry(1.0, 1.0, 0.18, 28); coinGeo.rotateX(Math.PI / 2);
-const coinMat = std(0xffd23a, { metalness: 0.1, roughness: 0.35, emissive: 0xffa800, emissiveIntensity: 0.55 });
+const coinMat = noLine(std(0xffd23a, { metalness: 0.1, roughness: 0.35, emissive: 0xffa800, emissiveIntensity: 0.55 }));
 let coins = [];
 // Rare finds that can replace a coin (Luck makes them more common): a gem pays 4 coins, a lucky star 12.
 const gemGeo = new THREE.OctahedronGeometry(0.85, 0); gemGeo.scale(1, 1.45, 1);
-const gemMat = std(0x5ef0ff, { emissive: 0x1a9cff, emissiveIntensity: 0.75, roughness: 0.15, metalness: 0.2, flatShading: true });
+const gemMat = noLine(std(0x5ef0ff, { emissive: 0x1a9cff, emissiveIntensity: 0.75, roughness: 0.15, metalness: 0.2, flatShading: true }));
 const starGeo = (() => {
   const sh = new THREE.Shape();
   for (let i = 0; i < 10; i++) {
@@ -603,8 +603,8 @@ const starGeo = (() => {
   const g = new THREE.ExtrudeGeometry(sh, { depth: 0.28, bevelEnabled: true, bevelSize: 0.08, bevelThickness: 0.08, bevelSegments: 1 });
   g.center(); return g;
 })();
-const starMat = std(0xffe14d, { emissive: 0xffa800, emissiveIntensity: 0.85, metalness: 0.3, roughness: 0.3 });
-const goldenMat = std(0xffe066, { metalness: 0.45, roughness: 0.25, emissive: 0xffb000, emissiveIntensity: 1.15 });
+const starMat = noLine(std(0xffe14d, { emissive: 0xffa800, emissiveIntensity: 0.85, metalness: 0.3, roughness: 0.3 }));
+const goldenMat = noLine(std(0xffe066, { metalness: 0.45, roughness: 0.25, emissive: 0xffb000, emissiveIntensity: 1.15 }));
 const PICKS = {
   coin: { geo: coinGeo, mat: coinMat, mult: 1, color: '#ffd84a' },
   golden: { geo: coinGeo, mat: goldenMat, mult: 100, color: '#ffd84a', label: '🪙 GOLDEN COIN!', scale: 2.4 },

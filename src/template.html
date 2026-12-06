@@ -498,6 +498,157 @@
 </style>
 </head>
 <body>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Gaegu:wght@700&display=swap">
+<style id="cuteStyle">
+/* ===== Cute pastel look: cream, pink, mint and sky fills. Each panel has a thin border in a deeper shade of its own
+   colour and a soft shadow (no heavy black ink); text stays dark and clear; big words are white with a thin outline. ===== */
+:root{--ink:#45322f;--cream:#fff7ea;--pink:#ffc8da;--rose:#d4567e;--mint:#bdf0cf;--leaf:#3c9a68;--sky:#c8f1fb;--peach:#ffd9b0;--lemon:#ffe58f;--lav:#e3d5ff;--soft:#8a6a5c;
+  --lCream:#cfae98;--lPink:#dc8aa8;--lMint:#78c495;--lLemon:#d6b04c;--lSky:#7fbdd2;--lPeach:#dda271;--lLav:#a891da;--lCard:#e0cdc1;
+  --soft-sh:0 6px 14px rgba(69,50,47,.13);
+  --ol:1.5px 0 0 #7d4c5c,-1.5px 0 0 #7d4c5c,0 1.5px 0 #7d4c5c,0 -1.5px 0 #7d4c5c,1px 1px 0 #7d4c5c,-1px 1px 0 #7d4c5c,1px -1px 0 #7d4c5c,-1px -1px 0 #7d4c5c;
+  --drop:0 3px 0 rgba(125,76,92,.55),0 4px 12px rgba(69,50,47,.22);
+  --halo:1.5px 0 0 #fff,-1.5px 0 0 #fff,0 1.5px 0 #fff,0 -1.5px 0 #fff,1px 1px 0 #fff,-1px 1px 0 #fff,1px -1px 0 #fff,-1px -1px 0 #fff,0 0 6px #fff}
+html,body{font-family:"Fredoka",ui-rounded,system-ui,sans-serif;background:var(--sky)}
+.gl{display:none}
+#loading{background:var(--sky);color:var(--ink);font:700 36px "Gaegu",system-ui,sans-serif}
+#letterbox::before,#letterbox::after{background:var(--ink)}
+/* top pills */
+.pill{background:var(--cream);border:1.5px solid var(--lCream);color:var(--ink);text-shadow:none;box-shadow:0 2px 0 var(--lCream),var(--soft-sh);font-weight:600;letter-spacing:0}
+.coin{background:var(--lemon);box-shadow:inset 0 0 0 1.5px var(--lLemon)}
+.coin::after{color:var(--ink);text-shadow:none;font-family:"Fredoka",sans-serif}
+#money{color:var(--ink);text-shadow:none;font-weight:700}
+#plusBtn{background:var(--mint);border:1.5px solid var(--lMint);color:#2f6e49;text-shadow:none;box-shadow:0 2px 0 var(--lMint);font:700 22px/22px "Fredoka",sans-serif}
+#area.b0{background:#d4f5c9;border-color:#8fcf7f}#area.b1{background:#c3ecd2;border-color:#7cc497}#area.b2{background:#ffe2bd;border-color:#ddaa6a}#area.b3{background:#dcf2ff;border-color:#8dbfe0}#area.b4{background:#e9dcff;border-color:#aa93dc}
+#area.b0{box-shadow:0 2px 0 #8fcf7f,var(--soft-sh)}#area.b1{box-shadow:0 2px 0 #7cc497,var(--soft-sh)}#area.b2{box-shadow:0 2px 0 #ddaa6a,var(--soft-sh)}#area.b3{box-shadow:0 2px 0 #8dbfe0,var(--soft-sh)}#area.b4{box-shadow:0 2px 0 #aa93dc,var(--soft-sh)}
+#cond{border-width:1.5px;font-weight:600}
+/* shop sign */
+#shopBtn .awning{background:repeating-linear-gradient(90deg,#ff9ec0 0 14px,var(--cream) 14px 28px);box-shadow:inset 0 0 0 1.5px var(--lPink)}
+#shopBtn .awning::after{background:radial-gradient(circle at 7px 0,#ff9ec0 6.5px,transparent 7px) 0 0/28px 7px repeat-x,radial-gradient(circle at 21px 0,var(--cream) 6.5px,transparent 7px) 0 0/28px 7px repeat-x}
+#shopBtn .board{background:var(--pink);border:1.5px solid var(--lPink);box-shadow:0 3px 0 var(--lPink),var(--soft-sh)}
+#shopBtn b{color:var(--ink);text-shadow:none;font:700 27px/1 "Gaegu",sans-serif}
+#shopBtn:active .board{box-shadow:0 1px 0 var(--lPink)}
+/* aim gauge and power bar */
+#aim{background:var(--cream);border:1.5px solid var(--lCream);box-shadow:0 3px 0 var(--lCream),var(--soft-sh)}
+#gFace stop{stop-color:#e9f9ff}
+#aim svg path[fill="url(#gFace)"]{stroke:#9a7c72;stroke-width:1.75}
+#aim svg path[stroke="#06090e"]{stroke:#6d5550}
+#aim svg path[stroke="rgba(255,255,255,.4)"]{display:none}
+#gArc stop:nth-child(1){stop-color:#8fd3ff}#gArc stop:nth-child(2){stop-color:#9ff0d0}#gArc stop:nth-child(3){stop-color:#fff09a}#gArc stop:nth-child(4){stop-color:#ffc79a}#gArc stop:nth-child(5){stop-color:#ff9ec0}
+#aim svg line{stroke:#6d5550}
+#gNdl stop{stop-color:#ff9ec0}
+#needleG polygon{stroke:#b04f74;stroke-width:1.25}
+#gHub stop{stop-color:var(--lemon)}
+#aim svg circle[fill="url(#gHub)"]{stroke:var(--lLemon);stroke-width:1.5}
+#angleText{fill:var(--ink);stroke:var(--cream);font-family:"Gaegu",sans-serif;font-style:normal;font-size:34px}
+.plabel{color:var(--ink);text-shadow:none;font:700 25px "Gaegu",sans-serif}
+#powerBar{background:#fbe9ef;box-shadow:0 0 0 1.5px var(--lPink)}
+#powerBar::after{background:repeating-linear-gradient(90deg,transparent 0 22px,rgba(69,50,47,.16) 22px 23.5px)}
+#powerFill{background:linear-gradient(90deg,#9ff0d0 0,#fff09a 40%,#ffc79a 70%,#ff9ec0 100%) 0 0/220px 100% no-repeat;box-shadow:inset 0 3px 0 rgba(255,255,255,.65)}
+#powerBar .great{background:rgba(255,255,255,.4);border-left:1.5px dashed #9a7c72}
+#powerBar .perfect{background:rgba(255,158,192,.5);border-left:1.5px solid var(--rose)}
+#powerBar.hot{box-shadow:0 0 0 1.5px var(--lPink),0 0 14px 5px rgba(255,158,192,.95)}
+/* the big tap button */
+#hint{background:var(--pink);border:1.5px solid var(--lPink);box-shadow:0 4px 0 var(--lPink),var(--soft-sh)}
+#hint::before,#hint::after{background:var(--lPink);box-shadow:none;width:7px;height:7px;margin-top:-3.5px}
+#hint .ht{font-style:normal}
+#hint small{color:var(--ink);text-shadow:none;font:700 21px "Gaegu",sans-serif;letter-spacing:.3px}
+#hint b{color:#fff;font:700 48px/1 "Gaegu",sans-serif;letter-spacing:1px;text-shadow:var(--ol),var(--drop)}
+#hint em{color:var(--rose);font-weight:600}
+#hint .tgt{filter:none}
+#hint .tgt circle[fill="#e8322b"]{fill:#ff9ec0}
+#hint .tgt circle[stroke="#6a1008"]{stroke:#b04f74}
+#hint .tgt line[stroke="#5a3000"]{stroke:#7a5a40}
+#hint .tgt path[fill="#ff5a3a"]{fill:#ff9ec0;stroke:#b04f74}
+#hint .tgt circle[fill="#5a3000"]{fill:#7a5a40}
+/* other buttons */
+.gbtn,#result button,#shop button.close{background:var(--pink);border:1.5px solid var(--lPink);color:var(--ink);text-shadow:none;box-shadow:0 3px 0 var(--lPink),var(--soft-sh);font:700 25px/1 "Gaegu",sans-serif}
+#result button:active,#shop button.close:active{box-shadow:0 1px 0 var(--lPink)}
+#result #replayBtn{background:var(--sky);border-color:var(--lSky);box-shadow:0 3px 0 var(--lSky),var(--soft-sh);text-shadow:none}
+#boostBtn{background:var(--peach);border:1.5px solid var(--lPeach);color:var(--ink);text-shadow:none;box-shadow:0 3px 0 var(--lPeach),0 0 18px rgba(255,170,120,.8);font:700 27px/1.05 "Gaegu",sans-serif}
+#boostBtn b{color:var(--rose)}
+#boostBtn span{text-shadow:none;font-family:"Fredoka",sans-serif}
+/* after a throw */
+#result{background:var(--cream);color:var(--ink);border:1.5px solid var(--lCream);box-shadow:0 4px 0 var(--lCream),0 10px 26px rgba(69,50,47,.16);border-radius:22px}
+#result h2{font-family:"Gaegu",sans-serif;font-size:40px}
+#result .earn{color:var(--rose)}#result .best{color:var(--leaf)}
+#result .extras,#result .small{color:var(--soft)}
+#result .jpLine{color:#a24fcf;text-shadow:none}
+#rewards .chip{background:var(--cream);color:var(--ink);border:1.5px solid var(--lCream);box-shadow:0 2px 0 var(--lCream),var(--soft-sh);font-weight:600}
+#rewards .chip b{color:var(--rose)}
+#rewards .chip.total{background:var(--lemon);border-color:var(--lLemon);box-shadow:0 2px 0 var(--lLemon),var(--soft-sh);color:var(--ink)}
+#rewards .chip.best{background:var(--lav);border-color:var(--lLav);box-shadow:0 2px 0 var(--lLav),var(--soft-sh);color:var(--ink)}#rewards .chip.best b{color:var(--ink)}
+#rewards .tail{background:linear-gradient(var(--lCream),rgba(207,174,152,.1))}
+.moneyPlus{color:var(--leaf);text-shadow:var(--halo)}
+.flyCoin{background:var(--lemon);box-shadow:inset 0 0 0 1.5px var(--lLemon)}.flyCoin::after{color:var(--ink)}
+/* banners and floating words: white or pastel letters with a thin outline, like stickers */
+#flexTitle{color:#fff;font:700 min(42px,9.4vw)/1.1 "Gaegu",sans-serif;letter-spacing:.5px;text-shadow:var(--ol),var(--drop)}
+#flexSub{color:var(--ink);text-shadow:var(--halo);font-weight:600}
+#toasts div{color:var(--ink);text-shadow:var(--halo);font-weight:700}#toasts div b{color:var(--rose)}
+#timing .t{font-family:"Gaegu",sans-serif;font-size:clamp(44px,12vw,62px)}
+#timing.perfect .t{color:var(--lemon);text-shadow:var(--ol),var(--drop)}
+#timing.great .t{color:var(--sky);text-shadow:var(--ol),var(--drop)}
+#timing .s{color:var(--ink);text-shadow:var(--halo);font-weight:600}
+#comboN{font-family:"Gaegu",sans-serif;font-size:58px;text-shadow:var(--ol),var(--drop)}
+#comboL{color:var(--ink);text-shadow:var(--halo)}#comboM{color:var(--rose);text-shadow:var(--halo)}
+#stampN{color:#fff;font-family:"Gaegu",sans-serif;text-shadow:var(--ol),var(--drop),0 0 26px rgba(255,190,215,.85)}
+#stampS{color:var(--ink);text-shadow:var(--halo)}#stampS .nb{color:var(--rose)}
+.uchip{background:var(--cream);color:var(--ink);border:1.5px solid var(--lCream);box-shadow:0 2px 0 var(--lCream)}
+.uchip i{border:1.5px solid var(--lCream)}.uchip b{color:var(--ink)}
+/* replay and jackpot */
+#rpCap{background:var(--cream);color:var(--ink);border-left-color:var(--rose)}#rpCap span{color:var(--rose)}
+#rpCap b{font-family:"Gaegu",sans-serif}
+#rpCap.big b{color:#fff;text-shadow:var(--ol),var(--drop)}#rpCap.big span{color:var(--ink);text-shadow:var(--halo)}
+#jpTitle span{color:var(--lemon);font-family:"Gaegu",sans-serif;text-shadow:var(--ol),var(--drop),0 0 26px rgba(255,210,140,.9)}
+.reel{border-color:var(--lLav);background:var(--lav);box-shadow:0 4px 0 var(--lLav),0 0 30px rgba(255,200,230,.8)}
+#jpStrip div{color:#fff;font-family:"Gaegu",sans-serif;text-shadow:var(--ol)}
+#jpAmount{color:#fff;text-shadow:var(--ol),var(--drop)}#jpAmount.big{color:var(--mint)}
+/* the shop */
+#shop{background:#fdf1e4;color:var(--ink)}
+.shopTop{background:rgba(253,241,228,.96);border-bottom:1.5px solid var(--lCard);box-shadow:0 4px 12px rgba(69,50,47,.08)}
+.shopTitle{font:700 32px "Gaegu",sans-serif}
+#shopMoney{background:var(--lemon);color:var(--ink);box-shadow:0 0 0 1.5px var(--lLemon)}
+#shop .x{background:var(--pink);color:var(--ink);border:1.5px solid var(--lPink)}
+.chip{background:#fff;color:var(--ink);box-shadow:0 0 0 1.5px var(--lCard)}
+.chip .mini{background:#f1dfd3}.chip .mini i{background:linear-gradient(90deg,#ff9ec0,#ffd27a)}
+.chip.jp{background:var(--lav);color:var(--ink);box-shadow:0 0 0 1.5px var(--lLav)}.chip.test{background:var(--mint);color:var(--ink);box-shadow:0 0 0 1.5px var(--lMint)}
+.tabs{background:#f3e0cf;box-shadow:inset 0 0 0 1.5px var(--lCard)}
+.tabs button{color:var(--soft)}
+.tabs button.on{background:#fff;color:var(--ink);box-shadow:0 0 0 1.5px var(--lCream),0 2px 6px rgba(69,50,47,.12)}
+#feature{background:var(--sky);box-shadow:inset 0 0 0 1.5px var(--lSky)}
+#feature .fdesc,.item .desc,#bodyInfo .desc,.utile .more,.atile .ad,.upSum,.stat{color:var(--soft)}
+.upSum b{color:var(--ink)}
+.stat .sb,.mbar,.lvbar,.atile .bar,.area .bar{background:#f1dfd3}
+.stat .sb i,.lvbar div,.mbar div{background:linear-gradient(90deg,#9ff0d0,#ffd27a)}
+.buy,.item button{background:var(--lemon);color:var(--ink);border:1.5px solid var(--lLemon);box-shadow:0 2px 0 var(--lLemon)}
+.buy:active{box-shadow:0 1px 0 var(--lLemon)}
+.buy:disabled,.item button:disabled{background:#efe3da;color:#a8928a;border-color:#dccabf;box-shadow:none}
+.buy.equipped,.item button.equipped{background:var(--mint);color:var(--ink);border-color:var(--lMint);box-shadow:0 2px 0 var(--lMint)}
+.card,.utile,.atile,.item,#bodyInfo{background:#fff;border:1.5px solid var(--lCard);box-shadow:0 2px 0 var(--lCard),0 4px 10px rgba(69,50,47,.07)}
+.card.sel{border-color:var(--rose);background:#fff3f7}
+.card.eq::before{background:var(--leaf)}
+.card .cx{background:var(--lemon);color:var(--ink);box-shadow:0 0 0 1.5px var(--lLemon)}
+.ucat{color:var(--ink);font:700 23px "Gaegu",sans-serif}
+.ucat::after{background:linear-gradient(90deg,var(--lCream),transparent)}
+.badge{background:conic-gradient(var(--c) calc(var(--p) * 1turn),#f1dfd3 0)}
+.badge::before{box-shadow:inset 0 0 0 1.5px rgba(69,50,47,.35)}
+.badge b{background:var(--ink)}
+.cat-throw .badge{--b1:#ffd8bf;--b2:#ffb08f;--c:#ff9e7a}
+.cat-ground .badge{--b1:#dcf8c8;--b2:#a3e2a4;--c:#6fcf8a}
+.cat-reward .badge{--b1:#fff3b8;--b2:#ffd56a;--c:#f5b93a}
+.cat-skill .badge{--b1:#dcf2ff;--b2:#a4d4ff;--c:#6fb3f0}
+.utile.max .badge{--c:#f5b93a}
+.utile .ufx{color:var(--ink)}.utile .ufx .nx,.item .next{color:var(--leaf)}
+.utile .info-i{background:var(--sky);color:var(--ink)}
+.item .lv,.item .note,.utile .more .note,#discN{color:var(--rose)}
+.perk{color:#a8928a}.perk b{color:var(--soft)}.perk.on{color:var(--ink)}.perk.on b{color:var(--rose)}
+.perkNote,#jpNote{background:var(--lav);color:var(--ink);border:1.5px solid var(--lLav)}
+.atile .ok{color:var(--leaf)}.atile .bar div,.area .bar div{background:linear-gradient(90deg,#9ff0d0,#7fd9a8)}
+.item .tag{color:var(--rose)}
+#shop h3{color:var(--rose)}
+#reset{color:#a8928a!important}
+@keyframes upFlash{from{background:#fff1c2}to{background:#fff}}
+</style>
 <canvas id="game"></canvas>
 <div id="letterbox"></div>
 <div id="replay">

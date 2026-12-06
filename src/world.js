@@ -11,6 +11,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { createDebris } from './debris.js';
 import { boxPoints, cylPoints, hullPoints, exchange } from './physics.js';
 import { slotsIn } from './discover.js';
+import { NO_LINE, noLine } from './look.js';
 
 const { LANE, WL, BRIDGE_HW, BIOMES, SURF, XMAX } = T;
 export const CH = 48; // chunk length (m) along the field
@@ -186,7 +187,8 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
           vColor.rgb = mix(vColor.rgb, vColor.rgb * instanceColor.rgb, aPetal);
         #endif`);
       sh.vertexShader = vs;
-      sh.fragmentShader = CLOUD_PARS + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + CLOUD_FRAG + PATCH_FRAG);
+      sh.fragmentShader = CLOUD_PARS + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + CLOUD_FRAG + PATCH_FRAG)
+        .replace('#include <dithering_fragment>', '#include <dithering_fragment>' + NO_LINE); // (grass and flowers get no outline)
     };
     mat.customProgramCacheKey = () => key;
     return mat;
@@ -1081,7 +1083,8 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
   const sun = new THREE.DirectionalLight(0xfff3dd, 2.4);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.radius = 2.5; // soft edges (PCF over a small disc)
+  sun.shadow.radius = 3.5; // soft edges (PCF over a small disc)
+  sun.shadow.intensity = 0.82; // shadows let a little sun through: softer, airier shade
   Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: 1, far: 260 });
   sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.04;
@@ -1185,7 +1188,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
         float fres = pow(1.0 - max(dot(n, v), 0.0), 2.0);
         float back = max(dot(-v, uSun), 0.0);
         col += uSunCol * uSunI * fres * (0.08 + 2.4 * pow(back, 8.0));
-        gl_FragColor = vec4(col, 1.0);
+        gl_FragColor = vec4(col, 0.5); // (0.5: a faint outline, see look.js)
         #include <fog_fragment>
       }`,
   });
@@ -1304,10 +1307,23 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     mat.customProgramCacheKey = () => key;
     return mat;
   };
-  const markTex = canvasTex(64, 64, (x, w) => {
-    const g = x.createRadialGradient(32, 32, 0, 32, 32, 31);
-    g.addColorStop(0, 'rgba(255,255,255,0.85)'); g.addColorStop(0.55, 'rgba(255,255,255,0.7)'); g.addColorStop(0.75, 'rgba(255,255,255,0.95)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-    x.fillStyle = g; x.fillRect(0, 0, w, w);
+  // an uneven, soft-edged splat: overlapping soft blobs (none of them centred, so the outline wobbles), a few
+  // flecks thrown out around it, and no hard rim
+  const markTex = canvasTex(128, 128, (x, w) => {
+    const blob = (cx, cy, r, a) => {
+      const g = x.createRadialGradient(cx, cy, 0, cx, cy, r);
+      g.addColorStop(0, `rgba(255,255,255,${a})`); g.addColorStop(0.5, `rgba(255,255,255,${a * 0.75})`); g.addColorStop(1, 'rgba(255,255,255,0)');
+      x.fillStyle = g; x.fillRect(cx - r, cy - r, r * 2, r * 2);
+    };
+    blob(64, 64, 40, 0.5);
+    for (let i = 0; i < 9; i++) {
+      const a = i / 9 * 6.283 + hash2(i, 71) * 0.6, d = 10 + hash2(i, 72) * 16;
+      blob(64 + Math.cos(a) * d, 64 + Math.sin(a) * d, 14 + hash2(i, 73) * 14, 0.28 + hash2(i, 74) * 0.2);
+    }
+    for (let i = 0; i < 16; i++) {
+      const a = hash2(i, 75) * 6.283, d = 34 + hash2(i, 76) * 22;
+      blob(64 + Math.cos(a) * d, 64 + Math.sin(a) * d, 2.5 + hash2(i, 77) * 4, 0.35);
+    }
   });
   const MAXD = 140;
   const decalGeo = new THREE.PlaneGeometry(1, 1); decalGeo.rotateX(-Math.PI / 2);
@@ -1330,6 +1346,8 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     decals.instanceMatrix.needsUpdate = true; decals.instanceColor.needsUpdate = true;
   }
   // ---------- Soft contact shadows ----------
+  // (in a deep cool blue-grey, as shade looks outdoors under a blue sky, not black)
+  const SHADE = new THREE.Color('#1b2633');
   // A dark, soft patch on the ground under things: it follows slopes and the water, and gets wider and fainter
   // as the thing rises. Moving things (thrown object, pieces, thrower, animals) ask for one each frame with
   // shadow(); trees, rocks and buildings get fixed ones when their chunk is built.
@@ -1341,7 +1359,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
   const MAXS = 128;
   const shGeo = new THREE.PlaneGeometry(1, 1); shGeo.rotateX(-Math.PI / 2);
   const sAlpha = new Float32Array(MAXS); shGeo.setAttribute('iAlpha', new THREE.InstancedBufferAttribute(sAlpha, 1).setUsage(THREE.DynamicDrawUsage));
-  const shadowMesh = new THREE.InstancedMesh(shGeo, iaPatch(new THREE.MeshBasicMaterial({ color: 0x000000, map: shadowTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), 'cshadow'), MAXS);
+  const shadowMesh = new THREE.InstancedMesh(shGeo, iaPatch(new THREE.MeshBasicMaterial({ color: SHADE, map: shadowTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), 'cshadow'), MAXS);
   shadowMesh.frustumCulled = false; shadowMesh.renderOrder = 1; shadowMesh.count = 0;
   scene.add(shadowMesh);
   let nShadow = 0;
@@ -1366,7 +1384,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
   }
   // fixed soft shadows under trees, rocks and buildings (one instanced mesh per chunk)
   const aoGeo = new THREE.PlaneGeometry(1, 1); aoGeo.rotateX(-Math.PI / 2);
-  const aoMat = new THREE.MeshBasicMaterial({ color: 0x000000, map: shadowTex, transparent: true, opacity: 0.3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const aoMat = new THREE.MeshBasicMaterial({ color: SHADE, map: shadowTex, transparent: true, opacity: 0.34, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   function addAO(ch, list) {
     if (!list.length) return;
     const m = new THREE.InstancedMesh(aoGeo, aoMat, list.length);
@@ -1395,7 +1413,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
   leafGeo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -0.11, 0.07, 0, 0, 0, 0, 0.11, -0.07, 0, 0], 3));
   leafGeo.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
   leafGeo.setIndex([0, 1, 2, 0, 2, 3]);
-  const leafMesh = new THREE.InstancedMesh(leafGeo, new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), MAXL);
+  const leafMesh = new THREE.InstancedMesh(leafGeo, noLine(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide })), MAXL);
   leafMesh.frustumCulled = false;
   for (let i = 0; i < MAXL; i++) { leafMesh.setMatrixAt(i, ZERO); leafMesh.setColorAt(i, _c.set('#8bc34a')); }
   scene.add(leafMesh);
@@ -2028,27 +2046,33 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
   // ---- Craters: a hard landing in soft ground throws up a rim of earth (and flattens the grass around it) ----
   const CRATER = { grass: '#7a5634', dirt: '#8f6842', mud: '#4f321b', sand: '#d9bd80', snow: '#eef4fb' }; // the earth under each soft surface
   const MAXK = 20;
+  // a soft, broken bank of earth round the hole: rounded lumps of uneven size, unevenly spaced (some overlapping,
+  // some gaps), low and smooth so it settles into the grass, and a few clods thrown farther out
   const rimGeo = (() => {
     const ps = [];
-    for (let i = 0; i < 13; i++) {
-      const a = (i / 13) * 6.283 + hash2(i, 41) * 0.3, rr = 0.84 + hash2(i, 42) * 0.2, sz = 0.2 + hash2(i, 43) * 0.12;
-      ps.push(part(new THREE.IcosahedronGeometry(sz, 0), '#ffffff', { p: [Math.cos(a) * rr, 0.02, Math.sin(a) * rr], s: [1.35, 0.5, 1.0], r: [0, -a, 0], grad: [0.7, 1.08] }));
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * 6.283 + (hash2(i, 41) - 0.5) * 0.5, rr = 0.78 + hash2(i, 42) * 0.24, sz = 0.13 + hash2(i, 43) * 0.15;
+      ps.push(part(new THREE.IcosahedronGeometry(sz, 1), '#ffffff', { p: [Math.cos(a) * rr, -sz * 0.12, Math.sin(a) * rr], s: [1.7, 0.5, 1.0], r: [0, -a + Math.PI / 2, 0], grad: [0.74, 1.05] }));
+    }
+    for (let i = 0; i < 5; i++) {
+      const a = hash2(i, 44) * 6.283, rr = 1.15 + hash2(i, 45) * 0.45, sz = 0.06 + hash2(i, 46) * 0.07;
+      ps.push(part(new THREE.IcosahedronGeometry(sz, 1), '#ffffff', { p: [Math.cos(a) * rr, sz * 0.1, Math.sin(a) * rr], s: [1.3, 0.65, 1.0], r: [0, -a, 0], grad: [0.78, 1.05] }));
     }
     return merge(ps);
   })();
-  const rims = new THREE.InstancedMesh(rimGeo, toon({ flatShading: true }), MAXK);
+  const rims = new THREE.InstancedMesh(rimGeo, toon(), MAXK);
   rims.frustumCulled = false; rims.receiveShadow = true;
   for (let i = 0; i < MAXK; i++) { rims.setMatrixAt(i, ZERO); rims.setColorAt(i, _c.set(0xffffff)); }
   scene.add(rims);
-  const rimState = Array.from({ length: MAXK }, () => ({ life: 0, p: V3(), q: new THREE.Quaternion(), s: 1 }));
+  const rimState = Array.from({ length: MAXK }, () => ({ life: 0, p: V3(), q: new THREE.Quaternion(), s: 1, sx: 1, sz: 1 }));
   let rimNext = 0;
   function crater(x, z, size, color) {
     const i = rimNext, st = rimState[i]; rimNext = (rimNext + 1) % MAXK;
     T.groundNormal(x, z, _n);
     st.q.setFromUnitVectors(UPV, _n).multiply(_q.setFromAxisAngle(UPV, Math.random() * 6.28));
-    st.p.set(x, T.groundHeight(x, z), z); st.s = size; st.life = 28;
+    st.p.set(x, T.groundHeight(x, z), z); st.s = size; st.life = 28; st.sx = 0.85 + Math.random() * 0.3; st.sz = 0.85 + Math.random() * 0.3;
     rims.setColorAt(i, _c.set(color)); rims.instanceColor.needsUpdate = true;
-    rims.setMatrixAt(i, _m4.compose(st.p, st.q, _s.set(size, size * 0.2, size))); rims.instanceMatrix.needsUpdate = true;
+    rims.setMatrixAt(i, _m4.compose(st.p, st.q, _s.set(size * st.sx, size * 0.2, size * st.sz))); rims.instanceMatrix.needsUpdate = true;
   }
   function updateRims(dt) {
     let dirty = false;
@@ -2061,7 +2085,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
       if (st.life <= 0) { rims.setMatrixAt(i, ZERO); dirty = true; continue; }
       if (grow < 1 || sink > 0) {
         const k = st.s, hgt = k * Math.min(1, grow) * (1 - sink) * (0.25 + 0.75 * Math.min(1, grow));
-        rims.setMatrixAt(i, _m4.compose(_p.copy(st.p).addScaledVector(UPV, -sink * 0.1 * k), st.q, _s.set(k, Math.max(0.001, hgt), k)));
+        rims.setMatrixAt(i, _m4.compose(_p.copy(st.p).addScaledVector(UPV, -sink * 0.1 * k), st.q, _s.set(k * st.sx, Math.max(0.001, hgt), k * st.sz)));
         dirty = true;
       }
     }

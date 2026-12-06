@@ -111,19 +111,58 @@ export function createPost(renderer) {
     tScene: { value: null }, tDepth: { value: null }, tBloom: { value: null }, tRays: { value: null }, ...view,
     uBloom: { value: 0 }, uRays: { value: 0 }, uHaze: { value: 0 }, uExp: { value: 1 }, uSat: { value: 1 }, uCon: { value: 1 },
     uSh: { value: new THREE.Vector3(1, 1, 1) }, uHi: { value: new THREE.Vector3(1, 1, 1) }, uSunCol: { value: new THREE.Color(1, 0.9, 0.7) },
-    uVig: { value: 0.22 }, uLime: { value: 0 }, uAspect: { value: 1 }, uTime: { value: 0 },
+    uVig: { value: 0.07 }, uLime: { value: 0 }, uAspect: { value: 1 }, uTime: { value: 0 },
+    uPx: { value: new THREE.Vector2(1 / 1024, 1 / 1024) }, uLineW: { value: 4 }, uCute: { value: 1 },
   };
   const finalM = pass(`uniform sampler2D tScene, tDepth, tBloom, tRays; varying vec2 vUv; ${GEOM} ${LUMA}
-    uniform float uBloom, uRays, uHaze, uExp, uSat, uCon, uVig, uAspect, uTime, uLime; uniform vec3 uSh, uHi, uSunCol;
+    uniform float uBloom, uRays, uHaze, uExp, uSat, uCon, uVig, uAspect, uTime, uLime; uniform vec3 uSh, uHi, uSunCol; uniform vec2 uPx; uniform float uLineW, uCute;
     vec3 toSRGB(vec3 c){ return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
     vec3 shoulder(vec3 x){ const float k = 0.82; return min(x, vec3(k)) + (1.0 - k) * (1.0 - exp(-max(x - k, 0.0) / (1.0 - k))); }
+    // ---- soft coloured outlines and a gentle pastel grade ----
+    // A line runs round the edge of a thing that stands well in front of what is behind it (its outline against the
+    // sky, or against ground some way behind), never along the folds inside it, so a tree gets one outline and not
+    // one per clump of leaves, and a character one clean silhouette. It is drawn in a deeper shade of the thing's own
+    // colour (dark green round leaves, brown round trunks, slate round rocks, blue-grey round clouds), about one
+    // screen point wide, and fades away with distance so far hills and mountains have none.
+    // The scene's alpha says what may have one: grass, flowers, coins and rings write 0 (none), clouds 0.5 (a very
+    // thin line at any distance), everything else 1.
+    float invD(vec2 uv){ return 1.0 / max(eyeDepth(texture2D(tDepth, uv).x), 0.05); }
+    // c: this pixel's 1/depth, n: its four neighbours' (left, right, down, up)
+    float lineK(float c, vec4 n, float dist, float cls){
+      // (bend: flat ground seen at a slant changes depth smoothly, so it is left alone; jump: only the near side of
+      // an edge gets the line, so it sits on the thing in front, in its colour)
+      float bend = max(2.0 * c - n.x - n.y, 2.0 * c - n.z - n.w);
+      float jump = c - min(min(n.x, n.y), min(n.z, n.w));
+      float m = min(bend, jump) / c; // how much farther away the thing behind is (0: touching, 1: the sky)
+      float cloud = 1.0 - abs(cls * 2.0 - 1.0), solid = smoothstep(0.6, 0.9, cls);
+      float t0 = mix(0.12 + min(dist, 250.0) * 0.0014, 0.3, cloud);
+      float near = 1.0 - smoothstep(30.0, 320.0, dist);
+      return smoothstep(t0, t0 * 1.8, m) * (solid * near + cloud * 0.6);
+    }
+    vec3 cuteLook(vec3 s, float k, float cls){
+      float lum = dot(s, LUMA);
+      vec3 p = mix(vec3(lum), s, 0.96);
+      p = 1.0 - (1.0 - p) * 0.93;
+      p += vec3(0.025, 0.0, 0.02) * (1.0 - lum) * (1.0 - lum);
+      p = mix(s, clamp(p, 0.0, 1.0), uCute);
+      // the line: a deeper shade of the colour here, never lighter than a mid-dark tone (so a sunlit or pale edge
+      // still gets a real line), except round clouds, where it stays a soft blue-grey
+      vec3 deep = pow(p, vec3(1.6)) * vec3(0.56, 0.61, 0.74);
+      deep *= min(1.0, mix(0.55, 0.3, step(0.75, cls)) / max(dot(deep, LUMA), 1e-3));
+      return mix(p, deep, k * 0.9 * uCute);
+    }
     void main(){
-      vec3 col = texture2D(tScene, vUv).rgb;
+      vec4 scene = texture2D(tScene, vUv); vec3 col = scene.rgb;
       vec3 r = ray(vUv);
-      float dist = eyeDepth(texture2D(tDepth, vUv).x) * length(r);
+      vec2 o = uPx * uLineW;
+      float zc = invD(vUv);
+      vec4 zn = vec4(invD(vUv - vec2(o.x, 0.0)), invD(vUv + vec2(o.x, 0.0)), invD(vUv - vec2(0.0, o.y)), invD(vUv + vec2(0.0, o.y)));
+      float dist = length(r) / zc;
       float c = max(dot(normalize(r), uSunDir), 0.0);
-      // light scattered in the air toward the sun, more with distance
-      float haze = smoothstep(120.0, 1500.0, dist) * (0.3 * pow(c, 6.0) + 0.4 * pow(c, 32.0)) * uHaze;
+      // light scattered in the air toward the sun, more with distance (at an edge, as far as the nearest thing there:
+      // the edge's pixel is mostly the thing in front, so it mustn't get the far hills' haze as a bright rim)
+      float hazeDist = length(r) / max(zc, max(max(zn.x, zn.y), max(zn.z, zn.w)));
+      float haze = smoothstep(120.0, 1500.0, hazeDist) * (0.3 * pow(c, 6.0) + 0.4 * pow(c, 32.0)) * uHaze;
       col = mix(col, max(col, uSunCol * 0.95), clamp(haze, 0.0, 0.6));
       col += texture2D(tBloom, vUv).rgb * uBloom;
       col += uSunCol * texture2D(tRays, vUv).r * uRays;
@@ -135,7 +174,8 @@ export function createPost(renderer) {
       // tame acid lime greens toward a richer grass green
       float lime = smoothstep(0.04, 0.3, s.g - max(s.r, s.b)) * smoothstep(0.35, 0.8, s.g);
       s = mix(s, s * vec3(0.86, 0.95, 1.0) + vec3(0.0, 0.0, 0.03), lime * uLime);
-      s = clamp((s - 0.5) * uCon + 0.5, 0.0, 1.0);
+      s = clamp((s - 0.5) * uCon + 0.5, 0.0, 1.0); float cls = clamp(scene.a, 0.0, 1.0); // (glowing see-through things add to the alpha: it can pass 1)
+      s = cuteLook(s, lineK(zc, zn, dist, cls), cls);
       vec2 v = (vUv - 0.5) * vec2(max(uAspect, 1.0), max(1.0 / uAspect, 1.0));
       s *= 1.0 - uVig * smoothstep(0.35, 0.95, length(v) * 1.25);
       s += (fract(sin(dot(gl_FragCoord.xy + uTime, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
@@ -163,6 +203,8 @@ export function createPost(renderer) {
     for (let i = 0; i < NB; i++) { down[i].setSize(bw, bh); if (i < NB - 1) up[i].setSize(bw, bh); bw = Math.max(1, bw >> 1); bh = Math.max(1, bh >> 1); }
     rayMask.setSize(Math.max(1, pw >> 2), Math.max(1, ph >> 2)); rayBlur.setSize(Math.max(1, pw >> 2), Math.max(1, ph >> 2));
     finalU.uAspect.value = w / h;
+    finalU.uPx.value.set(1 / pw, 1 / ph);
+    finalU.uLineW.value = Math.min(2.4, Math.max(1, renderer.getPixelRatio())); // about one screen point, whatever the pixel density
   }
   function setQuality(q, lock) {
     if (!QUALITY[q]) return qName;
