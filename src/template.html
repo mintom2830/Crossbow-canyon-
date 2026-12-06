@@ -558,6 +558,13 @@ html,body{font-family:"Fredoka",ui-rounded,system-ui,sans-serif;background:var(-
 #hint .tgt{filter:none}
 #hint .tgt circle[fill="#e8322b"]{fill:#ff9ec0}
 #hint .tgt circle[stroke="#6a1008"]{stroke:#b04f74}
+/* smaller: about 70% of its old width and height, half the area (tapping the scene does the same as tapping it) */
+#hint{width:min(264px,calc(100vw - 48px));min-height:0;align-self:center;padding:4px 14px 6px 8px;gap:4px;border-radius:18px;box-shadow:0 3px 0 var(--lPink),var(--soft-sh)}
+#hint .tgt{width:40px;height:40px;margin-left:4px}
+#hint .ht{padding-right:12px}
+#hint small{font-size:16px}
+#hint b{font-size:32px}
+#hint em{font-size:11px;margin-top:1px}
 #hint .tgt line[stroke="#5a3000"]{stroke:#7a5a40}
 #hint .tgt path[fill="#ff5a3a"]{fill:#ff9ec0;stroke:#b04f74}
 #hint .tgt circle[fill="#5a3000"]{fill:#7a5a40}
