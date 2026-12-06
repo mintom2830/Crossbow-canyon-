@@ -2628,6 +2628,7 @@ function footDown(i) { bodyRig.toeWorld(i, _ft); snd.step(groundUnder(_ft), 0.3,
 function releaseAt() { return THREE.MathUtils.clamp(0.3 - Math.PI / 2 - 0.6 * angle, -2.4, -0.2); }
 function update(dt, time) {
   const slow = 1 - meterSlow(lvl('meter'));
+  flushSmashes();
   if (rp.active) replayFrame(dt);
 
   // --- aiming meters ---
@@ -2835,12 +2836,19 @@ function checkArea(z) {
 }
 // Smashing a fence, crate, pumpkin... earns a little bonus (counted with the throw's money).
 let toastN = 0;
+// (several things smashed in the same moment make one message, not a pile of them)
+const smashes = { n: 0, bonus: 0, label: '' };
 function onSmash(def, bonus, pos) {
   if (!obj) return;
   obj.bonus += bonus; obj.smashed++;
-  toast(`💥 ${def.label}! <b>+${fmt(bonus)}</b>`);
+  smashes.n++; smashes.bonus += bonus; smashes.label = def.label;
   wildlife.startle(pos.x, pos.z, 10);
   hitStop = Math.max(hitStop, 0.035);
+}
+function flushSmashes() {
+  if (!smashes.n) return;
+  toast(smashes.n === 1 ? `💥 ${smashes.label}! <b>+${fmt(smashes.bonus)}</b>` : `💥 ${smashes.n} smashed! <b>+${fmt(smashes.bonus)}</b>`);
+  smashes.n = 0; smashes.bonus = 0;
 }
 // The object lands on a giant trampoline mushroom: it is flung high and on down the field.
 function onTramp(pos, v, tp) {

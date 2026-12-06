@@ -400,7 +400,11 @@ export function createWildlife({ scene, world, emit, burst, sfx, hooks, gradient
   // ---------- Behaviour ----------
   const threat = { on: false, x: 0, y: 0, z: 0, sp: 0 };
   const startles = [];
-  function startle(x, z, r) { startles.push({ x, z, r, t: 0 }); }
+  // (things breaking right next to each other at once count as one fright: fewer checks for every animal)
+  function startle(x, z, r) {
+    for (const s of startles) if (s.t < 0.05 && Math.abs(s.x - x) + Math.abs(s.z - z) < 4) { s.r = Math.max(s.r, r); return; }
+    startles.push({ x, z, r, t: 0 });
+  }
 
   function fleeFrom(e, K, x, z, t) {
     const a = Math.atan2(e.x - x, e.z - z) + rr(-0.5, 0.5);
