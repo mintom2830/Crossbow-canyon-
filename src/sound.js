@@ -146,8 +146,9 @@ export function createSound() {
     for (const k of Syn.BIRDS) q(R.bird(k));
     q(R.flap(3)); q(R.alarm());
   }
-  // Once a frame. calm: nothing much is happening (where there is no worker, sounds are rendered then).
-  function idle(calm = true) { if (rnd) rnd.tick(calm); }
+  // Once a frame (the game loop): a new frame's sounds may start. calm: nothing much is happening (where there
+  // is no worker, sounds are rendered then).
+  function idle(calm = true) { frameN = 0; frameT = performance.now(); if (rnd) rnd.tick(calm); }
 
   // Where a sound is heard from: quieter, duller, more echo and panned to its side the further away it is.
   const _r = [0, 0, 0];
@@ -173,9 +174,10 @@ export function createSound() {
     const vol = o.vol ?? 0.3;
     if (!vol || (voices >= MAXV && !o.prio)) return;
     // at most a few new sounds each frame (prio ones still get through): a pile-up of crashes would
-    // otherwise build dozens of audio nodes at once, and nobody can hear them apart anyway
+    // otherwise build dozens of audio nodes at once, and nobody can hear them apart anyway. (Counted per
+    // game frame, however long it takes; a short window instead when no frames run, as in the menus.)
     const now = performance.now();
-    if (now - frameT > 12) { frameT = now; frameN = 0; }
+    if (now - frameT > 100) { frameT = now; frameN = 0; }
     if (++frameN > (o.prio ? 10 : 5)) return;
     const t = ctx.currentTime + (o.delay || 0);
     const src = ctx.createBufferSource(); src.buffer = b;

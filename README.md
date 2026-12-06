@@ -382,7 +382,20 @@ each. Nothing new has to be made in that moment:
 - **The ground is looked up less.** Each piece remembers the ground (height, slope, surface) and water under it, and
   looks again only once it has moved a few centimetres; pieces flying high skip it altogether. Falling leaves and
   drifting seeds do the same. The thrown object itself still reads the ground exactly, every step.
+- **One message, one fright.** Several things smashed in the same moment make one message ("💥 3 smashed!"), and
+  breaks right next to each other scare the animals once.
 
+Measured with the CPU slowed 4× (about a mid-range phone) and everything within 28 m of the lane set off at once
+(32 props smashed, 7 shoved, a rock shattered, 4 trees shaken, 9 hard landings); the middle of three runs:
+
+| | Before | Now |
+|---|---|---|
+| First second after: average frame | 11.7 ms | **7.5 ms** |
+| First second after: slowest 5% of frames | 19.1 ms | **12.4 ms** |
+| First second after: worst frame | 23.9 ms | **14.8 ms** |
+| Frames over 16.7 ms (60 fps) in the 5 s after | 11 | **0** |
+| Debris physics, per frame | 3.0 ms | **2.1 ms** |
+| Aiming, just after the sound starts: average / worst frame | 23 / 231 ms | **6 / 44 ms** |
 
 ## Things to throw
 Rock → Baseball → Football → Frisbee (glides) → Rubber Chicken (super bouncy) → Pocket Rocket (has thrust) → Tiny UFO.
