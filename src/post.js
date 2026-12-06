@@ -145,7 +145,9 @@ export function createPost(renderer) {
 
   // ---------- quality ----------
   const params = new URLSearchParams(location.search);
-  let qName = QUALITY[params.get('gfx')] ? params.get('gfx') : (QUALITY[localStorage.getItem(KEY)] ? localStorage.getItem(KEY) : 'high');
+  let stored = null;
+  try { stored = localStorage.getItem(KEY); } catch (e) { /* storage blocked (private mode, some embedded pages): use the default */ }
+  let qName = QUALITY[params.get('gfx')] ? params.get('gfx') : (QUALITY[stored] ? stored : 'high');
   let locked = !!QUALITY[params.get('gfx')], W = 1, H = 1;
   const perf = { n: 0, sum: 0, sq: 0, warm: 6 };
   function setSize(w, h) {

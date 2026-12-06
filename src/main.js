@@ -87,7 +87,20 @@ const meterSlow = l => 0.15 * l;                               // how much slowe
 // =====================================================================
 const SAVE_KEY = 'tossTycoonSave_v1';
 let save = { money: 0, best: 0, owned: ['rock'], equipped: 'rock', up: {}, area: 0 };
-try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s) save = Object.assign(save, s); } catch (e) { /* fresh save */ }
+try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && typeof s === 'object') save = Object.assign(save, s); } catch (e) { /* fresh save */ }
+// Repair anything odd in the save (hand-edited, from an older version, or half-written) so it can't break the game.
+{
+  const num = (v, max = Infinity) => (typeof v === 'number' && isFinite(v) && v > 0 ? Math.min(max, Math.floor(v)) : 0);
+  save.money = num(save.money); save.best = num(save.best); save.area = num(save.area, 4);
+  save.owned = (Array.isArray(save.owned) ? save.owned : []).filter((id, i, a) => THROWABLES.some(t => t.id === id) && a.indexOf(id) === i);
+  if (!save.owned.includes('rock')) save.owned.unshift('rock');
+  if (!save.owned.includes(save.equipped)) save.equipped = 'rock';
+  const ups = save.up && typeof save.up === 'object' && !Array.isArray(save.up) ? save.up : {};
+  save.up = {};
+  for (const u of UPGRADES) if (num(ups[u.id])) save.up[u.id] = num(ups[u.id], u.max);
+  if (save.lastLv && (typeof save.lastLv !== 'object' || Array.isArray(save.lastLv))) delete save.lastLv;
+  if (save.disc && (typeof save.disc !== 'object' || !Array.isArray(save.disc.k) || !save.disc.n || typeof save.disc.n !== 'object')) delete save.disc;
+}
 // Areas only count as discovered if your best throw actually reaches them (they moved once).
 save.area = Math.min(save.area || 0, biomeIndexAt(save.best || 0));
 const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* storage unavailable */ } };
@@ -1130,8 +1143,12 @@ function balloonHits(o, b) {
       const vn = b.vel.dot(_n3);
       if (vn < 0 && o.clock - B.hitT > 0.3) { // a fresh hit: a springy bounce, with a kick up (and on, unless it hit head-on)
         B.hitT = o.clock;
+        const vz0 = b.vel.z;
         b.vel.addScaledVector(_n3, -1.85 * vn);
         b.vel.y += 7; if (_n3.z > -0.3) b.vel.z += 5;
+        // a balloon pops it up and lets it carry on down the field: even a head-on hit never sends the throw
+        // flying back past the thrower (it used to: 60-90 m behind the start, for a result of 0 m)
+        if (vz0 > 0) b.vel.z = Math.max(b.vel.z, vz0 * 0.3);
         events.wobble(B); o.ev.balloons++; rec.event('balloon');
         const bonus = 25 + Math.floor(B.z * 0.1);
         o.bonus += bonus;
@@ -1874,6 +1891,7 @@ $('hint').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropa
 window.addEventListener('keydown', e => {
   if (e.code !== 'Space' && e.code !== 'Enter') return;
   e.preventDefault();
+  if (e.repeat) return; // (holding the key down: one press, not a stream of them)
   if ($('shop').style.display === 'block') return;
   if (rp.active) stopReplay();
   else if (jpShow.active) jackpotTap();
@@ -1926,6 +1944,10 @@ function stepPhysics(dt) {
   const wind = round.wind, windy = round.windSpeed > 0.05;
   for (let i = 0; i < n; i++) {
     o.clock += h;
+    // A very long flight tires out: a fully upgraded UFO could otherwise glide and skip on for minutes and get cut
+    // off in mid-air by the time limit. After 50 s it slowly loses its lift and speed, so it comes down and stops.
+    const tire = o.clock > 50 ? Math.min(1, (o.clock - 50) / 15) : 0;
+    if (tire) { const k = Math.exp(-tire * (b.touching ? 1.6 : 0.5) * h); b.vel.x *= k; b.vel.z *= k; }
     if (!b.touching) { // air: drag (against the moving air: the round's wind), lift and a little spin damping
       const sp = b.vel.length();
       if (!o.tickAero && o.clock > 0.45) { o.tickAero = true; upTick('aero', `<b>-${pctOf(1 - aeroDrag(lvl('aero')))}%</b> air drag`); }
@@ -1933,11 +1955,17 @@ function stepPhysics(dt) {
       // lift only works while it flies cleanly: once it has hit the ground and tumbles, a frisbee or a chicken
       // has none, and the UFO only a little (it defies physics a bit)
       const liftK = o.lastTouch < 0 ? 1 : th.id === 'ufo' ? 0.4 : 0;
-      if (lift && liftK && b.vel.y < 11.5) b.vel.y += Math.min(G * th.mass * 0.8, lift * liftK * 0.52 * Math.abs(b.vel.z) * Math.min(1, sp / 23)) * h;
+      if (lift && liftK && tire < 1 && b.vel.y < 11.5) b.vel.y += (1 - tire) * Math.min(G * th.mass * 0.8, lift * liftK * 0.52 * Math.abs(b.vel.z) * Math.min(1, sp / 23)) * h;
       b.w.multiplyScalar(Math.exp(-0.1 * h));
       o.rot += Math.min(sp, 40) * h * 0.4;
     }
-    if (o.fuel > 0) { o.fuel -= h; b.vel.addScaledVector(dir.copy(b.vel).normalize(), th.thrust * 13.3 * h); }
+    if (o.fuel > 0) { // the Pocket Rocket's motor: along the flight, but always heading on down the field (after
+      o.fuel -= h;      // a bounce off a balloon or a car it would otherwise fire it all the way back past you)
+      const sp = b.vel.length();
+      if (sp > 1) dir.copy(b.vel).divideScalar(sp); else dir.set(0, 0.3, 1);
+      if (dir.z < 0.2) { dir.z = 0.2; dir.normalize(); }
+      b.vel.addScaledVector(dir, th.thrust * 13.3 * h);
+    }
     if (o.boostT > 0) { // Rocket Boost burn: along the flight, kept heading down the field and a little upward
       o.boostT -= h;
       const sp = b.vel.length();
@@ -3295,9 +3323,19 @@ $('again').addEventListener('click', newRound);
 $('replayBtn').addEventListener('click', () => startReplay());
 $('boostBtn').addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); rocketBoost(); });
 $('result').addEventListener('pointerdown', e => e.stopPropagation());
+let resetArm = 0;
 $('reset').addEventListener('click', e => {
   e.preventDefault();
-  if (confirm('Reset all progress?')) { localStorage.removeItem(SAVE_KEY); location.reload(); }
+  const el = $('reset');
+  if (performance.now() > resetArm) { // first tap: ask
+    resetArm = performance.now() + 4000;
+    el.textContent = '⚠️ Tap again to erase all progress'; el.style.color = '#ff6a5a';
+    setTimeout(() => { if (performance.now() > resetArm) { el.textContent = 'Reset progress'; el.style.color = '#777'; } }, 4100);
+    return;
+  }
+  save = { money: 0, best: 0, owned: ['rock'], equipped: 'rock', up: {}, area: 0 };
+  try { localStorage.removeItem(SAVE_KEY); } catch (err) { /* storage unavailable */ }
+  location.reload();
 });
 
 // =====================================================================

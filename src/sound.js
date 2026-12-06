@@ -90,6 +90,10 @@ export function createSound() {
     // a browser may start it paused until the player touches something
     const wake = () => { if (ctx.state === 'suspended') ctx.resume().catch(() => {}); };
     for (const ev of ['pointerdown', 'keydown', 'touchend']) window.addEventListener(ev, wake, { passive: true });
+    // switching to another app or tab: go quiet (the game is paused then anyway), and pick up again on return
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) { if (ctx.state === 'running') ctx.suspend().catch(() => {}); } else wake();
+    });
     rnd = createRenderer(ctx.sampleRate);
     noise = toBuffer(Syn.white(ctx.sampleRate, 2));
     // the reverb's echoes (synth.js reverb: one job per ear), rendered in the background like everything else
