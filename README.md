@@ -30,6 +30,20 @@ no install, server or internet connection needed.
 
 The red **BEST** flag on the field marks your record.
 
+### The buttons
+The buttons look like a cartoon mobile game and keep moving a little, so the screen never feels dead:
+- **Top left:** your money (with a spinning gold coin and a green **+** that opens the shop), your best distance
+  (a bobbing crown; it switches to the live distance while a throw flies), the area you are in, and the wind.
+  The area badge changes colour in each area: green with leaves in the Countryside, deep green with a pine in the
+  Forest, orange with a cactus in the Desert, icy blue with snow in the Snow Mountains, purple with sparkles in the
+  Fantasy World.
+- **Top right:** a wooden **Shop** sign with a red and white striped awning that sways and vines that wave.
+- **Bottom:** a metal panel with a speedometer for the angle (blue to red, with a gold needle) and a segmented gold
+  **POWER** bar, and under it a big gold **TAP TO SET THE ANGLE / POWER** button you can tap (or tap anywhere).
+- **Moving:** a shine sweeps across every button now and then, the gold button breathes (faster while you set the
+  power), squashes when you tap it, and the panel springs up at the start of each round. The coins in the result
+  screen fly up to your money pill. Phones that ask for less motion get still buttons.
+
 ## Every throw is exciting
 - **Perfect timing:** stop the power meter in the gold zone at the top for **PERFECT!** (+10% throw power, +25% money,
   and a gold wind trail). Each perfect in a row adds another +10% money (up to +75%). Just below it, the white zone
