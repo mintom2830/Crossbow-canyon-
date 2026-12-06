@@ -386,7 +386,8 @@ each. Nothing new has to be made in that moment:
   breaks right next to each other scare the animals once.
 
 Measured with the CPU slowed 4× (about a mid-range phone) and everything within 28 m of the lane set off at once
-(32 props smashed, 7 shoved, a rock shattered, 4 trees shaken, 9 hard landings); the middle of three runs:
+(32 props smashed, 7 shoved, a rock shattered, 4 trees shaken, 9 hard landings). The game's work per frame (physics,
+effects and sound; drawing not included), the middle of three runs:
 
 | | Before | Now |
 |---|---|---|
@@ -396,6 +397,8 @@ Measured with the CPU slowed 4× (about a mid-range phone) and everything within
 | Frames over 16.7 ms (60 fps) in the 5 s after | 11 | **0** |
 | Debris physics, per frame | 3.0 ms | **2.1 ms** |
 | Aiming, just after the sound starts: average / worst frame | 23 / 231 ms | **6 / 44 ms** |
+
+The first frame drawn after the smash no longer stops to compile shaders, either (about 50 ms of it before).
 
 ## Things to throw
 Rock → Baseball → Football → Frisbee (glides) → Rubber Chicken (super bouncy) → Pocket Rocket (has thrust) → Tiny UFO.
