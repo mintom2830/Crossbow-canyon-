@@ -2491,6 +2491,9 @@ function updateRewards(dt) {
     const r = hud.getBoundingClientRect();
     if (x - w2 < r.right && x + w2 > r.left && y - eh < r.bottom + 6) y = r.bottom + 6 + eh;
   }
+  // ... and never over the result panel's buttons (short screens on their side had the chips covering them)
+  const res = $('result');
+  if (res.style.display === 'block') { const r = res.getBoundingClientRect(); if (x - w2 < r.right && x + w2 > r.left) y = Math.min(y, r.top - 6); }
   el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
 }
 
@@ -3398,6 +3401,7 @@ window.__toss = {
   set: (a, p) => { angle = a; power = p; }, startSwing, newRound, persist,
   get power() { return power; }, tap: () => input(), zones, chest: () => chests[0] || null, chests: () => chests, disc, discSlots: slotsIn, picks: () => coins, slowMo: () => slowMo.t >= 0, cine: () => cine.active,
   events, round, setNext: o => { nextRound = o; },
+  mem: () => { let n = 0; scene.traverse(() => n++); return { geo: renderer.info.memory.geometries, tex: renderer.info.memory.textures, kids: scene.children.length, objs: n, heap: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : 0 }; }, // (tests: leaks)
   setJackpotChance: c => { jackpotChance = c; },
   gfx: (q, lock) => post.setQuality(q, lock), post, throwT: () => throwAnim.t, pose: () => JSON.parse(JSON.stringify({ rig, arm })),
   debug, V3: (x, y, z) => new THREE.Vector3(x, y, z), world, wildlife, fx: speedFx, audioState: () => ambience.state(), snd, ambience,

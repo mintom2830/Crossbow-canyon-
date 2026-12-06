@@ -25,9 +25,6 @@
   .item button { font-weight: 800; padding: 8px 12px; border-radius: 10px; border: none; cursor: pointer; background: #ffd84a; color: #222; min-width: 92px; }
   .item button:disabled { background: #555; color: #999; cursor: default; }
   .item button.equipped { background: #2e9b4f; color: #fff; }
-  @media (orientation: landscape) and (min-width: 700px) {
-    #bottom { left: auto; right: 16px; align-items: flex-end; }
-  }
   #flexMsg { position: fixed; top: 16%; left: 50%; transform: translateX(-50%); text-align: center; display: none; pointer-events: none; width: max-content; max-width: 94vw; } /* (long titles wrap on narrow phones) */
   #flexTitle { color: #fff; font-size: min(34px, 8.2vw); line-height: 1.15; font-weight: 900; letter-spacing: 1px; text-shadow: 0 3px 0 #b8560f, 0 6px 16px rgba(0,0,0,.45); }
   #flexSub { margin-top: 6px; color: #ffd84a; font-size: 19px; font-weight: 800; text-shadow: 0 2px 6px rgba(0,0,0,.6); }
@@ -341,7 +338,7 @@
   /* time of day and the wind */
   #cond { height: 34px; padding: 0 13px; font-size: 14px; font-weight: 800; border-width: 2px; --d: 1.7s; }
   /* the Shop: a wooden sign under a red-and-white awning, swinging a little */
-  #shopBtn { pointer-events: auto; cursor: pointer; position: relative; display: block; padding: 0; border: none; background: none; transform-origin: 50% 0;
+  #shopBtn { pointer-events: auto; cursor: pointer; position: absolute; top: 0; right: 0; display: block; padding: 0; border: none; background: none; transform-origin: 50% 0;
     animation: signSway 3.8s ease-in-out infinite; -webkit-tap-highlight-color: transparent; }
   #shopBtn .awning { position: relative; display: block; height: 22px; margin: 0 4px; border-radius: 9px 9px 3px 3px; z-index: 2;
     background: linear-gradient(180deg, rgba(255,255,255,.35), rgba(255,255,255,0) 45%, rgba(0,0,0,.12)), repeating-linear-gradient(90deg, #ff4436 0 14px, #fffaf0 14px 28px);
@@ -440,6 +437,25 @@
   @media (max-height: 520px) {
     #hudL, #shopBtn { zoom: .8; }
     #aim, #hint { zoom: .82; }
+  }
+  @media (max-height: 360px) { /* very short: smaller still, so the panel doesn't cover the wind pill */
+    #hudL, #shopBtn { zoom: .7; }
+    #aim, #hint { zoom: .7; }
+  }
+  /* on its side, the aim panel sits at the bottom right, out of the way of the thrower in the middle */
+  @media (orientation: landscape) and (min-width: 540px) {
+    #bottom { left: auto; right: 16px; align-items: flex-end; }
+  }
+  /* very narrow phones (320 px): a smaller HUD so the Shop sign fits beside the money */
+  @media (max-width: 340px) {
+    #hudL, #shopBtn { zoom: .86; }
+  }
+  /* the result panel never wider than the screen */
+  #result { max-width: calc(100vw - 16px); box-sizing: border-box; }
+  @media (max-width: 360px) {
+    #result { min-width: 0; padding: 16px 12px; }
+    #result .btns { gap: 8px; }
+    #result .btns button { padding: 10px 12px 11px; font-size: 17px; }
   }
   @keyframes dropIn { from { opacity: 0; transform: translateY(-18px) scale(.8); } to { opacity: 1; transform: none; } }
   @keyframes riseIn { from { opacity: 0; transform: translateY(40px) scale(.9); } to { opacity: 1; transform: none; } }
