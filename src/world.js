@@ -1020,8 +1020,8 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
   {
     const rockG = [], snowG = [];
     for (let i = 0; i < 24; i++) {
-      const a = (i / 24) * Math.PI * 2 + hash2(i, 1) * 0.2, h = 140 + hash2(i, 2) * 260, r = h * (0.9 + hash2(i, 3) * 0.6);
-      const seg = 6 + Math.floor(hash2(i, 4) * 4), d = 1150 + hash2(i, 5) * 250;
+      const a = (i / 24) * Math.PI * 2 + hash2(i, 1) * 0.2, h = 60 + hash2(i, 2) * 100, r = h * (0.9 + hash2(i, 3) * 0.6);
+      const seg = 6 + Math.floor(hash2(i, 4) * 4), d = 1440 + hash2(i, 5) * 120;
       const g = new THREE.ConeGeometry(r, h, seg); g.rotateY(hash2(i, 6) * 3); g.translate(Math.sin(a) * d, h / 2 - 8, Math.cos(a) * d); rockG.push(g);
       const c = new THREE.ConeGeometry(r * 0.3, h * 0.3, seg); c.rotateY(hash2(i, 6) * 3); c.translate(Math.sin(a) * d, h * 0.85 - 7.5, Math.cos(a) * d); snowG.push(c);
     }
@@ -1033,11 +1033,11 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     }
     rockG.concat(snowG).forEach(g => g.dispose());
   }
-  // The hand-painted Meshy mountains, in two ranges for depth: a near ring of 32 and, behind it, a taller far
-  // ring of 22. Both are hazed with the biome's mountain colour and capped (above 60% of their height, much
-  // lower in the Snow Mountains) with its snow colour. For a cleaner cartoon look the painted texture is
-  // flattened toward its average colour (more so far away), and aerial perspective melts them into the sky's
-  // horizon colour: the far range most, and every mountain more toward its misty foot.
+  // The hand-painted Meshy mountain, as one low, misty range of 22 on the far horizon (no big peaks looming
+  // over the field). They are hazed with the biome's mountain colour and capped (above 60% of their height,
+  // much lower in the Snow Mountains) with its snow colour. For a cleaner cartoon look the painted texture is
+  // flattened toward its average colour, and aerial perspective melts them into the sky's horizon colour,
+  // more toward their misty feet.
   const mtnCap = { value: new THREE.Color('#ffffff') }, mtnLine = { value: 0.6 }, mtnHaze = { value: new THREE.Color('#cfe3f2') };
   const mtnMats = [];
   function mtnMat(key, hazeK, flat) {
@@ -1061,19 +1061,16 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     mtnMats.push(m);
     return m;
   }
-  const mtnTex = MZ('mountain') && mtnMat('near', 0.06, 0.12);
+  const mtnTex = MZ('mountain') && mtnMat('far', 0.52, 0.7);
   if (mtnTex) {
-    const ring = (n, mat, seed, place) => {
-      const mm = new THREE.InstancedMesh(MESHY.mountain.parts.hi, mat, n);
-      for (let i = 0; i < n; i++) { const [a, d, h, w] = place(i); mm.setMatrixAt(i, composeYaw(Math.sin(a) * d, -10, Math.cos(a) * d, hash2(i, seed) * 6.28, w, h, w, _m4)); }
-      mm.frustumCulled = false;
-      mountains.add(mm);
-      return mm;
-    };
-    // near range
-    ring(32, mtnTex, 6, i => { const h = 150 + hash2(i, 2) * 250; return [(i / 32) * Math.PI * 2 + hash2(i, 1) * 0.18, 1090 + hash2(i, 5) * 200, h, h * (0.72 + hash2(i, 3) * 0.38)]; });
-    // far range: taller and broader, standing between and behind the near peaks
-    ring(22, mtnMat('far', 0.52, 0.7), 16, i => { const h = 300 + hash2(i, 12) * 260; return [(i + 0.5) / 22 * Math.PI * 2 + hash2(i, 11) * 0.12, 1440 + hash2(i, 15) * 120, h, h * (0.95 + hash2(i, 13) * 0.4)]; });
+    const mm = new THREE.InstancedMesh(MESHY.mountain.parts.hi, mtnTex, 22);
+    for (let i = 0; i < 22; i++) {
+      const a = (i + 0.5) / 22 * Math.PI * 2 + hash2(i, 11) * 0.12, d = 1440 + hash2(i, 15) * 120;
+      const h = 120 + hash2(i, 12) * 104, w = h * (0.95 + hash2(i, 13) * 0.4);
+      mm.setMatrixAt(i, composeYaw(Math.sin(a) * d, -10, Math.cos(a) * d, hash2(i, 16) * 6.28, w, h, w, _m4));
+    }
+    mm.frustumCulled = false;
+    mountains.add(mm);
   }
   scene.add(mountains);
 

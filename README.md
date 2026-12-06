@@ -143,7 +143,7 @@ Each area is 2000 m long. Throw far enough to **discover** each one. The first t
 The countryside and forest are built from hand-painted cartoon 3D models made with [Meshy AI](https://www.meshy.ai),
 all in the same style: oak trees, bushes, grass clumps, wildflowers, toadstools, rocks and boulders, wooden fences,
 wooden bridges (the main bridge's deck and railings, and the forest footbridges), a farmhouse, two windmills, fallen
-tree trunks, a waterfall cliff around a pool, the big rocky snow-capped mountains on the horizon, the rolling green
+tree trunks, a waterfall cliff around a pool, the low, misty mountains on the far horizon, the rolling green
 hills on both sides of the field, and the discoveries: the abandoned cart, the beehive on its stump and the hidden cave.
 
 The models only bring the shapes and painted textures. The game brings them to life:
@@ -152,9 +152,9 @@ The models only bring the shapes and painted textures. The game brings them to l
 - **Collisions:** your throw bounces off the farmhouse, windmills, fallen logs and waterfall cliffs, and hits trees and rocks.
 - **Breakable:** fences, bridge railings and toadstools shatter when hit, like everything else.
 - **Lighting:** they get the same cartoon shading, shadows, dusk, night and storm light as the rest of the world.
-  The mountains take on each area's colors, with much more snow in the Snow Mountains. They stand in two ranges: a
-  near one with clear cartoon colours, and a taller, softer one behind it that fades into the sky's colour. Mist
-  gathers round the feet of both, so the horizon has depth in every area and at every time of day.
+  The mountains take on each area's colors, with much more snow in the Snow Mountains. They are one low, soft range
+  far away that fades into the sky's colour, with mist round their feet, so they give the horizon some depth without
+  looming over the field.
 - **Placement:** every model is placed by the world generator, so the field stays endless and different everywhere.
 - **Speed:** trees and rocks far from the lane use a lighter copy with its colors baked in, so phones keep up.
 
