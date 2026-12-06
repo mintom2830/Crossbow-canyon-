@@ -558,13 +558,26 @@ html,body{font-family:"Fredoka",ui-rounded,system-ui,sans-serif;background:var(-
 #hint .tgt{filter:none}
 #hint .tgt circle[fill="#e8322b"]{fill:#ff9ec0}
 #hint .tgt circle[stroke="#6a1008"]{stroke:#b04f74}
-/* smaller: about 70% of its old width and height, half the area (tapping the scene does the same as tapping it) */
-#hint{width:min(264px,calc(100vw - 48px));min-height:0;align-self:center;padding:4px 14px 6px 8px;gap:4px;border-radius:18px;box-shadow:0 3px 0 var(--lPink),var(--soft-sh)}
-#hint .tgt{width:40px;height:40px;margin-left:4px}
-#hint .ht{padding-right:12px}
-#hint small{font-size:16px}
-#hint b{font-size:32px}
-#hint em{font-size:11px;margin-top:1px}
+/* small and see-through, so the game shows behind them: the aim panel and the tap button are light tinted glass
+   with a thin white edge; the words get a soft white halo so they read on any background (tapping the scene does
+   the same as tapping the button) */
+#bottom{gap:7px}
+#aim{width:min(290px,calc(100vw - 28px));gap:8px;padding:6px 12px 8px 8px;border-radius:18px;background:rgba(255,247,234,.36);border:1.5px solid rgba(255,255,255,.75);box-shadow:0 4px 12px rgba(69,50,47,.12)}
+#aim svg{width:112px;height:80px}
+#gFace stop{stop-opacity:.5}
+#angleText{stroke:rgba(255,255,255,.9)}
+#powerWrap{gap:5px;padding-bottom:2px}
+.plabel{font-size:19px;gap:5px;text-shadow:0 0 3px #fff,0 0 6px rgba(255,255,255,.85)}
+.plabel .ico{width:22px;height:22px;background-size:contain}
+#powerBar{height:18px;border-radius:9px;background:rgba(251,233,239,.55)}
+#powerFill{border-radius:9px}
+#hint{width:min(208px,calc(100vw - 60px));min-height:0;align-self:center;padding:3px 12px 4px 6px;gap:3px;border-radius:16px;background:rgba(255,200,218,.42);border:1.5px solid rgba(255,255,255,.8);box-shadow:0 4px 12px rgba(69,50,47,.12)}
+#hint::before,#hint::after{display:none}
+#hint .tgt{width:32px;height:32px;margin-left:2px}
+#hint .ht{padding-right:6px}
+#hint small{font-size:13px;text-shadow:0 0 3px #fff,0 0 6px rgba(255,255,255,.85)}
+#hint b{font-size:26px}
+#hint em{font-size:10px;margin-top:1px;text-shadow:0 0 3px #fff,0 0 5px #fff}
 #hint .tgt line[stroke="#5a3000"]{stroke:#7a5a40}
 #hint .tgt path[fill="#ff5a3a"]{fill:#ff9ec0;stroke:#b04f74}
 #hint .tgt circle[fill="#5a3000"]{fill:#7a5a40}

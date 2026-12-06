@@ -597,11 +597,13 @@ Throw distances are unchanged (the same throws on the old and new game land with
 to the next). Also checked again: random play for 10 minutes, every layout on 9 screen sizes, every mood (day, dusk,
 night, rain, tornado), and all three graphics quality levels, with no errors.
 
-## Smaller tap button
-The pink "Tap to set the angle / power" button at the bottom was too big: on a phone it took the whole width and,
-with the aim panel above it, over a quarter of the screen. It is now about 70% of its old width and height (half
-the area), centred under the aim panel, with smaller words. Every label (Angle, Power with its tip, Skip) still fits,
-and tapping anywhere on the scene still does the same as tapping the button. Checked on 11 screen sizes.
+## Small, see-through aim panel and tap button
+The pink "Tap to set the angle / power" button and the aim panel above it were too big: on a phone they took the
+whole width and over a quarter of the screen. Both are now small and see-through, like tinted glass with a thin
+white edge, so the game shows behind them: the button is about a third of its old size and the panel a little over half,
+together 12% of a phone screen instead of 26%. The words get a soft white glow so they stay easy to read by day,
+at night and in rain. Every label (Angle, Power with its tip, Skip) still fits, and tapping anywhere on the
+scene still does the same as tapping the button. Checked on 11 screen sizes.
 
 ## Development
 The game source is in `src/` (it uses [three.js](https://threejs.org)). `index.html` is generated from it:
