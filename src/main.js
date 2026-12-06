@@ -1602,7 +1602,8 @@ function updateHud() {
     const m = Math.max(0, Math.floor(obj.pos.z));
     const hgt = Math.floor(obj.pos.y);
     $('dist').textContent = m + ' m' + (phase === 'flying' && hgt > 2 ? `  ·  ↑ ${hgt} m` : '');
-  } else $('dist').textContent = 'Best: ' + save.best + ' m';
+    $('distPill').classList.add('live');
+  } else { $('dist').textContent = 'Best: ' + save.best + ' m'; $('distPill').classList.remove('live'); }
 }
 
 function newRound(calm) {
@@ -1653,8 +1654,9 @@ function newRound(calm) {
   aimArrow.visible = true;
   $('aim').style.display = 'flex';
   $('powerWrap').classList.add('dim');
-  $('hint').textContent = 'Tap to set the ANGLE';
-  $('hint').style.display = 'block';
+  setHint('TAP TO SET THE', 'ANGLE');
+  $('hint').style.display = '';
+  riseBottom();
   $('result').style.display = 'none';
   clearUpTicks();
   upTick('meter', `meters <b>-${pctOf(meterSlow(lvl('meter')))}%</b> speed`);
@@ -1670,7 +1672,7 @@ function startFlex(from, to) {
     ? `New look unlocked: ${TIERS[newTier].name}!`
     : `${TIERS[newTier].name} · ${Math.round(to * 100)}% muscle`, 0);
   $('aim').style.display = 'none';
-  $('hint').textContent = 'Tap to skip';
+  setHint('TAP TO', 'SKIP');
   thrower.R.anchor.visible = false;
   aimArrow.visible = false;
   camera.position.copy(FLEX_CAM).add(tmp.set(0.7, 0.3, 1.6));
@@ -1704,7 +1706,8 @@ function endFlex() {
   if (phase === 'angle') {
     meterT = 0;
     $('aim').style.display = 'flex';
-    $('hint').textContent = 'Tap to set the ANGLE';
+    setHint('TAP TO SET THE', 'ANGLE');
+    riseBottom();
     aimArrow.visible = true;
   }
   thrower.R.anchor.visible = true;
@@ -1840,20 +1843,31 @@ function release() {
   noiseBurst(0.14, 'bandpass', 1100, 450, 0.03 + 0.03 * power);
 }
 
+// The big gold button at the bottom: says what the next tap does (and is a button itself).
+function setHint(small, big, extra = '') {
+  $('hintS').textContent = small; $('hintB').textContent = big; $('hintX').textContent = extra;
+  $('hint').classList.toggle('power', big === 'POWER');
+}
+function pressHint() { const h = $('hint'); h.classList.remove('tap'); void h.offsetWidth; h.classList.add('tap'); }
+$('hint').addEventListener('animationend', e => { if (e.animationName === 'tap') $('hint').classList.remove('tap'); });
+// the meter panel and the button rise into place at the start of each round
+function riseBottom() { const b = $('bottom'); b.classList.remove('enter'); void b.offsetWidth; b.classList.add('enter'); }
 function input() {
   if ($('shop').style.display === 'block') return;
+  if (phase === 'angle' || phase === 'power') pressHint();
   if (flex.t >= 0) { endFlex(); return; }
   if (rp.active) { stopReplay(); return; }
   if (cine.active) { endCinematic(); return; }
   if (phase === 'angle') {
     phase = 'power'; meterT = 0;
     $('powerWrap').classList.remove('dim');
-    $('hint').textContent = 'Tap to set the POWER · ⭐ top = PERFECT';
+    setHint('TAP TO SET THE', 'POWER', '⭐ stop at the top for PERFECT');
     beep(440, 0.06);
   } else if (phase === 'power') { judgeTiming(); startSwing(); }
   else if (phase === 'flying') rocketBoost();
 }
 canvas.addEventListener('pointerdown', e => { e.preventDefault(); input(); });
+$('hint').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); input(); });
 window.addEventListener('keydown', e => {
   if (e.code !== 'Space' && e.code !== 'Enter') return;
   e.preventDefault();
@@ -2642,9 +2656,7 @@ function update(dt, time) {
   }
   if (phase === 'angle' || phase === 'power') {
     const deg = Math.round(angle * 180 / Math.PI);
-    const n = $('needle');
-    n.setAttribute('x2', (10 + 80 * Math.cos(angle)).toFixed(1));
-    n.setAttribute('y2', (100 - 80 * Math.sin(angle)).toFixed(1));
+    $('needleG').setAttribute('transform', `rotate(${(-angle * 180 / Math.PI).toFixed(2)} 10 100)`);
     $('angleText').textContent = deg + '°';
     $('powerFill').style.width = (power * 100).toFixed(1) + '%';
     $('powerBar').classList.toggle('hot', phase === 'power' && power >= perfectAt());
@@ -2820,8 +2832,8 @@ function showArea(i) {
   if (i === shownArea) return;
   shownArea = i;
   const b = world.BIOMES[i];
-  $('area').textContent = b.icon + ' ' + b.name;
-  $('area').style.background = ['rgba(46,120,40,.6)', 'rgba(150,110,20,.6)', 'rgba(190,110,40,.6)', 'rgba(60,110,170,.6)', 'rgba(140,60,170,.6)'][i];
+  $('areaT').textContent = b.icon + ' ' + b.name;
+  $('area').className = 'pill b' + i; // (its colours and decoration: template.html)
 }
 // The first time a throw reaches a new area: a banner, a bonus and a sound.
 function checkArea(z) {
@@ -3265,6 +3277,8 @@ $('shopBtn').addEventListener('click', e => {
   shopPick = null; renderShop(); $('shop').style.display = 'block';
 });
 $('shopBtn').addEventListener('pointerdown', e => e.stopPropagation());
+$('plusBtn').addEventListener('click', e => { e.stopPropagation(); $('shopBtn').click(); }); // (the + by the money: more money is in the shop)
+$('plusBtn').addEventListener('pointerdown', e => e.stopPropagation());
 $('closeShopX').addEventListener('click', () => $('closeShop').click());
 $('closeShop').addEventListener('click', () => {
   $('shop').style.display = 'none';

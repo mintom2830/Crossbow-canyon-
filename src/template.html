@@ -8,28 +8,11 @@
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { height: 100%; overflow: hidden; background: #9cc9ef; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; user-select: none; -webkit-user-select: none; touch-action: none; }
   #game { display: block; position: fixed; inset: 0; width: 100vw; height: 100vh; }
-  #hud { position: fixed; top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; }
-  .pill { background: rgba(0,0,0,.5); color: #fff; padding: 8px 14px; border-radius: 999px; font-weight: 700; font-size: 18px; display: inline-block; }
-  #money { color: #ffd84a; }
-  #shopBtn { pointer-events: auto; background: #2e9b4f; border: none; color: #fff; font-weight: 800; font-size: 18px; padding: 10px 18px; border-radius: 999px; cursor: pointer; box-shadow: 0 3px 0 #1d6b35; }
-  #shopBtn:active { transform: translateY(2px); box-shadow: 0 1px 0 #1d6b35; }
-  #bottom { position: fixed; bottom: 16px; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 10px; pointer-events: none; }
-  #aim { display: flex; align-items: flex-end; gap: 14px; background: rgba(0,0,0,.45); padding: 10px 14px; border-radius: 16px; }
-  #aim svg { display: block; }
-  #powerWrap { display: flex; flex-direction: column; gap: 6px; color: #fff; font-weight: 800; font-size: 13px; letter-spacing: .5px; }
-  #powerBar { position: relative; width: 170px; height: 18px; background: rgba(255,255,255,.15); border-radius: 9px; overflow: hidden; transition: box-shadow .08s; }
-  #powerBar .pz { position: absolute; top: 0; bottom: 0; pointer-events: none; }
-  #powerBar .great { left: 88%; width: 8%; background: rgba(255,255,255,.22); border-left: 2px solid rgba(255,255,255,.75); }
-  #powerBar .perfect { left: 96%; right: 0; background: rgba(255,236,140,.6); border-left: 2px solid #fff; }
-  #powerBar.hot { box-shadow: 0 0 10px 3px rgba(255,220,80,.95); }
-  #powerFill { height: 100%; width: 0%; background: linear-gradient(90deg, #3ddc5a, #ffd84a 60%, #ff3b3b); border-radius: 9px; }
   .dim { opacity: .45; }
-  #hint { color: #fff; background: rgba(0,0,0,.5); padding: 10px 18px; border-radius: 12px; font-weight: 800; font-size: 17px; text-align: center; }
   #result { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: rgba(20,20,30,.9); color: #fff; padding: 22px 30px; border-radius: 18px; text-align: center; display: none; min-width: 260px; }
   #result h2 { font-size: 34px; margin-bottom: 6px; }
   #result .earn { color: #ffd84a; font-size: 28px; font-weight: 800; margin: 8px 0; }
   #result .best { color: #7fe39a; font-weight: 700; }
-  #result button, #shop button.close { margin-top: 14px; font-size: 18px; font-weight: 800; padding: 10px 22px; border: none; border-radius: 12px; background: #ff8a2a; color: #fff; cursor: pointer; }
   #shop { position: fixed; inset: 0; z-index: 10; background: rgba(10,10,20,.97); display: none; overflow-y: auto; padding: 20px; color: #fff; touch-action: pan-y; }
   #shop .inner { max-width: 560px; margin: 0 auto; }
   #shop h2 { font-size: 28px; margin-bottom: 4px; }
@@ -92,8 +75,6 @@
   #result .small { display: block; font-size: 14px; color: #ffe9a0; font-weight: 700; }
   #loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 800; font-size: 22px; background: #5aa9ff; }
   /* ---------- Living world HUD ---------- */
-  #area { margin-top: 6px; font-size: 15px; background: rgba(0,0,0,.42); transition: background .6s; }
-  #cond { margin-top: 6px; font-size: 13px; padding: 5px 12px; background: rgba(0,0,0,.36); font-weight: 700; }
   #toasts { position: fixed; top: 30%; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none; z-index: 5; }
   #toasts div { color: #fff; font-weight: 900; font-size: 18px; text-shadow: 0 2px 0 rgba(0,0,0,.45), 0 4px 10px rgba(0,0,0,.35); white-space: nowrap; animation: toast 1.5s ease-out forwards; }
   #toasts div b { color: #ffd84a; }
@@ -256,12 +237,6 @@
   .perk.on b { color: #ffd84a; }
   .item.flash { animation: upFlash .6s ease-out; }
   @keyframes upFlash { from { background: #4a5a2a; } to { background: #23263a; } }
-  #boostBtn { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); display: none; z-index: 4; border: none; cursor: pointer;
-    background: linear-gradient(#ff8a2a, #e2531c); color: #fff; font-weight: 900; font-size: 20px; padding: 10px 22px 8px; border-radius: 999px;
-    box-shadow: 0 4px 0 #9a3510, 0 0 18px rgba(255,140,40,.7); animation: boostPulse 1s ease-in-out infinite; text-align: center; line-height: 1.1; }
-  #boostBtn b { color: #ffe14d; }
-  #boostBtn span { display: block; font-size: 11px; font-weight: 700; opacity: .85; letter-spacing: .5px; }
-  @keyframes boostPulse { 0%, 100% { transform: translateX(-50%) scale(1) } 50% { transform: translateX(-50%) scale(1.06) } }
   /* stage 4: the rewards over the object, and the result panel shrunk to the record and the button */
   #rewards { position: fixed; left: 0; top: 0; display: none; flex-direction: column-reverse; align-items: center; gap: 5px; pointer-events: none; z-index: 5; will-change: transform; }
   #rewards.on { display: flex; }
@@ -282,7 +257,6 @@
   .flyCoin { position: fixed; left: 0; top: 0; width: 22px; height: 22px; border-radius: 50%; z-index: 8; pointer-events: none; opacity: 0; will-change: transform;
     background: radial-gradient(circle at 35% 30%, #fff6b0 0 18%, #ffd84a 40%, #e0981a 75%); box-shadow: inset 0 0 0 2px #c27a10, 0 0 10px rgba(255,200,60,.8); }
   .flyCoin::after { content: '$'; position: absolute; inset: 0; text-align: center; font: 900 13px/22px sans-serif; color: #a86200; }
-  #money { display: inline-block; transition: color .2s; }
   #money.gain { animation: gain .24s cubic-bezier(.3,1.8,.5,1); }
   @keyframes gain { 50% { transform: scale(1.22); color: #fff3a0; text-shadow: 0 0 12px rgba(255,216,74,.9); } }
   .moneyPlus { position: fixed; z-index: 8; pointer-events: none; font-weight: 900; font-size: 18px; color: #7dff6b; text-shadow: 0 2px 4px rgba(0,0,0,.6); animation: plusUp 1.3s ease-out forwards; }
@@ -291,7 +265,6 @@
   @keyframes chipPop { 50% { transform: scale(1.18); } }
   #result.compact { padding: 12px 24px 14px; bottom: 18px; }
   #result.compact h2, #result.compact .earn, #result.compact .extras { display: none !important; }
-  #result.compact button { margin-top: 8px; }
   #result .extras { font-size: 14px; color: #ffe9a0; font-weight: 800; margin: -2px 0 6px; line-height: 1.45; }
 
   /* ---- Replays: a TV-style instant replay inside the cinema bars ---- */
@@ -320,8 +293,175 @@
   body.replaying #hud, body.replaying #bottom, body.replaying #result, body.replaying #rewards, body.replaying #toasts, body.replaying #upTick,
   body.replaying #boostBtn, body.replaying #stamp, body.replaying #combo, body.replaying #timing, body.replaying #flexMsg, body.replaying #speedFx { visibility: hidden !important; }
   #result .btns { display: flex; gap: 10px; justify-content: center; }
-  #result .btns button { white-space: nowrap; padding: 10px 18px; }
-  #result #replayBtn { background: rgba(255,255,255,.14); }
+
+  /* ================= Game buttons: chunky, glossy and alive =================
+     Navy pills with gold rims, a wooden Shop sign under a striped awning, a metal gauge panel and a big gold
+     tap button. Every moving part animates only transform and opacity (cheap on phones), and none of it
+     moves for players who ask their device for less motion. */
+  #hud { position: fixed; top: max(10px, env(safe-area-inset-top)); left: 10px; right: 10px; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; }
+  #hudL { display: flex; flex-direction: column; align-items: flex-start; gap: 7px; }
+  .pill { position: relative; display: inline-flex; align-items: center; gap: 7px; height: 40px; padding: 0 15px 0 6px; border-radius: 999px;
+    color: #fff; font-weight: 900; font-size: 18px; line-height: 1; white-space: nowrap; letter-spacing: .2px;
+    background: linear-gradient(180deg, #34508a 0%, #1b2c58 52%, #101b3a 100%) padding-box, linear-gradient(180deg, #fff1b0, #e2ae2a 45%, #9a6510) border-box;
+    border: 3px solid transparent;
+    box-shadow: inset 0 2px 0 rgba(255,255,255,.25), inset 0 -3px 0 rgba(0,0,0,.25), 0 3px 0 rgba(0,0,0,.32), 0 6px 12px rgba(0,0,0,.22);
+    text-shadow: 0 2px 0 rgba(0,0,0,.55); animation: dropIn .55s cubic-bezier(.2,1.5,.4,1) both; }
+  .pill:nth-child(2) { animation-delay: .07s; } .pill:nth-child(3) { animation-delay: .14s; } .pill:nth-child(4) { animation-delay: .21s; }
+  .gl { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; }
+  .gl::before { content: ''; position: absolute; top: -30%; bottom: -30%; left: 0; width: 34%;
+    background: linear-gradient(100deg, rgba(255,255,255,0), rgba(255,255,255,.5) 50%, rgba(255,255,255,0));
+    transform: translateX(-160%) skewX(-18deg); animation: sweep 6s ease-in-out infinite; animation-delay: var(--d, 0s); }
+  .ico { display: inline-block; flex: none; width: 28px; height: 28px; background: center / contain no-repeat; }
+  /* money: a spinning coin, the amount and a green + (opens the shop) */
+  #moneyPill { padding-right: 5px; --d: .2s; }
+  .coin { position: relative; width: 30px; height: 30px; border-radius: 50%; background: radial-gradient(circle at 36% 30%, #fff7c0 0 14%, #ffd84a 38%, #f0a81a 70%, #b8700a 100%);
+    box-shadow: inset 0 0 0 2px #a86200, inset 0 0 0 4px rgba(255,240,170,.55); animation: coinSpin 3.6s ease-in-out infinite; }
+  .coin::after { content: '$'; position: absolute; inset: 0; text-align: center; font: 900 17px/30px system-ui, sans-serif; color: #a35c00; text-shadow: 0 1px 0 #ffe9a0; }
+  #money { display: inline-block; min-width: 40px; color: #ffd84a; font-size: 21px; transition: color .2s; text-shadow: 0 2px 0 #5a3200, 0 0 1px #5a3200; }
+  #plusBtn { pointer-events: auto; cursor: pointer; position: relative; width: 30px; height: 30px; margin-left: 4px; border-radius: 50%; border: 2px solid #0d5a1a; padding: 0;
+    background: radial-gradient(circle at 50% 28%, #b8ff8f 0 18%, #46d548 45%, #179a2c 80%); color: #fff; font: 900 24px/24px system-ui, sans-serif;
+    text-shadow: 0 2px 0 #0d5a1a; box-shadow: inset 0 -3px 0 rgba(0,60,10,.4), 0 2px 0 rgba(0,0,0,.35); animation: plusPulse 2.2s ease-in-out infinite; }
+  #plusBtn:active { transform: scale(.88); }
+  /* the best distance (a crown), or the live distance in flight (an arrow) */
+  #distPill { --d: .7s; }
+  #distPill .ico { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 30'%3E%3Cpath d='M4 10l6.5 6 6.5-11 6.5 11 6.5-6-2.6 14.5H6.6z' fill='%23ffd23a' stroke='%237a4a00' stroke-width='2.2' stroke-linejoin='round'/%3E%3Cpath d='M8 13.5l3 2.8 6-9.6' fill='none' stroke='%23fff6c4' stroke-width='1.6' stroke-linecap='round'/%3E%3Crect x='6' y='22' width='22' height='5' rx='2' fill='%23f0a400' stroke='%237a4a00' stroke-width='2.2'/%3E%3Ccircle cx='17' cy='4.2' r='2.6' fill='%23ff5a4a' stroke='%237a4a00' stroke-width='1.6'/%3E%3Ccircle cx='4' cy='10' r='2.3' fill='%234ad0ff' stroke='%237a4a00' stroke-width='1.6'/%3E%3Ccircle cx='30' cy='10' r='2.3' fill='%234ad0ff' stroke='%237a4a00' stroke-width='1.6'/%3E%3C/svg%3E"); width: 30px; height: 26px; animation: crownBob 2.6s ease-in-out infinite; transform-origin: 50% 90%; }
+  #distPill.live .ico { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%232fa8ff' stroke='%230b3c78' stroke-width='2.5'/%3E%3Ccircle cx='16' cy='12' r='11' fill='%23fff' opacity='.2'/%3E%3Cpath d='M9.5 22.5l12-12M13.5 10.5h8v8' fill='none' stroke='%23fff' stroke-width='3.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); width: 28px; height: 28px; animation: none; }
+  /* the area: its own colour, with a little decoration on top */
+  #area { height: 42px; padding: 0 16px 0 12px; font-size: 18px; --d: 1.2s; transition: background .6s; }
+  #area::before { content: ''; position: absolute; left: -8px; top: -13px; width: 44px; height: 27px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 46 28'%3E%3Cpath d='M3 24C5 11 15 4 27 6 23 18 14 25 3 24z' fill='%234fc23a' stroke='%23165a16' stroke-width='1.8'/%3E%3Cpath d='M4 23c8-6 14-11 21-16' stroke='%23165a16' stroke-width='1.4' fill='none'/%3E%3Cpath d='M20 26c4-9 11-14 22-14-3 9-10 14-22 14z' fill='%2386e04f' stroke='%23165a16' stroke-width='1.8'/%3E%3Cpath d='M21 25c6-5 12-9 19-12' stroke='%23165a16' stroke-width='1.3' fill='none'/%3E%3Ccircle cx='30' cy='6' r='3.4' fill='%23ffd23a' stroke='%238a5a00' stroke-width='1.4'/%3E%3C/svg%3E") center / contain no-repeat; transform-origin: 30% 90%; animation: leafSway 3.2s ease-in-out infinite; }
+  #area.b0 { background: linear-gradient(180deg, #7be05a 0%, #36a83a 50%, #1f7d2a 100%) padding-box, linear-gradient(180deg, #fff1b0, #e2ae2a 45%, #9a6510) border-box; }
+  #area.b1 { background: linear-gradient(180deg, #4fb35a 0%, #23793a 50%, #145628 100%) padding-box, linear-gradient(180deg, #fff1b0, #e2ae2a 45%, #9a6510) border-box; }
+  #area.b1::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 46 28'%3E%3Cpath d='M10 2l7 10h-4l6 8H1l6-8H3z' fill='%232f8f3a' stroke='%230f4a18' stroke-width='1.6' stroke-linejoin='round'/%3E%3Cpath d='M30 6l6 8h-3.5l5 7h-15l5-7H24z' fill='%233fa848' stroke='%230f4a18' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+  #area.b2 { background: linear-gradient(180deg, #ffcf6a 0%, #e8922a 50%, #b8621a 100%) padding-box, linear-gradient(180deg, #fff1b0, #e2ae2a 45%, #9a6510) border-box; }
+  #area.b2::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 46 28'%3E%3Cpath d='M12 27V8a4 4 0 0 1 8 0v19M12 18H8a3 3 0 0 1-3-3v-4a2 2 0 0 1 4 0v3h3M20 15h4v-3a2 2 0 0 1 4 0v4a3 3 0 0 1-3 3h-5' fill='%235cbf4a' stroke='%231f5a14' stroke-width='1.8' stroke-linejoin='round'/%3E%3Ccircle cx='36' cy='9' r='6' fill='%23ffcf3a' stroke='%23b06a00' stroke-width='1.6'/%3E%3C/svg%3E"); }
+  #area.b3 { background: linear-gradient(180deg, #8fd4ff 0%, #3f8fe0 50%, #2a62b0 100%) padding-box, linear-gradient(180deg, #ffffff, #b8d8f5 45%, #6a8fb8) border-box; }
+  #area.b3::before { left: 6px; top: -9px; width: 60px; height: 16px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 16'%3E%3Cpath d='M2 14C2 6 8 3 14 6c3-5 11-5 14 0 4-4 12-3 14 2 5-3 13 0 14 6z' fill='%23fff' stroke='%239cc4e8' stroke-width='1.6'/%3E%3C/svg%3E"); animation: none; }
+  #area.b4 { background: linear-gradient(180deg, #d58aff 0%, #8f45d8 50%, #5e22a8 100%) padding-box, linear-gradient(180deg, #fff1b0, #e2ae2a 45%, #9a6510) border-box; }
+  #area.b4::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 46 28'%3E%3Cpath d='M10 2l2.5 8 8 2.5-8 2.5L10 23l-2.5-8-8-2.5 8-2.5z' fill='%23fff3a0' stroke='%23b06aff' stroke-width='1.2'/%3E%3Cpath d='M33 8l1.6 5 5 1.6-5 1.6L33 21l-1.6-4.8-5-1.6 5-1.6z' fill='%23ffd0ff' stroke='%23b06aff' stroke-width='1.2'/%3E%3C/svg%3E"); animation: twinkle 1.8s ease-in-out infinite; }
+  /* time of day and the wind */
+  #cond { height: 34px; padding: 0 13px; font-size: 14px; font-weight: 800; border-width: 2px; --d: 1.7s; }
+  /* the Shop: a wooden sign under a red-and-white awning, swinging a little */
+  #shopBtn { pointer-events: auto; cursor: pointer; position: relative; display: block; padding: 0; border: none; background: none; transform-origin: 50% 0;
+    animation: signSway 3.8s ease-in-out infinite; -webkit-tap-highlight-color: transparent; }
+  #shopBtn .awning { position: relative; display: block; height: 22px; margin: 0 4px; border-radius: 9px 9px 3px 3px; z-index: 2;
+    background: linear-gradient(180deg, rgba(255,255,255,.35), rgba(255,255,255,0) 45%, rgba(0,0,0,.12)), repeating-linear-gradient(90deg, #ff4436 0 14px, #fffaf0 14px 28px);
+    box-shadow: inset 0 0 0 2px rgba(120,10,0,.35), 0 3px 4px rgba(0,0,0,.25); }
+  #shopBtn .awning::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 7px;
+    background: radial-gradient(circle at 7px 0, #ff4436 6.5px, transparent 7px) 0 0 / 28px 7px repeat-x, radial-gradient(circle at 21px 0, #fffaf0 6.5px, transparent 7px) 0 0 / 28px 7px repeat-x;
+    transform-origin: 50% 0; animation: flutter 1.9s ease-in-out infinite; }
+  #shopBtn .board { position: relative; display: flex; align-items: center; gap: 6px; margin-top: -3px; padding: 9px 16px 9px 10px; border-radius: 14px;
+    background: linear-gradient(180deg, rgba(255,255,255,.28), rgba(255,255,255,0) 40%, rgba(0,0,0,.18)) padding-box,
+      repeating-linear-gradient(180deg, rgba(0,0,0,0) 0 11px, rgba(60,25,0,.35) 11px 12.5px) padding-box,
+      repeating-linear-gradient(90deg, rgba(255,220,170,.08) 0 3px, rgba(0,0,0,.05) 3px 9px) padding-box,
+      linear-gradient(180deg, #d0904a, #a8622a 55%, #7d4519) padding-box,
+      linear-gradient(180deg, #ffe7a0, #d8a030 45%, #8a5a10) border-box;
+    border: 3px solid transparent; box-shadow: 0 4px 0 #4a2508, 0 8px 14px rgba(0,0,0,.3); }
+  #shopBtn .board::before, #shopBtn .board::after { content: ''; position: absolute; width: 30px; height: 22px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 30'%3E%3Cpath d='M2 4c8 0 12 6 14 14' stroke='%232a6b1a' stroke-width='2' fill='none'/%3E%3Cpath d='M6 3C9-1 16 0 17 5 12 8 7 7 6 3z' fill='%235cc63e' stroke='%231d5a12' stroke-width='1.4'/%3E%3Cpath d='M12 12c4-3 10-1 10 4-5 2-9 1-10-4z' fill='%237ad94a' stroke='%231d5a12' stroke-width='1.4'/%3E%3Cpath d='M14 20c2-4 8-4 9 1-4 3-8 3-9-1z' fill='%234fb83a' stroke='%231d5a12' stroke-width='1.4'/%3E%3C/svg%3E") center / contain no-repeat; pointer-events: none; animation: leafSway 3s ease-in-out infinite; }
+  #shopBtn .board::before { left: -12px; bottom: -10px; transform-origin: 0 0; }
+  #shopBtn .board::after { right: -12px; top: -6px; transform: scaleX(-1); transform-origin: 100% 0; animation-name: leafSwayR; animation-delay: -1.4s; }
+  #shopBtn .ico { width: 36px; height: 30px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 36'%3E%3Cpath d='M3 5h6.5l5.5 18h20' fill='none' stroke='%233a1c00' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M3 5h6.5l5.5 18h20' fill='none' stroke='%23fff' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M11 9h30l-4.5 12.5H14.8z' fill='%23ffc61a' stroke='%233a1c00' stroke-width='2.6' stroke-linejoin='round'/%3E%3Cpath d='M18 10v10M25 10v10M32 10v10M12.5 15h27' stroke='%23c77700' stroke-width='1.8'/%3E%3Cpath d='M12 11h28' stroke='%23fff4a8' stroke-width='1.6'/%3E%3Ccircle cx='17' cy='30' r='3.6' fill='%23fff' stroke='%233a1c00' stroke-width='2.4'/%3E%3Ccircle cx='32' cy='30' r='3.6' fill='%23fff' stroke='%233a1c00' stroke-width='2.4'/%3E%3C/svg%3E"); animation: cartHop 3.8s ease-in-out infinite; }
+  #shopBtn b { color: #fff; font-size: 23px; font-weight: 900; letter-spacing: .5px; font-style: italic;
+    text-shadow: 0 3px 0 #3a1c00, 2px 0 0 #3a1c00, -2px 0 0 #3a1c00, 0 -2px 0 #3a1c00, 0 2px 0 #3a1c00, 2px 2px 0 #3a1c00, -2px 2px 0 #3a1c00; }
+  #shopBtn .gl { --d: 2.4s; }
+  #shopBtn:active .board { transform: translateY(3px); box-shadow: 0 1px 0 #4a2508, 0 4px 8px rgba(0,0,0,.3); }
+  /* the bottom: a metal gauge panel and the big gold tap button */
+  #bottom { position: fixed; bottom: max(14px, env(safe-area-inset-bottom)); left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 10px; pointer-events: none; }
+  #aim { position: relative; display: flex; align-items: flex-end; gap: 10px; width: min(372px, calc(100vw - 18px)); padding: 9px 14px 12px 10px; border-radius: 22px;
+    background: radial-gradient(circle at 11px 11px, #e6edf5 0 2px, #5a6678 2.6px, rgba(0,0,0,0) 3.4px), radial-gradient(circle at calc(100% - 11px) 11px, #e6edf5 0 2px, #5a6678 2.6px, rgba(0,0,0,0) 3.4px),
+      radial-gradient(circle at 11px calc(100% - 11px), #e6edf5 0 2px, #5a6678 2.6px, rgba(0,0,0,0) 3.4px), radial-gradient(circle at calc(100% - 11px) calc(100% - 11px), #e6edf5 0 2px, #5a6678 2.6px, rgba(0,0,0,0) 3.4px),
+      linear-gradient(180deg, #46546a 0%, #252e3d 45%, #161c27 100%) padding-box, linear-gradient(180deg, #e9eef5, #8994a6 40%, #3b4454) border-box;
+    border: 3px solid transparent; box-shadow: inset 0 2px 0 rgba(255,255,255,.18), inset 0 -3px 6px rgba(0,0,0,.4), 0 4px 0 rgba(0,0,0,.35), 0 10px 18px rgba(0,0,0,.3); }
+  #aim svg { display: block; flex: none; }
+  #powerWrap { flex: 1; display: flex; flex-direction: column; gap: 7px; min-width: 0; padding-bottom: 3px; transition: opacity .25s; }
+  .plabel { display: flex; align-items: center; gap: 7px; color: #fff; font-size: 21px; font-weight: 900; font-style: italic; letter-spacing: .5px;
+    text-shadow: 0 2px 0 #0b0f16, 2px 0 0 #0b0f16, -2px 0 0 #0b0f16, 0 -2px 0 #0b0f16, 2px 2px 0 #0b0f16, -2px 2px 0 #0b0f16; }
+  .plabel .ico { width: 30px; height: 30px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23ffcc1a' stroke='%237a4a00' stroke-width='2.5'/%3E%3Ccircle cx='16' cy='12' r='10' fill='%23fff7b0' opacity='.45'/%3E%3Cpath d='M18.5 5L9 18h6.5l-2 9L23 14h-6.5z' fill='%23fff' stroke='%237a4a00' stroke-width='1.8' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+  #powerWrap:not(.dim) .plabel .ico { animation: zap 1.1s ease-in-out infinite; }
+  #powerBar { position: relative; height: 28px; border-radius: 14px; overflow: hidden; transition: box-shadow .08s;
+    background: linear-gradient(180deg, #06090e, #1f2632); box-shadow: inset 0 3px 5px rgba(0,0,0,.8), 0 0 0 2px #090c12, 0 0 0 4px #8a95a6, 0 0 0 5px #2a313c; }
+  #powerBar::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    background: linear-gradient(180deg, rgba(255,255,255,.28), rgba(255,255,255,0) 45%), repeating-linear-gradient(90deg, rgba(0,0,0,0) 0 22px, rgba(25,15,0,.55) 22px 24.5px); }
+  #powerFill { position: relative; height: 100%; width: 0%; border-radius: 14px; overflow: hidden;
+    background: linear-gradient(90deg, #fff07a 0, #ffd21f 38%, #ffad0f 70%, #ff7a12 88%, #ff3d22 100%) 0 0 / 220px 100% no-repeat;
+    box-shadow: inset 0 3px 0 rgba(255,255,255,.55), inset 0 -4px 0 rgba(170,70,0,.4); }
+  #powerFill::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 60px;
+    background: linear-gradient(100deg, rgba(255,255,255,0), rgba(255,255,255,.65) 50%, rgba(255,255,255,0)); transform: translateX(-80px) skewX(-20deg); animation: fillSheen 1.4s linear infinite; }
+  #powerBar .pz { position: absolute; top: 0; bottom: 0; pointer-events: none; z-index: 1; }
+  #powerBar .great { left: 88%; width: 8%; background: rgba(255,255,255,.2); border-left: 2px solid rgba(255,255,255,.8); }
+  #powerBar .perfect { left: 96%; right: 0; background: rgba(255,240,150,.55); border-left: 2px solid #fff; }
+  #powerBar.hot { box-shadow: inset 0 3px 5px rgba(0,0,0,.8), 0 0 0 2px #090c12, 0 0 0 4px #ffe066, 0 0 16px 6px rgba(255,210,60,.95); }
+  #needleG { transition: none; }
+  /* the big gold button: what to tap for, and it is tappable itself */
+  #hint { position: relative; pointer-events: auto; cursor: pointer; display: flex; align-items: center; gap: 6px; width: min(372px, calc(100vw - 18px)); min-height: 72px; padding: 6px 16px 9px 10px; border-radius: 24px;
+    background: linear-gradient(180deg, #fff3a6 0%, #ffd83a 20%, #ffb714 49%, #ff9a00 51%, #f27c00 100%) padding-box, linear-gradient(180deg, #a85a00, #6a3000) border-box;
+    border: 3px solid transparent;
+    box-shadow: inset 0 3px 0 rgba(255,255,255,.75), inset 0 -5px 0 rgba(170,70,0,.5), 0 5px 0 #5a2800, 0 11px 18px rgba(0,0,0,.35);
+    -webkit-tap-highlight-color: transparent; animation: breathe 1.7s ease-in-out infinite; }
+  #hint::before, #hint::after { content: ''; position: absolute; top: 50%; width: 9px; height: 9px; margin-top: -4.5px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #fff8d0, #d08a10 70%); box-shadow: 0 0 0 1.5px #7a4000; }
+  #hint::before { left: 7px; } #hint::after { right: 7px; }
+  #hint .tgt { flex: none; width: 58px; height: 58px; margin-left: 6px; overflow: visible; filter: drop-shadow(0 2px 0 rgba(90,40,0,.5)); }
+  #hint .tgt .arrow { transform-box: view-box; transform-origin: 28px 36px; animation: thunk 2.6s ease-out infinite; }
+  #hint .ht { flex: 1; display: flex; flex-direction: column; align-items: center; line-height: 1; padding-right: 22px; font-style: italic; }
+  #hint small { font-size: 18px; font-weight: 900; color: #fff; letter-spacing: .5px;
+    text-shadow: 0 2px 0 #6a3000, 2px 0 0 #6a3000, -2px 0 0 #6a3000, 0 -2px 0 #6a3000, 2px 2px 0 #6a3000, -2px 2px 0 #6a3000; }
+  #hint b { display: block; margin-top: 2px; font-size: 40px; font-weight: 900; letter-spacing: 1px; color: #fff8b8;
+    text-shadow: 0 4px 0 #6a3000, 3px 0 0 #6a3000, -3px 0 0 #6a3000, 0 -3px 0 #6a3000, 3px 3px 0 #6a3000, -3px 3px 0 #6a3000, 3px -3px 0 #6a3000, -3px -3px 0 #6a3000, 0 7px 8px rgba(80,30,0,.45); }
+  #hint em { display: block; margin-top: 3px; font-size: 13px; font-weight: 900; font-style: normal; color: #5a2800; }
+  #hint em:empty { display: none; }
+  #hint .gl { --d: .9s; }
+  #hint .gl::before { animation-duration: 3.2s; }
+  #hint.power { animation-duration: .85s; }
+  #hint.tap { animation: tap .26s cubic-bezier(.3,1.6,.5,1); }
+  #bottom.enter #aim { animation: riseIn .5s cubic-bezier(.2,1.4,.4,1) both; }
+  #bottom.enter #hint { animation: riseIn .5s .08s cubic-bezier(.2,1.4,.4,1) both, breathe 1.7s .6s ease-in-out infinite; }
+  #bottom.enter #hint.power { animation: breathe .85s ease-in-out infinite; }
+  #bottom.enter #hint.tap { animation: tap .26s cubic-bezier(.3,1.6,.5,1); }
+  /* other buttons in the same style: after a throw, the rocket boost, back from the shop */
+  .gbtn, #result button, #shop button.close { position: relative; margin-top: 14px; font-size: 19px; font-weight: 900; font-style: italic; letter-spacing: .3px; padding: 11px 22px 12px; border-radius: 16px; cursor: pointer; color: #fff;
+    background: linear-gradient(180deg, #fff3a6 0%, #ffd83a 20%, #ffb714 49%, #ff9a00 51%, #f27c00 100%) padding-box, linear-gradient(180deg, #a85a00, #6a3000) border-box;
+    border: 3px solid transparent; box-shadow: inset 0 3px 0 rgba(255,255,255,.7), inset 0 -4px 0 rgba(170,70,0,.5), 0 4px 0 #5a2800, 0 8px 12px rgba(0,0,0,.3);
+    text-shadow: 0 2px 0 #6a3000, 2px 0 0 #6a3000, -2px 0 0 #6a3000, 0 -2px 0 #6a3000, 2px 2px 0 #6a3000, -2px 2px 0 #6a3000; }
+  #result button:active, #shop button.close:active { transform: translateY(3px); box-shadow: inset 0 3px 0 rgba(255,255,255,.7), inset 0 -4px 0 rgba(170,70,0,.5), 0 1px 0 #5a2800, 0 4px 8px rgba(0,0,0,.3); }
+  #result .btns { display: flex; gap: 10px; justify-content: center; }
+  #result .btns button { white-space: nowrap; padding: 11px 18px 12px; }
+  #result #again { animation: breathe 1.7s ease-in-out infinite; }
+  #result #replayBtn { background: linear-gradient(180deg, #34508a 0%, #1b2c58 52%, #101b3a 100%) padding-box, linear-gradient(180deg, #fff1b0, #e2ae2a 45%, #9a6510) border-box;
+    box-shadow: inset 0 2px 0 rgba(255,255,255,.25), inset 0 -3px 0 rgba(0,0,0,.3), 0 4px 0 rgba(0,0,0,.45), 0 8px 12px rgba(0,0,0,.25); text-shadow: 0 2px 0 rgba(0,0,0,.6); }
+  #result.compact button { margin-top: 8px; }
+  #boostBtn { position: fixed; left: 50%; bottom: max(22px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: none; z-index: 4; cursor: pointer; color: #fff; font-weight: 900; font-size: 21px; font-style: italic;
+    padding: 10px 26px 9px; border-radius: 999px; text-align: center; line-height: 1.1;
+    background: linear-gradient(180deg, #ffd0a0 0%, #ff8a2a 30%, #f2541c 52%, #c8360e 100%) padding-box, linear-gradient(180deg, #ffe7a0, #a83a00) border-box; border: 3px solid transparent;
+    box-shadow: inset 0 3px 0 rgba(255,255,255,.55), inset 0 -4px 0 rgba(120,20,0,.45), 0 4px 0 #7a2a08, 0 0 22px rgba(255,140,40,.75); animation: boostPulse 1s ease-in-out infinite;
+    text-shadow: 0 2px 0 #6a1a00, 2px 0 0 #6a1a00, -2px 0 0 #6a1a00, 0 -2px 0 #6a1a00; }
+  #boostBtn b { color: #ffe14d; }
+  #boostBtn span { display: block; font-size: 11px; font-weight: 800; font-style: normal; opacity: .9; letter-spacing: .5px; text-shadow: 0 1px 0 #6a1a00; }
+  /* short screens (phones on their side): everything a little smaller */
+  @media (max-height: 520px) {
+    #hudL, #shopBtn { zoom: .8; }
+    #aim, #hint { zoom: .82; }
+  }
+  @keyframes dropIn { from { opacity: 0; transform: translateY(-18px) scale(.8); } to { opacity: 1; transform: none; } }
+  @keyframes riseIn { from { opacity: 0; transform: translateY(40px) scale(.9); } to { opacity: 1; transform: none; } }
+  @keyframes sweep { 0%, 72% { transform: translateX(-160%) skewX(-18deg); } 92%, 100% { transform: translateX(420%) skewX(-18deg); } }
+  @keyframes coinSpin { 0%, 62%, 100% { transform: scaleX(1); } 69%, 83% { transform: scaleX(.07); } 76% { transform: scale(1.1); } 90% { transform: scale(1.04); } }
+  @keyframes plusPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.13); } }
+  @keyframes crownBob { 0%, 100% { transform: translateY(0) rotate(-5deg); } 50% { transform: translateY(-3px) rotate(5deg); } }
+  @keyframes leafSway { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(6deg); } }
+  @keyframes leafSwayR { 0%, 100% { transform: scaleX(-1) rotate(-7deg); } 50% { transform: scaleX(-1) rotate(6deg); } }
+  @keyframes twinkle { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .55; transform: scale(.85); } }
+  @keyframes signSway { 0%, 100% { transform: rotate(-2.2deg); } 50% { transform: rotate(2.2deg); } }
+  @keyframes flutter { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(.7); } }
+  @keyframes cartHop { 0%, 78%, 100% { transform: translateY(0) rotate(0); } 84% { transform: translateY(-5px) rotate(-8deg); } 90% { transform: translateY(0) rotate(4deg); } 95% { transform: translateY(-2px) rotate(0); } }
+  @keyframes zap { 0%, 100% { transform: scale(1) rotate(0); } 15% { transform: scale(1.2) rotate(-10deg); } 30% { transform: scale(1) rotate(6deg); } }
+  @keyframes fillSheen { from { transform: translateX(-80px) skewX(-20deg); } to { transform: translateX(260px) skewX(-20deg); } }
+  @keyframes breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.035); } }
+  @keyframes tap { 0% { transform: scale(.9); } 100% { transform: scale(1); } }
+  @keyframes thunk { 0% { transform: translate(14px, -14px); opacity: 0; } 12% { transform: translate(0, 0); opacity: 1; } 18% { transform: rotate(-7deg); } 26% { transform: rotate(5deg); } 34% { transform: rotate(-2deg); } 42%, 100% { transform: none; } }
+  @keyframes boostPulse { 0%, 100% { transform: translateX(-50%) scale(1) } 50% { transform: translateX(-50%) scale(1.06) } }
+  @media (prefers-reduced-motion: reduce) {
+    #hud *, #hud *::before, #hud *::after, #bottom *, #bottom *::before, #bottom *::after, #result button, #boostBtn { animation: none !important; }
+  }
 </style>
 </head>
 <body>
@@ -335,31 +475,44 @@
   <div class="skip">Tap to skip ›</div>
 </div>
 <div id="hud">
-  <div>
-    <div class="pill" id="money">$0</div><br>
-    <div class="pill" id="dist" style="margin-top:6px">0 m</div><br>
-    <div class="pill" id="area">🌻 Countryside</div><br>
+  <div id="hudL">
+    <div class="pill" id="moneyPill"><i class="coin"></i><span id="money">$0</span><button id="plusBtn" aria-label="Shop">+</button><i class="gl"></i></div>
+    <div class="pill" id="distPill"><i class="ico"></i><span id="dist">Best: 0 m</span><i class="gl"></i></div>
+    <div class="pill b0" id="area"><span id="areaT">🌻 Countryside</span><i class="gl"></i></div>
     <div class="pill" id="cond">☀️ 💨 Calm</div>
   </div>
-  <button id="shopBtn">🛒 Shop</button>
+  <button id="shopBtn" aria-label="Shop"><span class="awning"></span><span class="board"><i class="ico"></i><b>Shop</b><i class="gl"></i></span></button>
 </div>
 <div id="bottom">
   <div id="aim">
-    <svg width="110" height="110" viewBox="0 0 110 110">
-      <path d="M 95 100 A 85 85 0 0 0 10 15" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="8" stroke-linecap="round"/>
-      <line x1="10" y1="100" x2="100" y2="100" stroke="rgba(255,255,255,.35)" stroke-width="2"/>
-      <line x1="10" y1="100" x2="10" y2="10" stroke="rgba(255,255,255,.35)" stroke-width="2"/>
-      <line x1="66.6" y1="43.4" x2="73.6" y2="36.4" stroke="#fff" stroke-width="3"/>
-      <line id="needle" x1="10" y1="100" x2="90" y2="100" stroke="#ffd84a" stroke-width="5" stroke-linecap="round"/>
-      <circle cx="10" cy="100" r="6" fill="#ffd84a"/>
-      <text id="angleText" x="104" y="86" fill="#fff" font-size="18" font-weight="800" text-anchor="end">0°</text>
+    <svg width="152" height="108" viewBox="0 0 152 108">
+      <defs>
+        <linearGradient id="gArc" gradientUnits="userSpaceOnUse" x1="92" y1="100" x2="10" y2="18"><stop offset="0" stop-color="#1e7bff"/><stop offset=".3" stop-color="#38d4ff"/><stop offset=".58" stop-color="#ffe03a"/><stop offset=".82" stop-color="#ff8a1a"/><stop offset="1" stop-color="#ff3b2f"/></linearGradient>
+        <radialGradient id="gFace" cx="10" cy="100" r="96" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#2f3b52"/><stop offset="1" stop-color="#0c1018"/></radialGradient>
+        <linearGradient id="gNdl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3a0"/><stop offset=".5" stop-color="#ffc21a"/><stop offset="1" stop-color="#d07a00"/></linearGradient>
+        <radialGradient id="gHub" cx=".38" cy=".32" r=".7"><stop offset="0" stop-color="#fff8d0"/><stop offset=".5" stop-color="#ffc21a"/><stop offset="1" stop-color="#a85a00"/></radialGradient>
+      </defs>
+      <path d="M 10 100 L 98 100 A 88 88 0 0 0 10 12 Z" fill="url(#gFace)" stroke="#8a95a6" stroke-width="2.5" stroke-linejoin="round"/>
+      <path d="M 90 100 A 80 80 0 0 0 10 20" fill="none" stroke="#06090e" stroke-width="15" stroke-linecap="round"/>
+      <path d="M 90 100 A 80 80 0 0 0 10 20" fill="none" stroke="url(#gArc)" stroke-width="10" stroke-linecap="round"/>
+      <path d="M 92.5 100 A 82.5 82.5 0 0 0 10 17.5" fill="none" stroke="rgba(255,255,255,.4)" stroke-width="1.6" stroke-linecap="round"/>
+      <line x1="68.0" y1="100.0" x2="80.0" y2="100.0" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><line x1="72.0" y1="89.1" x2="78.9" y2="87.8" stroke="rgba(255,255,255,.55)" stroke-width="1.6" stroke-linecap="round"/><line x1="69.2" y1="78.5" x2="75.8" y2="76.1" stroke="rgba(255,255,255,.55)" stroke-width="1.6" stroke-linecap="round"/><line x1="60.2" y1="71.0" x2="70.6" y2="65.0" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><line x1="58.3" y1="59.5" x2="63.6" y2="55.0" stroke="rgba(255,255,255,.55)" stroke-width="1.6" stroke-linecap="round"/><line x1="50.5" y1="51.7" x2="55.0" y2="46.4" stroke="rgba(255,255,255,.55)" stroke-width="1.6" stroke-linecap="round"/><line x1="39.0" y1="49.8" x2="45.0" y2="39.4" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><line x1="31.5" y1="40.8" x2="33.9" y2="34.2" stroke="rgba(255,255,255,.55)" stroke-width="1.6" stroke-linecap="round"/><line x1="20.9" y1="38.0" x2="22.2" y2="31.1" stroke="rgba(255,255,255,.55)" stroke-width="1.6" stroke-linecap="round"/><line x1="10.0" y1="42.0" x2="10.0" y2="30.0" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>
+      <g id="needleG"><polygon points="10,95.6 82,98.6 88,100 82,101.4 10,104.4" fill="url(#gNdl)" stroke="#6a3800" stroke-width="1.4" stroke-linejoin="round"/></g>
+      <circle cx="10" cy="100" r="9" fill="url(#gHub)" stroke="#6a3800" stroke-width="1.6"/>
+      <circle cx="7.5" cy="97" r="2.4" fill="#fff" opacity=".8"/>
+      <text id="angleText" x="150" y="101" fill="#fff" font-size="30" font-weight="900" font-style="italic" text-anchor="end" stroke="#0b0f16" stroke-width="6" stroke-linejoin="round" paint-order="stroke">0°</text>
     </svg>
     <div id="powerWrap">
-      <span>POWER</span>
+      <div class="plabel"><i class="ico"></i>POWER</div>
       <div id="powerBar"><div id="powerFill"></div><div class="pz great"></div><div class="pz perfect"></div></div>
     </div>
   </div>
-  <div id="hint">Tap to set the ANGLE</div>
+  <div id="hint" role="button"><svg class="tgt" viewBox="0 0 64 64">
+    <circle cx="28" cy="36" r="24" fill="#e8322b" stroke="#6a1008" stroke-width="2.5"/><circle cx="28" cy="36" r="17" fill="#fff"/><circle cx="28" cy="36" r="10.5" fill="#e8322b"/><circle cx="28" cy="36" r="4.5" fill="#fff"/>
+    <path d="M12 26a18 18 0 0 1 14-9" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round" opacity=".55"/>
+    <g class="arrow"><line x1="28" y1="36" x2="55" y2="9" stroke="#5a3000" stroke-width="5" stroke-linecap="round"/><line x1="28" y1="36" x2="55" y2="9" stroke="#ffcf3a" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M50 14l-2-9 7 2zM50 14l9 2-2-7z" fill="#ff5a3a" stroke="#5a1000" stroke-width="1.4" stroke-linejoin="round"/><circle cx="28" cy="36" r="2.4" fill="#5a3000"/></g>
+  </svg><div class="ht"><small id="hintS">TAP TO SET THE</small><b id="hintB">ANGLE</b><em id="hintX"></em></div><i class="gl"></i></div>
 </div>
 <div id="speedFx"></div>
 <div id="vignette"></div>
