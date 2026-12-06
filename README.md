@@ -74,8 +74,8 @@ The buttons look like a cartoon mobile game and keep moving a little, so the scr
 Every throw is recorded: the flight, your thrower's swing, the dust, sparks and splashes, the coins you grab, and the
 things you smash.
 - **Record replays:** when you set a new best past 25 m, a cinematic replay plays after the landing and before your
-  rewards. Cinema bars slide in, a blinking **REPLAY** tag sits in the corner, and a bar along the bottom shows how much
-  is left. Tap anywhere (or press Space) to skip it.
+  rewards. Thin cinema bars slide in (just tall enough for the labels in them), a blinking **REPLAY** tag sits in the
+  corner, and a bar along the bottom shows how much is left. Tap anywhere (or press Space) to skip it.
 - **Watch any throw again:** press **🎬 Replay** on the result card to watch your last throw again, as often as you like.
 - **Shot by shot, like a sports broadcast** (about 10–14 seconds):
   - **The throw:** a slow-motion push-in on your thrower at release, with the throw's speed in km/h.
