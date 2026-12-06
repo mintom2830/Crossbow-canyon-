@@ -2263,8 +2263,15 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
   // sideways off a trunk, straight out of a crown, the shortest way out of a post. A slide round them as it
   // passes, never a jump: if where it wants to be passes right through a trunk, it keeps to the side it was on
   // and slides round the trunk (at most 5 radians a second) instead of flicking across.
+  // (Moving fast, following a fast throw low through a wood, it passes a trunk in a frame or two: a slide would
+  // hold it on the far side of the trunk for a frame and then let go, a jump of up to 8 m. It is only pushed off.)
   let slide = null; // { tr, ang }: the trunk it is sliding round, and where round it, it is
+  const camIn = new THREE.Vector3();
+  let camFast = false;
   function camPush(p, r, dt = 0) {
+    camFast = dt > 0 && camIn.distanceToSquared(p) > (30 * dt) ** 2;
+    camIn.copy(p);
+    if (camFast) slide = null;
     if (slide) {
       const tr = slide.tr, R = tr.def.trunkR * tr.s + r, dx = p.x - tr.x, dz = p.z - tr.z, d = Math.hypot(dx, dz);
       if (tr.gone || d > R + 3 || p.y > tr.y + tr.def.trunkH * tr.s) slide = null;
@@ -2296,7 +2303,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
           if (def.trunkR && (!slide || slide.tr !== tr)) { // a post with a rounded top, so passing over its top is smooth too
             const R = def.trunkR * tr.s + r, top = tr.y + def.trunkH * tr.s, dy = Math.max(0, p.y - top), d = Math.hypot(dx, dy, dz);
             if (d < R) {
-              if (dy === 0 && !slide && dt > 0) slide = { tr, ang: Math.atan2(dz, dx) };
+              if (dy === 0 && !slide && dt > 0 && !camFast) slide = { tr, ang: Math.atan2(dz, dx) };
               if (d > 1e-4) { const k = R / d; p.x = tr.x + dx * k; p.z = tr.z + dz * k; if (dy > 0) p.y = top + dy * k; } else p.x = tr.x + R;
             }
           }

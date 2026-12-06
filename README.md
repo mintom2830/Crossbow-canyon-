@@ -568,6 +568,35 @@ shade of the button's own colour (pink on a pink button, mint on a mint one), an
 soft coloured ones. Text keeps a thin outline so it stays easy to read over the sky and the grass. The gauges have
 softer lines too, and each area's name tag has a border in that area's colour.
 
+## No more wild bounces or camera jumps on very fast throws
+Another round of bug hunting, this time throw by throw and frame by frame with every upgrade maxed, where a boosted
+rocket or UFO flies at 150–500 m/s. In the tests, the camera jumped 10–28 m in a single frame in 14 of 24 such throws;
+now in 1 of them (a jump of 8 m, when a rocket smashes into a floating island and stops dead).
+
+**Fixed**
+- **Throws no longer fly back the way they came.** A boosted rocket at 300–500 m/s that hit the top beam of a desert
+  arch or the underside of a floating island head-on bounced straight back at 100–170 m/s and flew up to 1.5 km
+  backwards. Now a hard hit on something big bounces it back only a little, and it drops.
+- **No more flings far off the side of the field.** A glancing hit on a rock, or a rocket falling from the sky at
+  200 m/s onto a slope, could send a throw 25–80 m/s sideways, to end 100–300 m off the field. A hit or a hard landing
+  now pushes it sideways no more than a balloon does.
+- **Rolling and Bounce no longer speed up a throw backwards.** They give back part of the speed the ground takes
+  away; after a bounce back off a steep bank they used to give it back backwards (up to about 4 times the bounce).
+  Now only while it is still going the way it was going.
+- **The camera no longer jumps when something comes between it and a fast throw.** A UFO skimming over a desert arch
+  made the camera leap 10 m forward in one frame to get in front of the arch's beam. Following a fast throw it now
+  draws in quickly but smoothly over a few frames, and may see the beam go by. (Slow throws keep the rule that the
+  camera is never behind a wall.)
+- **No jumps past tree trunks.** Following a fast throw low through a wood, the camera's slide round a trunk held it
+  on the far side for a frame and then let go, a jump of up to 8 m. Moving fast, it now just skims past.
+- **The camera no longer snaps onto a throw that slowed hard.** Its follow point, if it fell more than 30 m behind,
+  took it that the throw had been moved and jumped straight onto it; a 300 m/s rocket that slows hard can be that
+  far ahead for a moment. The limit now grows with the speed.
+
+Throw distances are unchanged (the same throws on the old and new game land within a few percent, as from one try
+to the next). Also checked again: random play for 10 minutes, every layout on 9 screen sizes, every mood (day, dusk,
+night, rain, tornado), and all three graphics quality levels, with no errors.
+
 ## Development
 The game source is in `src/` (it uses [three.js](https://threejs.org)). `index.html` is generated from it:
 

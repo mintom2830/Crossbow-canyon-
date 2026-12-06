@@ -1162,6 +1162,16 @@ function vehicleHits(o, b, h) {
 }
 // A bounce off a balloon sends the throw up and on, never far off to the side: a little sideways, at most.
 function keepOnField(v) { const side = 3 + Math.max(0, v.z) * 0.3; if (Math.abs(v.x) > side) v.x = Math.sign(v.x) * side; }
+// A hit on something standing (vx0, vz0: the speed just before it). Head-on into something big at a huge speed
+// (a boosted rocket into a desert arch or the underside of a floating island, at 300-500 m/s) it used to bounce
+// straight back at 100-170 m/s and fly a kilometre or more back the way it came, the camera flailing after it; a
+// glancing hit on a rock could fling it 80 m/s sideways off the field. Now it bounces back only a little and drops,
+// and a hit sends it no further sideways than a balloon does (it keeps any sideways speed it already had).
+function offField(b, vx0, vz0) {
+  if (vz0 > 0 && b.vel.z < -8) b.vel.z = -8;
+  const side = Math.max(Math.abs(vx0), 3 + Math.max(0, b.vel.z) * 0.3);
+  if (Math.abs(b.vel.x) > side) b.vel.x = Math.sign(b.vel.x) * side;
+}
 // Hot air balloons: the envelope is springy (a big bounce up and forward); the basket is hard.
 function balloonHits(o, b) {
   for (const B of events.balloons) {
@@ -2029,16 +2039,22 @@ function stepPhysics(dt) {
     if (events.balloons.length) balloonHits(o, b);
     if (water(o, h)) continue;
     // fences, crates, trees, rocks, buildings and the bridge rails
+    const vx0 = b.vel.x, vz0 = b.vel.z;
     const hit = world.collide(b, flightTime, _pp, MASS_KG[th.id] || 2);
+    offField(b, vx0, vz0);
     if (hit > 7) { b.contact.copy(b.pos); onImpact(o, hit, true); comboHop(o, b.pos); }
-    const wasTouching = b.touching, hs0 = Math.hypot(b.vel.x, b.vel.z);
+    const wasTouching = b.touching, hs0 = Math.hypot(b.vel.x, b.vel.z), gx = b.vel.x, gz = b.vel.z;
     const impact = collideGround(b);
     // Rolling (every touch) and Bounce (hard landings) keep part of the forward speed the ground takes away: a
-    // tumbling rock rolls on and a bouncing one skips on down the field instead of stopping dead
+    // tumbling rock rolls on and a bouncing one skips on down the field instead of stopping dead. (Only while it
+    // still goes the way it was going: after a bounce back off a steep bank this used to speed it up backwards.)
     if (b.touching && hs0 > 2) {
       const hs1 = Math.hypot(b.vel.x, b.vel.z), keep = 1 - (1 - o.rollKeep) * (1 - (impact > 6 ? o.bounceKeep : 0));
-      if (hs1 < hs0 && hs1 > 0.05 && keep > 0) { const k = (hs1 + (hs0 - hs1) * keep) / hs1; b.vel.x *= k; b.vel.z *= k; }
+      if (hs1 < hs0 && hs1 > 0.05 && keep > 0 && b.vel.x * gx + b.vel.z * gz > 0) { const k = (hs1 + (hs0 - hs1) * keep) / hs1; b.vel.x *= k; b.vel.z *= k; }
     }
+    // a hard landing (a rocket falling from the sky at 200 m/s onto a slope) bounces back only a little and
+    // never far sideways, as a hit on something standing does (see offField)
+    if (impact > 20) offField(b, gx, gz);
     // bounce combo: each touch-down after real air time counts; resting on the ground ends the chain
     if (b.touching) {
       if (!wasTouching && o.airT >= 0.28 && impact > 6) comboHop(o, b.contact);
@@ -2994,7 +3010,10 @@ function impactFeedback(s) {
 // floor: the ground under it. Coming down, it slows as it nears the ground (an exponential landing, never a
 // sudden stop), and it never sinks below it, which would dip the view after a bounce.
 function followSpring(x, v, tx, tv, dt, wh, wv, floor) {
-  if (x.distanceToSquared(tx) > 900) { x.copy(tx); v.copy(tv); return; } // it was moved (not flown): just go there
+  // it was moved (not flown): just go there. (Further behind than 30 m and a little more at a high speed: a boosted
+  // rocket at 300 m/s that slows hard can fall that far behind for a moment, and must not be snapped onto.)
+  const far = 30 + 0.25 * Math.max(tv.length(), v.length());
+  if (x.distanceToSquared(tx) > far * far) { x.copy(tx); v.copy(tv); return; }
   const n = Math.max(1, Math.ceil(dt / 0.008)), h = dt / n;
   for (let i = 0; i < n; i++) {
     v.x += (wh * wh * (tx.x - x.x) + 2 * wh * (tv.x - v.x)) * h;
@@ -3052,7 +3071,13 @@ function keepClear(dt) {
       const free = Math.min(tSoft, tLand), stop = tHard; // (the land is eased round: it never needs a hard stop)
       if (pullS[0] > len) { pullS[0] = len; pullS[1] = Math.min(0, pullS[1]); } // (never more than the whole arm)
       camPull = Math.max(0, ease2(pullS, free < 1 ? Math.max(0, len - Math.max(1, free * len - 0.3)) : 0, 10, 2.5, dt));
-      const arm = Math.max(0.8, Math.min(len - camPull, stop < 1 ? stop * len - 0.2 : len)); // never into it
+      let hardArm = stop < 1 ? stop * len - 0.2 : len; // never into it...
+      // ...except following a very fast throw: a thing in the way is passed in a few frames, and drawing in to
+      // just short of it at once was a jump of 10 m or more in one frame (a UFO skimming over a desert arch). It
+      // is drawn in quickly (up to 40 m/s faster than the easing above) instead, and may see the thing go by.
+      const fast = phase === 'flying' ? THREE.MathUtils.smoothstep(Math.max(camVf.length(), camVel.length()), 40, 80) : 0; // (the throw's speed, or the camera's own when the throw has stopped dead)
+      if (fast > 0) hardArm = Math.max(hardArm, len - camPull - THREE.MathUtils.lerp(len, 40 * dt, fast));
+      const arm = Math.max(0.8, Math.min(len - camPull, hardArm));
       if (len - arm > pullS[0]) { pullS[0] = len - arm; pullS[1] = Math.max(0, pullS[1]); }
       camPull = Math.max(0, len - arm);
       if (camPull > 1e-4) c.lerpVectors(camPiv, c, arm / len);
