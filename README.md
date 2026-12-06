@@ -52,6 +52,28 @@ The red **BEST** flag on the field marks your record.
   your record, and the total rolls up with a ticking sound and a shine. Then a stream of coins flies from it into the
   money counter at the top, which ticks up as each coin lands.
 
+## Replays
+Every throw is recorded: the flight, your thrower's swing, the dust, sparks and splashes, the coins you grab, and the
+things you smash.
+- **Record replays:** when you set a new best past 25 m, a cinematic replay plays after the landing and before your
+  rewards. Cinema bars slide in, a blinking **REPLAY** tag sits in the corner, and a bar along the bottom shows how much
+  is left. Tap anywhere (or press Space) to skip it.
+- **Watch any throw again:** press **🎬 Replay** on the result card to watch your last throw again, as often as you like.
+- **Shot by shot, like a sports broadcast** (about 10–14 seconds):
+  - **The throw:** a slow-motion push-in on your thrower at release, with the throw's speed in km/h.
+  - **New record:** the camera waits at your BEST flag and the throw sails past it in slow motion. High throws get
+    a drone shot that chases the throw over the flag.
+  - **Highlights:** boost rings, boost pads, updrafts, tornadoes, falling stars, golden coins and balloon hits get a
+    close-up. Very high throws get a **SKY HIGH** fly-by at the top of the arc.
+  - **Touchdown:** a low camera just past the landing spot catches the first hit in slow motion.
+  - **The finish:** the camera circles the throw where it stopped, with the distance and **🏆 NEW BEST** in big
+    letters.
+- Quiet stretches between shots play fast-forward (shown as **▶▶ 3×**). Long flights skip ahead, so even a 1 km
+  throw fits.
+- The camera picks the side of each shot with the clearest view, so trees and hills don't block it.
+- Broken things are put back together and then smashed again in the replay, coins you grabbed come back to be
+  grabbed again, and the sounds of the throw play again.
+
 ## World events
 Every round is a little different. Each round has its own **wind** and **time of day**, and most rounds bring a
 **world event** (sometimes two at once), announced with a banner. The small pill under the area name shows the round:

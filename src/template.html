@@ -293,11 +293,47 @@
   #result.compact h2, #result.compact .earn, #result.compact .extras { display: none !important; }
   #result.compact button { margin-top: 8px; }
   #result .extras { font-size: 14px; color: #ffe9a0; font-weight: 800; margin: -2px 0 6px; line-height: 1.45; }
+
+  /* ---- Replays: a TV-style instant replay inside the cinema bars ---- */
+  #replay { position: fixed; inset: 0; pointer-events: none; z-index: 7; opacity: 0; transition: opacity .3s; font-weight: 900; color: #fff; }
+  #replay.on { opacity: 1; }
+  #replay .tag { position: absolute; left: 14px; top: calc(4.5vh - 12px); height: 24px; display: flex; align-items: center; gap: 7px; font-size: 15px; letter-spacing: 3px; }
+  #replay .tag i { width: 11px; height: 11px; border-radius: 50%; background: #ff3b3b; box-shadow: 0 0 10px #ff3b3b; animation: rpBlink 1s steps(1) infinite; }
+  @keyframes rpBlink { 50% { opacity: .15; } }
+  #rpSpeed { position: absolute; right: 14px; top: calc(4.5vh - 10px); font-size: 13px; letter-spacing: 2px; color: #ffd84a; }
+  #replay .skip { position: absolute; right: 14px; bottom: calc(4.5vh - 9px); font-size: 13px; letter-spacing: 1px; color: rgba(255,255,255,.75); }
+  #replay .bar { position: absolute; left: 0; right: 0; bottom: 9vh; height: 3px; background: rgba(255,255,255,.18); }
+  #replay .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #ffd84a, #ff8a2a); }
+  #rpCap { position: absolute; left: 0; bottom: calc(9vh + 18px); padding: 7px 18px 8px 16px; background: linear-gradient(90deg, rgba(10,10,20,.82), rgba(10,10,20,.55)); border-left: 5px solid #ffd84a;
+    border-radius: 0 10px 10px 0; transform: translateX(-110%); opacity: 0; white-space: nowrap; }
+  #rpCap b { display: block; font-size: 20px; letter-spacing: 1px; }
+  #rpCap span { display: block; font-size: 13px; color: #ffe9a0; letter-spacing: 1px; }
+  #rpCap span:empty { display: none; }
+  #rpCap.on { animation: rpCapIn .45s cubic-bezier(.2,1.2,.4,1) forwards; }
+  #rpCap.out { animation: rpCapOut .3s forwards; }
+  @keyframes rpCapIn { from { transform: translateX(-110%); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes rpCapOut { from { transform: none; opacity: 1; } to { transform: translateX(-110%); opacity: 0; } }
+  #rpCap.big { left: 50%; bottom: auto; top: 30%; padding: 0; background: none; border: none; text-align: center; animation: rpBig .55s cubic-bezier(.3,1.5,.5,1) forwards; }
+  #rpCap.big b { font-size: clamp(48px, 13vw, 96px); text-shadow: 0 4px 0 #b8560f, 0 9px 0 rgba(0,0,0,.25), 0 0 30px rgba(255,200,80,.8); }
+  #rpCap.big span { font-size: 22px; color: #ffd84a; text-shadow: 0 2px 6px rgba(0,0,0,.6); }
+  @keyframes rpBig { from { transform: translate(-50%, 0) scale(2.2); opacity: 0; } to { transform: translate(-50%, 0) scale(1); opacity: 1; } }
+  body.replaying #hud, body.replaying #bottom, body.replaying #result, body.replaying #rewards, body.replaying #toasts, body.replaying #upTick,
+  body.replaying #boostBtn, body.replaying #stamp, body.replaying #combo, body.replaying #timing, body.replaying #flexMsg, body.replaying #speedFx { visibility: hidden !important; }
+  #result .btns { display: flex; gap: 10px; justify-content: center; }
+  #result .btns button { white-space: nowrap; padding: 10px 18px; }
+  #result #replayBtn { background: rgba(255,255,255,.14); }
 </style>
 </head>
 <body>
 <canvas id="game"></canvas>
 <div id="letterbox"></div>
+<div id="replay">
+  <div class="tag"><i></i>REPLAY</div>
+  <div id="rpSpeed"></div>
+  <div id="rpCap"><b id="rpCapT"></b><span id="rpCapS"></span></div>
+  <div class="bar"><i id="rpBar"></i></div>
+  <div class="skip">Tap to skip ›</div>
+</div>
 <div id="hud">
   <div>
     <div class="pill" id="money">$0</div><br>
@@ -352,7 +388,7 @@
   <div class="earn" id="rEarn">+$0</div>
   <div class="extras" id="rExtras"></div>
   <div class="best" id="rBest"></div>
-  <button id="again">Throw again</button>
+  <div class="btns"><button id="replayBtn" title="Watch this throw again">🎬 Replay</button><button id="again">Throw again</button></div>
 </div>
 <div id="shop"><div class="inner">
   <div class="shopTop">
