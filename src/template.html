@@ -459,8 +459,23 @@
   @keyframes tap { 0% { transform: scale(.9); } 100% { transform: scale(1); } }
   @keyframes thunk { 0% { transform: translate(14px, -14px); opacity: 0; } 12% { transform: translate(0, 0); opacity: 1; } 18% { transform: rotate(-7deg); } 26% { transform: rotate(5deg); } 34% { transform: rotate(-2deg); } 42%, 100% { transform: none; } }
   @keyframes boostPulse { 0%, 100% { transform: translateX(-50%) scale(1) } 50% { transform: translateX(-50%) scale(1.06) } }
+  /* during a throw the buttons get out of the way: the pills slide off to the left one after another and the Shop
+     sign swings up out of sight; when the throw is done they spring back in, top first. (The 'translate' property
+     moves them without fighting their own transform animations.) */
+  #hudL > .pill, #shopBtn { transition: translate .55s cubic-bezier(.2,1.4,.4,1); }
+  #hudL > .pill:nth-child(2) { transition-delay: .07s; }
+  #hudL > .pill:nth-child(3) { transition-delay: .14s; }
+  #hudL > .pill:nth-child(4) { transition-delay: .21s; }
+  #shopBtn { transition-delay: .1s; }
+  body.throwing #hudL > .pill { translate: calc(-100% - 40px) 0; transition: translate .34s cubic-bezier(.55,0,.85,.35); }
+  body.throwing #hudL > .pill:nth-child(2) { transition-delay: .05s; }
+  body.throwing #hudL > .pill:nth-child(3) { transition-delay: .1s; }
+  body.throwing #hudL > .pill:nth-child(4) { transition-delay: .15s; }
+  body.throwing #shopBtn { translate: 0 -200%; transition: translate .34s .04s cubic-bezier(.55,0,.85,.35); }
+  body.throwing #hud * { pointer-events: none !important; }
   @media (prefers-reduced-motion: reduce) {
     #hud *, #hud *::before, #hud *::after, #bottom *, #bottom *::before, #bottom *::after, #result button, #boostBtn { animation: none !important; }
+    #hudL > .pill, #shopBtn { transition: none !important; }
   }
 </style>
 </head>

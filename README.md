@@ -43,6 +43,10 @@ The buttons look like a cartoon mobile game and keep moving a little, so the scr
 - **Moving:** a shine sweeps across every button now and then, the gold button breathes (faster while you set the
   power), squashes when you tap it, and the panel springs up at the start of each round. The coins in the result
   screen fly up to your money pill. Phones that ask for less motion get still buttons.
+- **Out of the way while you throw:** the moment your thrower starts the throw, the pills slide off to the left one
+  after another and the Shop sign swings up out of sight, so nothing covers the flight. When the throw is done (after
+  the landing show), they spring back in, top first, just in time for the money to fly into your money pill. The
+  Rocket Boost button still shows up mid-flight if you own it.
 
 ## Every throw is exciting
 - **Perfect timing:** stop the power meter in the gold zone at the top for **PERFECT!** (+10% throw power, +25% money,

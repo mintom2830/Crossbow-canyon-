@@ -1385,6 +1385,7 @@ function endCinematic() {
   if (!cine.active) return;
   cine.active = false; clearTimeout(cine.timer);
   $('stamp').className = '';
+  document.body.classList.remove('throwing'); // the throw is done: the buttons spring back in
   const res = cine.res, next = () => { if (res.jackMult > 1) startJackpot(res); else showResult(res); };
   if (res.newBest && (rec.meta.prevBest || 0) >= 25) startReplay(next); else next();
 }
@@ -1610,6 +1611,7 @@ function newRound(calm) {
   calm = calm === true; // (also called as a click handler)
   stopReplay(true); rec.stop();
   phase = 'angle'; meterT = 0; power = 0;
+  document.body.classList.remove('throwing');
   if (obj) { scene.remove(obj.mesh); obj = null; }
   clearFragments();
   speedFx.reset();
@@ -1716,6 +1718,7 @@ function endFlex() {
 
 function startSwing() {
   phase = 'throwing';
+  document.body.classList.add('throwing'); // the buttons slide away until the throw is done
   Object.assign(throwAnim, { t: 0, pw: power, lifted: false, whooshed: false, planted: false, dragged: false, landed: false });
   throwAnim.keys = throwTracks(bodyRig.snapshot(), power);
   rec.begin({ keys: throwAnim.keys, prevBest: save.best });
