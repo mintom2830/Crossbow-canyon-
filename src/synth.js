@@ -631,6 +631,12 @@ export function babble(sr, secs = 3) {
   }
   return d;
 }
+// Soft brownish noise (the ambience's wind, water and rain beds all loop it, each filtered its own way).
+export function brown(sr, secs = 4) {
+  const d = buf(sr, secs); let last = 0;
+  for (let i = 0; i < d.length; i++) { last = (last + 0.035 * (Math.random() * 2 - 1)) / 1.035; d[i] = last * 3.2 + (Math.random() * 2 - 1) * 0.12; }
+  return d;
+}
 // Plain white noise (for quick filtered bursts: whooshes, cracks, splashes), played from a random spot.
 export function white(sr, secs = 2) {
   const d = buf(sr, secs);

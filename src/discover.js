@@ -77,7 +77,7 @@ export function createDiscoveries(ctx) {
     if (d.type === 'ring') { const g = zones.makeRing(true); g.position.copy(d.c); scene.add(g); d.ring = g; d.ph = d.u * 6; }
   }
   function free(d) {
-    if (d.chest) scene.remove(d.chest.g);
+    if (d.chest) { scene.remove(d.chest.g); d.chest.free(); d.chest = null; }
     if (d.ring) scene.remove(d.ring);
     if (live.get(d.k) === d) live.delete(d.k);
   }

@@ -131,7 +131,8 @@ function bigJackpotPct(l) {
 const equipped = () => THROWABLES.find(x => x.id === save.equipped) || THROWABLES[0];
 
 const $ = id => document.getElementById(id);
-const fmt = n => n >= 1e6 ? '$' + (n / 1e6).toFixed(2) + 'M' : n >= 1e4 ? '$' + (n / 1e3).toFixed(1) + 'K' : '$' + Math.floor(n).toLocaleString();
+const numFmt = new Intl.NumberFormat(); // (made once: toLocaleString builds a new formatter on every call, and the counters call this every frame)
+const fmt = n => n >= 1e6 ? '$' + (n / 1e6).toFixed(2) + 'M' : n >= 1e4 ? '$' + (n / 1e3).toFixed(1) + 'K' : '$' + numFmt.format(Math.floor(n));
 
 // =====================================================================
 // Physics constants (meters, seconds). Field runs along +Z, Y is up.
@@ -254,8 +255,18 @@ function labelTexture(text, bg = '#ffffff', fg = '#1d2a3a') {
   x.fillText(text, 128, 68);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
+// The distance signs' labels, kept for reuse, but only the most recent few dozen: a long session of long throws
+// used to keep one for every 50 m it had ever passed (hundreds of textures, tens of MB of graphics memory on a phone).
 const labelCache = new Map();
-const distLabel = n => { if (!labelCache.has(n)) labelCache.set(n, labelTexture(n + ' m')); return labelCache.get(n); };
+function distLabel(n) {
+  let t = labelCache.get(n);
+  if (t) { labelCache.delete(n); labelCache.set(n, t); return t; } // (now the most recently used)
+  t = labelTexture(n + ' m'); labelCache.set(n, t);
+  if (labelCache.size > 48) {
+    for (const [k, old] of labelCache) if (!markers.some(m => m.userData.n === k)) { labelCache.delete(k); old.dispose(); break; }
+  }
+  return t;
+}
 
 // ---------- Distance markers every 50 m ----------
 const MARK_X = 22; // marker posts stand just outside the lane
@@ -297,6 +308,14 @@ function updateMarkers(cz) {
 // =====================================================================
 // Models
 // =====================================================================
+// Frees a one-off model's GPU buffers (its own geometries and materials) once it has left the scene for good.
+// (Only for trees built by buildModel and the pieces broken off them: nothing in them is shared.)
+function disposeTree(root) {
+  root.traverse(m => {
+    if (m.geometry) m.geometry.dispose();
+    if (m.material) for (const x of [].concat(m.material)) x.dispose();
+  });
+}
 function buildModel(id) {
   const g = new THREE.Group();
   const add = (geo, mat, pos, rot, scale) => {
@@ -521,6 +540,7 @@ function setHeld() {
   const th = equipped();
   if (heldId === th.id) { thrower.R.anchor.visible = true; return; }
   heldId = th.id;
+  thrower.R.anchor.children.forEach(disposeTree);
   thrower.R.anchor.clear();
   const m = buildModel(th.id);
   if (th.id === 'rocket') m.rotation.x = Math.PI; // nose sticks out past the hand
@@ -607,23 +627,30 @@ const beamTex = (() => {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 })();
 const beamGeo = new THREE.CylinderGeometry(0.22, 0.34, 15, 12, 1, true); beamGeo.translate(0, 8.4, 0); // a thin beam rising out of the lid
+// every chest shares these shapes (made once), so placing chests round after round allocates nothing new on the GPU
+const CHEST_GEO = {
+  body: new THREE.BoxGeometry(1.6, 0.85, 1.0), base: new THREE.BoxGeometry(1.66, 0.1, 1.06), band: new THREE.BoxGeometry(0.14, 0.88, 1.05),
+  dome: new THREE.CylinderGeometry(0.5, 0.5, 1.6, 14, 1, false, 0, Math.PI), rim: new THREE.CylinderGeometry(0.53, 0.53, 0.14, 14, 1, false, 0, Math.PI),
+  lock: new THREE.BoxGeometry(0.26, 0.3, 0.08),
+};
+const beamMat = () => new THREE.MeshBasicMaterial({ map: beamTex, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false, fog: false });
 function buildChest() {
   const g = new THREE.Group();
   const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
-  add(new THREE.BoxGeometry(1.6, 0.85, 1.0), chestMats.wood, 0, 0.43, 0);
-  add(new THREE.BoxGeometry(1.66, 0.1, 1.06), chestMats.dark, 0, 0.05, 0);
-  for (const x of [-0.56, 0.56]) add(new THREE.BoxGeometry(0.14, 0.88, 1.05), chestMats.gold, x, 0.44, 0);
+  add(CHEST_GEO.body, chestMats.wood, 0, 0.43, 0);
+  add(CHEST_GEO.base, chestMats.dark, 0, 0.05, 0);
+  for (const x of [-0.56, 0.56]) add(CHEST_GEO.band, chestMats.gold, x, 0.44, 0);
   const lid = new THREE.Group(); lid.position.set(0, 0.86, -0.5); g.add(lid); // hinged at the back
-  const dome = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 1.6, 14, 1, false, 0, Math.PI), chestMats.wood);
+  const dome = new THREE.Mesh(CHEST_GEO.dome, chestMats.wood);
   dome.rotation.z = Math.PI / 2; dome.position.z = 0.5; dome.castShadow = true; lid.add(dome);
   for (const x of [-0.56, 0.56]) {
-    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.53, 0.53, 0.14, 14, 1, false, 0, Math.PI), chestMats.gold);
+    const b = new THREE.Mesh(CHEST_GEO.rim, chestMats.gold);
     b.rotation.z = Math.PI / 2; b.position.set(x, 0, 0.5); lid.add(b);
   }
-  const lock = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.3, 0.08), chestMats.gold); lock.position.set(0, -0.05, 1.02); lid.add(lock);
-  const beam = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({ map: beamTex, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false, fog: false }));
+  const lock = new THREE.Mesh(CHEST_GEO.lock, chestMats.gold); lock.position.set(0, -0.05, 1.02); lid.add(lock);
+  const beam = new THREE.Mesh(beamGeo, beamMat()); // (its own material: each beam fades on its own)
   beam.renderOrder = 3; g.add(beam);
-  return { g, lid, beam };
+  return { g, lid, beam, free() { beam.material.dispose(); } };
 }
 function placeChest(lo, hi) {
   let x = 0, z = 0;
@@ -1002,7 +1029,7 @@ function placeGolden(reach) {
   let x = 0, z = 0;
   for (let k = 0; k < 10; k++) { x = (Math.random() - 0.5) * 2; z = Math.max(50, reach * (0.25 + Math.random() * 0.55)); if (!world.waterAt(x, z)) break; }
   const c = spawnPick('golden', x, world.groundHeight(x, z) + 3 + Math.random() * 9, z);
-  c.beam = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({ map: beamTex, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false, fog: false }));
+  c.beam = new THREE.Mesh(beamGeo, beamMat());
   c.beam.position.copy(c.home).y -= 0.5; c.beam.scale.set(2.2, 1.6, 2.2); c.beam.renderOrder = 3;
   scene.add(c.beam);
 }
@@ -1133,6 +1160,8 @@ function vehicleHits(o, b, h) {
     }
   }
 }
+// A bounce off a balloon sends the throw up and on, never far off to the side: a little sideways, at most.
+function keepOnField(v) { const side = 3 + Math.max(0, v.z) * 0.3; if (Math.abs(v.x) > side) v.x = Math.sign(v.x) * side; }
 // Hot air balloons: the envelope is springy (a big bounce up and forward); the basket is hard.
 function balloonHits(o, b) {
   for (const B of events.balloons) {
@@ -1158,12 +1187,17 @@ function balloonHits(o, b) {
         addShake(0.15);
         burst(b.pos, '#ffffff', 18, 6, 0.3, 0.5);
       } else if (vn < 0) b.vel.addScaledVector(_n3, -vn); // still touching: slide along it
+      keepOnField(b.vel); // (nor off to the side: a glancing hit used to send a gliding UFO 250 m off the field)
     }
     const c = sphereBox(b.pos, b.R * 0.9, B.basket);
     if (c) {
       b.pos.x += c.x * c.pen; b.pos.y += c.y * c.pen; b.pos.z += c.z * c.pen;
       const vn = b.vel.x * c.x + b.vel.y * c.y + b.vel.z * c.z;
-      if (vn < 0) { b.vel.x -= 1.4 * vn * c.x; b.vel.y -= 1.4 * vn * c.y; b.vel.z -= 1.4 * vn * c.z; if (-vn > 4) { beep(140, 0.12, 'square', 0.04); noiseBurst(0.15, 'bandpass', 1500, 500, 0.1); } }
+      if (vn < 0) {
+        b.vel.x -= 1.4 * vn * c.x; b.vel.y -= 1.4 * vn * c.y; b.vel.z -= 1.4 * vn * c.z;
+        keepOnField(b.vel);
+        if (-vn > 4) { beep(140, 0.12, 'square', 0.04); noiseBurst(0.15, 'bandpass', 1500, 500, 0.1); }
+      }
     }
   }
 }
@@ -1476,7 +1510,7 @@ function stopReplay(quiet) {
   $('replay').classList.remove('on'); $('rpCap').className = '';
   const p = obj.mesh.position;
   if (camera.position.distanceTo(p) > 25) { // (skipped part way: straight back to circling it)
-    if (Math.abs(camera.position.z - p.z) > 120) { world.prime(p.z); wildlife.prime(camera.position, p); }
+    if (Math.abs(camera.position.z - p.z) > 120) { world.prime(p.z, 20); wildlife.prime(camera.position, p); }
     orbitA = Math.atan2(camera.position.x - p.x, camera.position.z - p.z);
     const R = obj.body.R;
     camera.position.set(p.x + Math.sin(orbitA) * (6.6 + 3 * R), p.y + 2.75 + 0.8 * R, p.z + Math.cos(orbitA) * (6.6 + 3 * R));
@@ -1596,7 +1630,7 @@ function replayCamera() {
     camLift = camPull = camRise = 0; pullS.fill(0); liftS.fill(0); riseS.fill(0);
     camLast.copy(camera.position); camVel.set(0, 0, 0);
     camera.fov = fov; camera.updateProjectionMatrix();
-    if (Math.abs(camera.position.z - rp.camZ) > 150) { world.prime(camera.position.z); wildlife.prime(camera.position, lookTarget); }
+    if (Math.abs(camera.position.z - rp.camZ) > 150) { world.prime(camera.position.z, 20); wildlife.prime(camera.position, lookTarget); }
     rp.camZ = camera.position.z;
     rp.cut = false;
   }
@@ -1614,14 +1648,16 @@ function setAimCamera(aspect) {
   AIM_LOOK.set(portrait ? 0.15 : 2.2, portrait ? 2.0 : 2.3, 14);
 }
 
+// (only writes text that changed: rewriting it every frame makes the browser redo the page layout every frame)
+const setText = (el, t) => { if (el.textContent !== t) el.textContent = t; };
 function updateHud() {
-  $('money').textContent = fmt(moneyShow.hold ? moneyShow.v : save.money);
+  setText($('money'), fmt(moneyShow.hold ? moneyShow.v : save.money));
   if (obj && (phase === 'flying' || phase === 'done')) {
     const m = Math.max(0, Math.floor(obj.pos.z));
     const hgt = Math.floor(obj.pos.y);
-    $('dist').textContent = m + ' m' + (phase === 'flying' && hgt > 2 ? `  ·  ↑ ${hgt} m` : '');
+    setText($('dist'), m + ' m' + (phase === 'flying' && hgt > 2 ? `  ·  ↑ ${hgt} m` : ''));
     $('distPill').classList.add('live');
-  } else { $('dist').textContent = 'Best: ' + save.best + ' m'; $('distPill').classList.remove('live'); }
+  } else { setText($('dist'), 'Best: ' + save.best + ' m'); $('distPill').classList.remove('live'); }
 }
 
 function newRound(calm) {
@@ -1629,7 +1665,7 @@ function newRound(calm) {
   stopReplay(true); rec.stop();
   phase = 'angle'; meterT = 0; power = 0;
   document.body.classList.remove('throwing');
-  if (obj) { scene.remove(obj.mesh); obj = null; }
+  if (obj) { scene.remove(obj.mesh); disposeTree(obj.mesh); obj = null; }
   clearFragments();
   speedFx.reset();
   resetThrills();
@@ -1645,7 +1681,7 @@ function newRound(calm) {
     mesh.rotation.x = -Math.atan((world.groundHeight(0, z + 7) - world.groundHeight(0, z)) / 7); // lie on the slope
     scene.add(mesh); pads.push({ z, mesh });
   }
-  coins.forEach(c => { scene.remove(c.mesh); if (c.beam) scene.remove(c.beam); }); coins = [];
+  coins.forEach(c => { scene.remove(c.mesh); if (c.beam) { scene.remove(c.beam); c.beam.material.dispose(); } }); coins = [];
   world.reset();
   if (flex.t < 0) $('flexMsg').style.display = 'none';
   const reach = Math.max(150, save.best * 1.3), L = lvl('luck');
@@ -1657,7 +1693,7 @@ function newRound(calm) {
     if (kind === 'star') mesh.scale.setScalar(1.15);
     scene.add(mesh); coins.push({ mesh, kind, taken: false, pull: -1, home: mesh.position.clone(), sp: Math.random() * 0.2 });
   }
-  chests.forEach(c => scene.remove(c.g)); chests = [];
+  chests.forEach(c => { scene.remove(c.g); c.free(); }); chests = [];
   disc.reset();
   if (Math.random() < chestChance(L)) placeChest(Math.max(40, save.best * 0.45), Math.max(150, save.best * 1.1));
   setupRound(calm);
@@ -1963,7 +1999,10 @@ function stepPhysics(dt) {
       o.fuel -= h;      // a bounce off a balloon or a car it would otherwise fire it all the way back past you)
       const sp = b.vel.length();
       if (sp > 1) dir.copy(b.vel).divideScalar(sp); else dir.set(0, 0.3, 1);
-      if (dir.z < 0.2) { dir.z = 0.2; dir.normalize(); }
+      if (dir.z < 0.2) dir.z = 0.2;
+      // (and never off to the side: after a glancing bounce the UFO's motor used to drive it 200 m off the field)
+      const sx = 0.1 * dir.z; if (Math.abs(dir.x) > sx) dir.x = Math.sign(dir.x) * sx;
+      dir.normalize();
       b.vel.addScaledVector(dir, th.thrust * 13.3 * h);
     }
     if (o.boostT > 0) { // Rocket Boost burn: along the flight, kept heading down the field and a little upward
@@ -2205,7 +2244,7 @@ let frags = [];
 function addFragment(mesh, b) {
   scene.add(mesh);
   frags.push({ mesh, b, sleepT: 0, asleep: false });
-  while (frags.length > MAX_FRAGS) { const f = frags.shift(); scene.remove(f.mesh); }
+  while (frags.length > MAX_FRAGS) { const f = frags.shift(); scene.remove(f.mesh); disposeTree(f.mesh); }
 }
 function updateFragments(dt) {
   for (const f of frags) {
@@ -2227,7 +2266,7 @@ function updateFragments(dt) {
     f.mesh.position.copy(f.b.pos); f.mesh.quaternion.copy(f.b.q);
   }
 }
-function clearFragments() { frags.forEach(f => scene.remove(f.mesh)); frags = []; }
+function clearFragments() { frags.forEach(f => { scene.remove(f.mesh); disposeTree(f.mesh); }); frags = []; }
 // A shard: a little chunk in the object's color (flat chips for plastic, leather and glass). They come from
 // the world's debris pool (world.js), so a big smash creates no meshes, bodies or materials.
 const _sq = new THREE.Quaternion(), _se = new THREE.Euler(), _sw = V3(0, 0, 0), _sa = V3(0, 0, 0);
@@ -2829,7 +2868,8 @@ function update(dt, time) {
   if (obj && phase !== 'angle' && !(rp.active ? rp.flags & F_WATER : obj.inWater)) pushers.push({ x: objP.x, y: objP.y - obj.body.R, z: objP.z, r: Math.max(1.3, obj.body.R * 3.5) });
   pushers.push({ x: throwerAt.x, y: 0, z: throwerAt.z + 0.1, r: 0.9 });
   for (const a of animals) { if (pushers.length >= 4) break; pushers.push(a); }
-  world.update(dt, time, { cam: camera.position, focus, pushers, budget: 6 });
+  // (calm: no throw under way, so the world may build its spare models now; each takes a moment on a phone)
+  world.update(dt, time, { cam: camera.position, focus, pushers, budget: 6, calm: (phase === 'angle' || phase === 'done') && !rp.active && !cine.active });
   updateMarkers(camera.position.z);
   ambience.update(dt, camera.position, world.U.wind.value, world.nearInfo, flying ? objCtx.vel.length() : 0,
     { rain: events.rain, tornado: events.tornado.on ? events.tornado.near : 0, traffic: events.crossing.near, night: world.mood.night });
@@ -3401,6 +3441,7 @@ window.__toss = {
   set: (a, p) => { angle = a; power = p; }, startSwing, newRound, persist,
   get power() { return power; }, tap: () => input(), zones, chest: () => chests[0] || null, chests: () => chests, disc, discSlots: slotsIn, picks: () => coins, slowMo: () => slowMo.t >= 0, cine: () => cine.active,
   events, round, setNext: o => { nextRound = o; },
+  get scene() { return scene; },
   mem: () => { let n = 0; scene.traverse(() => n++); return { geo: renderer.info.memory.geometries, tex: renderer.info.memory.textures, kids: scene.children.length, objs: n, heap: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : 0 }; }, // (tests: leaks)
   setJackpotChance: c => { jackpotChance = c; },
   gfx: (q, lock) => post.setQuality(q, lock), post, throwT: () => throwAnim.t, pose: () => JSON.parse(JSON.stringify({ rig, arm })),

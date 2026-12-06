@@ -219,18 +219,32 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
   const sparkles = new Set(); // giant crystals and portals give off sparkles
   const SPARK = ['#bff8ff', '#ffd1f4', '#fff2b8', '#e2ccff'];
   // Models are built the first time they're needed; build the rest a little at a time in spare moments,
-  // so reaching a new area doesn't stutter.
+  // so reaching a new area doesn't stutter. Only while no throw is under way (ctx.calm): one model can take
+  // 20 ms on a phone, and a hitch then would be seen.
   const warm = [...Object.keys(M.TREE_DEFS).flatMap(t => [() => M.treeGeo(t, 1), () => M.treeGeo(t, 0)]),
     ...Object.keys(M.PROP_DEFS).map(t => () => M.propGeo(t)), ...[...new Set(BIOMES.flatMap(b => b.landmarks.map(l => l[0])))].map(t => () => M.landmark(t))];
 
+  // ---------- Building the world a slice at a time ----------
+  // A new stretch of land (its ground, trees, rocks, props, grass) takes tens of milliseconds to work out on a phone,
+  // far more than one frame has. So the builders below are generators: they pause (yield) once this frame's time
+  // for building is used up and carry on next frame, and a throw racing over new land never stalls a frame.
+  // Pauses only fall between whole items, so the shared scratch results of the terrain lookups never straddle one.
+  let sliceEnd = Infinity;
+  const late = () => performance.now() > sliceEnd;
+  function drain(gen) { // run a builder to the end right now (loading, and land needed on screen at once)
+    const keep = sliceEnd; sliceEnd = Infinity;
+    try { let r; while (!(r = gen.next()).done); return r.value; } finally { sliceEnd = keep; }
+  }
+
   // ---------- Terrain chunks ----------
-  function terrainGeo(ci, lod) {
+  function* terrainGeo(ci, lod) {
     const xs = COLS[lod], nx = xs.length, dz = ROWSTEP[lod], nr = Math.round(CH / dz) + 1, z0 = ci * CH;
     const H = new Float32Array((nr + 2) * nx);
-    for (let r = -1; r <= nr; r++) { const z = z0 + r * dz; for (let c = 0; c < nx; c++) H[(r + 1) * nx + c] = T.terrainH(xs[c], z); }
+    for (let r = -1; r <= nr; r++) { if (late()) yield; const z = z0 + r * dz; for (let c = 0; c < nx; c++) H[(r + 1) * nx + c] = T.terrainH(xs[c], z); }
     const nv = nr * nx + 2 * nx;
     const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3);
     for (let r = 0; r < nr; r++) {
+      if (late()) yield;
       const z = z0 + r * dz;
       for (let c = 0; c < nx; c++) {
         const i = r * nx + c, h = H[(r + 1) * nx + c], x = xs[c];
@@ -303,7 +317,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
   const HOME = { 0: [['house', 74, 30, -1.2]], 1: [['farm', -66, 70, 1.15]], 2: [['windmill', 54, 126, -0.35]] };
 
   const chunks = new Map();
-  function populate(ch) {
+  function* populate(ch) {
     const R = rng(ch.ci * 7919 + 1013), z0 = ch.z0, zc = z0 + CH / 2;
     const Wc = Array.from(T.weights(zc));
     // landmarks first (trees keep clear of them)
@@ -328,6 +342,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     }
     const ao = [];
     for (const l of lms) {
+      if (late()) yield;
       const L = l.L || M.landmark(l.type);
       let lo = Infinity, hi = -Infinity;
       let wet = false;
@@ -404,6 +419,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
       for (const [type, n0] of BIOMES[bi].trees) {
         const n = Math.round(n0 * Wc[bi] * (0.8 + R() * 0.4));
         for (let i = 0; i < n; i++) {
+          if ((i & 7) === 7 && late()) yield;
           const side = R() < 0.5 ? -1 : 1, z = z0 + R() * CH;
           const def = M.TREE_DEFS[type];
           const x = def.under ? side * (LANE + 2 + Math.pow(R(), 1.3) * (type === 'fern' ? 70 : 30)) : side * (LANE + 4 + Math.pow(R(), def.spread || 1.7) * 200);
@@ -434,6 +450,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
       if (Wc[bi] < 0.01) continue;
       const n = Math.round(BIOMES[bi].rocks * Wc[bi] * (0.6 + R() * 0.8));
       for (let i = 0; i < n; i++) {
+        if ((i & 7) === 7 && late()) yield;
         const side = R() < 0.5 ? -1 : 1, z = z0 + R() * CH, x = side * (LANE + 3 + Math.pow(R(), 1.5) * 150);
         if (!clear(x, z) || nearRiver(x, z, 2) || T.terrainH(x, z) < WL + 0.3 || (T.LK.L && T.LK.d < 1.3)) continue;
         const s = 0.35 + Math.pow(R(), 2.2) * 2.4, pb = T.pickBiome(x, z);
@@ -457,6 +474,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     let fenceK = 0; for (let i = 0; i < 5; i++) fenceK += Wc[i] * BIOMES[i].fences;
     if (fenceK > 0.15 && R() < fenceK + 0.1 && ch.ci >= 0) {
       for (const side of [-1, 1]) for (let sgi = 0; sgi < 16; sgi++) {
+        if ((sgi & 3) === 3 && late()) yield;
         const x = side * 23.5, z = z0 + 1.5 + sgi * 3;
         if (R() < 0.07 || nearRiver(x, z, 5) || T.onLake(x, z, 1.35) || T.surfaceAt(x, z).id === 'dirt' || T.surfaceAt(x, z - 1.4).id === 'dirt' || T.surfaceAt(x, z + 1.4).id === 'dirt') continue;
         addProp('fence', x, z, 0, 1);
@@ -477,6 +495,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
       const side = R() < 0.5 ? -1 : 1, x = side * (LANE + 5 + R() * 22), z = z0 + R() * CH;
       if (nearRiver(x, z, 4) || !clear(x, z) || quickSlope(x, z) > 1.8) continue;
       const type = propType(x, z);
+      if (late()) yield;
       for (let k = 0, m = 1 + Math.floor(R() * 3); k < m; k++) addProp(type, x + (R() - 0.5) * 3, z + (R() - 0.5) * 3, R() * 6.28, 0.85 + R() * 0.35);
     }
     for (const d of discs) if (d.props) d.props.forEach(([type, x, z, yaw, s], i) => { const p = addProp(type, x, z, yaw, s); if (!i) d.p = p; });
@@ -488,12 +507,12 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
       ch.propMeshes.push(mesh);
     }
     ch.props = props;
-    if (knollMat && Wc[0] > 0.5 && ch.ci > 0) addKnolls(ch, R);
+    if (knollMat && Wc[0] > 0.5 && ch.ci > 0) yield* addKnolls(ch, R);
   }
   // Rolling hills: the Meshy hill module draped over the valley sides (stretched up), so only its painted
   // mounds rise out of the ground, with soft uneven edges where they sink back in. Far off the lane, where
   // nothing thrown ever lands: they are only for the view.
-  function addKnolls(ch, R) {
+  function* addKnolls(ch, R) {
     const src = MESHY.hills.parts.hi;
     for (let i = 0, n = R() < 0.6 ? 1 : 2; i < n; i++) {
       const side = R() < 0.5 ? -1 : 1, W = 70 + R() * 50, x = side * (125 + W * 0.4 + R() * 110), z = ch.z0 + R() * CH, yaw = R() * 6.28;
@@ -501,6 +520,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
       const g = src.clone(), p = g.attributes.position, cs = Math.cos(yaw), sn = Math.sin(yaw), up = 2.2 + R() * 1.2;
       const col = new Float32Array(p.count * 3), avg = MESHY.hills.ex.avg || [0.15, 0.25, 0.04];
       for (let k = 0; k < p.count; k++) {
+        if ((k & 63) === 63 && late()) yield;
         const lx = p.getX(k) * W, lz = p.getZ(k) * W, wx = x + lx * cs + lz * sn, wz = z - lx * sn + lz * cs, h = T.terrainH(wx, wz);
         p.setXYZ(k, wx, h + (p.getY(k) - 0.132) * W * up, wz);
         T.riverInfo(wx, wz); T.terrainColor(wx, wz, h, 0.97, _c);
@@ -513,12 +533,13 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     }
   }
 
-  function addGrass(ch) {
+  function* addGrass(ch) {
     const R = rng(ch.ci * 4721 + 77), z0 = ch.z0, zc = z0 + CH / 2, Wc = Array.from(T.weights(zc));
     let dens = 0, flowD = 0; for (let i = 0; i < 5; i++) { dens += Wc[i] * BIOMES[i].grassD; flowD += Wc[i] * BIOMES[i].flowerD; }
     const grass = [], flowers = [];
     const nLane = Math.round(780 * dens), nOff = Math.round(900 * dens);
     for (let i = 0; i < nLane + nOff; i++) {
+      if ((i & 31) === 31 && late()) yield;
       const lane = i < nLane, z = z0 + R() * CH;
       const x = lane ? (R() - 0.5) * 2 * LANE : (R() < 0.5 ? -1 : 1) * (LANE + Math.pow(R(), 1.3) * 52);
       const s = T.surfaceAt(x, z);
@@ -529,6 +550,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     }
     const nF = Math.round(430 * flowD);
     for (let i = 0; i < nF; i++) {
+      if ((i & 31) === 31 && late()) yield;
       const z = z0 + R() * CH, x = (R() < 0.5 ? -1 : 1) * (5 + Math.pow(R(), 1.2) * 62);
       const bi = T.pickBiome(x, z), b = BIOMES[bi];
       if (R() > 0.25 + smooth(0.45, 0.62, fbmF(x, z)) * 0.75) continue; // meadows: flowers grow in drifts
@@ -541,6 +563,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     let shD = 0; for (let i = 0; i < 5; i++) shD += Wc[i] * (BIOMES[i].shroomD || 0);
     const shrooms = [[], [], [], [], []], nS = Math.round(170 * shD);
     for (let i = 0; i < nS; i++) {
+      if ((i & 15) === 15 && late()) yield;
       let x, z;
       const tr = ch.trees.length && R() < 0.65 ? ch.trees[Math.floor(R() * ch.trees.length)] : null;
       if (tr && !tr.def.under && Math.abs(tr.x) < 90) { const a = R() * 6.28, d = tr.def.trunkR * tr.s + 0.4 + R() * 2.2; x = tr.x + Math.cos(a) * d; z = tr.z + Math.sin(a) * d; }
@@ -567,6 +590,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     if (tuftMat) {
       const R2 = rng(ch.ci * 911 + 5), nT = Math.round(55 * (Wc[0] + Wc[1] * 0.5)), nB = Math.round(30 * (Wc[0] + Wc[1] * 0.25));
       for (let i = 0; i < nT + nB; i++) {
+        if ((i & 15) === 15 && late()) yield;
         const tuft = i < nT, z = z0 + R2() * CH, x = (R2() < 0.5 ? -1 : 1) * (LANE + 0.6 + Math.pow(R2(), 1.4) * 55);
         if (T.surfaceAt(x, z) !== SURF.grass || T.pickBiome(x, z) > 1) continue;
         const h = tuft ? 0.4 + R2() * 0.45 : 0.5 + R2() * 0.35, tip = BIOMES[T.pickBiome(x, z)].col.tip;
@@ -581,6 +605,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     if (Wc[0] > 0.2) {
       const RD = rng(ch.ci * 313 + 9);
       for (let i = 0, n = Math.round(70 * Wc[0]); i < n; i++) {
+        if ((i & 15) === 15 && late()) yield;
         const z = z0 + RD() * CH, x = (RD() < 0.5 ? -1 : 1) * (0.5 + Math.pow(RD(), 1.3) * 42);
         if (T.surfaceAt(x, z) !== SURF.grass || T.pickBiome(x, z) !== 0) continue;
         dandy.push({ x, y: T.terrainH(x, z) - 0.02, z, h: 0.34 + RD() * 0.18, k: 0.42 + RD() * 0.12, yaw: RD() * 6.28, blown: false });
@@ -599,6 +624,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     if (pk > 0.3 && ch.ci >= 0) {
       const RP = rng(ch.ci * 6151 + 3);
       for (let i = 0, n = Math.round(34 * Math.min(1, pk)); i < n; i++) {
+        if ((i & 3) === 3 && late()) yield;
         const cx = (RP() < 0.6 ? (RP() - 0.5) * 2 * (LANE + 6) : (RP() < 0.5 ? -1 : 1) * (LANE + 6 + RP() * 30)), cz = z0 + RP() * CH;
         for (let k = 0, m = 2 + Math.floor(RP() * 4); k < m; k++) {
           const x = cx + (RP() - 0.5) * 2.4, z = cz + (RP() - 0.5) * 2.4;
@@ -615,6 +641,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     if (Wc[0] > 0.3 && ch.ci >= 1) {
       const RS = rng(ch.ci * 977 + 41);
       for (let i = 0; i < 320; i++) {
+        if ((i & 31) === 31 && late()) yield;
         const x = (RS() - 0.5) * 90, z = z0 + RS() * CH;
         if (T.surfaceAt(x, z).id !== 'rock' || T.pickBiome(x, z) !== 0 || !clear(x, z) || (Math.abs(x) > LANE + 3 && quickSlope(x, z) > 1.5)) continue;
         for (let k = 0, m = 1 + Math.floor(RS() * 3); k < m; k++) {
@@ -635,11 +662,13 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     if (ch.tufts) { for (const m of ch.tufts) { scene.remove(m); m.dispose(); } ch.tufts = null; }
     if (ch.dandy) { for (const m of ch.dandy) { scene.remove(m); m.dispose(); } ch.dandy = null; ch.dandyList = []; }
     if (ch.pebbleMesh) { scene.remove(ch.pebbleMesh); ch.pebbleMesh.dispose(); ch.pebbleMesh = null; ch.pebbles = null; }
+    ch.small = null; // (no petals off flowers that are gone)
   }
-  function setLod(ch, lod) {
+  function* setLod(ch, lod) {
     if (ch.lod === lod) return;
+    const geo = yield* terrainGeo(ch.ci, lod); // (the old ground stays up until the new one is ready)
     if (ch.terrain) { scene.remove(ch.terrain); ch.terrain.geometry.dispose(); }
-    ch.terrain = new THREE.Mesh(terrainGeo(ch.ci, lod), terrainMat);
+    ch.terrain = new THREE.Mesh(geo, terrainMat);
     ch.terrain.receiveShadow = true;
     scene.add(ch.terrain);
     ch.lod = lod;
@@ -658,12 +687,16 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     }
     if (ch.rockMeshM) { ch.rockMeshM.geometry = MESHY.rocks.parts[near ? 'hi' : 'lo']; ch.rockMeshM.material = near ? rockTexMat : rockMat; }
   }
-  function makeChunk(ci, lod, near) {
-    const ch = { ci, z0: ci * CH, lod: -1, near, terrain: null, grass: null, flowers: null, trees: [], treeMeshes: {}, rocks: [], rockMesh: null,
-      props: [], propMeshes: [], lms: [], boxes: [], anims: [], excl: [], pastures: [], falls: [], smokes: [], sparks: [], knolls: [], rockMeshM: null };
-    populate(ch);
-    setLod(ch, lod);
-    chunks.set(ci, ch);
+  const newChunk = (ci, near) => ({ ci, z0: ci * CH, lod: -1, near, terrain: null, grass: null, flowers: null, trees: [], treeMeshes: {}, rocks: [], rockMesh: null,
+    props: [], propMeshes: [], lms: [], boxes: [], anims: [], excl: [], pastures: [], falls: [], smokes: [], sparks: [], knolls: [], rockMeshM: null,
+    dandy: null, dandyList: [] }); // (the grass, flowers and dandelions come in a job of their own, a little later)
+  // The ground goes in first, so whatever is still being placed over the next few frames never hangs over nothing;
+  // the chunk joins the world (collisions, discoveries) once it is complete.
+  function* buildChunk(ch, lod) {
+    yield* setLod(ch, lod);
+    yield* populate(ch);
+    setNear(ch, ch.near, true); // (the trees just placed: near or far versions)
+    chunks.set(ch.ci, ch);
     hideIn(ch);
     if (hooks.discAdd) for (const d of ch.discs) hooks.discAdd(d);
     return ch;
@@ -683,27 +716,55 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     chunks.delete(ch.ci);
   }
   // Streams chunks around the camera: builds the most important missing work first, within a time budget.
+  // The job being built over several frames ({ gen, ch, ci }); nothing else touches its chunk until it is done.
+  let cur = null;
+  function* grassJob(ch) { yield* addGrass(ch); if (!ch.grass && !ch.flowers) ch.noGrass = true; }
+  function startJob([, kind, ci, ch, lod, near]) {
+    if (kind === 'make') ch = newChunk(ci, near);
+    return { gen: kind === 'make' ? buildChunk(ch, lod) : kind === 'lod' ? setLod(ch, lod) : grassJob(ch), ch, ci };
+  }
   function stream(cz, budgetMs, cy = 0) {
+    const t0 = performance.now();
     const lo = Math.floor((cz - 280) / CH), hi = Math.floor((cz + 660 + Math.min(450, Math.max(0, cy - 10) * 2.2)) / CH); // see further ahead when high up
     // (the start area is kept: every round begins there)
-    for (const ch of [...chunks.values()]) if ((ch.ci < lo - 1 || ch.ci > hi + 1) && (ch.ci < -6 || ch.ci > 13)) freeChunk(ch);
-    const jobs = [];
+    for (const ch of [...chunks.values()]) if ((ch.ci < lo - 1 || ch.ci > hi + 1) && (ch.ci < -6 || ch.ci > 13) && !(cur && cur.ch === ch)) freeChunk(ch);
+    const jobs = []; // [priority, kind, ci, chunk, lod, near, urgent]
+    let curUrgent = false;
     for (let ci = lo; ci <= hi; ci++) {
       const z0 = ci * CH, z1 = z0 + CH;
-      const lod = z1 > cz - 70 && z0 < cz + 240 ? 0 : 1, near = z1 > cz - 40 && z0 < cz + 125;
-      const wantGrass = z1 > cz - 45 && z0 < cz + 150;
+      // (the detailed ground reaches less far ahead seen from high up, where the rough version looks the same)
+      const lod = z1 > cz - 70 && z0 < cz + 240 - Math.min(150, Math.max(0, cy - 40) * 1.5) ? 0 : 1, near = z1 > cz - 40 && z0 < cz + 125;
+      // grass only matters close to the camera, and not from high up, where the blades are too small to see
+      const grassZone = z1 > cz - 45 && z0 < cz + 150, wantGrass = grassZone && cy < 80;
+      // land missing right in view is built at once: a hole in the ground is worse than a slow frame
+      const urgent = z0 < cz + 320 && z1 > cz - 60;
       const ch = chunks.get(ci), pri = Math.abs(z0 + CH / 2 - (cz + 50));
-      if (!ch) jobs.push([pri, () => { const c = makeChunk(ci, lod, near); if (wantGrass) addGrass(c); }]);
+      if (cur && cur.ci === ci) { if (!ch && urgent) curUrgent = true; continue; } // (being built right now)
+      if (!ch) jobs.push([pri, 'make', ci, null, lod, near, urgent]);
       else {
-        if (ch.lod !== lod) jobs.push([pri + (lod ? 400 : 0), () => setLod(ch, lod)]);
-        if (ch.near !== near) jobs.push([pri + (near ? 0 : 300), () => setNear(ch, near)]);
-        if (wantGrass && !ch.grass && !ch.flowers && !ch.noGrass) jobs.push([pri - 20, () => { addGrass(ch); if (!ch.grass && !ch.flowers) ch.noGrass = true; }]);
-        if (!wantGrass && (ch.grass || ch.flowers)) { removeGrass(ch); ch.noGrass = false; }
+        // (land behind the camera is not taken back down to the rough version: it is out of sight and soon dropped)
+        if (ch.lod !== lod && !(lod && z1 <= cz - 70)) jobs.push([pri + (lod ? 400 : 0), 'lod', ci, ch, lod, near, false]);
+        if (ch.near !== near) setNear(ch, near); // (quick: swaps models)
+        if (wantGrass && !ch.grass && !ch.flowers && !ch.noGrass) jobs.push([pri - 20, 'grass', ci, ch, lod, near, false]);
+        // (the start area keeps its grass: every round and every replay comes back to it)
+        if (!grassZone && (ch.grass || ch.flowers) && (ci < -1 || ci > 3)) { removeGrass(ch); ch.noGrass = false; }
       }
     }
     jobs.sort((a, b) => a[0] - b[0]);
-    const t0 = performance.now();
-    for (let i = 0; i < jobs.length; i++) { jobs[i][1](); if (performance.now() - t0 > budgetMs) break; }
+    if (curUrgent) { drain(cur.gen); cur = null; }
+    for (const j of jobs) if (j[6]) drain(startJob(j).gen); // (urgent; building one chunk never touches another)
+    // falling behind (a fast throw racing towards land not built yet): build faster for now
+    const behind = jobs.some(j => j[1] === 'make' && j[2] * CH < cz + 500);
+    sliceEnd = t0 + budgetMs * (behind ? 1.8 : 1);
+    try {
+      if (cur) { if (!cur.gen.next().done) return; cur = null; } // the job left over from last frame comes first
+      for (const j of jobs) {
+        if (j[6]) continue;
+        if (performance.now() > sliceEnd) return;
+        const job = startJob(j);
+        if (!job.gen.next().done) { cur = job; return; }
+      }
+    } finally { sliceEnd = Infinity; }
   }
 
   // ---------- Rivers: water, bridges, waterfalls ----------
@@ -843,10 +904,11 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
   const railMat = propMatFor(M.PROP_DEFS.rail) || propMat;
   // A Meshy bridge laid across a river: tiles of its planks (part 'deck', or 'hi' with the railings too)
   // end to end along z, each tilted to follow the arch y(z).
-  function meshyDeckGeo(halfW, span, deckFn, z0, part) {
+  function* meshyDeckGeo(halfW, span, deckFn, z0, part) {
     const src = MESHY.bridge.parts[part], ex = MESHY.bridge.ex, L = ex.size[2];
     const n = Math.max(1, Math.round((2 * span) / L)), len = (2 * span) / n, sx = halfW, sy = part === 'hi' ? halfW : 1.5, gs = [];
     for (let i = 0; i < n; i++) {
+      if (late()) yield;
       const za = -span + i * len, zb = za + len, ya = deckFn(z0 + za), yb = deckFn(z0 + zb);
       _m4.compose(_p.set(0, (ya + yb) / 2 - ex.deckTop * sy, (za + zb) / 2), _q.setFromAxisAngle(_v.set(1, 0, 0), -Math.atan2(yb - ya, len)), _s.set(sx, sy, len / L));
       gs.push(src.clone().applyMatrix4(_m4));
@@ -869,16 +931,18 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     g.setIndex(idx); g.computeVertexNormals(); g.computeBoundingSphere();
     return g;
   }
-  function buildRiver(r) {
+  function* buildRiver(r) { // (a generator, built a slice at a time like the land)
     const vis = { r, objs: [], props: [], propMesh: null, mist: null, fallX: 0 };
     const add = o => { scene.add(o); vis.objs.push(o); return o; };
     const x0 = r.fall && r.side < 0 ? -(r.fallX + 1) : -XMAX, x1 = r.fall && r.side > 0 ? r.fallX + 1 : XMAX;
     const water = add(new THREE.Mesh(stripGeo(r, x0, x1), r.frozen ? iceMat : waterMat));
     water.renderOrder = 1; water.receiveShadow = !!r.frozen;
     if (r.bridge) {
+      if (late()) yield;
       const b = add(new THREE.Mesh(M.bridgeGeo(BRIDGE_HW, r.span, z => T.deckY(r, z), r.z0, WL, !MZ('bridge')), landMat));
       b.position.z = r.z0; b.castShadow = true; b.receiveShadow = true;
-      if (MZ('bridge')) { const d = add(new THREE.Mesh(meshyDeckGeo(BRIDGE_HW + 0.15, r.span, z => T.deckY(r, z), r.z0, 'deck'), meshyMat('bridge'))); d.position.z = r.z0; d.castShadow = true; d.receiveShadow = true; }
+      if (late()) yield;
+      if (MZ('bridge')) { const d = add(new THREE.Mesh(yield* meshyDeckGeo(BRIDGE_HW + 0.15, r.span, z => T.deckY(r, z), r.z0, 'deck'), meshyMat('bridge'))); d.position.z = r.z0; d.castShadow = true; d.receiveShadow = true; }
       for (const s of [-1, 1]) for (let zz = -r.span; zz < r.span - 0.3; zz += 1.6) {
         const z = r.z0 + zz + 0.8, gy = T.deckY(r, z), d = M.PROP_DEFS.rail;
         vis.props.push({ type: 'rail', def: d, x: s * (BRIDGE_HW - 0.12), z, gy, yaw: s > 0 ? 0 : Math.PI, s: 1, y: gy + d.cy, hx: d.hx, hy: d.hy, hz: d.hz, broken: false });
@@ -893,6 +957,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     if (r.forest) { // wooden footbridges where the forest paths cross the river
       let made = 0;
       for (let i = 0; i < 6 && made < 2; i++) { // on the side away from the waterfall
+        if (late()) yield;
         const x = -r.side * (34 + i * 24 + hash2(r.k, 40 + i) * 10);
         const zr = T.riverZ(r, x), sl = (T.riverZ(r, x + 1) - T.riverZ(r, x - 1)) * 0.5, n = Math.hypot(1, sl), span = r.hw + 2.8;
         const ux = -sl / n, uz = 1 / n, hA = T.terrainH(x - ux * span, zr - uz * span), hB = T.terrainH(x + ux * span, zr + uz * span);
@@ -900,13 +965,14 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
         const base = Math.max(hA, hB) - 0.1, deck = z => base + 0.75 * (1 - Math.min(1, (z / span) ** 2));
         const fb = add(new THREE.Mesh(M.bridgeGeo(1.15, span, deck, 0, WL, !MZ('bridge')), landMat));
         fb.position.set(x, 0, zr); fb.rotation.y = Math.atan2(ux, uz); fb.castShadow = true; fb.receiveShadow = true;
-        if (MZ('bridge')) { const d = add(new THREE.Mesh(meshyDeckGeo(1.15, span, deck, 0, 'hi'), meshyMat('bridge'))); d.position.copy(fb.position); d.rotation.y = fb.rotation.y; d.castShadow = true; d.receiveShadow = true; }
+        if (MZ('bridge')) { const d = add(new THREE.Mesh(yield* meshyDeckGeo(1.15, span, deck, 0, 'hi'), meshyMat('bridge'))); d.position.copy(fb.position); d.rotation.y = fb.rotation.y; d.castShadow = true; d.receiveShadow = true; }
         const fr = add(new THREE.Mesh(M.bridgeFrameGeo(1.15, span, deck, 0, 1.5), landGlowMat));
         fr.position.copy(fb.position); fr.rotation.y = fb.rotation.y; fr.castShadow = true;
         made++; i++;
       }
     }
     if (r.fall) {
+      if (late()) yield;
       const fx = r.side * r.fallX, zr = T.riverZ(r, fx), top = T.terrainH(r.side * (r.fallX + 7), zr) + 0.3, h = top - WL + 0.4;
       const fall = add(new THREE.Mesh(new THREE.PlaneGeometry(2 * r.hw + 1.2, h), fallMat));
       fall.rotation.y = -r.side * Math.PI / 2; fall.position.set(r.side * (r.fallX - 0.8), WL + h / 2 - 0.3, zr);
@@ -930,12 +996,21 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     for (const o of vis.objs) { scene.remove(o); if (o.isInstancedMesh) o.dispose(); else if (o.geometry && o.geometry !== RAIL) o.geometry.dispose(); }
     riverVis.delete(vis.r.k);
   }
-  function streamRivers(cz, all) {
+  let rcur = null; // the river being built over several frames ({ r, gen })
+  function streamRivers(cz, all, budgetMs = 2.5) {
     const want = T.riversBetween(cz - 300, cz + 700), keep = new Set(want.map(r => r.k));
     for (const vis of [...riverVis.values()]) if (!keep.has(vis.r.k)) freeRiver(vis);
-    // one new river per frame (they take a few ms each), nearest first
-    want.sort((a, b) => Math.abs(a.z0 - cz) - Math.abs(b.z0 - cz));
-    for (const r of want) if (!riverVis.has(r.k)) { buildRiver(r); if (!all) break; }
+    want.sort((a, b) => Math.abs(a.z0 - cz) - Math.abs(b.z0 - cz)); // nearest first
+    // a river right in view (or everything, when loading) is built at once; the rest a slice at a time
+    const now = r => all || Math.abs(r.z0 - cz) < 320;
+    if (rcur && now(rcur.r)) { drain(rcur.gen); rcur = null; }
+    for (const r of want) if (!riverVis.has(r.k) && now(r) && !(rcur && rcur.r === r)) drain(buildRiver(r));
+    sliceEnd = performance.now() + budgetMs;
+    try {
+      if (rcur) { if (!rcur.gen.next().done) return; rcur = null; }
+      const r = want.find(q => !riverVis.has(q.k));
+      if (r) { const gen = buildRiver(r); if (!gen.next().done) rcur = { r, gen }; }
+    } finally { sliceEnd = Infinity; }
   }
 
   // ---------- Frozen lakes: ice, snowy stones on the shore, and an ice-fishing hut on the bigger ones ----------
@@ -2681,11 +2756,12 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     if (mistT > 0.05) mistT = 0;
     updateSand(dt, t, cam);
     flushShadows();
-    if (warm.length) { const t0 = performance.now(); while (warm.length && performance.now() - t0 < 1.5) warm.shift()(); }
+    if (warm.length && ctx.calm !== false) { const t0 = performance.now(); while (warm.length && performance.now() - t0 < 1.5) warm.shift()(); }
   }
 
-  // Builds everything around z at once (used at start).
-  function prime(z) { stream(z, 1e9); streamRivers(z, true); streamLakes(z, true); }
+  // Builds the world around z right now (loading, camera cuts). ms: time for the work that can wait (the land
+  // right in view is always built at once); what is left is finished over the next frames.
+  function prime(z, ms = 1e9) { stream(z, ms); streamRivers(z, true); streamLakes(z, true); }
   function setPointScale(s) { wU.uScale.value = s; wispU.uScale.value = s; }
   // Spots for animals: pastures near farms, open ground beside the lane.
   function pasturesNear(z0, z1) { const out = []; for (const ch of chunks.values()) if (ch.z0 + CH > z0 && ch.z0 < z1) out.push(...ch.pastures); return out; }

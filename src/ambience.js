@@ -21,18 +21,22 @@ export function createAmbience(getCtx, snd) {
     if (!ctx || started) return;
     started = true;
     master = ctx.createGain(); master.gain.value = 0; master.connect(snd ? snd.out() : ctx.destination);
-    // 4 s of brownish noise, looped by every bed
-    const len = ctx.sampleRate * 4;
-    noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
-    const d = noiseBuf.getChannelData(0); let last = 0;
-    for (let i = 0; i < len; i++) { last = (last + 0.035 * (Math.random() * 2 - 1)) / 1.035; d[i] = last * 3.2 + (Math.random() * 2 - 1) * 0.12; }
+    // 4 s of brownish noise, looped by every bed: rendered in the background (making it here took a noticeable
+    // moment on a phone, right as the first throw went up), each bed starting once it is ready
+    const waiting = [];
+    const startBed = (flt, rate) => {
+      const src = ctx.createBufferSource(); src.buffer = noiseBuf; src.loop = true; src.playbackRate.value = rate;
+      src.connect(flt); src.start(ctx.currentTime + Math.random(), Math.random() * 3);
+    };
+    const gotNoise = b => { noiseBuf = b; for (const [flt, rate] of waiting.splice(0)) startBed(flt, rate); };
     const bed = (type, f, q, pan = 0) => {
-      const src = ctx.createBufferSource(); src.buffer = noiseBuf; src.loop = true; src.playbackRate.value = 0.8 + Math.random() * 0.4;
       const flt = ctx.createBiquadFilter(); flt.type = type; flt.frequency.value = f; flt.Q.value = q;
       const g = ctx.createGain(); g.gain.value = 0;
-      let o = src.connect(flt).connect(g);
+      let o = flt.connect(g);
       if (pan && ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = pan; o = o.connect(p); }
-      o.connect(master); src.start(ctx.currentTime + Math.random(), Math.random() * 3);
+      o.connect(master);
+      const rate = 0.8 + Math.random() * 0.4;
+      if (noiseBuf) startBed(flt, rate); else waiting.push([flt, rate]);
       return { flt, g };
     };
     // the wind: a stream at each ear, a low rumble under them and a whistle that comes up in the gusts
@@ -74,6 +78,7 @@ export function createAmbience(getCtx, snd) {
     beds.tornado = bed('lowpass', 260, 0.9);
     beds.torHowl = bed('bandpass', 420, 4);
     beds.traffic = bed('lowpass', 170, 1.2);
+    if (snd) snd.render('brown', [4], gotNoise); else gotNoise(toBuf(Syn.brown(ctx.sampleRate, 4)));
     master.gain.setTargetAtTime(1, ctx.currentTime, 1.5);
   }
   function toBuf(d) { const b = ctx.createBuffer(1, d.length, ctx.sampleRate); b.getChannelData(0).set(d); return b; }
@@ -91,6 +96,7 @@ export function createAmbience(getCtx, snd) {
     o.connect(g).connect(out(pan, vol)); o.start(t); o.stop(t + d + 0.02);
   }
   function hiss(d, type, f, q, vol, pan, delay = 0) {
+    if (!noiseBuf) return; // (still being made, just after the start)
     const t = ctx.currentTime + delay, src = ctx.createBufferSource(); src.buffer = noiseBuf; src.playbackRate.value = 2;
     const flt = ctx.createBiquadFilter(); flt.type = type; flt.frequency.value = f; flt.Q.value = q;
     const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(1, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + d);

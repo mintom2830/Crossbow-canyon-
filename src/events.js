@@ -637,10 +637,11 @@ export function createEvents({ scene, world, emit, sfx }) {
   const flameMat = new THREE.MeshBasicMaterial({ color: '#ffb340', transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
   const flameGeo = new THREE.ConeGeometry(0.35, 1.6, 10); flameGeo.rotateX(Math.PI); flameGeo.translate(0, -0.2, 0); flameGeo.userData.keep = true;
   const balloons = [];
+  const balMat = toon(); // (shared: one material for every balloon, not a new one per balloon per round)
   const BAL_R = 6.3; // collision sphere of the envelope (centre at y + 0.5)
   function addBalloon(x, y, z) {
     const ci = Math.floor(Math.random() * BAL_COLS.length);
-    const mesh = new THREE.Mesh(balloonGeo(ci), toon()); mesh.castShadow = true;
+    const mesh = new THREE.Mesh(balloonGeo(ci), balMat); mesh.castShadow = true;
     const flame = new THREE.Mesh(flameGeo, flameMat); flame.position.y = -9.2; mesh.add(flame);
     const b = { mesh, flame, x0: x, y0: y, z0: z, x, y, z, ph: Math.random() * 6, wob: -1, burn: Math.random() * 4, hitT: -9, c: V3(x, y + 0.5, z), R: BAL_R, basket: { x, y: y - 12.9, z, hx: 0.9, hy: 0.65, hz: 0.9 } };
     scene.add(mesh); balloons.push(b);

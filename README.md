@@ -382,7 +382,8 @@ The world is streamed in 48 m chunks around the camera (simpler far chunks, old 
 props and animals are drawn with instancing, particles and animals come from fixed pools, and far-away things are culled.
 Debris uses simple collision shapes (a few points per piece), comes from fixed pools (one draw call per kind of piece),
 goes to sleep once it settles and is only simulated near the action. Pebbles and dandelions are only placed near the camera.
-Models are built ahead of time in spare moments, and rivers are built one at a time, so reaching a new area doesn't stutter.
+New land, rivers and grass are built a slice at a time (a few milliseconds a frame), and models are built ahead of
+time while you aim, so reaching a new area doesn't stutter (see [Smoother and steadier](#smoother-and-steadier)).
 The glow and sun rays are drawn at half and quarter size, and the picture quality steps down by itself on slow devices.
 
 **Big smashes stay smooth.** A hard landing can set off dozens of things at once: fences and crates breaking, rocks
@@ -485,6 +486,54 @@ Every upgrade makes your thrower more muscular: Strength grows the muscles the m
 When you leave the shop after upgrading, your thrower flexes while the muscles grow. As your muscle level rises you unlock new looks:
 **Rookie** (t-shirt and cap) → **Athlete** (tank top) → **Pro** (red tank top, headband, wristbands) → **Titan** (shirtless with abs and a champion belt).
 The shop shows your current muscle level and the next look.
+
+## Smoother and steadier
+A round of bug hunting: automated play of every throwable in every area and world event, with and without upgrades,
+the shop and replays, on small and big phones, sideways and on desktop, and a frame-by-frame watch of whole throws.
+
+**Fixed**
+- The game no longer fails to start when the browser blocks saving or the save is damaged.
+- Holding Space no longer throws by itself; reset works inside embedded pages; sound stops when you switch away.
+- A rocket or balloon can no longer send a throw flying backwards, and the UFO no longer flies forever.
+- On sideways phones the aim panel no longer covers the thrower, the Shop sign isn't cut off, the result panel fits,
+  and the reward chips no longer cover the buttons.
+- Memory no longer grows round after round. Thrown objects, broken pieces, treasure chests and their light beams, the
+  held object and the distance signs are now freed when they're done with (before, after 8 rounds the game held
+  about 930 shapes in memory and kept climbing; now it stays between about 230 and 300).
+- A crash when a fast throw raced over land that was still being built (no dandelions there yet).
+
+**Less lag.** The biggest hiccups during a throw came from building the world ahead of it: a new 48 m stretch of land
+(its ground, trees, rocks, fences and grass) took tens of milliseconds at once on a phone, a river with its bridge and
+waterfall even more. Now all of it is built in slices of a few milliseconds a frame, continuing next frame; the old
+ground stays until the new one is ready, so nothing pops or hangs over a gap. Only land that is right in view and still
+missing is finished at once. Also:
+- Replays no longer freeze for a moment when they start or cut to a new shot (they build just what's in view at once and
+  the rest over the next frames).
+- The money and distance readouts only change the page when their text changes (not every frame), and money is
+  formatted without making a new formatter each time.
+- The background wind sound is made in the sound thread instead of right as your first throw goes up.
+- Spare models are prebuilt only while you aim or look at the result, never during a throw.
+
+**Balloons keep you on the field.** A glancing hit on a balloon (or its basket) could knock the throw almost straight
+sideways, and the UFO's little motor, which pushes along the way it's going, then drove it 250–360 m off to the side.
+A balloon now sends the throw up and on with only a little sideways kick, and the UFO's and rocket's motors always
+push down the field.
+
+Measured with the CPU slowed 4× (about a mid-range phone), whole throws with upgrades, the slowest 1% of frames
+(frames slower than 14 ms are about half as many as before, too):
+
+| Throw | Before | Now |
+|---|---|---|
+| Rock | 54 ms | **25 ms** |
+| Ball (in a tornado) | 45 ms | **18 ms** |
+| Chicken | 40 ms | **19 ms** |
+| Rocket | 47 ms | **23 ms** |
+| UFO | 44 ms | **21 ms** |
+| Football | 54 ms | **16 ms** |
+| Frisbee | 45 ms | **17 ms** |
+
+The 310 ms freeze at the start of a replay is gone, and the frame where the throw leaves the hand went from about
+60 ms to about 40 ms the first time (about 20 ms after that).
 
 ## Development
 The game source is in `src/` (it uses [three.js](https://threejs.org)). `index.html` is generated from it:
