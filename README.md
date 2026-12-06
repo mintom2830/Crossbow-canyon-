@@ -4,6 +4,19 @@ A 3D crossbow shooting game set in a red-rock desert canyon. Targets stand down 
 canyon from 18 m out to 560 m. **The farther the target you hit, the more money you make.**
 Spend it at the Trading Post on stronger crossbows and gear, then reach for the far targets.
 
+## The shooter
+
+You watch your marksman from over the shoulder. Each shot plays out in full:
+
+- **Ready:** the crossbow is shouldered and follows your aim. The weapon box says *Ready*.
+- **Shooting:** the string snaps forward, the crossbow kicks up, and the bolt leaves the tip.
+- **Loading:** the shooter lowers the crossbow, pulls the string back to the latch, reaches
+  over the shoulder for a bolt from the quiver, lays it on the rail and brings the crossbow
+  back up. The weapon box says *Loading…* until the crossbow is ready again.
+
+The Canyon Repeater is cocked with one pump of its lever, and the Thunder Ballista is wound
+back with a crank. Looking through the scope switches to the sight.
+
 ## Play
 
 Open `index.html` in a modern browser (it loads three.js from a CDN, so it needs an internet
