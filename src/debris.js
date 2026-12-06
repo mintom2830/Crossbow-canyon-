@@ -11,6 +11,7 @@
 // - distance-based activation: only pieces near the action are simulated; far ones wait, frozen
 import * as THREE from 'three';
 import { G, V3, makeBody, integrateBody, collideGround, settleBody, exchange } from './physics.js';
+import { WL } from './terrain.js';
 
 const DSTEP = 1 / 120;
 const ACT_R = 85;       // pieces further than this (m) from the action wait, frozen
@@ -19,7 +20,7 @@ const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 export function createDebris({ scene, waterAt, splash, sfx, collideStatic, onBreak, onLand }) {
   const kinds = {}, list = [];
   const _m = new THREE.Matrix4(), _s = V3(1, 1, 1), _n = V3(0, 0, 0), _c = V3(0, 0, 0), _col = new THREE.Color();
-  let acc = 0, soundT = 0;
+  let acc = 0, soundT = 0, warmF = 2;
 
   // A kind of piece: its model, how many can exist at once, its collision shape (at scale 1) and its physics:
   // mass (kg at scale 1, grows with the cube of the scale), restitution e, grip mu, rolling resistance roll,
@@ -27,7 +28,9 @@ export function createDebris({ scene, waterAt, splash, sfx, collideStatic, onBre
   // object can shove it (push), the impact (m/s) that breaks it (breakAt), its sound and how long it lasts.
   function addKind(name, geo, mat, cap, shape, props) {
     const mesh = new THREE.InstancedMesh(geo, mat, cap);
-    mesh.frustumCulled = false; mesh.castShadow = !!props.shadow; mesh.receiveShadow = true; mesh.visible = false; // drawn only while a piece is out
+    // drawn only while a piece is out (but shown, all empty, for the first frame: so its shaders are compiled
+    // while the game loads, not in the middle of the first big smash)
+    mesh.frustumCulled = false; mesh.castShadow = !!props.shadow; mesh.receiveShadow = true; mesh.visible = true;
     for (let i = 0; i < cap; i++) { mesh.setMatrixAt(i, ZERO); if (props.tint) mesh.setColorAt(i, _col.set(0xffffff)); }
     scene.add(mesh);
     const K = { name, mesh, cap, next: 0, slots: [], nOn: 0, mass: 1, e: 0.3, mu: 0.6, roll: 2, density: 2.5, air: 0.15, windK: 0, life: 30, sound: 'wood', ...props };
@@ -80,11 +83,27 @@ export function createDebris({ scene, waterAt, splash, sfx, collideStatic, onBre
   // (synth.js: a hollow plank, a stone's click, a muffled thud, a barrel's boom with its hoops ringing)
   const SOUNDS = { wood: 'wood', stone: 'stone', soft: 'soft', barrel: 'barrel' };
   function knock(S, v) {
-    if (soundT > 0 || v < 2.5) return;
+    if (S.K.quiet || soundT > 0 || v < 2.5) return;
     soundT = 0.045;
     sfx.snd.knock(SOUNDS[S.K.sound] || 'wood', Math.min(1, v / 14) * Math.min(1, S.s * 1.5), S.b.pos);
   }
 
+  // The water under a piece, looked up again only once it has moved a few centimetres (like its ground, in
+  // physics.js): a pile of pieces at rest or rolling slowly no longer re-reads the terrain every step. And
+  // all water lies at one level (WL): a piece above it can't be in any.
+  function waterUnder(S, b) {
+    let c = S.wc;
+    if (!c) c = S.wc = { x: 1e9, z: 1e9, on: false, level: 0, fx: 0, fz: 0, frozen: false };
+    if (b.pos.y - b.R > WL + 0.3) { c.x = 1e9; c.on = false; return null; }
+    const dx = b.pos.x - c.x, dz = b.pos.z - c.z;
+    if (dx * dx + dz * dz > 0.0016) {
+      c.x = b.pos.x; c.z = b.pos.z;
+      const w = waterAt(c.x, c.z);
+      c.on = !!w;
+      if (w) { c.level = w.level; c.fx = w.fx; c.fz = w.fz; c.frozen = w.frozen; }
+    }
+    return c.on ? c : null;
+  }
   function step(S, h, W) {
     const b = S.b, K = S.K;
     b.vel.y -= G * h;
@@ -97,7 +116,7 @@ export function createDebris({ scene, waterAt, splash, sfx, collideStatic, onBre
     }
     integrateBody(b, h);
     // water: wood floats and drifts with the current, stone sinks; a splash going in
-    const w = waterAt(b.pos.x, b.pos.z);
+    const w = waterUnder(S, b);
     if (w && !w.frozen && b.pos.y - b.R * 0.4 < w.level) {
       if (!S.wet) { S.wet = true; splash(b.pos.x, b.pos.z, Math.min(1, Math.abs(b.vel.y) / 25) * Math.min(1, S.s), true); }
       const sub = Math.min(1, Math.max(0, (w.level - (b.pos.y - b.R)) / (2 * b.R)));
@@ -119,6 +138,7 @@ export function createDebris({ scene, waterAt, splash, sfx, collideStatic, onBre
   }
 
   function update(dt, focus, W) {
+    if (warmF > 0 && --warmF === 0) for (const K of list) if (!K.nOn) K.mesh.visible = false;
     soundT -= dt;
     acc = Math.min(acc + dt, DSTEP * 8);
     const n = Math.floor(acc / DSTEP + 1e-6);

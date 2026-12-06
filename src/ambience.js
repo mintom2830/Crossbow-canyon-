@@ -53,19 +53,20 @@ export function createAmbience(getCtx, snd) {
       const g = ctx.createGain(); g.gain.value = 0.18; o.connect(g).connect(padIn); o.start();
     }
     beds.pad = { g: pad };
-    // looping textures rendered once: crickets, cicadas, babbling water
-    const loop = (buf, f, type = 'highpass') => {
-      const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
+    // looping textures rendered once (in the background: each starts when it is ready): crickets, cicadas,
+    // babbling water, and leaves fluttering (clusters of dry little clicks, louder as gusts go through the trees)
+    const loop = (fn, secs, f, type = 'highpass') => {
       const flt = ctx.createBiquadFilter(); flt.type = type; flt.frequency.value = f;
       const g = ctx.createGain(); g.gain.value = 0;
-      src.connect(flt).connect(g).connect(master); src.start(ctx.currentTime + Math.random() * 0.5);
+      flt.connect(g).connect(master);
+      const go = buf => { const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true; src.connect(flt); src.start(ctx.currentTime + Math.random() * 0.5); };
+      if (snd) snd.render(fn, [secs], go); else go(toBuf(Syn[fn](ctx.sampleRate, secs)));
       return { g, flt };
     };
-    beds.crickets = loop(render(4, crickets), 2500);
-    beds.cicadas = loop(render(4, cicadas), 3000);
-    beds.babble = loop(render(3, babble), 250);
-    // leaves fluttering: clusters of dry little clicks, louder as the gusts go through the trees
-    beds.rustle = loop(toBuf(Syn.leafLoop(ctx.sampleRate, 4)), 1800);
+    beds.crickets = loop('crickets', 4, 2500);
+    beds.cicadas = loop('cicadas', 4, 3000);
+    beds.babble = loop('babble', 3, 250);
+    beds.rustle = loop('leafLoop', 4, 1800);
     beds.sand = bed('highpass', 3400, 0.5); // sand hissing along in the desert gusts
     // world events: rain on everything, the roar of a tornado, the rumble of a train or traffic
     beds.rain = bed('bandpass', 2600, 0.35);
@@ -76,51 +77,6 @@ export function createAmbience(getCtx, snd) {
     master.gain.setTargetAtTime(1, ctx.currentTime, 1.5);
   }
   function toBuf(d) { const b = ctx.createBuffer(1, d.length, ctx.sampleRate); b.getChannelData(0).set(d); return b; }
-  // Renders `secs` seconds of sound with fill(data, sampleRate) into a buffer that loops seamlessly.
-  function render(secs, fill) {
-    const sr = ctx.sampleRate, buf = ctx.createBuffer(1, Math.floor(sr * secs), sr);
-    fill(buf.getChannelData(0), sr);
-    return buf;
-  }
-  // a few crickets, each chirping its own rhythm: short bursts of 3-4 pulses of a high tone
-  function crickets(d, sr) {
-    const n = d.length;
-    for (const [f, per, pulses] of [[4300, 0.62, 3], [4850, 0.83, 4], [5400, 1.05, 3], [3900, 1.33, 4]]) {
-      const amp = 0.2 + Math.random() * 0.15;
-      for (let t0 = Math.random() * per; t0 < n / sr; t0 += per * (0.92 + Math.random() * 0.16)) {
-        for (let k = 0; k < pulses; k++) {
-          const s0 = Math.floor((t0 + k * 0.032) * sr), len = Math.floor(0.019 * sr);
-          for (let i = 0; i < len; i++) {
-            const e = Math.sin(Math.PI * i / len);
-            d[(s0 + i) % n] += Math.sin(2 * Math.PI * f * (s0 + i) / sr) * e * e * amp;
-          }
-        }
-      }
-    }
-  }
-  // cicadas: a fast, buzzing drone that swells and fades
-  function cicadas(d, sr) {
-    const n = d.length;
-    for (let i = 0; i < n; i++) {
-      const t = i / sr, sw = 0.35 + 0.65 * Math.sin(Math.PI * t / (n / sr)) ** 2;
-      const buzz = 0.5 + 0.5 * Math.sin(2 * Math.PI * 190 * t);
-      d[i] = (Math.sin(2 * Math.PI * 6200 * t + Math.sin(2 * Math.PI * 47 * t) * 2) * 0.5 + (Math.random() * 2 - 1) * 0.5) * buzz * buzz * sw * 0.3;
-    }
-  }
-  // babbling water: many tiny rising 'bloops' (bubbles bursting over stones) over a soft wash
-  function babble(d, sr) {
-    const n = d.length;
-    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * 0.03;
-    for (let b = 0; b < 140; b++) {
-      const s0 = Math.floor(Math.random() * n), f0 = 350 + Math.random() * 900, len = Math.floor((0.015 + Math.random() * 0.03) * sr), a = 0.12 + Math.random() * 0.2;
-      let ph = 0;
-      for (let i = 0; i < len; i++) {
-        const u = i / len; ph += 2 * Math.PI * f0 * (1 + u * 0.6) / sr;
-        d[(s0 + i) % n] += Math.sin(ph) * Math.exp(-u * 5) * Math.min(1, i / 30) * a;
-      }
-    }
-  }
-
   // ---- tiny synth helpers for events, panned and placed at a distance ----
   function out(pan, vol) {
     const g = ctx.createGain(); g.gain.value = vol;

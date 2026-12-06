@@ -727,18 +727,26 @@ function sweep(f0, f1, d, type = 'sine', vol = 0.06) {
   } catch (e) { /* audio unavailable */ }
 }
 
+// A source playing the shared white noise from a random spot (looping, for bursts longer than it), started
+// now: no new buffer for every burst, so a pile-up of crashes makes no garbage.
+function noiseSrc(len) {
+  const nb = snd.noise();
+  if (!nb) return null;
+  const src = actx.createBufferSource(); src.buffer = nb; src.loop = len > nb.duration - 0.05;
+  src.start(actx.currentTime, Math.random() * Math.max(0, nb.duration - len - 0.05));
+  return src;
+}
 // Short filtered-noise burst (thuds, cracks, scrapes).
 function noiseBurst(len, type, f0, f1, gain) {
   try {
     actx = actx || snd.ctx();
     const now = actx.currentTime;
-    const buf = actx.createBuffer(1, Math.floor(actx.sampleRate * len), actx.sampleRate), d = buf.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    const src = actx.createBufferSource(); src.buffer = buf;
+    const src = noiseSrc(len);
+    if (!src) return;
     const f = actx.createBiquadFilter(); f.type = type;
     f.frequency.setValueAtTime(f0, now); f.frequency.exponentialRampToValueAtTime(f1, now + len);
     const g = actx.createGain(); g.gain.setValueAtTime(Math.max(0.0002, gain), now); g.gain.exponentialRampToValueAtTime(0.0001, now + len);
-    src.connect(f).connect(g).connect(snd.out()); src.start(now); src.stop(now + len);
+    src.connect(f).connect(g).connect(snd.out()); src.stop(now + len);
   } catch (e) { /* audio unavailable */ }
 }
 // Rock cracking: a sharp snap plus a low thump.
@@ -753,9 +761,8 @@ function whoosh(strength) {
   try {
     actx = actx || snd.ctx();
     const now = actx.currentTime, len = 0.4;
-    const buf = actx.createBuffer(1, Math.floor(actx.sampleRate * len), actx.sampleRate), d = buf.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    const src = actx.createBufferSource(); src.buffer = buf;
+    const src = noiseSrc(len);
+    if (!src) return;
     const f = actx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 1.4;
     f.frequency.setValueAtTime(350, now);
     f.frequency.exponentialRampToValueAtTime(1600 + 1800 * strength, now + 0.17);
@@ -764,7 +771,7 @@ function whoosh(strength) {
     g.gain.setValueAtTime(0.0001, now);
     g.gain.exponentialRampToValueAtTime(0.12 + 0.18 * strength, now + 0.14);
     g.gain.exponentialRampToValueAtTime(0.0001, now + len);
-    src.connect(f).connect(g).connect(snd.out()); src.start(now); src.stop(now + len);
+    src.connect(f).connect(g).connect(snd.out()); src.stop(now + len);
   } catch (e) { /* audio unavailable */ }
 }
 
@@ -1779,7 +1786,7 @@ function release() {
   const rk = rollFactor(lvl('roll')); // the Rolling upgrade: less rolling resistance, ground drag and slowdown
   const body = makeBody(SHAPES[th.id](), FLIGHT_SCALE, {
     e: bounceE(th.bounce, lvl('bounce')), mu: th.mu * Math.pow(rk, 0.8), roll: th.roll * rk, // (less grip too: a tumbling rock slides on)
-    decel: GRASS_DECEL * rk, dragK: rk, allTerrain: perk('roll', 10),
+    decel: GRASS_DECEL * rk, dragK: rk, allTerrain: perk('roll', 10), exact: true, // (the throw itself reads the ground afresh every step)
   });
   const wet = round.ev.includes('rain');
   if (wet) { // rain: slippery ground, everything slides and rolls on
@@ -2147,9 +2154,7 @@ function onImpact(o, impact, obstacle) {
   }
 }
 
-// Broken-off pieces and shards are small rigid bodies of their own.
-const fragGeos = [new THREE.DodecahedronGeometry(1, 0), new THREE.TetrahedronGeometry(1, 0), new THREE.OctahedronGeometry(1, 0)];
-const fragMats = {};
+// Broken-off pieces of the thrown object are rigid bodies of their own.
 const MAX_FRAGS = 48;
 let frags = [];
 function addFragment(mesh, b) {
@@ -2178,17 +2183,13 @@ function updateFragments(dt) {
   }
 }
 function clearFragments() { frags.forEach(f => scene.remove(f.mesh)); frags = []; }
-// A shard: a little chunk in the object's color (flat ones for plastic, leather and glass).
+// A shard: a little chunk in the object's color (flat chips for plastic, leather and glass). They come from
+// the world's debris pool (world.js), so a big smash creates no meshes, bodies or materials.
+const _sq = new THREE.Quaternion(), _se = new THREE.Euler(), _sw = V3(0, 0, 0), _sa = V3(0, 0, 0);
 function spawnShard(at, vel, size, color, flat) {
-  const gi = Math.floor(Math.random() * fragGeos.length);
-  const sx = size * (0.7 + Math.random() * 0.6), sy = size * (flat ? 0.2 : 0.5 + Math.random() * 0.5), sz = size * (0.7 + Math.random() * 0.6);
-  const mesh = new THREE.Mesh(fragGeos[gi], fragMats[color] = fragMats[color] || std(color, { flatShading: true }));
-  mesh.scale.set(sx, sy, sz); mesh.castShadow = true;
-  const b = makeBody({ pts: hullPoints(fragGeos[gi], sx, sy, sz) }, 1, { e: 0.25, mu: 0.7, roll: 2.2 });
-  b.pos.copy(at); b.vel.copy(vel);
-  b.q.setFromEuler(new THREE.Euler(Math.random() * 6, Math.random() * 6, Math.random() * 6));
-  b.w.set((Math.random() - 0.5) * 30, (Math.random() - 0.5) * 30, (Math.random() - 0.5) * 30);
-  addFragment(mesh, b);
+  _sq.setFromEuler(_se.set(Math.random() * 6, Math.random() * 6, Math.random() * 6));
+  _sw.set((Math.random() - 0.5) * 30, (Math.random() - 0.5) * 30, (Math.random() - 0.5) * 30);
+  world.debris.spawn(flat ? 'chip' : 'shard' + Math.floor(Math.random() * 3), at, _sq, vel, _sw, { s: size * (0.8 + Math.random() * 0.4), color });
 }
 // Snaps parts off the thrown model: they keep their look and fly off as one tumbling piece.
 const _m4 = new THREE.Matrix4(), _box = new THREE.Box3(), _bb = new THREE.Box3();
@@ -2265,9 +2266,9 @@ function breakObject(o, impact) {
   for (const [color, n, flat] of st.shards || []) {
     const count = n + Math.floor(Math.random() * 2) + (impact > 16 ? 2 : 0);
     for (let i = 0; i < count; i++) {
-      const v = V3(b.vel.x * 0.5 + (Math.random() - 0.5) * 9, 3 + Math.random() * 7 + impact * 0.15, b.vel.z * 0.55 + (Math.random() - 0.5) * 7);
-      const at = V3(b.contact.x + (Math.random() - 0.5) * 0.4, b.contact.y + 0.25 + Math.random() * 0.3, b.contact.z + (Math.random() - 0.5) * 0.4);
-      spawnShard(at, v, 0.06 + Math.random() * 0.12, color, flat);
+      _v.set(b.vel.x * 0.5 + (Math.random() - 0.5) * 9, 3 + Math.random() * 7 + impact * 0.15, b.vel.z * 0.55 + (Math.random() - 0.5) * 7);
+      _sa.set(b.contact.x + (Math.random() - 0.5) * 0.4, b.contact.y + 0.25 + Math.random() * 0.3, b.contact.z + (Math.random() - 0.5) * 0.4);
+      spawnShard(_sa, _v, 0.06 + Math.random() * 0.12, color, flat);
     }
     burst(fxPos, color, 12, 6, 0.25, 0.8);
   }
@@ -2754,7 +2755,7 @@ function update(dt, time) {
   chevTex.offset.y = (chevTex.offset.y + dt * 1.5) % 1;
   zones.update(dt, time, emit, camera.position);
   disc.update(dt, time, camera.position, obj);
-  if (phase !== 'flying') snd.idle(); // render the next sound waiting to be ready ahead of time
+  snd.idle(phase !== 'flying'); // (sounds are rendered in the background; without a worker, only while calm)
   landing.update(dt, time);
   updateLetterbox();
   if (bestFlag.visible) bestFlag.userData.cloth.rotation.y = Math.sin(time * 3) * 0.25;
@@ -3324,6 +3325,7 @@ window.__toss = {
   get phase() { return phase; }, get obj() { return obj; }, save,
   camPos: () => [camera.position.x, camera.position.y, camera.position.z, Math.round(camera.fov)], flightTime: () => flightTime,
   get camera() { return camera; }, get simTime() { return simTime; }, // for tests: step the game at a fixed rate without rendering (camera checks)
+  render: () => post.render(scene, camera, { bw: world.bw, mood: world.mood, sunDir: world.skySun, sunCol: world.sunCol }), programs: () => renderer.info.programs.length, progs: () => renderer.info.programs.map(p => p.name + ' ' + p.cacheKey.slice(0, 400)), // (tests: draw one frame now)
   step: (dt, n = 1) => { for (let i = 0; i < n; i++) { let d = dt; if (rp.active) d = replayStep(dt); else { if (hitStop > 0) { hitStop -= dt; d *= 0.12; } d *= slowMoScale(dt); } simTime += d; update(d, simTime); } },
   // replays: start one (after a throw), skip it, see what is playing
   replay: () => startReplay(), stopReplay: () => stopReplay(), rec,

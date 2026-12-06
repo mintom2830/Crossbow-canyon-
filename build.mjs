@@ -3,8 +3,11 @@
 import { build } from 'esbuild';
 import { readFileSync, writeFileSync } from 'node:fs';
 
+// the sound renderer's worker thread (src/synthworker.js), carried inside the game as a string
+const worker = await build({ entryPoints: ['src/synthworker.js'], bundle: true, minify: true, format: 'iife', target: 'es2020', write: false });
 const result = await build({
   entryPoints: ['src/boot.js'],
+  define: { __SYNTH_WORKER__: JSON.stringify(worker.outputFiles[0].text) },
   loader: { '.glb': 'binary' },
   bundle: true,
   minify: true,

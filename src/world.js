@@ -9,7 +9,7 @@ import * as M from './models.js';
 import { MESHY, meshyMat } from './meshy.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { createDebris } from './debris.js';
-import { boxPoints, cylPoints, exchange } from './physics.js';
+import { boxPoints, cylPoints, hullPoints, exchange } from './physics.js';
 import { slotsIn } from './discover.js';
 
 const { LANE, WL, BRIDGE_HW, BIOMES, SURF, XMAX } = T;
@@ -1270,13 +1270,15 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
   shadowMesh.frustumCulled = false; shadowMesh.renderOrder = 1; shadowMesh.count = 0;
   scene.add(shadowMesh);
   let nShadow = 0;
-  function shadow(x, y, z, r, a) {
+  // (g: a body's own ground under it, as the physics last looked it up: no need to read the terrain again)
+  function shadow(x, y, z, r, a, g) {
     if (nShadow >= MAXS || a <= 0.01) return;
-    const w = T.waterAt(x, z), wet = w && !w.frozen;
-    const gy = wet ? w.level : T.groundHeight(x, z);
+    let gy, wet = false;
+    if (g) gy = g.h;
+    else { const w = T.waterAt(x, z); wet = w && !w.frozen; gy = wet ? w.level : T.groundHeight(x, z); }
     const hgt = Math.max(0, y - gy), fade = Math.exp(-hgt * 0.085);
     if (fade < 0.04) return;
-    if (wet) _n.set(0, 1, 0); else T.groundNormal(x, z, _n);
+    if (wet) _n.set(0, 1, 0); else if (g && g.nOk) _n.copy(g.n); else T.groundNormal(x, z, _n);
     _q.setFromUnitVectors(UPV, _n);
     const s = r * 2.2 * (1 + hgt * 0.1);
     shadowMesh.setMatrixAt(nShadow, _m4.compose(_p.set(x, gy + 0.035, z), _q, _s.set(s, 1, s)));
@@ -1322,11 +1324,18 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
   leafMesh.frustumCulled = false;
   for (let i = 0; i < MAXL; i++) { leafMesh.setMatrixAt(i, ZERO); leafMesh.setColorAt(i, _c.set('#8bc34a')); }
   scene.add(leafMesh);
-  const leaves = Array.from({ length: MAXL }, () => ({ on: false, p: V3(), v: V3(), ph: 0, spin: 0, rest: 0, s: 1, ax: V3(1, 0, 0) }));
+  const leaves = Array.from({ length: MAXL }, () => ({ on: false, p: V3(), v: V3(), ph: 0, spin: 0, rest: 0, s: 1, ax: V3(1, 0, 0), gx: 1e9, gz: 0, gy: 0 }));
+  // The ground under a drifting leaf or seed: looked up again only when it is near the ground or has drifted
+  // a little way (high in the air an approximate height is plenty), and never while it lies on the ground.
+  function groundFor(L, y) {
+    const dx = L.p.x - L.gx, dz = L.p.z - L.gz;
+    if (y - L.gy < 0.7 || dx * dx + dz * dz > 0.36) { L.gx = L.p.x; L.gz = L.p.z; L.gy = T.groundHeight(L.gx, L.gz); }
+    return L.gy;
+  }
   let lNext = 0;
   function leaf(x, y, z, color, vx = 0, vy = 0, vz = 0, size = 1) {
     const li = lNext, L = leaves[li]; lNext = (lNext + 1) % MAXL;
-    L.on = true; L.p.set(x, y, z); L.v.set(vx, vy, vz); L.ph = Math.random() * 6.28; L.spin = 2 + Math.random() * 4; L.rest = 0; L.s = (0.8 + Math.random() * 0.7) * size;
+    L.on = true; L.p.set(x, y, z); L.v.set(vx, vy, vz); L.ph = Math.random() * 6.28; L.spin = 2 + Math.random() * 4; L.rest = 0; L.s = (0.8 + Math.random() * 0.7) * size; L.gx = 1e9;
     L.ax.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize();
     leafMesh.setColorAt(li, _c.set(color)); leafMesh.instanceColor.needsUpdate = true;
   }
@@ -1340,8 +1349,8 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     for (let i = 0; i < MAXL; i++) {
       const L = leaves[i];
       if (!L.on) continue;
-      const gy = T.groundHeight(L.p.x, L.p.z);
       if (L.rest > 0) {
+        const gy = L.gy;
         L.rest += dt;
         if (L.rest > 5) { L.on = false; leafMesh.setMatrixAt(i, ZERO); continue; }
         const s = L.s * Math.min(1, (5 - L.rest) * 1.5);
@@ -1352,6 +1361,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
       L.v.x += (w.x * w.z * 1.6 + Math.sin(t * 2.3 + L.ph) * 1.4 - L.v.x) * Math.min(1, dt * 1.5);
       L.v.z += (w.y * w.z * 1.6 + Math.cos(t * 1.9 + L.ph) * 1.4 - L.v.z) * Math.min(1, dt * 1.5);
       L.p.addScaledVector(L.v, dt);
+      const gy = groundFor(L, L.p.y);
       if (L.p.y < gy + 0.03) { L.rest = 0.001; continue; }
       _q.setFromAxisAngle(L.ax, t * L.spin + L.ph);
       leafMesh.setMatrixAt(i, _m4.compose(L.p, _q, _s.set(L.s, L.s, L.s)));
@@ -1556,6 +1566,19 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     // clods of earth thrown out of a crater: soft, they thud down, barely bounce and crumble away soon
     debris.addKind('clod', STONE_GEO, rockMat, 50, { pts }, { mass: 700, e: 0.12, mu: 1.1, roll: 6, density: 1.8, sound: 'soft', tint: true, life: 7 });
   }
+  // shards: little chunks in the colours of whatever broke (a thrown object, a prop), and flat chips for
+  // boards, plastic, leather and glass. Pooled like the rest, so a big smash creates nothing new: no meshes,
+  // no bodies, no materials. Quiet (their clatter is part of the break's own sound).
+  {
+    const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8, metalness: 0, flatShading: true });
+    const SH = { mass: 600, e: 0.25, mu: 0.7, roll: 2.2, density: 1.25, air: 0.2, tint: true, shadow: true, quiet: true, life: 20 };
+    [new THREE.DodecahedronGeometry(1, 0), new THREE.TetrahedronGeometry(1, 0), new THREE.OctahedronGeometry(1, 0)].forEach((g, i) => {
+      g.scale(1, 0.75, 1);
+      debris.addKind('shard' + i, g, mat, 24, { pts: hullPoints(g) }, SH);
+    });
+    const chip = new THREE.DodecahedronGeometry(1, 0).scale(1, 0.2, 1);
+    debris.addKind('chip', chip, mat, 40, { pts: hullPoints(chip) }, SH);
+  }
   // whole props that the thrown object shoves along: they tip over, roll (barrels and round hay bales roll a
   // long way, crates tumble) and can still break if they hit something hard enough
   const MOVABLE = {
@@ -1588,8 +1611,8 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     const n = BREAK_SHARDS[type] && pcs ? BREAK_SHARDS[type] : Math.min(9, 4 + Math.round(d.hx * d.hy * 8 * s));
     for (let i = 0; i < n; i++) {
       const col = d.shards[i % d.shards.length];
-      spawnShard(V3(cx + (Math.random() - 0.5) * d.hx * s * 1.6, cy + (Math.random() - 0.3) * d.hy * s * 1.4, cz + (Math.random() - 0.5) * d.hz * s * 1.6),
-        V3(vx * 0.4 + (Math.random() - 0.5) * 7, 3 + Math.random() * 6, vz * 0.4 + (Math.random() - 0.5) * 7), 0.08 + Math.random() * 0.12 * s, col, type === 'fence' || type === 'rail');
+      spawnShard(_t.set(cx + (Math.random() - 0.5) * d.hx * s * 1.6, cy + (Math.random() - 0.3) * d.hy * s * 1.4, cz + (Math.random() - 0.5) * d.hz * s * 1.6),
+        _cr.set(vx * 0.4 + (Math.random() - 0.5) * 7, 3 + Math.random() * 6, vz * 0.4 + (Math.random() - 0.5) * 7), 0.08 + Math.random() * 0.12 * s, col, type === 'fence' || type === 'rail');
     }
     fxp.set(cx, cy, cz);
     burst(fxp, d.shards[0], 14 + 6 * hard, 6, 0.3, 0.8);
@@ -1883,11 +1906,11 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
   seedMesh.frustumCulled = false;
   for (let i = 0; i < MAXSEED; i++) seedMesh.setMatrixAt(i, ZERO);
   scene.add(seedMesh);
-  const seeds = Array.from({ length: MAXSEED }, () => ({ on: false, p: V3(), v: V3(), ph: 0, life: 0, max: 1 }));
+  const seeds = Array.from({ length: MAXSEED }, () => ({ on: false, p: V3(), v: V3(), ph: 0, life: 0, max: 1, gx: 1e9, gz: 0, gy: 0 }));
   let seedNext = 0;
   function seed(x, y, z, vx, vy, vz) {
     const S = seeds[seedNext]; seedNext = (seedNext + 1) % MAXSEED;
-    S.on = true; S.p.set(x, y, z); S.v.set(vx, vy, vz); S.ph = Math.random() * 6.28; S.max = S.life = 7 + Math.random() * 7;
+    S.on = true; S.p.set(x, y, z); S.v.set(vx, vy, vz); S.ph = Math.random() * 6.28; S.max = S.life = 7 + Math.random() * 7; S.gx = 1e9;
   }
   function blowDandelion(ch, q, k) {
     q.blown = true;
@@ -1919,7 +1942,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
       S.v.z += (W.y * W.z * 2.4 + Math.cos(t * 0.7 + S.ph * 1.3) * 0.45 - S.v.z) * k;
       S.v.y += (-0.12 + 0.32 * Math.sin(t * 0.6 + S.ph * 2) + gust * 0.25 - S.v.y) * k;
       S.p.addScaledVector(S.v, dt);
-      const gy = T.groundHeight(S.p.x, S.p.z) + 0.05;
+      const gy = groundFor(S, S.p.y) + 0.05;
       if (S.p.y < gy) { S.p.y = gy; S.v.set(0, 0, 0); S.life = Math.min(S.life, 1.2); }
       const sc = Math.min(1, S.life / 1.2) * Math.min(1, (S.max - S.life) * 4);
       seedMesh.setMatrixAt(i, _m4.compose(S.p, _q.setFromEuler(_e.set(Math.sin(t * 2 + S.ph) * 0.4, S.ph, Math.cos(t * 1.7 + S.ph) * 0.4)), _s.set(sc, sc, sc)));
@@ -2601,7 +2624,7 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
     updateTrail(dt);
     updateJiggles(dt);
     debris.update(dt, ctx.focus, U.wind.value);
-    debris.each(S => { if (S.K.push && !S.asleep) shadow(S.b.pos.x, S.b.pos.y, S.b.pos.z, S.b.R * 0.9, 0.45); });
+    debris.each(S => { if ((S.K.push || S.K.quiet) && !S.asleep) shadow(S.b.pos.x, S.b.pos.y, S.b.pos.z, S.b.R * 0.9, 0.45, S.wc && S.wc.on ? null : S.b.gq); });
     updateSeeds(dt, t, cam);
     updateRims(dt);
     if (gust > 0.3 && Math.random() < dt * 3 * gust) { // a strong gust catches a dandelion clock now and then

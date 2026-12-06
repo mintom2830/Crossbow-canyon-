@@ -367,6 +367,23 @@ goes to sleep once it settles and is only simulated near the action. Pebbles and
 Models are built ahead of time in spare moments, and rivers are built one at a time, so reaching a new area doesn't stutter.
 The glow and sun rays are drawn at half and quarter size, and the picture quality steps down by itself on slow devices.
 
+**Big smashes stay smooth.** A hard landing can set off dozens of things at once: fences and crates breaking, rocks
+shattering, trees shaking their leaves loose, craters, clods and pebbles flying, dandelions bursting, and a sound for
+each. Nothing new has to be made in that moment:
+- **Sounds are made in the background.** Every sound is synthesized in a separate thread (a Web Worker) while you aim,
+  and plays from ready-made variations (with new pitch each time). A sound that isn't ready yet waits a moment for
+  its turn instead of holding up the frame, and only a few new sounds start in any one frame. If a browser has no
+  worker for it, sounds are made one at a time in calm moments instead. Hits and whooshes all play from one shared
+  stretch of noise.
+- **Splinters come from the pools too.** The little shards and chips that fly off broken things are pooled debris
+  pieces like the boards and rocks: no new meshes, bodies or materials mid-smash.
+- **Shaders are ready.** Every kind of debris is drawn once (empty) while the game loads, so the first smash doesn't
+  stop to compile its shaders.
+- **The ground is looked up less.** Each piece remembers the ground (height, slope, surface) and water under it, and
+  looks again only once it has moved a few centimetres; pieces flying high skip it altogether. Falling leaves and
+  drifting seeds do the same. The thrown object itself still reads the ground exactly, every step.
+
+
 ## Things to throw
 Rock → Baseball → Football → Frisbee (glides) → Rubber Chicken (super bouncy) → Pocket Rocket (has thrust) → Tiny UFO.
 Each one also pays a bigger money multiplier.

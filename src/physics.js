@@ -59,15 +59,29 @@ export function applyImpulse(b, r, jx, jy, jz) {
 // (sequential impulses with accumulated, clamped totals) so several points touching at once don't add up to
 // extra bounce. Bounce and grip depend on the surface. Returns the hardest impact speed.
 const gN = V3(0, 1, 0), _vt = V3(0, 0, 0), cT = new Float32Array(MAXC * 3);
+// The ground under a body (its height, slope and what it is made of) is looked up again only once the body
+// has moved 4 cm across: working out the terrain is the costly part, and tumbling, sliding and rolling
+// pieces stay near the same spot for many steps. (The terrain never changes, so the answer can't go stale.)
+// A piece flying well clear of the ground skips it too, until it has come down or moved far enough that a
+// slope (up to 2 m per metre) could have reached it: it can't be touching anything. The thrown object
+// itself (exact) reads it afresh every step.
+const GQ2 = 0.04 * 0.04;
+function groundUnder(b) {
+  let g = b.gq;
+  if (!g) g = b.gq = { x: 1e9, z: 1e9, h: 0, n: V3(0, 1, 0), nOk: false, surf: null };
+  const dx = b.pos.x - g.x, dz = b.pos.z - g.z, d2 = dx * dx + dz * dz;
+  if (b.exact || (d2 > GQ2 && b.pos.y - b.R - g.h < 0.6 + 2 * Math.sqrt(d2))) { g.x = b.pos.x; g.z = b.pos.z; g.h = world.groundHeight(g.x, g.z); g.nOk = false; g.surf = null; }
+  return g;
+}
 export function collideGround(b) {
   let impact = 0, pen = 0, nc = 0;
-  const gh = world.groundHeight(b.pos.x, b.pos.z);
+  const g = groundUnder(b), gh = g.h;
   if (b.pos.y - b.R > gh + 0.6) { b.touching = false; return 0; }
-  world.groundNormal(b.pos.x, b.pos.z, gN);
-  if (gN.y < 0.35) gN.set(0, 1, 0); // a ledge (bridge edge, cliff): treat as flat
+  if (!g.nOk) { world.groundNormal(g.x, g.z, g.n); if (g.n.y < 0.35) g.n.set(0, 1, 0); g.nOk = true; } // (a ledge: a bridge edge, a cliff: treated as flat)
+  gN.copy(g.n);
   const nx = gN.x, ny = gN.y, nz = gN.z;
   if ((b.pos.y - gh) * ny > b.R) { b.touching = false; return 0; }
-  const surf = b.surf = world.surfaceAt(b.pos.x, b.pos.z);
+  const surf = b.surf = g.surf || (g.surf = world.surfaceAt(g.x, g.z));
   const e = Math.min(0.95, b.e * surf.e), mu = b.mu * surf.mu;
   const n = b.sphere ? 1 : b.pts.length;
   for (let i = 0; i < n && nc < MAXC; i++) {

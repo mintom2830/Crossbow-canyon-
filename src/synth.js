@@ -589,3 +589,67 @@ export function leafLoop(sr, secs = 4) {
   filter(d, 'bp', 4200, 0.45, sr);
   return normalize(d, 0.9);
 }
+// The other ambience loops: crickets in the meadows, cicadas in the desert heat, a babbling river.
+// a few crickets, each chirping its own rhythm: short bursts of 3-4 pulses of a high tone
+export function crickets(sr, secs = 4) {
+  const d = buf(sr, secs), n = d.length;
+  for (const [f, per, pulses] of [[4300, 0.62, 3], [4850, 0.83, 4], [5400, 1.05, 3], [3900, 1.33, 4]]) {
+    const amp = 0.2 + Math.random() * 0.15;
+    for (let t0 = Math.random() * per; t0 < n / sr; t0 += per * (0.92 + Math.random() * 0.16)) {
+      for (let k = 0; k < pulses; k++) {
+        const s0 = Math.floor((t0 + k * 0.032) * sr), len = Math.floor(0.019 * sr);
+        for (let i = 0; i < len; i++) {
+          const e = Math.sin(Math.PI * i / len);
+          d[(s0 + i) % n] += Math.sin(2 * Math.PI * f * (s0 + i) / sr) * e * e * amp;
+        }
+      }
+    }
+  }
+  return d;
+}
+// cicadas: a fast, buzzing drone that swells and fades
+export function cicadas(sr, secs = 4) {
+  const d = buf(sr, secs), n = d.length;
+  for (let i = 0; i < n; i++) {
+    const t = i / sr, sw = 0.35 + 0.65 * Math.sin(Math.PI * t / (n / sr)) ** 2;
+    const buzz = 0.5 + 0.5 * Math.sin(2 * Math.PI * 190 * t);
+    d[i] = (Math.sin(2 * Math.PI * 6200 * t + Math.sin(2 * Math.PI * 47 * t) * 2) * 0.5 + (Math.random() * 2 - 1) * 0.5) * buzz * buzz * sw * 0.3;
+  }
+  return d;
+}
+// babbling water: many tiny rising 'bloops' (bubbles bursting over stones) over a soft wash
+export function babble(sr, secs = 3) {
+  const d = buf(sr, secs), n = d.length;
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * 0.03;
+  for (let b = 0; b < 140; b++) {
+    const s0 = Math.floor(Math.random() * n), f0 = 350 + Math.random() * 900, len = Math.floor((0.015 + Math.random() * 0.03) * sr), a = 0.12 + Math.random() * 0.2;
+    let ph = 0;
+    for (let i = 0; i < len; i++) {
+      const u = i / len; ph += 2 * Math.PI * f0 * (1 + u * 0.6) / sr;
+      d[(s0 + i) % n] += Math.sin(ph) * Math.exp(-u * 5) * Math.min(1, i / 30) * a;
+    }
+  }
+  return d;
+}
+// Plain white noise (for quick filtered bursts: whooshes, cracks, splashes), played from a random spot.
+export function white(sr, secs = 2) {
+  const d = buf(sr, secs);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  return d;
+}
+// The reverb's echoes for one ear (an outdoor space): a quick wash of echoes off the ground and trees, a few
+// slaps back from the hills, the tail growing darker as it fades.
+export function reverb(sr, secs = 1.8) {
+  const d = buf(sr, secs), len = d.length;
+  const slaps = [0.07, 0.13, 0.21, 0.34].map(t => [Math.floor((t + Math.random() * 0.02) * sr), 0.25 + Math.random() * 0.25]);
+  let y = 0;
+  for (let i = 0; i < len; i++) {
+    const t = i / sr, x = Math.random() * 2 - 1;
+    let e = t < 0.012 ? 0 : Math.exp(-(t - 0.012) / 0.32) * 0.6;
+    for (const [s0, a] of slaps) if (i >= s0 && i < s0 + sr * 0.05) e += a * Math.exp(-(i - s0) / (sr * 0.012));
+    const k = 0.08 + 0.85 * Math.exp(-t / 0.35); // darker as it goes
+    y += k * (x - y);
+    d[i] = y * e;
+  }
+  return d;
+}
