@@ -38,6 +38,7 @@ The people's 3D models are in `flop-lab/models/`, so serve the `flop-lab` folder
   - They dodge things thrown at them, run from bombs, react to loud noises, and avoid the yard's dangerous machines.
   - Short speech bubbles show what they say.
 - The body scanner shows a simple body diagram with each part's condition, plus stamina, balance and heart rate. It also lists the effects of injuries: a limp from a hurt leg, dizziness after a knock to the head, a weak arm, and being winded. Injuries heal over time, and faster while sitting. Nothing is graphic.
+- The scanner's tabs go inside whoever is scanned: Bones (31 named bones, front and back), Joints (cartilage, ligaments, tendons, fascia, joint capsules, synovial membrane and fluid, menisci, bursae, discs, periosteum, marrow), Muscles (37, front and back), Organs (32, grouped by body system), Nerves, Fat and soft tissue, Skin (its three layers, glands, follicles and cells), Layers (the trunk from the organs out to the clothes) and Build (which parts of a realistic 3D human this game really simulates). Tap a name or the picture to see what it does and how that part of this person is doing right now. Each structure takes the colour of the part it sits in, the heart beats at the person's heart rate, the lungs move with their breathing, and the skin shows their own skin tone and hair colour. The people in the yard look the same as always; none of this is drawn on them. Reproductive organs are left out: this is an all-ages slapstick game.
 
 ### The yard
 

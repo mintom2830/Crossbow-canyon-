@@ -90,6 +90,60 @@ button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
 #scList i{width:10px;height:10px;border-radius:3px}
 #scList b{font-weight:600;opacity:.8;white-space:nowrap}
 #scList li.none{display:block;opacity:.7}
+#scTabs{display:flex;gap:4px;overflow-x:auto;margin:9px -12px 0;padding:0 12px 2px;scrollbar-width:none;overscroll-behavior-x:contain}
+#scTabs::-webkit-scrollbar{display:none}
+#scTabs button{flex:none;border:0;height:30px;padding:0 10px;border-radius:999px;background:rgba(255,255,255,.08);font:700 13px/1 Barlow,sans-serif}
+#scTabs button[aria-selected=true]{background:var(--y);color:var(--char)}
+#scan.wide{width:min(450px,calc(100vw - 2 * var(--rb) - 2 * var(--jb) - 90px))}
+#anaTop{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px;min-height:30px}
+#anaTitle{font-weight:700;font-size:14px;line-height:1.2}
+#anaView{flex:none;display:flex;gap:2px;background:rgba(255,255,255,.08);border-radius:8px;padding:2px}
+#anaView button{border:0;background:none;height:26px;padding:0 9px;border-radius:6px;font-size:12.5px}
+#anaView button[aria-pressed=true]{background:rgba(255,255,255,.22)}
+.ana{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;align-items:start}
+.ana.nofig{grid-template-columns:minmax(0,1fr)}
+#anaFig{width:150px;height:auto;position:sticky;top:0;overflow:visible;cursor:pointer}
+#anaFig [data-k] :not(.s):not(.ring)[data-p]{stroke:rgba(40,20,10,.35);stroke-width:.3}
+#anaFig .s,#anaFig .ring{fill:none;stroke-linecap:round}
+#anaFig .hole{fill:rgba(0,0,0,.4);pointer-events:none}
+#anaFig .dec,#anaFig .sil,#anaFig .ghost{pointer-events:none}
+#anaFig .deep{opacity:.65}
+#anaFig .sil{opacity:.22}
+#anaFig .sil *{fill:var(--skin);stroke:none}
+#anaFig .sil .s{fill:none;stroke:var(--skin)}
+#anaFig .ghost{opacity:.2}
+#anaFig .ghost *{fill:#efe6d0;stroke:none}
+#anaFig .ghost .s,#anaFig .ghost .ring{fill:none;stroke:#efe6d0;stroke-linecap:round}
+#anaFig [data-k]{transition:opacity .2s}
+#anaFig.pick [data-k]:not(.on){opacity:.3}
+#anaFig [data-k].on{filter:drop-shadow(0 0 1.4px #ffc21a)}
+#anaFig .zap{animation:zap .3s ease-in-out infinite alternate}
+@keyframes zap{to{opacity:.3}}
+#anaFig .drops{transition:opacity .5s}
+#anaFig text.cap{font:700 7px Barlow,sans-serif;fill:rgba(255,255,255,.75);text-anchor:middle}
+#anaInfo{font-size:13px;line-height:1.35;margin:0 0 9px}
+#anaInfo b{display:block;font-size:15px;color:var(--y)}
+#anaInfo .st{margin-top:5px}
+#anaInfo em{font-style:normal;font-weight:700}
+.dim{opacity:.68}
+.grp{margin:0 0 5px}
+.grp>b{display:block;font-size:11.5px;font-weight:700;opacity:.6;text-transform:uppercase;letter-spacing:.05em;margin:2px 0 4px}
+.grp button{display:inline-flex;align-items:center;gap:5px;border:0;background:rgba(255,255,255,.07);border-radius:8px;padding:5px 8px;margin:0 4px 4px 0;font-size:12.5px;font-weight:600;line-height:1.1;text-align:left}
+.grp button i{flex:none;width:8px;height:8px;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.25)}
+.grp button.on{background:var(--y);color:var(--char)}
+.grp small{opacity:.6;font-size:11px}
+ol.lay,ul.bld{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:12.5px;line-height:1.3}
+ol.lay li{display:grid;grid-template-columns:12px minmax(0,1fr);gap:8px}
+ol.lay i{width:12px;height:12px;border-radius:3px;margin-top:2px;box-shadow:0 0 0 1px rgba(0,0,0,.3)}
+ol.lay b{display:block;font-size:13px}
+ol.lay span{opacity:.92}
+ul.bld li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;padding-bottom:6px;border-bottom:1px solid rgba(255,255,255,.07)}
+ul.bld b{font-size:13.5px}
+ul.bld em{font-style:normal;font-weight:700;font-size:11.5px;padding:2px 7px;border-radius:8px;align-self:start;white-space:nowrap}
+ul.bld em.y{background:rgba(63,207,107,.16);color:#7fe39c}
+ul.bld em.p{background:rgba(255,194,26,.16);color:#ffd76a}
+ul.bld em.n{background:rgba(255,255,255,.08);color:rgba(255,255,255,.7)}
+ul.bld span{grid-column:1/-1;opacity:.8}
 #toasts{position:absolute;top:30%;left:0;right:0;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
 .toast{font:800 40px/1 'Barlow Condensed',sans-serif;color:var(--y);text-shadow:0 3px 0 var(--char),0 0 22px rgba(0,0,0,.35);animation:pop 1.7s ease forwards}
 .toast.small{font-size:22px;color:#fff;text-shadow:0 2px 0 var(--char),0 0 14px rgba(0,0,0,.5)}
@@ -116,9 +170,10 @@ button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
   #right{grid-template-columns:var(--rb) var(--jb);grid-template-rows:var(--rb) var(--rb) var(--rb) var(--jb);grid-template-areas:"use fall" "grab push" "crouch view" "run jump";gap:var(--gap) 12px}
   .pop{right:var(--sr);width:auto;max-height:calc(100% - var(--st) - 66px - var(--sb) - 3 * var(--rb) - var(--jb) - 3 * var(--gap) - 16px)}
   .sc{grid-template-columns:44px minmax(0,1fr);gap:9px}.sc svg{width:44px}
+  #scan.wide{width:auto;left:var(--sl);z-index:3}.ana{grid-template-columns:110px minmax(0,1fr);gap:10px}#anaFig{width:110px}
   #tip{bottom:auto;left:calc(var(--sl) + 2 * var(--rb) + 2 * var(--gap));right:var(--sr);top:calc(var(--st) + 66px);transform:none;width:auto;max-width:none;border-radius:14px}
 }
-@media (max-height:480px){.pop{width:min(300px,calc(100vw - 2 * var(--rb) - 2 * var(--jb) - 90px))}.sc{grid-template-columns:44px minmax(0,1fr);gap:9px}.sc svg{width:44px}#scList{font-size:12.5px;gap:2px;margin-top:7px;padding-top:6px}#scFx{margin-top:5px}#scHeart{margin-top:5px}#scWho{font-size:13px;margin:4px 0 6px}#hint{padding:12px 16px}#hint h2{font-size:24px;margin-bottom:6px}#hint ul{font-size:14px;line-height:1.38;margin-bottom:10px}#hint button{height:42px}}
+@media (max-height:480px){.pop{width:min(300px,calc(100vw - 2 * var(--rb) - 2 * var(--jb) - 90px))}#scan.wide{width:min(420px,calc(100vw - 2 * var(--rb) - 2 * var(--jb) - 90px))}.ana{grid-template-columns:96px minmax(0,1fr);gap:10px}#anaFig{width:96px}#scTabs{margin-top:6px}#scTabs button{height:27px}.sc{grid-template-columns:44px minmax(0,1fr);gap:9px}.sc svg{width:44px}#scList{font-size:12.5px;gap:2px;margin-top:7px;padding-top:6px}#scFx{margin-top:5px}#scHeart{margin-top:5px}#scWho{font-size:13px;margin:4px 0 6px}#hint{padding:12px 16px}#hint h2{font-size:24px;margin-bottom:6px}#hint ul{font-size:14px;line-height:1.38;margin-bottom:10px}#hint button{height:42px}}
 @media (prefers-reduced-motion:reduce){.toast{animation-duration:1.2s}.lbar i{animation:none;width:100%}#tip{transition:none}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","cannon-es":"https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
@@ -141,7 +196,9 @@ button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
   <div id="xhair" hidden></div>
   <aside id="scan" class="panel pop" hidden>
     <div class="ph"><h2>Body scan</h2><button id="scX">Close</button></div>
+    <div id="scTabs" role="tablist" aria-label="What to look at"><button role="tab" data-t="health" aria-selected="true">Health</button><button role="tab" data-t="bones" aria-selected="false">Bones</button><button role="tab" data-t="joints" aria-selected="false">Joints</button><button role="tab" data-t="muscles" aria-selected="false">Muscles</button><button role="tab" data-t="organs" aria-selected="false">Organs</button><button role="tab" data-t="nerves" aria-selected="false">Nerves</button><button role="tab" data-t="fat" aria-selected="false">Fat</button><button role="tab" data-t="skin" aria-selected="false">Skin</button><button role="tab" data-t="layers" aria-selected="false">Layers</button><button role="tab" data-t="build" aria-selected="false">Build</button></div>
     <div id="scWho">Tap someone to scan them.</div>
+    <div id="scHealth">
     <div class="sc">
       <svg id="scBody" viewBox="0 0 100 186" role="img" aria-label="Body diagram"><circle data-p="head" cx="50" cy="15" r="12"><title></title></circle><rect data-p="chest" x="35" y="30" width="30" height="25" rx="8"><title></title></rect><rect data-p="belly" x="37" y="56" width="26" height="16" rx="6"><title></title></rect><rect data-p="pelvis" x="35" y="73" width="30" height="16" rx="7"><title></title></rect><rect data-p="armR" x="22" y="31" width="10" height="29" rx="5"><title></title></rect><rect data-p="foreR" x="20" y="62" width="10" height="31" rx="5"><title></title></rect><rect data-p="armL" x="68" y="31" width="10" height="29" rx="5"><title></title></rect><rect data-p="foreL" x="70" y="62" width="10" height="31" rx="5"><title></title></rect><rect data-p="thighR" x="36" y="91" width="12" height="38" rx="5"><title></title></rect><rect data-p="shinR" x="37" y="131" width="11" height="40" rx="5"><title></title></rect><rect data-p="footR" x="32" y="173" width="16" height="9" rx="4"><title></title></rect><rect data-p="thighL" x="52" y="91" width="12" height="38" rx="5"><title></title></rect><rect data-p="shinL" x="52" y="131" width="11" height="40" rx="5"><title></title></rect><rect data-p="footL" x="52" y="173" width="16" height="9" rx="4"><title></title></rect></svg>
       <div>
@@ -151,6 +208,11 @@ button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
       </div>
     </div>
     <ul id="scList"></ul>
+    </div>
+    <div id="scAna" hidden>
+      <div id="anaTop"><span id="anaTitle"></span><div id="anaView"><button data-v="f">Front</button><button data-v="b">Back</button></div></div>
+      <div class="ana"><svg id="anaFig" viewBox="0 0 100 200" role="img" aria-label="Body diagram"></svg><div><div id="anaInfo"></div><div id="anaList"></div></div></div>
+    </div>
   </aside>
   <div id="toolMenu" class="panel pop" hidden>
     <div class="ph"><h2>Tools</h2><button data-close>Close</button></div>
@@ -2808,6 +2870,7 @@ function setBar(id, v, col) { const b = $('#b' + id); b.style.width = clamp(v, 0
 function renderScan() {
   if (!scanOpen || !scanDirty) return; scanDirty = false;
   const d = selected;
+  if (anaTab !== 'health') renderAna(d && !d.dead ? d : null);
   if (!d || d.dead) {
     $('#scWho').textContent = 'Tap someone to scan them.'; $('#scList').innerHTML = ''; $('#scFx').innerHTML = ''; $('#scHeart').textContent = '';
     for (const id of ['Hp', 'St', 'Ba']) setBar(id, 0, '#888');
@@ -2830,6 +2893,351 @@ function toggleScan(force) {
   if (scanOpen) { openMenu(null); if (!selected && player) select(player); }
   scanDirty = true; renderScan(); viewShift();
 }
+// ---- anatomy in the body scanner: the named bones, joint tissues, muscles, organs, nerves, fat, skin and body layers of whoever
+// is scanned. Every structure lives in one or more of the ragdoll's parts and takes on that part's real condition; the heart
+// beats at the person's heart rate, the lungs breathe at their breathing rate, and the skin has their own tone and hair colour.
+// None of it is drawn on the people in the yard: they stay as they look.
+const mxP = d => { let i = 0; return d.replace(/-?\d*\.?\d+/g, n => i++ % 2 ? n : +(100 - n).toFixed(2)); };
+// a left and right copy: f(X, side, M, sign) draws the one on the viewer's left; X maps an x, M maps a path of x y pairs
+const two = (v, f) => f(x => x, v === 'b' ? 'L' : 'R', d => d, 1) + f(x => +(100 - x).toFixed(2), v === 'b' ? 'R' : 'L', mxP, -1);
+const aE = (cx, cy, rx, ry, p, r = 0, e = '') => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}"${r ? ` transform="rotate(${r} ${cx} ${cy})"` : ''} data-p="${p}"${e}/>`;
+const aL = (x1, y1, x2, y2, w, p, e = '') => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke-width="${w}" data-p="${p}" class="s"${e}/>`;
+const aP = (d, p, e = '') => `<path d="${d}" data-p="${p}"${e}/>`;
+const aS = (d, w, p, e = '') => `<path d="${d}" stroke-width="${w}" data-p="${p}" class="s"${e}/>`;
+const aR = (X, x, y, w, h, r, p, e = '') => `<rect x="${Math.min(X(x), X(x + w))}" y="${y}" width="${w}" height="${h}" rx="${r}" data-p="${p}"${e}/>`;
+const aD = (d, w = .4, c = 'rgba(0,0,0,.28)') => `<path d="${d}" stroke-width="${w}" stroke="${c}" fill="none" class="dec"/>`;
+const ID = x => x, rep = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('');
+const aO = (cx, cy, rx, ry, w, p) => aE(cx, cy, rx, ry, p, 0, ` class="ring" stroke-width="${w}"`);
+const DEEP = ' class="deep"', DASH = ' stroke-dasharray="2 1.3"';
+// the body's outline, in the person's skin tone, under the bones, muscles, organs and nerves
+const SIL = v => '<g class="sil">' + aE(50, 15.5, 11.5, 13, '') + aR(ID, 45, 27, 10, 11, 3, '') +
+  aP('M36 37 C 42 35.4, 58 35.4, 64 37 C 66.6 50, 63 62, 62 72 C 64 80, 63.4 88, 60.4 92.6 L 39.6 92.6 C 36.6 88, 36 80, 38 72 C 37 62, 33.4 50, 36 37 Z', '') +
+  two(v, X => aL(X(34.2), 40, X(30.8), 66, 7.6, '') + aL(X(30.8), 66, X(29.2), 91, 6.2, '') + aE(X(29.2), 98.6, 4, 7.4, '') +
+    aL(X(42.6), 91, X(44.4), 129, 11, '') + aL(X(44.4), 129, X(44.6), 165, 7.4, '') + aE(X(44), 172.4, 4.6, 5.6, '')) + '</g>';
+const RIB_W = [8.5, 11, 12.8, 13.8, 14.2, 14.2, 13.6, 12.6, 11, 9.5];
+const ribs = (v, w = 1.25) => two(v, (X, s, M) => rep(10, i => { const y = 41 + i * 2.55, a = RIB_W[i], x0 = i < 7 ? 46.6 : 46 - (i - 7) * .9;
+  return v === 'b' ? aS(M(`M48 ${y - 1.4} C ${50 - a * .6} ${y - 2.6}, ${50 - a} ${y - 1.4}, ${50 - a + .4} ${y + 2}`), w, i < 7 ? 'chest' : 'belly')
+    : aS(M(`M${x0} ${y} C ${50 - a * .75} ${y - 1}, ${50 - a} ${y + 1.2}, ${50 - a + .8} ${y + 5}`), w, i < 7 ? 'chest' : 'belly'); }));
+const vert = (n, x, y0, w, h, gap, p) => rep(n, i => aR(ID, x, y0 + i * gap, w, h, .7, typeof p === 'function' ? p(i) : p));
+
+// [key, name, group, view ('f', 'b' or 'fb'), colour, description, drawing(view), status(person)?, draw order?]
+const BONES = [
+  ['cranium', 'Cranium', 'Head', 'fb', 0, 'The skull case that holds the brain', v => aE(50, 14, 10.5, 11, 'head') + (v === 'f' ? '<ellipse cx="45.8" cy="17" rx="2.4" ry="2" class="hole"/><ellipse cx="54.2" cy="17" rx="2.4" ry="2" class="hole"/>' : '')],
+  ['mandible', 'Mandible', 'Head', 'f', 0, 'The lower jaw, the only skull bone that moves', () => aP('M42.8 22.5 C 43 30, 47 31, 50 31 C 53 31, 57 30, 57.2 22.5 L 55.2 23.5 C 55 27.5, 53 28.8, 50 28.8 C 47 28.8, 45 27.5, 44.8 23.5 Z', 'head')],
+  ['maxilla', 'Maxilla', 'Head', 'f', 0, 'The upper jaw that holds the top teeth', () => aR(ID, 45, 21.2, 10, 3.6, 1.6, 'head')],
+  ['zygomatic', 'Zygomatic', 'Head', 'f', 0, 'The cheekbones', v => two(v, (X, s, M, g) => aE(X(42.8), 20.8, 2.6, 1.3, 'head', 12 * g))],
+  ['nasal', 'Nasal bone', 'Head', 'f', 0, 'The bridge of the nose', () => aP('M48.8 16.4 L 51.2 16.4 L 50 20.6 Z', 'head')],
+  ['cervical', 'Cervical vertebrae', 'Neck', 'fb', 0, 'Seven small bones of the neck that let the head turn and nod', v => v === 'b' ? vert(5, 48.2, 27, 3.6, 1.6, 2.1, 'head') : vert(4, 48.4, 29.5, 3.2, 1.5, 2, 'head')],
+  ['hyoid', 'Hyoid', 'Neck', 'f', 0, 'A small U-shaped bone under the jaw that anchors the tongue', () => aS('M47.6 32.4 Q 50 34 52.4 32.4', 1.1, 'head')],
+  ['sternum', 'Sternum', 'Chest', 'f', 0, 'The breastbone, where the ribs meet at the front', () => aR(ID, 48.5, 39.5, 3, 16.5, 1.4, 'chest') + aP('M49 56 L 51 56 L 50 58.4 Z', 'chest')],
+  ['ribs', 'Ribs', 'Chest', 'fb', 0, 'Twelve pairs of curved bones that cage the heart and lungs', v => ribs(v)],
+  ['clavicle', 'Clavicle', 'Shoulder', 'fb', 0, 'The collarbone, a strut from breastbone to shoulder', v => two(v, (X, s, M) => aS(M('M48.6 38.6 C 45 37.4, 41 39.2, 35.6 37.4'), 2.1, 'chest'))],
+  ['scapula', 'Scapula', 'Shoulder', 'b', 0, 'The shoulder blade on the upper back', v => two(v, (X, s, M) => aP(M('M36.2 39.6 L 45 40.6 L 41.6 55.4 Z'), 'arm' + s) + aS(M('M44.2 42.4 L 36.4 40.2'), 1, 'arm' + s))],
+  ['humerus', 'Humerus', 'Upper arm', 'fb', 0, 'The upper arm bone, shoulder to elbow', v => two(v, (X, s) => aE(X(34.3), 40.8, 2.6, 2.6, 'arm' + s) + aL(X(34), 41.5, X(31.2), 65, 3.1, 'arm' + s) + aE(X(31), 65.6, 2.6, 1.5, 'arm' + s))],
+  ['radius', 'Radius', 'Forearm', 'fb', 0, 'The forearm bone on the thumb side; it rolls over the ulna to turn the palm', v => two(v, (X, s) => aL(X(29.9), 67.5, X(27.6), 89.5, 1.7, 'fore' + s))],
+  ['ulna', 'Ulna', 'Forearm', 'fb', 0, 'The forearm bone on the little-finger side; its tip is the point of the elbow', v => two(v, (X, s) => aL(X(32.2), 67, X(30.6), 89.8, 1.9, 'fore' + s))],
+  ['carpals', 'Carpals', 'Hand', 'fb', 0, 'Eight pebble-like wrist bones', v => two(v, (X, s) => aR(X, 26.2, 90.4, 6, 3.2, 1.2, 'fore' + s))],
+  ['metacarpals', 'Metacarpals', 'Hand', 'fb', 0, 'The five long bones of the palm', v => two(v, (X, s) => rep(4, j => aL(X(27 + j * 1.55), 93.8, X(26.6 + j * 1.8), 99.6, .95, 'fore' + s)) + aL(X(26.4), 92.6, X(24.4), 97.6, 1, 'fore' + s))],
+  ['phalanges', 'Phalanges', 'Hand', 'fb', 0, 'Finger bones: three in each finger, two in the thumb', v => two(v, (X, s) => rep(4, j => aL(X(26.6 + j * 1.8), 100.4, X(26.3 + j * 2), j % 3 ? 106.5 : 105.3, .85, 'fore' + s)) + aL(X(24.3), 98.3, X(23.6), 101.8, .85, 'fore' + s))],
+  ['=cervical', 'Cervical vertebrae', 'Spine', 'b'],
+  ['thoracic', 'Thoracic vertebrae', 'Spine', 'b', 0, 'Twelve vertebrae of the upper back; each carries a pair of ribs', () => vert(12, 48, 38, 4, 1.6, 2.02, 'chest')],
+  ['lumbar', 'Lumbar vertebrae', 'Spine', 'fb', 0, 'Five big vertebrae of the lower back that carry most of the weight', v => vert(5, v === 'b' ? 47.4 : 47.6, 62.6, v === 'b' ? 5.2 : 4.8, 2.3, 2.9, i => i < 2 ? 'belly' : 'pelvis')],
+  ['sacrum', 'Sacrum', 'Spine', 'fb', 0, 'Five vertebrae fused into one, wedged between the hip bones', v => aP(v === 'b' ? 'M45.8 78 L 54.2 78 L 50 87 Z' : 'M46.6 78 L 53.4 78 L 50 86.5 Z', 'pelvis')],
+  ['coccyx', 'Coccyx', 'Spine', 'fb', 0, 'The tailbone at the bottom of the spine', v => aP(v === 'b' ? 'M49 87.4 L 51 87.4 L 50 90.4 Z' : 'M49.2 87 L 50.8 87 L 50 89.4 Z', 'pelvis')],
+  ['ilium', 'Ilium', 'Hip', 'fb', 0, 'The wide wing of the hip bone you feel at your waist', v => two(v, (X, s, M) => aP(M('M47 79 C 40.5 74.5, 34.8 76, 35.4 83.2 C 36 87.2, 40.5 88.6, 44.4 87.6 C 45.6 84.6, 46.4 81.6, 47 79 Z'), 'pelvis'))],
+  ['ischium', 'Ischium', 'Hip', 'fb', 0, 'The lower hip bone you sit on', v => two(v, (X, s, M) => aP(M('M41.2 88.6 C 40.8 92.8, 43.6 94, 45.4 92.6 C 46 91.2, 45.6 90, 44.6 89 Z'), 'pelvis'))],
+  ['pubis', 'Pubis', 'Hip', 'f', 0, 'The front of the hip bone, joined in the middle', v => two(v, (X, s, M) => aP(M('M44.6 88 C 46 90.4, 47.8 91.2, 49.6 91 L 49.6 88.8 C 48 88.8, 46.6 87.8, 45.6 86.4 Z'), 'pelvis'))],
+  ['femur', 'Femur', 'Thigh', 'fb', 0, 'The thigh bone, the longest and strongest bone in the body', v => two(v, (X, s) => { const p = 'thigh' + s;
+    return aE(X(42.9), 86.4, 2.7, 2.7, p) + aL(X(42.6), 87.2, X(39.6), 89.6, 2.3, p) + aE(X(39), 89, 1.8, 2.2, p) + aL(X(39.8), 90, X(44), 126.5, 3.4, p) + aE(X(44.3), 127, 3, 1.8, p); })],
+  ['patella', 'Patella', 'Knee', 'f', 0, 'The kneecap, a shield over the front of the knee', v => two(v, (X, s) => aE(X(44.4), 128.6, 2.2, 2.7, 'shin' + s))],
+  ['tibia', 'Tibia', 'Lower leg', 'fb', 0, 'The shinbone, which carries the weight', v => two(v, (X, s) => aE(X(44.6), 131.2, 3.2, 1.6, 'shin' + s) + aL(X(44.7), 132, X(44.6), 165.5, 3, 'shin' + s) + aE(X(45.6), 166.4, 1.3, 1.4, 'shin' + s))],
+  ['fibula', 'Fibula', 'Lower leg', 'fb', 0, 'The thin outer bone of the lower leg', v => two(v, (X, s) => aE(X(41.6), 131.8, 1.1, 1.1, 'shin' + s) + aL(X(41.4), 132.2, X(41.9), 166.3, 1.3, 'shin' + s) + aE(X(41.9), 167, 1.1, 1.4, 'shin' + s))],
+  ['tarsals', 'Tarsals', 'Foot', 'fb', 0, 'Seven ankle and heel bones; the heel bone is the biggest', v => two(v, (X, s) => v === 'b' ? aR(X, 41.2, 166.8, 6.2, 5.4, 1.8, 'foot' + s) : aR(X, 40.6, 167.6, 7.4, 4, 1.6, 'foot' + s))],
+  ['metatarsals', 'Metatarsals', 'Foot', 'f', 0, 'Five long bones in the middle of the foot', v => two(v, (X, s) => rep(5, j => aL(X(41 + j * 1.55), 171.8, X(40.3 + j * 1.95), 176.3, j === 4 ? 1.4 : .95, 'foot' + s)))],
+  ['phalangesF', 'Phalanges', 'Foot', 'f', 0, 'Toe bones: two in the big toe, three in each of the others', v => two(v, (X, s) => rep(5, j => aL(X(40.3 + j * 1.95), 176.9, X(40.1 + j * 2.05), 179.2, j === 4 ? 1.2 : .85, 'foot' + s)))],
+];
+const JOINT_CENTRES = [[34.6, 40.4, 4, 4.2, 'arm'], [31.1, 66.2, 3.6, 3, 'fore'], [29.3, 91.5, 3.6, 2.6, 'fore'], [42.8, 86.5, 4.4, 4.4, 'thigh'], [44.4, 129.4, 4.8, 4.6, 'shin'], [44, 167.8, 4.4, 2.8, 'foot']];
+const TISSUES = [
+  ['cartilage', 'Cartilage', 'Connective tissue', 'f', '#bfe6f5', 'Smooth, rubbery tissue that caps bone ends and shapes the nose and ears', v => aP('M48.9 20.6 L 51.1 20.6 L 50 23 Z', 'head') + two(v, (X, s, M) => aR(X, 41, 126.9, 7, 1.3, .6, 'thigh' + s) + aS(M('M40.4 84.6 Q 42.8 82.6 45.4 85'), 1.1, 'pelvis') + rep(7, i => aL(X(46.4), 41.25 + i * 2.55, X(48.5), 41 + i * 2.55, 1.1, 'chest')))],
+  ['ligaments', 'Ligaments', 'Connective tissue', 'f', '#efe8d8', 'Tough bands that tie bone to bone and keep joints in line', v => two(v, (X, s) => aL(X(40.9), 125.5, X(41.3), 133, .8, 'shin' + s) + aL(X(47.6), 125.5, X(47.4), 133, .8, 'shin' + s) + aL(X(43.2), 126.6, X(45.6), 131, .6, 'shin' + s) + aL(X(45.6), 126.6, X(43.2), 131, .6, 'shin' + s) +
+    aL(X(41.9), 167.6, X(42.6), 170.6, .8, 'foot' + s) + aL(X(45.6), 167.6, X(45.2), 170.6, .8, 'foot' + s) + aL(X(35.4), 37.6, X(34.6), 39.4, .8, 'arm' + s) + aL(X(44.6), 84, X(41), 90, .9, 'pelvis'))],
+  ['tendons', 'Tendons', 'Connective tissue', 'fb', '#dfe4ea', 'Cords that tie muscle to bone, like the Achilles tendon at the heel', v => two(v, (X, s) => v === 'b' ? aL(X(44.2), 150, X(44.4), 166.6, 1.6, 'shin' + s) :
+    aL(X(44.5), 131, X(44.6), 134.4, 1.3, 'shin' + s) + aL(X(44.3), 121.5, X(44.4), 125.8, 1.4, 'thigh' + s) + aL(X(31.8), 61, X(30.9), 68.5, .9, 'arm' + s) + rep(3, j => aL(X(28.4 + j * 1.2), 85, X(28 + j * 1.4), 92, .5, 'fore' + s)))],
+  ['fascia', 'Fascia', 'Connective tissue', 'fb', '#b8d8ff', 'Sheets of tough wrapping around muscles, like the long band down the side of the thigh', v => v === 'b' ? aP('M44 62 L 56 62 L 58 74 L 50 80 L 42 74 Z', 'belly', ' opacity=".7"') : two(v, (X, s, M) => aS(M('M38.8 91 C 38.4 104, 39.4 116, 41.2 127'), 1.8, 'thigh' + s) + aS(M('M29.6 70 C 28.6 78, 28.2 84, 27.8 89'), 1.2, 'fore' + s, ' opacity=".7"'))],
+  ['capsule', 'Joint capsule', 'Inside a joint', 'f', '#cfe3ff', 'A sleeve that seals each moving joint', v => two(v, (X, s) => JOINT_CENTRES.map(([x, y, rx, ry, p]) => aO(X(x), y, rx, ry, .7, p === 'thigh' ? 'pelvis' : p + s)).join(''))],
+  ['synovium', 'Synovial membrane', 'Inside a joint', 'f', '#f2a7b6', 'The lining of the capsule; it makes the joint\'s oil', v => two(v, (X, s) => JOINT_CENTRES.map(([x, y, rx, ry, p]) => aO(X(x), y, rx - .9, ry - .9, .55, p + s)).join(''))],
+  ['fluid', 'Synovial fluid', 'Inside a joint', 'f', '#8fd1ff', 'Slippery oil inside a joint so the bone ends glide', v => two(v, (X, s) => aE(X(44.4), 129.6, 2.8, 1.1, 'shin' + s) + aE(X(42.8), 86.4, 1.6, 1.6, 'thigh' + s) + aE(X(34.6), 40.6, 1.5, 1.5, 'arm' + s) + aE(X(31.1), 66.2, 1.3, 1, 'fore' + s))],
+  ['meniscus', 'Meniscus', 'Inside a joint', 'f', '#d6eefa', 'Two C-shaped cushions inside each knee', v => two(v, (X, s, M) => aS(M('M41.6 130.4 Q 42.8 129.4 44 130.4'), 1.1, 'shin' + s) + aS(M('M44.8 130.4 Q 46 129.4 47.2 130.4'), 1.1, 'shin' + s))],
+  ['bursa', 'Bursa', 'Inside a joint', 'fb', '#f6d2a2', 'Small fluid sacs that let tendons and skin glide over bone', v => two(v, (X, s) => v === 'b' ? aE(X(31.4), 66.6, 1.4, 1.2, 'fore' + s) : aE(X(44.4), 127.6, 1.5, 1.5, 'shin' + s) + aE(X(35.8), 38.6, 1.8, 1, 'arm' + s) + aE(X(38.4), 89.4, 1.1, 1.6, 'thigh' + s))],
+  ['discs', 'Intervertebral discs', 'Spine and bones', 'fb', '#8fc8ea', 'Shock-absorbing pads between the vertebrae', v => v === 'b' ? vert(12, 48.4, 39.7, 3.2, .35, 2.02, 'chest') + vert(5, 47.8, 64.95, 4.4, .55, 2.9, i => i < 2 ? 'belly' : 'pelvis') : vert(4, 48.6, 31.1, 2.8, .45, 2, 'head') + vert(5, 47.9, 64.95, 4.2, .55, 2.9, i => i < 2 ? 'belly' : 'pelvis')],
+  ['periosteum', 'Periosteum', 'Spine and bones', 'f', '#f0a0a0', 'A thin living skin over every bone; it heals breaks and feels pain', v => two(v, (X, s) => aL(X(33.5), 45, X(31.6), 62, 4.3, 'arm' + s, ' opacity=".6"') + aL(X(40), 94, X(43.6), 122, 4.7, 'thigh' + s, ' opacity=".6"') + aL(X(44.7), 135, X(44.6), 162, 4.2, 'shin' + s, ' opacity=".6"'))],
+  ['marrow', 'Bone marrow', 'Spine and bones', 'f', '#f0c75a', 'Soft tissue inside bones: red marrow makes blood cells, yellow marrow stores fat', v => aR(ID, 49.4, 41, 1.2, 13, .5, 'chest', ' data-c="#d9504a"') + two(v, (X, s) => aL(X(40.2), 95, X(43.4), 121, 1.3, 'thigh' + s) + aE(X(42.9), 86.4, 1.4, 1.4, 'thigh' + s, 0, ' data-c="#d9504a"') +
+    aL(X(33.4), 46, X(31.7), 61, 1.1, 'arm' + s) + aL(X(44.7), 136, X(44.6), 161, 1.1, 'shin' + s) + aE(X(40), 81.5, 2.4, 2, 'pelvis', 0, ' data-c="#d9504a"'))],
+];
+const MUSCLES = [
+  ['frontalis', 'Frontalis', 'Face', 'f', 0, 'Raises the eyebrows and wrinkles the forehead', () => aE(50, 9.4, 7.6, 3.2, 'head')],
+  ['temporalis', 'Temporalis', 'Face', 'f', 0, 'A fan on the side of the head that closes the jaw', v => two(v, (X, s, M, g) => aE(X(40.6), 14, 2.1, 4.2, 'head', -8 * g))],
+  ['masseter', 'Masseter', 'Face', 'f', 0, 'The main chewing muscle, strongest for its size', v => two(v, (X, s, M, g) => aE(X(43.6), 25, 1.8, 3.2, 'head', -12 * g))],
+  ['buccinator', 'Buccinator', 'Face', 'f', 0, 'The cheek muscle used to blow and whistle', v => two(v, X => aE(X(45.9), 24.9, 1.3, 1.5, 'head'))],
+  ['orboc', 'Orbicularis oculi', 'Eyes', 'f', 0, 'A ring around each eye that closes it to blink and squint', v => two(v, X => aO(X(45.8), 17, 2.9, 2.2, 1.2, 'head'))],
+  ['orbor', 'Orbicularis oris', 'Mouth', 'f', 0, 'A ring around the lips that purses and closes the mouth', () => aO(50, 26.7, 2.9, 1.6, 1.1, 'head')],
+  ['scm', 'Sternocleidomastoid', 'Neck', 'f', 0, 'Two straps from behind the ears to the breastbone; they turn and bend the head', v => two(v, (X, s) => aL(X(43.6), 26, X(48.6), 38, 2.2, 'head'))],
+  ['scalenes', 'Scalenes', 'Neck', 'f', 0, 'Side neck muscles that tilt the neck and lift the top ribs in a deep breath', v => two(v, X => aL(X(46.4), 30, X(41.2), 37.4, 1.5, 'head'))],
+  ['deltoid', 'Deltoid', 'Shoulders', 'fb', 0, 'The rounded cap of the shoulder that lifts the arm', v => two(v, (X, s, M) => aP(M('M37.6 37.4 C 31 36.4, 29.4 42, 31.4 49 L 34.6 47 C 34 43, 35.6 40.6, 38.6 40 Z'), 'arm' + s))],
+  ['cuff', 'Rotator cuff', 'Shoulders', 'b', 0, 'Four small muscles over the shoulder blade that hold the arm in its socket', v => two(v, (X, s, M) => aE(X(40.2), 45, 3, 4, 'arm' + s, 0) + aS(M('M43.6 42 L 35.6 40.4'), 1.4, 'arm' + s))],
+  ['pecmaj', 'Pectoralis major', 'Chest', 'f', 0, 'The big chest muscle that pushes and hugs', v => two(v, (X, s, M) => aP(M('M49 40 L 49 52 C 44 54, 38 51, 35 45 C 37 41, 42 39.5, 49 40 Z'), 'chest'))],
+  ['pecmin', 'Pectoralis minor', 'Chest', 'f', 0, 'A small muscle under the big one that pulls the shoulder forward', v => two(v, (X, s, M) => aP(M('M38 42.4 L 45.4 44.6 L 44 49.6 Z'), 'chest', DEEP))],
+  ['trap', 'Trapezius', 'Upper back', 'b', 0, 'A big diamond from the skull to mid-back that shrugs and steadies the shoulders', () => aP('M50 28 C 46 33, 40 36, 35.6 38.4 C 40 40.6, 45 46, 50 62 C 55 46, 60 40.6, 64.4 38.4 C 60 36, 54 33, 50 28 Z', 'chest')],
+  ['rhomboids', 'Rhomboids', 'Upper back', 'b', 0, 'Pull the shoulder blades together', v => two(v, (X, s, M) => aP(M('M48.6 40 L 43.4 42.4 L 43.2 51.6 L 48.6 48.6 Z'), 'chest', DEEP))],
+  ['erector', 'Erector spinae', 'Lower back', 'b', 0, 'Two long columns beside the spine that hold the back straight', v => two(v, X => aR(X, 45.2, 48, 3.2, 31, 1.6, 'belly'))],
+  ['multifidus', 'Multifidus', 'Lower back', 'b', 0, 'Small deep muscles that steady each vertebra', v => two(v, X => aR(X, 48.4, 60, 1.1, 20, .5, 'pelvis', DEEP))],
+  ['lats', 'Latissimus dorsi', 'Side of back', 'b', 0, 'The widest back muscle; it pulls the arms down and back', v => two(v, (X, s, M) => aP(M('M47.6 52 C 42 52, 37.4 47.4, 36.2 44 C 35.2 52, 38 62, 45.6 74 L 48.6 74 Z'), 'belly'))],
+  ['biceps', 'Biceps', 'Upper arm', 'f', 0, 'Bends the elbow and turns the palm up', v => two(v, (X, s, M, g) => aE(X(32.7), 53, 2.6, 8.8, 'arm' + s, 8 * g))],
+  ['brachialis', 'Brachialis', 'Upper arm', 'f', 0, 'Lies under the biceps and does most of the elbow bending', v => two(v, (X, s, M, g) => aE(X(30.6), 58.6, 1.3, 5, 'arm' + s, 8 * g))],
+  ['triceps', 'Triceps', 'Upper arm', 'b', 0, 'Straightens the elbow', v => two(v, (X, s, M, g) => aE(X(32.6), 53, 2.7, 9.2, 'arm' + s, 8 * g))],
+  ['brachiorad', 'Brachioradialis', 'Forearm', 'f', 0, 'Bends the elbow with the thumb up, like lifting a mug', v => two(v, (X, s, M, g) => aE(X(29.2), 72, 1.8, 7, 'fore' + s, 5 * g))],
+  ['flexors', 'Flexors', 'Forearm', 'f', 0, 'Front forearm muscles that curl the wrist and fingers to grip', v => two(v, (X, s, M, g) => aE(X(31), 76, 2, 9, 'fore' + s, 4 * g))],
+  ['extensors', 'Extensors', 'Forearm', 'b', 0, 'Back forearm muscles that straighten the wrist and fingers', v => two(v, (X, s, M, g) => aE(X(30.2), 76.6, 2.1, 9.4, 'fore' + s, 4 * g))],
+  ['rectus', 'Rectus abdominis', 'Abdomen', 'f', 0, 'The "six-pack" that bends the trunk forward', v => two(v, (X, s, M) => aR(X, 45.4, 56, 4.2, 25, 2, 'belly') + rep(3, i => aD(M(`M45.6 ${62 + i * 5.4} L 49.4 ${62 + i * 5.4}`))))],
+  ['obliques', 'Obliques', 'Abdomen', 'fb', 0, 'Side muscles that twist and bend the trunk', v => two(v, (X, s, M) => aP(M(v === 'b' ? 'M45.6 74 C 41 72, 38 68, 37.6 62 C 37.4 68, 38.4 76, 41 80 L 45 79 Z' : 'M45 56 C 39 57, 37.4 63, 38.4 74 L 45 79 Z'), 'belly'))],
+  ['transversus', 'Transversus abdominis', 'Abdomen', 'f', 0, 'The deepest belly muscle, a corset that holds the organs in', () => aP('M38 60 C 44 62, 56 62, 62 60 L 61 75 C 56 79, 44 79, 39 75 Z', 'belly', DEEP)],
+  ['iliopsoas', 'Iliopsoas', 'Hip', 'f', 0, 'The deep hip flexor that lifts the knee toward the chest', v => two(v, (X, s, M) => aP(M('M48 70 L 46 70 C 44 78, 42 85, 42.5 91 L 45 90 C 46 82, 47.5 76, 48 70 Z'), 'pelvis', DEEP))],
+  ['adductors', 'Hip adductors', 'Hip', 'f', 0, 'Inner thigh muscles that squeeze the legs together', v => two(v, (X, s, M) => aP(M('M48.6 92 C 46 100, 44.6 108, 44 116 L 46.6 115 C 48 106, 49.6 98, 49.6 92 Z'), 'thigh' + s))],
+  ['gmax', 'Gluteus maximus', 'Buttocks', 'b', 0, 'The biggest muscle in the body; it straightens the hip to stand, climb and jump', v => two(v, X => aE(X(43.4), 89.6, 6.6, 7, 'pelvis'))],
+  ['gmed', 'Gluteus medius', 'Buttocks', 'b', 0, 'Keeps the hips level with every step', v => two(v, X => aE(X(40.2), 82.6, 4.2, 3.4, 'pelvis'))],
+  ['gmin', 'Gluteus minimus', 'Buttocks', 'b', 0, 'The smallest, deepest buttock muscle; it helps level the hips', v => two(v, X => aE(X(40.6), 84.6, 2.6, 2.2, 'pelvis', 0, DEEP))],
+  ['quads', 'Quadriceps', 'Thigh', 'f', 0, 'Four muscles on the front of the thigh that straighten the knee', v => two(v, (X, s, M) => aP(M('M39.6 92 C 37.6 104, 39 117, 42 126 L 45.6 126 C 46.6 116, 45.6 102, 43.6 92 Z'), 'thigh' + s))],
+  ['sartorius', 'Sartorius', 'Thigh', 'f', 0, 'The longest muscle: a strap across the thigh used to sit cross-legged', v => two(v, (X, s, M) => aS(M('M37.6 84 C 41 98, 45 112, 46.6 131'), 1.6, 'thigh' + s))],
+  ['hams', 'Hamstrings', 'Thigh', 'b', 0, 'Three muscles at the back of the thigh that bend the knee', v => two(v, (X, s, M) => aP(M('M40 97 C 38.6 108, 40 118, 42.4 127 L 46 127 C 47 117, 46.6 106, 46 97 Z'), 'thigh' + s))],
+  ['gastroc', 'Gastrocnemius', 'Calf', 'b', 0, 'The two-headed calf muscle that points the foot for walking and jumping', v => two(v, (X, s) => aE(X(42.4), 141, 2.2, 8, 'shin' + s) + aE(X(46), 141, 2.2, 8, 'shin' + s))],
+  ['soleus', 'Soleus', 'Calf', 'b', 0, 'A flat calf muscle under the gastrocnemius that keeps you upright', v => two(v, (X, s) => aE(X(44.2), 152, 3, 6.6, 'shin' + s, 0, DEEP))],
+  ['tibant', 'Tibialis anterior', 'Shin', 'f', 0, 'Lifts the toes so the foot clears the ground', v => two(v, (X, s) => aE(X(42.6), 145, 1.6, 11, 'shin' + s))],
+];
+const ARTERY = '#d84646', VEIN = '#4a76d8', NERVE = '#f3d046';
+const vessels = (v, off, w) => aS('M51 46 C 51 42, 50 40, 49 40.4 L ' + (49.4 + off) + ' 78', w, 'chest') + aS(`M${48 + off} 38 L ${46.6 + off} 25`, w * .8, 'head') + aS(`M${52 + off} 38 L ${53.4 + off} 25`, w * .8, 'head') +
+  two(v, (X, s, M) => aS(M(`M${47 + off} 40 C 40 ${40 + off}, 35 42, 32.6 ${50 + off} L ${30.2 + off} 66 L ${28.6 + off} 90`), w * .8, 'arm' + s) + aS(M(`M${49 + off} 78 C 46 82, 44 ${88 + off}, 42.6 96 L ${44 + off} 128 L ${44.4 + off} 165`), w, 'thigh' + s));
+const ORGANS = [
+  ['brain', 'Brain', 'Nervous', 'f', '#f2a7b4', 'Thinks, feels and runs the whole body', () => aP('M40 13 C 40 4, 60 4, 60 13 C 60 17.5, 56 19.6, 50 19.6 C 44 19.6, 40 17.5, 40 13 Z', 'head'), d => d.ko ? 'Out cold for now' : d.dizzy ? 'Dizzy from a bump on the head' : null, 30],
+  ['cord', 'Spinal cord', 'Nervous', 'f', NERVE, 'The main cable of nerves running down inside the spine', () => aL(50, 20, 50, 80, 1.3, 'chest'), null, 6],
+  ['nerves', 'Nerves', 'Nervous', 'f', NERVE, 'Wires that carry messages between the brain and every part of the body', v => two(v, (X, s, M) => aS(M('M49 44 C 42 44, 36 47, 32 60 L 29 90'), .5, 'arm' + s) + aS(M('M48 80 C 45 88, 43 100, 43.4 128 L 44 166'), .5, 'thigh' + s)), null, 5],
+  ['heart', 'Heart', 'Cardiovascular', 'f', '#d83a3a', 'A pump the size of a fist that pushes blood around the body', () => '<g class="beat">' + aP('M52 44.4 C 53.6 42, 57.6 42.6, 57.2 46 C 56.8 49, 53.4 51.4, 51 53.4 C 48.6 51.2, 46 48.6, 46.2 46 C 46.4 43, 50.4 42.4, 52 44.4 Z', 'chest') + '</g>', d => `Beating ${Math.round(d.bpm)} times a minute${d.bpm > 110 ? ', racing' : d.bpm < 55 ? ', slow while out cold' : ''}`, 24],
+  ['arteries', 'Arteries', 'Cardiovascular', 'f', ARTERY, 'Carry fresh blood from the heart out to the body', v => vessels(v, 0, .7), d => `Pulse ${Math.round(d.bpm)} a minute`, 1],
+  ['veins', 'Veins', 'Cardiovascular', 'f', VEIN, 'Carry used blood back to the heart', v => vessels(v, 1.2, .7), null, 0],
+  ['capillaries', 'Capillaries', 'Cardiovascular', 'f', '#c05a8a', 'Tiny vessels where blood swaps oxygen for waste in every tissue', v => two(v, (X, s, M) => aS(M('M27 92 C 26 96, 28 98, 27 102 M29.4 92 C 28.6 96, 30.4 98, 29.6 103'), .3, 'fore' + s, DASH) + aS(M('M42 170 C 41 173, 43 175, 42 178 M45 170 C 44 173, 46 175, 45.4 178'), .3, 'foot' + s, DASH)), null, 2],
+  ['lungs', 'Lungs', 'Respiratory', 'f', '#ef9aa6', 'Two spongy bags that take in air; the right one is a little bigger', () => '<g class="breathe">' + aP('M47.6 40.6 C 41 40, 38.4 47, 39 57.6 C 42.6 59, 46 58, 47.6 56 Z', 'chest') + aP('M52.4 40.6 C 59 40, 61.6 47, 61 57.6 C 58 58.6, 55.4 58, 54.4 56.4 C 55.8 53, 53.6 50, 52.4 49 Z', 'chest') + '</g>', d => `Breathing ${breaths(d)} times a minute${d.winded ? ', winded' : ''}`, 20],
+  ['trachea', 'Trachea', 'Respiratory', 'f', '#e8d3c8', 'The windpipe, kept open by rings of cartilage', () => aR(ID, 48.8, 29.6, 2.4, 11, 1, 'head') + rep(5, i => aD(`M48.9 ${31 + i * 2} L 51.1 ${31 + i * 2}`, .35)), null, 22],
+  ['bronchi', 'Bronchi', 'Respiratory', 'f', '#e8d3c8', 'The windpipe\'s two branches into the lungs', () => aS('M50 40.4 L 46 44.4 M50 40.4 L 54 44.4', 1, 'chest'), null, 21],
+  ['diaphragm', 'Diaphragm', 'Respiratory', 'f', '#d46a6a', 'A dome of muscle under the lungs; it pulls down to breathe in', () => '<g class="dia">' + aS('M38.4 59.2 Q 50 52 61.6 59.2', 1.5, 'belly') + '</g>', d => `Moving ${breaths(d)} times a minute${d.winded ? ', winded' : ''}`, 19],
+  ['mouth', 'Mouth', 'Digestive', 'f', '#d8505a', 'Teeth and tongue break food up; spit starts to digest it', () => aE(50, 26.6, 2.6, 1.2, 'head'), null, 31],
+  ['esophagus', 'Esophagus', 'Digestive', 'f', '#e6a39a', 'The food pipe from throat to stomach, behind the windpipe', () => aS('M50.8 30 L 51.2 50 L 53 59', 1.2, 'chest'), null, 18],
+  ['stomach', 'Stomach', 'Digestive', 'f', '#e98f7a', 'A stretchy bag that churns food with acid', () => aP('M53 58.6 C 60 57.6, 62.4 63.6, 58.2 68 C 55 70.2, 52 68.4, 51.6 66.2 C 54 65.4, 55.4 62.6, 53 58.6 Z', 'belly'), d => d.winded ? 'Winded' : null, 15],
+  ['smallint', 'Small intestine', 'Digestive', 'f', '#f1a99c', 'About six metres of coiled tube where food is absorbed', () => aE(50, 77, 6.8, 5.8, 'belly') + aD('M45 75 C 47 72, 49 79, 51 75 C 53 72, 55 79, 55.4 76 M45.4 79.6 C 47.4 77.4, 49.4 82.4, 51.6 79.4 C 53.4 77.4, 54.6 81.6, 54.8 79.6'), null, 11],
+  ['largeint', 'Large intestine', 'Digestive', 'f', '#c98a70', 'Takes water back from what is left and forms waste', () => aS('M42.8 86 L 42.2 70 C 46 68.6, 54 68.6, 57.8 70 L 58.2 82 C 56.4 85, 53.6 85.6, 51.4 85', 2.6, 'belly'), null, 12],
+  ['rectum', 'Rectum', 'Digestive', 'f', '#b8705a', 'The last part of the gut, which holds waste', () => aL(51.2, 85, 50.2, 91, 2, 'pelvis'), null, 13],
+  ['liver', 'Liver', 'Accessory digestive', 'f', '#8b3a2a', 'The biggest organ inside: it cleans the blood, stores energy and makes bile', () => aP('M38.6 59.4 C 45 58, 52 58.4, 54 60 C 50 64, 44 66, 39 64.4 Z', 'belly'), null, 16],
+  ['gallbladder', 'Gallbladder', 'Accessory digestive', 'f', '#5a9a3a', 'A small pouch under the liver that stores bile for digesting fat', () => aE(44, 64.8, 1.5, 2, 'belly'), null, 17],
+  ['pancreas', 'Pancreas', 'Accessory digestive', 'f', '#e8b66a', 'Makes digestive juices and insulin', () => aE(53, 67, 5, 1.3, 'belly', -8), null, 14],
+  ['kidneys', 'Kidneys', 'Urinary', 'f', '#a0453a', 'Two bean-shaped filters that clean the blood and make urine', v => two(v, (X, s, M, g) => aE(X(44.2), 68.6, 2.2, 3.4, 'belly', 10 * g)), null, 7],
+  ['ureters', 'Ureters', 'Urinary', 'f', '#d8b04a', 'Thin tubes from each kidney down to the bladder', v => two(v, (X, s, M) => aS(M('M45 71.8 C 45.6 78, 47 83, 48.6 86.4'), .5, 'pelvis')), null, 8],
+  ['bladder', 'Bladder', 'Urinary', 'f', '#e8c050', 'A stretchy bag that stores urine', () => aE(50, 87.6, 3.4, 2.4, 'pelvis'), null, 10],
+  ['urethra', 'Urethra', 'Urinary', 'f', '#d8b04a', 'The tube that empties the bladder', () => aL(50, 90, 50, 92.6, .7, 'pelvis'), null, 9],
+  ['spleen', 'Spleen', 'Immune', 'f', '#7a2e4a', 'Filters old blood cells and helps fight germs', () => aE(60.6, 62.2, 2, 3.4, 'belly', 15), null, 15.5],
+  ['thymus', 'Thymus', 'Immune', 'f', '#f0c0b0', 'Trains white blood cells; biggest in children', () => aE(50, 41.6, 2.2, 2, 'chest'), null, 23],
+  ['lymph', 'Lymph nodes', 'Immune', 'f', '#7fcf8a', 'Little bean-shaped filters in the neck, armpits and groin that catch germs', v => two(v, X => aE(X(45), 30.4, .9, .9, 'head') + aE(X(38.4), 43, 1, 1, 'chest') + aE(X(44.4), 90.4, 1, 1, 'pelvis')), null, 25],
+  ['pituitary', 'Pituitary', 'Endocrine', 'f', '#c88ae8', 'A pea-sized gland under the brain that runs the other glands', () => aE(50, 17.6, .9, .9, 'head'), null, 32],
+  ['pineal', 'Pineal gland', 'Endocrine', 'f', '#a88ae8', 'A tiny gland deep in the brain that helps with sleep', () => aE(50.8, 13.6, .7, .7, 'head'), null, 33],
+  ['thyroid', 'Thyroid', 'Endocrine', 'f', '#c86aa8', 'A butterfly-shaped gland in the neck that sets how fast the body runs', () => aE(48.6, 33.8, 1.5, 2, 'head') + aE(51.4, 33.8, 1.5, 2, 'head'), null, 26],
+  ['parathyroid', 'Parathyroid glands', 'Endocrine', 'f', '#e8a0d8', 'Four tiny glands on the back of the thyroid that control calcium for the bones', () => aE(47.9, 32.9, .45, .45, 'head') + aE(52.1, 32.9, .45, .45, 'head') + aE(47.9, 34.9, .45, .45, 'head') + aE(52.1, 34.9, .45, .45, 'head'), null, 27],
+  ['adrenals', 'Adrenal glands', 'Endocrine', 'f', '#e0a040', 'Sit on top of the kidneys and make adrenaline in a fright', v => two(v, (X, s, M) => aP(M('M42.6 65.6 L 45.8 65.6 L 44.2 63.6 Z'), 'belly')), d => d.bpm > 110 ? 'Pumping adrenaline' : null, 8.5],
+];
+const NERVES = [
+  ['cerebrum', 'Cerebrum', 'Brain', 'f', '#f2a7b4', 'The big folded top of the brain: thinking, senses and movement', () => aP('M40 13 C 40 4, 60 4, 60 13 C 60 16.6, 56 18, 50 18 C 44 18, 40 16.6, 40 13 Z', 'head') + aD('M44 9 C 46 11, 44 13, 46.6 14.6 M50 5.6 L 50 17 M56 9 C 54 11, 56 13, 53.4 14.6', .35), d => d.ko ? 'Out cold for now' : null],
+  ['cerebellum', 'Cerebellum', 'Brain', 'f', '#e88aa0', 'The "little brain" at the back that keeps balance and smooth movement', () => aE(50, 20, 4.6, 2, 'head'), d => d.dizzy ? 'Dizzy: balance is off' : null],
+  ['brainstem', 'Brainstem', 'Brain', 'f', '#e2c4a0', 'Joins brain to spinal cord; runs breathing and heartbeat', () => aL(50, 18, 50, 25, 1.8, 'head'), d => `Running the heart at ${Math.round(d.bpm)} a minute`],
+  ['cord2', 'Spinal cord', 'Brain', 'f', NERVE, 'The main cable of nerves inside the spine', () => aL(50, 25, 50, 80, 1.3, 'chest')],
+  ['cranial', 'Cranial nerves', 'Brain', 'f', NERVE, 'Twelve pairs straight from the brain to the eyes, ears, face and tongue', v => two(v, (X, s, M) => aS(M('M50 19 Q 47 18.6 45.8 17.4'), .5, 'head') + aS(M('M50 21 Q 46 22 44 24.6'), .5, 'head'))],
+  ['radial', 'Radial nerve', 'Arm', 'f', NERVE, 'Runs down the back and thumb side of the arm; it straightens the wrist', v => two(v, (X, s, M) => aS(M('M46.6 41 C 39 41.6, 34 45, 31.4 56 L 29.8 66'), .7, 'arm' + s) + aS(M('M29.8 66 C 28.6 74, 28 82, 27.4 90'), .7, 'fore' + s))],
+  ['median', 'Median nerve', 'Arm', 'f', NERVE, 'Runs down the middle of the arm to the thumb and first fingers', v => two(v, (X, s, M) => aS(M('M47.4 42 C 41 43, 35 46, 33 60 L 31.2 66'), .7, 'arm' + s) + aS(M('M31.2 66 C 30.2 74, 29.6 82, 29.2 92 L 29 98'), .7, 'fore' + s))],
+  ['ulnar', 'Ulnar nerve', 'Arm', 'f', NERVE, 'Passes the elbow\'s "funny bone" on the way to the little finger', v => two(v, (X, s, M) => aS(M('M48 43 C 42 45, 36 49, 34.2 62 L 33 66.4'), .7, 'arm' + s) + aS(M('M33 66.4 C 32.4 74, 31.4 83, 30.8 92 L 31.4 98'), .7, 'fore' + s))],
+  ['femoral', 'Femoral nerve', 'Leg', 'f', NERVE, 'Down the front of the thigh; it straightens the knee', v => two(v, (X, s, M) => aS(M('M46.6 80 C 45 85, 43 89, 42 96 C 41.6 104, 42.2 112, 43 120'), .9, 'thigh' + s))],
+  ['sciatic', 'Sciatic nerve', 'Leg', 'f', NERVE, 'The thickest nerve, down the back of the thigh (drawn dashed because it lies behind)', v => two(v, (X, s, M) => aS(M('M47.4 82 C 44.6 88, 43 96, 43.2 108 C 43.4 116, 43.8 122, 44 128'), 1.3, 'thigh' + s, DASH))],
+  ['tibial', 'Tibial nerve', 'Leg', 'f', NERVE, 'Carries on from the sciatic nerve down the calf to the sole', v => two(v, (X, s, M) => aS(M('M44 128 C 44.2 140, 44.4 152, 44.6 166 L 45.4 172'), .8, 'shin' + s, DASH))],
+];
+// fat and soft tissue: a thigh and a belly seen cut across
+const FAT_BG = d => { const sk = d ? hexOf(d.look.skin) : '#f0c4a0';
+  return `<g class="dec"><circle cx="50" cy="52" r="40" fill="${sk}"/><circle cx="50" cy="52" r="37.6" fill="#f3d27a"/><circle cx="50" cy="52" r="31" fill="#b9343c"/>` +
+    '<path d="M50 52 L 50 21 M50 52 L 23.6 68 M50 52 L 77 64" stroke="#e8e0d4" stroke-width=".8"/><circle cx="52" cy="50" r="6.6" fill="#efe6d0"/><circle cx="52" cy="50" r="3.6" fill="#f0c75a"/>' +
+    `<ellipse cx="50" cy="150" rx="42" ry="30" fill="${sk}"/><ellipse cx="50" cy="150" rx="39.6" ry="27.8" fill="#f3d27a"/><ellipse cx="50" cy="150" rx="34" ry="22.4" fill="#b9343c"/><ellipse cx="50" cy="150.6" rx="31" ry="19.6" fill="#f4dca0"/>` +
+    '<circle cx="50" cy="165" r="5" fill="#efe6d0"/><ellipse cx="40" cy="164" rx="5" ry="3.6" fill="#b9343c"/><ellipse cx="60" cy="164" rx="5" ry="3.6" fill="#b9343c"/><ellipse cx="34" cy="156" rx="3" ry="4.6" fill="#a0453a"/><ellipse cx="66" cy="156" rx="3" ry="4.6" fill="#a0453a"/>' +
+    '<ellipse cx="44" cy="145" rx="6" ry="4" fill="#f1a99c"/><ellipse cx="56" cy="144" rx="6" ry="4" fill="#f1a99c"/><ellipse cx="50" cy="151" rx="5" ry="3.4" fill="#f1a99c"/>' +
+    '<text x="50" y="99.5" class="cap">Thigh, cut across</text><text x="50" y="186.5" class="cap">Belly, cut across</text></g>'; };
+const FAT = [
+  ['subq', 'Subcutaneous fat', 'Fat', 'f', '#f3d27a', 'The layer of fat right under the skin; it keeps warm and cushions bumps', () => aO(50, 52, 34.4, 34.4, 6.4, 'thighR') + aO(50, 150, 36.8, 25.2, 5, 'belly'), null],
+  ['visceral', 'Visceral fat', 'Fat', 'f', '#f4dca0', 'Fat packed around the organs inside the belly', () => aP('M38 147 C 40 141, 47 139, 50 141 C 53 139, 61 141, 62 147 C 63 153, 58 158, 50 158 C 42 158, 37 153, 38 147 Z', 'belly', ' fill-opacity=".9"') , null],
+  ['adipose', 'Adipose tissue', 'Fat', 'f', '#ffe39a', 'Fat tissue itself: millions of fat cells that store energy', () => rep(14, i => { const a = i / 14 * Math.PI * 2; return aE(+(50 + Math.cos(a) * 34.4).toFixed(2), +(52 + Math.sin(a) * 34.4).toFixed(2), 1.6, 1.6, 'thighR'); }) + rep(10, i => { const a = i / 10 * Math.PI * 2; return aE(+(50 + Math.cos(a) * 36.8).toFixed(2), +(150 + Math.sin(a) * 25.2).toFixed(2), 1.4, 1.4, 'belly'); }), null],
+  ['supfas', 'Superficial fascia', 'Wrappings', 'f', '#cfe3ff', 'A thin net through the fat under the skin', () => aO(50, 52, 35, 35, .5, 'thighR') + aO(50, 150, 37.4, 25.8, .5, 'belly'), null],
+  ['deepfas', 'Deep fascia', 'Wrappings', 'f', '#bcd6ff', 'A tough sleeve around the muscles, with walls between muscle groups', () => aO(50, 52, 31, 31, 1.1, 'thighR') + aS('M50 52 L 50 21 M50 52 L 23.6 68 M50 52 L 77 64', .8, 'thighR') + aO(50, 150, 34, 22.4, 1, 'belly'), null],
+  ['collagen', 'Collagen fibers', 'Fibers', 'f', '#f4efe6', 'Strong, rope-like protein in skin, fascia, tendons and bone', () => aS('M24 36 C 27 33, 29 38, 32 35 C 35 32, 37 37, 40 34 M60 34 C 63 31, 65 36, 68 33 C 71 30, 73 35, 76 32', .6, 'thighR') + aS('M30 140 C 32 138, 34 141, 36 139 M64 139 C 66 137, 68 140, 70 138', .6, 'belly'), null],
+  ['elastic', 'Elastic fibers', 'Fibers', 'f', '#e6c84a', 'Stretchy protein that lets skin and blood vessels spring back', () => aS('M30 22 Q 33 20 36 22 T 42 22 M58 22 Q 61 20 64 22 T 70 22 M14 52 Q 12 55 14 58 T 14 64', .45, 'thighR') + aS('M20 136 Q 22 134 24 136 T 28 136 M72 136 Q 74 134 76 136 T 80 136', .45, 'belly'), null],
+];
+// skin: a block of skin seen cut through, with a fingertip and nail below it
+const SKIN_BG = d => `<g class="dec"><text x="50" y="12" class="cap">Skin, cut through</text><path d="M18 178 C 18 166, 26 160, 40 160 L 74 160 C 84 160, 90 166, 90 172 C 90 180, 84 186, 74 186 L 18 186 Z" fill="${d ? hexOf(d.look.skin) : '#f0c4a0'}"/><text x="50" y="196" class="cap">Fingertip</text></g>`;
+const SKIN_FG = () => '<g class="dec"><path d="M10 70 C 20 62, 30 78, 40 70 S 60 62, 70 70 S 86 78, 94 70" stroke="#d84646" stroke-width=".7" fill="none" opacity=".7"/><path d="M10 74 C 20 66, 30 82, 40 74 S 60 66, 70 74 S 86 82, 94 74" stroke="#4a76d8" stroke-width=".7" fill="none" opacity=".7"/></g>';
+const LOBE = (x, y) => `M${x - 3.6} ${y} C ${x - 3.6} ${y - 5}, ${x + 3.6} ${y - 5}, ${x + 3.6} ${y} C ${x + 3.6} ${y + 5}, ${x - 3.6} ${y + 5}, ${x - 3.6} ${y} Z`;
+const SKIN_L = [
+  ['epidermis', 'Epidermis', 'Layers', 'f', 'skin', 'The thin outer layer you see; it is replaced every few weeks', () => aR(ID, 6, 30, 88, 10, 0, 'skin'), () => "This person's own skin tone"],
+  ['dermis', 'Dermis', 'Layers', 'f', '#f2bdb2', 'The thick layer under it: strength, stretch, blood vessels and feeling', () => aR(ID, 6, 40, 88, 54, 0, 'skin')],
+  ['hypodermis', 'Hypodermis', 'Layers', 'f', '#f6e0a2', 'The fatty layer underneath that pads and insulates', () => aR(ID, 6, 94, 88, 52, 0, 'skin') + aD(rep(10, i => LOBE(12 + i * 8.6, 108 + (i % 2) * 14)) + rep(10, i => LOBE(15 + i * 8.6, 134 - (i % 2) * 10)), .4, 'rgba(170,120,30,.5)')],
+  ['follicle', 'Hair follicles', 'Makers', 'f', '#9a6a50', 'Pockets in the skin that grow hair', (v, d) => aS('M30 92 L 30 34', 3.4, 'skin', ' opacity=".55"') + aE(30, 92, 2.8, 2.4, 'skin') + aD('M30 90 L 30 17', 1.1, d ? hexOf(d.look.hair) : '#2a1c14'), () => "Growing this person's hair colour"],
+  ['sebaceous', 'Sebaceous glands', 'Makers', 'f', '#f3e07a', 'Little glands beside each hair that make skin oil', () => aE(34.6, 54, 3, 2.2, 'skin') + aE(35.6, 58.4, 2.4, 2, 'skin')],
+  ['sweat', 'Sweat glands', 'Makers', 'f', '#8fd1ff', 'Coiled tubes that make sweat to cool you down', () => aS('M62 104 C 58 100, 66 98, 62 95 C 58 92, 66 90, 62 88 L 62 40 L 62 30', .9, 'skin') + '<g class="drops">' + aE(62, 27.4, 1.3, 1.8, 'skin') + aE(70, 27.6, 1.1, 1.5, 'skin') + aE(48, 27.6, 1.1, 1.5, 'skin') + '</g>', d => d.stamina < 70 || d.speed > 4.6 ? 'Sweating to cool down' : 'Resting'],
+  ['melanocytes', 'Melanocytes', 'Cells', 'f', '#5a3a24', 'Cells at the base of the epidermis that make pigment, which gives skin its colour', (v, d) => rep(7, i => aE(10 + i * 12.4, 39, 1.1, .8, 'skin', 0, ` data-c="${d ? melOf(d.look.skin) : '#6a4428'}"`)), () => "Making the pigment for this person's skin tone"],
+  ['keratinocytes', 'Keratinocytes', 'Cells', 'f', '#f8e8da', 'The bricks of the epidermis; they flatten into a tough barrier as they rise', () => rep(11, i => aR(ID, 7 + i * 8, 32.4, 6.4, 2.4, 1, 'skin')) + rep(10, i => aR(ID, 11 + i * 8, 35.4, 6.4, 2.4, 1, 'skin'))],
+  ['receptors', 'Sensory receptors', 'Cells', 'f', '#f3d046', 'Nerve endings that feel touch, pressure, pain, heat and cold', () => aE(76, 47, 1.6, 2.4, 'skin') + aO(82, 98, 4.4, 3, .5, 'skin') + aO(82, 98, 2.8, 1.8, .5, 'skin') + aS('M48 39 L 46 50 L 52 62 M44 39 L 46 50', .5, 'skin'), d => d.hurtT < 1.5 ? 'Just felt a hit' : 'Quiet'],
+  ['nails', 'Nails', 'Cells', 'f', '#f6d6d0', 'Hard keratin plates that protect fingertips and toes', () => aP('M54 158.6 C 62 156.6, 78 156.6, 84 160.6 C 86 162, 86 164, 84 164.6 L 56 164.6 C 54 163, 53.4 160, 54 158.6 Z', 'skin')],
+];
+// the trunk from the inside out, ending with what this person is wearing
+const OUTFIT = { worker: 'Hard hat, hi-vis vest, T-shirt, fingerless gloves, work trousers, work boots', chef: "Chef's hat, neckerchief, chef's jacket, black trousers, black shoes",
+  hoodie: 'Headphones, pink hoodie, skirt, striped socks, sneakers, backpack', varsity: 'Varsity jacket, T-shirt, jeans, high-top sneakers', police: 'Police cap, glasses, uniform shirt, duty belt, trousers, boots',
+  scientist: 'Glasses, lab coat, shirt and tie, trousers, brown shoes', delivery: 'Cap, polo shirt, wristbands, cargo shorts, socks, sneakers', ninja: 'Hood, face mask, fingerless gloves, sweatshirt, shorts, leggings, sneakers',
+  hero: 'Cap, hoodie, fingerless gloves, cargo shorts, socks, boots, backpack' };
+const LAYERS = [['Organs', '#e98f7a', 'Heart, lungs, stomach and the rest, inside the ribcage and belly'], ['Visceral fat', '#f4dca0', 'Padding packed around the organs'], ['Bone marrow', '#d9504a', 'Inside the bones, making blood cells'],
+  ['Bone', '#efe6d0', 'Ribs, spine and hips around the organs'], ['Periosteum', '#f0a0a0', 'The living skin of each bone'], ['Cartilage and ligaments', '#bfe6f5', 'Where bones meet'], ['Muscles and tendons', '#c94a4f', 'Move the bones'],
+  ['Deep fascia', '#bcd6ff', 'Sleeves around the muscles'], ['Subcutaneous fat and superficial fascia', '#f3d27a', 'Padding under the skin'], ['Dermis', '#f2bdb2', 'The thick inner skin'], ['Epidermis', null, 'The outer skin'], ['Hair and nails', null, 'Grow from the skin'], ['Clothes', null, '']];
+const ROLE_NAME = { worker: 'Construction worker', chef: 'Chef', hoodie: 'Hoodie kid', varsity: 'Varsity jock', police: 'Police officer', scientist: 'Scientist', delivery: 'Delivery driver', ninja: 'Ninja', hero: 'You' };
+const hexOf = n => '#' + (n >>> 0).toString(16).padStart(6, '0');
+// a darker version of the skin tone for the pigment cells
+const melOf = n => { const c = new THREE.Color(n); c.multiplyScalar(.45); return '#' + c.getHexString(); };
+const breaths = d => Math.round((1.5 + (100 - d.stamina) * .03 + Math.min(d.speed || 0, 8) * .25) * 60 / (Math.PI * 2));
+const ANA = {
+  bones: { list: BONES, col: '#eee5cf', title: 'skeleton', views: 'fb', sil: true },
+  joints: { list: TISSUES, title: 'joints and connective tissue', views: 'fb', sil: true, ghost: 'bones' },
+  muscles: { list: MUSCLES, col: '#c94a4f', title: 'muscles', views: 'fb', sil: true },
+  organs: { list: ORGANS, title: 'organs', views: 'f', sil: true, ghost: 'bones' },
+  nerves: { list: NERVES, title: 'nervous system', views: 'f', sil: true },
+  fat: { list: FAT, title: 'fat and soft tissue', views: 'f', bg: FAT_BG },
+  skin: { list: SKIN_L, title: 'skin', views: 'f', bg: SKIN_BG, fg: SKIN_FG },
+};
+let anaTab = store.get('scanTab', 'health'), anaView = 'f', anaSel = null, anaKey = '';
+if (anaTab !== 'health' && anaTab !== 'layers' && anaTab !== 'build' && !ANA[anaTab]) anaTab = 'health';
+const anaFig = $('#anaFig'), anaInfo = $('#anaInfo'), anaList = $('#anaList');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const mixHex = (a, b, k) => { const A = new THREE.Color(a), B = new THREE.Color(b); return '#' + A.lerp(B, k).getHexString(); };
+const partsOf = g => [...new Set([...g.querySelectorAll('[data-p]')].map(e => e.dataset.p).filter(p => p && p !== 'skin'))];
+function anaStatus(d, it, g) {
+  if (!d) return '';
+  const own = it[7] && it[7](d); if (own) return esc(own);
+  const ps = g ? partsOf(g) : []; if (!ps.length) return 'Fine';
+  ps.sort((a, b) => d.cond[a] - d.cond[b]);
+  return ps.slice(0, 2).map(p => { const c = d.cond[p], t = d.healIn(p); const lab = PART_LABEL[p];
+    return `<em style="color:${hpCol(c)}">${lab[0].toUpperCase() + lab.slice(1)}: ${hpTxt(c, p)} ${Math.round(c)}%</em>${c < 70 ? ` · ${d.ko ? 'heals after waking' : t < 1 ? 'nearly fine' : `fine in ${Math.ceil(t)} s`}` : ''}`; }).join('<br>');
+}
+// draw the figure for this tab, view and person (only when one of those changes)
+function anaBuild(d) {
+  const A = ANA[anaTab], v = anaView;
+  if (!A) return;
+  const items = A.list.filter(it => it[0][0] !== '=' && it[3].includes(v)), order = items.map((it, i) => [it[8] ?? i, it]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+  let s = '';
+  if (A.bg) s += A.bg(d);
+  if (A.sil) s += SIL(v);
+  if (A.ghost) s += '<g class="ghost">' + ANA[A.ghost].list.filter(it => it[0][0] !== '=' && it[3].includes(v)).map(it => it[6](v, d)).join('') + '</g>';
+  s += order.map(it => `<g data-k="${it[0]}" data-c="${it[4] || A.col || '#ccc'}">${it[6](v, d)}</g>`).join('');
+  if (A.fg) s += A.fg(d);
+  anaFig.innerHTML = s;
+  anaFig.style.setProperty('--skin', d ? hexOf(d.look.skin) : '#f0c4a0');
+  anaFig.setAttribute('viewBox', '0 0 100 200');
+  // names grouped as they were asked for; the ones on the other side of the body say so
+  const groups = []; for (const it of A.list) { let g = groups.find(x => x[0] === it[2]); if (!g) groups.push(g = [it[2], []]); g[1].push(it); }
+  anaList.innerHTML = groups.map(([g, its]) => `<div class="grp"><b>${esc(g)}</b>${its.map(it => `<button data-k="${it[0].replace('=', '')}"><i></i>${esc(it[1])}${it[3] === 'b' && v === 'f' ? ' <small>back</small>' : it[3] === 'f' && v === 'b' ? ' <small>front</small>' : ''}</button>`).join('')}</div>`).join('');
+}
+// colour every structure by the real condition of the part it lives in, and fill in the picked one's card
+function anaPaint(d) {
+  const A = ANA[anaTab]; if (!A) return;
+  for (const g of anaFig.querySelectorAll('[data-k]')) {
+    const base = g.dataset.c === 'skin' ? (d ? hexOf(d.look.skin) : '#f0c4a0') : g.dataset.c;
+    for (const e of g.querySelectorAll('[data-p]')) {
+      const p = e.dataset.p, c = d && d.cond[p] != null ? d.cond[p] : 100, own = e.dataset.c === 'skin' ? base : e.dataset.c || base;
+      const col = c >= 85 ? own : mixHex(own, hpCol(c), clamp((85 - c) / 70, 0, .8));
+      if (e.classList.contains('s') || e.classList.contains('ring')) e.style.stroke = col; else e.style.fill = col;
+    }
+    g.classList.toggle('on', g.dataset.k === anaSel);
+  }
+  anaFig.classList.toggle('pick', !!anaSel && !!anaFig.querySelector(`[data-k="${anaSel}"]`));
+  const sweat = anaFig.querySelector('.drops'); if (sweat) sweat.style.opacity = d && (d.stamina < 70 || d.speed > 4.6) ? 1 : 0;
+  const rec = anaFig.querySelector('[data-k=receptors]'); if (rec) rec.classList.toggle('zap', !!d && d.hurtT < 1.5);
+  for (const b of anaList.querySelectorAll('button')) {
+    const g = anaFig.querySelector(`g[data-k="${b.dataset.k}"]`), ps = g ? partsOf(g) : [], c = d && ps.length ? Math.min(...ps.map(p => d.cond[p])) : 100;
+    const base = A.list.find(it => it[0] === b.dataset.k)[4] || A.col || '#ccc'; b.firstChild.style.background = c >= 85 ? (base === 'skin' ? (d ? hexOf(d.look.skin) : '#f0c4a0') : base) : hpCol(c); b.classList.toggle('on', b.dataset.k === anaSel);
+  }
+  const it = anaSel && A.list.find(x => x[0] === anaSel);
+  if (!it) { anaInfo.innerHTML = `<span class="dim">Tap a name or a part of the picture.</span>`; return; }
+  const g = anaFig.querySelector(`g[data-k="${it[0]}"]`);
+  anaInfo.innerHTML = `<b>${esc(it[1])}</b><span class="dim">${esc(it[2])}</span> · ${esc(it[5])}${d ? `<div class="st">${anaStatus(d, it, g)}</div>` : ''}`;
+}
+// the trunk's layers, inside to outside, and what this person wears over them
+function anaLayers(d) {
+  const sk = d ? hexOf(d.look.skin) : '#f0c4a0', hair = d ? hexOf(d.look.hair) : '#2a1c14', role = d ? d.look.role : null, cl = d ? '#' + d.cols.torso.getHexString() : '#888';
+  const rows = LAYERS.map(([n, c, t], i) => { const col = c || (i === 10 ? sk : i === 11 ? hair : cl), txt = i === 12 ? (role ? OUTFIT[role] : 'What they are wearing') : t;
+    return `<li><i style="background:${col}"></i><span><b>${i + 1}. ${esc(n)}</b>${esc(txt)}</span></li>`; });
+  // a cut through the trunk: the organs in the middle, then each layer around them, out to the clothes
+  anaFig.innerHTML = LAYERS.map(([n, c], i) => { const r = 47 - (12 - i) * 3.5; return `<ellipse cx="50" cy="46" rx="${r}" ry="${(r * .82).toFixed(2)}" fill="${c || (i === 10 ? sk : i === 11 ? hair : cl)}" stroke="rgba(0,0,0,.25)" stroke-width=".3"/>`; }).reverse().join('') +
+    '<text x="50" y="94" class="cap">The trunk, cut across</text>';
+  anaList.innerHTML = `<ol class="lay">${rows.reverse().join('')}</ol>`; anaInfo.innerHTML = '<span class="dim">Outside at the top of the list and the edge of the picture; inside at the bottom and the middle.</span>';
+}
+// which of the systems a realistic 3D human needs are really in this game, and how each one works here
+function anaBuildTab(d) {
+  const m = d && d.model, n = k => ANA[k].list.filter(it => it[0][0] !== '=').length, mass = d ? d.list.reduce((s, b) => s + b.mass, 0) : 0, j = d ? d.joints.length : 13;
+  const R = [
+    ['Skeletal anatomy', 'In the scanner', `${n('bones')} bones and bone groups, ${n('joints')} joint tissues, ${n('muscles')} muscles and ${n('organs')} organs are named for each person. The physics body is ${PART_NAMES.length} solid parts.`],
+    ['Skeletal rigging', 'In game', m ? 'Made in Meshy with 24 bones, folded onto the 14 physics parts' : 'Simple shapes ride on the 14 physics parts'],
+    ['Joint constraints', 'In game', `${j} joints with real limits; knees and elbows bend one way only`],
+    ['Muscle simulation', 'In game', `Motors at every joint pull toward a pose. Muscle strength now: ${d ? Math.round(d.str * 100) : 100}%`],
+    ['Tendon simulation', 'Partly', 'The joints are springy like tendons, but tendons are not simulated on their own'],
+    ['Soft-body physics', 'Not in game', 'Body parts are rigid; nothing squashes or jiggles'],
+    ['Skin mesh', 'In game', m ? 'A textured Meshy model, about 14,000 triangles' : 'Built from simple shapes'],
+    ['Skin weighting', m ? 'In game' : 'Not needed', m ? 'Each point of the skin follows up to 4 parts, blended at the waist and neck' : 'Each shape rides on one part'],
+    ['Facial rigging', m ? 'Not on this model' : 'Simple', m ? 'The face is painted on, so it keeps one expression' : 'The drawn face blinks and changes expression'],
+    ['Inverse kinematics (IK)', 'Partly', 'Feet plant where they land and the hips are kept over them; there is no full IK solver for arms and legs'],
+    ['Ragdoll physics', 'In game', `${PART_NAMES.length} parts, ${mass.toFixed(0)} kg in all; it falls, tumbles and gets back up`],
+    ['Subsurface scattering', 'Not in game', 'Skin is lit like the clothes; light does not glow through it'],
+    ['Corrective blend shapes', 'Not in game', 'Blended skin weights soften the bends instead'],
+  ];
+  anaFig.innerHTML = ''; anaInfo.innerHTML = '<span class="dim">How a realistic 3D human is built, and what this game does.</span>';
+  anaList.innerHTML = `<ul class="bld">${R.map(([a, s, t]) => `<li><b>${esc(a)}</b><em class="${s === 'In game' || s === 'In the scanner' ? 'y' : s === 'Partly' || s === 'Simple' || s === 'Not needed' ? 'p' : 'n'}">${esc(s)}</em><span>${esc(t)}</span></li>`).join('')}</ul>`;
+}
+function renderAna(d) {
+  const key = anaTab + anaView + (d ? d.id + (d.model ? 'm' : '') : '-');
+  if (anaTab === 'layers' || anaTab === 'build') { if (key !== anaKey || anaTab === 'build') { anaKey = key; (anaTab === 'layers' ? anaLayers : anaBuildTab)(d); } }
+  else { if (key !== anaKey) { anaKey = key; anaBuild(d); } anaPaint(d); }
+  const A = ANA[anaTab], who = d ? (d.player ? 'Your' : `${ROLE_NAME[d.look.role] || 'Person'} #${d.id}'s`) : 'Body';
+  $('#anaTitle').textContent = anaTab === 'layers' ? `${who} body, layer by layer` : anaTab === 'build' ? 'How the body is built' : `${who} ${A.title}`;
+  $('#anaView').hidden = !A || A.views.length < 2;
+  for (const b of $('#anaView').children) b.setAttribute('aria-pressed', b.dataset.v === anaView);
+  anaFig.style.display = anaTab === 'build' ? 'none' : ''; $('.ana').classList.toggle('nofig', anaTab === 'build');
+}
+// live: the heart beats with the person's pulse and the lungs and diaphragm move with their breathing
+function anaFrame() {
+  if (!scanOpen || anaTab !== 'organs' || !selected || selected.dead) return;
+  const d = selected, b = anaFig.querySelector('.beat'), l = anaFig.querySelector('.breathe'), dia = anaFig.querySelector('.dia');
+  if (b) { const k = 1 + .14 * Math.exp(-d.beatP * 9) + .05 * Math.exp(-Math.abs(d.beatP - .22) * 30); b.setAttribute('transform', `translate(51.6 47.8) scale(${k.toFixed(3)}) translate(-51.6 -47.8)`); }
+  const br = Math.sin(d.breath);
+  if (l) l.setAttribute('transform', `translate(50 42) scale(${(1 + br * .025).toFixed(3)} ${(1 + br * .05).toFixed(3)}) translate(-50 -42)`);
+  if (dia) dia.setAttribute('transform', `translate(0 ${(br * 1.2).toFixed(2)})`);
+}
+function setScanTab(t) {
+  anaTab = t; store.set('scanTab', t); anaSel = null; anaKey = '';
+  if (ANA[t] && !ANA[t].views.includes(anaView)) anaView = 'f';
+  for (const b of $('#scTabs').children) b.setAttribute('aria-selected', b.dataset.t === t);
+  $('#scHealth').hidden = t !== 'health'; $('#scAna').hidden = t === 'health'; $('#scan').classList.toggle('wide', t !== 'health');
+  scanDirty = true; renderScan(); if (scanOpen) viewShift();
+}
+$('#scTabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setScanTab(b.dataset.t); });
+$('#anaView').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; anaView = b.dataset.v; scanDirty = true; renderScan(); });
+// pick a structure from the picture or the list; a name on the other side of the body turns the figure round
+const anaPick = k => { const A = ANA[anaTab]; if (!A) return; const it = A.list.find(x => x[0] === k); if (!it) return;
+  anaSel = anaSel === k ? null : k; if (anaSel && !it[3].includes(anaView)) anaView = it[3][0]; scanDirty = true; renderScan(); };
+anaFig.addEventListener('click', e => { const g = e.target.closest('[data-k]'); if (g) anaPick(g.dataset.k); });
+anaList.addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if (b) anaPick(b.dataset.k); });
 // when the scan panel covers part of the screen, draw the yard centred in the space that is left
 const xhEl = $('#xhair');
 function viewShift() {
@@ -3033,6 +3441,7 @@ function visuals(dt, t) {
   }
   if (player) { const fl = String(player.flopped); if (flopBtn.getAttribute('aria-pressed') !== fl) flopBtn.setAttribute('aria-pressed', fl); }
   for (const d of dummies) { d.beat(dt); faceTick(d, dt, t); }
+  anaFrame();
   bubbles(dt);
   if ((scanT += dt) > .2) { scanT = 0; scanDirty = true; renderScan(); refreshUse(); const g = $('#bGrab'), hold = !!(player && player.hold); if (g.classList.contains('holding') !== hold) { g.classList.toggle('holding', hold); g.querySelector('.glb').textContent = hold ? 'Throw' : 'Grab'; } }
 }
@@ -3073,7 +3482,7 @@ for (const b of world.bodies) b.aabbNeedsUpdate = true;
     if (!m || done.has(m) || !m.isMeshStandardMaterial || m.transparent || m.onBeforeCompile !== plain) continue; done.add(m); groundAO(m, people.has(m) ? .3 : .5); } });
   for (const m of people) if (!done.has(m)) { done.add(m); groundAO(m, .3); }
 }
-renderTools(); updateKO(); spawnStart(); resize(); setView(fp); showTip(); loadModels();
+renderTools(); updateKO(); spawnStart(); resize(); setView(fp); showTip(); loadModels(); setScanTab(anaTab);
 placeCamera(0); renderer.render(scene, camera);
 window.__flopReady = true; $('#load').remove();
 requestAnimationFrame(t => { last = t; frame(t); });
