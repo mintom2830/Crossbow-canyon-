@@ -755,40 +755,78 @@ const sfx = {
   horn(p) { const k = near(p); tone(311, 1.1, .2 * k, 'sawtooth'); tone(392, 1.1, .16 * k, 'sawtooth'); },
 };
 
-// ================= dummies
-const PDEF = [
-  ['pelvis', 'box', [.17, .1, .11], [0, 1.0, 0], 8, 1],
-  ['chest', 'box', [.2, .21, .12], [0, 1.32, 0], 12, 0],
-  ['head', 'sph', [.15], [0, 1.71, 0], 4, 0],
-  ['uArmL', 'box', [.06, .15, .06], [.29, 1.33, 0], 2, 1],
-  ['lArmL', 'box', [.05, .14, .05], [.29, 1.03, 0], 1.5, 0],
-  ['uArmR', 'box', [.06, .15, .06], [-.29, 1.33, 0], 2, 1],
-  ['lArmR', 'box', [.05, .14, .05], [-.29, 1.03, 0], 1.5, 0],
-  ['uLegL', 'box', [.08, .21, .08], [.1, .69, 0], 5, 1],
-  ['lLegL', 'box', [.07, .22, .07], [.1, .25, 0], 4, 0],
-  ['uLegR', 'box', [.08, .21, .08], [-.1, .69, 0], 5, 1],
-  ['lLegR', 'box', [.07, .22, .07], [-.1, .25, 0], 4, 0],
-];
-const POS = Object.fromEntries(PDEF.map(p => [p[0], p[3]]));
-const JDEF = [
-  ['pelvis', 'chest', [0, 1.105, 0], .45, .35], ['chest', 'head', [0, 1.545, 0], .55, .6],
-  ['chest', 'uArmL', [.29, 1.48, 0], 1.7, .7], ['uArmL', 'lArmL', [.29, 1.175, 0], 1.2, .3],
-  ['chest', 'uArmR', [-.29, 1.48, 0], 1.7, .7], ['uArmR', 'lArmR', [-.29, 1.175, 0], 1.2, .3],
-  ['pelvis', 'uLegL', [.1, .9, 0], 1.0, .35], ['uLegL', 'lLegL', [.1, .475, 0], 1.1, .2],
-  ['pelvis', 'uLegR', [-.1, .9, 0], 1.0, .35], ['uLegR', 'lLegR', [-.1, .475, 0], 1.1, .2],
-];
-const BONE_NAMES = { head: 'skull', chest: 'ribs', pelvis: 'pelvis', uArmL: 'left upper arm', lArmL: 'left forearm', uArmR: 'right upper arm', lArmR: 'right forearm', uLegL: 'left thigh bone', lLegL: 'left shin', uLegR: 'right thigh bone', lLegR: 'right shin' };
-const GROUPS = [['Head', ['head']], ['Torso', ['chest', 'pelvis']], ['Left arm', ['uArmL', 'lArmL']], ['Right arm', ['uArmR', 'lArmR']], ['Left leg', ['uLegL', 'lLegL']], ['Right leg', ['uLegR', 'lLegR']]];
-const COLORS = [0xf5c21b, 0xff8a1f, 0xeef1f4, 0x39c5bb, 0x9be15d, 0x9b8cff], PLAYER_COL = 0xe8402f, DARK = 0x2b2e35, BRUISE = new THREE.Color(0x5b2a6e);
-const GEO = {}, hatGeo = new THREE.SphereGeometry(.168, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), brimGeo = new THREE.CylinderGeometry(.21, .21, .025, 24);
-function partGeo(name, kind, s) {
-  if (GEO[name]) return GEO[name];
-  let g;
-  if (kind === 'sph') g = new THREE.SphereGeometry(s[0], 24, 16);
-  else if (name === 'pelvis') { const r = s[1]; g = new THREE.CapsuleGeometry(r, 2 * s[0] - 2 * r, 4, 12); g.rotateZ(Math.PI / 2); g.scale(1, 1, s[2] / r); }
-  else { const r = Math.min(s[0], s[2]); g = new THREE.CapsuleGeometry(r, Math.max(.02, 2 * s[1] - 2 * r), 4, 12); g.scale(s[0] / r, 1, s[2] / r); }
-  return (GEO[name] = g);
+// ================= people
+// Each person is 14 rigid parts joined by joints with real limits: knees and elbows are hinges that only bend one
+// way, hips, shoulders, spine, neck and ankles are ball joints with a cone and a twist limit. Muscles turn each joint
+// toward a pose, a balance controller keeps the hips over the feet, every foot is planted where it lands and swung to
+// the next spot, and when balance is lost the muscles let go, the body falls as a ragdoll and later gets back up.
+const PART_DEF = {};
+const defPart = (n, c, m, sph, box) => { PART_DEF[n] = { c, m, sph, box }; };
+defPart('pelvis', [0, .97, 0], 9, [[-.075, 0, 0, .11], [.075, 0, 0, .11]]);
+defPart('belly', [0, 1.135, .005], 8, [[0, 0, 0, .122]]);
+defPart('chest', [0, 1.345, 0], 14, [[-.075, .005, 0, .13], [.075, .005, 0, .13]]);
+defPart('head', [0, 1.665, .005], 5, [[0, 0, 0, .135]]);
+for (const [s, x] of [['L', 1], ['R', -1]]) {
+  defPart('arm' + s, [.225 * x, 1.33, 0], 2, [[0, .07, 0, .055], [0, -.07, 0, .05]]);
+  defPart('fore' + s, [.24 * x, 1.06, 0], 1.8, [[0, .07, 0, .045], [0, -.05, 0, .042], [.005 * x, -.17, .01, .052]]);
+  defPart('thigh' + s, [.095 * x, .715, 0], 7, [[0, .09, 0, .08], [0, -.09, 0, .068]]);
+  defPart('shin' + s, [.1 * x, .31, 0], 3.5, [[0, .1, 0, .06], [0, -.1, 0, .05]]);
+  defPart('foot' + s, [.1 * x, .05, .045], 1.1, null, [.05, .045, .115]);
 }
+const PART_NAMES = Object.keys(PART_DEF), UPPER = ['pelvis', 'belly', 'chest', 'head', 'armL', 'foreL', 'armR', 'foreR'], CARRY = PART_NAMES.filter(n => !n.startsWith('foot'));
+const PART_LABEL = { head: 'head', chest: 'chest', belly: 'stomach', pelvis: 'hips', armL: 'left upper arm', foreL: 'left forearm', armR: 'right upper arm', foreR: 'right forearm', thighL: 'left thigh', shinL: 'left shin', footL: 'left foot', thighR: 'right thigh', shinR: 'right shin', footR: 'right foot' };
+// parent, child, pivot, kind, cone centre leaning forward and outward, cone angle, twist limit
+const JOINT_DEF = [
+  ['pelvis', 'belly', [0, 1.05, 0], 'up', .1, 0, .4, .35],
+  ['belly', 'chest', [0, 1.225, 0], 'up', .1, 0, .42, .35],
+  ['chest', 'head', [0, 1.52, 0], 'up', .08, 0, .62, .9],
+];
+for (const [s, x] of [['L', 1], ['R', -1]]) JOINT_DEF.push(
+  ['chest', 'arm' + s, [.215 * x, 1.465, 0], 'down', .55, .35, 1.7, .9],
+  ['arm' + s, 'fore' + s, [.232 * x, 1.195, 0], 'elbow'],
+  ['pelvis', 'thigh' + s, [.095 * x, .915, 0], 'down', .62, .12, 1.2, .5],
+  ['thigh' + s, 'shin' + s, [.1 * x, .515, 0], 'knee'],
+  ['shin' + s, 'foot' + s, [.1 * x, .105, 0], 'down', 0, 0, .5, .3]);
+// keeps the twist of a ball joint about its bone within a limit, measured from the rest pose
+class TwistEq extends CANNON.Equation {
+  constructor(a, b) { super(a, b, -1e6, 0); this.n = new CANNON.Vec3(); this.g = -1; }
+  computeB(h) {
+    this.n.negate(this.jacobianElementA.rotational); this.jacobianElementB.rotational.copy(this.n);
+    return -this.g * this.a - this.computeGW() * this.b - h * this.computeGiMf();
+  }
+}
+const jv = new CANNON.Vec3(), jq = new CANNON.Quaternion(), jq2 = new CANNON.Quaternion();
+class Joint extends CANNON.PointToPointConstraint {
+  constructor(A, B, pA, pB, o) {
+    super(A, pA, B, pB, 1e6);
+    this.collideConnected = false; this.cA = o.cA; this.cB = o.cB; this.angle = o.cone;
+    // cone: the child's bone stays within an angle of a centre direction fixed in the parent
+    const c = this.cone = new CANNON.RotationalEquation(A, B); c.minForce = -1e6; c.maxForce = 0; this.equations.push(c);
+    if (o.hinge) {
+      this.h = new CANNON.Vec3(1, 0, 0); this.r1 = new CANNON.RotationalEquation(A, B); this.r2 = new CANNON.RotationalEquation(A, B);
+      this.equations.push(this.r1, this.r2);
+    } else {
+      this.tw = new TwistEq(A, B); this.tlim = o.twist; this.equations.push(this.tw);
+      const rel = A.quaternion.conjugate().mult(B.quaternion); this.rel0i = rel.conjugate(); this.u = rel.vmult(o.cB);
+    }
+  }
+  update() {
+    super.update();
+    const A = this.bodyA, B = this.bodyB, c = this.cone;
+    A.vectorToWorldFrame(this.cA, c.axisA); B.vectorToWorldFrame(this.cB, c.axisB); c.maxAngle = this.angle;
+    if (this.r1) {
+      A.vectorToWorldFrame(this.h, jv); jv.tangents(this.r1.axisA, this.r2.axisA);
+      B.vectorToWorldFrame(this.h, this.r1.axisB); this.r2.axisB.copy(this.r1.axisB);
+    } else {
+      A.quaternion.conjugate(jq); jq.mult(B.quaternion, jq2); jq2.mult(this.rel0i, jq);
+      if (jq.w < 0) { jq.x = -jq.x; jq.y = -jq.y; jq.z = -jq.z; jq.w = -jq.w; }
+      const u = this.u, th = 2 * Math.atan2(jq.x * u.x + jq.y * u.y + jq.z * u.z, jq.w);
+      this.tw.g = Math.abs(th) - this.tlim;
+      A.vectorToWorldFrame(u, this.tw.n); if (th < 0) this.tw.n.negate(this.tw.n);
+    }
+  }
+}
+// world-space drive: blend a body's spin toward the rotation that reaches a target orientation
 function drive(body, qt, kp, rate, s, dt) {
   const qc = body.quaternion; _q2.set(-qc.x, -qc.y, -qc.z, qc.w); qt.mult(_q2, _q);
   if (_q.w < 0) { _q.x = -_q.x; _q.y = -_q.y; _q.z = -_q.z; _q.w = -_q.w; }
@@ -798,158 +836,558 @@ function drive(body, qt, kp, rate, s, dt) {
   const av = body.angularVelocity, f = Math.min(1, rate * dt * s);
   av.x += (tx - av.x) * f; av.y += (ty - av.y) * f; av.z += (tz - av.z) * f;
 }
+// a muscle: turns a joint's child toward a world orientation relative to its parent, and the parent takes the reaction
+const mq = new CANNON.Quaternion();
+function muscle(j, qW, kp, rate, s, dt, react = .5) {
+  if (s <= 0) return;
+  const A = j.bodyA, B = j.bodyB, qc = B.quaternion;
+  mq.set(-qc.x, -qc.y, -qc.z, qc.w); qW.mult(mq, mq);
+  if (mq.w < 0) { mq.x = -mq.x; mq.y = -mq.y; mq.z = -mq.z; mq.w = -mq.w; }
+  const w = Math.min(1, mq.w), sn = Math.sqrt(1 - w * w);
+  let ex = 0, ey = 0, ez = 0;
+  if (sn > 1e-4) { const k = 2 * Math.acos(w) * kp / sn; ex = mq.x * k; ey = mq.y * k; ez = mq.z * k; }
+  const wa = A.angularVelocity, wb = B.angularVelocity, f = Math.min(1, rate * dt * s);
+  const dx = (wa.x + ex - wb.x) * f, dy = (wa.y + ey - wb.y) * f, dz = (wa.z + ez - wb.z) * f;
+  wb.x += dx; wb.y += dy; wb.z += dz;
+  const r = react * B.I / A.I; wa.x -= dx * r; wa.y -= dy * r; wa.z -= dz * r;
+}
+// a muscle for a target given in the world (the leg reaching for its foot): it also follows how fast the target turns
+const fq = new CANNON.Quaternion();
+function muscleW(j, qW, kp, rate, s, dt) {
+  let fx = 0, fy = 0, fz = 0;
+  if (j.qp && simT - j.qt < dt * 1.5) {
+    const p = j.qp; fq.set(-p.x, -p.y, -p.z, p.w); qW.mult(fq, fq);
+    if (fq.w < 0) { fq.x = -fq.x; fq.y = -fq.y; fq.z = -fq.z; fq.w = -fq.w; }
+    const w = Math.min(1, fq.w), sn = Math.sqrt(1 - w * w);
+    if (sn > 1e-5) { const k = Math.min(2 * Math.acos(w) / dt, 22) / sn; fx = fq.x * k; fy = fq.y * k; fz = fq.z * k; }
+  }
+  (j.qp || (j.qp = new CANNON.Quaternion())).copy(qW); j.qt = simT;
+  if (s <= 0) return;
+  const A = j.bodyA, B = j.bodyB, qc = B.quaternion;
+  mq.set(-qc.x, -qc.y, -qc.z, qc.w); qW.mult(mq, mq);
+  if (mq.w < 0) { mq.x = -mq.x; mq.y = -mq.y; mq.z = -mq.z; mq.w = -mq.w; }
+  const w = Math.min(1, mq.w), sn = Math.sqrt(1 - w * w);
+  if (sn > 1e-4) { const k = 2 * Math.acos(w) * kp / sn; fx += mq.x * k; fy += mq.y * k; fz += mq.z * k; }
+  const wa = A.angularVelocity, wb = B.angularVelocity, f = Math.min(1, rate * dt * s);
+  const dx = (fx - wb.x) * f, dy = (fy - wb.y) * f, dz = (fz - wb.z) * f;
+  wb.x += dx; wb.y += dy; wb.z += dz;
+  const r = .5 * B.I / A.I; wa.x -= dx * r; wa.y -= dy * r; wa.z -= dz * r;
+}
+// pull a body toward a point (used to place the feet)
+function pull(b, x, y, z, kp, rate, s, dt, fx = 0, fy = 0, fz = 0) {
+  const f = Math.min(1, rate * dt * s), v = b.velocity, p = b.position;
+  v.x += (fx + (x - p.x) * kp - v.x) * f; v.y += (fy + (y - p.y) * kp - v.y) * f; v.z += (fz + (z - p.z) * kp - v.z) * f;
+}
+const smooth = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
+const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
+const TE = new THREE.Euler(), TQ = new THREE.Quaternion(), TQ2 = new THREE.Quaternion(), TM4 = new THREE.Matrix4(), UP3 = new THREE.Vector3(0, 1, 0);
+const cq = Array.from({ length: 10 }, () => new CANNON.Quaternion()), cv = Array.from({ length: 5 }, () => new CANNON.Vec3());
+const t3 = Array.from({ length: 6 }, () => new THREE.Vector3());
+// a limb pose relative to its parent: twist about the bone (y), then swing (x), then out to the side (z)
+function limbQ(rx, rz, ry, out) { TE.set(rx, ry, rz, 'ZXY'); TQ.setFromEuler(TE); return out.set(TQ.x, TQ.y, TQ.z, TQ.w); }
+function yawQ(yaw, rx, out, rz = 0) { TE.set(rx, yaw, rz, 'YXZ'); TQ.setFromEuler(TE); return out.set(TQ.x, TQ.y, TQ.z, TQ.w); }
+// a bone whose local -y runs along d, with local +x toward the body's left side
+function boneQ(dx, dy, dz, lx, lz, out) {
+  const Y = t3[0].set(-dx, -dy, -dz), X = t3[1].set(lx, 0, lz); X.addScaledVector(Y, -X.dot(Y)).normalize();
+  const Z = t3[2].crossVectors(X, Y); TM4.makeBasis(X, Y, Z); TQ.setFromRotationMatrix(TM4); return out.set(TQ.x, TQ.y, TQ.z, TQ.w);
+}
 const dummies = [];
 let dummySeq = 0, selected = null, scanDirty = true;
+// personalities change how people walk, how sturdy they are and the face they wear
+const PERSONAS = [
+  { name: 'Cheerful', speed: 1.1, sturdy: 1, smile: .65, brow: .15 },
+  { name: 'Grumpy', speed: .95, sturdy: 1.35, smile: -.4, angry: .5 },
+  { name: 'Nervous', speed: 1.25, sturdy: .75, smile: -.1, worry: .65 },
+  { name: 'Curious', speed: 1.05, sturdy: 1, smile: .3, brow: .4 },
+  { name: 'Sleepy', speed: .8, sturdy: .9, smile: .05, lid: .45, slouch: .12 },
+  { name: 'Show-off', speed: 1.3, sturdy: 1.1, smile: .5, lid: .2 },
+];
+const SKIN = [0xf3cfb0, 0xe8b48f, 0xd39a72, 0xb07850, 0x8a5a3c, 0x5e3d2b];
+const HAIR = [0x2a1c14, 0x4b2e1b, 0x7a4a26, 0xb98545, 0xe0c27e, 0x1b1b1f, 0x9aa0a6, 0xa8432a];
+const SHIRT = [0x2f7fd8, 0x3cae84, 0xf0a530, 0xe0605a, 0x8a6fd8, 0xece8de, 0x2a9cb0, 0xd34a6a, 0x7da33a, 0xf2c94c];
+const PANT = [0x2c3e66, 0x3e434c, 0x6b5a45, 0x2f5a46, 0x5b6573, 0x8c7a5b], SHOE = [0x26282c, 0xeeeeea, 0x8a4b2a, 0x3a5fa8, 0xc0392b];
+const ACC = [0xffc21a, 0xe0443a, 0x2f7fd8, 0x3fa34d, 0xff8a1f, 0x7d5ba6];
+function makeLook(id, player) {
+  if (player) return { skin: SKIN[1], hair: HAIR[1], shirt: 0xe8402f, pants: 0x2c3e66, shoe: 0x26282c, acc: 0xffc21a, style: 'short', gear: 'hardhat', sleeves: false, shorts: false };
+  let seed = id * 7919 + 13; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647, pick = a => a[Math.floor(r() * a.length)];
+  return { skin: pick(SKIN), hair: pick(HAIR), shirt: pick(SHIRT), pants: pick(PANT), shoe: pick(SHOE), acc: pick(ACC), style: pick(['short', 'quiff', 'bun', 'long', 'bald', 'short']), gear: pick(['none', 'cap', 'beanie', 'glasses', 'backpack', 'none', 'hardhat', 'glasses']), sleeves: r() < .4, shorts: r() < .3 };
+}
+function lookCols(L) {
+  const c = x => new THREE.Color(x);
+  return { skin: c(L.skin), hair: c(L.hair), brow: c(L.hair).multiplyScalar(.6), shirt: c(L.shirt), pants: c(L.pants), shoe: c(L.shoe), sole: c(0xe6e0d4), acc: c(L.acc), white: c(0xf7f6f0), pupil: c(0x1d1f24), lip: c(0x6e2f2c), dark: c(0x222428), band: c(0xf4f1ea), sleeve: c(L.sleeves ? L.shirt : L.skin), leg: c(L.shorts ? L.skin : L.pants) };
+}
 function onPartHit(e) {
   const b = e.target, o = e.body, d = b.userData.dummy;
   if (!d || d.dead || (o.userData && o.userData.dummy === d)) return;
-  const v = Math.abs(e.contact.getImpactVelocityAlongNormal());
-  const feet = d.player && b.userData.part.startsWith('lLeg'), st = d.player ? (feet ? 8.5 : 6) : 4.5, dm = feet ? 9.5 : 6.5;
-  if (v > st) d.stunFor(Math.min(4, (v - st) * .45));
+  const v = Math.abs(e.contact.getImpactVelocityAlongNormal()), part = b.userData.part, low = part.startsWith('foot') || part.startsWith('shin');
+  // feet meeting the ground is just walking; anything else that hits hard knocks the balance
+  if (v > 2.2 && !(low && (v < 7 || o.mass === 0))) {
+    d.flinch[part] = .3;
+    if (d.active) {
+      d.balance -= (v - 2.2) * (o.mass === 0 ? 4 : 10) / d.sturdy;
+      if (v > (d.player ? 7.5 : 6.5)) d.fall(Math.min(3, (v - 5) * .4));
+    }
+  }
+  const dm = low ? 9.5 : 6.5;
   if (v > dm) {
-    d.hurt(b.userData.part, (v - dm) * 5.5);
+    d.hurt(part, (v - dm) * 5.5);
     const c = e.contact; fxPow(c.bi.position.x + c.ri.x, c.bi.position.y + c.ri.y, c.bi.position.z + c.ri.z, v);
     sfx.thud(v, b.position);
   }
 }
-// what a dummy is standing on: a ray straight down from the hips that only sees the world, never dummies
+// what is underfoot: a ray straight down that only sees the world, never people
 const rayRes = new CANNON.RaycastResult(), rayA = new CANNON.Vec3(), rayB = new CANNON.Vec3(), RAYO = { collisionFilterMask: 1, skipBackfaces: true };
 function groundY(x, y, z) { rayA.set(x, y + .2, z); rayB.set(x, y - 2.6, z); rayRes.reset(); world.raycastClosest(rayA, rayB, RAYO, rayRes); return rayRes.hasHit ? rayRes.hitPointWorld.y : -99; }
+const HIP = { L: new CANNON.Vec3(.095, -.055, 0), R: new CANNON.Vec3(-.095, -.055, 0) };
 class Dummy {
   constructor(x, y, z, yaw, player = false) {
-    this.player = player; this.flopped = false; this.respawn = 0; this.jumpT = 0; this.pushT = 0; this.ground = null;
-    this.id = player ? 0 : ++dummySeq; this.color = player ? PLAYER_COL : COLORS[(this.id - 1) % COLORS.length];
-    this.parts = {}; this.list = []; this.meshes = []; this.mats = {}; this.base = {}; this.hp = {}; this.joints = [];
-    this.bpm = 70; this.beatP = Math.random();
-    this.ko = false; this.stun = 0; this.str = 0; this.grabbed = false; this.yaw = yaw; this.walk = 0; this.phase = 0;
-    this.target = null; this.idle = rand(.5, 2.5); this.walkT = 0; this.lastBounce = 0; this.launchedAt = 0; this.qy = new CANNON.Quaternion();
+    this.player = player; this.id = player ? 0 : ++dummySeq;
+    this.look = makeLook(this.id, player); this.cols = lookCols(this.look);
+    this.persona = player ? { name: 'You', speed: 1, sturdy: 1.25, smile: .3 } : PERSONAS[(this.id - 1) % PERSONAS.length];
+    this.sturdy = this.persona.sturdy;
+    this.parts = {}; this.list = []; this.joints = []; this.J = {}; this.cond = {}; this.flinch = {};
+    this.state = 'up'; this.stateT = 0; this.str = 1; this.balance = 100; this.stamina = 100; this.hurtT = 99; this.still = 0;
+    this.ko = false; this.koT = 0; this.downT = 0; this.grabbed = false; this.flopped = false; this.hold = null; this.seat = null;
+    this.yaw = yaw; this.v = { x: 0, z: 0 }; this.want = { x: 0, z: 0, speed: 0 }; this.crouch = 0; this.wantJump = false; this.jumpCD = 0;
+    this.air = false; this.airT = 0; this.landT = 0; this.pushT = 0; this.lookAt = null; this.hy = 0; this.hp = 0; this.gy = 0; this.ground = null;
+    this.bpm = 70; this.beatP = Math.random(); this.breath = rand(0, 6); this.lastBounce = 0; this.launchedAt = 0;
+    this.target = null; this.idle = rand(.5, 2.5); this.walkT = 0;
+    this.face = { blink: 0, blinkT: rand(1, 4), lid: .1, brow: 0, angry: 0, worry: 0, smile: 0, open: 0, lx: 0, ly: 0, expr: null, exprT: 0, talk: 0 };
     const q = new CANNON.Quaternion().setFromAxisAngle(UPV, yaw);
-    for (const [name, kind, s, p, mass, slot] of PDEF) {
-      const shape = kind === 'sph' ? new CANNON.Sphere(s[0]) : new CANNON.Box(new CANNON.Vec3(s[0], s[1], s[2]));
-      const b = new CANNON.Body({ mass, shape, material: partMat, linearDamping: .04, angularDamping: .3, allowSleep: false });
-      const o = q.vmult(new CANNON.Vec3(p[0], p[1], p[2]));
+    for (const n of PART_NAMES) {
+      const D = PART_DEF[n], b = new CANNON.Body({ mass: D.m, material: partMat, linearDamping: .04, angularDamping: .3, allowSleep: false });
+      if (D.box) b.addShape(new CANNON.Box(new CANNON.Vec3(...D.box)));
+      else for (const [sx, sy, sz, r] of D.sph) b.addShape(new CANNON.Sphere(r), new CANNON.Vec3(sx, sy, sz));
+      const o = q.vmult(new CANNON.Vec3(...D.c));
       b.position.set(x + o.x, y + o.y + .02, z + o.z); b.quaternion.copy(q); b.collisionFilterGroup = 2;
-      b.userData = { dummy: this, part: name }; b.addEventListener('collide', onPartHit); world.addBody(b);
-      const col = slot ? DARK : this.color;
-      const mat = new THREE.MeshStandardMaterial({ color: col, roughness: .48, metalness: .04, map: kind === 'sph' ? headTex : null });
-      const m = new THREE.Mesh(partGeo(name, kind, s), mat); m.castShadow = m.receiveShadow = true; scene.add(m);
-      link(m, b); pickables.push(m); this.meshes.push(m);
-      if (player && name === 'head') { mesh(hatGeo, M.yellow, 0, .015, 0, true, m); mesh(brimGeo, M.yellow, 0, .02, .03, true, m); }
-      this.parts[name] = b; this.list.push(b); this.mats[name] = mat; this.base[name] = new THREE.Color(col); this.hp[name] = 100;
+      const I = b.inertia; b.I = (I.x + I.y + I.z) / 3;
+      b.userData = { dummy: this, part: n }; b.addEventListener('collide', onPartHit); world.addBody(b);
+      this.parts[n] = b; this.list.push(b); this.cond[n] = 100; this.flinch[n] = 0;
     }
-    for (const [a, bn, w, ang, tw] of JDEF) {
-      const pa = POS[a], pb = POS[bn];
-      const c = new CANNON.ConeTwistConstraint(this.parts[a], this.parts[bn], {
-        pivotA: new CANNON.Vec3(w[0] - pa[0], w[1] - pa[1], w[2] - pa[2]), pivotB: new CANNON.Vec3(w[0] - pb[0], w[1] - pb[1], w[2] - pb[2]),
-        axisA: new CANNON.Vec3(0, 1, 0), axisB: new CANNON.Vec3(0, 1, 0), angle: ang, twistAngle: tw, collideConnected: false });
-      world.addConstraint(c); this.joints.push({ c, a, b: bn, ang, tw });
+    for (const [a, c, pv, kind, lf, lo, cone, tw] of JOINT_DEF) {
+      const A = this.parts[a], B = this.parts[c], ca = PART_DEF[a].c, cb = PART_DEF[c].c, sx = Math.sign(pv[0]);
+      const pA = new CANNON.Vec3(pv[0] - ca[0], pv[1] - ca[1], pv[2] - ca[2]), pB = new CANNON.Vec3(pv[0] - cb[0], pv[1] - cb[1], pv[2] - cb[2]);
+      let o;
+      if (kind === 'knee') o = { hinge: true, cone: 1.2, cA: new CANNON.Vec3(0, -Math.cos(1.15), -Math.sin(1.15)), cB: new CANNON.Vec3(0, -1, 0) };
+      else if (kind === 'elbow') o = { hinge: true, cone: 1.25, cA: new CANNON.Vec3(0, -Math.cos(1.2), Math.sin(1.2)), cB: new CANNON.Vec3(0, -1, 0) };
+      else { const u = kind === 'up' ? 1 : -1; o = { cone, twist: tw, cA: new CANNON.Vec3(sx * Math.sin(lo), u * Math.cos(lf) * Math.cos(lo), Math.sin(lf) * Math.cos(lo)), cB: new CANNON.Vec3(0, u, 0) }; }
+      const j = new Joint(A, B, pA, pB, o); world.addConstraint(j); this.joints.push(j); this.J[c] = j;
     }
+    this.feet = [['L', 1], ['R', -1]].map(([s, side]) => ({ s, side, n: 'foot' + s, th: 'thigh' + s, sh: 'shin' + s, hip: HIP[s], pos: new THREE.Vector3(), cur: new THREE.Vector3(), from: new THREE.Vector3(), to: new THREE.Vector3(), start: new THREE.Vector3(), vel: new THREE.Vector3(), nrm: new THREE.Vector3(0, 1, 0), t: 1, dur: .3, yaw, hx: 0, hz: 0 }));
+    this.plantFeet();
     this.koSprite = new THREE.Sprite(koMat); this.koSprite.scale.set(1.3, .65, 1); this.koSprite.visible = false; scene.add(this.koSprite);
+    this.slot = takeSlot(this);
     dummies.push(this);
   }
-  avg() { let s = 0; for (const n in this.hp) s += this.hp[n]; return s / 11; }
-  heading() { this.parts.chest.quaternion.vmult(FWD, _v); return Math.abs(_v.x) + Math.abs(_v.z) > .25 ? Math.atan2(_v.x, _v.z) : this.yaw; }
-  stunFor(t) { if (t > this.stun) this.stun = t; this.target = null; }
+  get stun() { return this.state === 'down' ? Math.max(.01, this.downT) : 0; }
+  get active() { const s = this.state; return s === 'up' || s === 'stumble' || s === 'getup' || s === 'sit'; }
+  get speed() { return Math.hypot(this.v.x, this.v.z); }
+  avg() { let s = 0; for (const n of PART_NAMES) s += this.cond[n]; return s / PART_NAMES.length; }
+  express(e, t) { this.face.expr = e; this.face.exprT = t; }
+  setState(st) {
+    const prev = this.state; if (prev === st) return;
+    this.state = st; this.stateT = 0;
+    const P = this.parts, pel = P.pelvis.position;
+    if (st === 'getup') {
+      // stand up facing the way the body lies: toward the feet from the back, toward the head from the front
+      const h = P.head.position, fw = P.chest.quaternion.vmult(FWD, cv[3]), fy = fw.y;
+      let hx = fw.x, hz = fw.z;
+      if (fy > .45) { hx = pel.x - h.x; hz = pel.z - h.z; } else if (fy < -.45) { hx = h.x - pel.x; hz = h.z - pel.z; }
+      if (Math.hypot(hx, hz) > .05) this.yaw = Math.atan2(hx, hz);
+      const gy = this.gy > -90 ? this.gy : pel.y - .5;
+      this.gu = { dur: (this.player ? 1.15 : 1.7) * (prev === 'ko' ? 1.35 : 1) * (prev === 'sit' ? .45 : 1), h0: clamp(pel.y - gy, .15, .95), lean: fy < -.45 ? 1 : .7, back: fy > .45, qp: P.pelvis.quaternion.clone(), qc: P.chest.quaternion.clone() };
+      for (const f of this.feet) { const b = P[f.n].position; f.start.set(b.x, this.groundAt(b.x, b.z), b.z); f.t = 1; f.yaw = this.yaw; }
+    }
+    if ((st === 'up' || st === 'stumble') && prev !== 'up' && prev !== 'stumble') { this.plantFeet(); this.v.x = this.v.z = 0; this.air = false; if (prev === 'getup' || prev === 'sit') this.balance = 100; }
+    if (st === 'down' || st === 'ko' || st === 'held' || st === 'flop') { this.air = false; this.still = 0; this.seat = null; if (this.hold) letGo(this); }
+    if (this === selected) scanDirty = true;
+  }
+  fall(t = 1) {
+    const s = this.state;
+    if (s === 'ko' || s === 'held' || s === 'flop') return;
+    if (s === 'down') { this.downT = Math.max(this.downT, t); return; }
+    this.setState('down'); this.downT = t; this.express('surprised', .9);
+  }
+  stunFor(t) { this.fall(t); }
+  // shoved: the top of the body takes most of it, then the feet try to catch up
+  shove(fx, fz, power) {
+    for (const n of PART_NAMES) {
+      const k = n === 'chest' || n === 'head' || n === 'belly' ? 1 : n === 'pelvis' || n.startsWith('arm') || n.startsWith('fore') ? .75 : .3, v = this.parts[n].velocity;
+      v.x += fx * power * k; v.z += fz * power * k; v.y += .5 * k;
+    }
+    this.express('surprised', 1.1);
+    if (!this.active) return;
+    this.balance -= power * 9 / this.sturdy;
+    if (this.balance <= 0) this.fall(1.3); else if (this.state === 'up') this.setState('stumble');
+  }
   hurt(part, dmg) {
     if (dmg <= 0 || this.dead) return;
-    const before = this.hp[part];
-    this.hp[part] = Math.max(0, before - dmg * (part === 'head' ? 1.6 : part === 'chest' ? 1.2 : 1));
-    this.mats[part].color.copy(this.base[part]).lerp(BRUISE, (1 - this.hp[part] / 100) * .6);
-    if (before > 0 && this.hp[part] === 0) {
-      for (const j of this.joints) if (j.b === part) { j.c.angle = j.ang * 1.7; j.c.twistAngle = j.tw * 2.2; }
-      sfx.crack(this.parts[part].position);
-      if (this.player) toast(`You broke your ${BONE_NAMES[part]}!`, 'small');
-    }
-    if (!this.ko && (this.hp.head === 0 || this.hp.chest === 0 || this.avg() < 45 || Object.values(this.hp).filter(h => h === 0).length >= 3)) this.knockout();
+    const k = part === 'head' ? 1.5 : part === 'chest' || part === 'belly' ? 1.15 : 1, before = this.cond[part];
+    this.cond[part] = Math.max(0, before - dmg * k); this.hurtT = 0; this.express('hurt', 1);
+    if (before >= 35 && this.cond[part] < 35) { sfx.crack(this.parts[part].position); if (this.player) toast(`You hurt your ${PART_LABEL[part]}`, 'small'); }
+    if (!this.ko && (this.cond.head < 10 || this.cond.chest < 10 || this.avg() < 45 || (part === 'head' && dmg * k > 45))) this.knockout();
     if (this === selected) scanDirty = true;
   }
   beat(dt) {
-    const tgt = this.ko ? 46 : this.stun > 0 || this.grabbed ? 128 : 68 + this.walk * (this.player ? 8 + pin.speed * 7 : 22) + (100 - this.avg()) * .45;
+    const tgt = this.ko ? 50 : !this.active ? 118 : 66 + this.speed * 9 + (100 - this.stamina) * .4 + (100 - this.avg()) * .4;
     this.bpm += (tgt - this.bpm) * Math.min(1, dt * .8);
     this.beatP = (this.beatP + dt * this.bpm / 60) % 1;
   }
   knockout() {
-    this.ko = true; this.str = 0; this.koSprite.visible = true; sfx.ko(this.parts.head.position);
-    if (this.player) { this.respawn = 3.5; this.flopped = false; toast('You got knocked out!', 'small'); return; }
+    if (this.ko) return;
+    this.flopped = false; this.setState('ko'); this.ko = true; this.koT = this.player ? 4 : rand(9, 13); this.koSprite.visible = true; sfx.ko(this.parts.head.position);
+    if (this.player) { toast('You got knocked out!', 'small'); return; }
     state.kos++; store.set('kos', state.kos); toast('KO!'); updateKO(); checkUnlocks();
   }
+  wakeUp() {
+    this.ko = false; this.koSprite.visible = false;
+    for (const n of PART_NAMES) this.cond[n] = Math.max(this.cond[n], 45);
+    this.express('dizzy', 3.5); this.setState('getup');
+    if (this.player) toast('Back on your feet', 'small');
+  }
   revive() {
-    for (const n in this.hp) { this.hp[n] = 100; this.mats[n].color.copy(this.base[n]); }
-    for (const j of this.joints) { j.c.angle = j.ang; j.c.twistAngle = j.tw; }
-    this.ko = false; this.stun = 0; this.str = 0; this.koSprite.visible = false; this.flopped = false; this.respawn = 0;
+    for (const n of PART_NAMES) this.cond[n] = 100;
+    this.ko = false; this.koSprite.visible = false; this.flopped = false; this.stamina = 100; this.balance = 100;
+    if (!this.active) this.setState('getup');
     const p = this.parts.pelvis.position; if (!this.player && (Math.hypot(p.x, p.z) > 70 || p.y > 30)) this.teleport();
   }
   teleport(r0 = 6) {
     const a = rand(0, 6.28), r = rand(0, r0), p = this.parts.pelvis.position, dx = Math.cos(a) * r - p.x, dz = Math.sin(a) * r - p.z;
     let minY = 1e9; for (const b of this.list) minY = Math.min(minY, b.position.y);
     for (const b of this.list) { b.position.x += dx; b.position.y += 2.5 - minY; b.position.z += dz; b.velocity.set(0, 0, 0); b.angularVelocity.set(0, 0, 0); }
-    this.stun = .4;
+    this.fall(.4);
+  }
+  groundAt(x, z) {
+    const py = this.parts.pelvis.position.y, y = groundY(x, py + .1, z);
+    if (y > -90 && y < py - .5) return y;
+    return this.gy > -90 ? this.gy : py - .95;
+  }
+  plantFeet() {
+    for (const f of this.feet) {
+      const b = this.parts[f.n].position, y = groundY(b.x, b.y + .2, b.z);
+      f.pos.set(b.x, y > -90 ? y : b.y - .05, b.z); f.cur.copy(f.pos); f.t = 1; f.yaw = this.yaw;
+      if (y > -90) f.nrm.copy(rayRes.hitNormalWorld); else f.nrm.set(0, 1, 0);
+    }
   }
   update(dt) {
     const P = this.parts, pel = P.pelvis.position;
-    if (pel.y < -25 || Math.abs(pel.x) > 320 || Math.abs(pel.z) > 320) { if (this.ko && !this.player) this.gone = true; else { if (this.player) this.revive(); this.teleport(this.player ? 2 : 6); } return; }
+    if (pel.y < -25 || Math.abs(pel.x) > 320 || Math.abs(pel.z) > 320) {
+      if (this.ko && !this.player) this.gone = true; else { if (this.player) this.revive(); this.teleport(this.player ? 2 : 6); }
+      return;
+    }
+    this.stateT += dt; this.hurtT += dt; this.pushT = Math.max(0, this.pushT - dt); this.landT = Math.max(0, this.landT - dt);
+    for (const n in this.flinch) if (this.flinch[n] > 0) this.flinch[n] -= dt;
+    // injuries ease off after a quiet spell
+    if (this.hurtT > 5 && !this.ko) for (const n of PART_NAMES) if (this.cond[n] < 100) this.cond[n] = Math.min(100, this.cond[n] + 2.2 * dt);
+    this.gy = groundY(pel.x, pel.y, pel.z); this.ground = rayRes.hasHit ? rayRes.body : null;
+    if (this.grabbed) { if (!this.ko && this.state !== 'held') this.setState('held'); }
+    else if (this.state === 'held') { this.setState('down'); this.downT = 1.4; }
     if (this.player) {
-      if (this.ko) { if ((this.respawn -= dt) <= 0) { this.revive(); this.teleport(2); toast('Back on your feet', 'small'); } return; }
       if (this.flopped && simT - pin.jumpAt < .2) { this.flopped = false; pin.jumpAt = -1; }
+      if (this.flopped && !this.ko && this.state !== 'flop' && this.state !== 'held') this.setState('flop');
+      if (this.state === 'flop' && !this.flopped) this.setState('getup');
+      this.control(dt);
+    } else this.think(dt);
+    const st = this.state;
+    if (st === 'up' || st === 'stumble') this.locomote(dt);
+    else if (st === 'getup') this.getUp(dt);
+    else if (st === 'sit') this.sitPose(dt);
+    else this.limp(dt);
+    const run = this.state === 'up' && this.speed > 4.6;
+    this.stamina = clamp(this.stamina + (run ? -10 : this.state === 'up' ? 14 : 6) * dt, 0, 100);
+  }
+  // the player's stick, buttons and camera become what the body wants to do
+  control(dt) {
+    const m = pin.m > .08;
+    this.want.speed = m ? pin.speed : 0;
+    if (m) { const l = Math.hypot(pin.x, pin.z) || 1; this.want.x = pin.x / l; this.want.z = pin.z / l; }
+    if (simT - pin.jumpAt < .2) { if (this.state === 'sit') { pin.jumpAt = -1; standUp(this); } else this.wantJump = true; }
+    this.crouch += ((pin.crouch ? 1 : 0) - this.crouch) * Math.min(1, dt * 7);
+    const h = this.parts.head.position; this._la = this._la || new THREE.Vector3();
+    this.lookAt = this._la.set(h.x - Math.sin(cam.yaw) * 6, h.y + (fp ? -Math.sin(cam.pitch) * 6 : 0), h.z - Math.cos(cam.yaw) * 6);
+  }
+  // a simple wanderer: walk to a spot, look around, pick another
+  think(dt) {
+    if (this.state !== 'up') { this.want.speed = 0; return; }
+    const pel = this.parts.pelvis.position;
+    if (this.target) {
+      const dx = this.target[0] - pel.x, dz = this.target[1] - pel.z, l = Math.hypot(dx, dz);
+      this.walkT += dt;
+      if (l < 1.1 || this.walkT > 16) { this.target = null; this.idle = rand(1.5, 5); this.want.speed = 0; }
+      else { this.want.x = dx / l; this.want.z = dz / l; this.want.speed = 1.35 * this.persona.speed; }
+    } else {
+      this.want.speed = 0;
+      if ((this.idle -= dt) <= 0) { const a = rand(0, 6.283), r = rand(2, 22); this.target = [Math.cos(a) * r, Math.sin(a) * r]; this.walkT = 0; }
     }
-    if (this.ko || this.grabbed || this.flopped) { this.str = 0; this.pushT = 0; return; }
-    if (this.stun > 0) { this.stun -= dt; this.str = 0; this.pushT = 0; return; }
-    if (this.str === 0) { this.yaw = this.heading(); this.target = null; this.idle = rand(1, 3); }
-    this.str = Math.min(1, this.str + dt * (this.player ? 1.6 : .8));
-    const s = this.str * this.str;
-    let walking = false, spd = 1.5;
-    if (this.player) {
-      if (pin.m > .08) { let a = Math.atan2(pin.x, pin.z) - this.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); this.yaw += clamp(a, -9 * dt, 9 * dt); walking = true; }
-      spd = pin.speed;
-    } else if (this.str >= 1) {
-      if (this.target) {
-        const dx = this.target[0] - pel.x, dz = this.target[1] - pel.z;
-        this.walkT += dt;
-        if (dx * dx + dz * dz < 1.4 || this.walkT > 14) { this.target = null; this.idle = rand(1.5, 5); }
-        else { let a = Math.atan2(dx, dz) - this.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); this.yaw += clamp(a, -2.4 * dt, 2.4 * dt); walking = Math.abs(a) < 1.2; }
-      } else if ((this.idle -= dt) <= 0) { const a = rand(0, 6.283), r = rand(2, 22); this.target = [Math.cos(a) * r, Math.sin(a) * r]; this.walkT = 0; }
+  }
+  locomote(dt) {
+    const P = this.parts, pel = P.pelvis.position, pv = P.pelvis.velocity, stum = this.state === 'stumble';
+    this.str = Math.min(1, this.str + dt * 3); const s = this.str;
+    // ---- where to go
+    const legs = Math.min(this.cond.thighL, this.cond.shinL, this.cond.footL, this.cond.thighR, this.cond.shinR, this.cond.footR);
+    let spd = this.want.speed * (legs < 35 ? .55 : 1) * (1 - this.crouch * .55) * (this.hold ? this.hold.k : 1);
+    if (this.stamina < 4) spd = Math.min(spd, 3.4);
+    if (stum) spd = 0;
+    if (spd > .05) {
+      const a = wrapA(Math.atan2(this.want.x, this.want.z) - this.yaw), tr = (this.player ? 10 : 4) * dt;
+      this.yaw += clamp(a, -tr, tr); if (Math.abs(a) > 1.3 && !this.player) spd *= .2;
     }
-    this.walk += ((walking ? 1 : 0) - this.walk) * Math.min(1, dt * 4);
-    this.phase += dt * (this.player ? 4 + spd * 1.6 : 7.5) * this.walk;
-    const sw = Math.sin(this.phase) * (this.player ? .4 + spd * .06 : .55) * this.walk, sp = Math.sin(this.phase + 1.4);
-    const bL = Math.max(0, sp) * .9 * this.walk, bR = Math.max(0, -sp) * .9 * this.walk;
-    const qy = this.qy.setFromAxisAngle(UPV, this.yaw);
-    const set = (name, ax, kp, rate) => { if (ax) { _rx.setFromAxisAngle(AXX, ax); qy.mult(_rx, _qt); } else _qt.copy(qy); drive(P[name], _qt, kp, rate, s, dt); };
-    const push = this.pushT > 0; if (push) this.pushT -= dt;
-    set('pelvis', 0, 14, 16); set('chest', push ? .16 : -.07 * this.walk, 14, 16); set('head', 0, 10, 10);
-    set('uLegL', -sw, 12, 12); set('lLegL', -sw + bL, 11, 11); set('uLegR', sw, 12, 12); set('lLegR', sw + bR, 11, 11);
-    if (push) { for (const n of ['uArmL', 'uArmR']) set(n, -1.5, 18, 20); for (const n of ['lArmL', 'lArmR']) set(n, -1.55, 18, 20); }
-    else { set('uArmL', sw * .8, 7, 6); set('lArmL', sw * .8 - .35, 6, 5); set('uArmR', -sw * .8, 7, 6); set('lArmR', -sw * .8 - .35, 6, 5); }
-    // stand on whatever is underneath: the ground, a deck, the stairs, a car roof
-    const gy = groundY(pel.x, pel.y, pel.z); this.ground = rayRes.hasHit ? rayRes.body : null;
-    const footY = Math.min(P.lLegL.position.y, P.lLegR.position.y) - .22, grounded = footY - gy < .45 && pel.y - gy < 1.6;
-    if (grounded && this.ground === SLIDE.body) { this.stunFor(1.4); this.addVel(SLIDE.dx * 2.5, 0, SLIDE.dz * 2.5); return; }
-    const vx = Math.sin(this.yaw) * spd * this.walk, vz = Math.cos(this.yaw) * spd * this.walk;
-    if (this.player) {
-      this.jumpT -= dt;
-      if (grounded && this.str > .7 && this.jumpT <= 0 && simT - pin.jumpAt < .2) { pin.jumpAt = -1; this.jumpT = .45; this.addVel(0, 6.8, 0); sfx.jump(pel); }
+    const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
+    if (stum) { const k = Math.min(1, dt * 8); this.v.x += (pv.x - this.v.x) * k; this.v.z += (pv.z - this.v.z) * k; this.v.x *= 1 - dt * 2.2; this.v.z *= 1 - dt * 2.2; }
+    else { const ac = (this.player ? 16 : 7) * dt; this.v.x += clamp(this.want.x * spd - this.v.x, -ac, ac); this.v.z += clamp(this.want.z * spd - this.v.z, -ac, ac); }
+    const planar = this.speed;
+    // ---- ground, jumping and landing
+    const gy = this.gy, fy = Math.min(P.footL.position.y, P.footR.position.y);
+    const grounded = gy > -90 && fy - gy < .22 && pel.y - gy < 1.3;
+    if (grounded && this.ground === SLIDE.body) { this.fall(1.4); this.addVel(SLIDE.dx * 2.5, 0, SLIDE.dz * 2.5); return; }
+    this.jumpCD -= dt;
+    if (this.wantJump) {
+      this.wantJump = false;
+      if (grounded && !this.air && this.jumpCD <= 0 && this.stamina > 6 && !stum) {
+        this.air = true; this.airT = 0; this.jumpCD = .5; this.stamina -= 9; this.addVel(this.v.x * .1, 3.7, this.v.z * .1);
+        if (this.player) { pin.jumpAt = -1; sfx.jump(pel); }
+      }
     }
-    if (grounded && this.jumpT <= .2) {
-      const g = -world.gravity.y;
-      for (const b of this.list) b.velocity.y += g * dt * .85 * s;
-      const v = P.pelvis.velocity; v.y += ((gy + 1.0 - pel.y) * 9 - v.y) * Math.min(1, 9 * dt * s);
-      const f = Math.min(1, (this.player ? 6 : 4) * dt * s);
+    if (this.air) { this.airT += dt; if (this.airT > .2 && grounded && pv.y < .5) this.land(pv.y); }
+    else if (gy < -90 || pel.y - gy > 1.45) { this.air = true; this.airT = .2; }
+    // ---- feet
+    const vx = stum ? pv.x : this.v.x, vz = stum ? pv.z : this.v.z;
+    this.stepFeet(dt, sy, cy, vx, vz);
+    // ---- hips held over the feet at standing height and carried along
+    const [fl, fr] = this.feet, lo = Math.min(fl.cur.y, fr.cur.y), hi = Math.max(fl.cur.y, fr.cur.y);
+    const sw = fl.t < 1 ? fl : fr.t < 1 ? fr : null, bob = sw ? (planar > 3.2 ? -.03 : .016) * Math.sin(Math.PI * sw.t) : 0;
+    const ty = lo + Math.min(.3, hi - lo) * .35 + .95 - this.crouch * .33 - Math.min(.16, planar * .03) - this.landT * .5 + bob;
+    const g = -world.gravity.y;
+    if (!this.air) {
+      for (const n of CARRY) P[n].velocity.y += g * dt * s;
+      pv.y += ((ty - pel.y) * 11 - pv.y) * Math.min(1, 11 * dt * s);
+      const f = Math.min(1, (this.player ? 9 : 6) * dt * s * (stum ? .15 : 1));
       for (const b of [P.pelvis, P.chest]) { b.velocity.x += (vx - b.velocity.x) * f; b.velocity.z += (vz - b.velocity.z) * f; }
-    } else if (this.player && s > .5) {
-      const f = Math.min(1, 1.5 * dt);
+    } else if (this.player) {
+      const f = Math.min(1, 1.6 * dt);
       for (const b of [P.pelvis, P.chest]) { b.velocity.x += (vx - b.velocity.x) * f; b.velocity.z += (vz - b.velocity.z) * f; }
     }
+    // ---- balance: is the body still upright and over its feet?
+    const up = P.chest.quaternion.vmult(UPV, cv[0]), tilt = Math.acos(clamp(up.y, -1, 1));
+    const slip = Math.hypot(pv.x - this.v.x, pv.z - this.v.z);
+    const off = this.air ? 0 : Math.hypot(pel.x - (fl.cur.x + fr.cur.x) / 2, pel.z - (fl.cur.z + fr.cur.z) / 2);
+    const danger = Math.max(0, tilt - .45) * 2.5 + Math.max(0, slip - 2.2) * .5 + Math.max(0, off - .55) * 2;
+    if (danger > 0) this.balance -= danger * 70 * dt / this.sturdy; else this.balance = Math.min(100, this.balance + (stum ? 32 : 45) * dt);
+    this.tilt = tilt;
+    if (this.balance <= 0 || tilt > 1.15) return this.fall(rand(.5, 1));
+    if (!stum && this.balance < 55) { this.setState('stumble'); this.express('surprised', 1); }
+    else if (stum && this.balance > 75 && tilt < .35 && slip < 1.3 && this.stateT > .35) this.setState('up');
+    this.posture(dt, s, sy, cy, planar, stum);
+  }
+  land(vy) {
+    this.air = false; this.landT = Math.min(.25, .08 + -vy * .025); this.plantFeet();
+    if (vy < -8) { this.balance -= (-vy - 8) * 16 / this.sturdy; if (this.player) sfx.thud(-vy, this.parts.pelvis.position); }
+    if (vy < -13) this.fall(1);
+  }
+  // feet: each one stays planted until the hips have moved too far past it, then swings to a spot ahead.
+  // walking keeps one foot down at all times; running lets both leave the ground for a moment
+  stepFeet(dt, sy, cy, vx, vz) {
+    const P = this.parts, pel = P.pelvis.position, spd = Math.hypot(vx, vz), stum = this.state === 'stumble', run = spd > 2.6;
+    const swingT = stum ? .2 : clamp(.36 - spd * .024, .22, .36), back = stum ? .1 : clamp(spd * .095, .11, .36), front = Math.min(.34, spd * .085 + .015);
+    const ux = spd > .05 ? vx / spd : 0, uz = spd > .05 ? vz / spd : 0;
+    for (const f of this.feet) { f.hx = pel.x + cy * f.side * .1; f.hz = pel.z - sy * f.side * .1; }
+    if (this.air) { for (const f of this.feet) { const b = P[f.n].position; f.cur.set(b.x, b.y - .05, b.z); f.t = 1; } return; }
+    for (const f of this.feet) {
+      if (f.t >= 1) { f.cur.copy(f.pos); f.vel.set(0, 0, 0); continue; }
+      f.vel.copy(f.cur);
+      f.t = Math.min(1, f.t + dt / f.dur);
+      if (f.t < .75) {
+        const r = f.dur * (1 - f.t), tx = f.hx + vx * r + ux * front, tz = f.hz + vz * r + uz * front;
+        if ((tx - f.to.x) ** 2 + (tz - f.to.z) ** 2 > .0025) f.to.set(tx, this.groundAt(tx, tz), tz);
+      }
+      f.yaw += wrapA(this.yaw - f.yaw) * Math.min(1, dt * 12);
+      const e = smooth(f.t), k = smooth(Math.min(1, f.t * 1.7)), h = .05 + Math.min(.11, spd * .02) + Math.max(0, f.to.y - f.from.y) * .5;
+      f.cur.set(f.from.x + (f.to.x - f.from.x) * e, f.from.y + (f.to.y - f.from.y) * k + Math.sin(Math.PI * f.t) * h, f.from.z + (f.to.z - f.from.z) * e);
+      f.vel.subVectors(f.cur, f.vel).divideScalar(dt);
+      if (f.t >= 1) {
+        f.vel.set(0, 0, 0);
+        const y = groundY(f.to.x, f.to.y + .3, f.to.z); if (y > -90) { f.to.y = y; f.nrm.copy(rayRes.hitNormalWorld); } else f.nrm.set(0, 1, 0);
+        f.pos.copy(f.to); f.cur.copy(f.to); f.yaw = this.yaw; this.lastStep = f;
+      }
+    }
+    // a foot about to be stretched past what the leg can reach always steps; otherwise wait for the other foot
+    const reach = clamp(.3 + spd * .035, .3, .5), hard = this.feet.find(f => f.t >= 1 && spd > .3 && -((f.pos.x - f.hx) * ux + (f.pos.z - f.hz) * uz) > reach);
+    if (!(hard && this.feet.every(o => o === hard || o.t > .2)) && this.feet.some(f => f.t < (run ? .42 : .92))) return;
+    // the planted foot that trails furthest behind steps next; standing still, any foot out of place or turned away does
+    let best = null, be = 0;
+    for (const f of this.feet) {
+      if (f.t < 1) continue;
+      const dx = f.pos.x - f.hx, dz = f.pos.z - f.hz;
+      const e = spd > .3 ? -(dx * ux + dz * uz) + Math.abs(dx * uz - dz * ux) * .5 : Math.hypot(dx, dz) + Math.abs(wrapA(f.yaw - this.yaw)) * .25 - (f === this.lastStep ? .03 : 0);
+      if (e > be) { be = e; best = f; }
+    }
+    if (best && be > (spd > .3 ? back : .12)) {
+      best.from.copy(best.pos); best.t = 0; best.dur = swingT;
+      const tx = best.hx + vx * swingT + ux * front, tz = best.hz + vz * swingT + uz * front; best.to.set(tx, this.groundAt(tx, tz), tz);
+    }
+  }
+  posture(dt, s, sy, cy, planar, stum) {
+    const P = this.parts, J = this.J, pel = P.pelvis.position, F = this.feet;
+    this.breath += dt * (1.5 + (100 - this.stamina) * .03 + planar * .25);
+    const br = Math.sin(this.breath), push = this.pushT > 0 ? Math.sin(Math.PI * this.pushT / .4) : 0;
+    // hips and chest stay upright, leaning into speed; the belly sits between them
+    yawQ(this.yaw, .03 + planar * .01, cq[0]); drive(P.pelvis, cq[0], 12, 14, s, dt);
+    const lean = .05 + planar * .035 + this.crouch * .38 + push * .35 + (stum ? Math.sin(this.stateT * 13) * .15 : 0) + br * .015 + (this.persona.slouch || 0) + (this.hold ? -.08 : 0);
+    yawQ(this.yaw, lean, cq[1], stum ? Math.sin(this.stateT * 9) * .12 : 0); drive(P.chest, cq[1], 12, 14, s, dt);
+    P.pelvis.quaternion.slerp(P.chest.quaternion, .5, cq[2]); muscle(J.belly, cq[2], 10, 14, s, dt);
+    this.headLook(dt, s);
+    // arms swing with the opposite leg, reach out when pushing, flail when stumbling, hold whatever is carried
+    const ahead = f => (f.cur.x - pel.x) * sy + (f.cur.z - pel.z) * cy;
+    for (const [a, fo, opp, sx] of [['armL', 'foreL', F[1], 1], ['armR', 'foreR', F[0], -1]]) {
+      const swing = clamp(ahead(opp) * (planar > 3.2 ? 1.5 : 1), -.8, .8);
+      let flex = swing + br * .03, abd = .1 + planar * .012, bend = .22 + Math.min(1.25, planar * .2) + Math.max(0, swing) * .3;
+      if (stum) { flex = .5 + Math.sin(this.stateT * 14 + sx) * .6; abd = 1.05 + Math.sin(this.stateT * 11 + sx * 2) * .3; bend = .5; }
+      else if (this.air) { flex = .35; abd = .65; bend = .6; }
+      if (push > 0) { flex += (1.45 - flex) * push; abd += (.12 - abd) * push; bend += (.1 - bend) * push; }
+      if (this.hold) { flex = 1.05; abd = .03; bend = .9; }
+      const k = s * (this.flinch[a] > 0 ? .3 : 1) * (this.cond[a] < 35 ? .5 : 1);
+      limbQ(-flex, sx * abd, 0, cq[3]); P.chest.quaternion.mult(cq[3], cq[4]); muscle(J[a], cq[4], 12, 15, k, dt);
+      limbQ(-bend, 0, 0, cq[5]); P[a].quaternion.mult(cq[5], cq[6]); muscle(J[fo], cq[6], 12, 15, k, dt);
+    }
+    // legs: in the air they tuck, on the ground each one reaches its foot
+    for (const f of F) {
+      if (this.air) { this.legPose(f, .5, .05, .95, s, dt); const b = P[f.n]; yawQ(this.yaw, 0, cq[7]); drive(b, cq[7], 10, 12, s, dt); }
+      else this.leg(f, sy, cy, s, dt);
+    }
+  }
+  headLook(dt, s) {
+    const P = this.parts, h = P.head.position, c = P.chest.quaternion;
+    let yaw = 0, pitch = -.04 - (this.persona.slouch || 0);
+    if (this.lookAt) {
+      const L = this.lookAt; cv[2].set(L.x - h.x, L.y - h.y, L.z - h.z); c.conjugate(cq[8]).vmult(cv[2], cv[2]);
+      yaw = clamp(Math.atan2(cv[2].x, cv[2].z), -1.1, 1.1); pitch = clamp(Math.atan2(cv[2].y, Math.hypot(cv[2].x, cv[2].z)), -.6, .5);
+    }
+    const k = Math.min(1, dt * 6); this.hy += (yaw - this.hy) * k; this.hp += (pitch - this.hp) * k;
+    yawQ(this.hy, -this.hp, cq[8]); c.mult(cq[8], cq[9]); muscle(this.J.head, cq[9], 9, 12, s, dt);
+  }
+  // two-bone leg: from hip to ankle, knee pointing the way the body faces
+  leg(f, sy, cy, s, dt) {
+    const P = this.parts, hip = P.pelvis.pointToWorldFrame(f.hip, cv[1]), fs = Math.sin(f.yaw), fc = Math.cos(f.yaw);
+    const ax = f.cur.x - fs * .045, ay = f.cur.y + .105, az = f.cur.z - fc * .045;
+    let dx = ax - hip.x, dy = ay - hip.y, dz = az - hip.z; const D = Math.hypot(dx, dy, dz) || 1;
+    const L1 = .4, L2 = .41, Dm = clamp(D, .12, L1 + L2 - .004);
+    dx /= D; dy /= D; dz /= D;
+    const ca = clamp((L1 * L1 + Dm * Dm - L2 * L2) / (2 * L1 * Dm), -1, 1), sa = Math.sqrt(1 - ca * ca);
+    let px = sy, py = 0, pz = cy; const dp = px * dx + pz * dz; px -= dx * dp; py -= dy * dp; pz -= dz * dp;
+    const pl = Math.hypot(px, py, pz) || 1; px /= pl; py /= pl; pz /= pl;
+    const tx = dx * ca + px * sa, ty = dy * ca + py * sa, tz = dz * ca + pz * sa;
+    const kx = hip.x + tx * L1, ky = hip.y + ty * L1, kz = hip.z + tz * L1;
+    let ux = hip.x + dx * Dm - kx, uy = hip.y + dy * Dm - ky, uz = hip.z + dz * Dm - kz; const ul = Math.hypot(ux, uy, uz) || 1;
+    const k = s * (this.flinch[f.th] > 0 ? .4 : 1), b = P[f.n], planted = f.t >= 1;
+    const kp = planted ? 16 : 28, rt = planted ? 24 : 40;
+    boneQ(tx, ty, tz, cy, -sy, cq[3]); muscleW(this.J[f.th], cq[3], kp, rt, k, dt);
+    boneQ(ux / ul, uy / ul, uz / ul, cy, -sy, cq[4]); muscleW(this.J[f.sh], cq[4], kp, rt, k, dt);
+    // the foot itself: pulled to its spot and laid flat on whatever it stands on
+    pull(b, f.cur.x, f.cur.y + .05, f.cur.z, planted ? 28 : 40, planted ? 38 : 60, s, dt, f.vel.x, f.vel.y, f.vel.z);
+    yawQ(f.yaw, planted ? 0 : -.2 * Math.sin(Math.PI * f.t), cq[5]);
+    if (planted && f.nrm.y < .995) { TQ2.setFromUnitVectors(UP3, f.nrm); cq[6].set(TQ2.x, TQ2.y, TQ2.z, TQ2.w); cq[6].mult(cq[5], cq[5]); }
+    drive(b, cq[5], 14, 18, s, dt);
+  }
+  // a leg pose from joint angles (hip swing forward, out to the side, knee bend)
+  legPose(f, flex, abd, knee, s, dt) {
+    const P = this.parts;
+    limbQ(-flex, f.side * abd, 0, cq[3]); P.pelvis.quaternion.mult(cq[3], cq[4]); muscle(this.J[f.th], cq[4], 9, 12, s, dt);
+    limbQ(knee, 0, 0, cq[5]); P[f.th].quaternion.mult(cq[5], cq[6]); muscle(this.J[f.sh], cq[6], 9, 12, s, dt);
+  }
+  armPose(a, fo, sx, flex, abd, bend, s, dt) {
+    const P = this.parts;
+    limbQ(-flex, sx * abd, 0, cq[3]); P.chest.quaternion.mult(cq[3], cq[4]); muscle(this.J[a], cq[4], 8, 10, s, dt);
+    limbQ(-bend, 0, 0, cq[5]); P[a].quaternion.mult(cq[5], cq[6]); muscle(this.J[fo], cq[6], 8, 10, s, dt);
+  }
+  // getting up: muscles come back gradually while the pose blends from however the body lies to standing
+  getUp(dt) {
+    const P = this.parts, pel = P.pelvis.position, G = this.gu, p = Math.min(1, this.stateT / G.dur), e = smooth(p), over = this.stateT / G.dur;
+    this.str = Math.min(1, this.str + dt * 1.6); const s = Math.max(.25, this.str);
+    const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw), rise = smooth((p - .3) / .7);
+    const base = this.gy > -90 ? this.gy : pel.y - .5, ty = base + G.h0 + (.95 - G.h0) * rise, g = -world.gravity.y;
+    for (const n of CARRY) P[n].velocity.y += g * dt * s * Math.min(1, p * 2.5);
+    const pv = P.pelvis.velocity; pv.y += ((ty - pel.y) * 12 - pv.y) * Math.min(1, 14 * dt * s);
+    const hf = Math.min(1, 5 * dt * s); for (const b of [P.pelvis, P.chest]) { b.velocity.x *= 1 - hf; b.velocity.z *= 1 - hf; }
+    yawQ(this.yaw, 0, cq[0]); G.qp.slerp(cq[0], e, cq[1]); drive(P.pelvis, cq[1], 7, 10, s, dt);
+    yawQ(this.yaw, .75 * G.lean * Math.sin(Math.PI * Math.min(1, p * 1.15)), cq[0]); G.qc.slerp(cq[0], e, cq[2]); drive(P.chest, cq[2], 7, 10, s, dt);
+    P.pelvis.quaternion.slerp(P.chest.quaternion, .5, cq[2]); muscle(this.J.belly, cq[2], 9, 12, s, dt);
+    this.lookAt = null; this.headLook(dt, s);
+    // arms push off the ground first, then hang
+    const push = 1 - smooth((p - .2) / .5);
+    this.armPose('armL', 'foreL', 1, G.back ? .9 * push + .1 : .35 * push + .1, .25, G.back ? .5 : .25 * push + .3, s, dt);
+    this.armPose('armR', 'foreR', -1, G.back ? .9 * push + .1 : .35 * push + .1, .25, G.back ? .5 : .25 * push + .3, s, dt);
+    // knees come under the body, then the legs straighten onto the feet
+    const tuck = 1 - smooth((p - .35) / .45);
+    for (const f of this.feet) {
+      f.hx = pel.x + cy * f.side * .1; f.hz = pel.z - sy * f.side * .1;
+      if (tuck > .5) this.legPose(f, 1.35, .1, 1.9, s, dt);
+      else { const k = smooth((p - .35) / .45); f.cur.set(f.start.x + (f.hx - f.start.x) * k, f.start.y, f.start.z + (f.hz - f.start.z) * k); this.leg(f, sy, cy, s, dt); }
+    }
+    if (p >= 1) {
+      const up = P.chest.quaternion.vmult(UPV, cv[0]), h = pel.y - base;
+      if (up.y > .8 && h > .78) this.setState('up');
+      else if (over > 1.6) { this.setState('down'); this.downT = .4; }
+    }
+  }
+  sitPose(dt) {
+    const P = this.parts, S = this.seat, s = this.str = Math.min(1, this.str + dt * 3), g = -world.gravity.y;
+    if (!S || this.want.speed > .1) return standUp(this);
+    const sy = Math.sin(S.yaw), cy = Math.cos(S.yaw);
+    for (const n of UPPER) P[n].velocity.y += g * dt * s;
+    pull(P.pelvis, S.x - sy * .05, S.y + .12, S.z - cy * .05, 9, 10, s, dt);
+    yawQ(S.yaw, 0, cq[0]); drive(P.pelvis, cq[0], 10, 12, s, dt);
+    this.breath += dt * 1.4; yawQ(S.yaw, -.05 + Math.sin(this.breath) * .02, cq[1]); drive(P.chest, cq[1], 10, 12, s, dt);
+    P.pelvis.quaternion.slerp(P.chest.quaternion, .5, cq[2]); muscle(this.J.belly, cq[2], 9, 12, s, dt);
+    this.headLook(dt, s);
+    this.armPose('armL', 'foreL', 1, .45, .12, 1.05, s, dt); this.armPose('armR', 'foreR', -1, .45, .12, 1.05, s, dt);
+    for (const f of this.feet) {
+      this.legPose(f, 1.5, .08, 1.45, s, dt);
+      const fx = S.x + cy * f.side * .12 + sy * .42, fz = S.z - sy * f.side * .12 + cy * .42;
+      pull(P[f.n], fx, S.floor + .05, fz, 10, 12, s, dt); yawQ(S.yaw, 0, cq[7]); drive(P[f.n], cq[7], 10, 12, s, dt);
+    }
+  }
+  // limp: the muscles are off, apart from a little friction in the joints and, while falling, a reflex to brace
+  limp(dt) {
+    const P = this.parts, st = this.state;
+    this.str = Math.max(0, this.str - dt * 7);
+    const k = Math.min(1, dt * (st === 'ko' ? 2 : 4));
+    for (const j of this.joints) {
+      const wa = j.bodyA.angularVelocity, wb = j.bodyB.angularVelocity, r = j.bodyB.I / j.bodyA.I * .5;
+      const x = (wb.x - wa.x) * k, y = (wb.y - wa.y) * k, z = (wb.z - wa.z) * k;
+      wb.x -= x * .5; wb.y -= y * .5; wb.z -= z * .5; wa.x += x * r; wa.y += y * r; wa.z += z * r;
+    }
+    if (st !== 'ko') {
+      const held = st === 'held', t = this.stateT, r = held ? .3 : st === 'down' ? (t < 1.2 ? .3 : .1) : .06;
+      this.armPose('armL', 'foreL', 1, .9 + (held ? Math.sin(t * 9) * .7 : 0), .45 + (held ? Math.sin(t * 7) * .4 : 0), 1, r, dt);
+      this.armPose('armR', 'foreR', -1, .9 + (held ? Math.sin(t * 9 + 2) * .7 : 0), .45 + (held ? Math.sin(t * 6 + 1) * .4 : 0), 1, r, dt);
+      for (const f of this.feet) this.legPose(f, .35 + (held ? Math.sin(t * 8 + f.side) * .5 : 0), .1, .7, r, dt);
+    }
+    const sp = P.chest.velocity.length() + P.pelvis.velocity.length();
+    this.still = sp < .7 ? this.still + dt : 0;
+    if (st === 'down') { this.downT -= dt; if (this.downT <= 0 && (this.still > .45 || this.stateT > 6)) this.setState('getup'); }
+    else if (st === 'ko') { this.koT -= dt; if (this.koT <= 0 && (this.still > .4 || this.koT < -4)) this.wakeUp(); }
   }
   addVel(x, y, z, k = 1) { for (const b of this.list) { b.velocity.x += x * k; b.velocity.y += y * k; b.velocity.z += z * k; } }
   remove() {
     this.dead = true;
-    for (const j of this.joints) world.removeConstraint(j.c);
-    for (const b of this.list) { world.removeBody(b); drop(links, b.link); }
-    for (const m of this.meshes) { scene.remove(m); m.material.dispose(); drop(pickables, m); }
-    scene.remove(this.koSprite); drop(dummies, this);
+    if (this.hold) letGo(this);
+    for (const j of this.joints) world.removeConstraint(j);
+    for (const b of this.list) world.removeBody(b);
+    freeSlot(this); scene.remove(this.koSprite); drop(dummies, this);
     if (grab && grab.d === this) endGrab();
+    for (const d of dummies) if (d.hold && d.hold.d === this) letGo(d);
     if (selected === this) select(null);
   }
+}
+function standUp(d) { d.seat = null; d.setState('getup'); }
+function letGo(d, throwIt) {
+  const h = d.hold; if (!h) return; d.hold = null;
+  for (const c of h.cs) world.removeConstraint(c);
+  if (h.d) { h.d.grabbed = false; }
+  if (throwIt && !d.dead) {
+    const fx = Math.sin(d.yaw), fz = Math.cos(d.yaw), k = Math.min(1, 30 / h.mass);
+    if (h.d) { h.d.addVel(fx * 7, 3.2, fz * 7); h.d.fall(1.5); } else { h.body.velocity.x += fx * 9 * k; h.body.velocity.y += 3.5 * k; h.body.velocity.z += fz * 9 * k; }
+  } else if (h.d) h.d.fall(1);
 }
 function spawnDummy(x, y, z, yaw = rand(0, 6.28)) {
   const max = coarse ? 9 : 12, npcs = dummies.filter(d => !d.player);
@@ -960,6 +1398,141 @@ function bounce(b) {
   const d = b.userData && b.userData.dummy;
   if (d) { if (now() - d.lastBounce < .35) return; d.lastBounce = now(); for (const p of d.list) p.velocity.y = Math.max(p.velocity.y, 13); if (!d.player) d.stunFor(2.5); sfx.boing(b.position); }
   else if (b.mass > 0) b.velocity.y = Math.max(b.velocity.y, 12);
+}
+
+// ================= people, drawn: each piece of a body is one instanced mesh shared by everyone, so a crowd costs a few dozen draw calls
+const MAXP = 16, ZERO4 = new THREE.Matrix4().makeScale(0, 0, 0), WHITE = new THREE.Color(1, 1, 1);
+const skinMat = (rough, o = {}) => new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: rough, metalness: 0, ...o });
+const PMAT = { skin: skinMat(.58), cloth: skinMat(.86), shoe: skinMat(.5), hair: skinMat(.7), hard: skinMat(.36), eye: skinMat(.18), dark: skinMat(.32), mouth: skinMat(.5, { side: THREE.DoubleSide }), band: skinMat(.8) };
+const PIECES = [], slots = new Array(MAXP).fill(null);
+const L4 = (x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz));
+function piece(geo, mat, ents, cast = true) {
+  const k = ents.length, im = new THREE.InstancedMesh(geo, mat, MAXP * k);
+  im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.frustumCulled = false; im.castShadow = cast; im.receiveShadow = true;
+  for (let i = 0; i < MAXP * k; i++) { im.setMatrixAt(i, ZERO4); im.setColorAt(i, WHITE); }
+  scene.add(im); PIECES.push({ im, k, ents });
+}
+const AP = new THREE.Vector3(), AQ = new THREE.Quaternion(), AS = new THREE.Vector3(), AE = new THREE.Euler();
+const anim = (out, x, y, z, rx, ry, rz, sx, sy, sz) => out.compose(AP.set(x, y, z), AQ.setFromEuler(AE.set(rx, ry, rz)), AS.set(sx, sy, sz));
+{
+  const cap = (r, len, ax) => { const g = new THREE.CapsuleGeometry(r, len, 6, 14); if (ax === 'x') g.rotateZ(Math.PI / 2); if (ax === 'z') g.rotateX(Math.PI / 2); return g; };
+  const sph = (r, w = 20, h = 14) => new THREE.SphereGeometry(r, w, h);
+  const LR = f => [f('L', 1), f('R', -1)];
+  const gear = g => d => d.look.gear === g, style = (...a) => d => a.includes(d.look.style);
+  const hurtP = p => d => d.cond[p] < 40;
+  // torso, neck and head
+  piece(cap(.115, .13, 'x'), PMAT.cloth, [{ p: 'pelvis', m: L4(0, -.005, 0, 0, 0, 0, 1, 1, .9), c: 'pants' }]);
+  piece(sph(.13), PMAT.cloth, [{ p: 'belly', m: L4(0, 0, 0, 0, 0, 0, 1.05, .95, .88), c: 'shirt' }]);
+  piece(cap(.13, .16, 'x'), PMAT.cloth, [{ p: 'chest', c: 'shirt', anim: (d, o) => anim(o, 0, .01, 0, 0, 0, 0, 1 + Math.sin(d.breath) * .012, 1.32 + Math.sin(d.breath) * .03, .86 + Math.sin(d.breath) * .02) }]);
+  piece(new THREE.CylinderGeometry(.047, .055, .13, 14), PMAT.skin, [{ p: 'chest', m: L4(0, .19, 0), c: 'skin' }]);
+  piece(sph(.145, 26, 18), PMAT.skin, [{ p: 'head', m: L4(0, .005, 0, 0, 0, 0, 1, 1.07, 1.02), c: 'skin', head: true }]);
+  piece(sph(1, 16, 10), PMAT.skin, [{ p: 'head', c: 'skin', head: true, show: d => d.face.open > .08, anim: (d, o) => anim(o, 0, -.07 - d.face.open * .02, .02, d.face.open * .2, 0, 0, .09, .06, .095) }]);
+  piece(sph(.032, 12, 8), PMAT.skin, LR((s, x) => ({ p: 'head', m: L4(.143 * x, -.005, -.005, 0, 0, 0, .45, 1, .75), c: 'skin', face: true })), false);
+  piece(sph(.024, 12, 8), PMAT.skin, [{ p: 'head', m: L4(0, -.012, .147, 0, 0, 0, 1, 1.15, 1.05), c: 'skin', face: true }], false);
+  // eyes, pupils that follow what the person looks at, lids that blink, brows and a mouth that change with the mood
+  piece(sph(.036, 16, 12), PMAT.eye, LR((s, x) => ({ p: 'head', m: L4(.054 * x, .026, .121, 0, 0, 0, 1, 1.15, .62), c: 'white', face: true })), false);
+  piece(sph(.0185, 12, 10), PMAT.dark, LR((s, x) => ({ p: 'head', c: 'pupil', face: true, anim: (d, o) => anim(o, .054 * x + d.face.lx * .014, .025 + d.face.ly * .012, .1425, 0, 0, 0, 1, 1.12, .5) })), false);
+  piece(new THREE.SphereGeometry(.0385, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), PMAT.skin, LR((s, x) => ({ p: 'head', c: 'skin', face: true, anim: (d, o) => anim(o, .054 * x, .026, .121, -1.2 + d.face.lid * 2.77, 0, 0, 1.03, 1.18, .66) })), false);
+  piece(cap(.0085, .036, 'x'), PMAT.dark, LR((s, x) => ({ p: 'head', c: 'brow', face: true, anim: (d, o) => anim(o, .056 * x, .084 + d.face.brow * .014 - d.face.angry * .006, .13, -.25, 0, x * (d.face.angry * .38 - d.face.worry * .32), 1, 1, 1) })), false);
+  piece(new THREE.TorusGeometry(.027, .0062, 6, 14, Math.PI), PMAT.mouth, [{ p: 'head', c: 'lip', face: true, anim: (d, o) => { const sm = d.face.smile, y = Math.abs(sm) < .12 ? (sm < 0 ? -.12 : .12) : sm; return anim(o, 0, -.05 + y * .006, .137, -.15, 0, 0, 1 - d.face.open * .3, -y * .85, 1); } }], false);
+  piece(sph(1, 12, 8), PMAT.dark, [{ p: 'head', c: 'lip', face: true, show: d => d.face.open > .06, anim: (d, o) => anim(o, 0, -.056, .133, 0, 0, 0, .021, .03 * d.face.open, .012) }], false);
+  // hair and hats
+  piece(new THREE.SphereGeometry(.153, 24, 12, 0, Math.PI * 2, 0, Math.PI * .52), PMAT.hair, [{ p: 'head', m: L4(0, .012, -.01, -.3, 0, 0, 1.01, 1.08, 1.04), c: 'hair', head: true, show: d => d.look.style !== 'bald' }]);
+  piece(sph(1, 14, 10), PMAT.hair, [{ p: 'head', m: L4(0, .145, .07, .5, 0, 0, .075, .045, .08), c: 'hair', head: true, show: style('quiff') }]);
+  piece(sph(.058, 14, 10), PMAT.hair, [{ p: 'head', m: L4(0, .1, -.13), c: 'hair', head: true, show: style('bun') }]);
+  piece(cap(.11, .1), PMAT.hair, [{ p: 'head', m: L4(0, -.045, -.075, .15, 0, 0, 1.18, 1, .55), c: 'hair', head: true, show: style('long') }]);
+  piece(new THREE.SphereGeometry(.168, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), PMAT.hard, [{ p: 'head', m: L4(0, .062, -.01, -.12, 0, 0), c: 'acc', head: true, show: gear('hardhat') }]);
+  piece(new THREE.CylinderGeometry(.2, .205, .022, 28), PMAT.hard, [{ p: 'head', m: L4(0, .07, .0, -.12, 0, 0), c: 'acc', head: true, show: gear('hardhat') }]);
+  piece(new THREE.SphereGeometry(.159, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), PMAT.cloth, [{ p: 'head', m: L4(0, .05, -.01, -.15, 0, 0), c: 'acc', head: true, show: gear('cap') }]);
+  piece(new THREE.CylinderGeometry(.1, .1, .014, 18, 1, false, -Math.PI / 2, Math.PI), PMAT.cloth, [{ p: 'head', m: L4(0, .075, .115, .05, 0, 0, 1, 1, 1.2), c: 'acc', head: true, show: gear('cap') }]);
+  piece(new THREE.SphereGeometry(.162, 24, 12, 0, Math.PI * 2, 0, Math.PI * .56), PMAT.cloth, [{ p: 'head', m: L4(0, .018, -.005, -.12, 0, 0, 1, 1.12, 1.03), c: 'acc', head: true, show: gear('beanie') }]);
+  piece(new THREE.TorusGeometry(.15, .022, 8, 28), PMAT.cloth, [{ p: 'head', m: L4(0, .02, -.01, Math.PI / 2 - .12, 0, 0, 1, 1.03, 1), c: 'acc', head: true, show: gear('beanie') }]);
+  piece(new THREE.TorusGeometry(.03, .0055, 6, 18), PMAT.dark, LR((s, x) => ({ p: 'head', m: L4(.054 * x, .028, .145), c: 'dark', face: true, show: gear('glasses') })), false);
+  piece(cap(.1, .1), PMAT.cloth, [{ p: 'chest', m: L4(0, -.01, -.17, 0, 0, 0, 1.05, 1, .6), c: 'acc', show: gear('backpack') }]);
+  // arms, hands, legs and shoes
+  piece(cap(.058, .15), PMAT.cloth, LR((s, x) => ({ p: 'arm' + s, m: L4(0, .005, 0), c: 'shirt' })));
+  piece(cap(.046, .15), PMAT.skin, LR((s, x) => ({ p: 'fore' + s, m: L4(0, .005, 0), c: 'sleeve' })));
+  piece(sph(.05, 16, 12), PMAT.skin, LR((s, x) => ({ p: 'fore' + s, m: L4(.005 * x, -.17, .012, 0, 0, 0, .82, 1.18, .62), c: 'skin' })));
+  piece(sph(.019, 10, 8), PMAT.skin, LR((s, x) => ({ p: 'fore' + s, m: L4(-.012 * x, -.145, .042, .3, 0, 0, 1, 1.45, 1), c: 'skin' })), false);
+  piece(cap(.079, .23), PMAT.cloth, LR((s, x) => ({ p: 'thigh' + s, m: L4(0, 0, 0), c: 'pants' })));
+  piece(cap(.062, .27), PMAT.cloth, LR((s, x) => ({ p: 'shin' + s, m: L4(0, 0, 0), c: 'leg' })));
+  piece(cap(.054, .13, 'z'), PMAT.shoe, LR((s, x) => ({ p: 'foot' + s, m: L4(0, .004, .008, 0, 0, 0, .95, .82, 1), c: 'shoe' })));
+  piece(cap(.057, .135, 'z'), PMAT.cloth, LR((s, x) => ({ p: 'foot' + s, m: L4(0, -.03, .008, 0, 0, 0, 1, .28, 1), c: 'sole' })));
+  // plasters on sore parts (they come off as the part recovers)
+  piece(new THREE.TorusGeometry(.146, .016, 8, 28), PMAT.band, [{ p: 'head', m: L4(0, .05, -.005, Math.PI / 2, 0, 0, 1, 1.03, 1), c: 'band', head: true, show: hurtP('head') }]);
+  const band = new THREE.TorusGeometry(1, .28, 8, 20); band.rotateX(Math.PI / 2);
+  piece(band, PMAT.band, [...LR((s, x) => ({ p: 'fore' + s, m: L4(0, -.03, 0, 0, 0, 0, .05, .05, .05), c: 'band', show: hurtP('fore' + s) })), ...LR((s, x) => ({ p: 'thigh' + s, m: L4(0, 0, 0, 0, 0, 0, .083, .083, .083), c: 'band', show: hurtP('thigh' + s) })), ...LR((s, x) => ({ p: 'shin' + s, m: L4(0, 0, 0, 0, 0, 0, .066, .066, .066), c: 'band', show: hurtP('shin' + s) }))], false);
+}
+// soft contact shadows under each person
+const blobTex = ctex(64, 64, (g, w) => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(0,0,0,.5)'); r.addColorStop(.6, 'rgba(0,0,0,.22)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, w, w); });
+const blobs = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }), MAXP);
+blobs.frustumCulled = false; blobs.renderOrder = 1; for (let i = 0; i < MAXP; i++) blobs.setMatrixAt(i, ZERO4); scene.add(blobs);
+function takeSlot(d) {
+  const i = slots.indexOf(null); if (i < 0) return -1; slots[i] = d;
+  for (const P of PIECES) { for (let e = 0; e < P.k; e++) P.im.setColorAt(i * P.k + e, d.cols[P.ents[e].c]); P.im.instanceColor.needsUpdate = true; }
+  return i;
+}
+function freeSlot(d) {
+  if (d.slot < 0) return; slots[d.slot] = null;
+  for (const P of PIECES) { for (let e = 0; e < P.k; e++) P.im.setMatrixAt(d.slot * P.k + e, ZERO4); P.im.instanceMatrix.needsUpdate = true; }
+  blobs.setMatrixAt(d.slot, ZERO4); blobs.instanceMatrix.needsUpdate = true; d.slot = -1;
+}
+const PM4 = Object.fromEntries(PART_NAMES.map(n => [n, new THREE.Matrix4()])), ONE3 = new THREE.Vector3(1, 1, 1), _lm = new THREE.Matrix4(), _wm = new THREE.Matrix4(), _dp = new THREE.Vector3(), _dq = new THREE.Quaternion();
+function drawPeople() {
+  for (const d of dummies) {
+    if (d.slot < 0) continue;
+    for (const n of PART_NAMES) { const b = d.parts[n]; PM4[n].compose(_dp.copy(b.position), _dq.copy(b.quaternion), ONE3); }
+    d.far = camera.position.distanceToSquared(_dp.copy(d.parts.head.position)) > 900;
+    const hideHead = d.player && fp;
+    for (const P of PIECES) for (let e = 0; e < P.k; e++) {
+      const E = P.ents[e], idx = d.slot * P.k + e;
+      if ((E.show && !E.show(d)) || (E.face && d.far) || (hideHead && (E.head || E.face))) { P.im.setMatrixAt(idx, ZERO4); continue; }
+      if (E.anim) { E.anim(d, _lm); _wm.multiplyMatrices(PM4[E.p], _lm); } else _wm.multiplyMatrices(PM4[E.p], E.m);
+      P.im.setMatrixAt(idx, _wm);
+    }
+    const p = d.parts.pelvis.position, h = p.y - d.gy;
+    if (d.gy > -90 && h < 2.5) { const k = clamp(1.25 - h * .3, .35, 1) * .95; _wm.compose(_dp.set(p.x, d.gy + .012, p.z), _dq.identity(), AS.set(k, 1, k * 1.15)); blobs.setMatrixAt(d.slot, _wm); }
+    else blobs.setMatrixAt(d.slot, ZERO4);
+  }
+  for (const P of PIECES) P.im.instanceMatrix.needsUpdate = true;
+  blobs.instanceMatrix.needsUpdate = true;
+}
+// faces: blinking, the mood of the person's personality, and quick expressions when something happens
+function faceTick(d, dt, t) {
+  const F = d.face, M = d.persona, st = d.state;
+  if ((F.blinkT -= dt) <= 0) { F.blink = .13; F.blinkT = rand(1.8, 5.5); }
+  F.blink = Math.max(0, F.blink - dt);
+  let lid = M.lid || .08, brow = M.brow || 0, angry = M.angry || 0, worry = M.worry || 0, smile = M.smile, open = 0;
+  if (st === 'down') { worry = .7; brow = .4; smile = -.4; open = .35; lid = .25; }
+  else if (st === 'held') { worry = 1; brow = .8; smile = -.5; open = .6; lid = 0; }
+  else if (st === 'stumble') { brow = 1; open = .55; smile = -.2; lid = 0; }
+  else if (st === 'getup') { angry = .35; lid = .3; smile = -.15; }
+  else if (d.stamina < 25) { open = .4 + Math.sin(t * 9) * .15; lid = .3; smile = -.1; }
+  if (F.exprT > 0) {
+    F.exprT -= dt;
+    switch (F.expr) {
+      case 'surprised': brow = 1; open = .85; lid = 0; smile = 0; worry = 0; angry = 0; break;
+      case 'hurt': lid = .7; angry = .7; worry = 0; smile = -.7; open = .3; break;
+      case 'happy': smile = 1; brow = .35; angry = 0; worry = 0; break;
+      case 'angry': angry = 1; smile = -.75; worry = 0; brow = 0; break;
+      case 'scared': worry = 1; brow = .7; open = .45; smile = -.45; angry = 0; break;
+      case 'dizzy': lid = .55; smile = -.25; open = .2; worry = .3; break;
+    }
+  }
+  if (st === 'ko') { lid = 1; open = .3; smile = 0; angry = 0; worry = 0; brow = 0; }
+  if (F.talk > 0) { F.talk -= dt; open = Math.max(open, .25 + .25 * Math.sin(t * 17)); }
+  if (F.blink > 0) lid = 1;
+  const k = Math.min(1, dt * 10);
+  F.lid += (lid - F.lid) * Math.min(1, dt * 30); F.brow += (brow - F.brow) * k; F.angry += (angry - F.angry) * k; F.worry += (worry - F.worry) * k;
+  F.smile += (smile - F.smile) * k; F.open += (open - F.open) * Math.min(1, dt * 14);
+  // pupils turn toward whatever the head is looking at
+  let lx = 0, ly = 0;
+  if (d.lookAt && st !== 'ko') {
+    const h = d.parts.head; cv[4].set(d.lookAt.x - h.position.x, d.lookAt.y - h.position.y, d.lookAt.z - h.position.z);
+    h.quaternion.conjugate(cq[9]).vmult(cv[4], cv[4]); const l = cv[4].length() || 1;
+    if (cv[4].z > 0) { lx = clamp(cv[4].x / l * 2.2, -1, 1); ly = clamp(cv[4].y / l * 2.2, -1, 1); }
+  }
+  F.lx += (lx - F.lx) * k; F.ly += (ly - F.ly) * k;
 }
 
 // ================= tools: projectiles, explosions, rockets, balloons
@@ -1134,7 +1707,7 @@ const cam = { yaw: 0, pitch: .28, dist: 8, shake: 0 };
 function shake(a) { cam.shake = Math.min(1.4, cam.shake + a); }
 const keys = {};
 const joy = { x: 0, y: 0, id: null };
-const pin = { x: 0, z: 0, m: 0, speed: 0, jumpAt: -1 };
+const pin = { x: 0, z: 0, m: 0, speed: 0, jumpAt: -1, crouch: false };
 function moveCam(dt) {
   let kx = 0, kz = 0;
   if (keys.KeyD || keys.ArrowRight) kx += 1; if (keys.KeyA || keys.ArrowLeft) kx -= 1;
@@ -1143,7 +1716,8 @@ function moveCam(dt) {
   const usingKeys = kx || kz, mx = usingKeys ? kx : joy.x, mz = usingKeys ? kz : joy.y;
   const sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw), m = Math.min(1, Math.hypot(mx, mz));
   pin.x = cy * mx + sy * mz; pin.z = -sy * mx + cy * mz; pin.m = m;
-  pin.speed = usingKeys ? (keys.ShiftLeft || keys.ShiftRight || state.run ? 6.5 : 3.6) : m * (state.run ? 6.5 : 3.8);
+  pin.speed = usingKeys ? (keys.ShiftLeft || keys.ShiftRight || state.run ? 5.6 : 3.4) : m * (state.run ? 5.6 : 3.6);
+  pin.crouch = !!(keys.ControlLeft || keys.ControlRight || state.crouch);
   if (player) { const p = player.parts.pelvis.position; focus.lerp(V3.set(p.x, Math.max(1, p.y) + .25, p.z), 1 - Math.exp(-8 * dt)); }
 }
 const eye = new THREE.Vector3();
@@ -1163,21 +1737,27 @@ function placeCamera(dt) {
     if (camera.position.y < .6) camera.position.y = .6;
     camera.lookAt(focus.x, focus.y + .4, focus.z);
   }
-  if (player) player.meshes[2].visible = !fp;
   if (cam.shake > .001) { const s = cam.shake * .5; camera.position.x += rand(-s, s); camera.position.y += rand(-s, s); camera.position.z += rand(-s, s); cam.shake *= Math.exp(-dt * 7); }
   sky.position.copy(camera.position);
   sun.position.copy(focus).add(SUN); sun.target.position.copy(focus);
 }
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
 function setRay(x, y) { ndc.set(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera); }
+// what is under a screen point: the scenery and props by their meshes, people by their physical parts
+const pickRes = new CANNON.RaycastResult(), PICKO = { collisionFilterMask: 2, skipBackfaces: true }, pickA = new CANNON.Vec3(), pickB = new CANNON.Vec3();
 function pick(x, y) {
   setRay(x, y);
+  let best = null;
   for (const h of ray.intersectObjects(pickables, true)) {
     let o = h.object; while (o && !o.userData.body) o = o.parent; if (!o) continue;
-    const b = o.userData.body; if (fp && player && b.userData && b.userData.dummy === player) continue;
-    return { point: h.point.clone(), body: b };
+    best = { point: h.point.clone(), body: o.userData.body, dist: h.distance }; break;
   }
-  return null;
+  const o = ray.ray.origin, r = ray.ray.direction, s0 = fp ? .35 : 0;
+  pickA.set(o.x + r.x * s0, o.y + r.y * s0, o.z + r.z * s0); pickB.set(o.x + r.x * 160, o.y + r.y * 160, o.z + r.z * 160);
+  pickRes.reset(); world.raycastClosest(pickA, pickB, PICKO, pickRes);
+  if (pickRes.hasHit && !(fp && pickRes.body.userData && pickRes.body.userData.dummy === player) && (!best || pickRes.distance + s0 < best.dist))
+    best = { point: new THREE.Vector3(pickRes.hitPointWorld.x, pickRes.hitPointWorld.y, pickRes.hitPointWorld.z), body: pickRes.body, dist: pickRes.distance + s0 };
+  return best;
 }
 const hand = new CANNON.Body({ mass: 0, shape: new CANNON.Sphere(.05) });
 hand.collisionFilterGroup = 0; hand.collisionFilterMask = 0; world.addBody(hand);
@@ -1315,20 +1895,21 @@ const ring = new THREE.Mesh(new THREE.RingGeometry(.42, .58, 40), new THREE.Mesh
 ring.rotation.x = -Math.PI / 2; ring.visible = false; scene.add(ring);
 function select(d) { selected = d; scanDirty = true; }
 const hpCol = h => h > 70 ? '#3fcf6b' : h > 35 ? '#ffc21a' : h > 0 ? '#ff8a2a' : '#ff4d4d';
-const hpTxt = h => h > 70 ? 'Healthy' : h > 35 ? 'Bruised' : h > 0 ? 'Cracked' : 'Broken';
+const hpTxt = h => h > 70 ? 'Fine' : h > 40 ? 'Bruised' : h > 10 ? 'Sore' : 'Hurt';
+const GROUPS = [['Head', ['head']], ['Torso', ['chest', 'belly', 'pelvis']], ['Left arm', ['armL', 'foreL']], ['Right arm', ['armR', 'foreR']], ['Left leg', ['thighL', 'shinL', 'footL']], ['Right leg', ['thighR', 'shinR', 'footR']]];
 let scanOpen = false;
 function renderScan() {
   if (!scanOpen || !scanDirty) return; scanDirty = false;
   const d = selected, shapes = document.querySelectorAll('#scan [data-g]');
   $('#scHeart').textContent = d ? `Heart rate ${Math.round(d.bpm)} bpm` : '';
   if (!d) { $('#scWho').textContent = 'Tap a dummy to scan it.'; $('#scList').innerHTML = ''; $('#scInj').textContent = ''; shapes.forEach(s => s.setAttribute('fill', 'rgba(255,255,255,.18)')); return; }
-  const st = d.ko ? 'Knocked out' : d.grabbed ? 'Being carried' : d.stun > 0 ? 'Dazed' : 'Up and about';
+  const st = d.ko ? 'Knocked out' : d.grabbed ? 'Being carried' : d.state === 'down' ? 'Fallen over' : d.state === 'getup' ? 'Getting up' : d.state === 'stumble' ? 'Stumbling' : 'Up and about';
   $('#scWho').textContent = `${d.player ? 'You' : 'Dummy #' + d.id} · ${st} · ${Math.round(d.avg())}% overall`;
-  const vals = GROUPS.map(([, ps]) => Math.min(...ps.map(p => d.hp[p])));
+  const vals = GROUPS.map(([, ps]) => Math.min(...ps.map(p => d.cond[p])));
   shapes.forEach(s => s.setAttribute('fill', hpCol(vals[+s.dataset.g])));
   $('#scList').innerHTML = GROUPS.map(([n], i) => `<li title="${hpTxt(vals[i])}"><i style="background:${hpCol(vals[i])}"></i><span>${n}</span><b><em>${hpTxt(vals[i])} </em>${Math.round(vals[i])}%</b></li>`).join('');
-  const names = PDEF.map(p => p[0]), broken = names.filter(n => d.hp[n] === 0).map(n => BONE_NAMES[n]), cracked = names.filter(n => d.hp[n] > 0 && d.hp[n] <= 35).map(n => BONE_NAMES[n]);
-  $('#scInj').textContent = broken.length ? `Broken: ${broken.join(', ')}` : cracked.length ? `Cracked: ${cracked.join(', ')}` : 'No broken bones';
+  const sore = PART_NAMES.filter(n => d.cond[n] < 40).map(n => PART_LABEL[n]);
+  $('#scInj').textContent = sore.length ? `Sore: ${sore.join(', ')}` : 'No injuries';
 }
 function toggleScan(force) {
   scanOpen = force ?? !scanOpen; $('#scan').hidden = !scanOpen; $('#bScan').setAttribute('aria-pressed', scanOpen);
@@ -1368,7 +1949,7 @@ function toggleFlop() {
 }
 // shove whatever is just in front of you: a dummy, a crate, a cone
 function push() {
-  if (!player || player.ko || player.flopped || player.stun > 0 || player.grabbed) return;
+  if (!player || !player.active || player.state === 'sit') return;
   player.pushT = .4; tone(220, .12, .12, 'triangle', 160);
   const c = player.parts.chest.position, fx = Math.sin(player.yaw), fz = Math.cos(player.yaw);
   let best = null, bd = 1e9;
@@ -1380,7 +1961,7 @@ function push() {
   }
   if (!best) return;
   const d = best.userData && best.userData.dummy;
-  if (d) { d.addVel(fx * 7, 2.6, fz * 7); d.stunFor(2.4); d.hurt(best.userData.part, 6); }
+  if (d) { d.shove(fx, fz, 5.2); d.hurt(best.userData.part, 3); }
   else { const k = Math.min(1, 40 / best.mass); best.velocity.x += fx * 9 * k; best.velocity.y += 2 * k; best.velocity.z += fz * 9 * k; best.wakeUp(); }
   fxPow(best.position.x, best.position.y, best.position.z, 10); sfx.smack(best.position); shake(.08);
 }
@@ -1414,6 +1995,7 @@ $('#bRun').addEventListener('click', () => { initAudio(); hideHint(); setRun(!st
 function setMute(m) { muted = m; store.set('muted', m); if (master) master.gain.value = m ? 0 : .7; $('#sndLbl').textContent = m ? 'Off' : 'On'; $('#bSnd').setAttribute('aria-pressed', !m); }
 setMute(muted);
 addEventListener('keydown', e => {
+  if (e.code.startsWith('Control')) { keys[e.code] = true; return; }
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   keys[e.code] = true; initAudio(); hideHint();
   const n = parseInt(e.key, 10); if (n >= 1 && n <= 8) pickTool(TOOLS[n - 1].id);
@@ -1466,7 +2048,7 @@ function visuals(dt, t) {
     const a = bl.line.geometry.attributes.position; a.setXYZ(0, V3.x, V3.y, V3.z); a.setXYZ(1, bl.pos.x, bl.pos.y - .72, bl.pos.z); a.needsUpdate = true;
   }
   if (player) { const fl = String(player.flopped); if (flopBtn.getAttribute('aria-pressed') !== fl) flopBtn.setAttribute('aria-pressed', fl); }
-  for (const d of dummies) d.beat(dt);
+  for (const d of dummies) { d.beat(dt); faceTick(d, dt, t); }
   if ((scanT += dt) > .2) { scanT = 0; scanDirty = true; renderScan(); }
 }
 function frame(t) {
@@ -1481,6 +2063,7 @@ function frame(t) {
     if (n === 3) acc = 0;
     for (const l of links) { l.obj.position.copy(l.body.position); l.obj.quaternion.copy(l.body.quaternion); }
     visuals(dt, t / 1000);
+    drawPeople();
     placeCamera(dt);
     renderer.render(scene, camera);
   } catch (err) { failed = true; console.error(err); toast('Something broke. Reload to keep playing.', 'small'); }
