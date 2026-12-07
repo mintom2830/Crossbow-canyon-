@@ -233,11 +233,22 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(600, 32, 16), new THREE.Shad
 }));
 sky.renderOrder = -1;
 scene.add(sky);
-scene.add(new THREE.HemisphereLight(0xd8ecff, 0x56653a, 1.15));
+// sky light: the sky dome (and the sunlit ground below the horizon) is turned into soft light and dim reflections for every surface,
+// so shade has the blue of the sky in it and undersides pick up a little green from the grass
+{
+  const es = new THREE.Scene(), em = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false,
+    uniforms: { top: { value: raw(0x4f8fdc) }, hor: { value: raw(0xd3e5ee) }, gnd: { value: raw(0x8f9a6a) }, sd: { value: SUN.clone().normalize() } },
+    vertexShader: 'varying vec3 vP;void main(){vP=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: 'uniform vec3 top,hor,gnd,sd;varying vec3 vP;void main(){float h=vP.y;vec3 c=h>0.?mix(hor,top,pow(h,.5)):mix(hor,gnd,pow(min(1.,-h*5.),.6));float s=max(dot(vP,sd),0.);c+=vec3(1.,.93,.8)*pow(s,16.)*.9;gl_FragColor=vec4(pow(c,vec3(2.2))*.5,1.);}' });
+  es.add(new THREE.Mesh(new THREE.SphereGeometry(10, 48, 24), em));
+  const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(es, .02).texture; pm.dispose(); em.dispose();
+}
+const hemi = new THREE.HemisphereLight(0xd8ecff, 0x56653a, .62);
+scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff0d8, 2.7);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, near: 5, far: 230 });
+const SHR = coarse ? 30 : 40; sun.shadow.mapSize.set(coarse ? 1024 : 2048, coarse ? 1024 : 2048);
+Object.assign(sun.shadow.camera, { left: -SHR, right: SHR, top: SHR, bottom: -SHR, near: 5, far: 230 });
 sun.shadow.camera.updateProjectionMatrix();
 sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.04;
 scene.add(sun, sun.target);
@@ -429,6 +440,39 @@ plaza.rotation.x = -Math.PI / 2; plaza.userData.body = groundBody; pickables.pus
   const k = prop([[bx(PW + .6, .14, .3, cx, .07, PLAZA.z0 - .15), K], [bx(PW + .6, .14, .3, cx, .07, PLAZA.z1 + .15), K], [bx(.3, .14, PD, PLAZA.x0 - .15, .07, cz), K], [bx(.3, .14, PD, PLAZA.x1 + .15, .07, cz), K]], 0, 0, 0, pmat(.9));
   k.castShadow = false;
 }
+// wind: leaves and tree tops sway a little, the higher up the more
+const windT = { value: 0 };
+function windy(mat, base, span, amp) {
+  mat.onBeforeCompile = sh => {
+    sh.uniforms.uWind = windT;
+    sh.vertexShader = 'uniform float uWind;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vec4 wo = vec4(0., 0., 0., 1.);
+      #ifdef USE_INSTANCING
+        wo = instanceMatrix * wo;
+      #endif
+      wo = modelMatrix * wo;
+      float wk = clamp((position.y - ${base.toFixed(2)}) / ${span.toFixed(2)}, 0., 1.); wk *= wk;
+      float ws = sin(uWind * 1.1 + wo.x * .13 + wo.z * .09) + .35 * sin(uWind * 2.7 + wo.x * .5 + position.y * .8);
+      transformed.x += ws * wk * ${amp.toFixed(3)}; transformed.z += cos(uWind * .9 + wo.z * .11) * wk * ${(amp * .6).toFixed(3)};`);
+  };
+  mat.customProgramCacheKey = () => 'wind' + base + '|' + span + '|' + amp;
+  return mat;
+}
+// lumpy round clumps of leaves instead of faceted balls
+function leafBall(r, detail = 2, seed = 1) {
+  const g = new THREE.IcosahedronGeometry(r, detail), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), l = Math.hypot(x, y, z) || 1;
+    const n = 1 + .09 * Math.sin(x / r * 4.1 + seed) * Math.sin(y / r * 3.7 + seed * 2.3) + .06 * Math.sin(z / r * 5.3 - seed);
+    p.setXYZ(i, x * n, y * n * .92, z * n);
+  }
+  g.deleteAttribute('normal'); g.computeVertexNormals();
+  // the shared seam of the icosahedron would show as a crease: average normals of vertices in the same spot
+  const nr = g.attributes.normal, key = i => Math.round(p.getX(i) * 1e3) + ',' + Math.round(p.getY(i) * 1e3) + ',' + Math.round(p.getZ(i) * 1e3), acc = new Map();
+  for (let i = 0; i < p.count; i++) { const k = key(i), a = acc.get(k) || [0, 0, 0]; a[0] += nr.getX(i); a[1] += nr.getY(i); a[2] += nr.getZ(i); acc.set(k, a); }
+  for (let i = 0; i < p.count; i++) { const a = acc.get(key(i)), l = Math.hypot(a[0], a[1], a[2]) || 1; nr.setXYZ(i, a[0] / l, a[1] / l, a[2] / l); }
+  return g;
+}
 { // hills, trees, clouds
   const hillMats = [0x6e9c48, 0x5f8d3e, 0x7aa752].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 1 }));
   for (let i = 0; i < 11; i++) {
@@ -436,9 +480,9 @@ plaza.rotation.x = -Math.PI / 2; plaza.userData.body = groundBody; pickables.pus
     const h = mesh(new THREE.SphereGeometry(1, 28, 14), hillMats[i % 3], Math.cos(a) * r, -s * .08, Math.sin(a) * r, false);
     h.scale.set(s, s * rand(.28, .42), s * rand(.8, 1.2));
   }
-  const coneG = new THREE.ConeGeometry(2.1, 6.2, 8), ballG = new THREE.IcosahedronGeometry(2.5, 1), trunkG = new THREE.CylinderGeometry(.22, .34, 1.8, 6);
-  const N = 70, cones = new THREE.InstancedMesh(coneG, new THREE.MeshStandardMaterial({ color: 0x2f6a37, roughness: .9, flatShading: true }), N);
-  const balls = new THREE.InstancedMesh(ballG, new THREE.MeshStandardMaterial({ color: 0x4f8c37, roughness: .9, flatShading: true }), N);
+  const coneG = new THREE.ConeGeometry(2.1, 6.2, 14, 3), ballG = leafBall(2.5, 2, 3), trunkG = new THREE.CylinderGeometry(.22, .34, 1.8, 8);
+  const N = 70, cones = new THREE.InstancedMesh(coneG, windy(new THREE.MeshStandardMaterial({ color: 0x2f6a37, roughness: .88 }), -1.5, 4.6, .16), N);
+  const balls = new THREE.InstancedMesh(ballG, windy(new THREE.MeshStandardMaterial({ color: 0x4f8c37, roughness: .88 }), -2.5, 5, .14), N);
   const trunks = new THREE.InstancedMesh(trunkG, new THREE.MeshStandardMaterial({ color: 0x6b4a2f, roughness: 1 }), N * 2);
   const o = new THREE.Object3D(); let ci = 0, bi = 0, ti = 0;
   while (ti < N * 2) {
@@ -794,6 +838,7 @@ grassMat.onBeforeCompile = sh => {
   // both sides of a blade are lit like its front, so blades never turn black when seen from behind
   sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replaceAll('normal *= faceDirection;', ''));
 };
+const leafMat = windy(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85 }), 2.4, 3.4, .12);
 { // the park: a lawn with trees, rocks, a picnic table, a cafe table and chairs, barrels, balls and a push cart
   const { x0, x1, z0, z1 } = PARK, w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
   const lt = grassTex.clone(); lt.needsUpdate = true; lt.repeat.set(w / 6, d / 6);
@@ -803,10 +848,10 @@ grassMat.onBeforeCompile = sh => {
   // trees, each with a trunk you bump into
   const trees = [[-47, 14.5, 1.1], [-33, 26, 1.25], [-48.5, 25.5, .95], [-29.5, 13.5, .9]];
   for (const [x, z, s] of trees) {
-    const L = [[cyl(.2 * s, 3.2 * s, 0, 1.6 * s, 0, 0, 0, 10, .3 * s), 0x6b4a2f]];
-    for (const [ox, oy, oz, r, c] of [[0, 3.9, 0, 1.6, 0x4f8c37], [.8, 3.4, .4, 1.15, 0x5b9a3e], [-.7, 3.5, -.3, 1.2, 0x467f31], [.1, 4.7, -.2, 1.05, 0x5f9f42]]) L.push([place(new THREE.IcosahedronGeometry(r * s, 1), ox * s, oy * s, oz * s), c]);
+    const L = [[cyl(.2 * s, 3.2 * s, 0, 1.6 * s, 0, 0, 0, 10, .3 * s), 0x6b4a2f]], LF = [];
+    for (const [ox, oy, oz, r, c] of [[0, 3.9, 0, 1.6, 0x4f8c37], [.8, 3.4, .4, 1.15, 0x5b9a3e], [-.7, 3.5, -.3, 1.2, 0x467f31], [.1, 4.7, -.2, 1.05, 0x5f9f42]]) LF.push([place(leafBall(r * s, 3, ox * 7 + oy), ox * s, oy * s, oz * s), c]);
     const b = new CANNON.Body({ mass: 0, material: woodMat, shape: new CANNON.Cylinder(.26 * s, .32 * s, 3.2 * s, 10) }); b.position.set(x, 1.6 * s, z); world.addBody(b);
-    prop(L, x, z, rand(0, 6), pmat(.9), b);
+    const ry = rand(0, 6); prop(L, x, z, ry, pmat(.9), b); prop(LF, x, z, ry, leafMat, b);
   }
   // rocks: big ones to climb on, small loose ones to roll about
   [[-49.3, 19, 1.25, 1.2, .8, 1, 1], [-37, 27.3, .95, 1.3, .7, .9, 2], [-44.5, 12.4, .7, 1, .75, 1.2, 3]].forEach(([x, z, r, sx, sy, sz, seed]) => {
@@ -961,24 +1006,110 @@ function stepEnv(dt) {
   if (Math.abs(a) > 1.75) dr.angularVelocity.y -= Math.sign(a) * Math.max(0, dr.angularVelocity.y * Math.sign(a)) * .8;
 }
 
+// ================= ambient occlusion where things meet the ground
+// Walls, posts, rocks, legs and boxes darken toward the ground they stand on, as sky light is blocked there.
+// It is worked out per pixel from height and facing, so a tall wall darkens only near its foot, not all the way up.
+function groundAO(mat, k) {
+  mat.onBeforeCompile = sh => {
+    sh.uniforms.uAoK = { value: k };
+    sh.vertexShader = 'varying vec3 vAoW;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vec4 aw = vec4(transformed, 1.);
+      #ifdef USE_INSTANCING
+        aw = instanceMatrix * aw;
+      #endif
+      vAoW = (modelMatrix * aw).xyz;`);
+    sh.fragmentShader = 'uniform float uAoK; varying vec3 vAoW;\n' + sh.fragmentShader.replace('#include <aomap_fragment>', `#include <aomap_fragment>
+      { vec3 wn = inverseTransformDirection(normal, viewMatrix); float up = clamp(wn.y, 0., 1.);
+        float gao = 1. - uAoK * exp(-max(vAoW.y, 0.) / .28) * (1. - up * .85);
+        reflectedLight.indirectDiffuse *= gao; reflectedLight.indirectSpecular *= gao; reflectedLight.directDiffuse *= mix(1., gao, .35); }`);
+  };
+  mat.customProgramCacheKey = () => 'gao';
+}
+// soft dark patches right under feet and loose things: the contact shadow that sunlight alone leaves out
+const BLOBS = 140, blobGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), blobOp = new THREE.InstancedBufferAttribute(new Float32Array(BLOBS), 1);
+blobGeo.setAttribute('aOp', blobOp);
+const blobs = new THREE.InstancedMesh(blobGeo, new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8,
+  vertexShader: 'attribute float aOp;varying vec2 vU;varying float vO;void main(){vU=uv*2.-1.;vO=aOp;gl_Position=projectionMatrix*viewMatrix*modelMatrix*instanceMatrix*vec4(position,1.);}',
+  fragmentShader: 'varying vec2 vU;varying float vO;void main(){float r=dot(vU,vU);float a=vO*pow(max(0.,1.-r),1.6);gl_FragColor=vec4(.02,.03,.05,a);}'
+}), BLOBS);
+blobs.frustumCulled = false; blobs.renderOrder = 1; blobs.count = 0; scene.add(blobs);
+const blobM = new THREE.Matrix4(), blobQ = new THREE.Quaternion(), blobS = new THREE.Vector3(), blobP = new THREE.Vector3(), blobE = new THREE.Euler();
+let blobBodies = [], blobListT = 0;
+function blobAt(i, x, y, z, sx, sz, yaw, op) {
+  if (i >= BLOBS || op < .01) return i;
+  blobQ.setFromEuler(blobE.set(0, yaw, 0)); blobM.compose(blobP.set(x, y + .03, z), blobQ, blobS.set(sx, 1, sz)); blobs.setMatrixAt(i, blobM); blobOp.array[i] = op; return i + 1;
+}
+function updateBlobs(dt) {
+  let i = 0;
+  for (const d of dummies) {
+    if (d.dead) continue; const P = d.parts, pel = P.pelvis.position, gy = d.gy;
+    if (gy < -90) continue;
+    const hp = pel.y - gy, low = !d.active || d.state === 'getup';
+    for (const f of d.feet) {
+      const b = P[f.n].position, h = b.y - gy - .04, k = clamp(1 - h / .4, 0, 1);
+      i = blobAt(i, b.x + Math.sin(d.yaw) * .03, gy, b.z + Math.cos(d.yaw) * .03, .26 + h * .3, .4 + h * .3, d.yaw, .42 * k * k);
+    }
+    if (low) { const c = P.chest.position; i = blobAt(i, (pel.x + c.x) / 2, gy, (pel.z + c.z) / 2, .75, .95, d.yaw, .3 * clamp(1 - (Math.min(pel.y, c.y) - gy - .15) / .8, 0, 1)); }
+    else i = blobAt(i, pel.x, gy, pel.z, .7, .6, d.yaw, .16 * clamp(1 - (hp - .7) / 1.6, 0, 1));
+  }
+  if ((blobListT -= dt) <= 0) {
+    blobListT = 1;
+    blobBodies = world.bodies.filter(b => b.type === CANNON.Body.DYNAMIC && !(b.userData && b.userData.dummy) && b.mass >= .5 && b !== DOOR.body && b.shapes.length).map(b => blobBodies.find(o => o.b === b) || { b, gy: -99, t: 0 });
+  }
+  for (const o of blobBodies) {
+    const b = o.b; if (b.aabbNeedsUpdate) b.updateAABB(); const lo = b.aabb.lowerBound, hi = b.aabb.upperBound;
+    if (b.sleepState !== CANNON.Body.SLEEPING || o.gy < -90) { o.t -= dt; if (o.t <= 0 || b.velocity.lengthSquared() > .01) { o.gy = groundY(b.position.x, lo.y, b.position.z); o.t = .12; } }
+    if (o.gy < -90) continue;
+    const h = lo.y - o.gy, k = clamp(1 - h / 1.6, 0, 1), w = Math.min(3, (hi.x - lo.x) * 1.15 + h * .4), dd = Math.min(3, (hi.z - lo.z) * 1.15 + h * .4);
+    i = blobAt(i, b.position.x, o.gy, b.position.z, w, dd, 0, .38 * k * k);
+  }
+  blobs.count = i; blobs.instanceMatrix.needsUpdate = true; blobOp.needsUpdate = true;
+}
+// a little dust where feet strike hard ground, and where bodies thump into it
+const dustV = new THREE.Vector3(), inPlaza = (x, z) => x > PLAZA.x0 && x < PLAZA.x1 && z > PLAZA.z0 && z < PLAZA.z1 && !(x > PARK.x0 && x < PARK.x1 && z > PARK.z0 && z < PARK.z1);
+function dust(x, y, z, n, s, spread = .6) {
+  if (!inPlaza(x, z) && y < .3) { n = Math.ceil(n * .5); s *= .7; }
+  const col = inPlaza(x, z) || y > .3 ? 0xb9b1a2 : 0x8e9766;
+  for (let i = 0; i < n; i++) emit(dustV.set(x + rand(-.1, .1), y + .05, z + rand(-.1, .1)), { color: col, life: rand(.5, .9), size: s * rand(.8, 1.2), grow: 1.8, vx: rand(-spread, spread), vy: rand(.2, .7), vz: rand(-spread, spread), drag: 3.2, op: .42 });
+}
+
 // ================= particles + fx
-const pool = { add: [], norm: [] }, live = [];
+// every puff, spark and wisp is a camera-facing quad in one of two shared buffers (normal and glowing), so a big explosion
+// costs two draw calls instead of hundreds; finished particles are recycled
+const PMAX = 480, live = [], spare = [];
+function particleLayer(add) {
+  const g = new THREE.InstancedBufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute([-.5, -.5, 0, .5, -.5, 0, .5, .5, 0, -.5, .5, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
+  const at = (n, k) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(PMAX * k), k); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, a); return a; };
+  const L = { g, pos: at('iPos', 3), col: at('iCol', 4), sz: at('iSz', 3), n: 0 }; g.instanceCount = 0;
+  const m = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, uniforms: { soft: { value: softTex }, star: { value: starTex } },
+    vertexShader: 'attribute vec3 iPos;attribute vec4 iCol;attribute vec3 iSz;varying vec2 vU;varying vec4 vC;varying float vT;void main(){vU=position.xy+.5;vC=iCol;vT=iSz.z;float c=cos(iSz.y),s=sin(iSz.y);vec4 mv=viewMatrix*vec4(iPos,1.);mv.xy+=mat2(c,s,-s,c)*position.xy*iSz.x;gl_Position=projectionMatrix*mv;}',
+    fragmentShader: 'uniform sampler2D soft,star;varying vec2 vU;varying vec4 vC;varying float vT;void main(){vec4 t=vT>.5?texture2D(star,vU):texture2D(soft,vU);gl_FragColor=vec4(vC.rgb*t.rgb,t.a*vC.a);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'
+  });
+  const me = new THREE.Mesh(g, m); me.frustumCulled = false; me.renderOrder = 3; scene.add(me); return L;
+}
+const PL = { norm: particleLayer(false), add: particleLayer(true) };
 function emit(pos, o) {
   if (live.length > 420) return;
-  const key = o.add ? 'add' : 'norm';
-  let s = pool[key].pop();
-  if (!s) { s = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTex, transparent: true, depthWrite: false, blending: o.add ? THREE.AdditiveBlending : THREE.NormalBlending })); scene.add(s); }
-  s.visible = true; s.material.map = o.star ? starTex : softTex; s.material.color.set(o.color); s.material.rotation = Math.random() * 6.28;
-  s.position.copy(pos);
-  live.push({ s, key, v: new THREE.Vector3(o.vx || 0, o.vy || 0, o.vz || 0), life: o.life, t: 0, size: o.size, grow: o.grow || 0, grav: o.grav || 0, drag: o.drag ?? 1.5, op: o.op ?? 1 });
+  const p = spare.pop() || { pos: new THREE.Vector3(), v: new THREE.Vector3(), col: new THREE.Color() };
+  p.key = o.add ? 'add' : 'norm'; p.pos.copy(pos); p.v.set(o.vx || 0, o.vy || 0, o.vz || 0); p.col.set(o.color); p.rot = Math.random() * 6.28; p.star = o.star ? 1 : 0;
+  p.life = o.life; p.t = 0; p.size = o.size; p.grow = o.grow || 0; p.grav = o.grav || 0; p.drag = o.drag ?? 1.5; p.op = o.op ?? 1;
+  live.push(p);
 }
 function stepParticles(dt) {
+  PL.norm.n = PL.add.n = 0;
   for (let i = live.length - 1; i >= 0; i--) {
     const p = live[i]; p.t += dt; const k = p.t / p.life;
-    if (k >= 1) { p.s.visible = false; pool[p.key].push(p.s); live.splice(i, 1); continue; }
-    p.v.y -= p.grav * dt; p.v.multiplyScalar(Math.exp(-p.drag * dt)); p.s.position.addScaledVector(p.v, dt);
-    p.s.scale.setScalar(p.size * (1 + p.grow * k)); p.s.material.opacity = p.op * Math.min(1, (1 - k) * 1.6, p.t * 25);
+    if (k >= 1) { live[i] = live[live.length - 1]; live.pop(); spare.push(p); continue; }
+    p.v.y -= p.grav * dt; p.v.multiplyScalar(Math.exp(-p.drag * dt)); p.pos.addScaledVector(p.v, dt);
+    const L = PL[p.key], j = L.n++; if (j >= PMAX) continue;
+    L.pos.array[j * 3] = p.pos.x; L.pos.array[j * 3 + 1] = p.pos.y; L.pos.array[j * 3 + 2] = p.pos.z;
+    L.col.array[j * 4] = p.col.r; L.col.array[j * 4 + 1] = p.col.g; L.col.array[j * 4 + 2] = p.col.b; L.col.array[j * 4 + 3] = p.op * Math.min(1, (1 - k) * 1.6, p.t * 25);
+    L.sz.array[j * 3] = p.size * (1 + p.grow * k); L.sz.array[j * 3 + 1] = p.rot; L.sz.array[j * 3 + 2] = p.star;
   }
+  for (const L of [PL.norm, PL.add]) { L.g.instanceCount = Math.min(PMAX, L.n); if (L.n) { L.pos.needsUpdate = L.col.needsUpdate = L.sz.needsUpdate = true; } }
 }
 const flashes = [], flashGeo = new THREE.SphereGeometry(1, 20, 14);
 function fxBoom(p, R) {
@@ -1209,6 +1340,7 @@ function onPartHit(e) {
       if (v > (d.player ? 7.5 : 6.5)) d.fall(Math.min(3, (v - 5) * .4));
     }
   }
+  if (v > 4 && o.mass === 0 && !low && !d.far && Math.random() < .6) { const c = e.contact, y = c.bi.position.y + c.ri.y; if (y < .6) dust(c.bi.position.x + c.ri.x, y - .05, c.bi.position.z + c.ri.z, Math.min(6, 2 + (v - 4) | 0), .28, .9); }
   const dm = low ? 9.5 : 6.5;
   if (v > dm) {
     d.hurt(part, (v - dm) * 5.5);
@@ -1481,6 +1613,7 @@ class Dummy {
   }
   land(vy) {
     this.air = false; this.landT = Math.min(.25, .08 + -vy * .025); this.plantFeet();
+    if (vy < -4.5 && !this.far) { const p = this.parts.pelvis.position; dust(p.x, this.gy, p.z, Math.min(8, 3 + (-vy - 4.5) | 0), .3, 1.1); }
     if (vy < -8) { this.balance -= (-vy - 8) * 16 / this.sturdy; if (this.player) sfx.thud(-vy, this.parts.pelvis.position); }
     if (vy < -13) this.fall(1);
   }
@@ -1512,6 +1645,7 @@ class Dummy {
         f.vel.set(0, 0, 0);
         const y = groundY(f.to.x, f.to.y + .3, f.to.z); if (y > -90) { f.to.y = y; f.nrm.copy(rayRes.hitNormalWorld); } else f.nrm.set(0, 1, 0);
         f.pos.copy(f.to); f.cur.copy(f.to); f.yaw = this.yaw; this.lastStep = f;
+        if (spd > 3.4 && !this.far && Math.random() < .7) dust(f.to.x - ux * .1, f.to.y, f.to.z - uz * .1, 2, .2 + spd * .02, .35);
       }
     }
     // a foot about to be stretched past what the leg can reach always steps; otherwise wait for the other foot
@@ -2016,10 +2150,6 @@ const anim = (out, x, y, z, rx, ry, rz, sx, sy, sz) => out.compose(AP.set(x, y, 
   const band = new THREE.TorusGeometry(1, .28, 8, 20); band.rotateX(Math.PI / 2);
   piece(band, PMAT.band, [...LR((s, x) => ({ p: 'fore' + s, m: L4(0, -.03, 0, 0, 0, 0, .05, .05, .05), c: 'band', show: hurtP('fore' + s) })), ...LR((s, x) => ({ p: 'thigh' + s, m: L4(0, 0, 0, 0, 0, 0, .083, .083, .083), c: 'band', show: hurtP('thigh' + s) })), ...LR((s, x) => ({ p: 'shin' + s, m: L4(0, 0, 0, 0, 0, 0, .066, .066, .066), c: 'band', show: hurtP('shin' + s) }))], false);
 }
-// soft contact shadows under each person
-const blobTex = ctex(64, 64, (g, w) => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(0,0,0,.5)'); r.addColorStop(.6, 'rgba(0,0,0,.22)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, w, w); });
-const blobs = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }), MAXP);
-blobs.frustumCulled = false; blobs.renderOrder = 1; for (let i = 0; i < MAXP; i++) blobs.setMatrixAt(i, ZERO4); scene.add(blobs);
 function takeSlot(d) {
   const i = slots.indexOf(null); if (i < 0) return -1; slots[i] = d;
   for (const P of PIECES) { for (let e = 0; e < P.k; e++) P.im.setColorAt(i * P.k + e, d.cols[P.ents[e].c]); P.im.instanceColor.needsUpdate = true; }
@@ -2028,7 +2158,7 @@ function takeSlot(d) {
 function freeSlot(d) {
   if (d.slot < 0) return; slots[d.slot] = null;
   for (const P of PIECES) { for (let e = 0; e < P.k; e++) P.im.setMatrixAt(d.slot * P.k + e, ZERO4); P.im.instanceMatrix.needsUpdate = true; }
-  blobs.setMatrixAt(d.slot, ZERO4); blobs.instanceMatrix.needsUpdate = true; d.slot = -1;
+  d.slot = -1;
 }
 const PM4 = Object.fromEntries(PART_NAMES.map(n => [n, new THREE.Matrix4()])), ONE3 = new THREE.Vector3(1, 1, 1), _lm = new THREE.Matrix4(), _wm = new THREE.Matrix4(), _dp = new THREE.Vector3(), _dq = new THREE.Quaternion();
 function drawPeople() {
@@ -2043,12 +2173,8 @@ function drawPeople() {
       if (E.anim) { E.anim(d, _lm); _wm.multiplyMatrices(PM4[E.p], _lm); } else _wm.multiplyMatrices(PM4[E.p], E.m);
       P.im.setMatrixAt(idx, _wm);
     }
-    const p = d.parts.pelvis.position, h = p.y - d.gy;
-    if (d.gy > -90 && h < 2.5) { const k = clamp(1.25 - h * .3, .35, 1) * .95; _wm.compose(_dp.set(p.x, d.gy + .012, p.z), _dq.identity(), AS.set(k, 1, k * 1.15)); blobs.setMatrixAt(d.slot, _wm); }
-    else blobs.setMatrixAt(d.slot, ZERO4);
   }
   for (const P of PIECES) P.im.instanceMatrix.needsUpdate = true;
-  blobs.instanceMatrix.needsUpdate = true;
 }
 // faces: blinking, the mood of the person's personality, and quick expressions when something happens
 function faceTick(d, dt, t) {
@@ -2306,8 +2432,11 @@ function placeCamera(dt) {
   xhEl.hidden = e < .9;
   if (cam.shake > .001) { const s = cam.shake * .5; camera.position.x += rand(-s, s); camera.position.y += rand(-s, s); camera.position.z += rand(-s, s); cam.shake *= Math.exp(-dt * 7); }
   sky.position.copy(camera.position);
-  sun.position.copy(focus).add(SUN); sun.target.position.copy(focus);
+  // the shadow map moves in whole texels, so shadow edges stay still instead of crawling as you walk
+  { const tx = SHR * 2 / sun.shadow.mapSize.x, a = Math.round(focus.dot(SLX) / tx) * tx, b = Math.round(focus.dot(SLY) / tx) * tx, c = focus.dot(SLZ);
+    V3.copy(SLX).multiplyScalar(a).addScaledVector(SLY, b).addScaledVector(SLZ, c); sun.target.position.copy(V3); sun.position.copy(V3).add(SUN); }
 }
+const SLZ = SUN.clone().normalize(), SLX = new THREE.Vector3(0, 1, 0).cross(SLZ).normalize(), SLY = SLZ.clone().cross(SLX);
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
 function setRay(x, y) { ndc.set(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera); }
 // what is under a screen point: the scenery and props by their meshes, people by their physical parts
@@ -2677,7 +2806,7 @@ function visuals(dt, t) {
   WB.chain.position.copy(V3).addScaledVector(V3b, .5); WB.chain.scale.set(1, V3b.length(), 1); WB.chain.quaternion.setFromUnitVectors(chainUp, V3b.normalize());
   { const bp = BAG.body.position; V3.set(BAG.x, BAG.top - .1, BAG.z); BAG.body.quaternion.vmult(cv[4].set(0, .55, 0), cv[4]); V3b.set(bp.x + cv[4].x, bp.y + cv[4].y, bp.z + cv[4].z).sub(V3);
     BAG.chain.position.copy(V3).addScaledVector(V3b, .5); BAG.chain.scale.set(1, V3b.length(), 1); BAG.chain.quaternion.setFromUnitVectors(chainUp, V3b.normalize()); }
-  grassTime.value = t;
+  grassTime.value = t; windT.value = t; updateBlobs(dt);
   for (const c of clouds) { c.position.x += dt * 1.6; if (c.position.x > 280) c.position.x -= 560; }
   for (const d of dummies) if (d.ko) { const h = d.parts.head.position; d.koSprite.position.set(h.x, h.y + .7 + Math.sin(t * 4 + d.id) * .07, h.z); }
   if (selected) { const p = selected.parts.pelvis.position; ring.visible = true; ring.position.set(p.x, .035, p.z); ring.material.opacity = .6 + .3 * Math.sin(t * 5); } else ring.visible = false;
@@ -2698,11 +2827,23 @@ function visuals(dt, t) {
   bubbles(dt);
   if ((scanT += dt) > .2) { scanT = 0; scanDirty = true; renderScan(); refreshUse(); const g = $('#bGrab'), hold = !!(player && player.hold); if (g.classList.contains('holding') !== hold) { g.classList.toggle('holding', hold); g.querySelector('.glb').textContent = hold ? 'Throw' : 'Grab'; } }
 }
+// resolution follows the frame rate: on a phone that cannot keep up, the picture gets a little softer instead of choppy,
+// and sharpens again once there is time to spare
+const PR_MAX = Math.min(devicePixelRatio || 1, coarse ? 1.6 : 2), PR_MIN = Math.min(PR_MAX, coarse ? .85 : 1);
+let prNow = PR_MAX, frAcc = 0, frN = 0, frCheck = 0, frCalm = 0;
+function adaptRes(rawDt) {
+  if (window.__noAdapt || document.hidden || rawDt > 1) return;
+  frAcc += rawDt; frN++; if ((frCheck += rawDt) < 1.5) return;
+  const avg = frAcc / frN; frAcc = frN = frCheck = 0;
+  if (avg > 1 / 42 && prNow > PR_MIN) { prNow = Math.max(PR_MIN, prNow - .15); renderer.setPixelRatio(prNow); frCalm = 0; }
+  else if (avg < 1 / 56 && prNow < PR_MAX) { if ((frCalm += 1) >= 4) { prNow = Math.min(PR_MAX, prNow + .1); renderer.setPixelRatio(prNow); frCalm = 0; } }
+  else frCalm = 0;
+}
 function frame(t) {
   requestAnimationFrame(frame);
   if (failed) return;
   try {
-    const dt = Math.min(.05, (t - last) / 1000); last = t;
+    const rdt = (t - last) / 1000, dt = Math.min(.05, rdt); last = t; adaptRes(rdt);
     moveCam(dt);
     if (grab) updateGrab();
     acc += dt; let n = 0;
@@ -2717,6 +2858,12 @@ function frame(t) {
 }
 // bodies built with a shape keep the bounding box of where they were made; refresh them so ground rays can find the fixed scenery
 for (const b of world.bodies) b.aabbNeedsUpdate = true;
+{ // ground contact darkening on everything that stands on the ground; people get a lighter touch so faces and clothes keep their colour
+  const people = new Set(Object.values(PMAT)), done = new Set(), plain = THREE.Material.prototype.onBeforeCompile;
+  scene.traverse(o => { const ms = o.isMesh ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) {
+    if (!m || done.has(m) || !m.isMeshStandardMaterial || m.transparent || m.onBeforeCompile !== plain) continue; done.add(m); groundAO(m, people.has(m) ? .3 : .5); } });
+  for (const m of people) if (!done.has(m)) { done.add(m); groundAO(m, .3); }
+}
 renderTools(); updateKO(); spawnStart(); resize(); setView(fp); showTip();
 placeCamera(0); renderer.render(scene, camera);
 window.__flopReady = true; $('#load').remove();
