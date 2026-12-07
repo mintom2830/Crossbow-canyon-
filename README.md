@@ -3,11 +3,13 @@ It about towel defense
 
 ## Flop Lab (ragdoll sandbox)
 
-`flop-lab/index.html` is a browser physics sandbox with wobbly, segmented people. Open the file in a browser (it loads three.js and cannon-es from a CDN, so it needs an internet connection). It runs on phones and computers.
+`flop-lab/index.html` is a browser physics sandbox with wobbly, segmented people. It runs on phones and computers, and it needs an internet connection because it loads three.js and cannon-es from a CDN.
+
+The people's 3D models are in `flop-lab/models/`, so serve the `flop-lab` folder from a web server (for example `python3 -m http.server` inside it) and open `index.html` from there. If you open the file straight from disk, the browser won't load the models, and the game uses its simpler built-in people instead.
 
 ### Playing
 
-- You play as the person in the red top and yellow hard hat. Move with WASD or the on-screen stick on phones. Drag to look around, and pinch or scroll to zoom.
+- You play as the kid in the blue hoodie, blue cap and backpack. Move with WASD or the on-screen stick on phones. Drag to look around, and pinch or scroll to zoom.
 - The buttons on the right:
   - **Use** changes with what's around you. It says Sit next to a free bench or chair, Stand while sitting, Drop while carrying, Open or Close by the door, and Punch by the punching bag. Otherwise it uses your current tool on whoever or whatever is in front of you.
   - **Grab** picks up whatever is in front of you (a barrel, chair, ball, rock or another person) and becomes **Throw** while you carry it. Heavy crates are too heavy to lift; push them instead.
@@ -24,7 +26,13 @@ It about towel defense
 - Each person is a ragdoll of 14 rigid parts (head, chest, stomach, hips, upper arms, forearms, thighs, shins and feet). Every part has its own collider and weight, and the joints have real limits: knees and elbows only bend one way.
 - They are active ragdolls. Muscles drive each joint toward a pose, a balance controller keeps the hips over the feet, and the feet stay planted where they land. That means no foot sliding, and they walk up stairs and slopes.
 - A shove makes them stumble and catch themselves; a hard hit knocks them down, and they get back up. Going limp and coming back is a smooth blend, not a switch.
-- Faces blink, look at things and change expression. Hair, hats, clothes and accessories vary from person to person.
+- The cast follows the concept sheet: a construction worker, a chef, a girl in a pink hoodie, a varsity jock, a police officer, a scientist, a delivery driver, a ninja, and you.
+  - Each one is a textured 3D model made in Meshy from a front and back picture of the character, then rigged there.
+  - `flop-lab/tools/bake.mjs` fits each rigged model onto the ragdoll. It moves the model's 24 bones onto the 14 physics parts, poses the model to match the ragdoll standing still, and makes the file small (about 300 KB each).
+  - In the game each person has their own skeleton, and every bone follows its physics part, so the models stretch, bend and fall exactly as the ragdoll does. Arms turn about the model's own shoulders and elbows, so sleeves stay on.
+  - In first person your own head is hidden so it doesn't block the view.
+  - The people from the 10th on reuse these models, so you'll see the same faces twice.
+  - The model faces are part of their texture, so they keep one expression. The simpler built-in people still blink and change expression.
 - The other people have personalities (cheerful, grumpy, curious, timid, sleepy and more):
   - They wander, chat with each other, sit on benches and greet you.
   - They dodge things thrown at them, run from bombs, react to loud noises, and avoid the yard's dangerous machines.

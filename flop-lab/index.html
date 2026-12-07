@@ -120,7 +120,7 @@ button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
 @media (max-height:480px){.pop{width:min(300px,calc(100vw - 2 * var(--rb) - 2 * var(--jb) - 90px))}.sc{grid-template-columns:44px minmax(0,1fr);gap:9px}.sc svg{width:44px}#scList{font-size:12.5px;gap:2px;margin-top:7px;padding-top:6px}#scFx{margin-top:5px}#scHeart{margin-top:5px}#scWho{font-size:13px;margin:4px 0 6px}#hint{padding:12px 16px}#hint h2{font-size:24px;margin-bottom:6px}#hint ul{font-size:14px;line-height:1.38;margin-bottom:10px}#hint button{height:42px}}
 @media (prefers-reduced-motion:reduce){.toast{animation-duration:1.2s}.lbar i{animation:none;width:100%}#tip{transition:none}}
 </style>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","cannon-es":"https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","cannon-es":"https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
 <body>
 <div id="load"><div class="lcard"><div class="logo">Flop Lab</div><p id="lmsg">Building the test yard…</p><div class="lbar"><i></i></div></div></div>
@@ -1012,7 +1012,7 @@ function stepEnv(dt) {
 function groundAO(mat, k) {
   mat.onBeforeCompile = sh => {
     sh.uniforms.uAoK = { value: k };
-    sh.vertexShader = 'varying vec3 vAoW;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    sh.vertexShader = 'varying vec3 vAoW;\n' + sh.vertexShader.replace('#include <skinning_vertex>', `#include <skinning_vertex>
       vec4 aw = vec4(transformed, 1.);
       #ifdef USE_INSTANCING
         aw = instanceMatrix * aw;
@@ -1419,7 +1419,7 @@ class Dummy {
     this.feet = [['L', 1], ['R', -1]].map(([s, side]) => ({ s, side, n: 'foot' + s, th: 'thigh' + s, sh: 'shin' + s, hip: HIP[s], pos: new THREE.Vector3(), cur: new THREE.Vector3(), from: new THREE.Vector3(), to: new THREE.Vector3(), start: new THREE.Vector3(), vel: new THREE.Vector3(), nrm: new THREE.Vector3(0, 1, 0), t: 1, dur: .3, yaw, hx: 0, hz: 0 }));
     this.plantFeet();
     this.koSprite = new THREE.Sprite(koMat); this.koSprite.scale.set(1.3, .65, 1); this.koSprite.visible = false; scene.add(this.koSprite);
-    this.slot = takeSlot(this); this.faceTo = null; if (!player) Mind.init(this);
+    this.slot = takeSlot(this); this.model = null; dress(this); this.faceTo = null; if (!player) Mind.init(this);
     dummies.push(this);
   }
   get stun() { return this.state === 'down' ? Math.max(.01, this.downT) : 0; }
@@ -1849,7 +1849,7 @@ class Dummy {
     if (this.hold) letGo(this);
     for (const j of this.joints) world.removeConstraint(j);
     for (const b of this.list) world.removeBody(b);
-    freeSlot(this); scene.remove(this.koSprite); drop(dummies, this); if (this.bubble) this.bubble.remove();
+    freeSlot(this); undress(this); scene.remove(this.koSprite); drop(dummies, this); if (this.bubble) this.bubble.remove();
     if (grab && grab.d === this) endGrab();
     for (const d of dummies) if (d.hold && d.hold.d === this) letGo(d);
     if (selected === this) select(null);
@@ -2316,15 +2316,70 @@ function drawPeople() {
     if (d.slot < 0) continue;
     for (const n of PART_NAMES) { const b = d.parts[n]; PM4[n].compose(_dp.copy(b.position), _dq.copy(b.quaternion), n === 'head' ? HEADK : ONE3); }
     d.far = camera.position.distanceToSquared(_dp.copy(d.parts.head.position)) > 900;
-    const hideHead = d.player && (camBlend > .7 || camNear < .9);
+    const hideHead = d.player && (camBlend > .7 || camNear < .9), mod = !!d.model;
+    if (mod) poseModel(d, hideHead);
     for (const P of PIECES) for (let e = 0; e < P.k; e++) {
       const E = P.ents[e];
-      if ((E.show && !E.show(d)) || (E.face && d.far) || (hideHead && (E.head || E.face))) continue;
+      if ((mod && (E.c !== 'band' || E.head)) || (E.show && !E.show(d)) || (E.face && d.far) || (hideHead && (E.head || E.face))) continue;
       if (E.anim) { E.anim(d, _lm); _wm.multiplyMatrices(PM4[E.p], _lm); } else _wm.multiplyMatrices(PM4[E.p], E.m);
       const i = P.n++; P.im.setMatrixAt(i, _wm); P.im.setColorAt(i, d.cols[E.c] || WHITE);
     }
   }
   for (const P of PIECES) { const im = P.im; im.count = P.n; im.visible = P.n > 0; if (P.n) { im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; } }
+}
+// ---- the Meshy-made cast: one textured body per role, made from the concept sheet (front and back views) in Meshy,
+// rigged there, then baked offline onto the ragdoll's 14 parts (models/<role>.glb). Each person gets their own skeleton of
+// 14 bones that simply copy the physics parts every frame; the arms turn about the model's own shoulders and elbows
+// (stored in the file) so sleeves stay on. Until a model arrives, or if it can't load, the drawn cast stands in.
+const MODELS = {}, TINY3 = new THREE.Vector3(1e-4, 1e-4, 1e-4), ID4 = new THREE.Matrix4();
+const _mt = new THREE.Matrix4(), _mr = new THREE.Matrix4(), _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion();
+function kitFrom(g) {
+  let src = null; g.scene.traverse(o => { if (o.isSkinnedMesh && !src) src = o; });
+  if (!src) throw new Error('no skinned body');
+  const bones = src.skeleton.bones, names = bones.map(b => b.name), piv = {}, ex = (g.scene.userData.flop || {}).pivots || {};
+  for (const k in ex) piv[k] = new THREE.Vector3().fromArray(ex[k]);
+  if (names.some(n => !PART_NAMES.includes(n))) throw new Error('bones do not match the ragdoll');
+  const mat = src.material; mat.side = THREE.FrontSide; groundAO(mat, .3);
+  return { geo: src.geometry, mat, names, idx: Object.fromEntries(names.map((n, i) => [n, i])), C: Object.fromEntries(bones.map(b => [b.name, b.position.clone()])), inv: src.skeleton.boneInverses, piv };
+}
+function dress(d) {
+  const K = MODELS[d.look.role]; if (!K || d.model || d.dead) return;
+  const bones = K.names.map(n => { const b = new THREE.Bone(); b.name = n; b.matrixAutoUpdate = false; b.matrixWorldAutoUpdate = false; return b; });
+  const m = new THREE.SkinnedMesh(K.geo, K.mat);
+  m.bind(new THREE.Skeleton(bones, K.inv.map(x => x.clone())), ID4);
+  m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true; m.matrixAutoUpdate = false; m.userData.kit = K;
+  scene.add(m); d.model = m; poseModel(d, false);
+}
+function undress(d) { if (!d.model) return; scene.remove(d.model); d.model.skeleton.dispose(); d.model = null; }
+function poseModel(d, hideHead) {
+  const m = d.model, K = m.userData.kit, B = m.skeleton.bones;
+  for (let i = 0; i < B.length; i++) { const n = K.names[i], b = d.parts[n]; B[i].matrixWorld.compose(_dp.copy(b.position), _dq.copy(b.quaternion), hideHead && n === 'head' ? TINY3 : ONE3); }
+  const ch = d.parts.chest, cC = K.C.chest;
+  for (const s of 'LR') {
+    const pm = K.piv['shoulder' + s], pe = K.piv['elbow' + s], ia = K.idx['arm' + s], iF = K.idx['fore' + s];
+    if (!pm || !pe || ia === undefined || iF === undefined) continue;
+    const cA = K.C['arm' + s], cF = K.C['fore' + s], ar = d.parts['arm' + s], fo = d.parts['fore' + s];
+    // upper arm: the chest carries the model's shoulder, and the arm turns about it as far as the physics arm has turned from the chest
+    _qa.copy(ch.quaternion).invert().multiply(_qb.copy(ar.quaternion));
+    const MA = B[ia].matrixWorld.compose(_dp.copy(ch.position), _dq.copy(ch.quaternion), ONE3)
+      .multiply(_mt.makeTranslation(pm.x - cC.x, pm.y - cC.y, pm.z - cC.z)).multiply(_mr.makeRotationFromQuaternion(_qa))
+      .multiply(_mt.makeTranslation(cA.x - pm.x, cA.y - pm.y, cA.z - pm.z));
+    // forearm: the same about the model's elbow
+    _qa.copy(ar.quaternion).invert().multiply(_qb.copy(fo.quaternion));
+    B[iF].matrixWorld.copy(MA).multiply(_mt.makeTranslation(pe.x - cA.x, pe.y - cA.y, pe.z - cA.z)).multiply(_mr.makeRotationFromQuaternion(_qa))
+      .multiply(_mt.makeTranslation(cF.x - pe.x, cF.y - pe.y, cF.z - pe.z));
+  }
+}
+async function loadModels() {
+  if (location.protocol === 'file:' || window.__noModels) return; // opened straight from disk: the browser won't read the model files, so the drawn cast stays
+  try {
+    const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('three/addons/libs/meshopt_decoder.module.js')]);
+    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+    await Promise.all(['hero', ...CAST].map(r => loader.loadAsync('models/' + r + '.glb').then(g => {
+      MODELS[r] = kitFrom(g); for (const d of dummies) if (d.look.role === r) dress(d);
+    }).catch(e => console.warn('model for ' + r + ' not loaded; using the drawn one', e))));
+  } catch (e) { console.warn('models not available; using the drawn cast', e); }
+  window.__modelsDone = true;
 }
 // faces: blinking, the mood of the person's personality, and quick expressions when something happens
 function faceTick(d, dt, t) {
@@ -3014,7 +3069,7 @@ for (const b of world.bodies) b.aabbNeedsUpdate = true;
     if (!m || done.has(m) || !m.isMeshStandardMaterial || m.transparent || m.onBeforeCompile !== plain) continue; done.add(m); groundAO(m, people.has(m) ? .3 : .5); } });
   for (const m of people) if (!done.has(m)) { done.add(m); groundAO(m, .3); }
 }
-renderTools(); updateKO(); spawnStart(); resize(); setView(fp); showTip();
+renderTools(); updateKO(); spawnStart(); resize(); setView(fp); showTip(); loadModels();
 placeCamera(0); renderer.render(scene, camera);
 window.__flopReady = true; $('#load').remove();
 requestAnimationFrame(t => { last = t; frame(t); });
