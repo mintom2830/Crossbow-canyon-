@@ -17,6 +17,10 @@
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;overflow:hidden;background:#9cc3dd;color:var(--ink);font:600 15px/1.35 Barlow,system-ui,sans-serif;-webkit-tap-highlight-color:transparent;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+#bubbles{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.bub{position:absolute;left:0;top:0;max-width:220px;padding:6px 11px 7px;border-radius:14px;background:#fff;color:#1c1e23;font:600 14px/1.2 Barlow,system-ui,sans-serif;white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,.2);opacity:0;transition:opacity .18s}
+.bub::after{content:'';position:absolute;left:50%;bottom:-7px;margin-left:-7px;border:7px solid transparent;border-top-color:#fff;border-bottom:0}
+.bub.on{opacity:1}
 #hud{position:fixed;inset:0;pointer-events:none}
 #hud button,.panel,#joy{pointer-events:auto}
 button{font:inherit;color:inherit;cursor:pointer}
@@ -307,6 +311,9 @@ const koMat = new THREE.SpriteMaterial({ map: koTex, depthWrite: false });
 // ================= physics world
 const world = new CANNON.World({ gravity: new CANNON.Vec3(0, -9.82, 0), allowSleep: true });
 world.broadphase = new CANNON.SAPBroadphase(world);
+// a person's left and right lower legs pass close while running; letting them knock together trips the stride
+{ const bp = world.broadphase, need = bp.needBroadphaseCollision.bind(bp);
+  bp.needBroadphaseCollision = (a, b) => !(a.legSide && b.legSide && a.legSide !== b.legSide && a.userData.dummy === b.userData.dummy) && need(a, b); }
 world.solver.iterations = 12;
 world.defaultContactMaterial.friction = 0.5;
 world.defaultContactMaterial.restitution = 0.08;
@@ -895,12 +902,12 @@ const dummies = [];
 let dummySeq = 0, selected = null, scanDirty = true;
 // personalities change how people walk, how sturdy they are and the face they wear
 const PERSONAS = [
-  { name: 'Cheerful', speed: 1.1, sturdy: 1, smile: .65, brow: .15 },
-  { name: 'Grumpy', speed: .95, sturdy: 1.35, smile: -.4, angry: .5 },
-  { name: 'Nervous', speed: 1.25, sturdy: .75, smile: -.1, worry: .65 },
-  { name: 'Curious', speed: 1.05, sturdy: 1, smile: .3, brow: .4 },
-  { name: 'Sleepy', speed: .8, sturdy: .9, smile: .05, lid: .45, slouch: .12 },
-  { name: 'Show-off', speed: 1.3, sturdy: 1.1, smile: .5, lid: .2 },
+  { name: 'Cheerful', speed: 1.1, sturdy: 1, smile: .65, brow: .15, social: .9, curious: .5, timid: .1 },
+  { name: 'Grumpy', speed: .95, sturdy: 1.35, smile: -.4, angry: .5, social: .2, curious: .2, timid: 0 },
+  { name: 'Nervous', speed: 1.25, sturdy: .75, smile: -.1, worry: .65, social: .3, curious: .1, timid: 1 },
+  { name: 'Curious', speed: 1.05, sturdy: 1, smile: .3, brow: .4, social: .6, curious: 1, timid: .2 },
+  { name: 'Sleepy', speed: .8, sturdy: .9, smile: .05, lid: .45, slouch: .12, social: .3, curious: .2, timid: .3 },
+  { name: 'Show-off', speed: 1.3, sturdy: 1.1, smile: .5, lid: .2, social: 1, curious: .6, timid: 0 },
 ];
 const SKIN = [0xf3cfb0, 0xe8b48f, 0xd39a72, 0xb07850, 0x8a5a3c, 0x5e3d2b];
 const HAIR = [0x2a1c14, 0x4b2e1b, 0x7a4a26, 0xb98545, 0xe0c27e, 0x1b1b1f, 0x9aa0a6, 0xa8432a];
@@ -961,7 +968,7 @@ class Dummy {
       const o = q.vmult(new CANNON.Vec3(...D.c));
       b.position.set(x + o.x, y + o.y + .02, z + o.z); b.quaternion.copy(q); b.collisionFilterGroup = 2;
       const I = b.inertia; b.I = (I.x + I.y + I.z) / 3;
-      b.userData = { dummy: this, part: n }; b.addEventListener('collide', onPartHit); world.addBody(b);
+      b.userData = { dummy: this, part: n }; b.legSide = /^(foot|shin)L/.test(n) ? 1 : /^(foot|shin)R/.test(n) ? 2 : 0; b.addEventListener('collide', onPartHit); world.addBody(b);
       this.parts[n] = b; this.list.push(b); this.cond[n] = 100; this.flinch[n] = 0;
     }
     for (const [a, c, pv, kind, lf, lo, cone, tw] of JOINT_DEF) {
@@ -976,7 +983,7 @@ class Dummy {
     this.feet = [['L', 1], ['R', -1]].map(([s, side]) => ({ s, side, n: 'foot' + s, th: 'thigh' + s, sh: 'shin' + s, hip: HIP[s], pos: new THREE.Vector3(), cur: new THREE.Vector3(), from: new THREE.Vector3(), to: new THREE.Vector3(), start: new THREE.Vector3(), vel: new THREE.Vector3(), nrm: new THREE.Vector3(0, 1, 0), t: 1, dur: .3, yaw, hx: 0, hz: 0 }));
     this.plantFeet();
     this.koSprite = new THREE.Sprite(koMat); this.koSprite.scale.set(1.3, .65, 1); this.koSprite.visible = false; scene.add(this.koSprite);
-    this.slot = takeSlot(this);
+    this.slot = takeSlot(this); this.faceTo = null; if (!player) Mind.init(this);
     dummies.push(this);
   }
   get stun() { return this.state === 'down' ? Math.max(.01, this.downT) : 0; }
@@ -998,6 +1005,7 @@ class Dummy {
       this.gu = { dur: (this.player ? 1.15 : 1.7) * (prev === 'ko' ? 1.35 : 1) * (prev === 'sit' ? .45 : 1), h0: clamp(pel.y - gy, .15, .95), lean: fy < -.45 ? 1 : .7, back: fy > .45, qp: P.pelvis.quaternion.clone(), qc: P.chest.quaternion.clone() };
       for (const f of this.feet) { const b = P[f.n].position; f.start.set(b.x, this.groundAt(b.x, b.z), b.z); f.t = 1; f.yaw = this.yaw; }
     }
+    if (st === 'up' && (prev === 'getup' || prev === 'stumble')) this.justUp = true;
     if ((st === 'up' || st === 'stumble') && prev !== 'up' && prev !== 'stumble') { this.plantFeet(); this.v.x = this.v.z = 0; this.air = false; if (prev === 'getup' || prev === 'sit') this.balance = 100; }
     if (st === 'down' || st === 'ko' || st === 'held' || st === 'flop') { this.air = false; this.still = 0; this.seat = null; if (this.hold) letGo(this); }
     if (this === selected) scanDirty = true;
@@ -1023,7 +1031,7 @@ class Dummy {
   hurt(part, dmg) {
     if (dmg <= 0 || this.dead) return;
     const k = part === 'head' ? 1.5 : part === 'chest' || part === 'belly' ? 1.15 : 1, before = this.cond[part];
-    this.cond[part] = Math.max(0, before - dmg * k); this.hurtT = 0; this.express('hurt', 1);
+    this.cond[part] = Math.max(0, before - dmg * k); this.hurtT = 0; this.express('hurt', 1); if (dmg > 8 && Math.random() < .5) say(this, 'hurt');
     if (before >= 35 && this.cond[part] < 35) { sfx.crack(this.parts[part].position); if (this.player) toast(`You hurt your ${PART_LABEL[part]}`, 'small'); }
     if (!this.ko && (this.cond.head < 10 || this.cond.chest < 10 || this.avg() < 45 || (part === 'head' && dmg * k > 45))) this.knockout();
     if (this === selected) scanDirty = true;
@@ -1035,7 +1043,7 @@ class Dummy {
   }
   knockout() {
     if (this.ko) return;
-    this.flopped = false; this.setState('ko'); this.ko = true; this.koT = this.player ? 4 : rand(9, 13); this.koSprite.visible = true; sfx.ko(this.parts.head.position);
+    alertAll(this.parts.head.position, 10, 'ko'); this.flopped = false; this.setState('ko'); this.ko = true; this.koT = this.player ? 4 : rand(9, 13); this.koSprite.visible = true; sfx.ko(this.parts.head.position);
     if (this.player) { toast('You got knocked out!', 'small'); return; }
     state.kos++; store.set('kos', state.kos); toast('KO!'); updateKO(); checkUnlocks();
   }
@@ -1106,20 +1114,8 @@ class Dummy {
     const h = this.parts.head.position; this._la = this._la || new THREE.Vector3();
     this.lookAt = this._la.set(h.x - Math.sin(cam.yaw) * 6, h.y + (fp ? -Math.sin(cam.pitch) * 6 : 0), h.z - Math.cos(cam.yaw) * 6);
   }
-  // a simple wanderer: walk to a spot, look around, pick another
-  think(dt) {
-    if (this.state !== 'up') { this.want.speed = 0; return; }
-    const pel = this.parts.pelvis.position;
-    if (this.target) {
-      const dx = this.target[0] - pel.x, dz = this.target[1] - pel.z, l = Math.hypot(dx, dz);
-      this.walkT += dt;
-      if (l < 1.1 || this.walkT > 16) { this.target = null; this.idle = rand(1.5, 5); this.want.speed = 0; }
-      else { this.want.x = dx / l; this.want.z = dz / l; this.want.speed = 1.35 * this.persona.speed; }
-    } else {
-      this.want.speed = 0;
-      if ((this.idle -= dt) <= 0) { const a = rand(0, 6.283), r = rand(2, 22); this.target = [Math.cos(a) * r, Math.sin(a) * r]; this.walkT = 0; }
-    }
-  }
+  think(dt) { Mind.think(this, dt); }
+  hear(x, y, z, kind) { Mind.hear(this, x, y, z, kind); }
   locomote(dt) {
     const P = this.parts, pel = P.pelvis.position, pv = P.pelvis.velocity, stum = this.state === 'stumble';
     this.str = Math.min(1, this.str + dt * 3); const s = this.str;
@@ -1129,12 +1125,13 @@ class Dummy {
     if (this.stamina < 4) spd = Math.min(spd, 3.4);
     if (stum) spd = 0;
     if (spd > .05) {
-      const a = wrapA(Math.atan2(this.want.x, this.want.z) - this.yaw), tr = (this.player ? 10 : 4) * dt;
-      this.yaw += clamp(a, -tr, tr); if (Math.abs(a) > 1.3 && !this.player) spd *= .2;
+      const a = wrapA(Math.atan2(this.want.x, this.want.z) - this.yaw), tr = (this.player ? 10 : this.hurry ? 9 : 4) * dt;
+      this.yaw += clamp(a, -tr, tr); if (Math.abs(a) > 1.3 && !this.player && !this.hurry) spd *= .2;
     }
+    else if (this.faceTo != null && !stum) { const a = wrapA(this.faceTo - this.yaw), tr = 2.6 * dt; this.yaw += clamp(a, -tr, tr); }
     const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
     if (stum) { const k = Math.min(1, dt * 8); this.v.x += (pv.x - this.v.x) * k; this.v.z += (pv.z - this.v.z) * k; this.v.x *= 1 - dt * 2.2; this.v.z *= 1 - dt * 2.2; }
-    else { const ac = (this.player ? 16 : 7) * dt; this.v.x += clamp(this.want.x * spd - this.v.x, -ac, ac); this.v.z += clamp(this.want.z * spd - this.v.z, -ac, ac); }
+    else { const ac = (this.player ? 16 : this.hurry ? 15 : 7) * dt; this.v.x += clamp(this.want.x * spd - this.v.x, -ac, ac); this.v.z += clamp(this.want.z * spd - this.v.z, -ac, ac); }
     const planar = this.speed;
     // ---- ground, jumping and landing
     const gy = this.gy, fy = Math.min(P.footL.position.y, P.footR.position.y);
@@ -1373,12 +1370,164 @@ class Dummy {
     if (this.hold) letGo(this);
     for (const j of this.joints) world.removeConstraint(j);
     for (const b of this.list) world.removeBody(b);
-    freeSlot(this); scene.remove(this.koSprite); drop(dummies, this);
+    freeSlot(this); scene.remove(this.koSprite); drop(dummies, this); if (this.bubble) this.bubble.remove();
     if (grab && grab.d === this) endGrab();
     for (const d of dummies) if (d.hold && d.hold.d === this) letGo(d);
     if (selected === this) select(null);
   }
 }
+// ================= minds: what each person notices, how their personality reacts, and what they say
+const LINES = {
+  Cheerful: { hi: ['Hi there!', 'Hello!', 'Lovely day, huh?'], push: ['Whoa, careful!', 'Hey, easy there!'], up: ["I'm okay!", 'Ta-da!', 'Back up!'], boom: ['Wow!', 'Fireworks?'], what: ['Ooh, what was that?'], idle: ['La la la...', 'What a nice yard.', 'Such fun!'], chat: ['Nice weather!', 'Did you see that?', 'Haha, right?'], hurt: ['Ouch!'], dodge: ['Whoa!'] },
+  Grumpy: { hi: ['What?', 'Hmph.', 'Do I know you?'], push: ['Hey!', 'Watch it!', 'Personal space!'], up: ['Typical.', 'Ugh.'], boom: ['Keep it down!', 'Not again...'], what: ['What now?'], idle: ['Hmph.', 'Too loud here.'], chat: ['Whatever.', 'I suppose.', 'Hmph.'], hurt: ['Ow! Rude.'], dodge: ['Hey!'] },
+  Nervous: { hi: ['Oh! Um, hi.', "P-please don't push me."], push: ['Eek!', 'Please stop!'], up: ['Is it over?', 'Phew...'], boom: ['What was that?!', 'Run!'], what: ['D-did you hear that?'], idle: ['Is it safe here?', 'Hmm...'], chat: ['Is this place safe?', 'I heard a bang...'], hurt: ['Ow ow ow!'], dodge: ['Aah!'] },
+  Curious: { hi: ['Oh, who are you?', 'What are you up to?'], push: ['Interesting!', 'Hey, why?'], up: ['Fascinating fall.', 'Huh!'], boom: ['Ooh, let me see!'], what: ['What was that? Let me look.'], idle: ['I wonder...', "What's over there?"], chat: ['Have you tried the slide?', 'How does the fan work?'], hurt: ['Ouch, noted.'], dodge: ['Whoa, physics!'] },
+  Sleepy: { hi: ['*yawn* hi', 'Mm?'], push: ['Five more minutes...', 'Hey...'], up: ['Was I asleep?', 'Mmm...'], boom: ['Huh? What?'], what: ['Mm...?'], idle: ['*yawn*', 'Zzz...'], chat: ['So sleepy...', 'Nap time?'], hurt: ['Ow... *yawn*'], dodge: ['Wha-'] },
+  'Show-off': { hi: ['Check this out!', 'Watch me!'], push: ['Is that all?', 'Nice try!'], up: ['Nailed it!', 'Meant to do that.'], boom: ['Cool!', 'Again!'], what: ['Was that for me?'], idle: ['Looking good.', 'Anyone watching?'], chat: ['I can do a flip.', 'Saw my jump?'], hurt: ['Not a scratch!'], dodge: ['Too slow!'] },
+};
+const bubbleBox = document.createElement('div'); bubbleBox.id = 'bubbles'; document.body.append(bubbleBox);
+function say(d, kind, force) {
+  if (!d || d.player || d.dead || d.ko || (!force && simT < (d.sayT || 0))) return;
+  const arr = (LINES[d.persona.name] || {})[kind]; if (!arr) return;
+  const text = arr[Math.floor(Math.random() * arr.length)];
+  d.sayT = simT + rand(3.5, 6); d.face.talk = Math.min(1.6, .35 + text.length * .045);
+  let b = d.bubble; if (!b) { b = d.bubble = document.createElement('div'); b.className = 'bub'; bubbleBox.append(b); }
+  b.textContent = text; b.classList.add('on'); d.bubbleT = 2.8;
+}
+function bubbles(dt) {
+  for (const d of dummies) {
+    const b = d.bubble; if (!b) continue;
+    d.bubbleT -= dt;
+    if (d.bubbleT <= 0 || d.far || d.ko) { b.classList.remove('on'); if (d.bubbleT < -1 || d.ko) { b.remove(); d.bubble = null; } continue; }
+    const h = d.parts.head.position; V3.set(h.x, h.y + .3, h.z).project(camera);
+    if (V3.z > 1 || Math.abs(V3.x) > 1.05 || Math.abs(V3.y) > 1.05) { b.style.visibility = 'hidden'; continue; }
+    b.style.visibility = ''; b.style.transform = `translate(${((V3.x + 1) / 2 * innerWidth).toFixed(1)}px,${((1 - V3.y) / 2 * innerHeight).toFixed(1)}px) translate(-50%,-100%)`;
+  }
+}
+// tell everyone nearby that something happened here
+function alertAll(p, r, kind) { for (const d of dummies) { if (d.player || !d.mind) continue; const q = d.parts.pelvis.position; if ((q.x - p.x) ** 2 + (q.z - p.z) ** 2 < r * r) d.hear(p.x, p.y, p.z, kind); } }
+// is there scenery in the way at knee or chest height?
+const avA = new CANNON.Vec3(), avB = new CANNON.Vec3(), avR = new CANNON.RaycastResult(), AVO = { collisionFilterMask: 1, skipBackfaces: true };
+function blocked(x, y, z, dx, dz, dist) {
+  for (const h of [.4, 1.1]) { avA.set(x, y + h, z); avB.set(x + dx * dist, y + h, z + dz * dist); avR.reset(); world.raycastClosest(avA, avB, AVO, avR); if (avR.hasHit) return true; }
+  return false;
+}
+const Mind = {
+  init(d) { d.mind = { mode: 'idle', t: rand(.5, 3), look: new THREE.Vector3(), lookT: 0, scan: rand(0, .2), probe: 0, detour: 0, greet: -99, pushed: -99, goal: null, from: null, dir: null, mate: null, lastX: 0, lastZ: 0, stuckT: 0 }; },
+  glance(d, x, y, z, t) { const M = d.mind; M.look.set(x, y, z); M.lookT = Math.max(M.lookT, t); },
+  flee(d, x, z, t = 5) { const M = d.mind; if (M.mode !== 'flee') { d.express('scared', 2); say(d, 'boom'); } M.mode = 'flee'; M.from = [x, z]; M.t = t; },
+  dodge(d, dx, dz) { const M = d.mind, l = Math.hypot(dx, dz) || 1, s = Math.random() < .5 ? 1 : -1; M.mode = 'dodge'; M.t = .7; M.dir = [-dz / l * s, dx / l * s]; d.express('scared', 1.2); say(d, 'dodge', true); },
+  // look around every so often: flying things, bombs, the player
+  perceive(d) {
+    const M = d.mind, pel = d.parts.pelvis.position, P = d.persona;
+    // a lit bomb close by: get away from it (it is usually lying still, so check these first)
+    for (const p of projs) if (p.kind === 'bomb' && !p.dead) { const q = p.body.position; if (Math.hypot(q.x - pel.x, q.z - pel.z) < 7) return Mind.flee(d, q.x, q.z, 5); }
+    for (const b of world.bodies) {
+      if (b.type !== CANNON.Body.DYNAMIC || b.sleepState === CANNON.Body.SLEEPING || (b.userData && b.userData.dummy)) continue;
+      const dx = b.position.x - pel.x, dz = b.position.z - pel.z, dist = Math.hypot(dx, dz);
+      if (dist > 9) continue;
+      const v = b.velocity, hs = Math.hypot(v.x, v.z), sp = Math.hypot(hs, v.y);
+      if (sp > 5.5 && b.position.y < 4 && -(v.x * dx + v.z * dz) > .8 * hs * dist && M.mode !== 'dodge') { Mind.glance(d, b.position.x, b.position.y, b.position.z, 1); return Mind.dodge(d, dx, dz); }
+    }
+    if (player && !player.ko && M.mode !== 'flee') {
+      const q = player.parts.head.position, dx = q.x - pel.x, dz = q.z - pel.z, dist = Math.hypot(dx, dz);
+      if (dist < 7) {
+        Mind.glance(d, q.x, q.y, q.z, .5);
+        if (dist < 3.5 && simT - M.greet > 30) { M.greet = simT; say(d, 'hi'); if (P.social > .5) d.express('happy', 1.6); if (M.mode === 'idle') d.faceTo = Math.atan2(dx, dz); }
+        if (P.timid > .5 && dist < 2.2) Mind.flee(d, q.x, q.z, 3);
+      }
+    }
+  },
+  // where to walk: around scenery and keeping a little room from other people
+  steer(d, dx, dz, dt) {
+    const M = d.mind, pel = d.parts.pelvis.position;
+    let l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+    for (const o of dummies) {
+      if (o === d) continue; const q = o.parts.pelvis.position, ox = pel.x - q.x, oz = pel.z - q.z, r = Math.hypot(ox, oz);
+      if (r < 1.3 && r > .01) { const k = (1.3 - r) * 1.5 / r; dx += ox * k; dz += oz * k; }
+    }
+    l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+    if ((M.probe -= dt) <= 0) {
+      M.probe = .3; M.detour = 0;
+      if (blocked(pel.x, d.gy, pel.z, dx, dz, 1.6)) {
+        for (const a of [.6, -.6, 1.2, -1.2, 1.9, -1.9, 2.6, -2.6]) { const c = Math.cos(a), s = Math.sin(a); if (!blocked(pel.x, d.gy, pel.z, dx * c + dz * s, dz * c - dx * s, 1.6)) { M.detour = a; break; } }
+        if (!M.detour) M.t = Math.min(M.t, .2);
+      }
+    }
+    if (M.detour) { const c = Math.cos(M.detour), s = Math.sin(M.detour), rx = dx * c + dz * s; dz = dz * c - dx * s; dx = rx; }
+    d.want.x = dx; d.want.z = dz; d.faceTo = null;
+  },
+  think(d, dt) {
+    const M = d.mind, P = d.persona, pel = d.parts.pelvis.position;
+    M.lookT -= dt;
+    if (d.state !== 'up') { d.want.speed = 0; d.lookAt = M.lookT > 0 ? M.look : null; return; }
+    // just back on their feet (or caught a stumble): say something, and remember who pushed them
+    if (d.justUp) {
+      d.justUp = false;
+      const pushed = simT - M.pushed < 10;
+      say(d, pushed ? 'push' : 'up', true);
+      if (pushed && player) {
+        const q = player.parts.head.position; Mind.glance(d, q.x, q.y, q.z, 2.5);
+        if (P.timid > .5) Mind.flee(d, q.x, q.z, 3); else d.express(P.angry ? 'angry' : P.social > .8 ? 'happy' : 'surprised', 2);
+      } else if (d.cond.head < 60 || d.avg() < 70) d.express('dizzy', 2);
+    }
+    if ((M.scan -= dt) <= 0) { M.scan = .2; Mind.perceive(d); }
+    M.t -= dt;
+    const walk = 1.35 * P.speed;
+    d.crouch += ((M.mode === 'dodge' ? .65 : 0) - d.crouch) * Math.min(1, dt * 8);
+    switch (M.mode) {
+      case 'flee': {
+        const dx = pel.x - M.from[0], dz = pel.z - M.from[1];
+        if (M.t <= 0 || Math.hypot(dx, dz) > 11) { M.mode = 'idle'; M.t = rand(1, 3); break; }
+        Mind.steer(d, dx, dz, dt); d.want.speed = 3.4 * P.speed; break;
+      }
+      case 'dodge':
+        if (M.t <= 0) { M.mode = 'idle'; M.t = rand(.5, 1.5); break; }
+        d.want.x = M.dir[0]; d.want.z = M.dir[1]; d.want.speed = 3; break;
+      case 'walk': case 'go': {
+        const dx = M.goal[0] - pel.x, dz = M.goal[1] - pel.z, dist = Math.hypot(dx, dz);
+        // stuck against something: give up on this spot
+        if ((M.stuckT += dt) > 2.5) { M.stuckT = 0; if (Math.hypot(pel.x - M.lastX, pel.z - M.lastZ) < .4) M.t = 0; M.lastX = pel.x; M.lastZ = pel.z; }
+        if (dist < (M.mode === 'go' ? 2.6 : 1.1) || M.t <= 0) { if (M.mode === 'go') d.faceTo = Math.atan2(dx, dz); M.mode = 'idle'; M.t = rand(2, 6); d.want.speed = 0; break; }
+        Mind.steer(d, dx, dz, dt); d.want.speed = walk;
+        if (M.lookT <= 0 && M.mode === 'go') Mind.glance(d, M.goal[0], 1, M.goal[1], .3);
+        break;
+      }
+      case 'chat': {
+        const o = M.mate;
+        if (!o || o.dead || o.state !== 'up' || M.t <= 0 || !o.mind || o.mind.mate !== d) { M.mode = 'idle'; M.mate = null; M.t = rand(2, 5); break; }
+        const q = o.parts.head.position; d.faceTo = Math.atan2(q.x - pel.x, q.z - pel.z); Mind.glance(d, q.x, q.y, q.z, .5);
+        d.want.speed = 0;
+        if (M.talker && !(o.bubble && o.bubbleT > 0) && simT > (d.sayT || 0)) { say(d, 'chat', true); M.talker = false; o.mind.talker = true; if (Math.random() < .3) d.express('happy', 1.5); }
+        break;
+      }
+      default: {
+        d.want.speed = 0;
+        if (M.lookT <= 0 && Math.random() < dt * .6) { const a = d.yaw + rand(-1.3, 1.3); Mind.glance(d, pel.x + Math.sin(a) * 6, pel.y + rand(-.3, 1.2), pel.z + Math.cos(a) * 6, rand(1.2, 3)); }
+        if (Math.random() < dt * .04) say(d, 'idle');
+        if (M.t <= 0) {
+          // sometimes strike up a chat with someone standing nearby, otherwise wander somewhere new
+          const mate = Math.random() < P.social * .6 && dummies.find(o => o !== d && !o.player && o.mind && o.state === 'up' && o.mind.mode === 'idle' && o.parts.pelvis.position.distanceTo(pel) < 4.5);
+          if (mate) { M.mode = mate.mind.mode = 'chat'; M.mate = mate; mate.mind.mate = d; M.t = mate.mind.t = rand(6, 10); M.talker = true; mate.mind.talker = false; break; }
+          const a = rand(0, 6.283), r = rand(3, 22); M.mode = 'walk'; M.goal = [Math.cos(a) * r, Math.sin(a) * r]; M.t = 18; M.stuckT = 0; M.lastX = pel.x; M.lastZ = pel.z;
+        }
+      }
+    }
+    d.hurry = M.mode === 'flee' || M.mode === 'dodge';
+    d.lookAt = M.lookT > 0 ? M.look : null;
+  },
+  hear(d, x, y, z, kind) {
+    const M = d.mind, P = d.persona, pel = d.parts.pelvis.position, dist = Math.hypot(x - pel.x, z - pel.z);
+    if (!d.active || d.state === 'getup') return;
+    Mind.glance(d, x, y, z, 2.2);
+    if (kind === 'horn') return;
+    d.express('surprised', 1.1);
+    if (Math.random() < .55) say(d, kind === 'boom' || kind === 'bang' ? 'boom' : 'what');
+    if ((kind === 'boom' || kind === 'bang') && P.timid > .5 && dist < 20) Mind.flee(d, x, z, 4);
+    else if (P.curious > .7 && dist > 3 && dist < 25 && M.mode !== 'flee' && M.mode !== 'chat') { M.mode = 'go'; M.goal = [x, z]; M.t = 9; M.stuckT = 0; }
+    else if (M.mode === 'idle' || M.mode === 'chat') d.faceTo = Math.atan2(x - pel.x, z - pel.z);
+  },
+};
 function standUp(d) { d.seat = null; d.setState('getup'); }
 function letGo(d, throwIt) {
   const h = d.hold; if (!h) return; d.hold = null;
@@ -1551,7 +1700,7 @@ function killProj(p) {
 }
 function explode(p, R = 8, power = 17, dmg = 90) {
   const P = new THREE.Vector3(p.x, p.y, p.z);
-  fxBoom(P, R); sfx.boom(P);
+  fxBoom(P, R); sfx.boom(P); alertAll(P, 40, 'boom');
   const hit = new Set();
   for (const b of world.bodies) {
     if (b.type !== CANNON.Body.DYNAMIC) continue;
@@ -1574,7 +1723,7 @@ function fireCannon(target, dir) {
   b.position.set(start.x, start.y, start.z); b.velocity.set(d.x * 50, d.y * 50, d.z * 50);
   addProj('ball', b, new THREE.Mesh(ballGeo, ballMat), 12);
   emit(start, { color: 0xb9b3ab, life: .8, size: 1, grow: 2, vx: d.x * 4, vy: d.y * 4 + 1, vz: d.z * 4, op: .6 });
-  sfx.boom(start); shake(.15);
+  sfx.boom(start); shake(.15); alertAll(start, 25, 'bang');
 }
 function anvilMesh() {
   const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: 0x3a3d44, roughness: .35, metalness: .7 });
@@ -1628,14 +1777,14 @@ function attachBalloon(body, pt) {
 function worldPoint(a, out) { a.body.quaternion.vmult(a.local, _v); return out.set(a.body.position.x + _v.x, a.body.position.y + _v.y, a.body.position.z + _v.z); }
 function popBalloon(bl, silent) {
   scene.remove(bl.obj); scene.remove(bl.line); drop(balloons, bl);
-  if (!silent) { sfx.pop(bl.pos); for (let i = 0; i < 8; i++) emit(bl.pos, { color: BCOL[i % 5], add: false, star: true, life: .5, size: .25, vx: rand(-5, 5), vy: rand(-2, 5), vz: rand(-5, 5), grav: 6 }); }
+  if (!silent) { sfx.pop(bl.pos); alertAll(bl.pos, 10, 'pop'); for (let i = 0; i < 8; i++) emit(bl.pos, { color: BCOL[i % 5], add: false, star: true, life: .5, size: .25, vx: rand(-5, 5), vy: rand(-2, 5), vz: rand(-5, 5), grav: 6 }); }
 }
 function smack(hit, dir) {
   const b = hit.body, d = b.userData && b.userData.dummy;
   const k = d ? 1 : Math.min(1, 30 / b.mass);
   if (d) { d.addVel(dir.x, dir.y, dir.z, 7); d.hurt(b.userData.part, 22); d.stunFor(2.6); }
   b.velocity.x += dir.x * 16 * k; b.velocity.y += dir.y * 16 * k; b.velocity.z += dir.z * 16 * k; b.wakeUp();
-  fxPow(hit.point.x, hit.point.y, hit.point.z, 18); sfx.smack(hit.point); shake(.12);
+  fxPow(hit.point.x, hit.point.y, hit.point.z, 18); sfx.smack(hit.point); shake(.12); alertAll(hit.point, 12, 'smack');
 }
 
 // ================= physics step hooks
@@ -1668,7 +1817,7 @@ function preStep(dt) {
 function postStep(dt) {
   simT += dt;
   for (const b of train) if (b.position.x > 250) b.position.x -= 520;
-  const lx = train[0].position.x; if (lx > -80 && lx - TR_SPEED * dt <= -80) sfx.horn(V3.set(lx, 2, TRACK_Z));
+  const lx = train[0].position.x; if (lx > -80 && lx - TR_SPEED * dt <= -80) { sfx.horn(V3.set(lx, 2, TRACK_Z)); alertAll(V3, 60, 'horn'); }
   LP.cd -= dt;
   for (const d of dummies) {
     const p = d.parts.pelvis.position;
@@ -1961,7 +2110,7 @@ function push() {
   }
   if (!best) return;
   const d = best.userData && best.userData.dummy;
-  if (d) { d.shove(fx, fz, 5.2); d.hurt(best.userData.part, 3); }
+  if (d) { d.shove(fx, fz, 5.2); d.hurt(best.userData.part, 3); if (d.mind) { d.mind.pushed = simT; if (d.persona.angry) d.express('angry', 2); } }
   else { const k = Math.min(1, 40 / best.mass); best.velocity.x += fx * 9 * k; best.velocity.y += 2 * k; best.velocity.z += fz * 9 * k; best.wakeUp(); }
   fxPow(best.position.x, best.position.y, best.position.z, 10); sfx.smack(best.position); shake(.08);
 }
@@ -2049,6 +2198,7 @@ function visuals(dt, t) {
   }
   if (player) { const fl = String(player.flopped); if (flopBtn.getAttribute('aria-pressed') !== fl) flopBtn.setAttribute('aria-pressed', fl); }
   for (const d of dummies) { d.beat(dt); faceTick(d, dt, t); }
+  bubbles(dt);
   if ((scanT += dt) > .2) { scanT = 0; scanDirty = true; renderScan(); }
 }
 function frame(t) {
