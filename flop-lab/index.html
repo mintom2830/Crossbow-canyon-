@@ -682,12 +682,14 @@ dozer({ x: -16, z: -28, ry: .35 }); sedan({ x: 14, z: -26, ry: -.4 }, 0x2f63b8);
   slab(R.x, 0, R.z + h + 1.05 + .17, R.x, top, R.z + h, .7);
   prop(L, R.x, R.z, 0, pmat(.6), sbox(h, top / 2, h, R.x, top / 2, R.z));
 }
-for (const P of [{ x: -44, z: -6, ry: Math.PI / 2 }, { x: -44, z: 6, ry: Math.PI / 2 }, { x: 46, z: 6, ry: -Math.PI / 2 }, { x: 22, z: 26, ry: Math.PI }, { x: -24, z: 26, ry: Math.PI }]) { // benches
+const BENCHES = [];
+for (const P of [{ x: -8, z: 15.5, ry: Math.PI }, { x: 12, z: -15.5, ry: 0 }, { x: -44, z: -6, ry: Math.PI / 2 }, { x: -44, z: 6, ry: Math.PI / 2 }, { x: 46, z: 6, ry: -Math.PI / 2 }, { x: 22, z: 26, ry: Math.PI }, { x: -24, z: 26, ry: Math.PI }]) { // benches
   const WD = 0x9a6b3f, MT = 0x2f3135, L = [];
   for (const z of [-.15, 0, .15]) L.push([bx(1.8, .05, .12, 0, .45, z), WD]);
   for (const y of [.66, .82]) L.push([bx(1.8, .11, .04, 0, y, -.27, -.15), WD]);
   for (const x of [-.8, .8]) L.push([bx(.06, .45, .44, x, .225, 0), MT], [bx(.06, .52, .06, x, .7, -.26, -.15), MT]);
   prop(L, P.x, P.z, P.ry, pmat(.7), pbox(P, .9, .24, .24, 0, .24, 0)); pbox(P, .9, .16, .04, 0, .74, -.27);
+  BENCHES.push(P);
 }
 { // lamp posts round the edge
   const L = [], D = 0x3a3d42;
@@ -697,6 +699,257 @@ for (const P of [{ x: -44, z: -6, ry: Math.PI / 2 }, { x: -44, z: 6, ry: Math.PI
     sbox(.13, 3.2, .13, x, 3.2, z);
   }
   prop(L, 0, 0, 0, pmat(.5, .4));
+}
+
+// ================= the park, the test track and the gym: loose props with their own mass, friction and bounce
+const woodMat = new CANNON.Material('wood'), metalMat = new CANNON.Material('metal'), rubberMat = new CANNON.Material('rubber'), iceMat = new CANNON.Material('ice'), stoneMat = new CANNON.Material('stone'), casterMat = new CANNON.Material('caster');
+{
+  // cannon-es holds a friction impulse to a limit given as a force, so at 60 steps a second any friction value acts 60 times stronger:
+  // these surfaces use real-world coefficients, scaled to match
+  const MU = 1 / 60, cm = (a, b, friction, restitution) => world.addContactMaterial(new CANNON.ContactMaterial(a, b, { friction: friction * MU, restitution }));
+  cm(iceMat, partMat, .03, 0); cm(rubberMat, partMat, 1, .5); cm(woodMat, partMat, .6, .1); cm(metalMat, partMat, .4, .08); cm(stoneMat, partMat, .7, .04);
+  for (const m of [woodMat, metalMat, rubberMat, stoneMat, casterMat]) cm(iceMat, m, .02, .05);
+  cm(woodMat, groundMat, .5, .1); cm(metalMat, groundMat, .4, .22); cm(rubberMat, groundMat, .9, .8); cm(stoneMat, groundMat, .7, .04); cm(casterMat, groundMat, .02, .05);
+  cm(rubberMat, rubberMat, 1, .85); cm(rubberMat, woodMat, .8, .62); cm(rubberMat, metalMat, .7, .62); cm(rubberMat, stoneMat, .8, .6);
+  cm(woodMat, woodMat, .45, .1); cm(metalMat, metalMat, .3, .18); cm(woodMat, metalMat, .4, .12);
+}
+// places to sit: each has a spot, a facing and who is sitting there; ones on loose chairs follow the chair
+const SEATS = [], ev = Array.from({ length: 4 }, () => new CANNON.Vec3());
+function seatAt(P, lx, ly, lz, turn = 0) {
+  const c = Math.cos(P.ry || 0), s = Math.sin(P.ry || 0), S = { x: P.x + c * lx + s * lz, y: ly, z: P.z - s * lx + c * lz, yaw: (P.ry || 0) + turn, floor: 0, by: null };
+  SEATS.push(S); return S;
+}
+const seatFree = S => !(S.by && S.by.seat === S && !S.by.dead) && !S.tipped;
+function nearSeat(x, z, r, d) {
+  let best = null, bd = r * r;
+  for (const S of SEATS) { if (S.sync) S.sync(); if (!seatFree(S) && S.by !== d) continue; const q = (S.x - x) ** 2 + (S.z - z) ** 2; if (q < bd) { bd = q; best = S; } }
+  return best;
+}
+// loose props remember where they started, so the yard can be put back
+const loose = [];
+function looseProp(body, list, mat, oy = 0) {
+  const g = bake(list); if (oy) g.translate(0, -oy, 0);
+  const m = mesh(g, mat); world.addBody(body); link(m, body); pickables.push(m);
+  body.aabbNeedsUpdate = true; body.sleepSpeedLimit = body.sleepSpeedLimit || .2; body.sleepTimeLimit = .8;
+  loose.push({ body, p: body.position.clone(), q: body.quaternion.clone() }); body.sleep(); return body;
+}
+function resetLoose() {
+  for (const l of loose) { const b = l.body; b.position.copy(l.p); b.quaternion.copy(l.q); b.velocity.setZero(); b.angularVelocity.setZero(); b.aabbNeedsUpdate = true; b.sleep(); }
+  for (const S of SEATS) S.by = null;
+}
+for (const P of BENCHES) for (const lx of [-.45, .45]) seatAt(P, lx, .475, .02);
+const QUP = (ax, a) => new CANNON.Quaternion().setFromAxisAngle(ax, a);
+function barrel(x, z, col, lying = 0) {
+  const b = new CANNON.Body({ mass: 16, material: metalMat, shape: new CANNON.Cylinder(.3, .3, .9, 14), angularDamping: .08 });
+  b.position.set(x, lying ? .3 : .45, z); if (lying) b.quaternion.copy(QUP(new CANNON.Vec3(Math.cos(lying), 0, Math.sin(lying)), Math.PI / 2));
+  const dk = new THREE.Color(col).multiplyScalar(.62).getHex(), L = [[cyl(.3, .9, 0, 0, 0, 0, 0, 22), col], [cyl(.27, .02, 0, .451, 0, 0, 0, 22), dk], [cyl(.05, .03, .14, .46, .1, 0, 0, 8), 0x9aa1a8]];
+  for (const y of [-.43, -.15, .15, .43]) L.push([place(new THREE.TorusGeometry(.3, .022, 6, 28), 0, y, 0, 1, 1, 1, Math.PI / 2), dk]);
+  return looseProp(b, L, pmat(.42, .35));
+}
+function chair(x, z, ry, col = 0xb07a45) {
+  // origin at the chair's balance point, so it tips over like a real one
+  const oy = .4, b = new CANNON.Body({ mass: 5, material: woodMat, angularDamping: .1 });
+  b.addShape(new CANNON.Box(new CANNON.Vec3(.22, .025, .22)), new CANNON.Vec3(0, .475 - oy, 0));
+  b.addShape(new CANNON.Box(new CANNON.Vec3(.22, .2, .02)), new CANNON.Vec3(0, .73 - oy, -.2));
+  for (const [lx, lz] of [[-.19, -.19], [.19, -.19], [-.19, .19], [.19, .19]]) b.addShape(new CANNON.Box(new CANNON.Vec3(.022, .225, .022)), new CANNON.Vec3(lx, .225 - oy, lz));
+  b.position.set(x, oy + .005, z); b.quaternion.copy(QUP(UPV, ry));
+  const L = [[bx(.46, .05, .46, 0, .475, 0), col], [bx(.44, .08, .03, 0, .82, -.2), col], [bx(.44, .07, .03, 0, .64, -.2), col]];
+  for (const [lx, lz] of [[-.19, -.19], [.19, -.19], [-.19, .19], [.19, .19]]) L.push([bx(.044, .45, .044, lx, .225, lz), 0x6e4b2c]);
+  for (const lx of [-.19, .19]) L.push([bx(.044, .45, .044, lx, .7, -.2), 0x6e4b2c]);
+  looseProp(b, L, pmat(.75), oy);
+  const S = { by: null, x, y: .5, z, yaw: ry, floor: 0, sync() {
+    const q = b.quaternion, up = q.vmult(UPV, ev[0]); this.tipped = up.y < .8;
+    const p = q.vmult(ev[1].set(0, .5 - oy, .02), ev[1]); this.x = b.position.x + p.x; this.y = b.position.y + p.y; this.z = b.position.z + p.z;
+    const f = q.vmult(FWD, ev[2]); this.yaw = Math.atan2(f.x, f.z); this.floor = this.y - .5;
+  } };
+  SEATS.push(S); return b;
+}
+// a rock: a lumpy ball, the same lump on every face that shares a corner so there are no cracks
+function rockGeo(r, sx, sy, sz, seed) {
+  const g = new THREE.IcosahedronGeometry(1, 2), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), n = 1 + .16 * Math.sin(x * 4.1 + seed) * Math.cos(y * 3.7 + seed * 2.3) + .09 * Math.sin(z * 6.3 + seed * 3.1) + .05 * Math.cos((x + z) * 9 + seed);
+    p.setXYZ(i, x * n * r * sx, Math.max(y * n * r * sy, -r * sy * .55), z * n * r * sz);
+  }
+  g.computeVertexNormals(); return g;
+}
+const rockMat = new THREE.MeshStandardMaterial({ color: 0xc4beb1, map: stoneTex, roughness: .95, flatShading: true });
+const PARK = { x0: -51, x1: -27, z0: 11, z1: 29 };
+const grassMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide });
+const grassTime = { value: 0 };
+grassMat.onBeforeCompile = sh => {
+  sh.uniforms.uTime = grassTime;
+  sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    float gh = max(position.y, 0.0); vec4 gw = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+    float gs = sin(uTime * 1.6 + gw.x * .31 + gw.z * .23) * .6 + sin(uTime * 3.1 + gw.x * .9 - gw.z * .5) * .25;
+    transformed.x += gs * gh * gh * 1.6; transformed.z += cos(uTime * 1.2 + gw.z * .37) * gh * gh * .7;`);
+  // both sides of a blade are lit like its front, so blades never turn black when seen from behind
+  sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replaceAll('normal *= faceDirection;', ''));
+};
+{ // the park: a lawn with trees, rocks, a picnic table, a cafe table and chairs, barrels, balls and a push cart
+  const { x0, x1, z0, z1 } = PARK, w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+  const lt = grassTex.clone(); lt.needsUpdate = true; lt.repeat.set(w / 6, d / 6);
+  const lawn = mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshStandardMaterial({ map: lt, roughness: 1, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }), cx, .02, cz, false);
+  lawn.rotation.x = -Math.PI / 2; lawn.userData.body = groundBody; pickables.push(lawn);
+  prop([[bx(w + .3, .1, .15, cx, .05, z0), 0x9c9a92], [bx(w + .3, .1, .15, cx, .05, z1), 0x9c9a92], [bx(.15, .1, d, x0, .05, cz), 0x9c9a92], [bx(.15, .1, d, x1, .05, cz), 0x9c9a92]], 0, 0, 0, pmat(.9)).castShadow = false;
+  // trees, each with a trunk you bump into
+  const trees = [[-47, 14.5, 1.1], [-33, 26, 1.25], [-48.5, 25.5, .95], [-29.5, 13.5, .9]];
+  for (const [x, z, s] of trees) {
+    const L = [[cyl(.2 * s, 3.2 * s, 0, 1.6 * s, 0, 0, 0, 10, .3 * s), 0x6b4a2f]];
+    for (const [ox, oy, oz, r, c] of [[0, 3.9, 0, 1.6, 0x4f8c37], [.8, 3.4, .4, 1.15, 0x5b9a3e], [-.7, 3.5, -.3, 1.2, 0x467f31], [.1, 4.7, -.2, 1.05, 0x5f9f42]]) L.push([place(new THREE.IcosahedronGeometry(r * s, 1), ox * s, oy * s, oz * s), c]);
+    const b = new CANNON.Body({ mass: 0, material: woodMat, shape: new CANNON.Cylinder(.26 * s, .32 * s, 3.2 * s, 10) }); b.position.set(x, 1.6 * s, z); world.addBody(b);
+    prop(L, x, z, rand(0, 6), pmat(.9), b);
+  }
+  // rocks: big ones to climb on, small loose ones to roll about
+  [[-49.3, 19, 1.25, 1.2, .8, 1, 1], [-37, 27.3, .95, 1.3, .7, .9, 2], [-44.5, 12.4, .7, 1, .75, 1.2, 3]].forEach(([x, z, r, sx, sy, sz, seed]) => {
+    const b = new CANNON.Body({ mass: 0, material: stoneMat, shape: new CANNON.Sphere(r * Math.min(sx, sz) * .98) }); b.position.set(x, r * sy * .45 - r * Math.min(sx, sz) * .98 + r * sy * .1, z); world.addBody(b);
+    const m = mesh(rockGeo(r, sx, sy, sz, seed), rockMat, x, r * sy * .45, z); m.userData.body = b; pickables.push(m);
+    b.position.y = m.position.y + r * sy * .9 - r * Math.min(sx, sz) * .98;
+  });
+  [[-35, 13.5, .32, 4], [-34.2, 14.3, .26, 5], [-29.2, 24, .36, 6]].forEach(([x, z, r, seed]) => {
+    const b = new CANNON.Body({ mass: Math.round(r * r * r * 900), material: stoneMat, shape: new CANNON.Sphere(r * .95), angularDamping: .35, linearDamping: .05 }); b.position.set(x, r * .95, z);
+    const m = mesh(rockGeo(r, 1, .95, 1.05, seed), rockMat); world.addBody(b); link(m, b); pickables.push(m); b.aabbNeedsUpdate = true; b.sleep();
+    loose.push({ body: b, p: b.position.clone(), q: b.quaternion.clone() });
+  });
+  // picnic table with its own benches (people can sit along both sides)
+  { const P = { x: -40, z: 20, ry: 0 }, WD = 0xa8743f, L = [[bx(2.2, .06, .82, 0, .76, 0), WD]];
+    for (const s of [-1, 1]) { L.push([bx(2.2, .05, .3, 0, .45, s * .66), WD]); for (const lx of [-.85, .85]) L.push([beam(lx, 0, s * .78, lx, .74, s * .1, .07), 0x7a5230], [bx(.07, .07, 1.6, lx, .42, 0), 0x7a5230]); }
+    prop(L, P.x, P.z, P.ry, pmat(.75), pbox(P, 1.1, .04, .41, 0, .76, 0)); for (const s of [-1, 1]) { pbox(P, 1.1, .03, .15, 0, .45, s * .66); for (const lx of [-.5, .5]) seatAt(P, lx, .475, s * .66, s > 0 ? Math.PI : 0); }
+    for (const lx of [-.85, .85]) pbox(P, .04, .38, .7, lx, .38, 0); }
+  // cafe table and loose chairs
+  { const x = -31.5, z = 19.5; const b = new CANNON.Body({ mass: 0, material: woodMat }); b.addShape(new CANNON.Cylinder(.48, .48, .05, 16), new CANNON.Vec3(0, .73, 0)); b.addShape(new CANNON.Cylinder(.05, .05, .7, 8), new CANNON.Vec3(0, .36, 0)); b.position.set(x, 0, z); world.addBody(b);
+    prop([[cyl(.48, .05, 0, .73, 0, 0, 0, 28), 0xe9e4d8], [cyl(.045, .7, 0, .36, 0, 0, 0, 10), 0x3a3d42], [cyl(.28, .03, 0, .015, 0, 0, 0, 20), 0x3a3d42]], x, z, 0, pmat(.5, .2), b);
+    for (const [a, c] of [[0, 0x3f7fbf], [2.1, 0xc8503a], [4.2, 0x5fa34a]]) chair(x + Math.sin(a) * .85, z + Math.cos(a) * .85, a + Math.PI, c);
+    chair(-36.2, 15.2, .6); }
+  // bouncy rubber balls
+  for (const [x, z, c1, c2] of [[-42.5, 15.5, 0xe5483c, 0xf4f1e8], [-37.5, 23.5, 0x2f7fd8, 0xffc21a], [-30, 27, 0x3fae5a, 0xf4f1e8]]) {
+    const g = new THREE.SphereGeometry(.4, 24, 16), p = g.attributes.position, col = new Float32Array(p.count * 3), A = new THREE.Color(c1), B = new THREE.Color(c2);
+    for (let i = 0; i < p.count; i++) { const k = (Math.floor((Math.atan2(p.getZ(i), p.getX(i)) + Math.PI) / (Math.PI / 3)) % 2) ? A : B; col.set([k.r, k.g, k.b], i * 3); }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const b = new CANNON.Body({ mass: 1.2, material: rubberMat, shape: new CANNON.Sphere(.4), linearDamping: .08, angularDamping: .15 }); b.position.set(x, .4, z);
+    const m = mesh(g, pmat(.45)); world.addBody(b); link(m, b); pickables.push(m); b.aabbNeedsUpdate = true; b.sleep(); loose.push({ body: b, p: b.position.clone(), q: b.quaternion.clone() });
+  }
+  // barrels by the path, two on their sides ready to roll
+  barrel(-24.2, 15.4, 0x2f6fb5); barrel(-23.5, 16.1, 0xc8402f); barrel(-24.4, 16.5, 0x3a8f4a); barrel(-22.8, 15.2, 0xe0a020); barrel(-22.6, 18, 0x2f6fb5, .3); barrel(-23.4, 19.4, 0xc8402f, -.2);
+  // a push cart on caster wheels that glide every way
+  { const oy = .38, b = new CANNON.Body({ mass: 22, material: woodMat, angularDamping: .3, linearDamping: .06 });
+    b.addShape(new CANNON.Box(new CANNON.Vec3(.62, .04, .42)), new CANNON.Vec3(0, .52 - oy, 0));
+    for (const [hx, hz, lx, lz] of [[.62, .02, 0, .41], [.62, .02, 0, -.41], [.02, .42, .61, 0], [.02, .42, -.61, 0]]) b.addShape(new CANNON.Box(new CANNON.Vec3(hx, .12, hz)), new CANNON.Vec3(lx, .66 - oy, lz));
+    for (const [lx, lz] of [[-.5, -.32], [.5, -.32], [-.5, .32], [.5, .32]]) { const s = new CANNON.Sphere(.12); b.addShape(s, new CANNON.Vec3(lx, .12 - oy, lz)); s.material = casterMat; }
+    b.position.set(-26, oy, 22.5); b.quaternion.copy(QUP(UPV, .4));
+    const L = [[bx(1.24, .08, .84, 0, .52, 0), 0x2f6fb5], [bx(1.24, .24, .04, 0, .66, .41), 0x2f6fb5], [bx(1.24, .24, .04, 0, .66, -.41), 0x2f6fb5], [bx(.04, .24, .84, .61, .66, 0), 0x2f6fb5], [bx(.04, .24, .84, -.61, .66, 0), 0x2f6fb5]];
+    for (const [lx, lz] of [[-.5, -.32], [.5, -.32], [-.5, .32], [.5, .32]]) L.push([wheel(.12, .07, lx, .12, lz, 14), 0x1c1d20], [bx(.05, .3, .05, lx, .33, lz), 0x9aa1a8]);
+    L.push([beam(-.62, .62, -.35, -.95, 1.05, -.35, .04), 0x9aa1a8], [beam(-.62, .62, .35, -.95, 1.05, .35, .04), 0x9aa1a8], [beam(-.95, 1.05, -.38, -.95, 1.05, .38, .05), 0x2a2d33]);
+    // the cart's own shapes carry their materials: the wheels glide, the tray is wood
+    looseProp(b, L, pmat(.5, .2), oy); }
+  // swaying grass, everywhere on the lawn except under the trees and rocks
+  const blade = new THREE.BufferGeometry(), V = [], C = [], N = [], base = new THREE.Color(0x3f6f2a), tip = new THREE.Color(0x9cc65a);
+  for (let k = 0; k < 5; k++) {
+    const a = k / 5 * Math.PI + rand(-.3, .3), h = rand(.12, .25), wd = .026, ox = rand(-.07, .07), oz = rand(-.07, .07), lx = Math.cos(a) * wd, lz = Math.sin(a) * wd, tx = rand(-.05, .05), tz = rand(-.05, .05);
+    V.push(ox - lx, 0, oz - lz, ox + lx, 0, oz + lz, ox + tx, h, oz + tz);
+    for (const c of [base, base, tip]) C.push(c.r, c.g, c.b);
+    N.push(0, 1, 0, 0, 1, 0, 0, 1, 0);
+  }
+  blade.setAttribute('position', new THREE.Float32BufferAttribute(V, 3)); blade.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); blade.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+  const count = matchMedia('(pointer:coarse)').matches ? 1800 : 3200, grass = new THREE.InstancedMesh(blade, grassMat, count), o = new THREE.Object3D(), tint = new THREE.Color();
+  let n = 0, tries = 0;
+  while (n < count && tries++ < count * 4) {
+    const x = rand(x0 + .3, x1 - .3), z = rand(z0 + .3, z1 - .3);
+    if (trees.some(([tx, tz]) => (x - tx) ** 2 + (z - tz) ** 2 < .5) || (x > -41.5 && x < -38.5 && z > 18.8 && z < 21.2) || (x - -49.3) ** 2 + (z - 19) ** 2 < 1.8 || (x - -37) ** 2 + (z - 27.3) ** 2 < 1.1) continue;
+    o.position.set(x, .02, z); o.rotation.set(0, rand(0, 6.28), 0); o.scale.setScalar(rand(.7, 1.2)); o.updateMatrix(); grass.setMatrixAt(n, o.matrix);
+    grass.setColorAt(n, tint.setRGB(rand(.82, 1.04), rand(.88, 1.08), rand(.75, 1))); n++;
+  }
+  grass.count = n; grass.receiveShadow = true; grass.castShadow = false; scene.add(grass);
+}
+// the test track: three ramps (ice, concrete, rubber) up to a deck, real stairs down the back, and a lift to a high platform
+const LIFT = { x: 46, z: 12, t: 0, body: null, lo: .1, hi: 3 };
+{
+  const H = 1.5, zA = 9, zB = 16, zC = 19, lanes = [[33.5, iceMat, 0xbfe3f2, .12, 'ICE'], [36.5, null, 0xb5b3ad, .9, 'CONCRETE'], [39.5, rubberMat, 0x2b2c30, .95, 'RUBBER']], hw = 1.4;
+  const ST = 0x6f7781, L = [];
+  for (const [x, mat, col, rough, label] of lanes) {
+    slab(x, 0, zA, x, H, zB, hw, .15, mat);
+    const s = span(x, 0, zA, x, H, zB), g = new THREE.BoxGeometry(hw * 2, .3, s.len).applyQuaternion(s.q).translate(s.c.x - s.up.x * .15, s.c.y - s.up.y * .15, s.c.z - s.up.z * .15);
+    const m = mesh(g, new THREE.MeshStandardMaterial({ color: col, roughness: rough, metalness: mat === iceMat ? .05 : 0 })); pickables.push(m);
+    // the sign painted on the ground at the foot of each ramp
+    const tex = ctex(256, 64, (c, w, h) => { c.fillStyle = 'rgba(0,0,0,0)'; c.fillRect(0, 0, w, h); c.font = '800 46px "Barlow Condensed", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#f4f2ea'; c.fillText(label, w / 2, h / 2 + 2); });
+    const sign = mesh(new THREE.PlaneGeometry(2.4, .6), new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: .9, ...decal }), x, .03, zA - .8, false); sign.rotation.x = -Math.PI / 2; sign.rotation.z = Math.PI;
+    sign.userData.body = groundBody; pickables.push(sign);
+    for (const k of [-1, 1]) L.push([beam(x + k * (hw + .05), .01, zA, x + k * (hw + .05), H + .01, zB, .1, .12), 0xffc21a]);
+  }
+  const deckX = (lanes[0][0] + lanes[2][0]) / 2, deckW = lanes[2][0] - lanes[0][0] + hw * 2 + .2;
+  sbox(deckW / 2, .15, (zC - zB) / 2, deckX, H - .15, (zB + zC) / 2);
+  L.push([bx(deckW, .3, zC - zB, deckX, H - .15, (zB + zC) / 2), 0x8d939a]);
+  for (const x of [deckX - deckW / 2 + .2, deckX + deckW / 2 - .2]) for (const z of [zB + .2, zC - .2]) L.push([bx(.24, H - .3, .24, x, (H - .3) / 2, z), ST]);
+  for (const x of lanes.map(l => l[0])) L.push([bx(.2, H * .6, .2, x, H * .3, zB - 2.5), ST]);
+  // real steps down the back, one box each, so feet have to find every tread
+  const steps = 8, rise = H / steps, run = .5;
+  for (let i = 1; i < steps; i++) {
+    const top = H - i * rise, zc = zC + (i - .5) * run;
+    sbox(deckW / 2, top / 2, run / 2, deckX, top / 2, zc); L.push([bx(deckW, top, run, deckX, top / 2, zc), i % 2 ? 0xa3a8ae : 0x989da3], [bx(deckW + .02, .03, .06, deckX, top - .015, zc - run / 2 + .03), 0xffc21a]);
+  }
+  prop(L, 0, 0, 0, pmat(.7, .1));
+  // the lift: a platform that rides up to a high deck and back down on a timer
+  const { x, z, hi } = LIFT, deckZ = z + 1.25 + 1.6;
+  const lb = new CANNON.Body({ mass: 0, type: CANNON.Body.KINEMATIC, shape: new CANNON.Box(new CANNON.Vec3(1.2, .1, 1.2)), allowSleep: false }); lb.position.set(x, LIFT.lo, z); world.addBody(lb); LIFT.body = lb;
+  const lm = mesh(bake([[bx(2.4, .2, 2.4, 0, 0, 0), 0x4b5058], [bx(2.42, .03, 2.42, 0, .1, 0), 0xffc21a], [bx(1.9, .031, 1.9, 0, .1, 0), 0x3a3d42]]), pmat(.6, .3)); link(lm, lb); pickables.push(lm);
+  sbox(1.6, .1, 1.6, x, hi, deckZ);
+  const D = [[bx(3.2, .2, 3.2, 0, hi, deckZ - z), 0x8d939a]];
+  for (const px of [-1.4, 1.4]) for (const pz of [-1.4, 1.4]) { D.push([bx(.2, hi, .2, px, hi / 2, deckZ - z + pz), ST]); sbox(.1, hi / 2, .1, x + px, hi / 2, deckZ + pz); }
+  for (const [x0, z0, x1, z1] of [[-1.6, 1.6, 1.6, 1.6], [-1.6, -1.6, -1.6, 1.6], [1.6, -1.6, 1.6, 1.6]]) { D.push([beam(x0, hi + 1, deckZ - z + z0, x1, hi + 1, deckZ - z + z1, .07), 0xffc21a]); slab(x + x0, hi + .6, deckZ + z0, x + x1, hi + .6, deckZ + z1, .05, .5, undefined, false); }
+  for (const px of [-1.2, 1.2]) D.push([bx(.12, hi + 2.6, .12, px, (hi + 2.6) / 2, -1.25), ST]), sbox(.06, (hi + 2.6) / 2, .06, x + px, (hi + 2.6) / 2, z - 1.25);
+  D.push([bx(2.6, .16, .16, 0, hi + 2.6, -1.25), ST]);
+  prop(D, x, z, 0, pmat(.6, .2));
+}
+// a door in a short wall that swings both ways and closes itself
+const DOOR = { x: 3, z: 24, body: null };
+{
+  const { x, z } = DOOR, half = .6, wl = 2.6, H = 2.4;
+  for (const s of [-1, 1]) sbox(wl / 2, H / 2, .12, x + s * (half + .08 + wl / 2), H / 2, z);
+  sbox(half + .1, .15, .12, x, H - .15, z);
+  const L = [];
+  for (const s of [-1, 1]) L.push([uvBox(wl, H, .24, s * (half + .08 + wl / 2), H / 2, 0), 0xffffff]);
+  L.push([uvBox(2 * half + .16, .3, .24, 0, H - .15, 0), 0xffffff]);
+  prop(L, x, z, 0, new THREE.MeshStandardMaterial({ vertexColors: true, map: brickTex, roughness: .9 }), undefined, true);
+  prop([[bx(.08, H - .3, .28, -half - .04, (H - .3) / 2, 0), 0xe8e6df], [bx(.08, H - .3, .28, half + .04, (H - .3) / 2, 0), 0xe8e6df]], x, z, 0, pmat(.5));
+  const hingeX = x - half + .02, dw = (2 * half - .06) / 2, door = new CANNON.Body({ mass: 14, material: woodMat, shape: new CANNON.Box(new CANNON.Vec3(dw, 1.0, .03)), angularDamping: .5, allowSleep: false });
+  door.position.set(hingeX + dw, 1.03, z); world.addBody(door); DOOR.body = door; DOOR.ang = 0;
+  const hinge = new CANNON.Body({ mass: 0 }); hinge.position.set(hingeX, 1.03, z); hinge.collisionFilterGroup = 0; world.addBody(hinge);
+  world.addConstraint(new CANNON.HingeConstraint(hinge, door, { pivotA: new CANNON.Vec3(0, 0, 0), axisA: UPV, pivotB: new CANNON.Vec3(-dw, 0, 0), axisB: UPV, collideConnected: false }));
+  const dm = mesh(bake([[bx(dw * 2, 2.0, .06, 0, 0, 0), 0x2f6fb5], [bx(dw * 2 - .2, .6, .07, 0, .45, 0), 0x3b7fc6], [bx(dw * 2 - .2, .6, .07, 0, -.35, 0), 0x3b7fc6], [cyl(.035, .16, dw - .1, .02, 0, Math.PI / 2, 0, 10), 0xd9d9d4]]), pmat(.55, .1));
+  link(dm, door); pickables.push(dm);
+}
+// the gym: a hanging punching bag and a seesaw
+const BAG = { x: -10, z: -20, body: null, chain: null, top: 2.6 };
+{
+  const { x, z, top } = BAG, L = [];
+  for (const s of [-1, 1]) { L.push([bx(.16, top, .16, s * 1.1, top / 2, 0), 0x2a2d33], [bx(.5, .08, .7, s * 1.1, .04, 0), 0x2a2d33]); sbox(.08, top / 2, .08, x + s * 1.1, top / 2, z); }
+  L.push([bx(2.4, .16, .16, 0, top, 0), 0x2a2d33]);
+  prop(L, x, z, 0, pmat(.5, .4));
+  const anchor = new CANNON.Body({ mass: 0 }); anchor.position.set(x, top - .1, z); anchor.collisionFilterGroup = 0; world.addBody(anchor);
+  const bag = new CANNON.Body({ mass: 25, material: rubberMat, shape: new CANNON.Cylinder(.3, .3, 1.1, 14), linearDamping: .15, angularDamping: .5 });
+  bag.position.set(x, top - .1 - 1.2, z); world.addBody(bag); BAG.body = bag;
+  world.addConstraint(new CANNON.PointToPointConstraint(anchor, new CANNON.Vec3(0, 0, 0), bag, new CANNON.Vec3(0, 1.2, 0)));
+  const bm = mesh(bake([[cyl(.3, 1.1, 0, 0, 0, 0, 0, 22), 0xb3332c], [cyl(.31, .1, 0, .35, 0, 0, 0, 22), 0x2a2d33], [cyl(.31, .1, 0, -.35, 0, 0, 0, 22), 0x2a2d33], [cyl(.24, .05, 0, .57, 0, 0, 0, 18), 0x2a2d33]]), pmat(.6));
+  link(bm, bag); pickables.push(bm); loose.push({ body: bag, p: bag.position.clone(), q: bag.quaternion.clone() });
+  BAG.chain = mesh(new THREE.CylinderGeometry(.03, .03, 1, 6), M.steel, 0, 0, 0, true);
+}
+const SEESAW = { x: -31, z: 3 };
+{
+  const { x, z } = SEESAW, ful = sbox(.3, .25, .35, x, .25, z);
+  prop([[bx(.6, .5, .7, 0, .25, 0), 0x3a3d42], [cyl(.12, .8, 0, .52, 0, Math.PI / 2, 0, 12), 0x9aa1a8]], x, z, 0, pmat(.5, .3), ful);
+  const plank = new CANNON.Body({ mass: 30, material: woodMat, shape: new CANNON.Box(new CANNON.Vec3(2.4, .05, .25)), angularDamping: .2 }); plank.position.set(x, .57, z);
+  const L = [[bx(4.8, .1, .5, 0, 0, 0), 0xe0a020]];
+  for (const s of [-1, 1]) L.push([bx(.06, .4, .06, s * 1.95, .2, 0), 0x2a2d33], [bx(.06, .06, .5, s * 1.95, .4, 0), 0x2a2d33], [bx(.4, .02, .45, s * 2.2, .06, 0), 0x2a2d33]);
+  looseProp(plank, L, pmat(.6));
+  world.addConstraint(new CANNON.HingeConstraint(ful, plank, { pivotA: new CANNON.Vec3(0, .32, 0), axisA: new CANNON.Vec3(0, 0, 1), pivotB: new CANNON.Vec3(0, 0, 0), axisB: new CANNON.Vec3(0, 0, 1), collideConnected: false }));
+}
+// each step: the lift rides its timetable and the door swings back toward shut
+function stepEnv(dt) {
+  LIFT.t += dt; const c = LIFT.t % 12, k = c < 3 ? 0 : c < 6 ? smooth((c - 3) / 3) : c < 9 ? 1 : 1 - smooth((c - 9) / 3);
+  const lb = LIFT.body; lb.velocity.y = (LIFT.lo + (LIFT.hi - LIFT.lo) * k - lb.position.y) / dt;
+  const dr = DOOR.body, v = dr.quaternion.vmult(AXX, ev[3]), a = Math.atan2(-v.z, v.x);
+  DOOR.ang = a; dr.angularVelocity.y += (-a * 9 - dr.angularVelocity.y * 2.2) * dt;
+  if (Math.abs(a) > 1.75) dr.angularVelocity.y -= Math.sign(a) * Math.max(0, dr.angularVelocity.y * Math.sign(a)) * .8;
 }
 
 // ================= particles + fx
@@ -1121,6 +1374,7 @@ class Dummy {
     // injuries ease off after a quiet spell
     if (this.hurtT > 5 && !this.ko) { const r = 2.2 * (this.state === 'sit' ? 2.5 : 1) * dt; for (const n of PART_NAMES) if (this.cond[n] < 100) this.cond[n] = Math.min(100, this.cond[n] + r); }
     this.gy = groundY(pel.x, pel.y, pel.z); this.ground = rayRes.hasHit ? rayRes.body : null;
+    this.ice = !!(this.ground && this.ground.material === iceMat);
     if (this.grabbed) { if (!this.ko && this.state !== 'held') this.setState('held'); }
     else if (this.state === 'held') { this.setState('down'); this.downT = 1.4; }
     if (this.player) {
@@ -1165,7 +1419,7 @@ class Dummy {
     else if (this.faceTo != null && !stum) { const a = wrapA(this.faceTo - this.yaw), tr = 2.6 * dt; this.yaw += clamp(a, -tr, tr); }
     const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
     if (stum) { const k = Math.min(1, dt * 8); this.v.x += (pv.x - this.v.x) * k; this.v.z += (pv.z - this.v.z) * k; this.v.x *= 1 - dt * 2.2; this.v.z *= 1 - dt * 2.2; }
-    else { const ac = (this.player ? 16 : this.hurry ? 15 : 7) * dt; this.v.x += clamp(this.want.x * spd - this.v.x, -ac, ac); this.v.z += clamp(this.want.z * spd - this.v.z, -ac, ac); }
+    else { const ac = (this.player ? 16 : this.hurry ? 15 : 7) * dt * (this.ice ? .13 : 1); this.v.x += clamp(this.want.x * spd - this.v.x, -ac, ac); this.v.z += clamp(this.want.z * spd - this.v.z, -ac, ac); }
     const planar = this.speed;
     // ---- ground, jumping and landing
     const gy = this.gy, fy = Math.min(P.footL.position.y, P.footR.position.y);
@@ -1203,6 +1457,8 @@ class Dummy {
     const slip = Math.hypot(pv.x - this.v.x, pv.z - this.v.z);
     const off = this.air ? 0 : Math.hypot(pel.x - (fl.cur.x + fr.cur.x) / 2, pel.z - (fl.cur.z + fr.cur.z) / 2);
     const danger = Math.max(0, tilt - .45) * 2.5 + Math.max(0, slip - 2.2) * .5 + Math.max(0, off - .55) * 2;
+    // ice: feet can't grip, so every change of pace or direction costs balance
+    if (this.ice && !this.air) this.balance -= Math.hypot(this.want.x * this.want.speed - this.v.x, this.want.z * this.want.speed - this.v.z) * rand(8, 26) * dt / this.sturdy;
     if (danger > 0) this.balance -= danger * 70 * dt / this.sturdy; else this.balance = Math.min(100, this.balance + (stum ? 32 : 45) * (this.dizzy ? .5 : 1) * dt);
     this.tilt = tilt;
     if (this.balance <= 0 || tilt > 1.15) return this.fall(rand(.5, 1));
@@ -1224,7 +1480,11 @@ class Dummy {
     for (const f of this.feet) { f.hx = pel.x + cy * f.side * .1; f.hz = pel.z - sy * f.side * .1; }
     if (this.air) { for (const f of this.feet) { const b = P[f.n].position; f.cur.set(b.x, b.y - .05, b.z); f.t = 1; } return; }
     for (const f of this.feet) {
-      if (f.t >= 1) { f.cur.copy(f.pos); f.vel.set(0, 0, 0); continue; }
+      if (f.t >= 1) {
+        if (this.ice) { f.pos.x += vx * dt * .85; f.pos.z += vz * dt * .85; }
+        if (this.ground && this.ground.type === CANNON.Body.KINEMATIC) f.pos.y += this.ground.velocity.y * dt;
+        f.cur.copy(f.pos); f.vel.set(0, 0, 0); continue;
+      }
       f.vel.copy(f.cur);
       f.t = Math.min(1, f.t + dt / f.dur);
       if (f.t < .75) {
@@ -1364,6 +1624,7 @@ class Dummy {
   sitPose(dt) {
     const P = this.parts, S = this.seat, s = this.str = Math.min(1, this.str + dt * 3), g = -world.gravity.y;
     if (!S || this.want.speed > .1) return standUp(this);
+    if (S.sync) { S.sync(); if (S.tipped) { this.seat = null; return this.fall(1); } }
     const sy = Math.sin(S.yaw), cy = Math.cos(S.yaw);
     for (const n of UPPER) P[n].velocity.y += g * dt * s;
     pull(P.pelvis, S.x - sy * .05, S.y + .12, S.z - cy * .05, 9, 10, s, dt);
@@ -1447,6 +1708,18 @@ function blocked(x, y, z, dx, dz, dist) {
   for (const h of [.4, 1.1]) { avA.set(x, y + h, z); avB.set(x + dx * dist, y + h, z + dz * dist); avR.reset(); world.raycastClosest(avA, avB, AVO, avR); if (avR.hasHit) return true; }
   return false;
 }
+// places a sensible person keeps clear of: the sweeper, the wrecking ball's swing, the fan's blast and the railway
+const HAZARDS = [{ ax: SW.x, az: SW.z, bx: SW.x, bz: SW.z, r: 7.4 }, { ax: WB.x - 13, az: WB.z, bx: WB.x + 13, bz: WB.z, r: 2.6 }, { ax: FAN.x, az: FAN.z + 1, bx: FAN.x, bz: FAN.z + 18, r: 5.8 }, { ax: -300, az: TRACK_Z, bx: 300, bz: TRACK_Z, r: 5 }, { ax: TP.x, az: TP.z, bx: TP.x, bz: TP.z, r: 2.6 }, { ax: LP.x, az: LP.z, bx: LP.x, bz: LP.z, r: 2.5 }];
+function hazardAway(x, z, margin = 0) {
+  // the nearest hazard closer than its radius plus margin, as [push x, push z, how deep]
+  let best = null;
+  for (const H of HAZARDS) {
+    const ex = H.bx - H.ax, ez = H.bz - H.az, l2 = ex * ex + ez * ez, t = l2 ? clamp(((x - H.ax) * ex + (z - H.az) * ez) / l2, 0, 1) : 0;
+    const dx = x - (H.ax + ex * t), dz = z - (H.az + ez * t), d = Math.hypot(dx, dz), depth = H.r + margin - d;
+    if (depth > 0 && (!best || depth > best[2])) best = [dx / (d || 1), dz / (d || 1), depth];
+  }
+  return best;
+}
 const Mind = {
   init(d) { d.mind = { mode: 'idle', t: rand(.5, 3), look: new THREE.Vector3(), lookT: 0, scan: rand(0, .2), probe: 0, detour: 0, greet: -99, pushed: -99, goal: null, from: null, dir: null, mate: null, lastX: 0, lastZ: 0, stuckT: 0 }; },
   glance(d, x, y, z, t) { const M = d.mind; M.look.set(x, y, z); M.lookT = Math.max(M.lookT, t); },
@@ -1462,7 +1735,10 @@ const Mind = {
       const dx = b.position.x - pel.x, dz = b.position.z - pel.z, dist = Math.hypot(dx, dz);
       if (dist > 9) continue;
       const v = b.velocity, hs = Math.hypot(v.x, v.z), sp = Math.hypot(hs, v.y);
-      if (sp > 5.5 && b.position.y < 4 && -(v.x * dx + v.z * dz) > .8 * hs * dist && M.mode !== 'dodge') { Mind.glance(d, b.position.x, b.position.y, b.position.z, 1); return Mind.dodge(d, dx, dz); }
+      if (sp < 5.5 || b.position.y > 4 || M.mode === 'dodge') continue;
+      // where will it be closest to me, and how soon?
+      const tc = -(dx * v.x + dz * v.z) / (hs * hs || 1), cx = dx + v.x * tc, cz = dz + v.z * tc;
+      if (tc > 0 && tc < 1.3 && Math.hypot(cx, cz) < 1.4) { Mind.glance(d, b.position.x, b.position.y, b.position.z, 1); return Mind.dodge(d, dx, dz); }
     }
     if (player && !player.ko && M.mode !== 'flee') {
       const q = player.parts.head.position, dx = q.x - pel.x, dz = q.z - pel.z, dist = Math.hypot(dx, dz);
@@ -1481,6 +1757,7 @@ const Mind = {
       if (o === d) continue; const q = o.parts.pelvis.position, ox = pel.x - q.x, oz = pel.z - q.z, r = Math.hypot(ox, oz);
       if (r < 1.3 && r > .01) { const k = (1.3 - r) * 1.5 / r; dx += ox * k; dz += oz * k; }
     }
+    const hz = M.mode !== 'go' && hazardAway(pel.x, pel.z, 1.5); if (hz) { dx += hz[0] * hz[2] * 1.2; dz += hz[1] * hz[2] * 1.2; }
     l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
     if ((M.probe -= dt) <= 0) {
       M.probe = .3; M.detour = 0;
@@ -1495,6 +1772,14 @@ const Mind = {
   think(d, dt) {
     const M = d.mind, P = d.persona, pel = d.parts.pelvis.position;
     M.lookT -= dt;
+    if (d.state === 'sit') {
+      // sitting: watch the world go by, get up when bored or when something scary happens
+      d.want.speed = 0; M.t -= dt;
+      if ((M.scan -= dt) <= 0) { M.scan = .3; Mind.perceive(d); }
+      if (M.t <= 0 || M.mode === 'flee' || M.mode === 'dodge') { standUp(d); if (M.mode === 'seat') { M.mode = 'idle'; M.t = rand(1, 3); } }
+      else if (M.lookT <= 0 && Math.random() < dt * .4) { const a = d.yaw + rand(-1.1, 1.1); Mind.glance(d, pel.x + Math.sin(a) * 6, pel.y + rand(0, 1), pel.z + Math.cos(a) * 6, rand(1.5, 3)); }
+      d.lookAt = M.lookT > 0 ? M.look : null; return;
+    }
     if (d.state !== 'up') { d.want.speed = 0; d.lookAt = M.lookT > 0 ? M.look : null; return; }
     // just back on their feet (or caught a stumble): say something, and remember who pushed them
     if (d.justUp) {
@@ -1528,6 +1813,18 @@ const Mind = {
         if (M.lookT <= 0 && M.mode === 'go') Mind.glance(d, M.goal[0], 1, M.goal[1], .3);
         break;
       }
+      case 'seat': {
+        const S = M.seat; if (S && S.sync) S.sync();
+        if (!S || !seatFree(S) || M.t <= 0) { M.mode = 'idle'; M.seat = null; M.t = rand(1, 3); break; }
+        const sy = Math.sin(S.yaw), cy = Math.cos(S.yaw), dx = S.x + sy * .55 - pel.x, dz = S.z + cy * .55 - pel.z, dist = Math.hypot(dx, dz);
+        if (dist < .4) {
+          d.want.speed = 0; d.faceTo = S.yaw;
+          if (Math.abs(wrapA(S.yaw - d.yaw)) < .35) { d.seat = S; S.by = d; d.setState('sit'); M.t = rand(8, 20); }
+          break;
+        }
+        Mind.steer(d, dx, dz, dt); d.want.speed = walk * (dist < 1.6 ? .55 : 1);
+        break;
+      }
       case 'chat': {
         const o = M.mate;
         if (!o || o.dead || o.state !== 'up' || M.t <= 0 || !o.mind || o.mind.mate !== d) { M.mode = 'idle'; M.mate = null; M.t = rand(2, 5); break; }
@@ -1544,7 +1841,10 @@ const Mind = {
           // sometimes strike up a chat with someone standing nearby, otherwise wander somewhere new
           const mate = Math.random() < P.social * .6 && dummies.find(o => o !== d && !o.player && o.mind && o.state === 'up' && o.mind.mode === 'idle' && o.parts.pelvis.position.distanceTo(pel) < 4.5);
           if (mate) { M.mode = mate.mind.mode = 'chat'; M.mate = mate; mate.mind.mate = d; M.t = mate.mind.t = rand(6, 10); M.talker = true; mate.mind.talker = false; break; }
-          const a = rand(0, 6.283), r = rand(3, 22); M.mode = 'walk'; M.goal = [Math.cos(a) * r, Math.sin(a) * r]; M.t = 18; M.stuckT = 0; M.lastX = pel.x; M.lastZ = pel.z;
+          const S = Math.random() < (P.name === 'Sleepy' ? .55 : .2) && nearSeat(pel.x, pel.z, 40, d);
+          if (S) { M.mode = 'seat'; M.seat = S; M.t = 22; M.stuckT = 0; M.lastX = pel.x; M.lastZ = pel.z; break; }
+          let gx = 0, gz = 0; for (let k = 0; k < 8; k++) { const a = rand(0, 6.283), r = rand(3, 22); gx = Math.cos(a) * r; gz = Math.sin(a) * r; if (!hazardAway(gx, gz, 1)) break; }
+          M.mode = 'walk'; M.goal = [gx, gz]; M.t = 18; M.stuckT = 0; M.lastX = pel.x; M.lastZ = pel.z;
         }
       }
     }
@@ -1826,6 +2126,7 @@ function smack(hit, dir) {
 let simT = 0, focus = new THREE.Vector3(0, 1, 0);
 const now = () => simT;
 function preStep(dt) {
+  stepEnv(dt);
   for (const d of dummies) d.update(dt);
   // fan cycle: 9s on, 5s off
   FAN.t += dt; const fon = (FAN.t % 14) < 9; FAN.p += ((fon ? 1 : 0) - FAN.p) * Math.min(1, dt * 1.2);
@@ -2164,7 +2465,7 @@ function resetYard() {
   for (const r of rockets.splice(0)) scene.remove(r.obj);
   for (const b of balloons.slice()) popBalloon(b, true);
   for (const d of dummies.slice()) d.remove();
-  buildCrates(); spawnStart(); toast('Yard reset', 'small');
+  buildCrates(); resetLoose(); spawnStart(); toast('Yard reset', 'small');
 }
 $('#labMenu').addEventListener('click', e => {
   const b = e.target.closest('button[data-ev]'); if (!b) return; const id = b.dataset.ev; initAudio();
@@ -2224,6 +2525,9 @@ function visuals(dt, t) {
   const rk = .5 + .5 * Math.sin(t * 6); LP.rim.emissiveIntensity = LP.cd > 0 ? .2 : .6 + rk; LP.glow.emissiveIntensity = .15 + rk * .25;
   const wb = WB.ball.position; V3.set(WB.x, WB.y, WB.z); V3b.set(wb.x, wb.y, wb.z).sub(V3);
   WB.chain.position.copy(V3).addScaledVector(V3b, .5); WB.chain.scale.set(1, V3b.length(), 1); WB.chain.quaternion.setFromUnitVectors(chainUp, V3b.normalize());
+  { const bp = BAG.body.position; V3.set(BAG.x, BAG.top - .1, BAG.z); BAG.body.quaternion.vmult(cv[4].set(0, .55, 0), cv[4]); V3b.set(bp.x + cv[4].x, bp.y + cv[4].y, bp.z + cv[4].z).sub(V3);
+    BAG.chain.position.copy(V3).addScaledVector(V3b, .5); BAG.chain.scale.set(1, V3b.length(), 1); BAG.chain.quaternion.setFromUnitVectors(chainUp, V3b.normalize()); }
+  grassTime.value = t;
   for (const c of clouds) { c.position.x += dt * 1.6; if (c.position.x > 280) c.position.x -= 560; }
   for (const d of dummies) if (d.ko) { const h = d.parts.head.position; d.koSprite.position.set(h.x, h.y + .7 + Math.sin(t * 4 + d.id) * .07, h.z); }
   if (selected) { const p = selected.parts.pelvis.position; ring.visible = true; ring.position.set(p.x, .035, p.z); ring.material.opacity = .6 + .3 * Math.sin(t * 5); } else ring.visible = false;
