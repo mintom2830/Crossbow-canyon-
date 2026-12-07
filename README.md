@@ -24,8 +24,11 @@ The people's 3D models are in `flop-lab/models/`, so serve the `flop-lab` folder
 ### The people
 
 - Each person is a ragdoll of 14 rigid parts (head, chest, stomach, hips, upper arms, forearms, thighs, shins and feet). Every part has its own collider and weight, and the joints have real limits: knees and elbows only bend one way.
-- They are active ragdolls. Muscles drive each joint toward a pose, a balance controller keeps the hips over the feet, and the feet stay planted where they land. That means no foot sliding, and they walk up stairs and slopes.
-- A shove makes them stumble and catch themselves; a hard hit knocks them down, and they get back up. Going limp and coming back is a smooth blend, not a switch.
+- On their feet they move like a normal game character. They play a real walk, run and idle animation, blended by speed, and the body faces the way it moves. Your character answers the stick and keys straight away: it gets up to speed in about a third of a second, stops in a fifth, and turns on the spot. Jumping tucks the legs, crouching bends the knees, and pushing or carrying moves the arms.
+  - The walk and run come from motion capture: the animations Meshy made with each rigged model. `flop-lab/tools/anim.mjs` bakes them onto the 14 parts (`node anim.mjs walk.glb run.glb > clips.json`).
+  - The feet are placed on the ground under them, so they walk up stairs and slopes without sliding. A limp from a hurt leg shows in the step.
+  - Every physics part is moved to match the pose each step, so the body still pushes, bumps and gets pushed by real objects.
+- The ragdoll takes over when something knocks them: a shove makes them stumble and catch themselves, a hard hit, a throw, slippery ice or the Fall button knocks them down, and they get back up. Going limp and coming back is a smooth blend, not a switch.
 - The cast follows the concept sheet: a construction worker, a chef, a girl in a pink hoodie, a varsity jock, a police officer, a scientist, a delivery driver, a ninja, and you.
   - Each one is a textured 3D model made in Meshy from a front and back picture of the character, then rigged there.
   - `flop-lab/tools/bake.mjs` fits each rigged model onto the ragdoll. It moves the model's 24 bones onto the 14 physics parts, poses the model to match the ragdoll standing still, and makes the file small (about 300 KB each).
