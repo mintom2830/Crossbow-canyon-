@@ -105,6 +105,7 @@ button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
       <button class="act" id="bScan" aria-pressed="false" title="Body scan (V)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/><circle cx="12" cy="8" r="2"/><path d="M12 10v5M9 12h6M12 15l-2 3M12 15l2 3"/></svg><span>Scan</span></button>
       <button class="act" id="bRev" title="Revive everyone (R)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 8v8M8 12h8"/></svg><span>Revive</span></button>
       <button class="act" id="bView" aria-pressed="false" title="First person view (C)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>1st person</span></button>
+      <button class="act" id="bBone" aria-pressed="true" title="Hide the bones (B)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path transform="rotate(-45 12 12)" d="M8.4 10.6H15.6A2.6 2.6 0 1 1 19 12A2.6 2.6 0 1 1 15.6 13.4H8.4A2.6 2.6 0 1 1 5 12A2.6 2.6 0 1 1 8.4 10.6Z"/></svg><span>X-ray</span></button>
       <button class="act" id="bFlop" aria-pressed="false" title="Flop over (X)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="4.5" cy="15" r="2.2"/><path d="M7 15.5h7l3-3M14 15.5l3 3.5M17 12.5l4-1M17 19l4 1M9 15.5l1.5-4"/></svg><span>Flop</span></button>
       <button class="act" id="bSnd" aria-pressed="true" title="Sound"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path id="sndW" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/></svg><span>Sound</span></button>
     </div>
@@ -138,7 +139,8 @@ button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
       <li>Drag to look around, pinch or scroll to zoom</li>
       <li>Pick a tool below, then tap a dummy. Knock dummies out to unlock bigger tools</li>
       <li>Use the eye button to switch between first person and the view from behind</li>
-      <li class="desk-only">1–8 tools · C view · V scan · R revive · E menu</li>
+      <li>Every body has bones now, and they snap when they break. The bone button turns X-ray on and off</li>
+      <li class="desk-only">1–8 tools · C view · B X-ray · V scan · R revive · E menu</li>
     </ul>
     <button id="hintGo">Start testing</button>
   </div>
@@ -494,6 +496,7 @@ const sfx = {
   boing(p) { tone(150, .35, .35 * near(p), 'triangle', 480); },
   jump(p) { tone(260, .16, .18 * near(p), 'triangle', 520); },
   ding() { tone(880, .3, .25); tone(1320, .45, .25, 'sine', 1320, .11); },
+  crack(p) { const k = near(p); noise(.08, 'highpass', 2400, 5200, .75 * k); noise(.16, 'bandpass', 1100, 260, .55 * k, 2.2); tone(190, .07, .14 * k, 'square', 80); },
   ko(p) { tone(520, .5, .22 * near(p), 'square', 130); },
   horn(p) { const k = near(p); tone(311, 1.1, .2 * k, 'sawtooth'); tone(392, 1.1, .16 * k, 'sawtooth'); },
 };
@@ -520,6 +523,7 @@ const JDEF = [
   ['pelvis', 'uLegL', [.1, .9, 0], 1.0, .35], ['uLegL', 'lLegL', [.1, .475, 0], 1.1, .2],
   ['pelvis', 'uLegR', [-.1, .9, 0], 1.0, .35], ['uLegR', 'lLegR', [-.1, .475, 0], 1.1, .2],
 ];
+const BONE_NAMES = { head: 'skull', chest: 'ribs', pelvis: 'hip', uArmL: 'left arm', lArmL: 'left forearm', uArmR: 'right arm', lArmR: 'right forearm', uLegL: 'left thigh bone', lLegL: 'left shin', uLegR: 'right thigh bone', lLegR: 'right shin' };
 const GROUPS = [['Head', ['head']], ['Torso', ['chest', 'pelvis']], ['Left arm', ['uArmL', 'lArmL']], ['Right arm', ['uArmR', 'lArmR']], ['Left leg', ['uLegL', 'lLegL']], ['Right leg', ['uLegR', 'lLegR']]];
 const COLORS = [0xf5c21b, 0xff8a1f, 0xeef1f4, 0x39c5bb, 0x9be15d, 0x9b8cff], PLAYER_COL = 0xe8402f, DARK = 0x2b2e35, BRUISE = new THREE.Color(0x5b2a6e);
 const GEO = {}, hatGeo = new THREE.SphereGeometry(.168, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), brimGeo = new THREE.CylinderGeometry(.21, .21, .025, 24);
@@ -531,6 +535,91 @@ function partGeo(name, kind, s) {
   else { const r = Math.min(s[0], s[2]); g = new THREE.CapsuleGeometry(r, Math.max(.02, 2 * s[1] - 2 * r), 4, 12); g.scale(s[0] / r, 1, s[2] / r); }
   return (GEO[name] = g);
 }
+// ================= bones: a skeleton inside every body part, split in two so it can snap
+const IVORY = new THREE.Color(0xeee3c8), SOCKET = new THREE.Color(0x2b1e1b), MARROW = new THREE.Color(0xc96a58), BONE_HURT = new THREE.Color(0xff5a40), WHITE = new THREE.Color(0xffffff);
+const _m4 = new THREE.Matrix4(), _bq = new THREE.Quaternion(), _be = new THREE.Euler(), _bs = new THREE.Vector3(), _bp = new THREE.Vector3(), _bd = new THREE.Vector3(), UPY = new THREE.Vector3(0, 1, 0);
+function place(g, x, y, z, sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0) { return g.applyMatrix4(_m4.compose(_bp.set(x, y, z), _bq.setFromEuler(_be.set(rx, ry, rz)), _bs.set(sx, sy, sz))); }
+const bknob = (x, y, z, r, sx = 1, sy = 1, sz = 1) => place(new THREE.SphereGeometry(r, 10, 7), x, y, z, sx, sy, sz);
+function rod(x0, y0, z0, x1, y1, z1, r, r1 = r, open = true) {
+  _bd.set(x1 - x0, y1 - y0, z1 - z0); const g = new THREE.CylinderGeometry(r1, r, _bd.length(), 8, 1, open);
+  return g.applyMatrix4(_m4.compose(_bp.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), _bq.setFromUnitVectors(UPY, _bd.normalize()), _bs.set(1, 1, 1)));
+}
+function rib(s, y, w, d = .072, zc = .016) {
+  const g = new THREE.TorusGeometry(w, .011, 5, 14, Math.PI * .84);
+  g.rotateZ(Math.PI * .16); g.rotateX(-Math.PI / 2); g.rotateY(-s * Math.PI / 2); g.scale(1, 1, d / w); g.rotateX(.38); g.translate(0, y, zc); return g;
+}
+function bake(list) {
+  let n = 0; const gs = list.map(([g, c]) => { const ng = g.index ? g.toNonIndexed() : g; if (ng !== g) g.dispose(); n += ng.attributes.position.count; return [ng, c]; });
+  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3); let o = 0;
+  for (const [g, c] of gs) {
+    const k = g.attributes.position.count; pos.set(g.attributes.position.array, o * 3); nor.set(g.attributes.normal.array, o * 3);
+    for (let i = o; i < o + k; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
+    o += k; g.dispose();
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); out.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return out;
+}
+const BONEGEO = {};
+function boneSet(name) {
+  if (BONEGEO[name]) return BONEGEO[name];
+  const A = [], B = [], m = name.endsWith('L') ? 1 : -1, a = (g, c = IVORY) => A.push([g, c]), b = (g, c = IVORY) => B.push([g, c]);
+  // a long bone in two halves, with jagged ends hidden inside each other until it snaps
+  const shaft = (x, top, bot, r, z = 0) => {
+    a(rod(x, 0, z, x, top, z, r)); b(rod(x, bot, z, x, 0, z, r));
+    a(rod(x, 0, z, x, -.016, z, r * .9, .002), MARROW); b(rod(x, 0, z, x, .016, z, r * .9, .002), MARROW);
+  };
+  let pivot = [0, 0, 0], snap = [0, 0, 0, 0, 0, 0];
+  switch (name.replace(/[LR]$/, '')) {
+    case 'head':
+      a(bknob(0, .028, -.008, .118, .9, .93, 1.04));
+      a(bknob(0, -.035, .055, .07, 1.05, .75, .85));
+      for (const sd of [-1, 1]) a(bknob(sd * .042, .008, .1, .03, 1, 1, .55), SOCKET);
+      a(bknob(0, -.032, .107, .013, 1, 1.3, .5), SOCKET);
+      for (let i = -2; i <= 2; i++) a(place(new THREE.BoxGeometry(.011, .016, .01), i * .013, -.07, .108 - i * i * .0025));
+      b(place(new THREE.TorusGeometry(.052, .013, 6, 14, Math.PI), 0, -.088, .02, 1, 1.15, 1, Math.PI / 2));
+      for (const sd of [-1, 1]) b(rod(sd * .052, -.088, .02, sd * .058, -.04, -.01, .012));
+      for (let i = -2; i <= 2; i++) b(place(new THREE.BoxGeometry(.01, .013, .009), i * .012, -.078, .086 - i * i * .003));
+      pivot = [0, -.045, -.01]; snap = [.55, 0, .25, .02, -.02, .01]; break;
+    case 'chest':
+      for (let i = 0; i < 9; i++) a(rod(0, -.19 + i * .042, -.058, 0, -.163 + i * .042, -.058, .021, .021, false));
+      a(place(new THREE.BoxGeometry(.03, .13, .014), 0, .045, .088, 1, 1, 1, -.12));
+      [[.11, .13], [.07, .152], [.03, .163], [-.01, .163], [-.05, .152], [-.09, .133]].forEach(([y, w], i) => { for (const sd of [-1, 1]) (sd > 0 && i >= 3 ? b : a)(rib(sd, y, w)); });
+      for (const sd of [-1, 1]) { a(rod(sd * .02, .135, .082, sd * .175, .165, .01, .011)); a(bknob(sd * .18, .165, .008, .016)); }
+      pivot = [.03, -.03, -.058]; snap = [0, .1, -.24, -.014, -.02, 0]; break;
+    case 'pelvis':
+      for (const sd of [-1, 1]) (sd < 0 ? b : a)(place(new THREE.SphereGeometry(.06, 12, 9), sd * .082, .03, -.01, 1, .9, .28, 0, -sd * 1.05, sd * .35));
+      a(place(new THREE.TorusGeometry(.055, .016, 6, 18), 0, -.05, .025, 1.25, 1, 1, Math.PI / 2));
+      a(place(new THREE.BoxGeometry(.055, .075, .022), 0, 0, -.07, 1, 1, 1, .25));
+      for (const y of [.05, .085]) a(rod(0, y - .014, -.05, 0, y + .014, -.05, .022, .022, false));
+      pivot = [-.03, -.02, -.01]; snap = [0, 0, .28, -.014, -.016, .006]; break;
+    case 'uArm':
+      shaft(0, .1, -.1, .017);
+      a(bknob(-m * .006, .118, -.006, .03));
+      for (const sd of [-1, 1]) b(bknob(sd * .014, -.115, 0, .019, 1, .9, 1));
+      snap = [.6, 0, .25 * m, .012 * m, -.01, .012]; break;
+    case 'lArm':
+      for (const sd of [-1, 1]) shaft(sd * .012, .1, -.1, .0105);
+      a(bknob(0, .115, -.004, .02, 1.3, .8, 1));
+      b(bknob(0, -.112, 0, .017, 1.5, .7, 1.1));
+      for (let i = 0; i < 4; i++) { const x = (i - 1.5) * .011; b(rod(x * .8, -.118, 0, x * 1.1, -.136, .004, .0045, .004)); }
+      snap = [-.65, 0, -.2 * m, -.01 * m, -.008, -.012]; break;
+    case 'uLeg':
+      shaft(0, .15, -.15, .021);
+      a(rod(0, .15, 0, -m * .032, .17, 0, .015)); a(bknob(-m * .036, .174, 0, .028)); a(bknob(m * .014, .158, -.004, .019));
+      for (const sd of [-1, 1]) b(bknob(sd * .02, -.168, -.003, .025));
+      snap = [.55, 0, .2 * m, .015 * m, -.012, .012]; break;
+    case 'lLeg':
+      shaft(0, .16, -.16, .019, .006); shaft(m * .03, .15, -.15, .008, -.004);
+      a(bknob(0, .178, .003, .03, 1.25, .55, 1.05)); a(bknob(0, .203, .032, .016, 1, 1, .6));
+      b(bknob(0, -.178, 0, .022, 1.4, .75, 1.1));
+      for (let i = 0; i < 4; i++) { const x = (i - 1.5) * .013; b(rod(x, -.192, 0, x * 1.15, -.2, .042, .006, .005)); }
+      snap = [-.55, 0, -.15 * m, -.012 * m, -.01, -.014]; break;
+  }
+  const gb = bake(B); gb.translate(-pivot[0], -pivot[1], -pivot[2]);
+  return (BONEGEO[name] = { a: bake(A), b: gb, pivot, snap });
+}
+const noRay = () => {};
 function drive(body, qt, kp, rate, s, dt) {
   const qc = body.quaternion; _q2.set(-qc.x, -qc.y, -qc.z, qc.w); qt.mult(_q2, _q);
   if (_q.w < 0) { _q.x = -_q.x; _q.y = -_q.y; _q.z = -_q.z; _q.w = -_q.w; }
@@ -559,6 +648,7 @@ class Dummy {
     this.player = player; this.flopped = false; this.respawn = 0; this.jumpT = 0;
     this.id = player ? 0 : ++dummySeq; this.color = player ? PLAYER_COL : COLORS[(this.id - 1) % COLORS.length];
     this.parts = {}; this.list = []; this.meshes = []; this.mats = {}; this.base = {}; this.hp = {}; this.joints = [];
+    this.bones = {}; this.xmats = []; this.xr = false; this.xrT = 0;
     this.ko = false; this.stun = 0; this.str = 0; this.grabbed = false; this.yaw = yaw; this.walk = 0; this.phase = 0;
     this.target = null; this.idle = rand(.5, 2.5); this.walkT = 0; this.lastBounce = 0; this.launchedAt = 0; this.qy = new CANNON.Quaternion();
     const q = new CANNON.Quaternion().setFromAxisAngle(UPV, yaw);
@@ -571,8 +661,12 @@ class Dummy {
       const col = slot ? DARK : this.color;
       const mat = new THREE.MeshStandardMaterial({ color: col, roughness: .48, metalness: .04, map: kind === 'sph' ? headTex : null });
       const m = new THREE.Mesh(partGeo(name, kind, s), mat); m.castShadow = m.receiveShadow = true; scene.add(m);
-      link(m, b); pickables.push(m); this.meshes.push(m);
-      if (player && name === 'head') { mesh(hatGeo, M.yellow, 0, .015, 0, true, m); mesh(brimGeo, M.yellow, 0, .02, .03, true, m); }
+      link(m, b); pickables.push(m); this.meshes.push(m); this.xmats.push(mat);
+      if (player && name === 'head') { this.hatMat = M.yellow.clone(); this.xmats.push(this.hatMat); mesh(hatGeo, this.hatMat, 0, .015, 0, true, m); mesh(brimGeo, this.hatMat, 0, .02, .03, true, m); }
+      const bs = boneSet(name), bmat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .5, emissive: 0x2a2419, side: THREE.DoubleSide });
+      const grp = new THREE.Group(), piv = new THREE.Group(), ma = new THREE.Mesh(bs.a, bmat), mb = new THREE.Mesh(bs.b, bmat);
+      ma.raycast = mb.raycast = noRay; piv.position.fromArray(bs.pivot); piv.add(mb); grp.add(ma, piv); grp.visible = false; m.add(grp);
+      this.bones[name] = { grp, piv, mat: bmat, set: bs };
       this.parts[name] = b; this.list.push(b); this.mats[name] = mat; this.base[name] = new THREE.Color(col); this.hp[name] = 100;
     }
     for (const [a, bn, w, ang, tw] of JDEF) {
@@ -593,9 +687,25 @@ class Dummy {
     const before = this.hp[part];
     this.hp[part] = Math.max(0, before - dmg * (part === 'head' ? 1.6 : part === 'chest' ? 1.2 : 1));
     this.mats[part].color.copy(this.base[part]).lerp(BRUISE, (1 - this.hp[part] / 100) * .6);
-    if (before > 0 && this.hp[part] === 0) for (const j of this.joints) if (j.b === part) { j.c.angle = j.ang * 1.7; j.c.twistAngle = j.tw * 2.2; }
+    this.boneLook(part);
+    if (before > 0 && this.hp[part] === 0) {
+      for (const j of this.joints) if (j.b === part) { j.c.angle = j.ang * 1.7; j.c.twistAngle = j.tw * 2.2; }
+      this.xrT = 1.4; sfx.crack(this.parts[part].position);
+      if (this.player) toast(`You broke your ${BONE_NAMES[part]}!`, 'small');
+    }
     if (!this.ko && (this.hp.head === 0 || this.hp.chest === 0 || this.avg() < 45 || Object.values(this.hp).filter(h => h === 0).length >= 3)) this.knockout();
     if (this === selected) scanDirty = true;
+  }
+  boneLook(part) {
+    const bn = this.bones[part], h = this.hp[part], bs = bn.set;
+    bn.mat.color.copy(WHITE).lerp(BONE_HURT, h <= 0 ? .85 : Math.max(0, (50 - h) / 50) * .5);
+    if (h <= 0) { bn.piv.rotation.set(bs.snap[0], bs.snap[1], bs.snap[2]); bn.piv.position.set(bs.pivot[0] + bs.snap[3], bs.pivot[1] + bs.snap[4], bs.pivot[2] + bs.snap[5]); }
+    else { bn.piv.rotation.set(0, 0, 0); bn.piv.position.fromArray(bs.pivot); }
+  }
+  setXray(on) {
+    if (this.xr === on) return; this.xr = on;
+    for (const m of this.xmats) { m.transparent = on; m.opacity = on ? .2 : 1; m.depthWrite = !on; m.emissive.setHex(on ? 0x0b2640 : 0); m.needsUpdate = true; }
+    for (const n in this.bones) this.bones[n].grp.visible = on;
   }
   knockout() {
     this.ko = true; this.str = 0; this.koSprite.visible = true; sfx.ko(this.parts.head.position);
@@ -603,7 +713,7 @@ class Dummy {
     state.kos++; store.set('kos', state.kos); toast('KO!'); updateKO(); checkUnlocks();
   }
   revive() {
-    for (const n in this.hp) { this.hp[n] = 100; this.mats[n].color.copy(this.base[n]); }
+    for (const n in this.hp) { this.hp[n] = 100; this.mats[n].color.copy(this.base[n]); this.boneLook(n); }
     for (const j of this.joints) { j.c.angle = j.ang; j.c.twistAngle = j.tw; }
     this.ko = false; this.stun = 0; this.str = 0; this.koSprite.visible = false; this.flopped = false; this.respawn = 0;
     const p = this.parts.pelvis.position; if (!this.player && (Math.hypot(p.x, p.z) > 70 || p.y > 30)) this.teleport();
@@ -670,6 +780,7 @@ class Dummy {
     for (const j of this.joints) world.removeConstraint(j.c);
     for (const b of this.list) { world.removeBody(b); drop(links, b.link); }
     for (const m of this.meshes) { scene.remove(m); m.material.dispose(); drop(pickables, m); }
+    for (const n in this.bones) this.bones[n].mat.dispose(); if (this.hatMat) this.hatMat.dispose();
     scene.remove(this.koSprite); drop(dummies, this);
     if (grab && grab.d === this) endGrab();
     if (selected === this) select(null);
@@ -1043,7 +1154,8 @@ function renderScan() {
   const d = selected, shapes = document.querySelectorAll('#scan [data-g]');
   if (!d) { $('#scWho').textContent = 'Tap a dummy to scan it.'; $('#scList').innerHTML = ''; shapes.forEach(s => s.setAttribute('fill', 'rgba(255,255,255,.18)')); return; }
   const st = d.ko ? 'Knocked out' : d.grabbed ? 'Being carried' : d.stun > 0 ? 'Dazed' : 'Up and about';
-  $('#scWho').textContent = `${d.player ? 'You' : 'Dummy #' + d.id} · ${st} · ${Math.round(d.avg())}% overall`;
+  const nb = Object.values(d.hp).filter(h => h === 0).length;
+  $('#scWho').textContent = `${d.player ? 'You' : 'Dummy #' + d.id} · ${st} · ${Math.round(d.avg())}% overall${nb ? ` · ${nb} broken bone${nb > 1 ? 's' : ''}` : ''}`;
   const vals = GROUPS.map(([, ps]) => Math.min(...ps.map(p => d.hp[p])));
   shapes.forEach(s => s.setAttribute('fill', hpCol(vals[+s.dataset.g])));
   $('#scList').innerHTML = GROUPS.map(([n], i) => `<li><i style="background:${hpCol(vals[i])}"></i><span>${n}</span><b>${hpTxt(vals[i])} ${Math.round(vals[i])}%</b></li>`).join('');
@@ -1052,6 +1164,11 @@ function toggleScan(force) {
   scanOpen = force ?? !scanOpen; $('#scan').hidden = !scanOpen; $('#bScan').setAttribute('aria-pressed', scanOpen);
   if (scanOpen && !selected && player) select(player);
   scanDirty = true; renderScan();
+}
+let xray = store.get('xray', true);
+function setXrayAll(on) {
+  xray = on; store.set('xray', xray);
+  $('#bBone').setAttribute('aria-pressed', xray); $('#bBone').title = (xray ? 'Hide the bones' : 'X-ray: see the bones') + ' (B)';
 }
 function setView(on) {
   fp = on; store.set('fp', fp);
@@ -1087,6 +1204,7 @@ $('#scX').addEventListener('click', () => toggleScan(false));
 $('#bRev').addEventListener('click', () => { initAudio(); reviveAll(); });
 $('#bFlop').addEventListener('click', () => { initAudio(); toggleFlop(); });
 $('#bView').addEventListener('click', () => setView(!fp));
+$('#bBone').addEventListener('click', () => setXrayAll(!xray));
 function setMute(m) { muted = m; store.set('muted', m); if (master) master.gain.value = m ? 0 : .7; $('#bSnd').setAttribute('aria-pressed', !m); $('#sndW').setAttribute('d', m ? 'M16 9.5l5 5M21 9.5l-5 5' : 'M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11'); }
 $('#bSnd').addEventListener('click', () => { initAudio(); setMute(!muted); });
 setMute(muted);
@@ -1095,17 +1213,17 @@ addEventListener('keydown', e => {
   keys[e.code] = true; initAudio(); hideHint();
   const n = parseInt(e.key, 10); if (n >= 1 && n <= 8) pickTool(TOOLS[n - 1].id);
   if (e.code === 'KeyV') toggleScan(); if (e.code === 'KeyR') reviveAll(); if (e.code === 'KeyE') toggleEv();
-  if (e.code === 'Space' && !e.repeat) pin.jumpAt = simT; if (e.code === 'KeyX' && !e.repeat) toggleFlop(); if (e.code === 'KeyC' && !e.repeat) setView(!fp);
+  if (e.code === 'Space' && !e.repeat) pin.jumpAt = simT; if (e.code === 'KeyX' && !e.repeat) toggleFlop(); if (e.code === 'KeyC' && !e.repeat) setView(!fp); if (e.code === 'KeyB' && !e.repeat) setXrayAll(!xray);
   if (e.code === 'Escape') { toggleEv(false); toggleScan(false); }
   if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 const hintEl = $('#hint');
-function hideHint() { if (!hintEl.hidden) { hintEl.hidden = true; store.set('seen3', true); } }
+function hideHint() { if (!hintEl.hidden) { hintEl.hidden = true; store.set('seen4', true); } }
 $('#hintGo').addEventListener('click', () => { initAudio(); hideHint(); });
 hintEl.querySelectorAll(coarse ? '.desk-only' : '.coarse-only').forEach(el => el.remove());
-if (!store.get('seen3', false)) hintEl.hidden = false;
+if (!store.get('seen4', false)) hintEl.hidden = false;
 function resize() {
   const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h;
   camera.updateProjectionMatrix(); placeJoy();
@@ -1143,6 +1261,7 @@ function visuals(dt, t) {
     const a = bl.line.geometry.attributes.position; a.setXYZ(0, V3.x, V3.y, V3.z); a.setXYZ(1, bl.pos.x, bl.pos.y - .72, bl.pos.z); a.needsUpdate = true;
   }
   if (player) { const fl = String(player.flopped); if (flopBtn.getAttribute('aria-pressed') !== fl) flopBtn.setAttribute('aria-pressed', fl); }
+  for (const d of dummies) { if (d.xrT > 0) d.xrT -= dt; d.setXray(xray || d.xrT > 0); }
   if ((scanT += dt) > .2) { scanT = 0; scanDirty = true; renderScan(); }
 }
 function frame(t) {
@@ -1161,7 +1280,7 @@ function frame(t) {
     renderer.render(scene, camera);
   } catch (err) { failed = true; console.error(err); toast('Something broke. Reload to keep playing.', 'small'); }
 }
-renderBar(); setTip(); updateKO(); spawnStart(); resize(); setView(fp);
+renderBar(); setTip(); updateKO(); spawnStart(); resize(); setView(fp); setXrayAll(xray);
 placeCamera(0); renderer.render(scene, camera);
 window.__flopReady = true; $('#load').remove();
 requestAnimationFrame(t => { last = t; frame(t); });
