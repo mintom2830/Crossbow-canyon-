@@ -106,7 +106,7 @@ button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
       <button class="act" id="bScan" aria-pressed="false" title="Body scan (V)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/><circle cx="12" cy="8" r="2"/><path d="M12 10v5M9 12h6M12 15l-2 3M12 15l2 3"/></svg><span>Scan</span></button>
       <button class="act" id="bRev" title="Revive everyone (R)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 8v8M8 12h8"/></svg><span>Revive</span></button>
       <button class="act" id="bView" aria-pressed="false" title="First person view (C)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>1st person</span></button>
-      <button class="act" id="bBone" aria-pressed="true" title="Hide the bones and veins (B)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path transform="rotate(-45 12 12)" d="M8.4 10.6H15.6A2.6 2.6 0 1 1 19 12A2.6 2.6 0 1 1 15.6 13.4H8.4A2.6 2.6 0 1 1 5 12A2.6 2.6 0 1 1 8.4 10.6Z"/></svg><span>X-ray</span></button>
+      <button class="act" id="bBone" aria-pressed="true" title="Showing muscles. Tap to switch (B)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path transform="rotate(-45 12 12)" d="M8.4 10.6H15.6A2.6 2.6 0 1 1 19 12A2.6 2.6 0 1 1 15.6 13.4H8.4A2.6 2.6 0 1 1 5 12A2.6 2.6 0 1 1 8.4 10.6Z"/></svg><span>Muscles</span></button>
       <button class="act" id="bFlop" aria-pressed="false" title="Flop over (X)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="4.5" cy="15" r="2.2"/><path d="M7 15.5h7l3-3M14 15.5l3 3.5M17 12.5l4-1M17 19l4 1M9 15.5l1.5-4"/></svg><span>Flop</span></button>
       <button class="act" id="bSnd" aria-pressed="true" title="Sound"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path id="sndW" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/></svg><span>Sound</span></button>
     </div>
@@ -141,7 +141,7 @@ button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
       <li>Drag to look around, pinch or scroll to zoom</li>
       <li>Pick a tool below, then tap a dummy. Knock dummies out to unlock bigger tools</li>
       <li>Use the eye button to switch between first person and the view from behind</li>
-      <li>Every body has bones, veins and a beating heart. Bones snap when they break. The bone button turns X-ray on and off</li>
+      <li>Every body has muscles, bones, veins and a beating heart. The bone button switches the X-ray between muscles, bones and off. Bones snap when they break</li>
       <li class="desk-only">1–8 tools · C view · B X-ray · V scan · R revive · E menu</li>
     </ul>
     <button id="hintGo">Start testing</button>
@@ -550,16 +550,18 @@ function rib(s, y, w, d = .072, zc = .016) {
   const g = new THREE.TorusGeometry(w, .011, 5, 14, Math.PI * .84);
   g.rotateZ(Math.PI * .16); g.rotateX(-Math.PI / 2); g.rotateY(-s * Math.PI / 2); g.scale(1, 1, d / w); g.rotateX(.38); g.translate(0, y, zc); return g;
 }
-function bake(list) {
+function bake(list, withUv = false) {
   let n = 0; const gs = list.map(([g, c]) => { const ng = g.index ? g.toNonIndexed() : g; if (ng !== g) g.dispose(); n += ng.attributes.position.count; return [ng, c]; });
-  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3); let o = 0;
+  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3), uv = withUv ? new Float32Array(n * 2) : null; let o = 0;
   for (const [g, c] of gs) {
     const k = g.attributes.position.count; pos.set(g.attributes.position.array, o * 3); nor.set(g.attributes.normal.array, o * 3);
+    if (uv) uv.set(g.attributes.uv.array, o * 2);
     for (let i = o; i < o + k; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
     o += k; g.dispose();
   }
   const out = new THREE.BufferGeometry();
   out.setAttribute('position', new THREE.BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); out.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  if (uv) out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   return out;
 }
 const BONEGEO = {};
@@ -683,6 +685,94 @@ const HEART_GEO = (() => {
   const g = bake([[bknob(-.014, .012, 0, .024), HEART], [bknob(.014, .012, 0, .024), HEART], [place(new THREE.ConeGeometry(.034, .05, 12), 0, -.018, 0, 1, 1, 1, 0, 0, Math.PI), HEART]]);
   g.rotateZ(.4); return g;
 })();
+// ================= muscles: bellies with fibres, white tendons and eyes, under the skin
+const MUS = new THREE.Color(0xdc4c4e), MUS_D = new THREE.Color(0x8c2830), TEND = new THREE.Color(0xeadfce), EYE = new THREE.Color(0xf6f3ec), IRIS = new THREE.Color(0x24314f), CAP = new THREE.Color(0xd9b0a4), MUS_BRUISE = new THREE.Color(0x4a1c55);
+const fiberTex = ctex(64, 64, (g, w) => { for (let x = 0; x < w; x += 2) { const l = 160 + Math.random() * 95 | 0; g.fillStyle = `rgb(${l},${l},${l})`; g.fillRect(x, 0, 2, w); } });
+const musMat = new THREE.MeshStandardMaterial({ vertexColors: true, map: fiberTex, roughness: .42, emissive: 0x1a0505 });
+function belly(x0, y0, z0, x1, y1, z1, w, d) {
+  _bd.set(x1 - x0, y1 - y0, z1 - z0); const g = new THREE.SphereGeometry(1, 14, 10); g.scale(w, _bd.length() / 2, d);
+  return g.applyMatrix4(_m4.compose(_bp.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), _bq.setFromUnitVectors(UPY, _bd.normalize()), _bs.set(1, 1, 1)));
+}
+function core(r, h, sx = 1, sz = 1, horiz = false) { const g = new THREE.CapsuleGeometry(r, h, 4, 12); if (horiz) g.rotateZ(Math.PI / 2); g.scale(sx, 1, sz); return g; }
+const MUSGEO = {};
+function musSet(name) {
+  if (MUSGEO[name]) return MUSGEO[name];
+  const L = [], m = name.endsWith('L') ? 1 : -1, add = (g, c = MUS) => L.push([g, c]);
+  const strap = (x0, y0, z0, x1, y1, z1, r) => add(rod(x0, y0, z0, x1, y1, z1, r, r, false), TEND);
+  switch (name.replace(/[LR]$/, '')) {
+    case 'head':
+      add(bknob(0, .03, -.01, .124, .93, .93, 1.03), CAP);
+      add(bknob(0, -.04, .06, .075, 1.05, .8, .8), MUS_D);
+      for (const sd of [-1, 1]) {
+        add(belly(sd * .102, .1, -.01, sd * .1, -.04, .0, .026, .075));
+        add(belly(sd * .015, .12, .085, sd * .04, .04, .108, .036, .018));
+        add(belly(sd * .095, -.01, .055, sd * .07, -.1, .055, .024, .026));
+        add(belly(sd * .085, -.07, -.04, sd * .03, -.15, .045, .022, .022));
+        add(bknob(sd * .042, .012, .106, .026), EYE); add(bknob(sd * .042, .014, .128, .011, 1, 1, .5), IRIS);
+        add(place(new THREE.TorusGeometry(.031, .008, 6, 16), sd * .042, .012, .108), MUS);
+      }
+      add(bknob(0, -.02, .122, .014, .9, 1.2, .8), CAP);
+      add(place(new THREE.TorusGeometry(.025, .01, 6, 16), 0, -.074, .104, 1.3, 1, 1), MUS);
+      for (let i = -2; i <= 2; i++) add(place(new THREE.BoxGeometry(.01, .013, .01), i * .011, -.074, .112 - i * i * .002), EYE);
+      break;
+    case 'chest':
+      add(core(.105, .16, 1.6), MUS_D);
+      for (const sd of [-1, 1]) {
+        add(belly(sd * .015, .06, .098, sd * .175, .12, .06, .07, .03));
+        for (const y of [.005, -.06, -.125]) add(bknob(sd * .03, y, .094, .028, 1, 1.05, .45));
+        add(belly(sd * .155, .02, .05, sd * .115, -.17, .065, .04, .035));
+        add(belly(sd * .16, .1, -.05, sd * .06, -.16, -.085, .06, .03));
+        add(belly(sd * .02, .195, -.06, sd * .17, .15, -.04, .05, .03));
+        add(belly(sd * .025, .17, -.1, sd * .025, -.19, -.095, .02, .015));
+      }
+      strap(0, .1, .108, 0, -.16, .1, .005);
+      break;
+    case 'pelvis':
+      add(core(.09, .13, 1, 1.1, true), MUS_D);
+      for (const sd of [-1, 1]) {
+        add(bknob(sd * .075, -.02, -.07, .065, 1, 1.05, .55));
+        add(bknob(sd * .03, .045, .09, .028, 1, 1.2, .45));
+        add(belly(sd * .13, .05, .02, sd * .11, -.08, .04, .035, .035));
+      }
+      break;
+    case 'uArm':
+      add(core(.05, .17), MUS_D);
+      add(belly(m * .02, .15, 0, m * .025, .02, .005, .05, .055));
+      add(belly(0, .09, .025, 0, -.11, .025, .03, .025));
+      add(belly(0, .12, -.025, 0, -.12, -.022, .034, .026));
+      strap(0, -.1, .028, 0, -.14, .022, .007);
+      break;
+    case 'lArm':
+      add(core(.04, .19), MUS_D);
+      add(belly(-m * .012, .12, .02, -m * .01, -.06, .02, .025, .022));
+      add(belly(m * .012, .12, -.018, m * .01, -.06, -.02, .024, .02));
+      add(belly(m * .03, .13, 0, m * .02, -.02, .01, .016, .018));
+      for (const sd of [-1, 1]) { strap(-m * .008 + sd * .006, -.06, .02, -m * .006 + sd * .006, -.13, .012, .004); strap(m * .008 + sd * .006, -.06, -.02, m * .006 + sd * .006, -.13, -.01, .0035); }
+      add(bknob(0, -.125, 0, .025, 1.2, .6, .8));
+      break;
+    case 'uLeg':
+      add(core(.068, .26), MUS_D);
+      add(belly(0, .18, .04, 0, -.15, .045, .03, .028));
+      add(belly(m * .04, .15, .015, m * .035, -.16, .03, .03, .032));
+      add(belly(-m * .035, -.02, .035, -m * .03, -.17, .035, .03, .028));
+      for (const sd of [-1, 1]) add(belly(sd * .022, .17, -.045, sd * .02, -.16, -.04, .022, .025));
+      add(belly(-m * .045, .17, 0, -m * .04, -.05, 0, .03, .03));
+      add(belly(m * .04, .2, .04, -m * .04, -.17, .005, .012, .012));
+      add(bknob(0, -.19, .045, .016, 1, 1, .6), TEND);
+      break;
+    case 'lLeg':
+      add(core(.058, .3), MUS_D);
+      for (const sd of [-1, 1]) add(belly(sd * .022, .19, -.035, sd * .016, -.04, -.042, .026, .026));
+      add(belly(0, .05, -.035, 0, -.14, -.03, .035, .022));
+      strap(0, -.12, -.035, 0, -.205, -.03, .008);
+      add(belly(m * .022, .19, .03, m * .012, -.12, .035, .018, .02));
+      strap(m * .01, -.12, .035, 0, -.2, .04, .004);
+      add(bknob(0, -.205, .02, .03, 1.3, .35, 1.4), MUS_D);
+      for (let i = 0; i < 4; i++) { const x = (i - 1.5) * .012; strap(x * .6, -.2, .025, x, -.206, .05, .003); }
+      break;
+  }
+  return (MUSGEO[name] = bake(L, true));
+}
 const pulse = (x, w) => x >= 0 && x < w ? Math.sin(x / w * Math.PI) : 0;
 function drive(body, qt, kp, rate, s, dt) {
   const qc = body.quaternion; _q2.set(-qc.x, -qc.y, -qc.z, qc.w); qt.mult(_q2, _q);
@@ -712,7 +802,7 @@ class Dummy {
     this.player = player; this.flopped = false; this.respawn = 0; this.jumpT = 0;
     this.id = player ? 0 : ++dummySeq; this.color = player ? PLAYER_COL : COLORS[(this.id - 1) % COLORS.length];
     this.parts = {}; this.list = []; this.meshes = []; this.mats = {}; this.base = {}; this.hp = {}; this.joints = [];
-    this.bones = {}; this.xmats = []; this.xr = false; this.xrT = 0; this.bpm = 70; this.beatP = Math.random();
+    this.bones = {}; this.xmats = []; this.xr = 0; this.xrT = 0; this.bpm = 70; this.beatP = Math.random();
     this.ko = false; this.stun = 0; this.str = 0; this.grabbed = false; this.yaw = yaw; this.walk = 0; this.phase = 0;
     this.target = null; this.idle = rand(.5, 2.5); this.walkT = 0; this.lastBounce = 0; this.launchedAt = 0; this.qy = new CANNON.Quaternion();
     const q = new CANNON.Quaternion().setFromAxisAngle(UPV, yaw);
@@ -732,7 +822,8 @@ class Dummy {
       ma.raycast = mb.raycast = noRay; piv.position.fromArray(bs.pivot); piv.add(mb); grp.add(ma, piv); grp.visible = false; m.add(grp);
       const vm = new THREE.Mesh(veinSet(name), veinMat); vm.raycast = noRay; grp.add(vm);
       if (name === 'chest') { this.heart = new THREE.Mesh(HEART_GEO, veinMat); this.heart.position.set(.03, .03, .03); this.heart.raycast = noRay; grp.add(this.heart); }
-      this.bones[name] = { grp, piv, mat: bmat, set: bs };
+      const mmat = musMat.clone(), mu = new THREE.Mesh(musSet(name), mmat); mu.raycast = noRay; mu.visible = false; m.add(mu);
+      this.bones[name] = { grp, piv, mat: bmat, set: bs, mus: mu, mmat };
       this.parts[name] = b; this.list.push(b); this.mats[name] = mat; this.base[name] = new THREE.Color(col); this.hp[name] = 100;
     }
     for (const [a, bn, w, ang, tw] of JDEF) {
@@ -764,6 +855,7 @@ class Dummy {
   }
   boneLook(part) {
     const bn = this.bones[part], h = this.hp[part], bs = bn.set;
+    bn.mmat.color.copy(WHITE).lerp(MUS_BRUISE, (1 - Math.max(0, h) / 100) * .55);
     bn.mat.color.copy(WHITE).lerp(BONE_HURT, h <= 0 ? .85 : Math.max(0, (50 - h) / 50) * .5);
     if (h <= 0) { bn.piv.rotation.set(bs.snap[0], bs.snap[1], bs.snap[2]); bn.piv.position.set(bs.pivot[0] + bs.snap[3], bs.pivot[1] + bs.snap[4], bs.pivot[2] + bs.snap[5]); }
     else { bn.piv.rotation.set(0, 0, 0); bn.piv.position.fromArray(bs.pivot); }
@@ -772,12 +864,13 @@ class Dummy {
     const tgt = this.ko ? 46 : this.stun > 0 || this.grabbed ? 128 : 68 + this.walk * (this.player ? 8 + pin.speed * 7 : 22) + (100 - this.avg()) * .45;
     this.bpm += (tgt - this.bpm) * Math.min(1, dt * .8);
     this.beatP = (this.beatP + dt * this.bpm / 60) % 1;
-    if (this.xr) this.heart.scale.setScalar(1 + .18 * (pulse(this.beatP, .12) + .6 * pulse(this.beatP - .17, .1)));
+    if (this.xr === 2) this.heart.scale.setScalar(1 + .18 * (pulse(this.beatP, .12) + .6 * pulse(this.beatP - .17, .1)));
   }
-  setXray(on) {
-    if (this.xr === on) return; this.xr = on;
+  setXray(mode) {
+    if (this.xr === mode) return; const was = this.xr; this.xr = mode;
+    for (const n in this.bones) { const bn = this.bones[n]; bn.grp.visible = mode === 2; bn.mus.visible = mode === 1; }
+    const on = mode > 0; if (!was === !on) return;
     for (const m of this.xmats) { m.transparent = on; m.opacity = on ? .2 : 1; m.depthWrite = !on; m.emissive.setHex(on ? 0x0b2640 : 0); m.needsUpdate = true; }
-    for (const n in this.bones) this.bones[n].grp.visible = on;
   }
   knockout() {
     this.ko = true; this.str = 0; this.koSprite.visible = true; sfx.ko(this.parts.head.position);
@@ -852,7 +945,7 @@ class Dummy {
     for (const j of this.joints) world.removeConstraint(j.c);
     for (const b of this.list) { world.removeBody(b); drop(links, b.link); }
     for (const m of this.meshes) { scene.remove(m); m.material.dispose(); drop(pickables, m); }
-    for (const n in this.bones) this.bones[n].mat.dispose(); if (this.hatMat) this.hatMat.dispose();
+    for (const n in this.bones) { this.bones[n].mat.dispose(); this.bones[n].mmat.dispose(); } if (this.hatMat) this.hatMat.dispose();
     scene.remove(this.koSprite); drop(dummies, this);
     if (grab && grab.d === this) endGrab();
     if (selected === this) select(null);
@@ -1238,10 +1331,12 @@ function toggleScan(force) {
   if (scanOpen && !selected && player) select(player);
   scanDirty = true; renderScan();
 }
-let xray = store.get('xray', true);
-function setXrayAll(on) {
-  xray = on; store.set('xray', xray);
-  $('#bBone').setAttribute('aria-pressed', xray); $('#bBone').title = (xray ? 'Hide the bones and veins' : 'X-ray: see the bones and veins') + ' (B)';
+let layer = store.get('layer', 1);
+function setLayer(v, say) {
+  layer = (v + 3) % 3; store.set('layer', layer);
+  $('#bBone').setAttribute('aria-pressed', layer > 0); $('#bBone span').textContent = ['X-ray', 'Muscles', 'Bones'][layer];
+  $('#bBone').title = ['X-ray is off', 'Showing muscles', 'Showing bones and veins'][layer] + '. Tap to switch (B)';
+  if (say) toast(['X-ray off', 'X-ray: muscles', 'X-ray: bones and veins'][layer], 'small');
 }
 function setView(on) {
   fp = on; store.set('fp', fp);
@@ -1277,7 +1372,7 @@ $('#scX').addEventListener('click', () => toggleScan(false));
 $('#bRev').addEventListener('click', () => { initAudio(); reviveAll(); });
 $('#bFlop').addEventListener('click', () => { initAudio(); toggleFlop(); });
 $('#bView').addEventListener('click', () => setView(!fp));
-$('#bBone').addEventListener('click', () => setXrayAll(!xray));
+$('#bBone').addEventListener('click', () => setLayer(layer + 1, true));
 function setMute(m) { muted = m; store.set('muted', m); if (master) master.gain.value = m ? 0 : .7; $('#bSnd').setAttribute('aria-pressed', !m); $('#sndW').setAttribute('d', m ? 'M16 9.5l5 5M21 9.5l-5 5' : 'M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11'); }
 $('#bSnd').addEventListener('click', () => { initAudio(); setMute(!muted); });
 setMute(muted);
@@ -1286,7 +1381,7 @@ addEventListener('keydown', e => {
   keys[e.code] = true; initAudio(); hideHint();
   const n = parseInt(e.key, 10); if (n >= 1 && n <= 8) pickTool(TOOLS[n - 1].id);
   if (e.code === 'KeyV') toggleScan(); if (e.code === 'KeyR') reviveAll(); if (e.code === 'KeyE') toggleEv();
-  if (e.code === 'Space' && !e.repeat) pin.jumpAt = simT; if (e.code === 'KeyX' && !e.repeat) toggleFlop(); if (e.code === 'KeyC' && !e.repeat) setView(!fp); if (e.code === 'KeyB' && !e.repeat) setXrayAll(!xray);
+  if (e.code === 'Space' && !e.repeat) pin.jumpAt = simT; if (e.code === 'KeyX' && !e.repeat) toggleFlop(); if (e.code === 'KeyC' && !e.repeat) setView(!fp); if (e.code === 'KeyB' && !e.repeat) setLayer(layer + 1, true);
   if (e.code === 'Escape') { toggleEv(false); toggleScan(false); }
   if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
 });
@@ -1334,7 +1429,7 @@ function visuals(dt, t) {
     const a = bl.line.geometry.attributes.position; a.setXYZ(0, V3.x, V3.y, V3.z); a.setXYZ(1, bl.pos.x, bl.pos.y - .72, bl.pos.z); a.needsUpdate = true;
   }
   if (player) { const fl = String(player.flopped); if (flopBtn.getAttribute('aria-pressed') !== fl) flopBtn.setAttribute('aria-pressed', fl); }
-  for (const d of dummies) { if (d.xrT > 0) d.xrT -= dt; d.setXray(xray || d.xrT > 0); d.beat(dt); }
+  for (const d of dummies) { if (d.xrT > 0) d.xrT -= dt; d.setXray(d.xrT > 0 ? 2 : layer); d.beat(dt); }
   if ((scanT += dt) > .2) { scanT = 0; scanDirty = true; renderScan(); }
 }
 function frame(t) {
@@ -1353,7 +1448,7 @@ function frame(t) {
     renderer.render(scene, camera);
   } catch (err) { failed = true; console.error(err); toast('Something broke. Reload to keep playing.', 'small'); }
 }
-renderBar(); setTip(); updateKO(); spawnStart(); resize(); setView(fp); setXrayAll(xray);
+renderBar(); setTip(); updateKO(); spawnStart(); resize(); setView(fp); setLayer(layer);
 placeCamera(0); renderer.render(scene, camera);
 window.__flopReady = true; $('#load').remove();
 requestAnimationFrame(t => { last = t; frame(t); });
