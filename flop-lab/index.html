@@ -70,16 +70,24 @@ button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
 .lb{display:grid;gap:5px;margin-top:10px}
 .lb button{height:44px;border:0;border-radius:10px;background:rgba(255,255,255,.07);text-align:left;padding:0 13px;font-weight:600;display:flex;justify-content:space-between;align-items:center}
 .lb b{color:var(--y)}
-#scWho{margin:6px 0 4px;font-size:14px;opacity:.9}
-#scHeart{margin:0 0 8px;font-size:13px;color:#ff8a8a;font-weight:600}
-.sc{display:grid;grid-template-columns:72px minmax(0,1fr);gap:12px;align-items:center}
-.sc svg{width:72px;height:auto}
-#scList{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:14px}
+#scWho{margin:6px 0 8px;font-size:14px;opacity:.9}
+.sc{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;align-items:start}
+.sc svg{width:64px;height:auto}
+.sc svg [data-p]{stroke:rgba(0,0,0,.35);stroke-width:1;transition:fill .25s}
+.bars{display:grid;gap:6px}
+.bar{display:grid;grid-template-columns:56px minmax(0,1fr) 30px;align-items:center;gap:7px;font-size:13px}
+.bar i{height:8px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden}
+.bar b{display:block;height:100%;width:0;border-radius:4px;transition:width .2s,background .2s}
+.bar em{font-style:normal;text-align:right;font-weight:600;opacity:.85}
+#scHeart{margin:8px 0 0;font-size:13px;color:#ff8a8a;font-weight:600}
+#scFx{display:flex;flex-wrap:wrap;gap:4px;margin-top:7px}
+#scFx span{padding:2px 8px 3px;border-radius:9px;background:rgba(255,194,26,.16);color:#ffd76a;font-size:12.5px;font-weight:600;white-space:nowrap}
+#scFx span.ok{background:rgba(63,207,107,.15);color:#7fe39c}
+#scList{list-style:none;margin:10px 0 0;padding:8px 0 0;border-top:1px solid rgba(255,255,255,.1);display:grid;gap:4px;font-size:13.5px}
 #scList li{display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:7px;align-items:center}
 #scList i{width:10px;height:10px;border-radius:3px}
-#scList b{font-weight:600;opacity:.85;white-space:nowrap}
-#scList em{font-style:normal}
-#scInj{margin:9px 0 0;font-size:13px;opacity:.85}
+#scList b{font-weight:600;opacity:.8;white-space:nowrap}
+#scList li.none{display:block;opacity:.7}
 #toasts{position:absolute;top:30%;left:0;right:0;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
 .toast{font:800 40px/1 'Barlow Condensed',sans-serif;color:var(--y);text-shadow:0 3px 0 var(--char),0 0 22px rgba(0,0,0,.35);animation:pop 1.7s ease forwards}
 .toast.small{font-size:22px;color:#fff;text-shadow:0 2px 0 var(--char),0 0 14px rgba(0,0,0,.5)}
@@ -104,10 +112,10 @@ button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
   #joy{width:108px;height:108px}#knob{width:46px;height:46px;margin:-23px}
   #slot{width:52px;height:52px}
   .pop{right:var(--sr);width:auto;max-height:calc(100% - var(--st) - 66px - var(--sb) - 2 * var(--rb) - var(--jb) - 2 * var(--gap) - 16px)}
-  .sc{display:block}.sc svg{display:none}
+  .sc{grid-template-columns:44px minmax(0,1fr);gap:9px}.sc svg{width:44px}
   #tip{bottom:auto;left:calc(var(--sl) + 2 * var(--rb) + 2 * var(--gap));right:var(--sr);top:calc(var(--st) + 66px);transform:none;width:auto;max-width:none;border-radius:14px}
 }
-@media (max-height:480px){.pop{width:min(290px,calc(100vw - 2 * var(--rb) - 2 * var(--jb) - 90px))}.sc{display:block}.sc svg{display:none}#scList{grid-template-columns:1fr 1fr;column-gap:14px;font-size:13.5px}#scList em{display:none}#scWho{font-size:13px}#hint{padding:12px 16px}#hint h2{font-size:24px;margin-bottom:6px}#hint ul{font-size:14px;line-height:1.38;margin-bottom:10px}#hint button{height:42px}}
+@media (max-height:480px){.pop{width:min(300px,calc(100vw - 2 * var(--rb) - 2 * var(--jb) - 90px))}.sc{grid-template-columns:44px minmax(0,1fr);gap:9px}.sc svg{width:44px}#scList{font-size:12.5px;gap:2px;margin-top:7px;padding-top:6px}#scFx{margin-top:5px}#scHeart{margin-top:5px}#scWho{font-size:13px;margin:4px 0 6px}#hint{padding:12px 16px}#hint h2{font-size:24px;margin-bottom:6px}#hint ul{font-size:14px;line-height:1.38;margin-bottom:10px}#hint button{height:42px}}
 @media (prefers-reduced-motion:reduce){.toast{animation-duration:1.2s}.lbar i{animation:none;width:100%}#tip{transition:none}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","cannon-es":"https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js"}}</script>
@@ -130,13 +138,16 @@ button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
   <div id="xhair" hidden></div>
   <aside id="scan" class="panel pop" hidden>
     <div class="ph"><h2>Body scan</h2><button id="scX">Close</button></div>
-    <div id="scWho">Tap a dummy to scan it.</div>
-    <div id="scHeart"></div>
+    <div id="scWho">Tap someone to scan them.</div>
     <div class="sc">
-      <svg viewBox="0 0 100 168" aria-hidden="true"><circle data-g="0" cx="50" cy="16" r="13"/><rect data-g="1" x="34" y="33" width="32" height="50" rx="9"/><rect data-g="3" x="20" y="35" width="11" height="50" rx="5"/><rect data-g="2" x="69" y="35" width="11" height="50" rx="5"/><rect data-g="5" x="36" y="87" width="12" height="76" rx="5"/><rect data-g="4" x="52" y="87" width="12" height="76" rx="5"/></svg>
-      <ul id="scList"></ul>
+      <svg id="scBody" viewBox="0 0 100 186" role="img" aria-label="Body diagram"><circle data-p="head" cx="50" cy="15" r="12"><title></title></circle><rect data-p="chest" x="35" y="30" width="30" height="25" rx="8"><title></title></rect><rect data-p="belly" x="37" y="56" width="26" height="16" rx="6"><title></title></rect><rect data-p="pelvis" x="35" y="73" width="30" height="16" rx="7"><title></title></rect><rect data-p="armR" x="22" y="31" width="10" height="29" rx="5"><title></title></rect><rect data-p="foreR" x="20" y="62" width="10" height="31" rx="5"><title></title></rect><rect data-p="armL" x="68" y="31" width="10" height="29" rx="5"><title></title></rect><rect data-p="foreL" x="70" y="62" width="10" height="31" rx="5"><title></title></rect><rect data-p="thighR" x="36" y="91" width="12" height="38" rx="5"><title></title></rect><rect data-p="shinR" x="37" y="131" width="11" height="40" rx="5"><title></title></rect><rect data-p="footR" x="32" y="173" width="16" height="9" rx="4"><title></title></rect><rect data-p="thighL" x="52" y="91" width="12" height="38" rx="5"><title></title></rect><rect data-p="shinL" x="52" y="131" width="11" height="40" rx="5"><title></title></rect><rect data-p="footL" x="52" y="173" width="16" height="9" rx="4"><title></title></rect></svg>
+      <div>
+        <div class="bars"><div class="bar"><span>Health</span><i><b id="bHp"></b></i><em id="vHp"></em></div><div class="bar"><span>Stamina</span><i><b id="bSt"></b></i><em id="vSt"></em></div><div class="bar"><span>Balance</span><i><b id="bBa"></b></i><em id="vBa"></em></div></div>
+        <div id="scHeart"></div>
+        <div id="scFx"></div>
+      </div>
     </div>
-    <p id="scInj"></p>
+    <ul id="scList"></ul>
   </aside>
   <div id="toolMenu" class="panel pop" hidden>
     <div class="ph"><h2>Tools</h2><button data-close>Close</button></div>
@@ -1036,6 +1047,28 @@ class Dummy {
     if (!this.ko && (this.cond.head < 10 || this.cond.chest < 10 || this.avg() < 45 || (part === 'head' && dmg * k > 45))) this.knockout();
     if (this === selected) scanDirty = true;
   }
+  // what the body's condition is doing to it right now (fictional and mild: it all wears off)
+  get legL() { const c = this.cond; return Math.min(c.thighL, c.shinL, c.footL); }
+  get legR() { const c = this.cond; return Math.min(c.thighR, c.shinR, c.footR); }
+  get limping() { return Math.min(this.legL, this.legR) < 35; }
+  get dizzy() { return this.cond.head < 60 && !this.ko; }
+  get winded() { return Math.min(this.cond.chest, this.cond.belly) < 35; }
+  effects() {
+    const c = this.cond, out = [];
+    // [tag, short detail, what it does]
+    if (this.ko) out.push(['Out cold', `${Math.max(1, Math.ceil(this.koT))} s`, 'Wakes up on its own']);
+    if (this.limping) out.push(['Limping', this.legL < this.legR ? 'left' : 'right', 'Sore leg: slower, no sprinting']);
+    if (Math.min(c.armL, c.foreL) < 35) out.push(['Weak arm', 'left', 'The arm hangs limp for now']);
+    if (Math.min(c.armR, c.foreR) < 35) out.push(['Weak arm', 'right', 'The arm hangs limp for now']);
+    if (this.dizzy) out.push(['Dizzy', '', 'Bumped head: sways and loses balance easily']);
+    if (this.winded) out.push(['Winded', '', 'Sore chest or stomach: stamina comes back slowly']);
+    if (this.stamina < 25 && !this.ko) out.push(['Tired', '', 'Needs a breather before running again']);
+    if (this.balance < 60 && this.active) out.push(['Off balance', '', 'About to fall over']);
+    if (this.state === 'sit' && this.avg() < 99) out.push(['Resting', '', 'Heals faster while sitting']);
+    return out;
+  }
+  // seconds until a part is back to "fine"
+  healIn(n) { const c = this.cond[n]; return c >= 70 ? 0 : Math.max(0, 5 - this.hurtT) + (70 - c) / (2.2 * (this.state === 'sit' ? 2.5 : 1)); }
   beat(dt) {
     const tgt = this.ko ? 50 : !this.active ? 118 : 66 + this.speed * 9 + (100 - this.stamina) * .4 + (100 - this.avg()) * .4;
     this.bpm += (tgt - this.bpm) * Math.min(1, dt * .8);
@@ -1086,7 +1119,7 @@ class Dummy {
     this.stateT += dt; this.hurtT += dt; this.pushT = Math.max(0, this.pushT - dt); this.landT = Math.max(0, this.landT - dt);
     for (const n in this.flinch) if (this.flinch[n] > 0) this.flinch[n] -= dt;
     // injuries ease off after a quiet spell
-    if (this.hurtT > 5 && !this.ko) for (const n of PART_NAMES) if (this.cond[n] < 100) this.cond[n] = Math.min(100, this.cond[n] + 2.2 * dt);
+    if (this.hurtT > 5 && !this.ko) { const r = 2.2 * (this.state === 'sit' ? 2.5 : 1) * dt; for (const n of PART_NAMES) if (this.cond[n] < 100) this.cond[n] = Math.min(100, this.cond[n] + r); }
     this.gy = groundY(pel.x, pel.y, pel.z); this.ground = rayRes.hasHit ? rayRes.body : null;
     if (this.grabbed) { if (!this.ko && this.state !== 'held') this.setState('held'); }
     else if (this.state === 'held') { this.setState('down'); this.downT = 1.4; }
@@ -1102,7 +1135,7 @@ class Dummy {
     else if (st === 'sit') this.sitPose(dt);
     else this.limp(dt);
     const run = this.state === 'up' && this.speed > 4.6;
-    this.stamina = clamp(this.stamina + (run ? -10 : this.state === 'up' ? 14 : 6) * dt, 0, 100);
+    this.stamina = clamp(this.stamina + (run ? -10 : (this.state === 'up' || this.state === 'sit' ? 14 : 6) * (this.winded ? .45 : 1)) * dt, 0, 100);
   }
   // the player's stick, buttons and camera become what the body wants to do
   control(dt) {
@@ -1123,6 +1156,7 @@ class Dummy {
     const legs = Math.min(this.cond.thighL, this.cond.shinL, this.cond.footL, this.cond.thighR, this.cond.shinR, this.cond.footR);
     let spd = this.want.speed * (legs < 35 ? .55 : 1) * (1 - this.crouch * .55) * (this.hold ? this.hold.k : 1);
     if (this.stamina < 4) spd = Math.min(spd, 3.4);
+    if (this.limping) spd = Math.min(spd, 2.1);
     if (stum) spd = 0;
     if (spd > .05) {
       const a = wrapA(Math.atan2(this.want.x, this.want.z) - this.yaw), tr = (this.player ? 10 : this.hurry ? 9 : 4) * dt;
@@ -1169,7 +1203,7 @@ class Dummy {
     const slip = Math.hypot(pv.x - this.v.x, pv.z - this.v.z);
     const off = this.air ? 0 : Math.hypot(pel.x - (fl.cur.x + fr.cur.x) / 2, pel.z - (fl.cur.z + fr.cur.z) / 2);
     const danger = Math.max(0, tilt - .45) * 2.5 + Math.max(0, slip - 2.2) * .5 + Math.max(0, off - .55) * 2;
-    if (danger > 0) this.balance -= danger * 70 * dt / this.sturdy; else this.balance = Math.min(100, this.balance + (stum ? 32 : 45) * dt);
+    if (danger > 0) this.balance -= danger * 70 * dt / this.sturdy; else this.balance = Math.min(100, this.balance + (stum ? 32 : 45) * (this.dizzy ? .5 : 1) * dt);
     this.tilt = tilt;
     if (this.balance <= 0 || tilt > 1.15) return this.fall(rand(.5, 1));
     if (!stum && this.balance < 55) { this.setState('stumble'); this.express('surprised', 1); }
@@ -1228,9 +1262,10 @@ class Dummy {
     this.breath += dt * (1.5 + (100 - this.stamina) * .03 + planar * .25);
     const br = Math.sin(this.breath), push = this.pushT > 0 ? Math.sin(Math.PI * this.pushT / .4) : 0;
     // hips and chest stay upright, leaning into speed; the belly sits between them
-    yawQ(this.yaw, .03 + planar * .01, cq[0]); drive(P.pelvis, cq[0], 12, 14, s, dt);
+    const limp = this.limping ? (this.legL < this.legR ? 1 : -1) * Math.min(1, planar) : 0;
+    yawQ(this.yaw, .03 + planar * .01, cq[0], limp * .07); drive(P.pelvis, cq[0], 12, 14, s, dt);
     const lean = .05 + planar * .035 + this.crouch * .38 + push * .35 + (stum ? Math.sin(this.stateT * 13) * .15 : 0) + br * .015 + (this.persona.slouch || 0) + (this.hold ? -.08 : 0);
-    yawQ(this.yaw, lean, cq[1], stum ? Math.sin(this.stateT * 9) * .12 : 0); drive(P.chest, cq[1], 12, 14, s, dt);
+    yawQ(this.yaw, lean + (this.dizzy ? Math.sin(this.breath * .9) * .05 : 0), cq[1], stum ? Math.sin(this.stateT * 9) * .12 : this.dizzy ? Math.sin(this.breath * .6) * .09 - limp * .03 : -limp * .03); drive(P.chest, cq[1], 12, 14, s, dt);
     P.pelvis.quaternion.slerp(P.chest.quaternion, .5, cq[2]); muscle(J.belly, cq[2], 10, 14, s, dt);
     this.headLook(dt, s);
     // arms swing with the opposite leg, reach out when pushing, flail when stumbling, hold whatever is carried
@@ -1242,7 +1277,7 @@ class Dummy {
       else if (this.air) { flex = .35; abd = .65; bend = .6; }
       if (push > 0) { flex += (1.45 - flex) * push; abd += (.12 - abd) * push; bend += (.1 - bend) * push; }
       if (this.hold) { flex = 1.05; abd = .03; bend = .9; }
-      const k = s * (this.flinch[a] > 0 ? .3 : 1) * (this.cond[a] < 35 ? .5 : 1);
+      const k = s * (this.flinch[a] > 0 ? .3 : 1) * (Math.min(this.cond[a], this.cond[fo]) < 35 ? .35 : 1);
       limbQ(-flex, sx * abd, 0, cq[3]); P.chest.quaternion.mult(cq[3], cq[4]); muscle(J[a], cq[4], 12, 15, k, dt);
       limbQ(-bend, 0, 0, cq[5]); P[a].quaternion.mult(cq[5], cq[6]); muscle(J[fo], cq[6], 12, 15, k, dt);
     }
@@ -1385,7 +1420,7 @@ const LINES = {
   Sleepy: { hi: ['*yawn* hi', 'Mm?'], push: ['Five more minutes...', 'Hey...'], up: ['Was I asleep?', 'Mmm...'], boom: ['Huh? What?'], what: ['Mm...?'], idle: ['*yawn*', 'Zzz...'], chat: ['So sleepy...', 'Nap time?'], hurt: ['Ow... *yawn*'], dodge: ['Wha-'] },
   'Show-off': { hi: ['Check this out!', 'Watch me!'], push: ['Is that all?', 'Nice try!'], up: ['Nailed it!', 'Meant to do that.'], boom: ['Cool!', 'Again!'], what: ['Was that for me?'], idle: ['Looking good.', 'Anyone watching?'], chat: ['I can do a flip.', 'Saw my jump?'], hurt: ['Not a scratch!'], dodge: ['Too slow!'] },
 };
-const bubbleBox = document.createElement('div'); bubbleBox.id = 'bubbles'; document.body.append(bubbleBox);
+const bubbleBox = document.createElement('div'); bubbleBox.id = 'bubbles'; $('#c').after(bubbleBox);
 function say(d, kind, force) {
   if (!d || d.player || d.dead || d.ko || (!force && simT < (d.sayT || 0))) return;
   const arr = (LINES[d.persona.name] || {})[kind]; if (!arr) return;
@@ -2044,21 +2079,29 @@ const ring = new THREE.Mesh(new THREE.RingGeometry(.42, .58, 40), new THREE.Mesh
 ring.rotation.x = -Math.PI / 2; ring.visible = false; scene.add(ring);
 function select(d) { selected = d; scanDirty = true; }
 const hpCol = h => h > 70 ? '#3fcf6b' : h > 35 ? '#ffc21a' : h > 0 ? '#ff8a2a' : '#ff4d4d';
-const hpTxt = h => h > 70 ? 'Fine' : h > 40 ? 'Bruised' : h > 10 ? 'Sore' : 'Hurt';
-const GROUPS = [['Head', ['head']], ['Torso', ['chest', 'belly', 'pelvis']], ['Left arm', ['armL', 'foreL']], ['Right arm', ['armR', 'foreR']], ['Left leg', ['thighL', 'shinL', 'footL']], ['Right leg', ['thighR', 'shinR', 'footR']]];
+const hpTxt = (h, n) => h > 70 ? 'Fine' : h > 40 ? 'Bruised' : h > 15 ? (n === 'head' ? 'Bumped' : 'Sore') : n === 'head' ? 'Big bump' : n === 'chest' || n === 'belly' ? 'Winded' : n === 'pelvis' ? 'Very sore' : 'Sprained';
 let scanOpen = false;
+const scParts = [...document.querySelectorAll('#scBody [data-p]')];
+function setBar(id, v, col) { const b = $('#b' + id); b.style.width = clamp(v, 0, 100).toFixed(0) + '%'; b.style.background = col; $('#v' + id).textContent = Math.round(v); }
 function renderScan() {
   if (!scanOpen || !scanDirty) return; scanDirty = false;
-  const d = selected, shapes = document.querySelectorAll('#scan [data-g]');
-  $('#scHeart').textContent = d ? `Heart rate ${Math.round(d.bpm)} bpm` : '';
-  if (!d) { $('#scWho').textContent = 'Tap a dummy to scan it.'; $('#scList').innerHTML = ''; $('#scInj').textContent = ''; shapes.forEach(s => s.setAttribute('fill', 'rgba(255,255,255,.18)')); return; }
-  const st = d.ko ? 'Knocked out' : d.grabbed ? 'Being carried' : d.state === 'down' ? 'Fallen over' : d.state === 'getup' ? 'Getting up' : d.state === 'stumble' ? 'Stumbling' : 'Up and about';
-  $('#scWho').textContent = `${d.player ? 'You' : 'Dummy #' + d.id} · ${st} · ${Math.round(d.avg())}% overall`;
-  const vals = GROUPS.map(([, ps]) => Math.min(...ps.map(p => d.cond[p])));
-  shapes.forEach(s => s.setAttribute('fill', hpCol(vals[+s.dataset.g])));
-  $('#scList').innerHTML = GROUPS.map(([n], i) => `<li title="${hpTxt(vals[i])}"><i style="background:${hpCol(vals[i])}"></i><span>${n}</span><b><em>${hpTxt(vals[i])} </em>${Math.round(vals[i])}%</b></li>`).join('');
-  const sore = PART_NAMES.filter(n => d.cond[n] < 40).map(n => PART_LABEL[n]);
-  $('#scInj').textContent = sore.length ? `Sore: ${sore.join(', ')}` : 'No injuries';
+  const d = selected;
+  if (!d || d.dead) {
+    $('#scWho').textContent = 'Tap someone to scan them.'; $('#scList').innerHTML = ''; $('#scFx').innerHTML = ''; $('#scHeart').textContent = '';
+    for (const id of ['Hp', 'St', 'Ba']) setBar(id, 0, '#888');
+    scParts.forEach(s => s.setAttribute('fill', 'rgba(255,255,255,.18)')); return;
+  }
+  const st = d.ko ? 'Out cold' : d.grabbed ? 'Being carried' : d.state === 'sit' ? 'Sitting' : d.state === 'down' || d.state === 'flop' ? 'On the ground' : d.state === 'getup' ? 'Getting up' : d.state === 'stumble' ? 'Stumbling' : d.speed > 4.6 ? 'Running' : d.speed > .4 ? 'Walking' : 'Standing';
+  $('#scWho').textContent = `${d.player ? 'You' : `#${d.id} · ${d.persona.name}`} · ${st}`;
+  const hp = d.avg();
+  setBar('Hp', hp, hpCol(hp)); setBar('St', d.stamina, d.stamina > 35 ? '#4fb3ff' : '#ff8a2a'); setBar('Ba', d.active ? d.balance : 0, d.balance > 60 ? '#b48cff' : '#ff8a2a');
+  $('#scHeart').textContent = `Heart rate ${Math.round(d.bpm)} bpm`;
+  for (const el of scParts) { const n = el.dataset.p, c = d.cond[n]; el.setAttribute('fill', hpCol(c)); el.firstChild.textContent = `${PART_LABEL[n]}: ${hpTxt(c, n)} ${Math.round(c)}%`; }
+  const fx = d.effects();
+  $('#scFx').innerHTML = fx.length ? fx.map(([t, w, why]) => `<span title="${why}">${t}${w ? ' · ' + w : ''}</span>`).join('') : '<span class="ok">Feeling fine</span>';
+  const inj = PART_NAMES.filter(n => d.cond[n] <= 70).sort((a, b) => d.cond[a] - d.cond[b]), more = inj.length - 5;
+  $('#scList').innerHTML = inj.length ? inj.slice(0, more > 0 ? 4 : 5).map(n => { const c = d.cond[n], t = d.healIn(n); const lab = PART_LABEL[n];
+    return `<li><i style="background:${hpCol(c)}"></i><span>${lab[0].toUpperCase() + lab.slice(1)} · ${hpTxt(c, n)}</span><b>${d.ko ? 'after waking' : t < 1 ? 'nearly fine' : `fine in ${Math.ceil(t)} s`}</b></li>`; }).join('') + (more > 0 ? `<li class="none">+${more + 1} more bruised parts</li>` : '') : '<li class="none">No injuries.</li>';
 }
 function toggleScan(force) {
   scanOpen = force ?? !scanOpen; $('#scan').hidden = !scanOpen; $('#bScan').setAttribute('aria-pressed', scanOpen);
