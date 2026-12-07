@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Flop Lab</title>
+<meta name="claude:search" content="Flop Lab is a 3D ragdoll physics sandbox in the browser: wobbly people with real joints wander a concrete test yard and park, and you knock them over with tools like a cannon, bombs, rockets and balloons. You play in first or third person, pick up and throw people and props, sit on benches, open doors and scan bodies for bruises. The cast is a worker, chef, hoodie girl, varsity jock, police officer, scientist, delivery driver and ninja in a bright toy-like style.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Barlow:wght@500;600;700&display=swap" rel="stylesheet">
@@ -2374,8 +2375,11 @@ async function loadModels() {
   if (location.protocol === 'file:' || window.__noModels) return; // opened straight from disk: the browser won't read the model files, so the drawn cast stays
   try {
     const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('three/addons/libs/meshopt_decoder.module.js')]);
-    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-    await Promise.all(['hero', ...CAST].map(r => loader.loadAsync('models/' + r + '.glb').then(g => {
+    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), base = new URL('models/', location.href);
+    // models/index.json says where each role's file lives (next to it, or wherever the host keeps big files)
+    let where = {}; try { const r = await fetch(new URL('index.json', base)); if (r.ok) where = await r.json(); } catch (e) {}
+    const src = r => new URL(typeof where[r] === 'string' ? where[r] : r + '.glb', base).href;
+    await Promise.all(['hero', ...CAST].map(r => loader.loadAsync(src(r)).then(g => {
       MODELS[r] = kitFrom(g); for (const d of dummies) if (d.look.role === r) dress(d);
     }).catch(e => console.warn('model for ' + r + ' not loaded; using the drawn one', e))));
   } catch (e) { console.warn('models not available; using the drawn cast', e); }

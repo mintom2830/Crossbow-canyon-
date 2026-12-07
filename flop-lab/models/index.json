@@ -1,0 +1,11 @@
+{
+ "worker": "worker.glb",
+ "chef": "chef.glb",
+ "hoodie": "hoodie.glb",
+ "varsity": "varsity.glb",
+ "police": "police.glb",
+ "scientist": "scientist.glb",
+ "delivery": "delivery.glb",
+ "ninja": "ninja.glb",
+ "hero": "hero.glb"
+}
