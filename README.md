@@ -11,5 +11,5 @@ It about towel defense
 - Knock dummies out (KO) to unlock the bigger tools. Your KO count is saved in the browser. If you get knocked out yourself, you respawn in the middle after a few seconds.
 - The yard has a launch pad with a bullseye target, a trampoline, a giant fan, a crate stack, a wrecking ball, a spinning sweeper arm and a train.
 - The eye button (or C) switches between first person and the view from behind.
-- Every body has a skeleton (skull, ribs, spine, hip, arm and leg bones). The bone button (or B) turns X-ray on and off. Bones turn red as they crack and visibly snap when they break, and a body flashes in X-ray when one of its bones breaks.
+- Every body has a skeleton (skull, ribs, spine, hip, arm and leg bones), red arteries, blue veins and a beating heart. The bone button (or B) turns X-ray on and off. The body scan shows the heart rate, which speeds up when a dummy walks, gets hurt or is dazed and slows down when it's knocked out. Bones turn red as they crack and visibly snap when they break, and a body flashes in X-ray when one of its bones breaks.
 - Keys: 1–8 tools, C view, B X-ray, V body scan, R revive everyone, E menu (reset the yard, unlock every tool), Q and Z turn the camera.
