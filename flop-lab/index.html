@@ -59,6 +59,20 @@ button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
 .ph button{border:0;background:rgba(255,255,255,.08);height:34px;padding:0 11px;border-radius:9px}
 #scWho{margin:6px 0 8px;font-size:14px;opacity:.9}
 #scHeart{margin:-4px 0 8px;font-size:13px;color:#ff8a8a;font-weight:600}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:0 0 9px;background:rgba(255,255,255,.07);padding:3px;border-radius:10px}
+.tabs button{height:32px;border:0;border-radius:8px;background:none;font-weight:600}
+.tabs button[aria-pressed=true]{background:var(--y);color:var(--char)}
+.bhint{margin:0 0 6px;font-size:12.5px;opacity:.75}
+#boneList{list-style:none;margin:0;padding:0 2px 0 0;display:grid;gap:3px;max-height:calc(100vh - 340px);min-height:120px;overflow:auto;overscroll-behavior:contain}
+#boneList button{width:100%;display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:2px 8px;align-items:center;text-align:left;border:0;border-radius:9px;background:rgba(255,255,255,.06);padding:6px 9px}
+#boneList button[aria-pressed=true]{background:rgba(255,194,26,.22);box-shadow:inset 0 0 0 1.5px var(--y)}
+#boneList i{width:10px;height:10px;border-radius:3px}
+#boneList b{font-size:14px}
+#boneList em{font-style:normal;font-size:12.5px;opacity:.85;white-space:nowrap}
+#boneList small{grid-column:2/4;font-size:12.5px;opacity:.8;line-height:1.25}
+#boneTag{position:fixed;left:0;top:0;pointer-events:none;background:var(--panel);border:1.5px solid var(--y);border-radius:10px;padding:5px 10px 6px;font-size:13px;line-height:1.25;max-width:220px;box-shadow:0 6px 18px rgba(0,0,0,.25);will-change:transform}
+#boneTag b{display:block;color:var(--y);font:800 16px/1.1 'Barlow Condensed',sans-serif}
+#boneTag::after{content:'';position:absolute;left:50%;bottom:-7px;width:10px;height:10px;margin-left:-5px;background:var(--y);transform:rotate(45deg);border-radius:2px;z-index:-1}
 .sc{display:grid;grid-template-columns:78px minmax(0,1fr);gap:12px;align-items:center}
 .sc svg{width:78px;height:auto}
 #scList{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:14px}
@@ -84,6 +98,7 @@ button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
 [hidden]{display:none!important}
 .desk-only{display:inline}
 @media (pointer:coarse){.tool .k,.desk-only{display:none}}
+@media (max-width:720px){#boneList{display:flex;flex-wrap:wrap;gap:4px;max-height:none;min-height:0;overflow:visible}#boneList button{display:flex;align-items:center;gap:5px;width:auto;padding:5px 9px;border-radius:999px}#boneList b{font-size:13px}#boneList i{width:8px;height:8px}#boneList small,#boneList em,#scan.bones .bhint,#scan.bones #scHeart{display:none}}
 @media (max-width:720px){.act span{display:none}.act{width:44px;padding:0;justify-content:center}.plate{min-width:0;padding:7px 11px 9px}.kos b{font-size:28px}}
 @media (max-width:380px){.title{font-size:19px}.next{font-size:13px}}
 @media (prefers-reduced-motion:reduce){.toast{animation-duration:1.2s}.lbar i{animation:none;width:100%}}
@@ -113,6 +128,7 @@ button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
   </div>
   <div id="toasts"></div>
   <div id="xhair" hidden></div>
+  <div id="boneTag" hidden><b></b><span></span></div>
   <div id="evMenu" class="panel" hidden>
     <button data-ev="reset">Reset the yard</button>
     <button data-ev="unlock">Unlock every tool</button>
@@ -121,9 +137,14 @@ button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
     <div class="ph"><h2>Body scan</h2><button id="scX">Close</button></div>
     <div id="scWho">Tap a dummy to scan it.</div>
     <div id="scHeart"></div>
-    <div class="sc">
+    <div class="tabs"><button id="tHealth" aria-pressed="true">Health</button><button id="tBones" aria-pressed="false">Bones</button></div>
+    <div class="sc" id="scHealth">
       <svg viewBox="0 0 100 168" aria-hidden="true"><circle data-g="0" cx="50" cy="16" r="13"/><rect data-g="1" x="34" y="33" width="32" height="50" rx="9"/><rect data-g="3" x="20" y="35" width="11" height="50" rx="5"/><rect data-g="2" x="69" y="35" width="11" height="50" rx="5"/><rect data-g="5" x="36" y="87" width="12" height="76" rx="5"/><rect data-g="4" x="52" y="87" width="12" height="76" rx="5"/></svg>
       <ul id="scList"></ul>
+    </div>
+    <div id="bonePane" hidden>
+      <p class="bhint">Tap a body area to light up its bones.</p>
+      <ul id="boneList"></ul>
     </div>
   </aside>
   <div id="joy" hidden><i id="knob"></i></div>
@@ -553,7 +574,10 @@ function rib(s, y, w, d = .072, zc = .016) {
 function bake(list, withUv = false) {
   let n = 0; const gs = list.map(([g, c]) => { const ng = g.index ? g.toNonIndexed() : g; if (ng !== g) g.dispose(); n += ng.attributes.position.count; return [ng, c]; });
   const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3), uv = withUv ? new Float32Array(n * 2) : null; let o = 0;
-  for (const [g, c] of gs) {
+  const area = list[0] && list[0][2] !== undefined ? new Float32Array(n) : null;
+  gs.forEach((e, j) => e.push(list[j][2]));
+  for (const [g, c, ar] of gs) {
+    if (area) area.fill(ar, o, o + g.attributes.position.count);
     const k = g.attributes.position.count; pos.set(g.attributes.position.array, o * 3); nor.set(g.attributes.normal.array, o * 3);
     if (uv) uv.set(g.attributes.uv.array, o * 2);
     for (let i = o; i < o + k; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
@@ -562,12 +586,31 @@ function bake(list, withUv = false) {
   const out = new THREE.BufferGeometry();
   out.setAttribute('position', new THREE.BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); out.setAttribute('color', new THREE.BufferAttribute(col, 3));
   if (uv) out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  if (area) out.setAttribute('area', new THREE.BufferAttribute(area, 1));
   return out;
 }
+// body areas and the bones in each; ids match the 'area' value baked into the bone meshes
+const BONE_AREAS = [
+  ['Head', 'Cranium, mandible, maxilla, zygomatic, nasal bone', ['head'], 'head', [0, .07, .1]],
+  ['Neck', 'Cervical vertebrae, hyoid', ['head'], 'head', [0, -.19, 0]],
+  ['Chest', 'Sternum, ribs', ['chest'], 'chest', [0, .03, .1]],
+  ['Shoulder', 'Clavicle, scapula', ['chest'], 'chest', [.16, .15, 0]],
+  ['Upper arm', 'Humerus', ['uArmL', 'uArmR'], 'uArmL', [0, .02, 0]],
+  ['Forearm', 'Radius, ulna', ['lArmL', 'lArmR'], 'lArmL', [0, .02, 0]],
+  ['Hand', 'Carpals, metacarpals, phalanges', ['lArmL', 'lArmR'], 'lArmL', [0, -.14, 0]],
+  ['Spine', 'Cervical, thoracic and lumbar vertebrae, sacrum, coccyx', ['chest', 'pelvis'], 'chest', [0, -.02, -.06]],
+  ['Hip', 'Ilium, ischium, pubis', ['pelvis'], 'pelvis', [.08, .02, 0]],
+  ['Thigh', 'Femur', ['uLegL', 'uLegR'], 'uLegL', [0, .02, 0]],
+  ['Knee', 'Patella', ['lLegL', 'lLegR'], 'lLegL', [0, .2, .035]],
+  ['Lower leg', 'Tibia, fibula', ['lLegL', 'lLegR'], 'lLegL', [0, .02, 0]],
+  ['Foot', 'Tarsals, metatarsals, phalanges', ['lLegL', 'lLegR'], 'lLegL', [0, -.21, .04]],
+];
+const AR = { head: 0, neck: 1, chest: 2, shoulder: 3, upperArm: 4, forearm: 5, hand: 6, spine: 7, hip: 8, thigh: 9, knee: 10, lowerLeg: 11, foot: 12, cervical: 13 };
 const BONEGEO = {};
 function boneSet(name) {
   if (BONEGEO[name]) return BONEGEO[name];
-  const A = [], B = [], m = name.endsWith('L') ? 1 : -1, a = (g, c = IVORY) => A.push([g, c]), b = (g, c = IVORY) => B.push([g, c]);
+  let cur = 0;
+  const A = [], B = [], m = name.endsWith('L') ? 1 : -1, a = (g, c = IVORY) => A.push([g, c, cur]), b = (g, c = IVORY) => B.push([g, c, cur]);
   // a long bone in two halves, with jagged ends hidden inside each other until it snaps
   const shaft = (x, top, bot, r, z = 0) => {
     a(rod(x, 0, z, x, top, z, r)); b(rod(x, bot, z, x, 0, z, r));
@@ -576,52 +619,99 @@ function boneSet(name) {
   let pivot = [0, 0, 0], snap = [0, 0, 0, 0, 0, 0];
   switch (name.replace(/[LR]$/, '')) {
     case 'head':
-      a(bknob(0, .028, -.008, .118, .9, .93, 1.04));
-      a(bknob(0, -.035, .055, .07, 1.05, .75, .85));
-      for (const sd of [-1, 1]) a(bknob(sd * .042, .008, .1, .03, 1, 1, .55), SOCKET);
+      cur = AR.head;
+      a(bknob(0, .028, -.008, .118, .9, .93, 1.04));                                     // cranium
+      a(bknob(0, -.035, .055, .07, 1.05, .75, .85));                                     // maxilla
+      for (const sd of [-1, 1]) {
+        a(bknob(sd * .042, .008, .1, .03, 1, 1, .55), SOCKET);
+        a(rod(sd * .05, -.018, .1, sd * .103, -.008, .03, .011)); a(bknob(sd * .062, -.02, .095, .017, 1.2, .8, .9)); // zygomatic
+      }
       a(bknob(0, -.032, .107, .013, 1, 1.3, .5), SOCKET);
+      a(rod(0, .004, .113, 0, -.018, .121, .007, .005));                                 // nasal bone
       for (let i = -2; i <= 2; i++) a(place(new THREE.BoxGeometry(.011, .016, .01), i * .013, -.07, .108 - i * i * .0025));
-      b(place(new THREE.TorusGeometry(.052, .013, 6, 14, Math.PI), 0, -.088, .02, 1, 1.15, 1, Math.PI / 2));
+      b(place(new THREE.TorusGeometry(.052, .013, 6, 14, Math.PI), 0, -.088, .02, 1, 1.15, 1, Math.PI / 2)); // mandible
       for (const sd of [-1, 1]) b(rod(sd * .052, -.088, .02, sd * .058, -.04, -.01, .012));
       for (let i = -2; i <= 2; i++) b(place(new THREE.BoxGeometry(.01, .013, .009), i * .012, -.078, .086 - i * i * .003));
+      cur = AR.neck; a(place(new THREE.TorusGeometry(.017, .005, 5, 12, Math.PI), 0, -.14, .05, 1, 1, 1, Math.PI / 2)); // hyoid
+      cur = AR.cervical; for (let i = 0; i < 4; i++) a(rod(0, -.215 + i * .026, -.025, 0, -.199 + i * .026, -.025, .016, .016, false)); // cervical vertebrae
       pivot = [0, -.045, -.01]; snap = [.55, 0, .25, .02, -.02, .01]; break;
     case 'chest':
-      for (let i = 0; i < 9; i++) a(rod(0, -.19 + i * .042, -.058, 0, -.163 + i * .042, -.058, .021, .021, false));
-      a(place(new THREE.BoxGeometry(.03, .13, .014), 0, .045, .088, 1, 1, 1, -.12));
+      cur = AR.spine; for (let i = 0; i < 9; i++) a(rod(0, -.19 + i * .042, -.058, 0, -.163 + i * .042, -.058, .021, .021, false)); // thoracic vertebrae
+      cur = AR.chest; a(place(new THREE.BoxGeometry(.03, .13, .014), 0, .045, .088, 1, 1, 1, -.12)); // sternum
       [[.11, .13], [.07, .152], [.03, .163], [-.01, .163], [-.05, .152], [-.09, .133]].forEach(([y, w], i) => { for (const sd of [-1, 1]) (sd > 0 && i >= 3 ? b : a)(rib(sd, y, w)); });
-      for (const sd of [-1, 1]) { a(rod(sd * .02, .135, .082, sd * .175, .165, .01, .011)); a(bknob(sd * .18, .165, .008, .016)); }
+      cur = AR.shoulder;
+      for (const sd of [-1, 1]) {
+        a(rod(sd * .02, .135, .082, sd * .175, .165, .01, .011)); a(bknob(sd * .18, .165, .008, .016));               // clavicle
+        a(place(new THREE.CylinderGeometry(.06, .06, .01, 3), sd * .095, .085, -.09, 1.1, 1, 1.35, Math.PI / 2, 0, 0)); // scapula
+        a(rod(sd * .05, .125, -.1, sd * .17, .15, -.04, .007));                                                      // scapular spine
+      }
       pivot = [.03, -.03, -.058]; snap = [0, .1, -.24, -.014, -.02, 0]; break;
     case 'pelvis':
-      for (const sd of [-1, 1]) (sd < 0 ? b : a)(place(new THREE.SphereGeometry(.06, 12, 9), sd * .082, .03, -.01, 1, .9, .28, 0, -sd * 1.05, sd * .35));
-      a(place(new THREE.TorusGeometry(.055, .016, 6, 18), 0, -.05, .025, 1.25, 1, 1, Math.PI / 2));
-      a(place(new THREE.BoxGeometry(.055, .075, .022), 0, 0, -.07, 1, 1, 1, .25));
-      for (const y of [.05, .085]) a(rod(0, y - .014, -.05, 0, y + .014, -.05, .022, .022, false));
+      cur = AR.hip;
+      for (const sd of [-1, 1]) {
+        (sd < 0 ? b : a)(place(new THREE.SphereGeometry(.06, 12, 9), sd * .082, .03, -.01, 1, .9, .28, 0, -sd * 1.05, sd * .35)); // ilium
+        a(bknob(sd * .045, -.075, -.025, .02, 1, 1.3, 1));                                                                       // ischium
+      }
+      a(place(new THREE.TorusGeometry(.055, .016, 6, 18), 0, -.05, .025, 1.25, 1, 1, Math.PI / 2));                          // pubis
+      cur = AR.spine;
+      a(place(new THREE.BoxGeometry(.055, .075, .022), 0, 0, -.07, 1, 1, 1, .25));                                            // sacrum
+      a(rod(0, -.04, -.079, 0, -.072, -.062, .009, .003));                                                                    // coccyx
+      for (const y of [.05, .085]) a(rod(0, y - .014, -.05, 0, y + .014, -.05, .022, .022, false));                          // lumbar vertebrae
       pivot = [-.03, -.02, -.01]; snap = [0, 0, .28, -.014, -.016, .006]; break;
     case 'uArm':
+      cur = AR.upperArm;
       shaft(0, .1, -.1, .017);
       a(bknob(-m * .006, .118, -.006, .03));
       for (const sd of [-1, 1]) b(bknob(sd * .014, -.115, 0, .019, 1, .9, 1));
       snap = [.6, 0, .25 * m, .012 * m, -.01, .012]; break;
     case 'lArm':
+      cur = AR.forearm;
       for (const sd of [-1, 1]) shaft(sd * .012, .1, -.1, .0105);
       a(bknob(0, .115, -.004, .02, 1.3, .8, 1));
-      b(bknob(0, -.112, 0, .017, 1.5, .7, 1.1));
-      for (let i = 0; i < 4; i++) { const x = (i - 1.5) * .011; b(rod(x * .8, -.118, 0, x * 1.1, -.136, .004, .0045, .004)); }
+      cur = AR.hand;
+      for (let i = 0; i < 4; i++) b(bknob((i % 2 - .5) * .014, -.108 - (i >> 1) * .011, 0, .0075));                           // carpals
+      for (let i = 0; i < 4; i++) {
+        const x = (i - 1.5) * .009;
+        b(rod(x * .9, -.122, 0, x * 1.15, -.138, .003, .0035, .003));                                                       // metacarpals
+        b(rod(x * 1.15, -.14, .003, x * 1.25, -.158, .006, .0028, .0022));                                                  // phalanges
+      }
+      b(rod(-m * .012, -.118, .006, -m * .022, -.134, .016, .0035)); b(rod(-m * .022, -.136, .017, -m * .028, -.148, .024, .0028)); // thumb
       snap = [-.65, 0, -.2 * m, -.01 * m, -.008, -.012]; break;
     case 'uLeg':
+      cur = AR.thigh;
       shaft(0, .15, -.15, .021);
       a(rod(0, .15, 0, -m * .032, .17, 0, .015)); a(bknob(-m * .036, .174, 0, .028)); a(bknob(m * .014, .158, -.004, .019));
       for (const sd of [-1, 1]) b(bknob(sd * .02, -.168, -.003, .025));
       snap = [.55, 0, .2 * m, .015 * m, -.012, .012]; break;
     case 'lLeg':
+      cur = AR.lowerLeg;
       shaft(0, .16, -.16, .019, .006); shaft(m * .03, .15, -.15, .008, -.004);
-      a(bknob(0, .178, .003, .03, 1.25, .55, 1.05)); a(bknob(0, .203, .032, .016, 1, 1, .6));
-      b(bknob(0, -.178, 0, .022, 1.4, .75, 1.1));
-      for (let i = 0; i < 4; i++) { const x = (i - 1.5) * .013; b(rod(x, -.192, 0, x * 1.15, -.2, .042, .006, .005)); }
+      a(bknob(0, .178, .003, .03, 1.25, .55, 1.05));
+      cur = AR.knee; a(bknob(0, .203, .032, .016, 1, 1, .6));                                                                // patella
+      cur = AR.foot;
+      b(bknob(0, -.182, 0, .02, 1.3, .7, 1.1)); b(bknob(0, -.2, -.022, .016, 1, .8, 1.4)); b(bknob(0, -.198, .018, .013, 1.4, .6, 1)); // tarsals
+      for (let i = 0; i < 5; i++) {
+        const x = (i - 2) * .011;
+        b(rod(x * .7, -.2, .026, x, -.206, .056, .0045, .004));                                                             // metatarsals
+        b(rod(x, -.207, .059, x * 1.05, -.208, .078, .0035, .003));                                                         // phalanges
+      }
       snap = [-.55, 0, -.15 * m, -.012 * m, -.01, -.014]; break;
   }
   const gb = bake(B); gb.translate(-pivot[0], -pivot[1], -pivot[2]);
   return (BONEGEO[name] = { a: bake(A), b: gb, pivot, snap });
+}
+// highlight one body area's bones on one body: a pulsing yellow glow
+const boneTime = { value: 0 };
+function boneShader(sh) {
+  sh.uniforms.uHi = this.userData.uHi; sh.uniforms.uT = boneTime;
+  sh.vertexShader = 'attribute float area;\nvarying float vArea;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vArea = area;');
+  sh.fragmentShader = 'uniform float uHi;\nuniform float uT;\nvarying float vArea;\n' + sh.fragmentShader
+    .replace('#include <color_fragment>', `#include <color_fragment>
+  float hi = step(abs(vArea - uHi), .5);
+  if (vArea > 12.5 && (abs(uHi - 1.) < .5 || abs(uHi - 7.) < .5)) hi = 1.;
+  hi *= .72 + .28 * sin(uT * 6.);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1., .8, .2), hi * .85);`)
+    .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += vec3(.55, .38, .06) * hi;');
 }
 const noRay = () => {};
 // ================= veins: red arteries, blue veins and a beating heart
@@ -818,6 +908,7 @@ class Dummy {
       link(m, b); pickables.push(m); this.meshes.push(m); this.xmats.push(mat);
       if (player && name === 'head') { this.hatMat = M.yellow.clone(); this.xmats.push(this.hatMat); mesh(hatGeo, this.hatMat, 0, .015, 0, true, m); mesh(brimGeo, this.hatMat, 0, .02, .03, true, m); }
       const bs = boneSet(name), bmat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .5, emissive: 0x2a2419, side: THREE.DoubleSide });
+      bmat.userData.uHi = { value: -1 }; bmat.onBeforeCompile = boneShader;
       const grp = new THREE.Group(), piv = new THREE.Group(), ma = new THREE.Mesh(bs.a, bmat), mb = new THREE.Mesh(bs.b, bmat);
       ma.raycast = mb.raycast = noRay; piv.position.fromArray(bs.pivot); piv.add(mb); grp.add(ma, piv); grp.visible = false; m.add(grp);
       const vm = new THREE.Mesh(veinSet(name), veinMat); vm.raycast = noRay; grp.add(vm);
@@ -1310,7 +1401,7 @@ function toast(msg, cls = '') {
 }
 const ring = new THREE.Mesh(new THREE.RingGeometry(.42, .58, 40), new THREE.MeshBasicMaterial({ color: 0xffc21a, transparent: true, opacity: .85, depthWrite: false }));
 ring.rotation.x = -Math.PI / 2; ring.visible = false; scene.add(ring);
-function select(d) { selected = d; scanDirty = true; }
+function select(d) { selected = d; scanDirty = true; applyHi(); }
 const hpCol = h => h > 70 ? '#3fcf6b' : h > 35 ? '#ffc21a' : h > 0 ? '#ff8a2a' : '#ff4d4d';
 const hpTxt = h => h > 70 ? 'Healthy' : h > 35 ? 'Bruised' : h > 0 ? 'Cracked' : 'Broken';
 let scanOpen = false;
@@ -1318,6 +1409,12 @@ function renderScan() {
   if (!scanOpen || !scanDirty) return; scanDirty = false;
   const d = selected, shapes = document.querySelectorAll('#scan [data-g]');
   $('#scHeart').textContent = d ? `Heart rate ${Math.round(d.bpm)} bpm` : '';
+  boneRows.forEach((r, i) => {
+    const parts = BONE_AREAS[i][2], vals = parts.map(p => d ? d.hp[p] : 100), w = Math.min(...vals);
+    const side = d && parts.length === 2 && w < 100 && vals[0] !== vals[1] ? (vals[0] < vals[1] ? ' · left' : ' · right') : '';
+    r.dot.style.background = d ? hpCol(w) : 'rgba(255,255,255,.3)'; r.st.textContent = d ? hpTxt(w) + side : '';
+    r.btn.setAttribute('aria-pressed', hiArea === i);
+  });
   if (!d) { $('#scWho').textContent = 'Tap a dummy to scan it.'; $('#scList').innerHTML = ''; shapes.forEach(s => s.setAttribute('fill', 'rgba(255,255,255,.18)')); return; }
   const st = d.ko ? 'Knocked out' : d.grabbed ? 'Being carried' : d.stun > 0 ? 'Dazed' : 'Up and about';
   const nb = Object.values(d.hp).filter(h => h === 0).length;
@@ -1329,7 +1426,54 @@ function renderScan() {
 function toggleScan(force) {
   scanOpen = force ?? !scanOpen; $('#scan').hidden = !scanOpen; $('#bScan').setAttribute('aria-pressed', scanOpen);
   if (scanOpen && !selected && player) select(player);
-  scanDirty = true; renderScan();
+  applyHi(); scanDirty = true; renderScan(); viewShift();
+}
+// on a phone held upright the scan panel covers the middle, so draw the scene lower, between the panel and the tool bar
+function viewShift() {
+  let dy = 0;
+  if (scanOpen && innerWidth <= 720 && innerHeight > innerWidth) {
+    const pb = $('#scan').getBoundingClientRect().bottom, room = innerHeight - 110 - pb;
+    if (room > 100) dy = Math.round(innerHeight / 2 - (pb + room / 2));
+  }
+  if (dy) camera.setViewOffset(innerWidth, innerHeight, 0, dy, innerWidth, innerHeight); else if (camera.view && camera.view.enabled) camera.clearViewOffset();
+}
+// bones tab: every body area with its bone names; tapping one lights those bones up on the scanned body
+let scanTab = 'health', hiArea = -1, hiOn = null;
+const boneRows = BONE_AREAS.map(([n, names], i) => {
+  const li = document.createElement('li'), btn = document.createElement('button');
+  btn.innerHTML = `<i></i><b>${n}</b><em></em><small>${names}</small>`; btn.setAttribute('aria-pressed', 'false');
+  btn.addEventListener('click', () => setHi(hiArea === i ? -1 : i));
+  li.append(btn); $('#boneList').append(li);
+  return { btn, dot: btn.querySelector('i'), st: btn.querySelector('em') };
+});
+function setScanTab(t) {
+  scanTab = t; $('#scan').classList.toggle('bones', t === 'bones'); $('#tHealth').setAttribute('aria-pressed', t === 'health'); $('#tBones').setAttribute('aria-pressed', t === 'bones');
+  $('#scHealth').hidden = t !== 'health'; $('#bonePane').hidden = t !== 'bones';
+  if (t === 'bones' && layer !== 2) setLayer(2, true);
+  applyHi(); scanDirty = true; renderScan(); viewShift();
+}
+function setHi(a) { hiArea = a; if (a >= 0 && layer !== 2) setLayer(2, true); applyHi(); scanDirty = true; renderScan(); }
+function applyHi() {
+  const d = scanOpen && scanTab === 'bones' && hiArea >= 0 ? selected : null;
+  if (hiOn && hiOn !== d) for (const n in hiOn.bones) hiOn.bones[n].mat.userData.uHi.value = -1;
+  hiOn = d; if (d) for (const n in d.bones) d.bones[n].mat.userData.uHi.value = hiArea;
+  if (d) { const [n, names] = BONE_AREAS[hiArea]; $('#boneTag b').textContent = n; $('#boneTag span').textContent = names; }
+}
+const tagEl = $('#boneTag'), tagV = new THREE.Vector3();
+function placeTag() {
+  let show = false;
+  if (hiOn && !hiOn.dead && hiOn.xr === 2) {
+    const [, , , part, lp] = BONE_AREAS[hiArea], mesh = hiOn.parts[part].link.obj;
+    if (mesh.visible) {
+      mesh.updateMatrixWorld(); camera.updateMatrixWorld();
+      tagV.set(lp[0], lp[1], lp[2]).applyMatrix4(mesh.matrixWorld).project(camera);
+      if (tagV.z < 1 && Math.abs(tagV.x) < 1.1 && Math.abs(tagV.y) < 1.1) {
+        show = true;
+        tagEl.style.transform = `translate(${(tagV.x * .5 + .5) * innerWidth}px,${(-tagV.y * .5 + .5) * innerHeight}px) translate(-50%,calc(-100% - 14px))`;
+      }
+    }
+  }
+  if (tagEl.hidden === show) tagEl.hidden = !show;
 }
 let layer = store.get('layer', 1);
 function setLayer(v, say) {
@@ -1372,6 +1516,8 @@ $('#scX').addEventListener('click', () => toggleScan(false));
 $('#bRev').addEventListener('click', () => { initAudio(); reviveAll(); });
 $('#bFlop').addEventListener('click', () => { initAudio(); toggleFlop(); });
 $('#bView').addEventListener('click', () => setView(!fp));
+$('#tHealth').addEventListener('click', () => setScanTab('health'));
+$('#tBones').addEventListener('click', () => setScanTab('bones'));
 $('#bBone').addEventListener('click', () => setLayer(layer + 1, true));
 function setMute(m) { muted = m; store.set('muted', m); if (master) master.gain.value = m ? 0 : .7; $('#bSnd').setAttribute('aria-pressed', !m); $('#sndW').setAttribute('d', m ? 'M16 9.5l5 5M21 9.5l-5 5' : 'M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11'); }
 $('#bSnd').addEventListener('click', () => { initAudio(); setMute(!muted); });
@@ -1394,7 +1540,7 @@ hintEl.querySelectorAll(coarse ? '.desk-only' : '.coarse-only').forEach(el => el
 if (!store.get('seen4', false)) hintEl.hidden = false;
 function resize() {
   const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h;
-  camera.updateProjectionMatrix(); placeJoy();
+  camera.updateProjectionMatrix(); placeJoy(); viewShift();
 }
 addEventListener('resize', resize);
 let player = null;
@@ -1430,6 +1576,7 @@ function visuals(dt, t) {
   }
   if (player) { const fl = String(player.flopped); if (flopBtn.getAttribute('aria-pressed') !== fl) flopBtn.setAttribute('aria-pressed', fl); }
   for (const d of dummies) { if (d.xrT > 0) d.xrT -= dt; d.setXray(d.xrT > 0 ? 2 : layer); d.beat(dt); }
+  boneTime.value = t;
   if ((scanT += dt) > .2) { scanT = 0; scanDirty = true; renderScan(); }
 }
 function frame(t) {
@@ -1444,7 +1591,7 @@ function frame(t) {
     if (n === 3) acc = 0;
     for (const l of links) { l.obj.position.copy(l.body.position); l.obj.quaternion.copy(l.body.quaternion); }
     visuals(dt, t / 1000);
-    placeCamera(dt);
+    placeCamera(dt); placeTag();
     renderer.render(scene, camera);
   } catch (err) { failed = true; console.error(err); toast('Something broke. Reload to keep playing.', 'small'); }
 }
