@@ -42,8 +42,9 @@ button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
 .tile .ic{width:24px;height:24px}
 .tile[aria-expanded=true]{background:var(--y);color:var(--char);border-color:var(--y)}
 .rb:active,.tile:active,#jump:active,#slot:active{transform:scale(.93)}
-#right{position:absolute;right:var(--sr);bottom:var(--sb);display:grid;grid-template-columns:var(--rb) var(--jb);grid-template-rows:var(--rb) var(--rb) var(--jb);grid-template-areas:". fall" "push view" "run jump";gap:var(--gap) 14px;place-items:center}
-#bFlop{grid-area:fall}#bPush{grid-area:push}#bView{grid-area:view}#bRun{grid-area:run}#jump{grid-area:jump}
+#right{position:absolute;right:var(--sr);bottom:var(--sb);display:grid;grid-template-columns:var(--rb) var(--rb) var(--jb);grid-template-rows:var(--rb) var(--rb) var(--jb);grid-template-areas:". use fall" "grab push view" "crouch run jump";gap:var(--gap) 12px;place-items:center}
+#bFlop{grid-area:fall}#bPush{grid-area:push}#bView{grid-area:view}#bRun{grid-area:run}#jump{grid-area:jump}#bUse{grid-area:use}#bGrab{grid-area:grab}#bCrouch{grid-area:crouch}
+#bUse .uic{display:contents}#bUse.idle{opacity:.55}#bUse.ctx{border-color:var(--y)}#bGrab.holding{border-color:var(--y);color:var(--y)}
 #jump{width:var(--jb);height:var(--jb);border-radius:50%;border:4px solid rgba(255,255,255,.82);background:rgba(23,25,30,.45);display:grid;place-items:center;padding:0;box-shadow:0 4px 14px rgba(0,0,0,.25);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);touch-action:none}
 #jump .ic{width:42px;height:42px}
 #joy{position:absolute;left:calc(var(--sl) + 8px);bottom:calc(var(--sb) + 6px);width:124px;height:124px;border-radius:50%;background:rgba(23,25,30,.22);border:2px solid rgba(255,255,255,.3);touch-action:none}
@@ -111,7 +112,8 @@ button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
   .rb,.tile{font-size:11.5px}.rb .ic,.tile .ic{width:21px;height:21px}
   #joy{width:108px;height:108px}#knob{width:46px;height:46px;margin:-23px}
   #slot{width:52px;height:52px}
-  .pop{right:var(--sr);width:auto;max-height:calc(100% - var(--st) - 66px - var(--sb) - 2 * var(--rb) - var(--jb) - 2 * var(--gap) - 16px)}
+  #right{grid-template-columns:var(--rb) var(--jb);grid-template-rows:var(--rb) var(--rb) var(--rb) var(--jb);grid-template-areas:"use fall" "grab push" "crouch view" "run jump";gap:var(--gap) 12px}
+  .pop{right:var(--sr);width:auto;max-height:calc(100% - var(--st) - 66px - var(--sb) - 3 * var(--rb) - var(--jb) - 3 * var(--gap) - 16px)}
   .sc{grid-template-columns:44px minmax(0,1fr);gap:9px}.sc svg{width:44px}
   #tip{bottom:auto;left:calc(var(--sl) + 2 * var(--rb) + 2 * var(--gap));right:var(--sr);top:calc(var(--st) + 66px);transform:none;width:auto;max-width:none;border-radius:14px}
 }
@@ -166,6 +168,9 @@ button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
     <button class="rb" id="bFlop" aria-pressed="false" title="Fall over (X)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><circle cx="4.5" cy="15" r="2.2"/><path d="M7 15.5h7l3-3M14 15.5l3 3.5M17 12.5l4-1M17 19l4 1M9 15.5l1.5-4"/></svg><span>Fall</span></button>
     <button class="rb" id="bPush" title="Push whoever is in front of you (F)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><path d="M3 12h10M9 7.5l4.5 4.5L9 16.5M18 4.5v15"/></svg><span>Push</span></button>
     <button class="rb" id="bView" aria-pressed="false" title="First person view (C)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>View</span></button>
+    <button class="rb" id="bUse" title="Use (E)"><span class="uic"></span><span class="ulb">Use</span></button>
+    <button class="rb" id="bGrab" title="Pick up what is in front of you, then throw it (G)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><path d="M8 12V6.5a1.5 1.5 0 0 1 3 0V11M11 10.5V5a1.5 1.5 0 0 1 3 0v5.5M14 10.5V6.5a1.5 1.5 0 0 1 3 0V14c0 4-2.5 7-6 7-2.6 0-4.2-1.2-5.6-3.5L3.8 14.6a1.5 1.5 0 0 1 2.4-1.8L8 15"/></svg><span class="glb">Grab</span></button>
+    <button class="rb" id="bCrouch" aria-pressed="false" title="Crouch (hold Ctrl)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><circle cx="13" cy="5" r="2"/><path d="M12.5 8.5l-3 4.5 4 2.5-1 5.5M9.5 13l-3.5 1.5M12.5 8.5l3.5 3 3-1M13.5 15.5h4"/></svg><span>Crouch</span></button>
     <button class="rb" id="bRun" aria-pressed="false" title="Run (hold Shift)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><circle cx="14.5" cy="4.5" r="2"/><path d="M7.5 21l3.2-5.2 3 2.2v3.5M5.5 11.5l3.2-3h4.3l2.4 4 3.1 1M11 8.5l-1.2 6.4"/></svg><span>Run</span></button>
     <button id="jump" aria-label="Jump" title="Jump (Space)"><svg viewBox="0 0 24 24" class="ic" stroke-width="3" aria-hidden="true"><path d="M12 20V6M5.5 12.5L12 6l6.5 6.5"/></svg></button>
   </div>
@@ -178,11 +183,12 @@ button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
       <li>You're the dummy in the red suit and hard hat</li>
       <li class="coarse-only">Move with the stick. Tap Run to sprint and the arrow to jump</li>
       <li class="desk-only">WASD to move, Shift to run, Space to jump</li>
+      <li>Grab picks up what is in front of you and throws it. Use sits on benches, opens the door, punches the bag, or uses your tool on what is ahead</li>
       <li>Fall goes limp, Push shoves whoever is in front of you, View switches between first person and the view from behind</li>
       <li>Drag to look around, pinch or scroll to zoom</li>
       <li>Tap the tool at the bottom to pick another, then tap a dummy. Knock dummies out to unlock bigger tools</li>
       <li>Climb the tower and take the slide, hop in the boxing ring, or stand in front of the giant fan</li>
-      <li class="desk-only">1–8 tools · T tools · E lab · F push · X fall · C view · V scan · R revive</li>
+      <li class="desk-only">E use · G grab and throw · Ctrl crouch · F push · X fall · C view · V scan · R revive · 1–8 tools · T tools · L lab</li>
     </ul>
     <button id="hintGo">Start testing</button>
   </div>
@@ -324,7 +330,9 @@ const world = new CANNON.World({ gravity: new CANNON.Vec3(0, -9.82, 0), allowSle
 world.broadphase = new CANNON.SAPBroadphase(world);
 // a person's left and right lower legs pass close while running; letting them knock together trips the stride
 { const bp = world.broadphase, need = bp.needBroadphaseCollision.bind(bp);
-  bp.needBroadphaseCollision = (a, b) => !(a.legSide && b.legSide && a.legSide !== b.legSide && a.userData.dummy === b.userData.dummy) && need(a, b); }
+  const owner = b => b.userData && b.userData.dummy;
+  bp.needBroadphaseCollision = (a, b) => !(a.legSide && b.legSide && a.legSide !== b.legSide && a.userData.dummy === b.userData.dummy)
+    && !(a.heldBy && a.heldBy === owner(b)) && !(b.heldBy && b.heldBy === owner(a)) && need(a, b); }
 world.solver.iterations = 12;
 world.defaultContactMaterial.friction = 0.5;
 world.defaultContactMaterial.restitution = 0.08;
@@ -901,7 +909,7 @@ const LIFT = { x: 46, z: 12, t: 0, body: null, lo: .1, hi: 3 };
   prop(D, x, z, 0, pmat(.6, .2));
 }
 // a door in a short wall that swings both ways and closes itself
-const DOOR = { x: 3, z: 24, body: null };
+const DOOR = { x: 3, z: 24, body: null, goal: 0, openT: 0 };
 {
   const { x, z } = DOOR, half = .6, wl = 2.6, H = 2.4;
   for (const s of [-1, 1]) sbox(wl / 2, H / 2, .12, x + s * (half + .08 + wl / 2), H / 2, z);
@@ -948,7 +956,8 @@ function stepEnv(dt) {
   LIFT.t += dt; const c = LIFT.t % 12, k = c < 3 ? 0 : c < 6 ? smooth((c - 3) / 3) : c < 9 ? 1 : 1 - smooth((c - 9) / 3);
   const lb = LIFT.body; lb.velocity.y = (LIFT.lo + (LIFT.hi - LIFT.lo) * k - lb.position.y) / dt;
   const dr = DOOR.body, v = dr.quaternion.vmult(AXX, ev[3]), a = Math.atan2(-v.z, v.x);
-  DOOR.ang = a; dr.angularVelocity.y += (-a * 9 - dr.angularVelocity.y * 2.2) * dt;
+  DOOR.ang = a; const goal = DOOR.openT > 0 ? DOOR.goal : 0; DOOR.openT -= dt;
+  dr.angularVelocity.y += (-(a - goal) * (DOOR.openT > 0 ? 16 : 9) - dr.angularVelocity.y * 2.2) * dt;
   if (Math.abs(a) > 1.75) dr.angularVelocity.y -= Math.sign(a) * Math.max(0, dr.angularVelocity.y * Math.sign(a)) * .8;
 }
 
@@ -1018,6 +1027,7 @@ const sfx = {
   boom(p) { const k = near(p); noise(1.6, 'lowpass', 1400, 50, 1 * k); tone(70, 1, .7 * k, 'sine', 28); },
   whoosh(p) { noise(.55, 'bandpass', 300, 2600, .55 * near(p), 1.3); },
   pop(p) { noise(.07, 'highpass', 1800, 4000, .7 * near(p)); },
+  grab(p) { noise(.1, 'bandpass', 700, 320, .4 * near(p), 1.4); },
   boing(p) { tone(150, .35, .35 * near(p), 'triangle', 480); },
   jump(p) { tone(260, .16, .18 * near(p), 'triangle', 520); },
   ding() { tone(880, .3, .25); tone(1320, .45, .25, 'sine', 1320, .11); },
@@ -1265,8 +1275,11 @@ class Dummy {
       let hx = fw.x, hz = fw.z;
       if (fy > .45) { hx = pel.x - h.x; hz = pel.z - h.z; } else if (fy < -.45) { hx = h.x - pel.x; hz = h.z - pel.z; }
       if (Math.hypot(hx, hz) > .05) this.yaw = Math.atan2(hx, hz);
-      const gy = this.gy > -90 ? this.gy : pel.y - .5;
-      this.gu = { dur: (this.player ? 1.15 : 1.7) * (prev === 'ko' ? 1.35 : 1) * (prev === 'sit' ? .45 : 1), h0: clamp(pel.y - gy, .15, .95), lean: fy < -.45 ? 1 : .7, back: fy > .45, qp: P.pelvis.quaternion.clone(), qc: P.chest.quaternion.clone() };
+      // off a seat: lean forward over the feet and push up, rather than straight up where the seat is
+      const S = prev === 'sit' && this.lastSeat; this.lastSeat = null;
+      if (S) this.yaw = S.yaw;
+      const gy = S ? S.floor : this.gy > -90 ? this.gy : pel.y - .5;
+      this.gu = { seat: S ? { x: S.x + Math.sin(S.yaw) * .45, z: S.z + Math.cos(S.yaw) * .45, floor: S.floor } : null, dur: (this.player ? 1.15 : 1.7) * (prev === 'ko' ? 1.35 : 1) * (prev === 'sit' ? .45 : 1), h0: clamp(pel.y - gy, .15, .95), lean: fy < -.45 ? 1 : .7, back: fy > .45, qp: P.pelvis.quaternion.clone(), qc: P.chest.quaternion.clone() };
       for (const f of this.feet) { const b = P[f.n].position; f.start.set(b.x, this.groundAt(b.x, b.z), b.z); f.t = 1; f.yaw = this.yaw; }
     }
     if (st === 'up' && (prev === 'getup' || prev === 'stumble')) this.justUp = true;
@@ -1596,10 +1609,15 @@ class Dummy {
     const P = this.parts, pel = P.pelvis.position, G = this.gu, p = Math.min(1, this.stateT / G.dur), e = smooth(p), over = this.stateT / G.dur;
     this.str = Math.min(1, this.str + dt * 1.6); const s = Math.max(.25, this.str);
     const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw), rise = smooth((p - .3) / .7);
-    const base = this.gy > -90 ? this.gy : pel.y - .5, ty = base + G.h0 + (.95 - G.h0) * rise, g = -world.gravity.y;
+    const base = G.seat ? G.seat.floor : this.gy > -90 ? this.gy : pel.y - .5, ty = base + G.h0 + (.95 - G.h0) * rise, g = -world.gravity.y;
     for (const n of CARRY) P[n].velocity.y += g * dt * s * Math.min(1, p * 2.5);
     const pv = P.pelvis.velocity; pv.y += ((ty - pel.y) * 12 - pv.y) * Math.min(1, 14 * dt * s);
-    const hf = Math.min(1, 5 * dt * s); for (const b of [P.pelvis, P.chest]) { b.velocity.x *= 1 - hf; b.velocity.z *= 1 - hf; }
+    if (G.seat) {
+      // hips slide forward over the feet, the chest leads them a little so the weight stays over the feet
+      const k = Math.min(1, 10 * dt * s), cvl = P.chest.velocity, cp = P.chest.position, lead = .12 * Math.sin(Math.PI * Math.min(1, p * 1.1));
+      pv.x += ((G.seat.x - pel.x) * 6 - pv.x) * k; pv.z += ((G.seat.z - pel.z) * 6 - pv.z) * k;
+      cvl.x += ((G.seat.x + sy * lead - cp.x) * 6 - cvl.x) * k; cvl.z += ((G.seat.z + cy * lead - cp.z) * 6 - cvl.z) * k;
+    } else { const hf = Math.min(1, 5 * dt * s); for (const b of [P.pelvis, P.chest]) { b.velocity.x *= 1 - hf; b.velocity.z *= 1 - hf; } }
     yawQ(this.yaw, 0, cq[0]); G.qp.slerp(cq[0], e, cq[1]); drive(P.pelvis, cq[1], 7, 10, s, dt);
     yawQ(this.yaw, .75 * G.lean * Math.sin(Math.PI * Math.min(1, p * 1.15)), cq[0]); G.qc.slerp(cq[0], e, cq[2]); drive(P.chest, cq[2], 7, 10, s, dt);
     P.pelvis.quaternion.slerp(P.chest.quaternion, .5, cq[2]); muscle(this.J.belly, cq[2], 9, 12, s, dt);
@@ -1612,7 +1630,8 @@ class Dummy {
     const tuck = 1 - smooth((p - .35) / .45);
     for (const f of this.feet) {
       f.hx = pel.x + cy * f.side * .1; f.hz = pel.z - sy * f.side * .1;
-      if (tuck > .5) this.legPose(f, 1.35, .1, 1.9, s, dt);
+      if (G.seat) { f.cur.copy(f.start); this.leg(f, sy, cy, s, dt); }
+      else if (tuck > .5) this.legPose(f, 1.35, .1, 1.9, s, dt);
       else { const k = smooth((p - .35) / .45); f.cur.set(f.start.x + (f.hx - f.start.x) * k, f.start.y, f.start.z + (f.hz - f.start.z) * k); this.leg(f, sy, cy, s, dt); }
     }
     if (p >= 1) {
@@ -1863,14 +1882,64 @@ const Mind = {
     else if (M.mode === 'idle' || M.mode === 'chat') d.faceTo = Math.atan2(x - pel.x, z - pel.z);
   },
 };
-function standUp(d) { d.seat = null; d.setState('getup'); }
+function standUp(d) { d.lastSeat = d.seat; d.seat = null; d.setState('getup'); }
+// pick up whatever is within reach in front of someone: a loose prop or another person
+function reachAhead(d) {
+  const c = d.parts.chest.position, fx = Math.sin(d.yaw), fz = Math.cos(d.yaw);
+  let best = null, bd = 1e9;
+  for (const b of world.bodies) {
+    if (b.type !== CANNON.Body.DYNAMIC || b === WB.ball || b === DOOR.body) continue;
+    const o = b.userData && b.userData.dummy; if (o === d || (o && o.dead)) continue;
+    const dx = b.position.x - c.x, dy = b.position.y - c.y, dz = b.position.z - c.z, along = dx * fx + dz * fz;
+    if (along < .05 || along > 1.5 || Math.abs(dx * fz - dz * fx) > .75 || dy < -1.5 || dy > .9) continue;
+    const score = along + Math.abs(dx * fz - dz * fx) * .5; if (score < bd) { bd = score; best = b; }
+  }
+  return best;
+}
+function pickUp(d, b) {
+  if (!b || d.hold) return false;
+  const o = b.userData && b.userData.dummy;
+  if (!o && b.mass > 45) { if (d.player) toast('Too heavy to lift. Try pushing it', 'small'); return false; }
+  const body = o ? o.parts.chest : b, list = o ? o.list : [b], mass = o ? o.list.reduce((m, p) => m + p.mass, 0) : b.mass;
+  if (o) { if (o.hold) letGo(o); o.grabbed = true; o.seat = null; }
+  for (const p of list) { p.heldBy = d; p.wakeUp(); }
+  d.hold = { cs: [], d: o, body, list, mass, k: o ? .55 : clamp(1.05 - mass / 60, .5, 1), t: 0 };
+  if (o && !o.player) { o.express('scared', 2); say(o, 'push', true); if (o.mind) o.mind.pushed = simT; }
+  sfx.grab && sfx.grab(body.position);
+  return true;
+}
+// the arms hold things the way muscles do: a spring toward a spot in front of the chest, with a limit on how hard they can pull.
+// Only a little of that pull goes back into the carrier, so heavy loads slow you down without yanking you over.
+function carry(d, dt) {
+  const h = d.hold, c = d.parts.chest, b = h.body, fx = Math.sin(d.yaw), fz = Math.cos(d.yaw), g = -world.gravity.y;
+  h.t += dt; for (const p of h.list) if (p.sleepState) p.wakeUp();
+  const reach = h.d ? .5 : .38 + Math.min(.25, b.boundingRadius * .5);
+  const tx = c.position.x + fx * reach, ty = c.position.y - (h.d ? .02 : .12), tz = c.position.z + fz * reach;
+  const ex = tx - b.position.x, ey = ty - b.position.y, ez = tz - b.position.z, err = Math.hypot(ex, ey, ez);
+  if (err > 1.6 && h.t > .6) { letGo(d); return; }
+  const ramp = Math.min(1, h.t / .35), kp = 140 * ramp, kd = 22;
+  let ax = kp * ex - kd * (b.velocity.x - c.velocity.x), ay = kp * ey - kd * (b.velocity.y - c.velocity.y), az = kp * ez - kd * (b.velocity.z - c.velocity.z);
+  const M = h.d ? h.mass : b.mass, aMax = 1100 / M, am = Math.hypot(ax, ay, az); if (am > aMax) { const k = aMax / am; ax *= k; ay *= k; az *= k; }
+  if (h.d) {
+    // a person: the chest is held, the rest of the body hangs from it
+    for (const p of h.list) { const w = p === b ? 1 : .55; p.velocity.x += ax * w * dt; p.velocity.y += (ay * w + g * (p === b ? 1 : .8)) * dt; p.velocity.z += az * w * dt; }
+    b.angularVelocity.scale(.9, b.angularVelocity);
+  } else {
+    b.velocity.x += ax * dt; b.velocity.y += (ay + g) * dt; b.velocity.z += az * dt; b.angularVelocity.scale(.9, b.angularVelocity);
+  }
+  // the carrier feels the weight (pressing down through the legs), not a yank that would tip them over
+  c.velocity.y -= Math.max(0, ay + g) * M / 70 * .2 * dt;
+}
+const releasing = [];
 function letGo(d, throwIt) {
   const h = d.hold; if (!h) return; d.hold = null;
   for (const c of h.cs) world.removeConstraint(c);
+  // keep them from colliding with the carrier for a moment, so a throw clears your own arms and legs
+  releasing.push({ d, list: h.list || [], t: .4 });
   if (h.d) { h.d.grabbed = false; }
   if (throwIt && !d.dead) {
-    const fx = Math.sin(d.yaw), fz = Math.cos(d.yaw), k = Math.min(1, 30 / h.mass);
-    if (h.d) { h.d.addVel(fx * 7, 3.2, fz * 7); h.d.fall(1.5); } else { h.body.velocity.x += fx * 9 * k; h.body.velocity.y += 3.5 * k; h.body.velocity.z += fz * 9 * k; }
+    const fx = Math.sin(d.yaw), fz = Math.cos(d.yaw), k = clamp(12 / h.mass, .3, 1);
+    if (h.d) { h.d.addVel(fx * 8, 3.4, fz * 8); h.d.fall(1.5); } else { h.body.velocity.x += fx * 9 * k; h.body.velocity.y += 3.5 * k; h.body.velocity.z += fz * 9 * k; }
   } else if (h.d) h.d.fall(1);
 }
 function spawnDummy(x, y, z, yaw = rand(0, 6.28)) {
@@ -1967,7 +2036,7 @@ function drawPeople() {
     if (d.slot < 0) continue;
     for (const n of PART_NAMES) { const b = d.parts[n]; PM4[n].compose(_dp.copy(b.position), _dq.copy(b.quaternion), ONE3); }
     d.far = camera.position.distanceToSquared(_dp.copy(d.parts.head.position)) > 900;
-    const hideHead = d.player && fp;
+    const hideHead = d.player && (camBlend > .7 || camNear < .9);
     for (const P of PIECES) for (let e = 0; e < P.k; e++) {
       const E = P.ents[e], idx = d.slot * P.k + e;
       if ((E.show && !E.show(d)) || (E.face && d.far) || (hideHead && (E.head || E.face))) { P.im.setMatrixAt(idx, ZERO4); continue; }
@@ -2127,6 +2196,8 @@ let simT = 0, focus = new THREE.Vector3(0, 1, 0);
 const now = () => simT;
 function preStep(dt) {
   stepEnv(dt);
+  for (const d of dummies) if (d.hold) carry(d, dt);
+  for (let i = releasing.length - 1; i >= 0; i--) { const r = releasing[i]; if ((r.t -= dt) > 0) continue; for (const p of r.list) if (p.heldBy === r.d && !(r.d.hold && r.d.hold.list === r.list)) p.heldBy = null; releasing.splice(i, 1); }
   for (const d of dummies) d.update(dt);
   // fan cycle: 9s on, 5s off
   FAN.t += dt; const fon = (FAN.t % 14) < 9; FAN.p += ((fon ? 1 : 0) - FAN.p) * Math.min(1, dt * 1.2);
@@ -2207,21 +2278,32 @@ function moveCam(dt) {
 }
 const eye = new THREE.Vector3();
 let fp = store.get('fp', false);
+const camA = new CANNON.Vec3(), camB = new CANNON.Vec3(), camR = new CANNON.RaycastResult(), CAMO = { collisionFilterMask: 1, skipBackfaces: false }, camLook = new THREE.Vector3(), camTo = new THREE.Vector3();
+let camBlend = 0, camNear = 8;
 function placeCamera(dt) {
-  const cp = Math.cos(cam.pitch);
-  const fov = (innerWidth < innerHeight ? 68 : 55) + (fp ? 14 : 0);
-  if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
-  if (fp && player) {
-    const h = player.parts.head.position;
+  if (cam.pitchGoal != null) { cam.pitch += (cam.pitchGoal - cam.pitch) * Math.min(1, dt * 9); if (Math.abs(cam.pitchGoal - cam.pitch) < .005) cam.pitchGoal = null; }
+  camBlend += ((fp && player ? 1 : 0) - camBlend) * Math.min(1, dt * 6.5); if (Math.abs((fp ? 1 : 0) - camBlend) < .002) camBlend = fp && player ? 1 : 0;
+  const e = smooth(camBlend), fov = (innerWidth < innerHeight ? 68 : 55) + 14 * e;
+  if (Math.abs(camera.fov - fov) > .01) { camera.fov = fov; camera.updateProjectionMatrix(); }
+  // from behind: pulled in when a wall or prop is in the way, eased back out when it clears
+  const p3 = Math.max(.05, cam.pitch), cp3 = Math.cos(p3), ox = Math.sin(cam.yaw) * cp3, oy = Math.sin(p3), oz = Math.cos(cam.yaw) * cp3;
+  camA.set(focus.x, focus.y + .4, focus.z); camB.set(focus.x + ox * cam.dist, focus.y + .4 + oy * cam.dist, focus.z + oz * cam.dist);
+  camR.reset(); world.raycastClosest(camA, camB, CAMO, camR);
+  const want = camR.hasHit ? Math.max(.7, camR.distance - .3) : cam.dist;
+  camNear = want < camNear ? want : camNear + (want - camNear) * Math.min(1, dt * 2.5);
+  camTo.set(focus.x + ox * camNear, Math.max(.6, focus.y + .4 + oy * camNear - .4), focus.z + oz * camNear); camLook.set(focus.x, focus.y + .4, focus.z);
+  // pulled in tight by a wall: rise a little and look past the head instead of into the back of it
+  const close = Math.min(1, Math.max(0, 2 - camNear) / 1.3);
+  if (close > 0) { camTo.y += close * .5; camLook.x -= ox * close * 2.6; camLook.z -= oz * close * 2.6; camLook.y += close * .15; }
+  if (e > 0 && player) {
+    const h = player.parts.head.position, cp = Math.cos(cam.pitch);
     eye.lerp(V3.set(h.x, h.y + .06, h.z), 1 - Math.exp(-22 * dt));
     const dx = -Math.sin(cam.yaw) * cp, dy = -Math.sin(cam.pitch), dz = -Math.cos(cam.yaw) * cp;
-    camera.position.set(eye.x + dx * .14, Math.max(.25, eye.y), eye.z + dz * .14);
-    camera.lookAt(camera.position.x + dx, camera.position.y + dy, camera.position.z + dz);
-  } else {
-    camera.position.set(focus.x + Math.sin(cam.yaw) * cp * cam.dist, focus.y + Math.sin(cam.pitch) * cam.dist, focus.z + Math.cos(cam.yaw) * cp * cam.dist);
-    if (camera.position.y < .6) camera.position.y = .6;
-    camera.lookAt(focus.x, focus.y + .4, focus.z);
+    V3.set(eye.x + dx * .14, Math.max(.25, eye.y), eye.z + dz * .14);
+    camTo.lerp(V3, e); camLook.lerp(V3b.set(V3.x + dx, V3.y + dy, V3.z + dz), e);
   }
+  camera.position.copy(camTo); camera.lookAt(camLook);
+  xhEl.hidden = e < .9;
   if (cam.shake > .001) { const s = cam.shake * .5; camera.position.x += rand(-s, s); camera.position.y += rand(-s, s); camera.position.z += rand(-s, s); cam.shake *= Math.exp(-dt * 7); }
   sky.position.copy(camera.position);
   sun.position.copy(focus).add(SUN); sun.target.position.copy(focus);
@@ -2230,8 +2312,8 @@ const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
 function setRay(x, y) { ndc.set(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera); }
 // what is under a screen point: the scenery and props by their meshes, people by their physical parts
 const pickRes = new CANNON.RaycastResult(), PICKO = { collisionFilterMask: 2, skipBackfaces: true }, pickA = new CANNON.Vec3(), pickB = new CANNON.Vec3();
-function pick(x, y) {
-  setRay(x, y);
+function pick(x, y) { setRay(x, y); return pickRay(); }
+function pickRay() {
   let best = null;
   for (const h of ray.intersectObjects(pickables, true)) {
     let o = h.object; while (o && !o.userData.body) o = o.parent; if (!o) continue;
@@ -2270,16 +2352,17 @@ function endGrab() {
   if (g.d) { g.d.grabbed = false; g.d.stunFor(1.6); for (const b of g.d.list) { b.velocity.x = b.velocity.x * .35 + vx * .65; b.velocity.y = b.velocity.y * .35 + vy * .65; b.velocity.z = b.velocity.z * .35 + vz * .65; } }
   else if (world.bodies.includes(g.body)) g.body.velocity.set(vx, vy, vz);
 }
-function useTool(x, y) {
-  const hit = pick(x, y), t = state.tool, dyn = hit && hit.body.type === CANNON.Body.DYNAMIC, d = dyn && hit.body.userData && hit.body.userData.dummy;
+function useTool(x, y) { const hit = pick(x, y); applyTool(hit, ray.ray.direction.clone(), true); }
+function applyTool(hit, rdir, tapped) {
+  const t = state.tool, dyn = hit && hit.body.type === CANNON.Body.DYNAMIC, d = dyn && hit.body.userData && hit.body.userData.dummy;
   if (d) select(d);
-  if (t === 'grab') { if (!d) toast('Hold and drag to grab', 'small'); return; }
-  if (t === 'smack') { if (!dyn) return toast('Tap a dummy or a crate', 'small'); const dir = hit.point.clone().sub(camera.position); dir.y = 0; dir.normalize(); dir.y = .45; dir.normalize(); return smack(hit, dir); }
+  if (t === 'grab') { if (!d && tapped) toast('Hold and drag to grab', 'small'); return; }
+  if (t === 'smack') { if (!dyn) return toast(tapped ? 'Tap a dummy or a crate' : 'Nobody in front of you', 'small'); const dir = tapped ? hit.point.clone().sub(camera.position) : rdir.clone(); dir.y = 0; dir.normalize(); dir.y = .45; dir.normalize(); return smack(hit, dir); }
   if (t === 'spawn') { if (!hit) return; const dd = spawnDummy(hit.point.x, Math.max(0, hit.point.y) + .3, hit.point.z, cam.yaw + Math.PI + rand(-.5, .5)); select(dd); sfx.pop(hit.point); return; }
-  if (t === 'cannon') return fireCannon(hit && hit.point, ray.ray.direction);
+  if (t === 'cannon') return fireCannon(hit && hit.point, rdir);
   if (t === 'anvil') { if (!hit) return; return dropAnvil(hit.point); }
   if (t === 'bomb') { if (!hit) return; return plantBomb(hit.point); }
-  if (!dyn) return toast('Tap a dummy or a crate', 'small');
+  if (!dyn) return toast(tapped ? 'Tap a dummy or a crate' : 'Nobody in front of you', 'small');
   if (t === 'rocket') return attachRocket(hit.body, hit.point);
   if (t === 'balloon') return attachBalloon(hit.body, hit.point);
 }
@@ -2430,11 +2513,75 @@ function openMenu(id) {
 function closeMenus() { if (menu) openMenu(null); }
 function setView(on) {
   fp = on; store.set('fp', fp);
-  if (player) eye.copy(player.parts.head.position);
-  cam.pitch = fp ? .12 : clamp(cam.pitch, .05, 1.35); if (!fp) cam.pitch = Math.max(cam.pitch, .28);
-  $('#bView').setAttribute('aria-pressed', fp); $('#bView').title = (fp ? 'Back to the view from behind' : 'First person view') + ' (C)'; xhEl.hidden = !fp;
+  if (player && camBlend < .05) eye.copy(player.parts.head.position);
+  // the camera glides between views rather than jumping
+  cam.pitchGoal = fp ? .12 : Math.max(clamp(cam.pitch, .05, 1.35), .28);
+  $('#bView').setAttribute('aria-pressed', fp); $('#bView').title = (fp ? 'Back to the view from behind' : 'First person view') + ' (C)';
 }
 function setRun(on) { state.run = on; $('#bRun').setAttribute('aria-pressed', on); }
+function setCrouch(on) { state.crouch = on; $('#bCrouch').setAttribute('aria-pressed', on); }
+const VERB = { grab: 'Grab', smack: 'Smack', spawn: 'Spawn', cannon: 'Fire', anvil: 'Anvil', bomb: 'Plant', rocket: 'Rocket', balloon: 'Balloon' };
+const UI_IC = {
+  use: '<path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V11l4.6.8a2 2 0 0 1 1.6 2.3l-.9 4.9H10l-3.6-4.6a1.4 1.4 0 0 1 2.1-1.9L9 13M5 4.5l1.5 1M17 4.5l-1.5 1M11 1.5v1"/>',
+  sit: '<path d="M7 4v9h9l1 7M7 13l-1 7M16 13V9"/>', stand: '<circle cx="12" cy="4.5" r="2"/><path d="M12 7.5v7M8 10.5h8M12 14.5l-3 6M12 14.5l3 6"/>',
+  door: '<path d="M5 21V3h11v18M16 21h3M12.5 12h.5"/>', drop: '<path d="M12 4v12M7 11l5 5 5-5M5 20h14"/>', punch: '<path d="M6 10h9a3 3 0 0 1 0 6H9a3 3 0 0 1-3-3v-3zM6 10V7a2 2 0 0 1 4 0v3M10 10V6.5a2 2 0 0 1 4 0V10M14 16v3"/>'
+};
+// the Use button's job depends on where you are and what you hold; otherwise it uses the equipped tool on whatever is ahead
+function useContext() {
+  if (!player || player.ko) return null;
+  if (player.state === 'sit') return { id: 'stand', label: 'Stand', ic: UI_IC.stand, act: () => standUp(player) };
+  if (!player.active) return null;
+  if (player.hold) return { id: 'drop', label: 'Drop', ic: UI_IC.drop, act: () => letGo(player) };
+  const p = player.parts.pelvis.position;
+  const S = nearSeat(p.x, p.z, 1.5, player);
+  if (S) return { id: 'sit', label: 'Sit', ic: UI_IC.sit, act: () => sitDown(player, S) };
+  if (Math.hypot(p.x - DOOR.x, p.z - DOOR.z) < 1.8) { const op = Math.abs(DOOR.ang) > .6 && DOOR.openT > 0; return { id: op ? 'doorC' : 'door', label: op ? 'Close' : 'Open', ic: UI_IC.door, act: openDoor }; }
+  if (Math.hypot(p.x - BAG.body.position.x, p.z - BAG.body.position.z) < 1.5) return { id: 'punch', label: 'Punch', ic: UI_IC.punch, act: punchBag };
+  const t = TOOLS.find(x => x.id === state.tool);
+  if (t.id === 'grab') return null;
+  return { id: 'tool:' + t.id, label: VERB[t.id], ic: t.i, tool: true, act: () => t.id === 'grab' ? grabOrThrow() : useToolAhead() };
+}
+function sitDown(d, S) { d.seat = S; S.by = d; d.yaw = S.yaw; d.setState('sit'); }
+function openDoor() {
+  const dr = DOOR.body, p = player.parts.pelvis.position, open = Math.abs(DOOR.ang) > .6 && DOOR.openT > 0; player.pushT = .4;
+  if (open) { DOOR.openT = 0; tone(260, .08, .08, 'triangle', 200); return; }
+  DOOR.goal = (p.z < DOOR.z ? -1 : 1) * 1.45; DOOR.openT = 4.5; dr.angularVelocity.y += Math.sign(DOOR.goal) * 2.5; tone(330, .08, .08, 'triangle', 260);
+}
+function punchBag() {
+  const b = BAG.body, fx = Math.sin(player.yaw), fz = Math.cos(player.yaw); player.pushT = .4;
+  b.wakeUp(); b.velocity.x += fx * 3.4; b.velocity.z += fz * 3.4; sfx.smack(b.position); shake(.05);
+}
+function grabOrThrow() {
+  if (!player || !player.active) return;
+  if (player.hold) { player.pushT = .4; letGo(player, true); return; }
+  if (!pickUp(player, reachAhead(player))) { if (!player.hold) toast('Nothing in reach', 'small'); }
+}
+// aim the equipped tool without tapping: the crosshair in first person, otherwise whoever or wherever is ahead of you
+const aimO = new THREE.Vector3(), aimD = new THREE.Vector3();
+function aimAhead() {
+  if (camBlend > .5) { camera.getWorldPosition(aimO); camera.getWorldDirection(aimD); ray.set(aimO, aimD); return { hit: pickRay(), dir: aimD.clone() }; }
+  const c = player.parts.chest.position, fx = Math.sin(player.yaw), fz = Math.cos(player.yaw);
+  let best = null, bs = 1e9;
+  for (const d of dummies) {
+    if (d === player || d.dead) continue; const q = d.parts.chest.position, dx = q.x - c.x, dz = q.z - c.z, along = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx);
+    if (along < .3 || along > 10 || side > along * .55 + .4) continue; if (along + side * 2 < bs) { bs = along + side * 2; best = d; }
+  }
+  if (best) { const q = best.parts.chest; return { hit: { point: new THREE.Vector3(q.position.x, q.position.y, q.position.z), body: q }, dir: new THREE.Vector3(q.position.x - c.x, q.position.y - c.y, q.position.z - c.z).normalize() } };
+  aimO.set(c.x + fx * 3.5, c.y + 2, c.z + fz * 3.5); ray.set(aimO, aimD.set(0, -1, 0)); const h = pickRay();
+  return { hit: h, dir: new THREE.Vector3(fx, -.15, fz).normalize() };
+}
+function useToolAhead() {
+  if (!player) return; player.pushT = .3;
+  const { hit, dir } = aimAhead(); applyTool(hit, dir);
+}
+let useCtx = null, useKey = '';
+function refreshUse() {
+  useCtx = useContext(); const k = useCtx ? useCtx.id : 'none'; if (k === useKey) return; useKey = k;
+  const b = $('#bUse'); b.classList.toggle('idle', !useCtx); b.classList.toggle('ctx', !!useCtx && !useCtx.tool);
+  b.querySelector('.uic').innerHTML = icon(useCtx ? useCtx.ic : UI_IC.use); b.querySelector('.ulb').textContent = useCtx ? useCtx.label : 'Use';
+  b.title = (useCtx ? useCtx.label : 'Use') + ' (E)';
+}
+function doUse() { initAudio(); hideHint(); refreshUse(); if (useCtx) useCtx.act(); else if (player && player.active) toast(state.tool === 'grab' ? 'Nothing to use here. Pick a tool to use it ahead of you' : 'Nothing to use here', 'small'); useKey = ''; }
 function toggleFlop() {
   if (!player || player.ko) return;
   player.flopped = !player.flopped;
@@ -2485,6 +2632,9 @@ $('#bFlop').addEventListener('click', () => { initAudio(); hideHint(); toggleFlo
 $('#bPush').addEventListener('pointerdown', e => { e.preventDefault(); initAudio(); hideHint(); push(); });
 $('#bView').addEventListener('click', () => { hideHint(); setView(!fp); });
 $('#bRun').addEventListener('click', () => { initAudio(); hideHint(); setRun(!state.run); });
+$('#bCrouch').addEventListener('click', () => { initAudio(); hideHint(); setCrouch(!state.crouch); });
+$('#bUse').addEventListener('click', doUse);
+$('#bGrab').addEventListener('click', () => { initAudio(); hideHint(); grabOrThrow(); });
 function setMute(m) { muted = m; store.set('muted', m); if (master) master.gain.value = m ? 0 : .7; $('#sndLbl').textContent = m ? 'Off' : 'On'; $('#bSnd').setAttribute('aria-pressed', !m); }
 setMute(muted);
 addEventListener('keydown', e => {
@@ -2492,7 +2642,7 @@ addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   keys[e.code] = true; initAudio(); hideHint();
   const n = parseInt(e.key, 10); if (n >= 1 && n <= 8) pickTool(TOOLS[n - 1].id);
-  if (e.code === 'KeyV') toggleScan(); if (e.code === 'KeyR') reviveAll(); if (e.code === 'KeyE') openMenu('lab'); if (e.code === 'KeyT') openMenu('tools');
+  if (e.code === 'KeyV') toggleScan(); if (e.code === 'KeyR') reviveAll(); if (e.code === 'KeyL') openMenu('lab'); if (e.code === 'KeyE' && !e.repeat) doUse(); if (e.code === 'KeyG' && !e.repeat) grabOrThrow(); if (e.code === 'KeyT') openMenu('tools');
   if (e.code === 'Space' && !e.repeat) pin.jumpAt = simT; if (e.code === 'KeyX' && !e.repeat) toggleFlop(); if (e.code === 'KeyC' && !e.repeat) setView(!fp); if (e.code === 'KeyF' && !e.repeat) push();
   if (e.code === 'Escape') { openMenu(null); toggleScan(false); }
   if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
@@ -2546,7 +2696,7 @@ function visuals(dt, t) {
   if (player) { const fl = String(player.flopped); if (flopBtn.getAttribute('aria-pressed') !== fl) flopBtn.setAttribute('aria-pressed', fl); }
   for (const d of dummies) { d.beat(dt); faceTick(d, dt, t); }
   bubbles(dt);
-  if ((scanT += dt) > .2) { scanT = 0; scanDirty = true; renderScan(); }
+  if ((scanT += dt) > .2) { scanT = 0; scanDirty = true; renderScan(); refreshUse(); const g = $('#bGrab'), hold = !!(player && player.hold); if (g.classList.contains('holding') !== hold) { g.classList.toggle('holding', hold); g.querySelector('.glb').textContent = hold ? 'Throw' : 'Grab'; } }
 }
 function frame(t) {
   requestAnimationFrame(frame);
