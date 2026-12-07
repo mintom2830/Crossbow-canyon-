@@ -1177,7 +1177,7 @@ const defPart = (n, c, m, sph, box) => { PART_DEF[n] = { c, m, sph, box }; };
 defPart('pelvis', [0, .97, 0], 9, [[-.075, 0, 0, .11], [.075, 0, 0, .11]]);
 defPart('belly', [0, 1.135, .005], 8, [[0, 0, 0, .122]]);
 defPart('chest', [0, 1.345, 0], 14, [[-.075, .005, 0, .13], [.075, .005, 0, .13]]);
-defPart('head', [0, 1.665, .005], 5, [[0, 0, 0, .135]]);
+defPart('head', [0, 1.715, .005], 5, [[0, 0, 0, .172]]);
 for (const [s, x] of [['L', 1], ['R', -1]]) {
   defPart('arm' + s, [.225 * x, 1.33, 0], 2, [[0, .07, 0, .055], [0, -.07, 0, .05]]);
   defPart('fore' + s, [.24 * x, 1.06, 0], 1.8, [[0, .07, 0, .045], [0, -.05, 0, .042], [.005 * x, -.17, .01, .052]]);
@@ -1314,19 +1314,49 @@ const PERSONAS = [
   { name: 'Sleepy', speed: .8, sturdy: .9, smile: .05, lid: .45, slouch: .12, social: .3, curious: .2, timid: .3 },
   { name: 'Show-off', speed: 1.3, sturdy: 1.1, smile: .5, lid: .2, social: 1, curious: .6, timid: 0 },
 ];
-const SKIN = [0xf3cfb0, 0xe8b48f, 0xd39a72, 0xb07850, 0x8a5a3c, 0x5e3d2b];
-const HAIR = [0x2a1c14, 0x4b2e1b, 0x7a4a26, 0xb98545, 0xe0c27e, 0x1b1b1f, 0x9aa0a6, 0xa8432a];
-const SHIRT = [0x2f7fd8, 0x3cae84, 0xf0a530, 0xe0605a, 0x8a6fd8, 0xece8de, 0x2a9cb0, 0xd34a6a, 0x7da33a, 0xf2c94c];
-const PANT = [0x2c3e66, 0x3e434c, 0x6b5a45, 0x2f5a46, 0x5b6573, 0x8c7a5b], SHOE = [0x26282c, 0xeeeeea, 0x8a4b2a, 0x3a5fa8, 0xc0392b];
-const ACC = [0xffc21a, 0xe0443a, 0x2f7fd8, 0x3fa34d, 0xff8a1f, 0x7d5ba6];
+// ---- the cast, after the concept sheet. Each role is an outfit: the colours of its parts and the pieces it wears
+// colours: torso (the shirt you see), top (an open jacket or vest over it), top2 (trim, pockets, stripes), sleeve, cuff, glove,
+// pants, pants2 (pockets), sock, sockS (sock stripes), shoe, shoe2 (sneaker panels), sole, hat, hat2, hat3, gear, gear2, metal
+const ROLES = {
+  worker: { persona: 'Grumpy', skin: 0xefb98f, hair: 0x1f1c20, iris: 0x3a2418, torso: 0x4a4b50, top: 0xf07a1c, top2: 0xbcc0c4, sleeve: 0x4a4b50, glove: 0x2a2b30, pants: 0x4d5a6b, shoe: 0xc8903e, shoe2: 0x9a6a30, sole: 0x5a3c22, hat: 0xf4c21b,
+    f: 'hardhat tufts open vest short gloves cuffpants boots' },
+  chef: { persona: 'Cheerful', skin: 0xf1bf96, hair: 0x1d1b1f, iris: 0x3a2418, torso: 0xf3f1ec, top2: 0x2b2b30, sleeve: 0xf3f1ec, cuff: 0xe4e0d6, pants: 0x1c1c21, shoe: 0x1e1e22, shoe2: 0x1e1e22, sole: 0x111114, hat: 0xf7f6f2, gear: 0xd63a2e,
+    f: 'toque tufts buttons2 kerchief hem cuffs shoes' },
+  hoodie: { persona: 'Sleepy', skin: 0xf4c4a0, hair: 0xef5fa6, iris: 0x4a2238, torso: 0xf29cc4, top2: 0xe07fb0, sleeve: 0xf29cc4, cuff: 0xe07fb0, pants: 0x2c335c, sock: 0xf4f2ee, sockS: 0xe874a8, shoe: 0xf4f3ef, shoe2: 0xd8352c, sole: 0xeeeeea, gear: 0xe2559a, gear2: 0x6d3470, metal: 0xf6c21b,
+    f: 'buns headphones hooddown strings pocket star cuffs skirt knee sneakers backpack' },
+  varsity: { persona: 'Show-off', skin: 0xe9b086, hair: 0x1b1a1f, iris: 0x2a1c14, torso: 0xf4f2ee, top: 0xd22f2f, top2: 0xf4f2ee, sleeve: 0xf1efe9, cuff: 0xd22f2f, pants: 0x2b3d6e, shoe: 0xf4f3ef, shoe2: 0xd8352c, sole: 0xeeeeea,
+    f: 'spiky open letterA collar cuffs hem2 cuffpants hitop sneakers' },
+  police: { persona: 'Curious', skin: 0xd9a072, hair: 0x22201f, iris: 0x2a1c14, torso: 0x2b3f8e, top2: 0x1e2d66, sleeve: 0x2b3f8e, pants: 0x1f2a55, shoe: 0x1b1b1f, shoe2: 0x1b1b1f, sole: 0x111114, hat: 0x1e2b5e, hat2: 0x141418, metal: 0xe8b830, belt: 0x18181c,
+    f: 'police short_hair short glasses badge patches flaps belt boots' },
+  scientist: { persona: 'Curious', skin: 0xf0bf98, hair: 0x18171c, iris: 0x2a1c14, torso: 0xa9c8ea, top: 0xf2f2ef, top2: 0x2f4f8f, sleeve: 0xf2f2ef, cuff: 0xa9c8ea, pants: 0x2f3f66, shoe: 0x7b4a29, shoe2: 0x7b4a29, sole: 0x3a2414,
+    f: 'spiky glasses open coat tie cuffs shoes' },
+  delivery: { persona: 'Cheerful', skin: 0xc98d62, hair: 0x231d1a, iris: 0x2a1c14, torso: 0x49ad48, top2: 0x3b8f3c, sleeve: 0x49ad48, glove: 0x1f1f22, pants: 0x6e5641, pants2: 0x5c4733, sock: 0xf4f2ee, shoe: 0xd9c08e, shoe2: 0xc2a46e, sole: 0xf0ebe0, hat: 0x3fa646, hat2: 0x3fa646, hat3: 0xf4f2ee,
+    f: 'cap short_hair polo short wrist shorts cargo socks sneakers' },
+  ninja: { persona: 'Nervous', skin: 0xe6ad84, hair: 0x1a191c, iris: 0x2a1c14, torso: 0x232428, top2: 0xd23b30, sleeve: 0x232428, cuff: 0xd23b30, glove: 0x1e1f22, pants: 0x1e1f22, shin: 0x1e1f22, shoe: 0xf4f3ef, shoe2: 0xd8352c, sole: 0xeeeeea, hat: 0x26272b, hat2: 0xd23b30, mask: 0x1b1c1f,
+    f: 'hood mask gloves trim cuffs shorts legs sneakers' },
+  hero: { persona: null, skin: 0xefb88d, hair: 0x6a3d20, iris: 0x3a2418, torso: 0x3466c9, top2: 0x2a55ad, sleeve: 0x3466c9, cuff: 0xf2f2ee, glove: 0x1f1f22, pants: 0x4a3a2c, pants2: 0x3d2f23, sock: 0xf4f2ee, shoe: 0x7a4a2a, shoe2: 0x7a4a2a, sole: 0x3a2414, hat: 0x3c63c9, hat2: 0x2e4fa8, gear: 0x2c3652, gear2: 0xf6c21b,
+    f: 'capBack messy hooddown cuffs gloves shorts cargo socks boots backpack packstar' },
+};
+const CAST = ['worker', 'chef', 'hoodie', 'varsity', 'police', 'scientist', 'delivery', 'ninja'];
+const SKIN = [0xefb98f, 0xe2a77c, 0xc98d62, 0xa86f48, 0x845436, 0xf4c4a0];
 function makeLook(id, player) {
-  if (player) return { skin: SKIN[1], hair: HAIR[1], shirt: 0xe8402f, pants: 0x2c3e66, shoe: 0x26282c, acc: 0xffc21a, style: 'short', gear: 'hardhat', sleeves: false, shorts: false };
-  let seed = id * 7919 + 13; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647, pick = a => a[Math.floor(r() * a.length)];
-  return { skin: pick(SKIN), hair: pick(HAIR), shirt: pick(SHIRT), pants: pick(PANT), shoe: pick(SHOE), acc: pick(ACC), style: pick(['short', 'quiff', 'bun', 'long', 'bald', 'short']), gear: pick(['none', 'cap', 'beanie', 'glasses', 'backpack', 'none', 'hardhat', 'glasses']), sleeves: r() < .4, shorts: r() < .3 };
+  const role = player ? 'hero' : CAST[(id - 1) % CAST.length], R = ROLES[role], L = { role, ...R, f: new Set(R.f.split(' ')) };
+  // a second worker or chef is someone else in the same uniform
+  const lap = player ? 0 : Math.floor((id - 1) / CAST.length);
+  if (lap) { L.skin = SKIN[(id * 5 + lap) % SKIN.length]; if (L.hair !== 0xef5fa6) L.hair = [0x2a1c14, 0x4b2e1b, 0x7a4a26, 0x1b1b1f][(id + lap) % 4]; }
+  return L;
 }
 function lookCols(L) {
-  const c = x => new THREE.Color(x);
-  return { skin: c(L.skin), hair: c(L.hair), brow: c(L.hair).multiplyScalar(.6), shirt: c(L.shirt), pants: c(L.pants), shoe: c(L.shoe), sole: c(0xe6e0d4), acc: c(L.acc), white: c(0xf7f6f0), pupil: c(0x1d1f24), lip: c(0x6e2f2c), dark: c(0x222428), band: c(0xf4f1ea), sleeve: c(L.sleeves ? L.shirt : L.skin), leg: c(L.shorts ? L.skin : L.pants) };
+  const c = x => new THREE.Color(x), f = L.f, bare = f.has('shorts') || f.has('skirt');
+  const shade = (x, k) => c(x).multiplyScalar(k);
+  return {
+    skin: c(L.skin), hair: c(L.hair), brow: shade(L.hair, L.hair === 0xef5fa6 ? .75 : .55), iris: c(L.iris), white: c(0xfbfaf6), pupil: c(0x121316), lip: c(0x8a3d36), dark: c(0x1d1e22), band: c(0xf4f1ea), shine: c(0xffffff),
+    torso: c(L.torso), top: c(L.top ?? L.torso), top2: c(L.top2 ?? L.torso), sleeve: c(L.sleeve ?? L.torso), cuff: c(L.cuff ?? L.sleeve ?? L.torso),
+    upper: c(f.has('short') ? L.skin : L.sleeve), fore: c(f.has('short') ? L.skin : L.sleeve), hand: c(f.has('gloves') ? L.glove : L.skin), glove: c(L.glove ?? 0x1f1f22),
+    pants: c(L.pants), pants2: c(L.pants2 ?? L.pants), thigh: c(f.has('legs') ? L.shin : bare ? L.skin : L.pants), shin: c(f.has('knee') ? L.sock : f.has('legs') ? L.shin : bare ? L.skin : L.pants),
+    sock: c(L.sock ?? 0xf4f2ee), sockS: c(L.sockS ?? L.sock ?? 0xf4f2ee), shoe: c(L.shoe), shoe2: c(L.shoe2 ?? L.shoe), sole: c(L.sole ?? 0xe6e0d4),
+    hat: c(L.hat ?? 0xffffff), hat2: c(L.hat2 ?? L.hat ?? 0xffffff), hat3: c(L.hat3 ?? 0xffffff), gear: c(L.gear ?? 0x888888), gear2: c(L.gear2 ?? 0x444444), metal: c(L.metal ?? 0xe8b830), belt: c(L.belt ?? 0x18181c), mask: c(L.mask ?? 0x1b1c1f),
+  };
 }
 function onPartHit(e) {
   const b = e.target, o = e.body, d = b.userData.dummy;
@@ -1356,7 +1386,7 @@ class Dummy {
   constructor(x, y, z, yaw, player = false) {
     this.player = player; this.id = player ? 0 : ++dummySeq;
     this.look = makeLook(this.id, player); this.cols = lookCols(this.look);
-    this.persona = player ? { name: 'You', speed: 1, sturdy: 1.25, smile: .3 } : PERSONAS[(this.id - 1) % PERSONAS.length];
+    this.persona = player ? { name: 'You', speed: 1, sturdy: 1.25, smile: .3 } : (PERSONAS.find(p => p.name === this.look.persona) || PERSONAS[(this.id - 1) % PERSONAS.length]);
     this.sturdy = this.persona.sturdy;
     this.parts = {}; this.list = []; this.joints = []; this.J = {}; this.cond = {}; this.flinch = {};
     this.state = 'up'; this.stateT = 0; this.str = 1; this.balance = 100; this.stamina = 100; this.hurtT = 99; this.still = 0;
@@ -2090,10 +2120,11 @@ function bounce(b) {
 // ================= people, drawn: each piece of a body is one instanced mesh shared by everyone, so a crowd costs a few dozen draw calls
 const MAXP = 16, ZERO4 = new THREE.Matrix4().makeScale(0, 0, 0), WHITE = new THREE.Color(1, 1, 1);
 const skinMat = (rough, o = {}) => new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: rough, metalness: 0, ...o });
-const PMAT = { skin: skinMat(.58), cloth: skinMat(.86), shoe: skinMat(.5), hair: skinMat(.7), hard: skinMat(.36), eye: skinMat(.18), dark: skinMat(.32), mouth: skinMat(.5, { side: THREE.DoubleSide }), band: skinMat(.8) };
+const PMAT = { skin: skinMat(.58), cloth: skinMat(.86), shoe: skinMat(.5), hair: skinMat(.7), hard: skinMat(.36), eye: skinMat(.18), dark: skinMat(.32), mouth: skinMat(.5, { side: THREE.DoubleSide }), band: skinMat(.8), clothDS: skinMat(.86, { side: THREE.DoubleSide }) };
 const PIECES = [], slots = new Array(MAXP).fill(null);
 const L4 = (x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz));
 function piece(geo, mat, ents, cast = true) {
+  for (const E of ents) if (!E.m && !E.anim) E.m = new THREE.Matrix4();
   const k = ents.length, im = new THREE.InstancedMesh(geo, mat, MAXP * k);
   im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.frustumCulled = false; im.castShadow = cast; im.receiveShadow = true;
   for (let i = 0; i < MAXP * k; i++) { im.setMatrixAt(i, ZERO4); im.setColorAt(i, WHITE); }
@@ -2107,52 +2138,169 @@ const anim = (out, x, y, z, rx, ry, rz, sx, sy, sz) => out.compose(AP.set(x, y, 
   const LR = f => [f('L', 1), f('R', -1)];
   const gear = g => d => d.look.gear === g, style = (...a) => d => a.includes(d.look.style);
   const hurtP = p => d => d.cond[p] < 40;
-  // torso, neck and head
-  piece(cap(.115, .13, 'x'), PMAT.cloth, [{ p: 'pelvis', m: L4(0, -.005, 0, 0, 0, 0, 1, 1, .9), c: 'pants' }]);
-  piece(sph(.13), PMAT.cloth, [{ p: 'belly', m: L4(0, 0, 0, 0, 0, 0, 1.05, .95, .88), c: 'shirt' }]);
-  piece(cap(.13, .16, 'x'), PMAT.cloth, [{ p: 'chest', c: 'shirt', anim: (d, o) => anim(o, 0, .01, 0, 0, 0, 0, 1 + Math.sin(d.breath) * .012, 1.32 + Math.sin(d.breath) * .03, .86 + Math.sin(d.breath) * .02) }]);
-  piece(new THREE.CylinderGeometry(.047, .055, .13, 14), PMAT.skin, [{ p: 'chest', m: L4(0, .19, 0), c: 'skin' }]);
-  piece(sph(.145, 26, 18), PMAT.skin, [{ p: 'head', m: L4(0, .005, 0, 0, 0, 0, 1, 1.07, 1.02), c: 'skin', head: true }]);
-  piece(sph(1, 16, 10), PMAT.skin, [{ p: 'head', c: 'skin', head: true, show: d => d.face.open > .08, anim: (d, o) => anim(o, 0, -.07 - d.face.open * .02, .02, d.face.open * .2, 0, 0, .09, .06, .095) }]);
-  piece(sph(.032, 12, 8), PMAT.skin, LR((s, x) => ({ p: 'head', m: L4(.143 * x, -.005, -.005, 0, 0, 0, .45, 1, .75), c: 'skin', face: true })), false);
-  piece(sph(.024, 12, 8), PMAT.skin, [{ p: 'head', m: L4(0, -.012, .147, 0, 0, 0, 1, 1.15, 1.05), c: 'skin', face: true }], false);
-  // eyes, pupils that follow what the person looks at, lids that blink, brows and a mouth that change with the mood
-  piece(sph(.036, 16, 12), PMAT.eye, LR((s, x) => ({ p: 'head', m: L4(.054 * x, .026, .121, 0, 0, 0, 1, 1.15, .62), c: 'white', face: true })), false);
-  piece(sph(.0185, 12, 10), PMAT.dark, LR((s, x) => ({ p: 'head', c: 'pupil', face: true, anim: (d, o) => anim(o, .054 * x + d.face.lx * .014, .025 + d.face.ly * .012, .1425, 0, 0, 0, 1, 1.12, .5) })), false);
-  piece(new THREE.SphereGeometry(.0385, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), PMAT.skin, LR((s, x) => ({ p: 'head', c: 'skin', face: true, anim: (d, o) => anim(o, .054 * x, .026, .121, -1.2 + d.face.lid * 2.77, 0, 0, 1.03, 1.18, .66) })), false);
-  piece(cap(.0085, .036, 'x'), PMAT.dark, LR((s, x) => ({ p: 'head', c: 'brow', face: true, anim: (d, o) => anim(o, .056 * x, .084 + d.face.brow * .014 - d.face.angry * .006, .13, -.25, 0, x * (d.face.angry * .38 - d.face.worry * .32), 1, 1, 1) })), false);
-  piece(new THREE.TorusGeometry(.027, .0062, 6, 14, Math.PI), PMAT.mouth, [{ p: 'head', c: 'lip', face: true, anim: (d, o) => { const sm = d.face.smile, y = Math.abs(sm) < .12 ? (sm < 0 ? -.12 : .12) : sm; return anim(o, 0, -.05 + y * .006, .137, -.15, 0, 0, 1 - d.face.open * .3, -y * .85, 1); } }], false);
-  piece(sph(1, 12, 8), PMAT.dark, [{ p: 'head', c: 'lip', face: true, show: d => d.face.open > .06, anim: (d, o) => anim(o, 0, -.056, .133, 0, 0, 0, .021, .03 * d.face.open, .012) }], false);
-  // hair and hats
-  piece(new THREE.SphereGeometry(.153, 24, 12, 0, Math.PI * 2, 0, Math.PI * .52), PMAT.hair, [{ p: 'head', m: L4(0, .012, -.01, -.3, 0, 0, 1.01, 1.08, 1.04), c: 'hair', head: true, show: d => d.look.style !== 'bald' }]);
-  piece(sph(1, 14, 10), PMAT.hair, [{ p: 'head', m: L4(0, .145, .07, .5, 0, 0, .075, .045, .08), c: 'hair', head: true, show: style('quiff') }]);
-  piece(sph(.058, 14, 10), PMAT.hair, [{ p: 'head', m: L4(0, .1, -.13), c: 'hair', head: true, show: style('bun') }]);
-  piece(cap(.11, .1), PMAT.hair, [{ p: 'head', m: L4(0, -.045, -.075, .15, 0, 0, 1.18, 1, .55), c: 'hair', head: true, show: style('long') }]);
-  piece(new THREE.SphereGeometry(.168, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), PMAT.hard, [{ p: 'head', m: L4(0, .062, -.01, -.12, 0, 0), c: 'acc', head: true, show: gear('hardhat') }]);
-  piece(new THREE.CylinderGeometry(.2, .205, .022, 28), PMAT.hard, [{ p: 'head', m: L4(0, .07, .0, -.12, 0, 0), c: 'acc', head: true, show: gear('hardhat') }]);
-  piece(new THREE.SphereGeometry(.159, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), PMAT.cloth, [{ p: 'head', m: L4(0, .05, -.01, -.15, 0, 0), c: 'acc', head: true, show: gear('cap') }]);
-  piece(new THREE.CylinderGeometry(.1, .1, .014, 18, 1, false, -Math.PI / 2, Math.PI), PMAT.cloth, [{ p: 'head', m: L4(0, .075, .115, .05, 0, 0, 1, 1, 1.2), c: 'acc', head: true, show: gear('cap') }]);
-  piece(new THREE.SphereGeometry(.162, 24, 12, 0, Math.PI * 2, 0, Math.PI * .56), PMAT.cloth, [{ p: 'head', m: L4(0, .018, -.005, -.12, 0, 0, 1, 1.12, 1.03), c: 'acc', head: true, show: gear('beanie') }]);
-  piece(new THREE.TorusGeometry(.15, .022, 8, 28), PMAT.cloth, [{ p: 'head', m: L4(0, .02, -.01, Math.PI / 2 - .12, 0, 0, 1, 1.03, 1), c: 'acc', head: true, show: gear('beanie') }]);
-  piece(new THREE.TorusGeometry(.03, .0055, 6, 18), PMAT.dark, LR((s, x) => ({ p: 'head', m: L4(.054 * x, .028, .145), c: 'dark', face: true, show: gear('glasses') })), false);
-  piece(cap(.1, .1), PMAT.cloth, [{ p: 'chest', m: L4(0, -.01, -.17, 0, 0, 0, 1.05, 1, .6), c: 'acc', show: gear('backpack') }]);
-  // arms, hands, legs and shoes
-  piece(cap(.058, .15), PMAT.cloth, LR((s, x) => ({ p: 'arm' + s, m: L4(0, .005, 0), c: 'shirt' })));
-  piece(cap(.046, .15), PMAT.skin, LR((s, x) => ({ p: 'fore' + s, m: L4(0, .005, 0), c: 'sleeve' })));
-  piece(sph(.05, 16, 12), PMAT.skin, LR((s, x) => ({ p: 'fore' + s, m: L4(.005 * x, -.17, .012, 0, 0, 0, .82, 1.18, .62), c: 'skin' })));
-  piece(sph(.019, 10, 8), PMAT.skin, LR((s, x) => ({ p: 'fore' + s, m: L4(-.012 * x, -.145, .042, .3, 0, 0, 1, 1.45, 1), c: 'skin' })), false);
-  piece(cap(.079, .23), PMAT.cloth, LR((s, x) => ({ p: 'thigh' + s, m: L4(0, 0, 0), c: 'pants' })));
-  piece(cap(.062, .27), PMAT.cloth, LR((s, x) => ({ p: 'shin' + s, m: L4(0, 0, 0), c: 'leg' })));
-  piece(cap(.054, .13, 'z'), PMAT.shoe, LR((s, x) => ({ p: 'foot' + s, m: L4(0, .004, .008, 0, 0, 0, .95, .82, 1), c: 'shoe' })));
-  piece(cap(.057, .135, 'z'), PMAT.cloth, LR((s, x) => ({ p: 'foot' + s, m: L4(0, -.03, .008, 0, 0, 0, 1, .28, 1), c: 'sole' })));
+  // ---- built part by part, after the concept sheet: a big round head with large eyes, a chunky body, and every
+  // garment, hat, hair style and bit of gear as its own piece riding on the body part it belongs to
+  const has = (...a) => d => a.some(k => d.look.f.has(k)), lacks = k => d => !d.look.f.has(k);
+  const V2 = THREE.Vector2, D = Math.PI / 180, HR = .185;
+  const mergeG = list => {
+    let n = 0; const gs = list.map(g => { const q = g.index ? g.toNonIndexed() : g; n += q.attributes.position.count; return q; });
+    const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3); let o = 0;
+    for (const g of gs) { pos.set(g.attributes.position.array, o * 3); nor.set(g.attributes.normal.array, o * 3); o += g.attributes.position.count; }
+    const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); return out;
+  };
+  const at = (g, m) => g.applyMatrix4(m);
+  // the torso is three turned shapes (chest, stomach, hips) so clothes can hug it: [height, radius], then the x and z stretch
+  const CH = [[-.135, .128], [-.09, .134], [-.02, .14], [.04, .142], [.09, .136], [.125, .118], [.15, .088], [.163, .05], [.167, 0]], CHS = [1.3, .82];
+  const BE = [[-.1, .122], [-.05, .128], [0, .132], [.05, .132], [.1, .128]], BES = [1.27, .84];
+  const PE = [[-.125, 0], [-.118, .06], [-.095, .1], [-.06, .122], [0, .126], [.05, .124], [.09, .12]], PES = [1.27, .85];
+  const rAt = (P, y) => { for (let i = 1; i < P.length; i++) if (y <= P[i][0]) { const [y0, r0] = P[i - 1], [y1, r1] = P[i]; return r0 + (r1 - r0) * clamp((y - y0) / (y1 - y0 || 1), 0, 1); } return P[P.length - 1][1]; };
+  const sect = (P, y0, y1, dr, n = 6) => { const pts = []; for (let i = 0; i <= n; i++) { const y = y0 + (y1 - y0) * i / n; pts.push(new V2(Math.max(0, rAt(P, y) + dr), y)); } return pts; };
+  const whole = (P, dr = 0) => P.map(([y, r]) => new V2(r ? r + dr : 0, y));
+  const lathe = (pts, S, phi0 = 0, phiL = Math.PI * 2, seg = 28) => { const g = new THREE.LatheGeometry(pts, seg, phi0, phiL); g.scale(S[0], 1, S[1]); return g; };
+  const GAP = .42, open = [GAP, Math.PI * 2 - GAP * 2];
+  // a spot on the torso, facing out: for badges, buttons, letters and pockets
+  const onT = (P, S, y, phi, out = .004, extra) => { const r = rAt(P, y) + out, x = r * S[0] * Math.sin(phi), z = r * S[1] * Math.cos(phi), m = L4(x, y, z, 0, Math.atan2(Math.sin(phi) / S[0], Math.cos(phi) / S[1]), 0); return extra ? m.multiply(extra) : m; };
+  const starShape = (ro, ri) => { const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? ri : ro; i ? s.lineTo(Math.cos(a) * r, Math.sin(a) * r) : s.moveTo(Math.cos(a) * r, Math.sin(a) * r); } s.closePath(); return s; };
+  const ext = (shape, depth) => { const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelThickness: depth * .5, bevelSize: depth * .5, bevelSegments: 2, curveSegments: 6 }); g.center(); return g; };
+  const letterA = h => { const s = new THREE.Shape(), P = [[-.5, 0], [-.15, 1], [.15, 1], [.5, 0], [.27, 0], [.19, .26], [-.19, .26], [-.27, 0]]; P.forEach(([x, y], i) => i ? s.lineTo(x * h, y * h) : s.moveTo(x * h, y * h)); s.closePath(); const hole = new THREE.Path(); [[-.11, .42], [0, .76], [.11, .42]].forEach(([x, y], i) => i ? hole.lineTo(x * h, y * h) : hole.moveTo(x * h, y * h)); hole.closePath(); s.holes.push(hole); return s; };
+  // spiky cartoon hair: a cap and cones, each cone swept by a flow direction
+  const dirOf = (el, az) => new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)), YUP = new THREE.Vector3(0, 1, 0);
+  let hs = 7; const hr = () => (hs = (hs * 16807) % 2147483647) / 2147483647;
+  const spike = (R, el, az, len, rad, flow, k) => { const n = dirOf(el * D, az * D), d = n.clone().addScaledVector(flow, k).normalize(), g = new THREE.ConeGeometry(rad, len, 7); g.translate(0, len / 2, 0); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(YUP, d)); g.translate(n.x * R, n.y * R + .01, n.z * R); return g; };
+  const ring = (el, az0, az1, step, f) => { const out = []; for (let a = az0; a <= az1 + 1e-6; a += step) out.push(f(el + (hr() - .5) * 6, a + (hr() - .5) * step * .4)); return out; };
+  const hcap = (dr, tilt, cover) => at(new THREE.SphereGeometry(HR + dr, 30, 14, 0, Math.PI * 2, 0, Math.PI * cover), new THREE.Matrix4().makeRotationX(tilt).premultiply(new THREE.Matrix4().makeTranslation(0, .01, 0)).multiply(new THREE.Matrix4().makeScale(1.04, 1, .99)));
+  const BACK = new THREE.Vector3(0, -.3, -1), UPB = new THREE.Vector3(0, .5, -1), DOWNF = new THREE.Vector3(0, -1, .35), DOWNB = new THREE.Vector3(0, -1, -.45);
+  const HAIR = {
+    spiky: mergeG([hcap(.008, -.75, .54),
+      ...ring(4, 70, 290, 22, (e, a) => spike(.165, e, a, .085 + hr() * .02, .04, BACK, .7)),
+      ...ring(26, 45, 315, 24, (e, a) => spike(.165, e, a, .095 + hr() * .025, .042, BACK, .55)),
+      ...ring(48, 0, 330, 30, (e, a) => spike(.165, e, a, .1 + hr() * .025, .043, UPB, .5)),
+      ...ring(70, 0, 315, 45, (e, a) => spike(.165, e, a, .09 + hr() * .02, .042, UPB, .45)),
+      ...ring(32, -48, 48, 24, (e, a) => spike(.168, e, a, .07, .032, DOWNF, 1.15))]),
+    tufts: mergeG([hcap(.006, -.75, .54), ...ring(0, 62, 298, 21, (e, a) => spike(.166, e, a, .05 + hr() * .015, .032, DOWNB, 1.05)), ...ring(16, -28, 28, 28, (e, a) => spike(.17, e, a, .05, .03, DOWNF, 1.3))]),
+    short_hair: mergeG([hcap(.006, -.75, .54), ...ring(4, 80, 280, 28, (e, a) => spike(.17, e, a, .042, .03, DOWNB, .7)), ...ring(17, -22, 22, 22, (e, a) => spike(.172, e, a, .045, .028, DOWNF, 1.3))]),
+    messy: mergeG([hcap(.006, -.75, .54), ...ring(0, 60, 300, 20, (e, a) => spike(.168, e, a, .075 + hr() * .025, .036, DOWNB, .6)), ...ring(16, -40, 40, 20, (e, a) => spike(.17, e, a, .07, .032, new THREE.Vector3(0, -.5, 1), .55))]),
+    buns: mergeG([hcap(.01, -.72, .56), ...ring(46, -60, 36, 24, (e, a) => spike(.17, e, a, .07, .046, new THREE.Vector3(.5, -1, .45), .85)),
+      ...[1, -1].flatMap(x => [at(new THREE.SphereGeometry(.072, 18, 12), L4(.118 * x, .142, -.035)), at(new THREE.SphereGeometry(.04, 12, 8), L4(.1 * x, .118, -.02)), at(new THREE.CapsuleGeometry(.03, .09, 4, 10), L4(.168 * x, -.07, .04, 0, 0, -.12 * x))])]),
+  };
+  for (const [k, g] of Object.entries(HAIR)) piece(g, PMAT.hair, [{ p: 'head', c: 'hair', head: true, show: has(k) }]);
+  // the head and face: eyes that follow what the person looks at, lids that blink, brows and a mouth that change with the mood
+  piece(new THREE.SphereGeometry(HR, 32, 24), PMAT.skin, [{ p: 'head', m: L4(0, 0, 0, 0, 0, 0, 1.04, 1, .98), c: 'skin', head: true }]);
+  piece(sph(.042, 14, 10), PMAT.skin, LR((s, x) => ({ p: 'head', m: L4(.19 * x, -.012, -.01, 0, 0, 0, .45, 1, .75), c: 'skin', head: true })));
+  piece(sph(.022, 12, 8), PMAT.skin, [{ p: 'head', m: L4(0, -.038, .178, 0, 0, 0, 1.15, .9, 1), c: 'skin', face: true, show: lacks('mask') }], false);
+  piece(sph(.05, 22, 16), PMAT.eye, LR((s, x) => ({ p: 'head', m: L4(.068 * x, 0, .152, 0, 0, 0, .92, 1.22, .48), c: 'white', face: true })), false);
+  piece(sph(.039, 20, 14), PMAT.eye, LR((s, x) => ({ p: 'head', c: 'iris', face: true, anim: (d, o) => anim(o, .068 * x + d.face.lx * .011, -.004 + d.face.ly * .01, .163, 0, 0, 0, .9, 1.15, .4) })), false);
+  piece(sph(.021, 14, 10), PMAT.dark, LR((s, x) => ({ p: 'head', c: 'pupil', face: true, anim: (d, o) => anim(o, .068 * x + d.face.lx * .012, -.004 + d.face.ly * .011, .171, 0, 0, 0, 1, 1.1, .35) })), false);
+  piece(sph(.011, 10, 8), PMAT.eye, LR((s, x) => ({ p: 'head', c: 'shine', face: true, anim: (d, o) => anim(o, .054 * x + d.face.lx * .012, .019 + d.face.ly * .011, .178, 0, 0, 0, 1, 1.2, .5) })), false);
+  piece(new THREE.SphereGeometry(.053, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2), PMAT.skin, LR((s, x) => ({ p: 'head', c: 'skin', face: true, anim: (d, o) => anim(o, .068 * x, 0, .152, -1.2 + d.face.lid * 2.77, 0, 0, .97, 1.26, .56) })), false);
+  piece(cap(.012, .046, 'x'), PMAT.hair, LR((s, x) => ({ p: 'head', c: 'brow', face: true, anim: (d, o) => anim(o, .07 * x, .09 + d.face.brow * .016 - d.face.angry * .008, .166, -.3, 0, x * (d.face.angry * .38 - d.face.worry * .32), 1, 1, 1) })), false);
+  piece(new THREE.TorusGeometry(.033, .0075, 6, 16, Math.PI), PMAT.mouth, [{ p: 'head', c: 'lip', face: true, show: lacks('mask'), anim: (d, o) => { const sm = d.face.smile, y = Math.abs(sm) < .12 ? (sm < 0 ? -.12 : .12) : sm; return anim(o, 0, -.09 + y * .006, .163, -.2, 0, 0, 1 - d.face.open * .3, -y * .9, 1); } }], false);
+  piece(sph(1, 12, 8), PMAT.dark, [{ p: 'head', c: 'dark', face: true, show: d => d.face.open > .06 && !d.look.f.has('mask'), anim: (d, o) => anim(o, 0, -.097, .157, 0, 0, 0, .026, .036 * d.face.open, .014) }], false);
+  // hats and headgear
+  piece(mergeG([at(new THREE.SphereGeometry(.208, 30, 12, 0, Math.PI * 2, 0, Math.PI / 2), L4(0, .04, 0, 0, 0, 0, 1.04, .92, 1.07)), at(new THREE.CylinderGeometry(.222, .228, .018, 34), L4(0, .04, .014, 0, 0, 0, 1.04, 1, 1.12)), at(new THREE.TorusGeometry(.19, .015, 6, 26, Math.PI), L4(0, .04, 0, 0, Math.PI / 2, 0, 1.07, .95, 1.04))]),
+    PMAT.hard, [{ p: 'head', m: L4(0, 0, 0, -.14, 0, 0), c: 'hat', head: true, show: has('hardhat') }]);
+  piece(mergeG([at(new THREE.CylinderGeometry(.18, .18, .085, 30), L4(0, .125, 0)), at(new THREE.CylinderGeometry(.222, .186, .18, 30), L4(0, .25, 0)), at(new THREE.SphereGeometry(.222, 30, 10, 0, Math.PI * 2, 0, Math.PI / 2), L4(0, .338, 0, 0, 0, 0, 1, .42, 1)),
+    ...[0, 1, 2, 3, 4, 5, 6, 7].map(i => at(new THREE.SphereGeometry(.08, 14, 10), L4(Math.cos(i * Math.PI / 4) * .158, .33, Math.sin(i * Math.PI / 4) * .158)))]),
+    PMAT.cloth, [{ p: 'head', m: L4(0, 0, -.01, -.16, 0, 0, 1.03, 1, 1), c: 'hat', head: true, show: has('toque') }]);
+  const capG = mergeG([at(new THREE.SphereGeometry(.2, 30, 12, 0, Math.PI * 2, 0, Math.PI / 2), L4(0, .025, 0, 0, 0, 0, 1.04, .9, 1.03)), at(new THREE.CylinderGeometry(.12, .12, .014, 20, 1, false, -Math.PI / 2, Math.PI), L4(0, .035, .15, .16, 0, 0, 1.3, 1, 1.05)), at(new THREE.SphereGeometry(.016, 8, 6), L4(0, .205, 0))]);
+  piece(capG, PMAT.cloth, [{ p: 'head', m: L4(0, 0, 0, -.1, 0, 0), c: 'hat', head: true, show: has('cap') }, { p: 'head', m: L4(0, 0, 0, -.1, Math.PI, 0), c: 'hat', head: true, show: has('capBack') }]);
+  piece(new THREE.CylinderGeometry(.028, .028, .008, 16), PMAT.cloth, [{ p: 'head', m: L4(0, 0, 0, -.1, 0, 0).multiply(L4(0, .1, .188, Math.PI / 2 - .42, 0, 0)), c: 'hat3', head: true, show: has('cap') }], false);
+  piece(mergeG([at(new THREE.CylinderGeometry(.196, .196, .08, 30), L4(0, .07, 0, 0, 0, 0, 1.03, 1, 1)), at(new THREE.CylinderGeometry(.242, .21, .055, 30), L4(0, .14, -.01, -.12, 0, 0, 1.03, 1, 1))]), PMAT.cloth, [{ p: 'head', m: L4(0, 0, 0, -.06, 0, 0), c: 'hat', head: true, show: has('police') }]);
+  piece(new THREE.CylinderGeometry(.13, .13, .014, 20, 1, false, -Math.PI / 2, Math.PI), PMAT.hard, [{ p: 'head', m: L4(0, .045, .16, .32, 0, 0, 1.25, 1, .95), c: 'hat2', head: true, show: has('police') }]);
+  piece(ext(starShape(.028, .012), .008), PMAT.hard, [{ p: 'head', m: L4(0, .105, .2, -.12, 0, 0), c: 'metal', head: true, show: has('police') }], false);
+  { // a hood: a shell round the head with an opening for the face, and a trim round the opening
+    const hc = new THREE.Vector3(0, -.12, 1).normalize(), cut = Math.cos(56 * D);
+    const holed = (g, keep) => { g = g.toNonIndexed(); const P = g.attributes.position, N = g.attributes.normal, pos = [], nor = [], v = new THREE.Vector3();
+      for (let i = 0; i < P.count; i += 3) { v.set(0, 0, 0); for (let j = 0; j < 3; j++) v.x += P.getX(i + j), v.y += P.getY(i + j), v.z += P.getZ(i + j); v.normalize(); if (!keep(v)) continue; for (let j = 0; j < 3; j++) { pos.push(P.getX(i + j), P.getY(i + j), P.getZ(i + j)); nor.push(N.getX(i + j), N.getY(i + j), N.getZ(i + j)); } }
+      const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); o.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); return o; };
+    const hood = holed(new THREE.SphereGeometry(.224, 32, 20), v => v.dot(hc) < cut && v.y > -.78); hood.scale(1.04, 1.05, 1.03);
+    piece(hood, PMAT.clothDS, [{ p: 'head', m: L4(0, .005, -.012), c: 'hat', head: true, show: has('hood') }]);
+    const trim = new THREE.TorusGeometry(.224 * Math.sin(56 * D), .02, 8, 30); trim.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), hc)); trim.translate(hc.x * .224 * cut, hc.y * .224 * cut, hc.z * .224 * cut); trim.scale(1.04, 1.05, 1.03);
+    piece(trim, PMAT.cloth, [{ p: 'head', m: L4(0, .005, -.012), c: 'hat2', head: true, show: has('hood') }]);
+    const mask = holed(new THREE.SphereGeometry(.19, 30, 18), v => v.z > .25 && v.y < -.3); mask.scale(1.05, 1.01, 1.03);
+    piece(mask, PMAT.clothDS, [{ p: 'head', c: 'mask', face: true, show: has('mask') }], false);
+  }
+  piece(mergeG([at(new THREE.TorusGeometry(.207, .019, 8, 30, Math.PI), L4(0, .005, .02)), ...[1, -1].map(x => at(new THREE.CylinderGeometry(.064, .064, .05, 22), L4(.196 * x, -.0, .02, 0, 0, Math.PI / 2)))]), PMAT.hard, [{ p: 'head', c: 'gear', head: true, show: has('headphones') }]);
+  piece(new THREE.CylinderGeometry(.044, .044, .012, 18), PMAT.cloth, LR((s, x) => ({ p: 'head', m: L4(.224 * x, 0, .02, 0, 0, Math.PI / 2), c: 'gear2', head: true, show: has('headphones') })), false);
+  piece(mergeG([...[1, -1].flatMap(x => [at(new THREE.TorusGeometry(.047, .0075, 6, 22), L4(.068 * x, .002, .184)), at(new THREE.CapsuleGeometry(.005, .15, 3, 6), L4(.172 * x, .012, .1, Math.PI / 2, 0, 0))]), at(new THREE.CapsuleGeometry(.006, .032, 3, 6), L4(0, .012, .19, 0, 0, Math.PI / 2))]), PMAT.dark, [{ p: 'head', c: 'dark', face: true, show: has('glasses') }], false);
+  // torso: shirt, then whatever is worn over it
+  piece(lathe(whole(PE), PES), PMAT.cloth, [{ p: 'pelvis', c: 'pants' }]);
+  piece(lathe(whole(BE), BES), PMAT.cloth, [{ p: 'belly', c: 'torso' }]);
+  const breathe = (d, o) => anim(o, 0, 0, 0, 0, 0, 0, 1 + Math.sin(d.breath) * .008, 1 + Math.sin(d.breath) * .018, 1 + Math.sin(d.breath) * .022);
+  piece(lathe(whole(CH), CHS), PMAT.cloth, [{ p: 'chest', c: 'torso', anim: breathe }]);
+  piece(new THREE.CylinderGeometry(.052, .058, .11, 16), PMAT.skin, [{ p: 'chest', m: L4(0, .17, 0), c: 'skin' }]);
+  piece(lathe(sect(CH, -.135, .157, .009), CHS, ...open), PMAT.clothDS, [{ p: 'chest', c: 'top', anim: breathe, show: has('open') }]);
+  piece(lathe(sect(BE, -.1, .1, .009), BES, ...open), PMAT.clothDS, [{ p: 'belly', c: 'top', show: has('open') }]);
+  // the safety vest's reflective stripes
+  piece(mergeG([...[[.48, .16], [Math.PI * 2 - .64, .16], [Math.PI - .5, .14], [Math.PI + .36, .14]].map(([a, l]) => lathe(sect(CH, -.135, .15, .015), CHS, a, l, 3))]), PMAT.cloth, [{ p: 'chest', c: 'top2', anim: breathe, show: has('vest') }]);
+  piece(mergeG([lathe(sect(BE, -.06, -.032, .016, 2), BES, ...open), lathe(sect(BE, .025, .053, .016, 2), BES, ...open), ...[[.48, .16], [Math.PI * 2 - .64, .16]].map(([a, l]) => lathe(sect(BE, -.1, .1, .015), BES, a, l, 3))]), PMAT.cloth, [{ p: 'belly', c: 'top2', show: has('vest') }]);
+  // chef: a double row of buttons, a knotted neckerchief and a jacket that comes down over the hips
+  const btn = new THREE.SphereGeometry(.012, 10, 8);
+  piece(mergeG([...[.08, .01, -.06, -.12].flatMap(y => [-1, 1].map(s => at(btn.clone(), onT(CH, CHS, y, s * .2, .005))))]), PMAT.hard, [{ p: 'chest', c: 'top2', show: has('buttons2') }], false);
+  piece(mergeG([...[.02, -.06].flatMap(y => [-1, 1].map(s => at(btn.clone(), onT(BE, BES, y, s * .2, .005))))]), PMAT.hard, [{ p: 'belly', c: 'top2', show: has('buttons2') }], false);
+  piece(mergeG([at(new THREE.ConeGeometry(.05, .08, 3), L4(0, .1, .108, Math.PI + .25, 0, 0, 1, 1, .5)), at(new THREE.SphereGeometry(.026, 12, 8), L4(0, .142, .095))]), PMAT.cloth, [{ p: 'chest', c: 'gear', show: has('kerchief') }]);
+  piece(lathe(sect(PE, -.02, .09, .013), PES), PMAT.cloth, [{ p: 'pelvis', c: 'torso', show: has('hem') }]);
+  // hoodies: the front pocket, the hood lying on the back and its strings
+  piece(lathe(sect(BE, -.088, .02, .011), BES, -.62, 1.24, 12), PMAT.clothDS, [{ p: 'belly', c: 'top2', show: has('pocket') }]);
+  piece(new THREE.SphereGeometry(.11, 18, 12), PMAT.cloth, [{ p: 'chest', m: L4(0, .132, -.088, -.5, 0, 0, 1.35, .6, .8), c: 'torso', show: has('hooddown') }]);
+  piece(new THREE.CapsuleGeometry(.0055, .075, 3, 6), PMAT.cloth, LR((s, x) => ({ p: 'chest', m: L4(.036 * x, .085, .118, .12, 0, 0), c: 'white', show: has('strings') })), false);
+  piece(ext(starShape(.036, .016), .009), PMAT.hard, [{ p: 'chest', m: onT(CH, CHS, .03, 0, .006), c: 'metal', show: has('star') }], false);
+  // varsity jacket: letter, striped collar, cuffs and waistband
+  piece(ext(letterA(.075), .008), PMAT.cloth, [{ p: 'chest', m: onT(CH, CHS, .045, .78, .016), c: 'top2', show: has('letterA') }], false);
+  piece(new THREE.TorusGeometry(.078, .021, 8, 22), PMAT.cloth, [{ p: 'chest', m: L4(0, .152, -.005, Math.PI / 2, 0, 0, 1.12, 1, 1), c: 'cuff', show: has('collar') }]);
+  piece(new THREE.TorusGeometry(.081, .007, 6, 22), PMAT.cloth, [{ p: 'chest', m: L4(0, .162, -.005, Math.PI / 2, 0, 0, 1.12, 1, 1), c: 'top2', show: has('collar') }], false);
+  piece(lathe(sect(BE, -.1, -.062, .017, 2), BES, ...open), PMAT.clothDS, [{ p: 'belly', c: 'cuff', show: has('hem2') }]);
+  piece(lathe(sect(BE, -.086, -.076, .02, 1), BES, ...open), PMAT.cloth, [{ p: 'belly', c: 'top2', show: has('hem2') }], false);
+  // polo collar and buttons
+  piece(new THREE.TorusGeometry(.074, .024, 8, 22), PMAT.cloth, [{ p: 'chest', m: L4(0, .152, .0, Math.PI / 2 + .2, 0, 0, 1.15, 1, .6), c: 'top2', show: has('polo') }]);
+  piece(mergeG([at(btn.clone(), onT(CH, CHS, .12, 0, .004)), at(btn.clone(), onT(CH, CHS, .085, 0, .004))]), PMAT.hard, [{ p: 'chest', c: 'white', show: has('polo') }], false);
+  // police: star badge, shoulder patches, pocket flaps and a duty belt with pouches
+  piece(ext(starShape(.032, .014), .008), PMAT.hard, [{ p: 'chest', m: onT(CH, CHS, .055, .55, .006), c: 'metal', show: has('badge') }], false);
+  piece(new THREE.BoxGeometry(.075, .028, .014), PMAT.cloth, [-1, 1].map(s => ({ p: 'chest', m: onT(CH, CHS, .07, s * .45, .006), c: 'top2', show: has('flaps') })), false);
+  piece(new THREE.CylinderGeometry(.036, .036, .01, 16), PMAT.cloth, LR((s, x) => ({ p: 'arm' + s, m: L4(.085 * x, .045, 0, 0, 0, Math.PI / 2), c: 'top2', show: has('patches') })), false);
+  piece(mergeG([lathe(sect(PE, .02, .078, .013, 2), PES), ...[-1, 1].map(s => at(new THREE.BoxGeometry(.05, .06, .03), onT(PE, PES, .035, s * 1.3, .03)))]), PMAT.hard, [{ p: 'pelvis', c: 'belt', show: has('belt') }]);
+  piece(new THREE.BoxGeometry(.05, .04, .012), PMAT.hard, [{ p: 'pelvis', m: onT(PE, PES, .048, 0, .016), c: 'metal', show: has('belt') }], false);
+  // lab coat: its tails hang from the hips, and a tie on the shirt
+  piece(lathe([[.135, .09], [.142, .0], [.155, -.12], [.17, -.24], [.178, -.33]].map(([r, y]) => new V2(r, y)), [1.27, .86], .36, Math.PI * 2 - .72), PMAT.clothDS, [{ p: 'pelvis', c: 'top', show: has('coat') }]);
+  piece(mergeG([lathe(sect(CH, -.135, .14, .006), CHS, -.1, .2, 2), at(new THREE.SphereGeometry(.02, 10, 8), onT(CH, CHS, .135, 0, .01))]), PMAT.cloth, [{ p: 'chest', c: 'top2', anim: breathe, show: has('tie') }]);
+  piece(lathe(sect(BE, -.04, .1, .006), BES, -.11, .22, 2), PMAT.cloth, [{ p: 'belly', c: 'top2', show: has('tie') }]);
+  // ninja: red trim round the waist
+  piece(lathe(sect(BE, -.1, -.068, .013, 2), BES), PMAT.cloth, [{ p: 'belly', c: 'top2', show: has('trim') }]);
+  // a pleated skirt
+  piece(lathe([[.15, .075], [.163, .0], [.188, -.08], [.214, -.155]].map(([r, y]) => new V2(r, y)), PES, 0, Math.PI * 2, 30), PMAT.clothDS, [{ p: 'pelvis', c: 'pants', show: has('skirt') }]);
+  // a backpack with straps over the shoulders, and the star on the hero's
+  piece(mergeG([at(new THREE.CapsuleGeometry(.1, .1, 6, 16), L4(0, -.01, -.172, 0, 0, 0, 1.08, 1, .55)), at(new THREE.SphereGeometry(.105, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), L4(0, .07, -.178, -.25, 0, 0, 1.04, .6, .6)), ...[1, -1].map(x => at(new THREE.TorusGeometry(.122, .016, 6, 18, Math.PI), L4(.088 * x, .035, -.01, 0, Math.PI / 2, 0)))]), PMAT.cloth, [{ p: 'chest', c: 'gear', show: has('backpack') }]);
+  piece(ext(starShape(.05, .022), .01), PMAT.hard, [{ p: 'chest', m: L4(0, -.01, -.232, 0, Math.PI, 0), c: 'gear2', show: has('packstar') }], false);
+  // arms: sleeves, cuffs, gloves and big cartoon hands
+  piece(cap(.071, .135), PMAT.cloth, LR((s, x) => ({ p: 'arm' + s, m: L4(0, .005, 0), c: 'upper' })));
+  piece(new THREE.CylinderGeometry(.081, .087, .11, 18), PMAT.cloth, LR((s, x) => ({ p: 'arm' + s, m: L4(0, .045, 0), c: 'sleeve', show: has('short') })));
+  piece(cap(.061, .135), PMAT.cloth, LR((s, x) => ({ p: 'fore' + s, m: L4(0, .01, 0), c: 'fore' })));
+  piece(new THREE.TorusGeometry(.063, .018, 6, 18), PMAT.cloth, LR((s, x) => ({ p: 'fore' + s, m: L4(0, -.098, 0, Math.PI / 2, 0, 0), c: 'cuff', show: has('cuffs') })));
+  piece(new THREE.TorusGeometry(.059, .017, 6, 18), PMAT.cloth, LR((s, x) => ({ p: 'fore' + s, m: L4(0, -.112, 0, Math.PI / 2, 0, 0), c: 'glove', show: has('wrist') })));
+  piece(sph(.071, 18, 14), PMAT.skin, LR((s, x) => ({ p: 'fore' + s, m: L4(.004 * x, -.18, .012, 0, 0, 0, .8, 1.04, .66), c: 'hand' })));
+  piece(sph(.056, 14, 10), PMAT.skin, LR((s, x) => ({ p: 'fore' + s, m: L4(.004 * x, -.229, .02, 0, 0, 0, .74, .62, .58), c: 'skin', show: has('gloves') })));
+  piece(cap(.024, .032), PMAT.skin, LR((s, x) => ({ p: 'fore' + s, m: L4(-.014 * x, -.162, .056, .35, 0, 0), c: 'hand' })), false);
+  // legs: trousers or shorts, socks, then chunky boots or sneakers
+  piece(cap(.099, .19), PMAT.cloth, LR((s, x) => ({ p: 'thigh' + s, m: L4(0, 0, 0), c: 'thigh' })));
+  piece(new THREE.CylinderGeometry(.108, .112, .18, 18), PMAT.cloth, LR((s, x) => ({ p: 'thigh' + s, m: L4(0, .045, 0), c: 'pants', show: has('shorts') })));
+  piece(new THREE.BoxGeometry(.026, .066, .078), PMAT.cloth, LR((s, x) => ({ p: 'thigh' + s, m: L4(.112 * x, .0, 0), c: 'pants2', show: has('cargo') })), false);
+  piece(cap(.081, .245), PMAT.cloth, LR((s, x) => ({ p: 'shin' + s, m: L4(0, 0, 0), c: 'shin' })));
+  piece(mergeG([at(new THREE.TorusGeometry(.083, .012, 6, 18), L4(0, .125, 0, Math.PI / 2, 0, 0)), at(new THREE.TorusGeometry(.082, .012, 6, 18), L4(0, .09, 0, Math.PI / 2, 0, 0))]), PMAT.cloth, LR((s, x) => ({ p: 'shin' + s, c: 'sockS', show: has('knee') })), false);
+  piece(new THREE.CylinderGeometry(.086, .084, .075, 16), PMAT.cloth, LR((s, x) => ({ p: 'shin' + s, m: L4(0, -.135, 0), c: 'sock', show: has('socks') })));
+  piece(new THREE.CylinderGeometry(.091, .096, .05, 16), PMAT.cloth, LR((s, x) => ({ p: 'shin' + s, m: L4(0, -.125, 0), c: 'pants', show: has('cuffpants') })));
+  piece(new THREE.CylinderGeometry(.092, .09, .12, 18), PMAT.shoe, LR((s, x) => ({ p: 'shin' + s, m: L4(0, -.158, 0), c: 'shoe', show: has('boots', 'hitop') })));
+  piece(cap(.077, .155, 'z'), PMAT.shoe, LR((s, x) => ({ p: 'foot' + s, m: L4(0, .01, .018, 0, 0, 0, 1, .8, 1), c: 'shoe' })));
+  piece(cap(.08, .16, 'z'), PMAT.cloth, LR((s, x) => ({ p: 'foot' + s, m: L4(0, -.033, .018, 0, 0, 0, 1.03, .34, 1.03), c: 'sole' })));
+  piece(mergeG([at(new THREE.SphereGeometry(.072, 16, 10), L4(0, .004, -.074, 0, 0, 0, 1.06, .82, .55)), at(new THREE.SphereGeometry(.07, 16, 10), L4(0, -.004, .122, 0, 0, 0, 1.05, .7, .6))]), PMAT.shoe, LR((s, x) => ({ p: 'foot' + s, c: 'shoe2', show: has('sneakers') })));
+  piece(new THREE.BoxGeometry(.05, .014, .075), PMAT.cloth, LR((s, x) => ({ p: 'foot' + s, m: L4(0, .066, .06, .3, 0, 0), c: 'shoe2', show: has('boots') })), false);
   // plasters on sore parts (they come off as the part recovers)
-  piece(new THREE.TorusGeometry(.146, .016, 8, 28), PMAT.band, [{ p: 'head', m: L4(0, .05, -.005, Math.PI / 2, 0, 0, 1, 1.03, 1), c: 'band', head: true, show: hurtP('head') }]);
+  piece(new THREE.TorusGeometry(.146, .016, 8, 28), PMAT.band, [{ p: 'head', m: L4(0, .055, -.005, Math.PI / 2, 0, 0, 1.34, 1.31, 1), c: 'band', head: true, show: hurtP('head') }]);
   const band = new THREE.TorusGeometry(1, .28, 8, 20); band.rotateX(Math.PI / 2);
-  piece(band, PMAT.band, [...LR((s, x) => ({ p: 'fore' + s, m: L4(0, -.03, 0, 0, 0, 0, .05, .05, .05), c: 'band', show: hurtP('fore' + s) })), ...LR((s, x) => ({ p: 'thigh' + s, m: L4(0, 0, 0, 0, 0, 0, .083, .083, .083), c: 'band', show: hurtP('thigh' + s) })), ...LR((s, x) => ({ p: 'shin' + s, m: L4(0, 0, 0, 0, 0, 0, .066, .066, .066), c: 'band', show: hurtP('shin' + s) }))], false);
+  piece(band, PMAT.band, [...LR((s, x) => ({ p: 'fore' + s, m: L4(0, -.03, 0, 0, 0, 0, .059, .059, .059), c: 'band', show: hurtP('fore' + s) })), ...LR((s, x) => ({ p: 'thigh' + s, m: L4(0, 0, 0, 0, 0, 0, .095, .095, .095), c: 'band', show: hurtP('thigh' + s) })), ...LR((s, x) => ({ p: 'shin' + s, m: L4(0, 0, 0, 0, 0, 0, .066, .066, .066), c: 'band', show: hurtP('shin' + s) }))], false);
 }
 function takeSlot(d) {
   const i = slots.indexOf(null); if (i < 0) return -1; slots[i] = d;
-  for (const P of PIECES) { for (let e = 0; e < P.k; e++) P.im.setColorAt(i * P.k + e, d.cols[P.ents[e].c]); P.im.instanceColor.needsUpdate = true; }
+  for (const P of PIECES) { for (let e = 0; e < P.k; e++) P.im.setColorAt(i * P.k + e, d.cols[P.ents[e].c] || WHITE); P.im.instanceColor.needsUpdate = true; }
   return i;
 }
 function freeSlot(d) {
@@ -2160,21 +2308,23 @@ function freeSlot(d) {
   for (const P of PIECES) { for (let e = 0; e < P.k; e++) P.im.setMatrixAt(d.slot * P.k + e, ZERO4); P.im.instanceMatrix.needsUpdate = true; }
   d.slot = -1;
 }
-const PM4 = Object.fromEntries(PART_NAMES.map(n => [n, new THREE.Matrix4()])), ONE3 = new THREE.Vector3(1, 1, 1), _lm = new THREE.Matrix4(), _wm = new THREE.Matrix4(), _dp = new THREE.Vector3(), _dq = new THREE.Quaternion();
+const PM4 = Object.fromEntries(PART_NAMES.map(n => [n, new THREE.Matrix4()])), ONE3 = new THREE.Vector3(1, 1, 1), HEADK = new THREE.Vector3(1.1, 1.1, 1.1), _lm = new THREE.Matrix4(), _wm = new THREE.Matrix4(), _dp = new THREE.Vector3(), _dq = new THREE.Quaternion();
 function drawPeople() {
+  // only the pieces somebody is wearing go to the GPU: each batch is packed with the visible ones every frame
+  for (const P of PIECES) P.n = 0;
   for (const d of dummies) {
     if (d.slot < 0) continue;
-    for (const n of PART_NAMES) { const b = d.parts[n]; PM4[n].compose(_dp.copy(b.position), _dq.copy(b.quaternion), ONE3); }
+    for (const n of PART_NAMES) { const b = d.parts[n]; PM4[n].compose(_dp.copy(b.position), _dq.copy(b.quaternion), n === 'head' ? HEADK : ONE3); }
     d.far = camera.position.distanceToSquared(_dp.copy(d.parts.head.position)) > 900;
     const hideHead = d.player && (camBlend > .7 || camNear < .9);
     for (const P of PIECES) for (let e = 0; e < P.k; e++) {
-      const E = P.ents[e], idx = d.slot * P.k + e;
-      if ((E.show && !E.show(d)) || (E.face && d.far) || (hideHead && (E.head || E.face))) { P.im.setMatrixAt(idx, ZERO4); continue; }
+      const E = P.ents[e];
+      if ((E.show && !E.show(d)) || (E.face && d.far) || (hideHead && (E.head || E.face))) continue;
       if (E.anim) { E.anim(d, _lm); _wm.multiplyMatrices(PM4[E.p], _lm); } else _wm.multiplyMatrices(PM4[E.p], E.m);
-      P.im.setMatrixAt(idx, _wm);
+      const i = P.n++; P.im.setMatrixAt(i, _wm); P.im.setColorAt(i, d.cols[E.c] || WHITE);
     }
   }
-  for (const P of PIECES) P.im.instanceMatrix.needsUpdate = true;
+  for (const P of PIECES) { const im = P.im; im.count = P.n; im.visible = P.n > 0; if (P.n) { im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; } }
 }
 // faces: blinking, the mood of the person's personality, and quick expressions when something happens
 function faceTick(d, dt, t) {
