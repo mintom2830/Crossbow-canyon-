@@ -10,4 +10,5 @@ It about towel defense
 - Pick a tool from the bar at the bottom: Grab, Smack, Spawn, Cannon, Anvil, Bomb, Rocket, Balloon.
 - Knock dummies out (KO) to unlock the bigger tools. Your KO count is saved in the browser. If you get knocked out yourself, you respawn in the middle after a few seconds.
 - The yard has a launch pad with a bullseye target, a trampoline, a giant fan, a crate stack, a wrecking ball, a spinning sweeper arm and a train.
-- Keys: 1–8 tools, V body scan, R revive everyone, E menu (reset the yard, unlock every tool), Q and Z turn the camera.
+- The eye button (or C) switches between first person and the view from behind.
+- Keys: 1–8 tools, C view, V body scan, R revive everyone, E menu (reset the yard, unlock every tool), Q and Z turn the camera.

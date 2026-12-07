@@ -23,7 +23,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
 .top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
 .plate{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:8px 13px 10px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 6px 20px rgba(0,0,0,.18);min-width:132px}
-.title{font:800 22px/1 'Barlow Condensed',sans-serif;color:var(--y);display:flex;align-items:center;gap:7px}
+.title{font:800 22px/1 'Barlow Condensed',sans-serif;color:var(--y);display:flex;align-items:center;gap:7px;white-space:nowrap}
 .title i{width:14px;height:14px;border-radius:50%;background:conic-gradient(var(--char) 0 25%,var(--y) 0 50%,var(--char) 0 75%,var(--y) 0);border:2px solid var(--char);flex:none}
 .kos{display:flex;align-items:baseline;gap:6px;margin-top:3px}
 .kos b{font:800 32px/1 'Barlow Condensed',sans-serif}
@@ -48,6 +48,7 @@ button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
 #joy{position:absolute;left:max(18px,env(safe-area-inset-left));bottom:150px;width:118px;height:118px;border-radius:50%;background:rgba(23,25,30,.32);border:2px solid rgba(255,255,255,.3);touch-action:none}
 #jump{position:absolute;right:max(18px,env(safe-area-inset-right));bottom:150px;width:92px;height:92px;border-radius:50%;background:var(--y);color:var(--char);border:3px solid var(--char);box-shadow:0 6px 16px rgba(0,0,0,.3);font:800 21px/1 'Barlow Condensed',sans-serif;touch-action:none}
 #jump:active{transform:scale(.94)}
+#xhair{position:fixed;left:50%;top:50%;width:10px;height:10px;margin:-5px;border-radius:50%;background:#fff;border:2px solid var(--char);pointer-events:none;opacity:.85}
 #knob{position:absolute;left:50%;top:50%;width:50px;height:50px;margin:-25px;border-radius:50%;background:var(--y);box-shadow:0 4px 12px rgba(0,0,0,.3);border:3px solid var(--char)}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:15px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 10px 30px rgba(0,0,0,.25)}
 #evMenu{position:absolute;top:calc(max(10px,env(safe-area-inset-top)) + 54px);right:max(10px,env(safe-area-inset-right));width:min(270px,calc(100vw - 20px));padding:8px;display:grid;gap:5px}
@@ -103,11 +104,13 @@ button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
       <button class="act" id="bEv" aria-expanded="false" title="Menu (E)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Menu</span></button>
       <button class="act" id="bScan" aria-pressed="false" title="Body scan (V)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/><circle cx="12" cy="8" r="2"/><path d="M12 10v5M9 12h6M12 15l-2 3M12 15l2 3"/></svg><span>Scan</span></button>
       <button class="act" id="bRev" title="Revive everyone (R)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 8v8M8 12h8"/></svg><span>Revive</span></button>
+      <button class="act" id="bView" aria-pressed="false" title="First person view (C)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>1st person</span></button>
       <button class="act" id="bFlop" aria-pressed="false" title="Flop over (X)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="4.5" cy="15" r="2.2"/><path d="M7 15.5h7l3-3M14 15.5l3 3.5M17 12.5l4-1M17 19l4 1M9 15.5l1.5-4"/></svg><span>Flop</span></button>
       <button class="act" id="bSnd" aria-pressed="true" title="Sound"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path id="sndW" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/></svg><span>Sound</span></button>
     </div>
   </div>
   <div id="toasts"></div>
+  <div id="xhair" hidden></div>
   <div id="evMenu" class="panel" hidden>
     <button data-ev="reset">Reset the yard</button>
     <button data-ev="unlock">Unlock every tool</button>
@@ -134,7 +137,8 @@ button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
       <li class="desk-only">WASD to move, Shift to run, Space to jump, X to flop</li>
       <li>Drag to look around, pinch or scroll to zoom</li>
       <li>Pick a tool below, then tap a dummy. Knock dummies out to unlock bigger tools</li>
-      <li class="desk-only">1–8 tools · V scan · R revive · E menu</li>
+      <li>Use the eye button to switch between first person and the view from behind</li>
+      <li class="desk-only">1–8 tools · C view · V scan · R revive · E menu</li>
     </ul>
     <button id="hintGo">Start testing</button>
   </div>
@@ -866,11 +870,24 @@ function moveCam(dt) {
   pin.speed = usingKeys ? (keys.ShiftLeft || keys.ShiftRight ? 6.5 : 3.6) : m * 6.2;
   if (player) { const p = player.parts.pelvis.position; focus.lerp(V3.set(p.x, Math.max(1, p.y) + .25, p.z), 1 - Math.exp(-8 * dt)); }
 }
+const eye = new THREE.Vector3();
+let fp = store.get('fp', false);
 function placeCamera(dt) {
   const cp = Math.cos(cam.pitch);
-  camera.position.set(focus.x + Math.sin(cam.yaw) * cp * cam.dist, focus.y + Math.sin(cam.pitch) * cam.dist, focus.z + Math.cos(cam.yaw) * cp * cam.dist);
-  if (camera.position.y < .6) camera.position.y = .6;
-  camera.lookAt(focus.x, focus.y + .4, focus.z);
+  const fov = (innerWidth < innerHeight ? 68 : 55) + (fp ? 14 : 0);
+  if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
+  if (fp && player) {
+    const h = player.parts.head.position;
+    eye.lerp(V3.set(h.x, h.y + .06, h.z), 1 - Math.exp(-22 * dt));
+    const dx = -Math.sin(cam.yaw) * cp, dy = -Math.sin(cam.pitch), dz = -Math.cos(cam.yaw) * cp;
+    camera.position.set(eye.x + dx * .14, Math.max(.25, eye.y), eye.z + dz * .14);
+    camera.lookAt(camera.position.x + dx, camera.position.y + dy, camera.position.z + dz);
+  } else {
+    camera.position.set(focus.x + Math.sin(cam.yaw) * cp * cam.dist, focus.y + Math.sin(cam.pitch) * cam.dist, focus.z + Math.cos(cam.yaw) * cp * cam.dist);
+    if (camera.position.y < .6) camera.position.y = .6;
+    camera.lookAt(focus.x, focus.y + .4, focus.z);
+  }
+  if (player) player.meshes[2].visible = !fp;
   if (cam.shake > .001) { const s = cam.shake * .5; camera.position.x += rand(-s, s); camera.position.y += rand(-s, s); camera.position.z += rand(-s, s); cam.shake *= Math.exp(-dt * 7); }
   sky.position.copy(camera.position);
   sun.position.copy(focus).add(SUN); sun.target.position.copy(focus);
@@ -879,7 +896,11 @@ const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
 function setRay(x, y) { ndc.set(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera); }
 function pick(x, y) {
   setRay(x, y);
-  for (const h of ray.intersectObjects(pickables, true)) { let o = h.object; while (o && !o.userData.body) o = o.parent; if (o) return { point: h.point.clone(), body: o.userData.body }; }
+  for (const h of ray.intersectObjects(pickables, true)) {
+    let o = h.object; while (o && !o.userData.body) o = o.parent; if (!o) continue;
+    const b = o.userData.body; if (fp && player && b.userData && b.userData.dummy === player) continue;
+    return { point: h.point.clone(), body: b };
+  }
   return null;
 }
 const hand = new CANNON.Body({ mass: 0, shape: new CANNON.Sphere(.05) });
@@ -938,9 +959,9 @@ canvas.addEventListener('pointermove', e => {
   const p = ptrs.get(e.pointerId); if (!p || !gest) return;
   const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
   if (gest.mode === 'grab') { lastPtr = { x: e.clientX, y: e.clientY }; return; }
-  if (gest.mode === 'pinch') { if (ptrs.size < 2) return; const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y); cam.dist = clamp(cam.dist * gest.d / Math.max(10, d), 4, 70); gest.d = d; return; }
+  if (gest.mode === 'pinch') { if (ptrs.size < 2 || fp) return; const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y); cam.dist = clamp(cam.dist * gest.d / Math.max(10, d), 4, 70); gest.d = d; return; }
   if (gest.mode === 'pend' && Math.hypot(e.clientX - gest.sx, e.clientY - gest.sy) > 8) gest.mode = 'orbit';
-  if (gest.mode === 'orbit') { cam.yaw -= dx * .0065; cam.pitch = clamp(cam.pitch + dy * .005, .05, 1.35); }
+  if (gest.mode === 'orbit') { cam.yaw -= dx * .0065; cam.pitch = clamp(cam.pitch + dy * .005, fp ? -1.2 : .05, 1.35); }
 });
 function ptrEnd(e) {
   if (!ptrs.has(e.pointerId)) return; ptrs.delete(e.pointerId);
@@ -952,7 +973,7 @@ function ptrEnd(e) {
 }
 canvas.addEventListener('pointerup', ptrEnd); canvas.addEventListener('pointercancel', ptrEnd);
 canvas.addEventListener('contextmenu', e => e.preventDefault());
-canvas.addEventListener('wheel', e => { e.preventDefault(); cam.dist = clamp(cam.dist * Math.exp(e.deltaY * .001), 4, 70); }, { passive: false });
+canvas.addEventListener('wheel', e => { e.preventDefault(); if (fp) return; cam.dist = clamp(cam.dist * Math.exp(e.deltaY * .001), 4, 70); }, { passive: false });
 document.addEventListener('gesturestart', e => e.preventDefault());
 const joyEl = $('#joy'), knob = $('#knob');
 function showJoy() { joyEl.hidden = false; jumpEl.hidden = false; placeJoy(); }
@@ -1032,6 +1053,13 @@ function toggleScan(force) {
   if (scanOpen && !selected && player) select(player);
   scanDirty = true; renderScan();
 }
+function setView(on) {
+  fp = on; store.set('fp', fp);
+  if (player) eye.copy(player.parts.head.position);
+  cam.pitch = fp ? .12 : clamp(cam.pitch, .05, 1.35); if (!fp) cam.pitch = Math.max(cam.pitch, .3);
+  $('#bView').setAttribute('aria-pressed', fp); $('#bView span').textContent = fp ? '3rd person' : '1st person';
+  $('#bView').title = (fp ? 'View from behind' : 'First person view') + ' (C)'; $('#xhair').hidden = !fp;
+}
 function toggleFlop() {
   if (!player || player.ko) return;
   player.flopped = !player.flopped;
@@ -1058,6 +1086,7 @@ $('#bScan').addEventListener('click', () => toggleScan());
 $('#scX').addEventListener('click', () => toggleScan(false));
 $('#bRev').addEventListener('click', () => { initAudio(); reviveAll(); });
 $('#bFlop').addEventListener('click', () => { initAudio(); toggleFlop(); });
+$('#bView').addEventListener('click', () => setView(!fp));
 function setMute(m) { muted = m; store.set('muted', m); if (master) master.gain.value = m ? 0 : .7; $('#bSnd').setAttribute('aria-pressed', !m); $('#sndW').setAttribute('d', m ? 'M16 9.5l5 5M21 9.5l-5 5' : 'M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11'); }
 $('#bSnd').addEventListener('click', () => { initAudio(); setMute(!muted); });
 setMute(muted);
@@ -1066,20 +1095,20 @@ addEventListener('keydown', e => {
   keys[e.code] = true; initAudio(); hideHint();
   const n = parseInt(e.key, 10); if (n >= 1 && n <= 8) pickTool(TOOLS[n - 1].id);
   if (e.code === 'KeyV') toggleScan(); if (e.code === 'KeyR') reviveAll(); if (e.code === 'KeyE') toggleEv();
-  if (e.code === 'Space' && !e.repeat) pin.jumpAt = simT; if (e.code === 'KeyX' && !e.repeat) toggleFlop();
+  if (e.code === 'Space' && !e.repeat) pin.jumpAt = simT; if (e.code === 'KeyX' && !e.repeat) toggleFlop(); if (e.code === 'KeyC' && !e.repeat) setView(!fp);
   if (e.code === 'Escape') { toggleEv(false); toggleScan(false); }
   if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 const hintEl = $('#hint');
-function hideHint() { if (!hintEl.hidden) { hintEl.hidden = true; store.set('seen2', true); } }
+function hideHint() { if (!hintEl.hidden) { hintEl.hidden = true; store.set('seen3', true); } }
 $('#hintGo').addEventListener('click', () => { initAudio(); hideHint(); });
 hintEl.querySelectorAll(coarse ? '.desk-only' : '.coarse-only').forEach(el => el.remove());
-if (!store.get('seen2', false)) hintEl.hidden = false;
+if (!store.get('seen3', false)) hintEl.hidden = false;
 function resize() {
   const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h;
-  camera.fov = w < h ? 68 : 55; camera.updateProjectionMatrix(); placeJoy();
+  camera.updateProjectionMatrix(); placeJoy();
 }
 addEventListener('resize', resize);
 let player = null;
@@ -1132,7 +1161,7 @@ function frame(t) {
     renderer.render(scene, camera);
   } catch (err) { failed = true; console.error(err); toast('Something broke. Reload to keep playing.', 'small'); }
 }
-renderBar(); setTip(); updateKO(); spawnStart(); resize();
+renderBar(); setTip(); updateKO(); spawnStart(); resize(); setView(fp);
 placeCamera(0); renderer.render(scene, camera);
 window.__flopReady = true; $('#load').remove();
 requestAnimationFrame(t => { last = t; frame(t); });
