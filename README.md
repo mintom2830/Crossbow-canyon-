@@ -17,9 +17,14 @@ The people's 3D models are in `flop-lab/models/`, so serve the `flop-lab` folder
   - **View** blends smoothly between first person and the camera behind you. The camera pulls in when a wall gets in the way.
   - **Crouch**, **Run**, and the big arrow to jump.
 - The buttons on the left are Revive (stand everyone back up), Scan (the body scanner), Tools (pick a tool) and Lab (reset the yard, unlock every tool, sound on or off, how to play).
-- The tool you're holding sits at the bottom of the screen; tap it to pick another: Grab, Smack, Spawn, Cannon, Anvil, Bomb, Rocket, Balloon. Tap a person or a prop to use it there, or press Use to use it on what's ahead.
+- The tool you're holding sits at the bottom of the screen; tap it to pick another: Grab, Smack, Spawn, Cannon, Anvil, Bomb, Rocket, Balloon, Knife, Pistol, Shotgun. Tap a person or a prop to use it there, or press Use to use it on what's ahead.
 - Knock people out (KO) to unlock the bigger tools. The bar at the top shows the next tool and how many KOs it needs. Your KO count is saved in the browser.
-- Keys: E use, G grab and throw, F push, X fall, C view, Ctrl crouch, Shift run, Space jump, V scan, R revive everyone, 1–8 tools, T tools, L lab, Q and Z turn the camera.
+- Three weapons are free from the start: **Knife**, **Pistol** and **Shotgun**. You hold the one you pick in your hand, in third and first person.
+  - Tap where to hit or shoot, or press Use to aim at whoever is ahead. In first person you aim with the crosshair.
+  - The knife slashes whatever is just in front of you. The pistol fires one bullet at a time (12 to a magazine) and the shotgun a spread of pellets (6 shells) that pushes hard up close. Both reload by themselves; the number on the tool shows the rounds left.
+  - Each bullet is a real ray that stops at the first thing in its way and pushes it. Hits make people flinch, stagger, fall or get knocked out, and they wake up later as with every other tool. Gunshots send everyone nearby running.
+  - It stays non-graphic: no blood or wounds. Bullets leave holes in props and scenery, wood splinters, and a crate breaks into planks after a few cuts or shots.
+- Keys: E use, G grab and throw, F push, X fall, C view, Ctrl crouch, Shift run, Space jump, V scan, R revive everyone, 1–9, 0 and - tools, T tools, L lab, Q and Z turn the camera.
 
 ### The people
 
