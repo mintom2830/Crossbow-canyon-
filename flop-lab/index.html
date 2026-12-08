@@ -1608,7 +1608,8 @@ class Dummy {
       // with blood and gore on, people can die for good. Past nothing left, the rest of a hit counts toward the head
       // popping or the body bursting; a hard hit on a spent arm, leg or (with a blade) head takes it off instead
       const torso = part === 'chest' || part === 'belly' || part === 'pelvis';
-      if (how && this.cond[part] <= 0) { const ex = Math.max(0, dmg * k - before) * (how === 'blast' ? 2 : 1); if (part === 'head') this.over.head += ex; else if (torso) this.over.body += ex; }
+      // a shot or blast past nothing left, and on the dead every one, counts as too much
+      if (how && how !== 'blade' && (this.cond[part] <= 0 || this.deceased)) { const ex = (this.deceased ? dmg * k : Math.max(0, dmg * k - before)) * (how === 'blast' ? 2 : 1); if (part === 'head') this.over.head += ex; else if (torso) this.over.body += ex; }
       if (how && how !== 'blade' && part === 'head' && this.over.head >= 100) popHead(this);
       else if (how && torso && (this.over.body >= 130 || (how === 'blast' && part !== 'pelvis' && dmg * k >= 32))) popBody(this);
       else if (how && CUTS[part] && this.cond[part] <= 0 && dmg * k >= 15 && !(part === 'head' && how === 'shot')) sever(this, part);
@@ -3039,9 +3040,14 @@ function slashHit() {
     impulse(best, dir, W.imp, p); d.hurt(part, W.dmg * (red && !/chest|belly|pelvis/.test(part) ? 1.4 : 1), 'blade');
     if (red) {
       // the blade leaves a cut across the stroke that keeps dripping
-      const o = player.parts.chest.position, aim = new THREE.Vector3(p.x - o.x, p.y - o.y, p.z - o.z).normalize(), mh = modelHit(d, _ray.set(new THREE.Vector3(o.x, o.y, o.z), aim), part);
-      const r = PART_DEF[part].sph ? Math.max(...PART_DEF[part].sph.map(s => s[3])) : .06, wp = mh ? mh.point : p.clone().addScaledVector(aim, -r), wn = mh ? mh.n : aim.clone().negate();
-      const w = addWound(d, mh ? mh.part : part, wp, wn, 'cut', new THREE.Vector3(fz * wpn.side, -.45, -fx * wpn.side).normalize()); if (w) bleed(d, w.part, 12, w);
+      // where the blade meets the model: along the line from the chest, or else straight in from the side it came from
+      const o = player.parts.chest.position, aim = new THREE.Vector3(p.x - o.x, p.y - o.y, p.z - o.z).normalize();
+      const mh = modelHit(d, _ray.set(_wh.copy(p).addScaledVector(aim, -.6), aim), part) || modelHit(d, _ray.set(_wh.copy(p).addScaledVector(dir, -.6), dir), part);
+      const hp = mh ? mh.part : part, r = PART_DEF[part].sph ? Math.max(...PART_DEF[part].sph.map(s => s[3])) : .06, wp = mh ? mh.point : p.clone().addScaledVector(aim, -r), wn = mh ? mh.n : aim.clone().negate();
+      // on an arm or a leg the gash runs mostly along the limb, where its surface is straight; on the body it follows the swing
+      const swing = new THREE.Vector3(fz * wpn.side, -.45, -fx * wpn.side).normalize(), limb = !/chest|belly|pelvis|head/.test(hp), B = d.parts[hp].quaternion;
+      const along = limb ? new THREE.Vector3(0, 1, 0).applyQuaternion(_gq.set(B.x, B.y, B.z, B.w)).addScaledVector(swing, .5).normalize() : swing;
+      const w = (mh || !d.model) && addWound(d, hp, wp, wn, 'cut', along, limb ? (/thigh|shin/.test(hp) ? rand(.12, .15) : rand(.1, .13)) : 0); if (w) bleed(d, w.part, 12, w); else bleed(d, part, 6);
     }
     if (!d.ko && d.active) d.shove(fx, fz, .7);
     if (d.mind) d.mind.pushed = simT;
@@ -3281,12 +3287,12 @@ function tickGore(dt) {
     const gy = d.gy > -90 ? d.gy : 0;
     if (d.popped.head && world.bodies.includes(d.parts.head)) world.removeBody(d.parts.head);
     // a living person's wounds go once the part has healed
-    if (!d.deceased && d.wounds.length) for (let i = d.wounds.length - 1; i >= 0; i--) if (d.cond[d.wounds[i].part] >= 99.5) { d.wounds[i].m.removeFromParent(); d.wounds.splice(i, 1); }
+    if (!d.deceased && d.wounds.length) for (let i = d.wounds.length - 1; i >= 0; i--) if (d.cond[d.wounds[i].part] >= 99.5) { dropWound(d.wounds[i]); d.wounds.splice(i, 1); }
     if (d.bleeds) for (let i = d.bleeds.length - 1; i >= 0; i--) {
       const b = d.bleeds[i]; if ((b.t -= dt) <= 0 || d.lost[b.part]) { d.bleeds.splice(i, 1); continue; }
       if ((b.next -= dt) > 0) continue; b.next = rand(.16, .34) * (d.deceased ? 1.6 : 1);
-      const P = d.parts[b.part], v = P.velocity, e = b.w && b.w.m.parent && b.w.m.matrix.elements;
-      if (e) _gv.set(e[12], e[13] - .01, e[14]); else _gv.set(P.position.x + rand(-.05, .05), P.position.y - .05, P.position.z + rand(-.05, .05));
+      const P = d.parts[b.part], v = P.velocity, r = b.w && b.w.run && b.w.run.visible && b.w.run.matrix.elements, e = b.w && b.w.m.parent && b.w.m.matrix.elements;
+      if (r) _gv.set(r[12] - r[4], r[13] - r[5] - .01, r[14] - r[6]); else if (e) _gv.set(e[12], e[13] - .01, e[14]); else _gv.set(P.position.x + rand(-.05, .05), P.position.y - .05, P.position.z + rand(-.05, .05));
       bloodDrop(_gv, v.x * .8, Math.min(0, v.y) - .2, v.z * .8, rand(.04, .07), d.deceased ? .15 : .6, gy);
     }
     for (const c of d.cuts) {
@@ -3313,7 +3319,11 @@ const _cv = new CANNON.Vec3();
 function goreVisuals() {
   for (const d of dummies) {
     for (const c of d.cuts) for (const k of c.caps) placeCap(k);
-    for (const w of d.wounds) { const hide = w.part === 'head' && d.popped.head; w.m.visible = !hide; if (!hide) w.m.matrix.multiplyMatrices(woundFrame(d, w, _ww), w.L); }
+    for (const w of d.wounds) {
+      const hide = w.part === 'head' && d.popped.head; w.m.visible = !hide; if (hide) { if (w.run) w.run.visible = false; continue; }
+      woundFrame(d, w, _ww); w.m.matrix.multiplyMatrices(_ww, w.L);
+      if (w.run) { const t = Math.min(1, (simT - w.t0) / 2), g = 1 - (1 - t) * (1 - t); w.run.visible = g > .02; if (w.run.visible) w.run.matrix.multiplyMatrices(_ww, w.rL).multiply(_wg.makeScale(1, g, 1)); }
+    }
   }
 }
 // ---- wounds: bullet holes and knife cuts stay on the person where they landed (on the model's own surface), move with
@@ -3326,17 +3336,29 @@ const holeTex = ctex(128, 128, g => {
 });
 const cutTex = ctex(128, 32, g => {
   const line = (w, c) => { g.fillStyle = c; g.beginPath(); g.moveTo(4, 16); for (let x = 4; x <= 124; x += 4) g.lineTo(x, 16 - w * Math.pow(Math.sin(Math.PI * (x - 4) / 120), .7)); for (let x = 124; x >= 4; x -= 4) g.lineTo(x, 16 + w * Math.pow(Math.sin(Math.PI * (x - 4) / 120), .7)); g.fill(); };
-  line(9, 'rgba(150,18,24,.85)'); line(5.5, 'rgba(120,10,16,1)'); line(2.4, 'rgba(40,2,5,1)');
+  line(12, 'rgba(150,18,24,.9)'); line(7.5, 'rgba(112,8,14,1)'); line(3, 'rgba(32,2,4,1)');
 });
+// blood running down from a wound: a few streaks from the top, each ending in a drop
+const runTex = ctex(32, 128, g => {
+  const streak = (x, len, w, r) => {
+    g.beginPath(); g.moveTo(x - w, 0);
+    for (let y = 0; y <= len; y += 4) g.lineTo(x - w * (1 - .45 * y / len) + Math.sin(y * .09) * .8, y);
+    for (let y = len; y >= 0; y -= 4) g.lineTo(x + w * (1 - .45 * y / len) + Math.sin(y * .09) * .8, y);
+    g.fill(); g.beginPath(); g.arc(x + Math.sin(len * .09) * .8, len, r, 0, 6.29); g.fill();
+  };
+  g.fillStyle = 'rgba(122,10,16,.95)'; streak(16, 112, 4.2, 4.6); streak(9, 62, 2.6, 3.2); streak(23, 84, 2.2, 3);
+  g.fillStyle = 'rgba(82,4,9,.9)'; streak(16, 104, 1.6, 2.4);
+});
+const runG = new THREE.PlaneGeometry(1, 1).translate(0, -.5, 0); // hangs down from its top edge
 const woundMat = map => new THREE.MeshStandardMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, roughness: .3, metalness: 0 });
-const WOUND = { hole: woundMat(holeTex), cut: woundMat(cutTex) };
-const _ww = new THREE.Matrix4(), _wa = new THREE.Vector3(), _wb = new THREE.Vector3(), _wc = new THREE.Vector3(), _wh = new THREE.Vector3(), _wM = new THREE.Matrix4(), _ray = new THREE.Ray();
+const WOUND = { hole: woundMat(holeTex), cut: woundMat(cutTex), run: woundMat(runTex) };
+const _wg = new THREE.Matrix4(), _ww = new THREE.Matrix4(), _wa = new THREE.Vector3(), _wb = new THREE.Vector3(), _wc = new THREE.Vector3(), _wh = new THREE.Vector3(), _wM = new THREE.Matrix4(), _ray = new THREE.Ray();
 // the frame a wound rides on: the model's bone for that part, or the part itself for the drawn cast
 function woundFrame(d, w, out) {
   if (w.bone >= 0 && d.model) return out.copy(d.model.skeleton.bones[w.bone].matrixWorld);
   const b = d.parts[w.part]; return out.compose(_gv.set(b.position.x, b.position.y, b.position.z), _gq.set(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w), ONE3);
 }
-function addWound(d, part, p, n, kind, along) {
+function addWound(d, part, p, n, kind, along, len) {
   if (!goreOn(d) || (part === 'head' && d.popped.head)) return null;
   const K = d.model && d.model.userData.kit, w = { part, bone: K && K.idx[part] !== undefined ? K.idx[part] : -1, kind, m: new THREE.Mesh(flatG, WOUND[kind]), L: new THREE.Matrix4() };
   const q = new THREE.Quaternion().setFromUnitVectors(_wa.set(0, 0, 1), n);
@@ -3345,15 +3367,27 @@ function addWound(d, part, p, n, kind, along) {
     const x = _wb.set(1, 0, 0).applyQuaternion(q), t = _wc.copy(along).addScaledVector(n, -along.dot(n));
     if (t.lengthSq() > 1e-6) { t.normalize(); const a = Math.atan2(_wh.crossVectors(x, t).dot(n), x.dot(t)); q.premultiply(new THREE.Quaternion().setFromAxisAngle(n, a + rand(-.3, .3))); }
   } else q.multiply(new THREE.Quaternion().setFromAxisAngle(_wa.set(0, 0, 1), rand(0, 6.28)));
-  const s = kind === 'cut' ? new THREE.Vector3(rand(.13, .18), rand(.032, .042), 1) : new THREE.Vector3(1, 1, 1).multiplyScalar(rand(.066, .084));
+  const s = kind === 'cut' ? new THREE.Vector3(len || rand(.14, .18), len ? rand(.042, .05) : rand(.05, .06), 1) : new THREE.Vector3(1, 1, 1).multiplyScalar(rand(.066, .084));
   const off = d.model ? .004 : part === 'head' ? .022 : .012; // the drawn head is drawn a little bigger than its physics ball
-  const W = new THREE.Matrix4().compose(new THREE.Vector3(p.x, p.y, p.z).addScaledVector(n, off), q, s);
+  const at = new THREE.Vector3(p.x, p.y, p.z).addScaledVector(n, off), W = new THREE.Matrix4().compose(at, q, s);
   w.L.copy(woundFrame(d, w, _ww)).invert().multiply(W);
   w.m.matrixAutoUpdate = false; w.m.matrix.copy(W); w.m.renderOrder = 2; scene.add(w.m);
-  d.wounds.push(w); while (d.wounds.length > 24) d.wounds.shift().m.removeFromParent();
+  // blood runs down the body from it, wherever down is along the surface when it is made
+  const dn = _wc.set(0, -1, 0).addScaledVector(n, n.y), dl = dn.length();
+  if (dl > (kind === 'cut' ? .35 : .5) && !part.startsWith('foot')) {
+    dn.divideScalar(dl);
+    const rq = new THREE.Quaternion().setFromUnitVectors(_wa.set(0, 0, 1), n), y = _wb.set(0, 1, 0).applyQuaternion(rq);
+    rq.premultiply(new THREE.Quaternion().setFromAxisAngle(n, Math.atan2(_wh.crossVectors(y, dn).dot(n), y.dot(dn)) + Math.PI + rand(-.12, .12)));
+    const rs = kind === 'cut' ? _wh.set(rand(.05, .06), rand(.15, .2), 1) : _wh.set(rand(.04, .048), rand(.09, .13), 1);
+    w.run = new THREE.Mesh(runG, WOUND.run); w.run.matrixAutoUpdate = false; w.run.renderOrder = 1;
+    w.rL = new THREE.Matrix4().copy(woundFrame(d, w, _ww)).invert().multiply(new THREE.Matrix4().compose(at.addScaledVector(n, -.001), rq, rs));
+    w.t0 = simT; w.run.matrix.copy(W); w.run.visible = false; scene.add(w.run);
+  }
+  d.wounds.push(w); while (d.wounds.length > 24) dropWound(d.wounds.shift());
   return w;
 }
-function clearWounds(d) { for (const w of d.wounds) w.m.removeFromParent(); d.wounds = []; }
+function dropWound(w) { w.m.removeFromParent(); if (w.run) w.run.removeFromParent(); }
+function clearWounds(d) { for (const w of d.wounds) dropWound(w); d.wounds = []; }
 // where a shot or a blade really meets the model: the triangles each bone carries, turned to where that bone is now
 function kitTris(K) {
   if (K.tris) return K.tris;
@@ -3411,7 +3445,7 @@ function popHead(d) {
   const H = d.parts.head, p = new THREE.Vector3(H.position.x, H.position.y, H.position.z), c = d.cuts.find(c => c.part === 'head');
   d.popped.head = true; // the head's body leaves the world on the next step
   if (c) { c.gone = true; c.caps[1].m.visible = false; }
-  for (const w of d.wounds) if (w.part === 'head') w.m.visible = false;
+  for (const w of d.wounds) if (w.part === 'head') { w.m.visible = false; if (w.run) w.run.visible = false; }
   if (d.model) splitModel(d);
   burst(d, p, .8); die(d);
   if (d === selected) scanDirty = true;
