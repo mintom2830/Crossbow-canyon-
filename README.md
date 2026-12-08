@@ -442,9 +442,10 @@ For now the shop is in **test mode**: every throwable and every upgrade costs $0
 To bring back the real prices, set `FREE_MODE = false` at the top of `src/main.js` and run `npm run build`.
 
 ## Upgrades
-The shop has three tabs and uses as few words as it can: numbers, icons and bars do the talking.
+The shop has four tabs and uses as few words as it can: numbers, icons and bars do the talking.
 - **Items:** the thing you pick turns slowly in 3D at the top, with bars for its range, bounce, glide and cash, and the
   rest are shown as 3D pictures. Items you can't afford yet have a 🔒.
+- **Heroes:** the five heroes you can play as (see Heroes below).
 - **Upgrades:** each upgrade is a round badge whose ring fills up with its level, with its effect now → next level and
   its perks as stars. Tap a badge for its details.
 - **Areas:** how far you are from each area and its discovery bonus.
@@ -476,6 +477,31 @@ last throw get a **NEW** tag, so you can see them work straight away.
 **Treasure chests** sit on the ground near the lane with a beam of light above them: get your throw to them (rolling
 in works) and they burst open with gold. Progress saves automatically in your browser.
 
+## Heroes
+Five heroes to play as, each with their own look and a special power. Each one has **levels 1 to 10**: every level
+makes them stronger (more throw speed, and a little more muscle) and their own power bigger. At **Level 5** they get a
+new power and a new look (a star badge on the chest, coloured shoes and wristbands), and at **Level 10** another new
+power and the gold **Legend** look (gold trim, golden shoes and a gold badge).
+
+| Hero | Power | Lv 1 → Lv 10 | Lv 5 power | Lv 10 power | Price |
+|---|---|---|---|---|---|
+| 🧢 **Sam**, the Rookie (red cap) | **All-Rounder**: a bit of everything | throw +0% → +45%, money x1 → x1.72 | **Sweet Spot**: PERFECT zone twice as wide | **Second Wind**: a rocket boost on every throw | free |
+| 💪 **Bruno**, the Strongman (headband, moustache, big from the start) | **Mighty Arm**: the strongest throw | throw +12% → +75% | **Titan Throw**: PERFECT throws +15% power | **Heavy Hitter**: what you throw hits like a boulder and smashes through crates, barrels and fences | $2,500 |
+| 🌪️ **Zip**, the Wind Runner (goggles, spiky hair) | **Tailwind**: slips through the air | air drag -10% → -46%, headwinds -15% → -60%, tailwinds +15% → +60%, throw +0% → +18% | **Slipstream**: boost rings and updrafts push 25% harder | **Jet Stream**: the wind is always at your back | $6,000 |
+| ⭐ **Luna**, the Lucky Star (wizard hat with a star) | **Lucky Star**: money and luck | money x1.2 → x2.55, coin magnet +2 m → +11 m, more gems, stars and golden coins, throw +0% → +18% | **Treasure Hunter**: a treasure chest on every throw | **Golden Touch**: jackpot chance 25% → 33% | $12,000 |
+| 🦘 **Rex**, the Bouncer (striped helmet) | **Super Bounce**: bounces and rolls on | bounces like 1 → 6.4 extra levels of the Bounce upgrade, rolls like 0.6 → 6 extra levels of Rolling, throw +0% → +18% | **Combo King**: combo bounces pay +20% | **All-Terrain**: mud, sand and snow slow you no more than grass | $20,000 |
+
+Measured with the same ball throws and no upgrades (average of six throws), from Level 1 to Level 10: Sam 124 → 231 m,
+Bruno 143 → 277 m, Zip 127 → 169 m in calm air (into a 6 m/s headwind 119 → 185 m: at Level 10 it becomes a
+tailwind), Luna 124 → 156 m (her power is money and luck, not distance) and Rex 151 → 323 m.
+
+Heroes add to your upgrades: an upgrade you bought works for every hero. Levelling up costs a little more each level
+(in test mode it is free). In the shop's **Heroes** tab the hero you pick flexes in 3D at the top, with their power,
+level bar, their numbers now → next level, and their Level 5 and 10 powers; below are the five heroes as 3D pictures.
+Tap **Play as** to switch, and **Lv up** to level up. The pill under the wind on the field shows who you play as and
+their level (tap it to open the Heroes tab), and when you leave the shop with a new hero or a new level, they flex
+for you with a banner. During a throw, a pink chip shows the hero's power at work.
+
 ## Jackpot
 Every throw has a **25% chance** (about 1 in 4) to hit the jackpot. When it does, a slot-machine reel spins and multiplies
 that throw's money by x3, x5, x10, x25, x50 or even x100, with coin rain and fireworks. The **Luck** 🍀 upgrade
@@ -485,6 +511,8 @@ makes the big multipliers (x25 and up) more likely, and its Golden Touch perk ra
 Every upgrade makes your thrower more muscular: Strength grows the muscles the most, and every other upgrade adds a bit.
 When you leave the shop after upgrading, your thrower flexes while the muscles grow. As your muscle level rises you unlock new looks:
 **Rookie** (t-shirt and cap) → **Athlete** (tank top) → **Pro** (red tank top, headband, wristbands) → **Titan** (shirtless with abs and a champion belt).
+These are Sam's looks; the other heroes keep their own colours and headwear, lose their sleeves at Athlete and get the
+champion belt at Titan (Bruno goes shirtless too).
 The shop shows your current muscle level and the next look.
 
 ## Smoother and steadier
@@ -636,6 +664,7 @@ npm run build   # bundles src/boot.js, src/main.js, the 3D models and three.js i
 | `look.js` | The cartoon rim light, patched into three.js's built-in shaders, and the helper that keeps a material free of outlines (grass, leaves, coins) |
 | `noise.js`, `geo.js` | Noise functions and mesh-building helpers |
 | `boot.js` | Starting point: unpacks the 3D models, then starts the game |
+| `heroes.js` | The five heroes: their looks, powers (numbers by level), Level 5 and 10 powers, prices |
 | `shopview.js` | The 3D pictures in the shop: a small renderer of its own draws each thing to throw once as a picture, and turns the chosen one on its own canvas |
 | `meshy.js` | Loads the Meshy-made 3D models (`assets/models/*.glb`) and hands them to the world: sizes, collision boxes, windmill sails, the waterfall's water spots. If they fail to load, the game uses its own simple models |
 

@@ -38,7 +38,15 @@ export function createShopView(buildModel) {
   // The model, centred and scaled to fill the frame, held in a turntable group.
   function model(id) {
     if (models[id]) return models[id];
-    const g = buildModel(id), p = POSE[id] || [0.2, 0.5, 0];
+    // a hero's picture is redrawn when they level up: let go of the one from their last level
+    if (id.startsWith('hero:')) {
+      const pre = id.slice(0, id.lastIndexOf(':') + 1);
+      for (const k of Object.keys(models)) if (k.startsWith(pre)) {
+        models[k].traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+        delete models[k]; delete thumbs[k];
+      }
+    }
+    const g = buildModel(id), p = POSE[id] || (id.startsWith('hero:') ? [0.04, 0.4, 0] : [0.2, 0.5, 0]); // (heroes stand up straight)
     g.rotation.set(p[0], p[1], p[2]);
     const tilt = new THREE.Group(); tilt.add(g);
     const box = new THREE.Box3().setFromObject(tilt), c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3());

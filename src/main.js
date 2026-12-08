@@ -8,6 +8,7 @@ import { createSpeedFx } from './fx.js';
 import { createZones } from './zones.js';
 import { createDiscoveries, DISC, slotsIn } from './discover.js';
 import { createLanding } from './landing.js';
+import { HEROES, HERO_MAX, heroById, heroFx, heroHasPerk, heroStage } from './heroes.js';
 import { createEvents } from './events.js';
 import { biomeIndexAt } from './terrain.js';
 import { G, STEP, V3, GRASS_DECEL, hullPoints, makeBody, integrateBody, applyImpulse, collideGround, settleBody, bindWorld, exchange } from './physics.js';
@@ -59,7 +60,8 @@ const UPGRADES = [
   { id: 'meter', cat: 'skill', name: 'Slow Meter', icon: '🐢', note: 'Easier aiming: slower meters and a wider PERFECT zone', fx: l => `-${Math.round(meterSlow(l) * 100)}%`, base: 250, growth: 2.0, max: 5,
     desc: l => l ? `Aim meters ${Math.round(meterSlow(l) * 100)}% slower, PERFECT zone ${Math.round(perfectWide(l) * 100)}% wider` : 'Normal speed' },
 ];
-const perk = (id, at) => lvl(id) >= at;
+const luckLv = () => lvl('luck') + hfx().luck; // (Luna's Lucky Star adds to it)
+const perk = (id, at) => lvl(id) >= at || heroPerk(id + ':' + at); // (a hero can bring an upgrade's perk too)
 // Upgrade effects. Every level is a step you can see: the first levels are the biggest jumps and the later ones
 // still clearly add to them.
 const armMult = l => 1 + 0.1 * l;                              // throw speed
@@ -86,7 +88,7 @@ const meterSlow = l => 0.15 * l;                               // how much slowe
 // Save
 // =====================================================================
 const SAVE_KEY = 'tossTycoonSave_v1';
-let save = { money: 0, best: 0, owned: ['rock'], equipped: 'rock', up: {}, area: 0 };
+let save = { money: 0, best: 0, owned: ['rock'], equipped: 'rock', up: {}, area: 0, heroes: { sam: 1 }, hero: 'sam' };
 try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && typeof s === 'object') save = Object.assign(save, s); } catch (e) { /* fresh save */ }
 // Repair anything odd in the save (hand-edited, from an older version, or half-written) so it can't break the game.
 {
@@ -100,17 +102,34 @@ try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && typeof s ==
   for (const u of UPGRADES) if (num(ups[u.id])) save.up[u.id] = num(ups[u.id], u.max);
   if (save.lastLv && (typeof save.lastLv !== 'object' || Array.isArray(save.lastLv))) delete save.lastLv;
   if (save.disc && (typeof save.disc !== 'object' || !Array.isArray(save.disc.k) || !save.disc.n || typeof save.disc.n !== 'object')) delete save.disc;
+  // heroes: the ones you have, each at level 1..10 (Sam is always yours), and the one you play as
+  const hs = save.heroes && typeof save.heroes === 'object' && !Array.isArray(save.heroes) ? save.heroes : {};
+  save.heroes = {};
+  for (const h of HEROES) if (num(hs[h.id])) save.heroes[h.id] = num(hs[h.id], HERO_MAX);
+  if (!save.heroes.sam) save.heroes.sam = 1;
+  if (!save.heroes[save.hero]) save.hero = 'sam';
 }
 // Areas only count as discovered if your best throw actually reaches them (they moved once).
 save.area = Math.min(save.area || 0, biomeIndexAt(save.best || 0));
 const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* storage unavailable */ } };
 const lvl = id => save.up[id] || 0;
+// The hero you play as, their level, and what they bring (heroes.js).
+const curHero = () => heroById(save.hero);
+const heroLv = (id = save.hero) => save.heroes[id] || 0;
+const hfx = () => heroFx(save.hero, heroLv());
+const heroPerk = code => heroHasPerk(curHero(), heroLv(), code);
+// Rex's Super Bounce as numbers you can see: how much higher the thing in hand bounces, and how much the
+// ground's friction drops, on top of the upgrades.
+const rexBounce = f => Math.pow(bounceE(equipped().bounce, lvl('bounce') + f.bounce) / bounceE(equipped().bounce, lvl('bounce')), 2);
+const rexRoll = f => rollFactor(lvl('roll') + f.roll) / rollFactor(lvl('roll'));
 // The money shown at the top: it lags behind the bank while reward coins are flying into it (see showRewards).
 const moneyShow = { v: 0, hold: false };
 // Testing: everything in the shop costs $0. Set to false to bring back the real prices.
 const FREE_MODE = true;
 const thPrice = th => (FREE_MODE ? 0 : th.price);
 const upCost = u => (FREE_MODE ? 0 : Math.round(u.base * Math.pow(u.growth, lvl(u.id))));
+const heroPrice = h => (FREE_MODE ? 0 : h.price);
+const heroLvCost = h => (FREE_MODE ? 0 : Math.round(h.lvBase * Math.pow(1.7, heroLv(h.id) - 1)));
 const priceLabel = c => (c ? fmt(c) : 'FREE');
 // Jackpot: every throw has a 25% chance (a third with Luck's Golden Touch perk). Luck makes the big multipliers more likely.
 let jackpotChance = 0.25;
@@ -118,7 +137,7 @@ const jpChance = () => jackpotChance * (perk('luck', 10) ? 4 / 3 : 1);
 const JP_MULTS = [3, 5, 10, 25, 50, 100];
 const JP_WEIGHTS = [40, 30, 17, 9, 3, 1];
 function rollMultiplier() {
-  const w = JP_WEIGHTS.map((x, i) => x * Math.pow(luckK(lvl('luck')), i));
+  const w = JP_WEIGHTS.map((x, i) => x * Math.pow(luckK(luckLv()), i));
   let r = Math.random() * w.reduce((a, b) => a + b, 0);
   for (let i = 0; i < w.length; i++) { r -= w[i]; if (r <= 0) return JP_MULTS[i]; }
   return JP_MULTS[0];
@@ -221,7 +240,7 @@ const zones = createZones({ scene, world });
 // cave, a beehive, a rainbow ring (discover.js). Each spot pays once, ever; the first of each kind gets a banner.
 const disc = createDiscoveries({
   scene, zones, emit, burst, sfx: { beep, sweep, noiseBurst, snd }, toast: h => toast(h), banner: (a, b, ms) => showBanner(a, b, ms), fmt, buildChest,
-  getSave: () => save, persist, luck: () => 1 + lvl('luck') * 0.2, reach: () => lvl('magnet') * 0.6,
+  getSave: () => save, persist, luck: () => 1 + luckLv() * 0.2, reach: () => lvl('magnet') * 0.6 + hfx().magnet * 0.25,
   kick: k => { addShake(k); hitStop = Math.max(hitStop, 0.04); fovKick = Math.max(fovKick, 0) + 12 * k; },
 });
 const landing = createLanding({ scene });
@@ -404,11 +423,24 @@ const TIERS = [
 ];
 const tierFor = m => TIERS.reduce((t, x, i) => (m >= x.at - 1e-6 ? i : t), 0);
 // Muscle level 0..1. Strength counts most; every other upgrade adds a little.
-// The curve makes the first few upgrades clearly visible.
-function muscleTarget() {
+// The curve makes the first few upgrades clearly visible. A hero starts from their own build (Bruno is big)
+// and every hero level adds a little more.
+function muscleTarget(id = save.hero, L = heroLv(id)) {
   let other = 0, otherMax = 0;
   for (const u of UPGRADES) if (u.id !== 'arm') { other += Math.min(lvl(u.id), u.max); otherMax += u.max; }
-  return Math.pow(0.75 * Math.min(lvl('arm'), 30) / 30 + 0.25 * other / otherMax, 0.6);
+  const up = Math.pow(0.75 * Math.min(lvl('arm'), 30) / 30 + 0.25 * other / otherMax, 0.6), b = heroById(id).look.build || 0;
+  return Math.min(1, up + b * (1 - up) + 0.04 * Math.max(0, L - 1));
+}
+// A flat star with rounded edges (the hero badge, the wizard hat's star).
+function heroStarGeo(r1, r2, depth) {
+  const sh = new THREE.Shape();
+  for (let i = 0; i < 10; i++) {
+    const a = Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? r2 : r1;
+    if (i) sh.lineTo(Math.cos(a) * r, Math.sin(a) * r); else sh.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+  }
+  const g = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: true, bevelThickness: depth * 0.5, bevelSize: depth * 0.5, bevelSegments: 2 });
+  g.center();
+  return g;
 }
 
 function buildThrower() {
@@ -418,6 +450,7 @@ function buildThrower() {
     skin: std(0xf1c27d), shirt: std(0x2f6fdb), pants: std(0x2b2f3a), shoe: std(0x222222),
     cap: std(0xd8312f), band: std(0xffffff), gold: std(0xf5c542, { metalness: 0.6, roughness: 0.3, emissive: 0x4a3500 }),
     strap: std(0x2a1a12, { roughness: 0.6 }), abs: std(0xe2ad68), dark: std(0x1d1d1d),
+    hair: std(0x3b2416, { roughness: 0.75 }), star: std(0xffd23a, { emissive: 0x3a2a00 }), lens: std(0x9fe6ff, { metalness: 0.2, roughness: 0.15, emissive: 0x0d3040 }),
   };
   const P = {};
   // The pelvis (the point between the hip joints) carries the legs and the trunk, so the hips can move and turn
@@ -464,6 +497,41 @@ function buildThrower() {
   mesh(new THREE.SphereGeometry(0.2, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), mats.cap, P.cap).position.y = 1.86;
   mesh(new THREE.BoxGeometry(0.3, 0.025, 0.2), mats.cap, P.cap).position.set(0, 1.87, 0.22);
   P.headband = mesh(new THREE.TorusGeometry(0.19, 0.035, 8, 28), mats.cap); P.headband.rotation.x = Math.PI / 2; P.headband.position.y = 1.9;
+  // the heroes' own headwear and hair (only one look shows at a time: see dressBody). `trim` parts turn gold at
+  // hero level 10.
+  P.trim = [P.cap.children[0], P.cap.children[1], P.headband];
+  P.hair = new THREE.Group(); upper.add(P.hair);
+  mesh(new THREE.SphereGeometry(0.2, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.52), mats.hair, P.hair).position.set(0, 1.83, -0.012);
+  P.tufts = new THREE.Group(); P.hair.add(P.tufts); // Zip's spiky tufts
+  for (const [x, z, rx] of [[0, -0.02, -0.5], [-0.08, -0.06, -0.8], [0.08, -0.06, -0.8], [0, -0.12, -1.2]]) {
+    const t = mesh(new THREE.ConeGeometry(0.05, 0.13, 8), mats.hair, P.tufts); t.position.set(x, 2.01 + z * 0.5, z); t.rotation.x = rx;
+  }
+  P.tail = mesh(new THREE.CapsuleGeometry(0.075, 0.2, 4, 10), mats.hair, P.hair); // Luna's long hair
+  P.tail.position.set(0, 1.7, -0.15); P.tail.rotation.x = 0.25; P.tail.scale.set(1.5, 1, 0.8);
+  P.goggles = new THREE.Group(); upper.add(P.goggles);
+  const strap = mesh(new THREE.TorusGeometry(0.197, 0.018, 6, 28), mats.dark, P.goggles); strap.rotation.x = Math.PI / 2 - 0.25; strap.position.y = 1.91;
+  for (const sd of [-1, 1]) {
+    const lens = mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.035, 16), mats.lens, P.goggles);
+    lens.position.set(sd * 0.062, 1.935, 0.158); lens.rotation.x = Math.PI / 2 - 0.55;
+    const rim = mesh(new THREE.TorusGeometry(0.052, 0.013, 6, 18), mats.cap, P.goggles);
+    rim.position.copy(lens.position); rim.rotation.x = -0.55; rim.position.z += 0.012;
+    P.trim.push(rim);
+  }
+  P.wizard = new THREE.Group(); upper.add(P.wizard);
+  mesh(new THREE.CylinderGeometry(0.31, 0.31, 0.022, 28), mats.cap, P.wizard).position.y = 1.94;
+  const cone = mesh(new THREE.ConeGeometry(0.19, 0.46, 20), mats.cap, P.wizard); cone.position.set(0, 2.17, -0.02); cone.rotation.x = -0.12;
+  const hatBand = mesh(new THREE.TorusGeometry(0.183, 0.022, 6, 24), mats.star, P.wizard); hatBand.rotation.x = Math.PI / 2; hatBand.position.y = 1.975;
+  const hatStar = mesh(heroStarGeo(0.065, 0.028, 0.018), mats.star, P.wizard); hatStar.position.set(0, 2.08, 0.135); hatStar.rotation.x = -0.32;
+  P.trim.push(hatBand, hatStar);
+  P.helmet = new THREE.Group(); upper.add(P.helmet);
+  P.helmetShell = mesh(new THREE.SphereGeometry(0.216, 22, 12, 0, Math.PI * 2, 0, Math.PI * 0.5), mats.shirt, P.helmet); P.helmetShell.position.y = 1.86; // (sits like the cap: the eyes show)
+  const stripe = mesh(new THREE.TorusGeometry(0.218, 0.02, 6, 26, Math.PI), mats.cap, P.helmet); stripe.rotation.y = Math.PI / 2; stripe.position.y = 1.86;
+  P.trim.push(stripe);
+  P.mustache = new THREE.Group(); upper.add(P.mustache);
+  for (const sd of [-1, 1]) {
+    const m = mesh(new THREE.SphereGeometry(0.045, 12, 8), mats.hair, P.mustache);
+    m.position.set(sd * 0.042, 1.79, 0.18); m.scale.set(1.35, 0.5, 0.6); m.rotation.z = sd * 0.3;
+  }
   P.head = new THREE.Group(); P.head.position.y = 1.7; upper.add(P.head);
   for (const part of upper.children.slice(headFrom).filter(o => o !== P.abs && o !== P.head)) P.head.attach(part);
   P.belt = new THREE.Group(); upper.add(P.belt); P.belt.position.y = 0.86;
@@ -485,6 +553,7 @@ function buildThrower() {
   };
   // The thrower faces +Z, so their right hand is on the -X side.
   const R = mkArm(-1), L = mkArm(1);
+  P.badge = mesh(heroStarGeo(0.07, 0.032, 0.02), mats.star); // the hero badge on the chest (hero level 5 on)
   shadowAll(g);
   return { group: g, body, pelvis, torso, P, mats, R, L };
 }
@@ -498,8 +567,13 @@ let curMuscle = 0;
 // Shapes the body for muscle level m (0..1). `pump` adds a temporary swell while flexing.
 function applyMuscles(m, pump = 0) {
   curMuscle = m;
-  const { body, P, R, L, mats } = thrower;
-  const mm = m + pump, t = TIERS[tierFor(m)];
+  shapeBody(thrower, m, pump, curHero(), heroLv());
+  aimArrow.position.set(-(0.45 + 0.2 * m), 1.6 * (1 + 0.12 * m), 0.7);
+}
+// The body of thrower T (the one on the field, or a shop preview) for muscle m, dressed as hero h at level L.
+function shapeBody(T, m, pump, h, L) {
+  const { body, P, R, L: Lf } = T;
+  const mm = m + pump;
   body.scale.setScalar(1 + 0.12 * m);
   P.chest.scale.set(1 + 0.6 * mm, 0.85 + 0.1 * mm, 0.7 + 0.3 * mm);
   P.waist.scale.set(1 + 0.15 * m, 1, 0.8 + 0.15 * m);
@@ -513,7 +587,7 @@ function applyMuscles(m, pump = 0) {
   P.neck.scale.set(1 + 0.8 * m, 1, 1 + 0.8 * m);
   P.legs.forEach(l => l.scale.set(1 + 0.5 * m, 1, 1 + 0.5 * m));
   P.hips.forEach((h, i) => { h.position.x = (i ? -1 : 1) * (0.14 + 0.04 * m); });
-  for (const [A, sd] of [[R, -1], [L, 1]]) {
+  for (const [A, sd] of [[R, -1], [Lf, 1]]) {
     A.pivot.position.x = sd * (0.37 + 0.2 * m);
     A.delt.scale.setScalar(1 + 0.9 * mm);
     A.upper.scale.set(1 + 0.9 * m, 1, 1 + 0.9 * m);
@@ -522,17 +596,40 @@ function applyMuscles(m, pump = 0) {
     A.band.scale.set(1 + 0.7 * m, 1, 1 + 0.7 * m);
     A.hand.scale.setScalar(1 + 0.3 * m);
   }
-  // outfit for the current look
-  mats.shirt.color.setHex(t.shirt);
-  const top = t.shirtless ? mats.skin : mats.shirt;
+  dressBody(T, m, h, L);
+}
+// The outfit. Sam keeps the old looks that unlock with the muscle tiers (blue, red, then gold and shirtless);
+// the other heroes wear their own colours and headwear, lose their sleeves once the arms outgrow them, and get
+// the champion's belt at Titan. Hero level 5 adds a star badge and coloured shoes; level 10 turns the trim gold.
+function dressBody(T, m, h, L) {
+  const { P, R, L: Lf, mats } = T, k = h.look, ti = tierFor(m), t = TIERS[ti], stage = heroStage(L);
+  const tiers = !!k.tiers;
+  const shirt = tiers ? t.shirt : k.shirt, shirtless = tiers ? !!t.shirtless : !!k.shirtless && ti >= 3;
+  const sleeves = tiers ? t.sleeves : k.sleeves && ti < 1, band = tiers ? !!t.headband : k.hat === 'band';
+  mats.shirt.color.setHex(shirt); mats.skin.color.setHex(k.skin); mats.pants.color.setHex(k.pants);
+  mats.cap.color.setHex(k.accent); mats.hair.color.setHex(k.mustache || k.hair || 0x3b2416);
+  mats.abs.color.setHex(k.skin).multiplyScalar(0.88);
+  const top = shirtless ? mats.skin : mats.shirt;
   P.chest.material = top; P.waist.material = top; P.pecs.forEach(pc => { pc.material = top; });
-  P.abs.visible = !!t.shirtless;
+  P.abs.visible = shirtless;
   P.abs.scale.set(P.waist.scale.x, 1, P.waist.scale.z);
-  const sleeve = t.sleeves ? mats.shirt : mats.skin;
-  for (const A of [R, L]) { A.delt.material = sleeve; A.upper.material = sleeve; A.bicep.material = sleeve; A.band.visible = !!t.headband; }
+  const sleeve = sleeves ? mats.shirt : mats.skin;
+  for (const A of [R, Lf]) { A.delt.material = sleeve; A.upper.material = sleeve; A.bicep.material = sleeve; A.band.visible = band || stage > 0; }
   P.traps.forEach(tp => { tp.material = sleeve; });
-  P.cap.visible = !t.headband; P.headband.visible = !!t.headband; P.belt.visible = !!t.belt;
-  aimArrow.position.set(-(0.45 + 0.2 * m), 1.6 * (1 + 0.12 * m), 0.7);
+  // headwear and hair
+  P.cap.visible = k.hat === 'cap' && !band; P.headband.visible = band;
+  P.goggles.visible = k.hat === 'goggles'; P.wizard.visible = k.hat === 'wizard'; P.helmet.visible = k.hat === 'helmet';
+  P.hair.visible = !!k.hair; P.tufts.visible = k.hat === 'goggles'; P.tail.visible = k.hat === 'wizard';
+  P.mustache.visible = !!k.mustache;
+  P.belt.visible = ti >= 3;
+  // hero level looks: the badge and shoes, and gold trim at level 10
+  P.badge.visible = stage > 0 && !shirtless;
+  P.badge.position.set(0, 1.33, 0.3 * P.chest.scale.z + 0.018);
+  P.badge.material = stage > 1 ? mats.gold : mats.star;
+  mats.shoe.color.setHex(stage > 0 ? (k.accent === 0xffffff ? 0xf4f4f4 : k.accent) : k.shoe);
+  for (const s of P.shoes) s.material = stage > 1 ? mats.gold : mats.shoe;
+  for (const p of P.trim) { p.userData.mat ??= p.material; p.material = stage > 1 ? mats.gold : p.userData.mat; }
+  for (const A of [R, Lf]) A.band.material = stage > 1 ? mats.gold : stage > 0 ? mats.cap : mats.band;
 }
 let shownMuscle = muscleTarget(); // applied once the aim arrow below exists
 let heldId = null;
@@ -868,7 +965,7 @@ function spawnPick(kind, x, y, z) {
 }
 function openChest(o, chest) {
   chest.taken = true; chest.t = 0;
-  const v = Math.floor((100 + chest.z * 1.5) * (1 + lvl('luck') * 0.2));
+  const v = Math.floor((100 + chest.z * 1.5) * (1 + luckLv() * 0.2));
   o.bonus += v; o.finds.chest++;
   upTick('luck', 'rare find <b>🧰</b>');
   toast(`🧰 Treasure chest! <b>+${fmt(v)}</b>`);
@@ -983,6 +1080,12 @@ function setupRound(calm) {
   let ws = 0, wa = 0;
   if (o && o.wind) { ws = Math.hypot(o.wind[0], o.wind[1]); wa = Math.atan2(o.wind[0], o.wind[1]); }
   else if (!calm) { ws = Math.round(Math.pow(Math.random(), 1.3) * 80) / 10; wa = Math.random() * Math.PI * 2; }
+  if (ws > 0) { // Zip's Tailwind: headwinds push less, tailwinds more; with Jet Stream it is always at your back
+    const f = hfx(); let wx = Math.sin(wa) * ws, wz = Math.cos(wa) * ws;
+    if (heroPerk('tailwind')) wz = Math.abs(wz);
+    if (f.head !== 1 || f.tail !== 1) { const k = wz < 0 ? f.head : f.tail; wx *= k; wz *= k; }
+    ws = Math.hypot(wx, wz); wa = Math.atan2(wx, wz);
+  }
   round.wind.set(Math.sin(wa) * ws, 0, Math.cos(wa) * ws); round.windSpeed = ws;
   world.mood.wind = ws > 0.3 ? { x: Math.sin(wa), z: Math.cos(wa), s: 0.25 + (ws / 8) * 1.05 } : null;
   round.time = o && o.time ? o.time : !calm && round.n > 0 && Math.random() < 0.2 ? 'dusk' : 'day';
@@ -1013,7 +1116,7 @@ function setupRound(calm) {
   events.setRain(ev.includes('rain') ? 1 : 0); events.setNight(moodTarget.night);
   if (calm) Object.assign(world.mood, moodTarget);
   // a rare golden coin, worth 100 ordinary ones, somewhere along the likely flight
-  round.golden = o && o.golden != null ? o.golden : !calm && Math.random() < goldenChance(lvl('luck'));
+  round.golden = o && o.golden != null ? o.golden : !calm && Math.random() < goldenChance(luckLv());
   if (round.golden) placeGolden(reach);
   round.n++;
   updateCond();
@@ -1668,6 +1771,8 @@ function updateHud() {
     setText($('dist'), m + ' m' + (phase === 'flying' && hgt > 2 ? `  ·  ↑ ${hgt} m` : ''));
     $('distPill').classList.add('live');
   } else { setText($('dist'), 'Best: ' + save.best + ' m'); $('distPill').classList.remove('live'); }
+  const h = curHero();
+  setText($('heroT'), `${h.icon} ${h.name} · Lv ${heroLv()}`);
 }
 
 function newRound(calm) {
@@ -1694,7 +1799,7 @@ function newRound(calm) {
   coins.forEach(c => { scene.remove(c.mesh); if (c.beam) { scene.remove(c.beam); c.beam.material.dispose(); } }); coins = [];
   world.reset();
   if (flex.t < 0) $('flexMsg').style.display = 'none';
-  const reach = Math.max(150, save.best * 1.3), L = lvl('luck');
+  const reach = Math.max(150, save.best * 1.3), L = luckLv();
   const nCoins = perk('magnet', 6) ? 21 : 14; // Magnet's Coin Shower perk
   for (let i = 0; i < nCoins; i++) {
     const r = Math.random(), kind = r < starChance(L) ? 'star' : r < starChance(L) + gemChance(L) ? 'gem' : 'coin';
@@ -1705,7 +1810,7 @@ function newRound(calm) {
   }
   chests.forEach(c => { scene.remove(c.g); c.free(); }); chests = [];
   disc.reset();
-  if (Math.random() < chestChance(L)) placeChest(Math.max(40, save.best * 0.45), Math.max(150, save.best * 1.1));
+  if (perk('luck', 5) || Math.random() < chestChance(L)) placeChest(Math.max(40, save.best * 0.45), Math.max(150, save.best * 1.1));
   setupRound(calm);
   setHeld();
   throwAnim.t = -1;
@@ -1730,10 +1835,11 @@ function newRound(calm) {
 
 // ---------- Flex: shown after upgrading, while the muscles grow ----------
 const flex = { t: -1, from: 0, to: 0, dur: 3, boomed: false };
-function startFlex(from, to) {
+function startFlex(from, to, title, sub) {
   Object.assign(flex, { t: 0, from, to, boomed: false });
   const oldTier = tierFor(from), newTier = tierFor(to);
-  showBanner('💪 MUSCLES GREW!', newTier > oldTier
+  if (title) showBanner(title, sub, 0);
+  else showBanner('💪 MUSCLES GREW!', newTier > oldTier
     ? `New look unlocked: ${TIERS[newTier].name}!`
     : `${TIERS[newTier].name} · ${Math.round(to * 100)}% muscle`, 0);
   $('aim').style.display = 'none';
@@ -1845,16 +1951,16 @@ const SKIP_DEG = { rock: 24, frisbee: 32, ufo: 26, ball: 18, football: 16, rocke
 function release() {
   physAcc = 0;
   const th = equipped();
-  const strength = armMult(lvl('arm'));
+  const hf = hfx(), strength = armMult(lvl('arm')) * hf.speed; // (and the hero's own strength)
   const speed = (16 + power * 36) * strength * timingSpeed();
   thrower.R.anchor.getWorldPosition(handPos);
   thrower.R.anchor.visible = false;
   const mesh = buildModel(th.id);
   mesh.scale.setScalar(FLIGHT_SCALE);
   scene.add(mesh);
-  const rk = rollFactor(lvl('roll')); // the Rolling upgrade: less rolling resistance, ground drag and slowdown
+  const rk = rollFactor(lvl('roll') + hf.roll); // the Rolling upgrade (and Rex's Super Bounce): less rolling resistance, ground drag and slowdown
   const body = makeBody(SHAPES[th.id](), FLIGHT_SCALE, {
-    e: bounceE(th.bounce, lvl('bounce')), mu: th.mu * Math.pow(rk, 0.8), roll: th.roll * rk, // (less grip too: a tumbling rock slides on)
+    e: bounceE(th.bounce, lvl('bounce') + hf.bounce), mu: th.mu * Math.pow(rk, 0.8), roll: th.roll * rk, // (less grip too: a tumbling rock slides on)
     decel: GRASS_DECEL * rk, dragK: rk, allTerrain: perk('roll', 10), exact: true, // (the throw itself reads the ground afresh every step)
   });
   const wet = round.ev.includes('rain');
@@ -1871,12 +1977,13 @@ function release() {
     timing, timingCash, gold: timing === 'perfect', record: save.best, recordHit: false,
     combo: 0, maxCombo: 0, clock: 0, airT: 0, contactT: 0, lastHop: -9, rings: 0, drafts: 0, draft: null, landed: false,
     // upgrades: rocket boosts left this throw, the current burn, rare finds picked up
-    rollKeep: rollKeep(lvl('roll')), bounceKeep: bounceKeep(lvl('bounce')),
-    boostsLeft: rocketCharges(lvl('rocket')), boosts: 0, boostT: 0, boostA: 0, finds: { gem: 0, star: 0, chest: 0, golden: 0 }, magnetT: 0,
+    rollKeep: rollKeep(lvl('roll') + hf.roll), bounceKeep: bounceKeep(lvl('bounce') + hf.bounce),
+    boostsLeft: rocketCharges(lvl('rocket')) + (heroPerk('boost') ? 1 : 0), boosts: 0, boostT: 0, boostA: 0, finds: { gem: 0, star: 0, chest: 0, golden: 0 }, magnetT: 0,
     disc: [], rainbowT: 0, // discoveries found on this throw, the rainbow ring's trail
     // world events: tornado ride, vehicle hits and rides, balloon bounces, falling stars, wet ground
     ev: { tornado: 0, ride: '', balloons: 0, hits: 0 }, tor: false, torT: 0, torDone: false, vehT: -9, rideT: 0, starT: 0.8, starsCalled: 0, wet, slipped: false,
   };
+  heroTick(hf);
   if (events.crossing.train) { // the train comes through just about when the throw gets there
     const vz = Math.max(8, body.vel.z * 0.72);
     events.timeTrain(THREE.MathUtils.clamp((events.crossing.z - body.pos.z) / vz + 0.2, 0.8, 14));
@@ -1984,8 +2091,8 @@ function stepPhysics(dt) {
   const o = obj, th = o.th, b = o.body;
   // fixed steps: the frame's time is fed in by the accumulator in update() (simulate() passes whole steps too)
   const n = Math.max(1, Math.round(dt / STEP)), h = STEP;
-  const dragK = th.drag * aeroDrag(lvl('aero'));
-  const magR2 = magnetR(lvl('magnet')) ** 2, chestR2 = (3.5 + 1.5 * lvl('magnet')) ** 2;
+  const hf = hfx(), dragK = th.drag * aeroDrag(lvl('aero')) * hf.drag; // (Zip's Tailwind: less drag)
+  const magR2 = (magnetR(lvl('magnet')) + hf.magnet) ** 2, chestR2 = (3.5 + 1.5 * lvl('magnet') + hf.magnet) ** 2;
   const lift = th.lift + aeroLift(lvl('aero')) + (perk('aero', 10) ? 0.12 : 0); // (Glider perk: everything glides a little)
   const wind = round.wind, windy = round.windSpeed > 0.05;
   for (let i = 0; i < n; i++) {
@@ -2040,7 +2147,7 @@ function stepPhysics(dt) {
     if (water(o, h)) continue;
     // fences, crates, trees, rocks, buildings and the bridge rails
     const vx0 = b.vel.x, vz0 = b.vel.z;
-    const hit = world.collide(b, flightTime, _pp, MASS_KG[th.id] || 2);
+    const hit = world.collide(b, flightTime, _pp, (MASS_KG[th.id] || 2) * (heroPerk('heavy') ? 6 : 1)); // (Bruno's Heavy Hitter)
     offField(b, vx0, vz0);
     if (hit > 7) { b.contact.copy(b.pos); onImpact(o, hit, true); comboHop(o, b.pos); }
     const wasTouching = b.touching, hs0 = Math.hypot(b.vel.x, b.vel.z), gx = b.vel.x, gz = b.vel.z;
@@ -2415,7 +2522,7 @@ function finish() {
   phase = 'done';
   rec.end();
   const meters = Math.max(0, Math.floor(obj.pos.z));
-  const mult = cashMult(lvl('cash')) * obj.th.value;
+  const mult = cashMult(lvl('cash')) * hfx().cash * obj.th.value;
   if (obj.combo) endCombo(obj);
   upTick('cash', `money <b>x${cashMult(lvl('cash')).toFixed(1)}</b>`);
   // perfect timing and bounce combos multiply the distance money
@@ -2969,9 +3076,9 @@ function onBonk(id) { toast(BONK[id] || 'Bonk!'); }
 const upChips = new Map();
 let quietUI = false; // (simulate(): no chips)
 function upTick(id, text) {
-  const l = lvl(id);
+  const hero = id === 'hero', l = hero ? heroLv() : lvl(id);
   if (!l || quietUI) return;
-  const u = UPGRADES.find(x => x.id === id), box = $('upTick');
+  const u = hero ? { icon: curHero().icon, cat: 'hero' } : UPGRADES.find(x => x.id === id), box = $('upTick');
   let c = upChips.get(id);
   if (c && c.el.isConnected) {
     c.el.querySelector('span').innerHTML = text;
@@ -2985,6 +3092,13 @@ function upTick(id, text) {
     box.appendChild(el); c = { el }; upChips.set(id, c);
   }
   c.t = setTimeout(() => { c.el.classList.add('out'); c.t = setTimeout(() => c.el.remove(), 450); }, 2600);
+}
+// The hero's power on this throw, as a chip with the others.
+function heroTick(f) {
+  const h = curHero(), sp = pctOf(f.speed - 1);
+  const t = { sam: sp ? `<b>+${sp}%</b> throw` : '', bruno: `<b>+${sp}%</b> throw`, zip: `<b>-${pctOf(1 - f.drag)}%</b> air drag`,
+    luna: `money <b>x${f.cash.toFixed(1)}</b>`, rex: `bounce <b>+${pctOf(rexBounce(f) - 1)}%</b>` }[h.id];
+  if (t) upTick('hero', t);
 }
 function clearUpTicks() { for (const c of upChips.values()) { clearTimeout(c.t); c.el.remove(); } upChips.clear(); }
 const pctOf = x => Math.round(x * 100);
@@ -3264,8 +3378,23 @@ function groundOrWater(x, z) { const w = world.waterAt(x, z); return w && !w.fro
 // Three tabs: Items (a turning 3D preview of the chosen thing and a grid of 3D thumbnails), Upgrades (round
 // badges whose ring fills with the level; the effect now → next; perks as stars; tap a tile for its details)
 // and Areas. Few words: numbers, icons and bars do the talking.
-const shopView = createShopView(buildModel);
-let shopTab = 'items', shopPick = null, openUp = '';
+// A hero for the shop: their own thrower in the double-biceps pose, built at their muscles for level L.
+function buildHeroModel(id, L) {
+  const T = buildThrower(), rg = createRig(T), m = muscleTarget(id, L);
+  shapeBody(T, m, 0, heroById(id), L);
+  Object.assign(rg.arm, { r: TAU, l: TAU, z: 1.7, lz: 1.7, ez: 1.74 });
+  rg.snap(rg.stance('flex'));
+  rg.apply(1 + 0.12 * m, 0, false);
+  T.group.updateMatrixWorld(true);
+  return T.group;
+}
+const heroModelId = (id, L = Math.max(1, heroLv(id))) => `hero:${id}:${L}`;
+const shopView = createShopView(id => {
+  if (!id.startsWith('hero:')) return buildModel(id);
+  const [, h, L] = id.split(':');
+  return buildHeroModel(h, +L);
+});
+let shopTab = 'items', shopPick = null, openUp = '', heroPick = null, heroNote = '', heroFlash = '';
 // How each thing to throw compares (0..1): range (low air drag), bounce, glide (lift and thrust), cash.
 const thStats = th => [
   ['🎯 Range', Math.min(1, Math.log(0.0042 / th.drag) / Math.log(0.0042 / 0.0005))],
@@ -3289,7 +3418,7 @@ function renderShop() {
     + `<div class="chip" title="Perks unlocked">⭐ ${perksOn}/${perksAll}</div>`
     + (FREE_MODE ? '<div class="chip test" title="Test mode: everything costs $0">🧪 FREE</div>' : '');
   for (const b of $('shopTabs').children) b.classList.toggle('on', b.dataset.tab === shopTab);
-  for (const t of ['items', 'up', 'areas']) $('tab-' + t).classList.toggle('on', t === shopTab);
+  for (const t of ['items', 'heroes', 'up', 'areas']) $('tab-' + t).classList.toggle('on', t === shopTab);
 
   // ---- Items: the chosen one turning in 3D, the rest as cards ----
   const pick = THROWABLES.find(t => t.id === shopPick) || equipped();
@@ -3304,6 +3433,32 @@ function renderShop() {
     const owned = save.owned.includes(th.id), eq = save.equipped === th.id;
     return `<div class="card${eq ? ' eq' : ''}${owned || save.money >= thPrice(th) ? '' : ' poor'}${th.id === pick.id ? ' sel' : ''}" data-pick="${th.id}">
       <span class="cx">$ x${th.value}</span>${thumbHtml(th)}<div class="cn">${th.name}</div>${thButton(th)}</div>`;
+  }).join('');
+
+  // ---- Heroes: the chosen one flexing in 3D, their power and level, then a card for each ----
+  const hp = heroById(heroPick || save.hero), hL = heroLv(hp.id), owned = hL > 0, maxed = hL >= HERO_MAX;
+  heroPick = hp.id;
+  const L1 = Math.max(1, hL), nowS = heroStats(hp.id, L1), nextS = owned && !maxed ? heroStats(hp.id, hL + 1) : null;
+  const lvC = heroLvCost(hp), unC = heroPrice(hp);
+  const hf = $('heroFeature');
+  hf.innerHTML = `<div class="stage"></div><div class="finfo"><div class="fname">${hp.name}</div><div class="htitle">${hp.title}</div>
+    <div class="hpow">${hp.icon} ${hp.power}</div>
+    <div class="hlv"><b>${owned ? 'Lv ' + hL : '🔒'}</b><div class="lvbar"><div style="width:${(L1 / HERO_MAX * 100).toFixed(0)}%"></div></div><span>/${HERO_MAX}</span></div>
+    ${!owned ? `<button class="buy" data-hunlock="${hp.id}" ${save.money < unC ? 'disabled' : ''}>Unlock · ${priceLabel(unC)}</button>`
+      : `${save.hero === hp.id ? '<button class="buy equipped" disabled>✓ Playing</button>' : `<button class="buy" data-hplay="${hp.id}">Play as ${hp.name}</button>`}
+      <button class="buy lvup${hp.id === heroFlash ? ' flash' : ''}" data-hlv="${hp.id}" ${maxed || save.money < lvC ? 'disabled' : ''}>${maxed ? '★ MAX' : `⬆️ Lv ${hL + 1} · ${priceLabel(lvC)}`}</button>`}
+    </div>`;
+  $('heroInfo').innerHTML = (heroNote ? `<div class="perkNote">${heroNote}</div>` : '') + `<div class="fdesc">${hp.note}</div>`
+    + `<div class="hstats">${nowS.map(([ic, k, v], i) => `<div class="hs"><span class="k">${ic} ${k}</span><b>${v}</b>${nextS ? `<span class="nx">→ ${nextS[i][2]}</span>` : ''}</div>`).join('')}</div>`
+    + hp.perks.map(([at, name, what]) => `<div class="perk${hL >= at ? ' on' : ''}">${hL >= at ? '⭐' : '🔒 Lv ' + at} <b>${name}</b>: ${what}</div>`).join('')
+    + `<div class="perk${hL >= 5 ? ' on' : ''}">${hL >= 5 ? '✨' : '🔒 Lv 5'} <b>New look</b>: a star badge and ${hp.look.hat === 'cap' ? 'red' : 'coloured'} shoes</div>`
+    + `<div class="perk${hL >= 10 ? ' on' : ''}">${hL >= 10 ? '✨' : '🔒 Lv 10'} <b>Legend look</b>: gold trim and golden shoes</div>`;
+  const hStage = hf.querySelector('.stage');
+  if (!(shopTab === 'heroes' && shopView.show(heroModelId(hp.id), hStage))) hStage.innerHTML = heroThumb(hp);
+  $('heroCards').innerHTML = HEROES.map(h => {
+    const l = heroLv(h.id), cur = save.hero === h.id;
+    return `<div class="card hcard${cur ? ' eq' : ''}${l || save.money >= heroPrice(h) ? '' : ' poor'}${h.id === hp.id ? ' sel' : ''}" data-hpick="${h.id}">
+      <span class="cx">${l ? 'Lv ' + l : priceLabel(heroPrice(h))}</span>${heroThumb(h)}<div class="cn">${h.name}</div><div class="cp">${h.icon} ${h.power}</div></div>`;
   }).join('');
 
   // ---- Upgrades: badge tiles by section ----
@@ -3340,13 +3495,30 @@ function renderShop() {
   flashUp = '';
 }
 let perkNote = '', flashUp = '';
+const heroThumb = h => { const src = shopView.thumb(heroModelId(h.id)); return src ? `<img src="${src}" alt="">` : `<div class="emo">${h.icon}</div>`; };
+// A hero's numbers at level L, as rows: icon, what, value.
+function heroStats(id, L) {
+  const f = heroFx(id, L), rows = [['💪', 'Throw', `+${pctOf(f.speed - 1)}%`]];
+  if (f.cash !== 1) rows.push(['💰', 'Money', `x${f.cash.toFixed(2)}`]);
+  if (f.drag !== 1) rows.push(['🌬️', 'Air drag', `-${pctOf(1 - f.drag)}%`]);
+  if (f.head !== 1) rows.push(['🍃', 'Headwind', `-${pctOf(1 - f.head)}%`], ['⛵', 'Tailwind', `+${pctOf(f.tail - 1)}%`]);
+  if (f.magnet) rows.push(['🧲', 'Magnet', `+${f.magnet} m`]);
+  if (f.luck) rows.push(['💎', 'Rare finds', `+${pctOf(gemChance(lvl('luck') + f.luck) / gemChance(lvl('luck')) - 1)}%`]);
+  if (f.bounce) rows.push(['🦘', 'Bounce', `+${pctOf(rexBounce(f) - 1)}%`]);
+  if (f.roll) rows.push(['🎳', 'Friction', `-${pctOf(1 - rexRoll(f))}%`]);
+  return rows;
+}
 $('shop').addEventListener('click', e => {
   const tab = e.target.closest('[data-tab]');
   if (tab) { shopTab = tab.dataset.tab; if (shopTab !== 'items') shopView.stop(); renderShop(); return; }
   const b = e.target.closest('button');
   if (!b) { // tapping a card shows it in 3D; tapping an upgrade tile opens its details
-    const card = e.target.closest('[data-pick]'), tile = e.target.closest('[data-more]');
-    if (card && card.dataset.pick !== shopPick) { shopPick = card.dataset.pick; beep(520, 0.05, 'triangle', 0.04); renderShop(); }
+    const card = e.target.closest('[data-pick]'), tile = e.target.closest('[data-more]'), hc = e.target.closest('[data-hpick]');
+    if (hc && hc.dataset.hpick !== heroPick) { // (and bring the hero's details into view: the cards can be far below)
+      heroPick = hc.dataset.hpick; heroNote = ''; beep(520, 0.05, 'triangle', 0.04); renderShop();
+      $('heroFeature').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+    else if (card && card.dataset.pick !== shopPick) { shopPick = card.dataset.pick; beep(520, 0.05, 'triangle', 0.04); renderShop(); }
     else if (tile) { openUp = openUp === tile.dataset.more ? '' : tile.dataset.more; renderShop(); }
     return;
   }
@@ -3356,6 +3528,21 @@ $('shop').addEventListener('click', e => {
     if (!save.owned.includes(th.id)) { if (save.money < thPrice(th)) return; save.money -= thPrice(th); save.owned.push(th.id); beep(700, 0.1); bumpMoney(); }
     save.equipped = th.id; shopPick = th.id;
     [660, 880].forEach((f, i) => setTimeout(() => beep(f, 0.08, 'triangle', 0.05), i * 60));
+  } else if (b.dataset.hunlock || b.dataset.hplay) { // a new hero, or playing as another one
+    const h = heroById(b.dataset.hunlock || b.dataset.hplay);
+    if (!heroLv(h.id)) { if (save.money < heroPrice(h)) return; save.money -= heroPrice(h); save.heroes[h.id] = 1; bumpMoney(); heroNote = `🎉 <b>${h.icon} ${h.name}</b> joined your team!`; }
+    else heroNote = '';
+    save.hero = h.id; heroPick = h.id;
+    [660, 880, 1046].forEach((f, i) => setTimeout(() => beep(f, 0.09, 'triangle', 0.05), i * 70));
+  } else if (b.dataset.hlv) { // a level up: stronger, a bigger power, and at 5 and 10 a new power and look
+    const h = heroById(b.dataset.hlv), c = heroLvCost(h), L = heroLv(h.id);
+    if (!L || L >= HERO_MAX || save.money < c) return;
+    save.money -= c; save.heroes[h.id] = L + 1; bumpMoney(); heroFlash = h.id;
+    const p = h.perks.find(([at]) => at === L + 1), main = heroStats(h.id, L + 1)[h.id === 'bruno' || h.id === 'sam' ? 0 : 1] || heroStats(h.id, L + 1)[0];
+    heroNote = p ? `⭐ <b>${h.name} Lv ${L + 1}</b> — new power: <b>${p[1]}</b>, ${p[2]}!${L + 1 === 5 ? ' And a new look ✨' : L + 1 === 10 ? ' And the gold Legend look ✨' : ''}`
+      : `⬆️ <b>${h.name} Lv ${L + 1}</b> — ${main[0]} ${main[1]} <b>${main[2]}</b>`;
+    if (p) [784, 988, 1175, 1568].forEach((f, i) => setTimeout(() => beep(f, 0.2, 'triangle', 0.05), i * 70));
+    else [700, 940].forEach((f, i) => setTimeout(() => beep(f, 0.1, 'triangle', 0.05), i * 60));
   } else if (b.dataset.up) {
     const u = UPGRADES.find(x => x.id === b.dataset.up), c = upCost(u);
     if (save.money < c || lvl(u.id) >= u.max) return;
@@ -3367,14 +3554,18 @@ $('shop').addEventListener('click', e => {
       [784, 988, 1175, 1568].forEach((f, i) => setTimeout(() => beep(f, 0.2, 'triangle', 0.05), i * 70));
     }
   } else return;
-  persist(); renderShop(); updateHud();
+  persist(); renderShop(); updateHud(); heroFlash = '';
 });
 function bumpMoney() { const m = $('shopMoney'); m.classList.remove('bump'); void m.offsetWidth; m.classList.add('bump'); }
 $('shopBtn').addEventListener('click', e => {
   e.stopPropagation();
   if (phase === 'flying' || phase === 'throwing') return;
-  shopPick = null; renderShop(); $('shop').style.display = 'block';
+  shopPick = null; heroPick = null; heroNote = ''; shopHero = save.hero + ':' + heroLv(); renderShop(); $('shop').style.display = 'block';
 });
+let shopHero = '';
+// The hero pill opens the shop on the Heroes tab.
+$('heroPill').addEventListener('pointerdown', e => e.stopPropagation());
+$('heroPill').addEventListener('click', e => { shopTab = 'heroes'; $('shopBtn').click(); });
 $('shopBtn').addEventListener('pointerdown', e => e.stopPropagation());
 $('plusBtn').addEventListener('click', e => { e.stopPropagation(); $('shopBtn').click(); }); // (the + by the money: more money is in the shop)
 $('plusBtn').addEventListener('pointerdown', e => e.stopPropagation());
@@ -3384,8 +3575,11 @@ $('closeShop').addEventListener('click', () => {
   shopView.stop(); openUp = '';
   perkNote = '';
   newRound();
-  const target = muscleTarget();
-  if (target > shownMuscle + 1e-4) startFlex(shownMuscle, target);
+  const target = muscleTarget(), h = curHero(), L = heroLv(), was = shopHero.split(':');
+  if (was[0] !== h.id) startFlex(Math.min(target, shownMuscle), target, `${h.icon} ${h.name.toUpperCase()}!`, `${h.title} · Lv ${L} · ${h.power}`);
+  else if (+was[1] !== L) startFlex(shownMuscle, target, `⬆️ ${h.name.toUpperCase()} LV ${L}!`, heroStats(h.id, L).map(r => r[0] + ' ' + r[2]).slice(0, 2).join(' · '));
+  else if (target > shownMuscle + 1e-4) startFlex(shownMuscle, target);
+  else if (target < shownMuscle - 1e-4) { shownMuscle = target; applyMuscles(target); }
 });
 $('again').addEventListener('click', newRound);
 $('replayBtn').addEventListener('click', () => startReplay());
@@ -3453,6 +3647,7 @@ requestAnimationFrame(loop);
 
 // Small hook for automated testing / debugging from the console.
 window.__toss = {
+  hero: (id, L = 1) => { save.heroes[id] = L; save.hero = id; shownMuscle = muscleTarget(); applyMuscles(shownMuscle); updateHud(); return hfx(); },
   get phase() { return phase; }, get obj() { return obj; }, save,
   camPos: () => [camera.position.x, camera.position.y, camera.position.z, Math.round(camera.fov)], flightTime: () => flightTime,
   get camera() { return camera; }, get simTime() { return simTime; }, // for tests: step the game at a fixed rate without rendering (camera checks)

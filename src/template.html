@@ -152,19 +152,19 @@
   @keyframes bump { 0% { transform: scale(1) } 40% { transform: scale(1.18) } 100% { transform: scale(1) } }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
   /* the turning 3D preview of the chosen thing to throw */
-  #feature { display: flex; align-items: center; gap: 12px; background: radial-gradient(circle at 30% 45%, #3c4373 0%, #23263a 62%); border-radius: 18px; padding: 8px 14px 8px 4px; margin-bottom: 10px; min-height: 150px; }
-  #feature .stage { position: relative; width: 150px; height: 150px; flex: none; }
-  #feature .stage::after { content: ''; position: absolute; left: 22%; right: 22%; bottom: 10px; height: 14px; border-radius: 50%; background: radial-gradient(rgba(0,0,0,.45), transparent 70%); z-index: 0; }
-  #feature .featCv, #feature .stage img { position: relative; z-index: 1; width: 150px; height: 150px; display: block; }
-  #feature .stage .emo { font-size: 84px; line-height: 150px; text-align: center; }
-  #feature .finfo { flex: 1; min-width: 0; }
-  #feature .fname { font-size: 20px; font-weight: 900; }
-  #feature .fdesc { font-size: 13px; color: #b9bdd6; margin: 2px 0 6px; }
+  :is(#feature,#heroFeature) { display: flex; align-items: center; gap: 12px; background: radial-gradient(circle at 30% 45%, #3c4373 0%, #23263a 62%); border-radius: 18px; padding: 8px 14px 8px 4px; margin-bottom: 10px; min-height: 150px; }
+  :is(#feature,#heroFeature) .stage { position: relative; width: 150px; height: 150px; flex: none; }
+  :is(#feature,#heroFeature) .stage::after { content: ''; position: absolute; left: 22%; right: 22%; bottom: 10px; height: 14px; border-radius: 50%; background: radial-gradient(rgba(0,0,0,.45), transparent 70%); z-index: 0; }
+  :is(#feature,#heroFeature) .featCv, :is(#feature,#heroFeature) .stage img { position: relative; z-index: 1; width: 150px; height: 150px; display: block; }
+  :is(#feature,#heroFeature) .stage .emo { font-size: 84px; line-height: 150px; text-align: center; }
+  :is(#feature,#heroFeature) .finfo { flex: 1; min-width: 0; }
+  :is(#feature,#heroFeature) .fname { font-size: 20px; font-weight: 900; }
+  :is(#feature,#heroFeature) .fdesc { font-size: 13px; color: #b9bdd6; margin: 2px 0 6px; }
   .stat { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 800; color: #9aa0c4; margin: 3px 0; }
   .stat .k { width: 58px; }
   .stat .sb { flex: 1; height: 7px; background: #3a3e58; border-radius: 4px; overflow: hidden; }
   .stat .sb i { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, #3ddc5a, #ffd84a); transition: width .4s; }
-  #feature button { margin-top: 8px; }
+  :is(#feature,#heroFeature) button { margin-top: 8px; }
   .buy { font-weight: 900; padding: 9px 12px; border-radius: 11px; border: none; cursor: pointer; background: #ffd84a; color: #222; box-shadow: 0 3px 0 #a8801a; width: 100%; font-size: 15px; }
   .buy:active { transform: translateY(2px); box-shadow: 0 1px 0 #a8801a; }
   .buy:disabled { background: #555; color: #999; box-shadow: none; cursor: default; }
@@ -668,6 +668,34 @@ html,body{font-family:"Fredoka",ui-rounded,system-ui,sans-serif;background:var(-
 #shop h3{color:var(--rose)}
 #reset{color:#a8928a!important}
 @keyframes upFlash{from{background:#fff1c2}to{background:#fff}}
+
+/* heroes: the pill on the field (tap: the Heroes tab), and the Heroes tab */
+#heroPill{height:30px;padding:0 12px;font-size:14px;font-weight:700;cursor:pointer;pointer-events:auto;background:#fff3f7;border-color:var(--lPink);box-shadow:0 2px 0 var(--lPink),var(--soft-sh)}
+#heroPill:active{transform:translateY(2px)}
+#heroFeature{background:linear-gradient(180deg,#ffe9f2,#e9f6ff);box-shadow:inset 0 0 0 1.5px var(--lPink)}
+#heroFeature .stage{width:132px;height:150px}
+#heroFeature .featCv,#heroFeature .stage img{width:150px;height:150px;margin-left:-9px}
+#heroFeature .htitle{font-size:13px;font-weight:700;color:var(--rose);margin-top:-2px}
+#heroFeature .hpow{display:inline-block;margin:5px 0 2px;padding:2px 9px;border-radius:999px;background:#fff;border:1.5px solid var(--lCard);font-size:13px;font-weight:800;color:var(--ink)}
+#heroFeature .hlv{display:flex;align-items:center;gap:6px;margin:4px 0 2px;font-size:13px;color:var(--soft)}
+#heroFeature .hlv b{color:var(--ink);font-size:15px}
+#heroFeature .hlv .lvbar{flex:1;height:8px;margin:0;border-radius:4px}
+#heroFeature .hlv .lvbar div{border-radius:4px}
+#heroFeature .buy{margin-top:6px;padding:8px 10px;font-size:14px}
+#heroFeature .buy.lvup{background:var(--lemon);border:1.5px solid var(--lLemon);box-shadow:0 2px 0 var(--lLemon);color:var(--ink)}
+#heroFeature .buy.lvup.flash{animation:pop .5s cubic-bezier(.2,1.6,.4,1)}
+#heroInfo{background:#fff;border:1.5px solid var(--lCard);border-radius:16px;padding:8px 12px 10px;margin:-2px 0 10px}
+#heroInfo .fdesc{font-size:13px;color:var(--soft);margin:0 0 6px}
+.hstats{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;margin-bottom:6px}
+.hs{display:flex;align-items:baseline;gap:4px;font-size:12px;color:var(--soft);white-space:nowrap}
+.hs .k{flex:none}
+.hs b{color:var(--ink);font-size:13px}
+.hs .nx{color:var(--leaf);font-weight:800;font-size:12px}
+#heroInfo .perk{font-size:12px;margin-top:3px}
+.hcard .cp{font-size:11px;font-weight:700;color:var(--soft);margin:-4px 0 2px;line-height:1.2}
+#heroCards{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}
+#heroCards .card img,#heroCards .card .emo{width:84px;height:84px}
+.uchip.cat-hero{--c:#ff9ec0}
 </style>
 <canvas id="game"></canvas>
 <div id="letterbox"></div>
@@ -684,6 +712,7 @@ html,body{font-family:"Fredoka",ui-rounded,system-ui,sans-serif;background:var(-
     <div class="pill" id="distPill"><i class="ico"></i><span id="dist">Best: 0 m</span><i class="gl"></i></div>
     <div class="pill b0" id="area"><span id="areaT">🌻 Countryside</span><i class="gl"></i></div>
     <div class="pill" id="cond">☀️ 💨 Calm</div>
+    <div class="pill" id="heroPill" role="button"><span id="heroT">🧢 Sam · Lv 1</span></div>
   </div>
   <button id="shopBtn" aria-label="Shop"><span class="awning"></span><span class="board"><i class="ico"></i><b>Shop</b><i class="gl"></i></span></button>
 </div>
@@ -755,9 +784,10 @@ html,body{font-family:"Fredoka",ui-rounded,system-ui,sans-serif;background:var(-
   </div>
   <div id="shopChips"></div>
   <div class="tabs" id="shopTabs">
-    <button data-tab="items">🎯 Items</button><button data-tab="up">⬆️ Upgrades</button><button data-tab="areas">🗺️ Areas</button>
+    <button data-tab="items">🎯 Items</button><button data-tab="heroes">🦸 Heroes</button><button data-tab="up">⬆️ Upgrades</button><button data-tab="areas">🗺️ Areas</button>
   </div>
   <div class="tab" id="tab-items"><div id="feature"></div><div id="throwables" class="grid"></div></div>
+  <div class="tab" id="tab-heroes"><div id="heroFeature"></div><div id="heroInfo"></div><div id="heroCards" class="grid"></div></div>
   <div class="tab" id="tab-up"><div id="upgrades"></div></div>
   <div class="tab" id="tab-areas"><div id="areas" class="grid"></div><div class="ucat">🔍 Discoveries <span id="discN"></span></div><div id="discs" class="grid"></div></div>
   <button class="close" id="closeShop">Back to throwing</button>
