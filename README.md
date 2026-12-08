@@ -31,7 +31,9 @@ The people's 3D models are in `flop-lab/models/`, so serve the `flop-lab` folder
   - You hold it in both hands in a raised guard, the blade up and leaning forward. In first person it rises from the bottom of the screen into view, the way a held sword would; it tilts as you look up or down.
   - It reaches further than the knife (about 2 m) and you step in when someone is just out of reach. It hits harder: it takes off a tapped arm, leg or head like the knife, cuts deeper, and shoves people back.
 - With either blade, the knife or the sword, the Use button turns into a big red **Attack** button. Tap it to swing once, or hold it (or E) to keep swinging. Each swing winds up over one shoulder and cuts down across the other, the next one from the other side, with a white arc (and a whoosh with the sword).
-- **Spin** is the blades' skill: the round orange button next to Attack, or B. You turn a full circle with the blade out at waist height and cut everyone around you, who all fall down: up to a little over 2 m away with the sword, which then needs 5 seconds to be ready again, or 1.8 m with the knife, which is quicker and needs 4. The button darkens and counts the seconds down. Someone already lying on the ground is under the blade.
+- Each blade has its own **skill**: the round orange button next to Attack, or B. The button shows the skill of the blade in your hand; after using it, it darkens and counts down the seconds until it is ready again. Each blade keeps its own count, so using one doesn't hold up the other.
+  - **Sword: Spin.** You turn a full circle with the blade out at waist height and cut everyone around you, up to a little over 2 m away, who all fall down. Someone already lying on the ground is under the blade. Ready again after 5 seconds.
+  - **Knife: Dash.** You dart about 4 m forward in a third of a second with the knife thrust out ahead, at whoever is standing in front of you (in first person, straight where you look), and slash everyone you pass: each is cut where the blade meets them (with gore on, an arm, a leg or the head can come off) and thrown aside, and about half of them fall. You go through people rather than crash into them, and stop short of a wall. Ready again after 4 seconds.
 - **Blood and gore** (on by default; switch it off in the Lab menu). It is cartoon-style: the blood is green, with no bones or insides.
   - Other people can die for good: when the head, chest or stomach has nothing left, when the whole body is badly hurt, or when they bleed out. A dead person stays down, their heart stops on the scanner, and the KO still counts.
   - The knife takes off any arm, forearm, leg, foot or the head it hits in one slash, with everything further out (an arm takes the forearm with it). Tap the part you want; a tap on the body or Use only cuts. Someone lying down or crawling can be cut too.
@@ -45,7 +47,7 @@ The people's 3D models are in `flop-lab/models/`, so serve the `flop-lab` folder
   - Splats and pools lie flat on what they land on: the ground, a step, a bench or a table top. They stay off walls and steep slopes, shrink where they would hang over an edge, and a pool spreads only as far as the top it is on.
   - Revive (R) puts every part back and stands everyone up whole. You never die or lose parts yourself; you only get knocked out.
   - With it off, weapons and other tools only knock people out, as before, and the blood is cleared.
-- Keys: E use, G grab and throw, F push, X fall, C view, Ctrl crouch, Shift run, Space jump, V scan, R revive everyone, 1–9, 0, - and = tools (= is the sword), B spin with the knife or sword, T tools, L lab, Q and Z turn the camera.
+- Keys: E use, G grab and throw, F push, X fall, C view, Ctrl crouch, Shift run, Space jump, V scan, R revive everyone, 1–9, 0, - and = tools (= is the sword), B the knife's or sword's skill, T tools, L lab, Q and Z turn the camera.
 
 ### The people
 
