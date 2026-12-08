@@ -1511,7 +1511,7 @@ class Dummy {
     this.look = makeLook(this.id, player); this.cols = lookCols(this.look);
     this.persona = player ? { name: 'You', speed: 1, sturdy: 1.25, smile: .3 } : (PERSONAS.find(p => p.name === this.look.persona) || PERSONAS[(this.id - 1) % PERSONAS.length]);
     this.sturdy = this.persona.sturdy;
-    this.parts = {}; this.list = []; this.joints = []; this.J = {}; this.cond = {}; this.flinch = {}; this.lost = {}; this.cuts = []; this.limbs = null; this.deceased = false;
+    this.parts = {}; this.list = []; this.joints = []; this.J = {}; this.cond = {}; this.flinch = {}; this.lost = {}; this.cuts = []; this.limbs = null; this.deceased = false; this.popped = {}; this.over = { head: 0, body: 0 }; this.wounds = [];
     this.state = 'up'; this.stateT = 0; this.str = 1; this.balance = 100; this.stamina = 100; this.hurtT = 99; this.still = 0;
     this.ko = false; this.koT = 0; this.downT = 0; this.grabbed = false; this.flopped = false; this.hold = null; this.seat = null;
     this.yaw = yaw; this.v = { x: 0, z: 0 }; this.want = { x: 0, z: 0, speed: 0 }; this.crouch = 0; this.wantJump = false; this.jumpCD = 0;
@@ -1593,15 +1593,25 @@ class Dummy {
   }
   // how: 'shot', 'blade' or 'blast' for weapons and explosions (only those can take a part off); nothing for bumps and falls
   hurt(part, dmg, how) {
-    if (dmg <= 0 || this.dead || this.lost[part]) return;
+    if (dmg <= 0 || this.dead) return;
     const k = part === 'head' ? 1.5 : part === 'chest' || part === 'belly' ? 1.15 : 1, before = this.cond[part];
+    if (this.lost[part]) {
+      // a head that came off can still be shot to pieces
+      if (goreOn(this) && part === 'head' && how && how !== 'blade' && !this.popped.head && (this.over.head += dmg * k) >= 60) popHead(this);
+      return;
+    }
     this.cond[part] = Math.max(0, before - dmg * k); this.hurtT = 0;
     if (!this.deceased) { this.express('hurt', 1); if (dmg > 8 && Math.random() < .5) say(this, 'hurt'); }
     if (before >= 35 && this.cond[part] < 35 && !this.deceased) { sfx.crack(this.parts[part].position); if (this.player) toast(`You hurt your ${PART_LABEL[part]}`, 'small'); }
     if (goreOn(this)) {
-      if (how) bleed(this, part, how === 'blast' ? 4 : 6);
-      // with blood and gore on, people can die for good, and a hard hit on a part that has nothing left takes it off
-      if (how && CUTS[part] && this.cond[part] <= 0 && dmg * k >= 15) sever(this, part);
+      if (how === 'blast') bleed(this, part, 4);
+      // with blood and gore on, people can die for good. Past nothing left, the rest of a hit counts toward the head
+      // popping or the body bursting; a hard hit on a spent arm, leg or (with a blade) head takes it off instead
+      const torso = part === 'chest' || part === 'belly' || part === 'pelvis';
+      if (how && this.cond[part] <= 0) { const ex = Math.max(0, dmg * k - before) * (how === 'blast' ? 2 : 1); if (part === 'head') this.over.head += ex; else if (torso) this.over.body += ex; }
+      if (how && how !== 'blade' && part === 'head' && this.over.head >= 100) popHead(this);
+      else if (how && torso && (this.over.body >= 130 || (how === 'blast' && part !== 'pelvis' && dmg * k >= 32))) popBody(this);
+      else if (how && CUTS[part] && this.cond[part] <= 0 && dmg * k >= 15 && !(part === 'head' && how === 'shot')) sever(this, part);
       if (!this.deceased && (this.cond.head <= 0 || this.cond.chest <= 0 || this.cond.belly <= 0 || this.avg() < 30 || this.cuts.length)) die(this);
     }
     if (!this.ko && (this.cond.head < 10 || this.cond.chest < 10 || this.avg() < 45 || (part === 'head' && dmg * k > 45))) this.knockout();
@@ -1618,7 +1628,8 @@ class Dummy {
     // [tag, short detail, what it does]
     if (this.deceased) {
       out.push(['Dead', '', 'Revive (R) brings them back']);
-      for (const k of this.cuts) out.push(['Lost', PART_LABEL[k.part], 'Comes back with Revive']);
+      if (this.popped.body) out.push(['Blown apart', '', 'Revive puts them back together']);
+      else for (const k of this.cuts) out.push(k.part === 'head' && this.popped.head ? ['Head popped', '', 'Comes back with Revive'] : ['Lost', PART_LABEL[k.part], 'Comes back with Revive']);
       return out;
     }
     if (this.ko) out.push(['Out cold', `${Math.max(1, Math.ceil(this.koT))} s`, 'Wakes up on its own']);
@@ -1653,7 +1664,7 @@ class Dummy {
   }
   revive() {
     if (this.cuts.length) mend(this);
-    this.deceased = false; this.bleeds = null; this.pool = null;
+    this.deceased = false; this.bleeds = null; this.pool = null; this.popped = {}; this.over = { head: 0, body: 0 }; clearWounds(this);
     for (const n of PART_NAMES) this.cond[n] = 100;
     this.ko = false; this.koSprite.visible = false; this.flopped = false; this.stamina = 100; this.balance = 100;
     if (!this.active) this.setState('getup');
@@ -2086,6 +2097,7 @@ class Dummy {
     for (const j of this.joints) world.removeConstraint(j);
     for (const b of this.list) world.removeBody(b);
     for (const c of this.cuts) for (const k of c.caps) k.m.removeFromParent();
+    clearWounds(this);
     freeSlot(this); undress(this); scene.remove(this.koSprite); drop(dummies, this); if (this.bubble) this.bubble.remove();
     if (grab && grab.d === this) endGrab();
     for (const d of dummies) if (d.hold && d.hold.d === this) letGo(d);
@@ -2556,7 +2568,7 @@ function drawPeople() {
     if (d.slot < 0) continue;
     for (const n of PART_NAMES) { const b = d.parts[n]; PM4[n].compose(_dp.copy(b.position), _dq.copy(b.quaternion), n === 'head' ? HEADK : ONE3); }
     d.far = camera.position.distanceToSquared(_dp.copy(d.parts.head.position)) > 900;
-    const hideHead = d.player && (camBlend > .7 || camNear < .9), mod = !!d.model;
+    const hideHead = (d.player && (camBlend > .7 || camNear < .9)) || !!d.popped.head, mod = !!d.model;
     if (mod) poseModel(d, hideHead);
     for (const P of PIECES) for (let e = 0; e < P.k; e++) {
       const E = P.ents[e];
@@ -2781,6 +2793,7 @@ const heldWpn = () => player && !player.dead && !player.hold && WPN[state.tool] 
 for (const [n, l] of Object.entries({ Cheerful: ['Whoa, is that real?!', 'Hey, careful with that!'], Grumpy: ['Put that thing away!', 'Are you serious?!'], Nervous: ['Eek! Run!', "Don't shoot!"],
   Curious: ['Was that a gunshot?!', 'Whoa, I am out of here!'], Sleepy: ["Wha-! I'm awake!", 'Too loud!'], 'Show-off': ['Missed me!', 'Ha, too slow!'] })) if (LINES[n]) LINES[n].shot = l;
 Object.assign(sfx, {
+  gush(p) { const k = near(p); noise(.35, 'lowpass', 1400, 160, 1.1 * k, 1.2); noise(.22, 'bandpass', 900, 300, .8 * k, 2); tone(90, .18, .5 * k, 'sine', 40); },
   splat(p) { const k = near(p); noise(.2, 'bandpass', 1500, 260, .8 * k, 2.4); noise(.09, 'lowpass', 520, 110, .55 * k); },
   shot(p) { const k = near(p); noise(.24, 'lowpass', 5200, 240, 1.1 * k, .9); noise(.05, 'highpass', 2600, 5200, .7 * k); tone(150, .12, .45 * k, 'sine', 45); },
   blast(p) { const k = near(p); noise(.55, 'lowpass', 3200, 110, 1.25 * k, .8); noise(.08, 'highpass', 1800, 4500, .8 * k); tone(95, .3, .6 * k, 'sine', 32); },
@@ -2948,9 +2961,16 @@ function clearWeaponMess() { for (const o of debris.slice()) killDebris(o); for 
 function bulletHit(h, dir, W, dist) {
   const b = h.body, d = b.userData && b.userData.dummy, p = h.point, fall = W.pellets > 1 ? clamp(1.3 - dist / 16, .25, 1) : 1;
   if (d) {
-    const part = b.userData.part, leg = /^(thigh|shin|foot)/.test(part);
+    const part = b.userData.part, leg = /^(thigh|shin|foot)/.test(part), gore = goreOn(d);
+    // where it went in: the model's own surface when there is one
+    let wp = p, wn = h.n, wpart = part;
+    if (gore) { const mh = modelHit(d, _ray.set(_wh.copy(p).addScaledVector(dir, -.6), dir), part); if (mh) { wp = mh.point; wn = mh.n; wpart = mh.part; } }
+    // a bullet to the brain kills at once; one in the eye leaves a chance of living
+    const headShot = gore && part === 'head' && !d.deceased && !d.lost.head, lives = headShot && inEye(d, wp) && Math.random() < .4;
     impulse(b, dir, W.imp * fall, p);
     d.hurt(part, (part === 'head' ? W.head : W.dmg) * fall, 'shot');
+    if (headShot && !d.deceased) { if (lives) { if (!d.ko) d.knockout(); toast('Hit in the eye, but still alive', 'small'); } else { die(d); toast('Headshot!', 'small'); } }
+    if (gore) { const w = addWound(d, wpart, wp, wn, 'hole'); if (w) bleed(d, wpart, 9, w); }
     if (!d.ko && d.active) d.shove(dir.x, dir.z, W.shove * fall * (leg ? 1.7 : 1));
     if (d.mind) d.mind.pushed = simT;
     const red = goreOn(d); fxHit(p, dir, red); if (red) bloodSpray(d, p, dir, W.pellets > 1 ? 3 : 7);
@@ -3017,6 +3037,12 @@ function slashHit() {
   if (d) {
     const part = best.userData.part, red = goreOn(d);
     impulse(best, dir, W.imp, p); d.hurt(part, W.dmg * (red && !/chest|belly|pelvis/.test(part) ? 1.4 : 1), 'blade');
+    if (red) {
+      // the blade leaves a cut across the stroke that keeps dripping
+      const o = player.parts.chest.position, aim = new THREE.Vector3(p.x - o.x, p.y - o.y, p.z - o.z).normalize(), mh = modelHit(d, _ray.set(new THREE.Vector3(o.x, o.y, o.z), aim), part);
+      const r = PART_DEF[part].sph ? Math.max(...PART_DEF[part].sph.map(s => s[3])) : .06, wp = mh ? mh.point : p.clone().addScaledVector(aim, -r), wn = mh ? mh.n : aim.clone().negate();
+      const w = addWound(d, mh ? mh.part : part, wp, wn, 'cut', new THREE.Vector3(fz * wpn.side, -.45, -fx * wpn.side).normalize()); if (w) bleed(d, w.part, 12, w);
+    }
     if (!d.ko && d.active) d.shove(fx, fz, .7);
     if (d.mind) d.mind.pushed = simT;
     fxHit(p, dir, red); if (red) bloodSpray(d, p, new THREE.Vector3(fz * wpn.side, 0, -fx * wpn.side), 6);
@@ -3116,7 +3142,7 @@ function bloodMark(x, y, z, size, pool) {
   const gy = groundY(x, y, z); if (gy < -90) return null;
   const hb = rayRes.body; if (hb && hb.type === CANNON.Body.DYNAMIC) return null; // nothing that moves; it would be left hanging
   const n = rayRes.hitNormalWorld, m = new THREE.Mesh(flatG, pool ? BM.pool : BM.splat[Math.random() < .5 ? 0 : 1]);
-  m.position.set(x, gy + (pool ? .004 : .006), z); m.quaternion.setFromUnitVectors(_gv.set(0, 0, 1), _gs.set(n.x, n.y, n.z)); m.rotateZ(rand(0, 6.28));
+  m.position.set(x, gy + (pool ? .019 : .021), z); // the paving is drawn a little above the physics ground m.quaternion.setFromUnitVectors(_gv.set(0, 0, 1), _gs.set(n.x, n.y, n.z)); m.rotateZ(rand(0, 6.28));
   m.scale.setScalar(size); m.renderOrder = 2; m.receiveShadow = true; scene.add(m);
   if (!pool) { GORE.marks.push(m); while (GORE.marks.length > 220) GORE.marks.shift().removeFromParent(); }
   return m;
@@ -3138,10 +3164,10 @@ function bloodSpray(d, p, dir, n = 7) {
   }
 }
 // someone hurt keeps dripping from the wound for a while, and leaves a trail where they go
-function bleed(d, part, secs = 5) {
+function bleed(d, part, secs = 5, w = null) {
   if (!goreOn(d)) return;
-  const L = d.bleeds || (d.bleeds = []), e = L.find(b => b.part === part);
-  if (e) e.t = Math.max(e.t, secs); else { L.push({ part, t: secs, next: 0 }); if (L.length > 4) L.shift(); }
+  const L = d.bleeds || (d.bleeds = []), e = !w && L.find(b => b.part === part && !b.w);
+  if (e) e.t = Math.max(e.t, secs); else { L.push({ part, t: secs, next: 0, w }); if (L.length > 6) L.shift(); }
 }
 function die(d) {
   if (d.deceased || d.player) return;
@@ -3151,7 +3177,7 @@ function die(d) {
   if (d === selected) scanDirty = true;
 }
 // a part comes off at its joint, taking everything further out with it
-function sever(d, part) {
+function sever(d, part, batch) {
   const j = d.J[part]; if (!j || j.cut || d.lost[part] || d.lost[j.bodyA.userData.part]) return;
   world.removeConstraint(j); j.cut = true;
   const set = below(part).filter(n => !d.lost[n]), bodies = set.map(n => d.parts[n]);
@@ -3163,6 +3189,8 @@ function sever(d, part) {
   // the piece springs away from the stump so the two don't sit inside each other
   const A = j.bodyA.position, B = j.bodyB.position, dx = B.x - A.x, dy = B.y - A.y, dz = B.z - A.z, l = Math.hypot(dx, dy, dz) || 1;
   for (const b of bodies) { b.velocity.x += dx / l * 1.6; b.velocity.y += dy / l * 1.6 + .8; b.velocity.z += dz / l * 1.6; }
+  for (const o of dummies) if (o.hold && o.hold.d === d) o.hold.list = o.hold.list.filter(b => !b.lost);
+  if (batch) return; // a burst makes its own mess and rebuilds the model once at the end
   // a gush from both sides of the cut
   const w = j.bodyA.pointToWorldFrame(j.pivotA, new CANNON.Vec3()), p = new THREE.Vector3(w.x, w.y, w.z), gy = d.gy > -90 ? d.gy : 0;
   for (let i = 0; i < 16; i++) bloodDrop(p, dx / l * rand(.5, 2.5) + rand(-1.2, 1.2), rand(.5, 2.6), dz / l * rand(.5, 2.5) + rand(-1.2, 1.2), rand(.05, .11), .6, gy);
@@ -3204,6 +3232,7 @@ function splitModel(d) {
     const l = new THREE.SkinnedMesh(geo, K.mat); l.bind(m.skeleton, ID4);
     l.frustumCulled = false; l.castShadow = true; l.receiveShadow = true; l.matrixAutoUpdate = false; scene.add(l); return l;
   });
+  d.limbs.forEach((l, i) => { l.visible = !d.cuts[i].gone; });
 }
 // free a body's own copy of the model without touching the buffers it shares with everyone else in that outfit
 function dropGeo(g, K) {
@@ -3225,16 +3254,17 @@ function mend(d) {
       B.quaternion.copy(A.quaternion); const o = B.quaternion.vmult(j.pivotB);
       B.position.set(w.x - o.x, w.y - o.y, w.z - o.z); B.velocity.copy(A.velocity); B.angularVelocity.set(0, 0, 0); B.lost = false; B.angularDamping = .3;
       if (j.cut) { world.addConstraint(j); j.cut = false; }
+      if (!world.bodies.includes(B)) world.addBody(B);
     }
     for (const k of c.caps) k.m.removeFromParent();
   }
-  d.cuts = []; d.lost = {}; d.bleeds = null; unsplitModel(d);
+  d.cuts = []; d.lost = {}; d.bleeds = null; d.popped = {}; unsplitModel(d);
 }
 function clearGore() {
   GORE.q.length = 0;
   for (const m of GORE.marks.splice(0)) m.removeFromParent();
   for (const p of GORE.pools.splice(0)) p.m.removeFromParent();
-  for (const d of dummies) { d.pool = null; d.bleeds = null; }
+  for (const d of dummies) { d.pool = null; d.bleeds = null; clearWounds(d); }
 }
 function setGore(on) {
   state.gore = on; store.set('gore', on);
@@ -3249,16 +3279,21 @@ function tickGore(dt) {
   for (const d of dummies) {
     if (d.player) continue;
     const gy = d.gy > -90 ? d.gy : 0;
+    if (d.popped.head && world.bodies.includes(d.parts.head)) world.removeBody(d.parts.head);
+    // a living person's wounds go once the part has healed
+    if (!d.deceased && d.wounds.length) for (let i = d.wounds.length - 1; i >= 0; i--) if (d.cond[d.wounds[i].part] >= 99.5) { d.wounds[i].m.removeFromParent(); d.wounds.splice(i, 1); }
     if (d.bleeds) for (let i = d.bleeds.length - 1; i >= 0; i--) {
       const b = d.bleeds[i]; if ((b.t -= dt) <= 0 || d.lost[b.part]) { d.bleeds.splice(i, 1); continue; }
       if ((b.next -= dt) > 0) continue; b.next = rand(.16, .34) * (d.deceased ? 1.6 : 1);
-      const P = d.parts[b.part], v = P.velocity; _gv.set(P.position.x + rand(-.05, .05), P.position.y - .05, P.position.z + rand(-.05, .05));
+      const P = d.parts[b.part], v = P.velocity, e = b.w && b.w.m.parent && b.w.m.matrix.elements;
+      if (e) _gv.set(e[12], e[13] - .01, e[14]); else _gv.set(P.position.x + rand(-.05, .05), P.position.y - .05, P.position.z + rand(-.05, .05));
       bloodDrop(_gv, v.x * .8, Math.min(0, v.y) - .2, v.z * .8, rand(.04, .07), d.deceased ? .15 : .6, gy);
     }
     for (const c of d.cuts) {
       const age = simT - c.t0; if (age > 9 || (c.next -= dt) > 0) continue;
       c.next = .07 + age * .045;
       for (const k of c.caps) {
+        if (!k.m.visible) continue;
         const b = k.body, w = b.pointToWorldFrame(_cv.set(k.L.elements[12], k.L.elements[13], k.L.elements[14]), _cv);
         bloodDrop(_gv.set(w.x, w.y, w.z), b.velocity.x + rand(-.4, .4), b.velocity.y + rand(-.2, .6), b.velocity.z + rand(-.4, .4), rand(.04, .08), .3, gy);
       }
@@ -3275,7 +3310,127 @@ function tickGore(dt) {
   }
 }
 const _cv = new CANNON.Vec3();
-function goreVisuals() { for (const d of dummies) for (const c of d.cuts) for (const k of c.caps) placeCap(k); }
+function goreVisuals() {
+  for (const d of dummies) {
+    for (const c of d.cuts) for (const k of c.caps) placeCap(k);
+    for (const w of d.wounds) { const hide = w.part === 'head' && d.popped.head; w.m.visible = !hide; if (!hide) w.m.matrix.multiplyMatrices(woundFrame(d, w, _ww), w.L); }
+  }
+}
+// ---- wounds: bullet holes and knife cuts stay on the person where they landed (on the model's own surface), move with
+// that part, and blood drips from them. Living people's wounds go once the part has healed; Revive clears them all.
+const holeTex = ctex(128, 128, g => {
+  const r = g.createRadialGradient(64, 64, 1, 64, 64, 63);
+  r.addColorStop(0, 'rgba(20,1,3,1)'); r.addColorStop(.2, 'rgba(32,2,4,1)'); r.addColorStop(.25, 'rgba(110,8,14,1)'); r.addColorStop(.36, 'rgba(160,20,26,1)');
+  r.addColorStop(.5, 'rgba(130,12,18,.75)'); r.addColorStop(.75, 'rgba(110,8,14,.25)'); r.addColorStop(1, 'rgba(110,8,14,0)');
+  g.fillStyle = r; g.fillRect(0, 0, 128, 128);
+});
+const cutTex = ctex(128, 32, g => {
+  const line = (w, c) => { g.fillStyle = c; g.beginPath(); g.moveTo(4, 16); for (let x = 4; x <= 124; x += 4) g.lineTo(x, 16 - w * Math.pow(Math.sin(Math.PI * (x - 4) / 120), .7)); for (let x = 124; x >= 4; x -= 4) g.lineTo(x, 16 + w * Math.pow(Math.sin(Math.PI * (x - 4) / 120), .7)); g.fill(); };
+  line(9, 'rgba(150,18,24,.85)'); line(5.5, 'rgba(120,10,16,1)'); line(2.4, 'rgba(40,2,5,1)');
+});
+const woundMat = map => new THREE.MeshStandardMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, roughness: .3, metalness: 0 });
+const WOUND = { hole: woundMat(holeTex), cut: woundMat(cutTex) };
+const _ww = new THREE.Matrix4(), _wa = new THREE.Vector3(), _wb = new THREE.Vector3(), _wc = new THREE.Vector3(), _wh = new THREE.Vector3(), _wM = new THREE.Matrix4(), _ray = new THREE.Ray();
+// the frame a wound rides on: the model's bone for that part, or the part itself for the drawn cast
+function woundFrame(d, w, out) {
+  if (w.bone >= 0 && d.model) return out.copy(d.model.skeleton.bones[w.bone].matrixWorld);
+  const b = d.parts[w.part]; return out.compose(_gv.set(b.position.x, b.position.y, b.position.z), _gq.set(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w), ONE3);
+}
+function addWound(d, part, p, n, kind, along) {
+  if (!goreOn(d) || (part === 'head' && d.popped.head)) return null;
+  const K = d.model && d.model.userData.kit, w = { part, bone: K && K.idx[part] !== undefined ? K.idx[part] : -1, kind, m: new THREE.Mesh(flatG, WOUND[kind]), L: new THREE.Matrix4() };
+  const q = new THREE.Quaternion().setFromUnitVectors(_wa.set(0, 0, 1), n);
+  if (along) {
+    // a cut lies along the stroke of the blade
+    const x = _wb.set(1, 0, 0).applyQuaternion(q), t = _wc.copy(along).addScaledVector(n, -along.dot(n));
+    if (t.lengthSq() > 1e-6) { t.normalize(); const a = Math.atan2(_wh.crossVectors(x, t).dot(n), x.dot(t)); q.premultiply(new THREE.Quaternion().setFromAxisAngle(n, a + rand(-.3, .3))); }
+  } else q.multiply(new THREE.Quaternion().setFromAxisAngle(_wa.set(0, 0, 1), rand(0, 6.28)));
+  const s = kind === 'cut' ? new THREE.Vector3(rand(.13, .18), rand(.032, .042), 1) : new THREE.Vector3(1, 1, 1).multiplyScalar(rand(.066, .084));
+  const off = d.model ? .004 : part === 'head' ? .022 : .012; // the drawn head is drawn a little bigger than its physics ball
+  const W = new THREE.Matrix4().compose(new THREE.Vector3(p.x, p.y, p.z).addScaledVector(n, off), q, s);
+  w.L.copy(woundFrame(d, w, _ww)).invert().multiply(W);
+  w.m.matrixAutoUpdate = false; w.m.matrix.copy(W); w.m.renderOrder = 2; scene.add(w.m);
+  d.wounds.push(w); while (d.wounds.length > 24) d.wounds.shift().m.removeFromParent();
+  return w;
+}
+function clearWounds(d) { for (const w of d.wounds) w.m.removeFromParent(); d.wounds = []; }
+// where a shot or a blade really meets the model: the triangles each bone carries, turned to where that bone is now
+function kitTris(K) {
+  if (K.tris) return K.tris;
+  const g = K.geo, P = g.attributes.position, si = g.attributes.skinIndex.array, sw = g.attributes.skinWeight.array, ix = g.index.array, nv = P.count;
+  const dom = new Uint8Array(nv);
+  for (let v = 0; v < nv; v++) { let b = 0, w = -1; for (let k = 0; k < 4; k++) if (sw[v * 4 + k] > w) { w = sw[v * 4 + k]; b = si[v * 4 + k]; } dom[v] = b; }
+  const lists = K.names.map(() => []);
+  for (let t = 0; t < ix.length; t += 3) {
+    const a = ix[t], b = ix[t + 1], c = ix[t + 2], bone = dom[a] === dom[b] || dom[a] === dom[c] ? dom[a] : dom[b] === dom[c] ? dom[b] : dom[a], L = lists[bone];
+    for (const v of [a, b, c]) L.push(P.getX(v), P.getY(v), P.getZ(v));
+  }
+  return K.tris = lists.map(L => {
+    const v = new Float32Array(L), c = new THREE.Vector3(), n = v.length / 3; let r = 0;
+    for (let i = 0; i < v.length; i += 3) { c.x += v[i]; c.y += v[i + 1]; c.z += v[i + 2]; }
+    c.divideScalar(n || 1); for (let i = 0; i < v.length; i += 3) r = Math.max(r, Math.hypot(v[i] - c.x, v[i + 1] - c.y, v[i + 2] - c.z));
+    return { v, c, r };
+  });
+}
+function modelHit(d, ray, part) {
+  const m = d.model; if (!m) return null;
+  const K = m.userData.kit, T = kitTris(K), B = m.skeleton.bones; let best = null, bd = Infinity;
+  for (const n of new Set([part, PARENT[part], ...(KIDS[part] || [])])) {
+    if (!n || (n === 'head' && d.popped.head)) continue;
+    const i = K.idx[n]; if (i === undefined || !T[i].v.length) continue;
+    const t = T[i], v = t.v; _wM.multiplyMatrices(B[i].matrixWorld, K.inv[i]);
+    _wa.copy(t.c).applyMatrix4(_wM); if (ray.distanceSqToPoint(_wa) > (t.r * _wM.getMaxScaleOnAxis()) ** 2) continue;
+    for (let k = 0; k < v.length; k += 9) {
+      _wa.set(v[k], v[k + 1], v[k + 2]).applyMatrix4(_wM); _wb.set(v[k + 3], v[k + 4], v[k + 5]).applyMatrix4(_wM); _wc.set(v[k + 6], v[k + 7], v[k + 8]).applyMatrix4(_wM);
+      if (!ray.intersectTriangle(_wa, _wb, _wc, true, _wh)) continue;
+      const dd = ray.origin.distanceToSquared(_wh); if (dd >= bd) continue;
+      bd = dd; best = { point: _wh.clone(), n: _wb.clone().sub(_wa).cross(_wc.clone().sub(_wa)).normalize(), part: n };
+    }
+  }
+  return best;
+}
+// the eyes, as directions from the middle of the head (the head faces +z)
+const EYES = [new THREE.Vector3(.075, 0, .167).normalize(), new THREE.Vector3(-.075, 0, .167).normalize()];
+function inEye(d, p) {
+  const H = d.parts.head; _wa.set(p.x - H.position.x, p.y - H.position.y, p.z - H.position.z).applyQuaternion(_gq.set(-H.quaternion.x, -H.quaternion.y, -H.quaternion.z, H.quaternion.w)).normalize();
+  return EYES.some(e => e.angleTo(_wa) < .27);
+}
+// ---- too much: the head pops, or the whole body bursts apart
+function burst(d, p, s) {
+  const gy = d.gy > -90 ? d.gy : 0;
+  for (let i = 0; i < 5 + 4 * s; i++) emit(p, { color: i % 2 ? 0x9c1a1f : 0x7e0c12, life: rand(.5, .9), size: rand(.25, .42) * s, grow: 1.6, vx: rand(-1.6, 1.6) * s, vy: rand(-.2, 1.4), vz: rand(-1.6, 1.6) * s, op: .6, drag: 2.6 });
+  for (let i = 0; i < 26 * s; i++) { const a = rand(0, 6.28), sp = rand(1, 5) * Math.sqrt(s); bloodDrop(p, Math.cos(a) * sp, rand(.8, 5), Math.sin(a) * sp, rand(.05, .13), .5, gy); }
+  for (let i = 0; i < 10 * s; i++) emit(p, { color: 0x5e070b, life: rand(.9, 1.4), size: rand(.07, .14), vx: rand(-4, 4) * s, vy: rand(1.5, 5.5), vz: rand(-4, 4) * s, grav: 9.8, drag: .3 });
+  GORE.q.push({ at: simT + .35, x: p.x, y: p.y + .3, z: p.z, s: .9 * s });
+  for (let i = 0; i < 8 * s; i++) { const a = rand(0, 6.28), r = rand(.4, 1.6) * s; GORE.q.push({ at: simT + rand(.3, .8), x: p.x + Math.cos(a) * r, y: p.y + .3, z: p.z + Math.sin(a) * r, s: rand(.25, .55) }); }
+  sfx.gush && sfx.gush(p); shake(.25 * s / (1 + camera.position.distanceTo(p) / 12));
+}
+function popHead(d) {
+  if (d.popped.head) return;
+  if (!d.lost.head) sever(d, 'head', true);
+  const H = d.parts.head, p = new THREE.Vector3(H.position.x, H.position.y, H.position.z), c = d.cuts.find(c => c.part === 'head');
+  d.popped.head = true; // the head's body leaves the world on the next step
+  if (c) { c.gone = true; c.caps[1].m.visible = false; }
+  for (const w of d.wounds) if (w.part === 'head') w.m.visible = false;
+  if (d.model) splitModel(d);
+  burst(d, p, .8); die(d);
+  if (d === selected) scanDirty = true;
+}
+function popBody(d) {
+  if (d.popped.body) return; d.popped.body = true;
+  const B = d.parts.belly.position, c = new THREE.Vector3(B.x, B.y, B.z);
+  // every joint lets go, the outer ones first, so each part flies off on its own
+  for (let i = JOINT_DEF.length - 1; i >= 0; i--) { const n = JOINT_DEF[i][1]; if (!d.lost[n]) sever(d, n, true); }
+  for (const b of d.list) {
+    const dx = b.position.x - c.x, dy = b.position.y - c.y, dz = b.position.z - c.z, l = Math.hypot(dx, dy, dz) || 1, s = rand(3, 6);
+    b.velocity.x += dx / l * s; b.velocity.y += dy / l * s * .5 + rand(2, 4.5); b.velocity.z += dz / l * s;
+    b.angularVelocity.x += rand(-9, 9); b.angularVelocity.y += rand(-9, 9); b.angularVelocity.z += rand(-9, 9);
+  }
+  if (d.model) splitModel(d);
+  burst(d, c, 1.6); die(d);
+  if (d === selected) scanDirty = true;
+}
+
 
 // ================= physics step hooks
 let simT = 0, focus = new THREE.Vector3(0, 1, 0);
@@ -4111,7 +4266,7 @@ const STEP = 1 / 60, chainUp = new THREE.Vector3(0, 1, 0);
 let last = performance.now(), acc = 0, failed = false, scanT = 0;
 const flopBtn = $('#bFlop');
 function visuals(dt, t) {
-  stepParticles(dt); weaponVisuals(dt); goreVisuals();
+  stepParticles(dt); weaponVisuals(dt);
   for (let i = flashes.length - 1; i >= 0; i--) { const f = flashes[i]; f.t += dt; const k = f.t / .45; if (k >= 1) { scene.remove(f.m); f.m.material.dispose(); flashes.splice(i, 1); continue; } f.m.scale.setScalar(f.R * (.2 + k * .75)); f.m.material.opacity = .9 * (1 - k); }
   boomLight.intensity *= Math.exp(-dt * 9);
   FAN.blades.rotation.z -= dt * 14 * FAN.p;
@@ -4167,7 +4322,7 @@ function frame(t) {
     if (n === 3) acc = 0;
     for (const l of links) { l.obj.position.copy(l.body.position); l.obj.quaternion.copy(l.body.quaternion); }
     visuals(dt, t / 1000);
-    drawPeople();
+    drawPeople(); goreVisuals();
     placeCamera(dt);
     renderer.render(scene, camera);
   } catch (err) { failed = true; console.error(err); toast('Something broke. Reload to keep playing.', 'small'); }

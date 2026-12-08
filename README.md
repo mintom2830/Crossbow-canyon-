@@ -27,6 +27,9 @@ The people's 3D models are in `flop-lab/models/`, so serve the `flop-lab` folder
 - **Blood and gore** (on by default; switch it off in the Lab menu). It is cartoon-style: plain red, no bones or insides.
   - Other people can die for good: when the head, chest or stomach has nothing left, or the whole body is badly hurt. A dead person stays down, their heart stops on the scanner, and the KO still counts.
   - A hard hit from a weapon or an explosion on an arm, leg, foot or the head that has nothing left takes it off at the joint, with everything further out (an arm takes the forearm with it). Losing a part kills them. The cut-off piece is a loose thing you can grab, carry and throw, and both cut ends get a plain red cap. Bumps and falls never take parts off.
+  - One bullet to the brain kills on the spot. A shot to an eye is different: about four times in ten they live through it and are only knocked out.
+  - Every bullet leaves a hole on the person's body or clothes where it hit, and the knife leaves a cut along the line of the swing. Holes and cuts move with the body and drip blood. They go away once a living person's part has healed, and Revive clears them all.
+  - Too much: keep shooting a head (three pistol shots will do it) and it pops in a burst of red; pour enough into the body, or set a bomb or a rocket off right against it, and the whole body bursts apart, every part flying off on its own.
   - Hits spray red drops that leave splats where they land, wounded people drip as they run off, cut ends bleed for a few seconds, and a pool spreads slowly under anyone dead.
   - Revive (R) puts every part back and stands everyone up whole. You never die or lose parts yourself; you only get knocked out.
   - With it off, weapons and other tools only knock people out, as before, and the blood is cleared.
