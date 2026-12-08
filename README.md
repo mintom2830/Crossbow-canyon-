@@ -16,14 +16,20 @@ The people's 3D models are in `flop-lab/models/`, so serve the `flop-lab` folder
   - **Push** shoves whoever is in front of you, and **Fall** makes you go limp.
   - **View** blends smoothly between first person and the camera behind you. The camera pulls in when a wall gets in the way.
   - **Crouch**, **Run**, and the big arrow to jump.
-- The buttons on the left are Revive (stand everyone back up), Scan (the body scanner), Tools (pick a tool) and Lab (reset the yard, unlock every tool, sound on or off, how to play).
+- The buttons on the left are Revive (stand everyone back up, whole again), Scan (the body scanner), Tools (pick a tool) and Lab (reset the yard, unlock every tool, sound on or off, blood and gore on or off, how to play).
 - The tool you're holding sits at the bottom of the screen; tap it to pick another: Grab, Smack, Spawn, Cannon, Anvil, Bomb, Rocket, Balloon, Knife, Pistol, Shotgun. Tap a person or a prop to use it there, or press Use to use it on what's ahead.
 - Knock people out (KO) to unlock the bigger tools. The bar at the top shows the next tool and how many KOs it needs. Your KO count is saved in the browser.
 - Three weapons are free from the start: **Knife**, **Pistol** and **Shotgun**. You hold the one you pick in your hand, in third and first person.
   - Tap where to hit or shoot, or press Use to aim at whoever is ahead. In first person you aim with the crosshair.
   - The knife slashes whatever is just in front of you. The pistol fires one bullet at a time (12 to a magazine) and the shotgun a spread of pellets (6 shells) that pushes hard up close. Both reload by themselves; the number on the tool shows the rounds left.
-  - Each bullet is a real ray that stops at the first thing in its way and pushes it. Hits make people flinch, stagger, fall or get knocked out, and they wake up later as with every other tool. Gunshots send everyone nearby running.
-  - It stays non-graphic: no blood or wounds. Bullets leave holes in props and scenery, wood splinters, and a crate breaks into planks after a few cuts or shots.
+  - Each bullet is a real ray that stops at the first thing in its way and pushes it. Hits make people flinch, stagger, fall or get knocked out. Gunshots send everyone nearby running.
+  - Bullets leave holes in props and scenery, wood splinters, and a crate breaks into planks after a few cuts or shots.
+- **Blood and gore** (on by default; switch it off in the Lab menu). It is cartoon-style: plain red, no bones or insides.
+  - Other people can die for good: when the head, chest or stomach has nothing left, or the whole body is badly hurt. A dead person stays down, their heart stops on the scanner, and the KO still counts.
+  - A hard hit from a weapon or an explosion on an arm, leg, foot or the head that has nothing left takes it off at the joint, with everything further out (an arm takes the forearm with it). Losing a part kills them. The cut-off piece is a loose thing you can grab, carry and throw, and both cut ends get a plain red cap. Bumps and falls never take parts off.
+  - Hits spray red drops that leave splats where they land, wounded people drip as they run off, cut ends bleed for a few seconds, and a pool spreads slowly under anyone dead.
+  - Revive (R) puts every part back and stands everyone up whole. You never die or lose parts yourself; you only get knocked out.
+  - With it off, weapons and other tools only knock people out, as before, and the blood is cleared.
 - Keys: E use, G grab and throw, F push, X fall, C view, Ctrl crouch, Shift run, Space jump, V scan, R revive everyone, 1–9, 0 and - tools, T tools, L lab, Q and Z turn the camera.
 
 ### The people

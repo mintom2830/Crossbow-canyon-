@@ -225,6 +225,7 @@ ul.bld span{grid-column:1/-1;opacity:.8}
       <button data-ev="reset">Reset the yard</button>
       <button data-ev="unlock">Unlock every tool</button>
       <button data-ev="sound" id="bSnd">Sound <b id="sndLbl">On</b></button>
+      <button data-ev="gore" id="bGore">Blood and gore <b id="goreLbl">On</b></button>
       <button data-ev="help">How to play</button>
     </div>
   </div>
@@ -1510,7 +1511,7 @@ class Dummy {
     this.look = makeLook(this.id, player); this.cols = lookCols(this.look);
     this.persona = player ? { name: 'You', speed: 1, sturdy: 1.25, smile: .3 } : (PERSONAS.find(p => p.name === this.look.persona) || PERSONAS[(this.id - 1) % PERSONAS.length]);
     this.sturdy = this.persona.sturdy;
-    this.parts = {}; this.list = []; this.joints = []; this.J = {}; this.cond = {}; this.flinch = {};
+    this.parts = {}; this.list = []; this.joints = []; this.J = {}; this.cond = {}; this.flinch = {}; this.lost = {}; this.cuts = []; this.limbs = null; this.deceased = false;
     this.state = 'up'; this.stateT = 0; this.str = 1; this.balance = 100; this.stamina = 100; this.hurtT = 99; this.still = 0;
     this.ko = false; this.koT = 0; this.downT = 0; this.grabbed = false; this.flopped = false; this.hold = null; this.seat = null;
     this.yaw = yaw; this.v = { x: 0, z: 0 }; this.want = { x: 0, z: 0, speed: 0 }; this.crouch = 0; this.wantJump = false; this.jumpCD = 0;
@@ -1590,11 +1591,19 @@ class Dummy {
     this.balance -= power * 9 / this.sturdy;
     if (this.balance <= 0) this.fall(1.3); else if (this.state === 'up') this.setState('stumble');
   }
-  hurt(part, dmg) {
-    if (dmg <= 0 || this.dead) return;
+  // how: 'shot', 'blade' or 'blast' for weapons and explosions (only those can take a part off); nothing for bumps and falls
+  hurt(part, dmg, how) {
+    if (dmg <= 0 || this.dead || this.lost[part]) return;
     const k = part === 'head' ? 1.5 : part === 'chest' || part === 'belly' ? 1.15 : 1, before = this.cond[part];
-    this.cond[part] = Math.max(0, before - dmg * k); this.hurtT = 0; this.express('hurt', 1); if (dmg > 8 && Math.random() < .5) say(this, 'hurt');
-    if (before >= 35 && this.cond[part] < 35) { sfx.crack(this.parts[part].position); if (this.player) toast(`You hurt your ${PART_LABEL[part]}`, 'small'); }
+    this.cond[part] = Math.max(0, before - dmg * k); this.hurtT = 0;
+    if (!this.deceased) { this.express('hurt', 1); if (dmg > 8 && Math.random() < .5) say(this, 'hurt'); }
+    if (before >= 35 && this.cond[part] < 35 && !this.deceased) { sfx.crack(this.parts[part].position); if (this.player) toast(`You hurt your ${PART_LABEL[part]}`, 'small'); }
+    if (goreOn(this)) {
+      if (how) bleed(this, part, how === 'blast' ? 4 : 6);
+      // with blood and gore on, people can die for good, and a hard hit on a part that has nothing left takes it off
+      if (how && CUTS[part] && this.cond[part] <= 0 && dmg * k >= 15) sever(this, part);
+      if (!this.deceased && (this.cond.head <= 0 || this.cond.chest <= 0 || this.cond.belly <= 0 || this.avg() < 30 || this.cuts.length)) die(this);
+    }
     if (!this.ko && (this.cond.head < 10 || this.cond.chest < 10 || this.avg() < 45 || (part === 'head' && dmg * k > 45))) this.knockout();
     if (this === selected) scanDirty = true;
   }
@@ -1607,6 +1616,11 @@ class Dummy {
   effects() {
     const c = this.cond, out = [];
     // [tag, short detail, what it does]
+    if (this.deceased) {
+      out.push(['Dead', '', 'Revive (R) brings them back']);
+      for (const k of this.cuts) out.push(['Lost', PART_LABEL[k.part], 'Comes back with Revive']);
+      return out;
+    }
     if (this.ko) out.push(['Out cold', `${Math.max(1, Math.ceil(this.koT))} s`, 'Wakes up on its own']);
     if (this.limping) out.push(['Limping', this.legL < this.legR ? 'left' : 'right', 'Sore leg: slower, no sprinting']);
     if (Math.min(c.armL, c.foreL) < 35) out.push(['Weak arm', 'left', 'The arm hangs limp for now']);
@@ -1621,7 +1635,7 @@ class Dummy {
   // seconds until a part is back to "fine"
   healIn(n) { const c = this.cond[n]; return c >= 70 ? 0 : Math.max(0, 5 - this.hurtT) + (70 - c) / (2.2 * (this.state === 'sit' ? 2.5 : 1)); }
   beat(dt) {
-    const tgt = this.ko ? 50 : !this.active ? 118 : 66 + this.speed * 9 + (100 - this.stamina) * .4 + (100 - this.avg()) * .4;
+    const tgt = this.deceased ? 0 : this.ko ? 50 : !this.active ? 118 : 66 + this.speed * 9 + (100 - this.stamina) * .4 + (100 - this.avg()) * .4;
     this.bpm += (tgt - this.bpm) * Math.min(1, dt * .8);
     this.beatP = (this.beatP + dt * this.bpm / 60) % 1;
   }
@@ -1638,6 +1652,8 @@ class Dummy {
     if (this.player) toast('Back on your feet', 'small');
   }
   revive() {
+    if (this.cuts.length) mend(this);
+    this.deceased = false; this.bleeds = null; this.pool = null;
     for (const n of PART_NAMES) this.cond[n] = 100;
     this.ko = false; this.koSprite.visible = false; this.flopped = false; this.stamina = 100; this.balance = 100;
     if (!this.active) this.setState('getup');
@@ -2047,6 +2063,7 @@ class Dummy {
     this.str = Math.max(0, this.str - dt * 7);
     const k = Math.min(1, dt * (st === 'ko' ? 2 : 4));
     for (const j of this.joints) {
+      if (j.cut) continue;
       const wa = j.bodyA.angularVelocity, wb = j.bodyB.angularVelocity, r = j.bodyB.I / j.bodyA.I * .5;
       const x = (wb.x - wa.x) * k, y = (wb.y - wa.y) * k, z = (wb.z - wa.z) * k;
       wb.x -= x * .5; wb.y -= y * .5; wb.z -= z * .5; wa.x += x * r; wa.y += y * r; wa.z += z * r;
@@ -2068,6 +2085,7 @@ class Dummy {
     if (this.hold) letGo(this);
     for (const j of this.joints) world.removeConstraint(j);
     for (const b of this.list) world.removeBody(b);
+    for (const c of this.cuts) for (const k of c.caps) k.m.removeFromParent();
     freeSlot(this); undress(this); scene.remove(this.koSprite); drop(dummies, this); if (this.bubble) this.bubble.remove();
     if (grab && grab.d === this) endGrab();
     for (const d of dummies) if (d.hold && d.hold.d === this) letGo(d);
@@ -2283,9 +2301,10 @@ function reachAhead(d) {
 }
 function pickUp(d, b) {
   if (!b || d.hold) return false;
-  const o = b.userData && b.userData.dummy;
+  // a part that came off is just a thing to carry
+  const o = b.userData && !b.lost && b.userData.dummy, piece = b.lost && b.userData.dummy ? b.userData.dummy.cuts.find(c => c.bodies.includes(b)) : null;
   if (!o && b.mass > 45) { if (d.player) toast('Too heavy to lift. Try pushing it', 'small'); return false; }
-  const body = o ? o.parts.chest : b, list = o ? o.list : [b], mass = o ? o.list.reduce((m, p) => m + p.mass, 0) : b.mass;
+  const body = o ? o.parts.chest : b, list = o ? o.list.filter(p => !p.lost) : piece ? piece.bodies : [b], mass = list.reduce((m, p) => m + p.mass, 0);
   if (o) { if (o.hold) letGo(o); o.grabbed = true; o.seat = null; }
   for (const p of list) { p.heldBy = d; p.wakeUp(); }
   d.hold = { cs: [], d: o, body, list, mass, k: o ? .55 : clamp(1.05 - mass / 60, .5, 1), t: 0 };
@@ -2324,7 +2343,7 @@ function letGo(d, throwIt) {
   if (h.d) { h.d.grabbed = false; }
   if (throwIt && !d.dead) {
     const fx = Math.sin(d.yaw), fz = Math.cos(d.yaw), k = clamp(12 / h.mass, .3, 1);
-    if (h.d) { h.d.addVel(fx * 8, 3.4, fz * 8); h.d.fall(1.5); } else { h.body.velocity.x += fx * 9 * k; h.body.velocity.y += 3.5 * k; h.body.velocity.z += fz * 9 * k; }
+    if (h.d) { for (const p of h.list) { p.velocity.x += fx * 8; p.velocity.y += 3.4; p.velocity.z += fz * 8; } h.d.fall(1.5); } else { h.body.velocity.x += fx * 9 * k; h.body.velocity.y += 3.5 * k; h.body.velocity.z += fz * 9 * k; }
   } else if (h.d) h.d.fall(1);
 }
 function spawnDummy(x, y, z, yaw = rand(0, 6.28)) {
@@ -2569,16 +2588,16 @@ function dress(d) {
   const m = new THREE.SkinnedMesh(K.geo, K.mat);
   m.bind(new THREE.Skeleton(bones, K.inv.map(x => x.clone())), ID4);
   m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true; m.matrixAutoUpdate = false; m.userData.kit = K;
-  scene.add(m); d.model = m; poseModel(d, false);
+  scene.add(m); d.model = m; if (d.cuts.length) splitModel(d); poseModel(d, false);
 }
-function undress(d) { if (!d.model) return; scene.remove(d.model); d.model.skeleton.dispose(); d.model = null; }
+function undress(d) { if (!d.model) return; unsplitModel(d); scene.remove(d.model); d.model.skeleton.dispose(); d.model = null; }
 function poseModel(d, hideHead) {
   const m = d.model, K = m.userData.kit, B = m.skeleton.bones;
   for (let i = 0; i < B.length; i++) { const n = K.names[i], b = d.parts[n]; B[i].matrixWorld.compose(_dp.copy(b.position), _dq.copy(b.quaternion), hideHead && n === 'head' ? TINY3 : ONE3); }
   const ch = d.parts.chest, cC = K.C.chest;
   for (const s of 'LR') {
     const pm = K.piv['shoulder' + s], pe = K.piv['elbow' + s], ia = K.idx['arm' + s], iF = K.idx['fore' + s];
-    if (!pm || !pe || ia === undefined || iF === undefined) continue;
+    if (!pm || !pe || ia === undefined || iF === undefined || d.lost['arm' + s]) continue; // an arm that came off is drawn just as its parts lie
     const cA = K.C['arm' + s], cF = K.C['fore' + s], ar = d.parts['arm' + s], fo = d.parts['fore' + s];
     // upper arm: the chest carries the model's shoulder, and the arm turns about it as far as the physics arm has turned from the chest
     _qa.copy(ch.quaternion).invert().multiply(_qb.copy(ar.quaternion));
@@ -2586,6 +2605,7 @@ function poseModel(d, hideHead) {
       .multiply(_mt.makeTranslation(pm.x - cC.x, pm.y - cC.y, pm.z - cC.z)).multiply(_mr.makeRotationFromQuaternion(_qa))
       .multiply(_mt.makeTranslation(cA.x - pm.x, cA.y - pm.y, cA.z - pm.z));
     // forearm: the same about the model's elbow
+    if (d.lost['fore' + s]) continue;
     _qa.copy(ar.quaternion).invert().multiply(_qb.copy(fo.quaternion));
     B[iF].matrixWorld.copy(MA).multiply(_mt.makeTranslation(pe.x - cA.x, pe.y - cA.y, pe.z - cA.z)).multiply(_mr.makeRotationFromQuaternion(_qa))
       .multiply(_mt.makeTranslation(cF.x - pe.x, cF.y - pe.y, cF.z - pe.z));
@@ -2668,7 +2688,7 @@ function explode(p, R = 8, power = 17, dmg = 90) {
     const f = 1 - d / R, dd = b.userData && b.userData.dummy; _v.set(dx, dy + 1.2, dz); _v.normalize();
     const k = dd ? power * f : power * f * Math.min(1, 40 / b.mass);
     b.velocity.x += _v.x * k; b.velocity.y += _v.y * k; b.velocity.z += _v.z * k; b.wakeUp();
-    if (dd) { dd.hurt(b.userData.part, dmg * f * .5); hit.add(dd); b.angularVelocity.x += rand(-8, 8) * f; b.angularVelocity.z += rand(-8, 8) * f; }
+    if (dd) { dd.hurt(b.userData.part, dmg * f * .5, 'blast'); hit.add(dd); b.angularVelocity.x += rand(-8, 8) * f; b.angularVelocity.z += rand(-8, 8) * f; }
   }
   for (const d of hit) d.stunFor(4);
 }
@@ -2748,8 +2768,8 @@ function smack(hit, dir) {
 
 // ================= weapons: a knife, a pistol and a shotgun, free from the start and held in your right hand
 // They hit for real: each bullet is a ray from your shoulder to what you aimed at that stops at the first thing in its way
-// and pushes it, and the knife reaches whatever is just in front of you. Hits on people stay non-graphic and work like
-// every other tool here: they flinch, stagger, fall or are knocked out and wake up later, with no blood or wounds.
+// and pushes it, and the knife reaches whatever is just in front of you. Hits on people work like every other tool here:
+// they flinch, stagger, fall or are knocked out; with blood and gore on (further down) they bleed and can die.
 // Wood splinters and crates break into planks; bullets leave holes in props and scenery.
 const WPN = {
   knife: { melee: true, cd: .36, reach: 1.3, dmg: 24, imp: 2.5, crate: 36, verb: 'Slash' },
@@ -2761,6 +2781,7 @@ const heldWpn = () => player && !player.dead && !player.hold && WPN[state.tool] 
 for (const [n, l] of Object.entries({ Cheerful: ['Whoa, is that real?!', 'Hey, careful with that!'], Grumpy: ['Put that thing away!', 'Are you serious?!'], Nervous: ['Eek! Run!', "Don't shoot!"],
   Curious: ['Was that a gunshot?!', 'Whoa, I am out of here!'], Sleepy: ["Wha-! I'm awake!", 'Too loud!'], 'Show-off': ['Missed me!', 'Ha, too slow!'] })) if (LINES[n]) LINES[n].shot = l;
 Object.assign(sfx, {
+  splat(p) { const k = near(p); noise(.2, 'bandpass', 1500, 260, .8 * k, 2.4); noise(.09, 'lowpass', 520, 110, .55 * k); },
   shot(p) { const k = near(p); noise(.24, 'lowpass', 5200, 240, 1.1 * k, .9); noise(.05, 'highpass', 2600, 5200, .7 * k); tone(150, .12, .45 * k, 'sine', 45); },
   blast(p) { const k = near(p); noise(.55, 'lowpass', 3200, 110, 1.25 * k, .8); noise(.08, 'highpass', 1800, 4500, .8 * k); tone(95, .3, .6 * k, 'sine', 32); },
   swish(p) { noise(.17, 'bandpass', 900, 3800, .4 * near(p), 2.2); },
@@ -2880,9 +2901,9 @@ function fxWood(p, n, k = 6) {
 }
 function fxSpark(p, n) { for (let i = 0; i < 7; i++) emit(p, { color: 0xffd27a, add: true, star: true, life: rand(.12, .28), size: rand(.05, .09), vx: n.x * 4 + rand(-3, 3), vy: n.y * 4 + rand(-1, 3), vz: n.z * 4 + rand(-3, 3), grav: 12, drag: .4 }); }
 function fxDust(p, n) { for (let i = 0; i < 3; i++) emit(p, { color: 0xb9b3a7, life: rand(.5, .9), size: rand(.14, .26), grow: 1.7, vx: n.x * rand(.6, 1.7) + rand(-.3, .3), vy: n.y * rand(.6, 1.7) + rand(0, .5), vz: n.z * rand(.6, 1.7) + rand(-.3, .3), op: .6 }); }
-function fxHit(p, dir) {
-  emit(p, { color: 0xfff4d6, add: true, star: true, life: .12, size: .32, drag: 0 });
-  for (let i = 0; i < 3; i++) emit(p, { color: 0xdcd6cc, life: rand(.3, .55), size: rand(.1, .18), grow: 1.3, vx: -dir.x * rand(.4, 1.4) + rand(-.4, .4), vy: rand(.2, .9), vz: -dir.z * rand(.4, 1.4) + rand(-.4, .4), op: .6 });
+function fxHit(p, dir, red) {
+  emit(p, { color: red ? 0xffc9b8 : 0xfff4d6, add: true, star: true, life: .12, size: red ? .22 : .32, drag: 0 });
+  for (let i = 0; i < 3; i++) emit(p, { color: red ? 0xa8242a : 0xdcd6cc, life: rand(.3, .55), size: rand(.1, .18), grow: 1.3, vx: -dir.x * rand(.4, 1.4) + rand(-.4, .4), vy: rand(.2, .9), vz: -dir.z * rand(.4, 1.4) + rand(-.4, .4), op: .6 });
 }
 
 // ---- crates take damage and break into planks
@@ -2929,10 +2950,11 @@ function bulletHit(h, dir, W, dist) {
   if (d) {
     const part = b.userData.part, leg = /^(thigh|shin|foot)/.test(part);
     impulse(b, dir, W.imp * fall, p);
-    d.hurt(part, (part === 'head' ? W.head : W.dmg) * fall);
+    d.hurt(part, (part === 'head' ? W.head : W.dmg) * fall, 'shot');
     if (!d.ko && d.active) d.shove(dir.x, dir.z, W.shove * fall * (leg ? 1.7 : 1));
     if (d.mind) d.mind.pushed = simT;
-    fxHit(p, dir); sfx.thump(p); return;
+    const red = goreOn(d); fxHit(p, dir, red); if (red) bloodSpray(d, p, dir, W.pellets > 1 ? 3 : 7);
+    sfx.thump(p); return;
   }
   if (b.type === CANNON.Body.DYNAMIC) impulse(b, dir, W.imp * fall * Math.min(1, b.mass / 4 + .3), p);
   if (isWood(h)) { fxWood(p, h.n, 5); markAt(h, holeG, DM.hole); markAt(h, ringG, DM.chip); damageCrate(b, W.crate * fall, dir); sfx.wood(p); }
@@ -2986,17 +3008,19 @@ function slashHit() {
   for (const b of world.bodies) {
     if (b.type !== CANNON.Body.DYNAMIC) continue; const dd = b.userData && b.userData.dummy; if (dd === player) continue;
     const r = dd ? .12 : b.crate ? .55 : .25, dx = b.position.x - c.x, dy = b.position.y - c.y, dz = b.position.z - c.z, along = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx);
-    if (along < -.05 || along > W.reach + r || side > .5 + r * .6 || dy < -1.05 || dy > .7) continue;
+    if (along < -.05 || along > W.reach + r || side > .5 + r * .6 || dy < (dd && dd.ko ? -1.4 : -1.05) || dy > .7) continue;
     // the body and arms before the head
-    const part = dd && b.userData.part, s = along - r + side * .7 + (part === 'head' ? .25 : part && !/chest|belly|pelvis/.test(part) ? .06 : 0); if (s < bs) { bs = s; best = b; }
+    const part = dd && b.userData.part, s = along - r + side * .7 + (!part || dd.ko ? 0 : part === 'head' ? .25 : !/chest|belly|pelvis/.test(part) ? .06 : 0); if (s < bs) { bs = s; best = b; }
   }
   if (!best) return;
   const dir = new THREE.Vector3(fx, 0, fz), d = best.userData && best.userData.dummy, p = new THREE.Vector3(best.position.x, best.position.y, best.position.z);
   if (d) {
-    impulse(best, dir, W.imp, p); d.hurt(best.userData.part, W.dmg);
+    const part = best.userData.part, red = goreOn(d);
+    impulse(best, dir, W.imp, p); d.hurt(part, W.dmg * (red && !/chest|belly|pelvis/.test(part) ? 1.4 : 1), 'blade');
     if (!d.ko && d.active) d.shove(fx, fz, .7);
     if (d.mind) d.mind.pushed = simT;
-    fxHit(p, dir); sfx.thump(p); sfx.smack(p); return;
+    fxHit(p, dir, red); if (red) bloodSpray(d, p, new THREE.Vector3(fz * wpn.side, 0, -fx * wpn.side), 6);
+    sfx.thump(p); sfx.smack(p); return;
   }
   // a crate or a prop: find the face the blade meets and cut it
   const o = new THREE.Vector3(c.x, c.y + .1, c.z), to = p.clone().sub(o).normalize(), h = shotRay(o, to, 3, player);
@@ -3057,11 +3081,207 @@ function weaponVisuals(dt) {
   if (txt !== wpn.shown) { wpn.shown = txt; const a = $('#ammo'); if (a) { a.textContent = txt; a.classList.toggle('rl', txt === '…'); } }
 }
 
+// ================= blood and gore (Lab menu switch): people can die for good, lose an arm, a leg or the head to a hard
+// hit, and bleed. Kept cartoon-style: drops, splats and pools of plain red, and a plain red cap where a part came off.
+// Only other people (never you); Revive brings everyone back whole.
+const goreOn = d => state.gore && d && !d.player;
+const GORE = { q: [], marks: [], pools: [], cutR: { head: .085, arm: .075, fore: .062, thigh: .105, shin: .08, foot: .064 } };
+const KIDS = {}; for (const [a, c] of JOINT_DEF) (KIDS[a] = KIDS[a] || []).push(c);
+const PARENT = Object.fromEntries(JOINT_DEF.map(([a, c]) => [c, a]));
+const below = n => [n, ...(KIDS[n] || []).flatMap(below)];
+const CUTS = { head: 1, armL: 1, foreL: 1, thighL: 1, shinL: 1, footL: 1, armR: 1, foreR: 1, thighR: 1, shinR: 1, footR: 1 };
+const BLOOD = [0x8e0d12, 0x7a0a0e, 0xa3141a];
+// a splat: a round middle, a ring of lumps and a few flecks, white on clear so the material gives the red
+const splatTex = ctex(128, 128, g => {
+  let s = 7; const R = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  g.fillStyle = '#fff';
+  const blob = (x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, 6.283); g.fill(); };
+  blob(64, 64, 25);
+  for (let i = 0; i < 14; i++) { const a = R() * 6.283, d = 18 + R() * 16; blob(64 + Math.cos(a) * d, 64 + Math.sin(a) * d, 5 + R() * 9); }
+  for (let i = 0; i < 12; i++) { const a = R() * 6.283, d = 38 + R() * 22; blob(64 + Math.cos(a) * d, 64 + Math.sin(a) * d, 1.5 + R() * 3); }
+});
+const poolTex = ctex(128, 128, g => {
+  let s = 11; const R = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  g.fillStyle = '#fff'; g.beginPath(); g.arc(64, 64, 36, 0, 6.283); g.fill();
+  for (let i = 0; i < 9; i++) { const a = R() * 6.283, d = 24 + R() * 14; g.beginPath(); g.arc(64 + Math.cos(a) * d, 64 + Math.sin(a) * d, 12 + R() * 12, 0, 6.283); g.fill(); }
+});
+const bloodMat = (map, c, o) => new THREE.MeshStandardMaterial({ map, color: c, roughness: .28, metalness: 0, transparent: true, opacity: o, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+const BM = { splat: [bloodMat(splatTex, 0x7c0a0e, .92), bloodMat(splatTex, 0x93121a, .88)], pool: bloodMat(poolTex, 0x6a080c, .94) };
+const flatG = new THREE.PlaneGeometry(1, 1);
+const capMat = new THREE.MeshStandardMaterial({ color: 0x8a0f14, roughness: .38, metalness: 0 }), stumpG = new THREE.SphereGeometry(1, 18, 10);
+const _gv = new THREE.Vector3(), _gq = new THREE.Quaternion(), _gm = new THREE.Matrix4(), _gs = new THREE.Vector3(), GUP = new THREE.Vector3(0, 1, 0);
+
+// a flat mark lying on whatever is under (x, z), looked for from height y down
+function bloodMark(x, y, z, size, pool) {
+  const gy = groundY(x, y, z); if (gy < -90) return null;
+  const hb = rayRes.body; if (hb && hb.type === CANNON.Body.DYNAMIC) return null; // nothing that moves; it would be left hanging
+  const n = rayRes.hitNormalWorld, m = new THREE.Mesh(flatG, pool ? BM.pool : BM.splat[Math.random() < .5 ? 0 : 1]);
+  m.position.set(x, gy + (pool ? .004 : .006), z); m.quaternion.setFromUnitVectors(_gv.set(0, 0, 1), _gs.set(n.x, n.y, n.z)); m.rotateZ(rand(0, 6.28));
+  m.scale.setScalar(size); m.renderOrder = 2; m.receiveShadow = true; scene.add(m);
+  if (!pool) { GORE.marks.push(m); while (GORE.marks.length > 220) GORE.marks.shift().removeFromParent(); }
+  return m;
+}
+// drops: little red beads that fall; some of them leave a splat where they land
+function bloodDrop(p, vx, vy, vz, size = rand(.05, .1), splat = .5, gyHint) {
+  emit(p, { color: BLOOD[(Math.random() * 3) | 0], life: rand(.7, 1.1), size, vx, vy, vz, grav: 9.8, drag: .25 });
+  if (Math.random() > splat) return;
+  const h = Math.max(.05, p.y - (gyHint ?? 0)), t = (vy + Math.sqrt(vy * vy + 19.6 * h)) / 9.8, k = Math.exp(-.25 * t);
+  GORE.q.push({ at: simT + t, x: p.x + vx * t * k, y: p.y + .3, z: p.z + vz * t * k, s: size * rand(2.4, 4.2) });
+}
+// a hit: a spray back toward the shooter and out the other way, plus a red mist
+function bloodSpray(d, p, dir, n = 7) {
+  const gy = d.gy > -90 ? d.gy : 0;
+  if (n > 4 || Math.random() < .35) emit(p, { color: 0x9c1a1f, life: rand(.3, .5), size: rand(.12, .2), grow: 1.3, vx: -dir.x * .6, vy: .3, vz: -dir.z * .6, op: .42, drag: 3 });
+  for (let i = 0; i < n; i++) {
+    const back = i % 3 === 0 ? -1 : 1, sp = back < 0 ? rand(.6, 1.8) : rand(1.2, 3.6);
+    bloodDrop(p, dir.x * sp * back + rand(-.7, .7), rand(.2, 2.2), dir.z * sp * back + rand(-.7, .7), rand(.045, .09), .55, gy);
+  }
+}
+// someone hurt keeps dripping from the wound for a while, and leaves a trail where they go
+function bleed(d, part, secs = 5) {
+  if (!goreOn(d)) return;
+  const L = d.bleeds || (d.bleeds = []), e = L.find(b => b.part === part);
+  if (e) e.t = Math.max(e.t, secs); else { L.push({ part, t: secs, next: 0 }); if (L.length > 4) L.shift(); }
+}
+function die(d) {
+  if (d.deceased || d.player) return;
+  if (!d.ko) d.knockout();
+  d.deceased = true; d.koT = Infinity; d.koSprite.visible = false; d.wantJump = false;
+  bleed(d, 'chest', 30);
+  if (d === selected) scanDirty = true;
+}
+// a part comes off at its joint, taking everything further out with it
+function sever(d, part) {
+  const j = d.J[part]; if (!j || j.cut || d.lost[part] || d.lost[j.bodyA.userData.part]) return;
+  world.removeConstraint(j); j.cut = true;
+  const set = below(part).filter(n => !d.lost[n]), bodies = set.map(n => d.parts[n]);
+  for (const n of set) { const b = d.parts[n]; d.lost[n] = true; b.lost = true; b.angularDamping = .65; d.cond[n] = 0; }
+  const key = part.replace(/[LR]$/, ''), r = GORE.cutR[key] || .07;
+  const nB = _gv.set(j.pivotB.x, j.pivotB.y, j.pivotB.z).normalize().clone();
+  const cut = { part, set, bodies, t0: simT, next: 0, caps: [stumpCap(j.bodyA, j.pivotA, nB.clone().negate(), r), stumpCap(j.bodyB, j.pivotB, nB, r)] };
+  d.cuts.push(cut);
+  // the piece springs away from the stump so the two don't sit inside each other
+  const A = j.bodyA.position, B = j.bodyB.position, dx = B.x - A.x, dy = B.y - A.y, dz = B.z - A.z, l = Math.hypot(dx, dy, dz) || 1;
+  for (const b of bodies) { b.velocity.x += dx / l * 1.6; b.velocity.y += dy / l * 1.6 + .8; b.velocity.z += dz / l * 1.6; }
+  // a gush from both sides of the cut
+  const w = j.bodyA.pointToWorldFrame(j.pivotA, new CANNON.Vec3()), p = new THREE.Vector3(w.x, w.y, w.z), gy = d.gy > -90 ? d.gy : 0;
+  for (let i = 0; i < 16; i++) bloodDrop(p, dx / l * rand(.5, 2.5) + rand(-1.2, 1.2), rand(.5, 2.6), dz / l * rand(.5, 2.5) + rand(-1.2, 1.2), rand(.05, .11), .6, gy);
+  emit(p, { color: 0x9c1a1f, life: .5, size: .32, grow: 1.5, op: .6, drag: 3 });
+  sfx.splat && sfx.splat(p);
+  // whoever was carrying the body now carries what is left of it
+  for (const o of dummies) if (o.hold && o.hold.d === d) o.hold.list = o.hold.list.filter(b => !b.lost);
+  if (d.model) splitModel(d);
+  if (d === selected) scanDirty = true;
+}
+function stumpCap(body, pv, nrm, r) {
+  const m = new THREE.Mesh(stumpG, capMat); m.matrixAutoUpdate = false; m.castShadow = true; m.receiveShadow = true; scene.add(m);
+  const L = new THREE.Matrix4().compose(new THREE.Vector3(pv.x, pv.y, pv.z), new THREE.Quaternion().setFromUnitVectors(GUP, nrm), new THREE.Vector3(r, r * .34, r));
+  const c = { m, body, L }; placeCap(c); return c;
+}
+function placeCap(c) { const b = c.body; _gm.compose(_gv.set(b.position.x, b.position.y, b.position.z), _gq.set(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w), ONE3); c.m.matrix.multiplyMatrices(_gm, c.L); }
+// the Meshy model: each lost piece becomes its own mesh on the same skeleton, and the body keeps only what is still on it
+function splitModel(d) {
+  const m = d.model, K = m.userData.kit, src = K.geo, nv = src.attributes.position.count;
+  const si = src.attributes.skinIndex.array, sw = src.attributes.skinWeight.array, ix = src.index.array;
+  const grp = K.names.map(n => d.cuts.findIndex(c => c.set.includes(n)) + 1), G = d.cuts.length + 1;
+  const vg = new Uint8Array(nv);
+  for (let v = 0; v < nv; v++) { let b = 0, w = -1; for (let k = 0; k < 4; k++) if (sw[v * 4 + k] > w) { w = sw[v * 4 + k]; b = si[v * 4 + k]; } vg[v] = grp[b]; }
+  const tris = Array.from({ length: G }, () => []);
+  for (let t = 0; t < ix.length; t += 3) { const a = vg[ix[t]], b = vg[ix[t + 1]], c = vg[ix[t + 2]], g = a === b || a === c ? a : b === c ? b : a; tris[g].push(ix[t], ix[t + 1], ix[t + 2]); }
+  const geos = tris.map((T, g) => {
+    // weights on bones outside the piece move to the piece's own root (or, for the body, to the nearest part still on)
+    const anchor = K.names.map((n, i) => { if (grp[i] === g) return i; if (g) return K.idx[d.cuts[g - 1].part]; let p = n; while (grp[K.idx[p]] !== 0) p = PARENT[p]; return K.idx[p]; });
+    const s2 = new Uint8Array(si.length); for (let i = 0; i < si.length; i++) s2[i] = anchor[si[i]];
+    const geo = new THREE.BufferGeometry();
+    for (const k of ['position', 'normal', 'uv']) if (src.attributes[k]) geo.setAttribute(k, src.attributes[k]);
+    geo.setAttribute('skinIndex', new THREE.BufferAttribute(s2, 4)); geo.setAttribute('skinWeight', src.attributes.skinWeight);
+    geo.setIndex(new THREE.BufferAttribute(nv < 65536 ? new Uint16Array(T) : new Uint32Array(T), 1));
+    geo.boundingSphere = src.boundingSphere; geo.boundingBox = src.boundingBox; return geo;
+  });
+  dropGeo(m.geometry, K); m.geometry = geos[0];
+  for (const l of d.limbs || []) { scene.remove(l); dropGeo(l.geometry, K); }
+  d.limbs = geos.slice(1).map(geo => {
+    const l = new THREE.SkinnedMesh(geo, K.mat); l.bind(m.skeleton, ID4);
+    l.frustumCulled = false; l.castShadow = true; l.receiveShadow = true; l.matrixAutoUpdate = false; scene.add(l); return l;
+  });
+}
+// free a body's own copy of the model without touching the buffers it shares with everyone else in that outfit
+function dropGeo(g, K) {
+  if (!g || g === K.geo) return;
+  for (const k of ['position', 'normal', 'uv', 'skinWeight']) if (g.attributes[k] === K.geo.attributes[k]) g.deleteAttribute(k);
+  g.dispose();
+}
+function unsplitModel(d) {
+  const m = d.model; if (!m) return; const K = m.userData.kit;
+  for (const l of d.limbs || []) { scene.remove(l); dropGeo(l.geometry, K); }
+  d.limbs = null; if (m.geometry !== K.geo) { dropGeo(m.geometry, K); m.geometry = K.geo; }
+}
+// Revive: every piece goes back where it belongs on the body and the joints hold again
+function mend(d) {
+  for (let i = d.cuts.length - 1; i >= 0; i--) {
+    const c = d.cuts[i];
+    for (const n of c.set) {
+      const j = d.J[n], A = j.bodyA, B = j.bodyB, w = A.pointToWorldFrame(j.pivotA, new CANNON.Vec3());
+      B.quaternion.copy(A.quaternion); const o = B.quaternion.vmult(j.pivotB);
+      B.position.set(w.x - o.x, w.y - o.y, w.z - o.z); B.velocity.copy(A.velocity); B.angularVelocity.set(0, 0, 0); B.lost = false; B.angularDamping = .3;
+      if (j.cut) { world.addConstraint(j); j.cut = false; }
+    }
+    for (const k of c.caps) k.m.removeFromParent();
+  }
+  d.cuts = []; d.lost = {}; d.bleeds = null; unsplitModel(d);
+}
+function clearGore() {
+  GORE.q.length = 0;
+  for (const m of GORE.marks.splice(0)) m.removeFromParent();
+  for (const p of GORE.pools.splice(0)) p.m.removeFromParent();
+  for (const d of dummies) { d.pool = null; d.bleeds = null; }
+}
+function setGore(on) {
+  state.gore = on; store.set('gore', on);
+  $('#goreLbl').textContent = on ? 'On' : 'Off'; $('#bGore').setAttribute('aria-pressed', on);
+  if (!on) clearGore();
+}
+// every step: drops landing, wounds dripping, stumps bleeding out, and a pool spreading under anyone dead
+function tickGore(dt) {
+  for (let i = GORE.q.length - 1; i >= 0; i--) { const s = GORE.q[i]; if (simT < s.at) continue; GORE.q[i] = GORE.q[GORE.q.length - 1]; GORE.q.pop(); if (state.gore) bloodMark(s.x, s.y, s.z, s.s); }
+  if (GORE.q.length > 300) GORE.q.splice(0, GORE.q.length - 300);
+  if (!state.gore) return;
+  for (const d of dummies) {
+    if (d.player) continue;
+    const gy = d.gy > -90 ? d.gy : 0;
+    if (d.bleeds) for (let i = d.bleeds.length - 1; i >= 0; i--) {
+      const b = d.bleeds[i]; if ((b.t -= dt) <= 0 || d.lost[b.part]) { d.bleeds.splice(i, 1); continue; }
+      if ((b.next -= dt) > 0) continue; b.next = rand(.16, .34) * (d.deceased ? 1.6 : 1);
+      const P = d.parts[b.part], v = P.velocity; _gv.set(P.position.x + rand(-.05, .05), P.position.y - .05, P.position.z + rand(-.05, .05));
+      bloodDrop(_gv, v.x * .8, Math.min(0, v.y) - .2, v.z * .8, rand(.04, .07), d.deceased ? .15 : .6, gy);
+    }
+    for (const c of d.cuts) {
+      const age = simT - c.t0; if (age > 9 || (c.next -= dt) > 0) continue;
+      c.next = .07 + age * .045;
+      for (const k of c.caps) {
+        const b = k.body, w = b.pointToWorldFrame(_cv.set(k.L.elements[12], k.L.elements[13], k.L.elements[14]), _cv);
+        bloodDrop(_gv.set(w.x, w.y, w.z), b.velocity.x + rand(-.4, .4), b.velocity.y + rand(-.2, .6), b.velocity.z + rand(-.4, .4), rand(.04, .08), .3, gy);
+      }
+    }
+    // a pool under the body once it lies still; moved somewhere else, it starts another
+    if (d.deceased && d.still > .6 && !d.grabbed) {
+      const c = d.lost.chest ? d.parts.belly.position : d.parts.chest.position, b = d.parts.belly.position, x = (c.x + b.x) / 2, z = (c.z + b.z) / 2;
+      if (!d.pool || Math.hypot(d.pool.x - x, d.pool.z - z) > .8) {
+        const m = bloodMark(x, Math.max(c.y, b.y) + .2, z, .1, true);
+        if (m) { d.pool = { m, x, z, r: .1, max: rand(1.8, 2.4) }; GORE.pools.push(d.pool); while (GORE.pools.length > 30) GORE.pools.shift().m.removeFromParent(); }
+      }
+    }
+    if (d.pool && d.pool.r < d.pool.max) { d.pool.r = Math.min(d.pool.max, d.pool.r + dt * (d.pool.r < .6 ? .16 : .06)); d.pool.m.scale.setScalar(d.pool.r); }
+  }
+}
+const _cv = new CANNON.Vec3();
+function goreVisuals() { for (const d of dummies) for (const c of d.cuts) for (const k of c.caps) placeCap(k); }
+
 // ================= physics step hooks
 let simT = 0, focus = new THREE.Vector3(0, 1, 0);
 const now = () => simT;
 function preStep(dt) {
-  stepEnv(dt); tickWeapons(dt);
+  stepEnv(dt); tickWeapons(dt); tickGore(dt);
   for (const d of dummies) if (d.hold) carry(d, dt);
   for (let i = releasing.length - 1; i >= 0; i--) { const r = releasing[i]; if ((r.t -= dt) > 0) continue; for (const p of r.list) if (p.heldBy === r.d && !(r.d.hold && r.d.hold.list === r.list)) p.heldBy = null; releasing.splice(i, 1); }
   for (const d of dummies) d.update(dt);
@@ -3200,7 +3420,7 @@ hand.collisionFilterGroup = 0; hand.collisionFilterMask = 0; world.addBody(hand)
 let grab = null, lastPtr = { x: 0, y: 0 };
 function startGrab(hit) {
   const b = hit.body; if (!b || b.type !== CANNON.Body.DYNAMIC) return false;
-  const d = b.userData && b.userData.dummy;
+  const d = (b.userData && !b.lost && b.userData.dummy) || null;
   hand.position.set(hit.point.x, hit.point.y, hit.point.z);
   const c = new CANNON.PointToPointConstraint(b, localPoint(b, hit.point), hand, new CANNON.Vec3(), d ? 1300 : Math.max(900, b.mass * 40));
   world.addConstraint(c); b.wakeUp();
@@ -3218,7 +3438,7 @@ function endGrab() {
   if (!grab) return; const g = grab; grab = null; world.removeConstraint(g.c);
   const h = g.hist; let vx = 0, vy = 0, vz = 0;
   if (h.length > 1) { const a = h[0], b = h[h.length - 1], t = Math.max(.016, (b[0] - a[0]) / 1000); vx = (b[1] - a[1]) / t; vy = (b[2] - a[2]) / t; vz = (b[3] - a[3]) / t; const l = Math.hypot(vx, vy, vz); if (l > 28) { vx *= 28 / l; vy *= 28 / l; vz *= 28 / l; } }
-  if (g.d) { g.d.grabbed = false; g.d.stunFor(1.6); for (const b of g.d.list) { b.velocity.x = b.velocity.x * .35 + vx * .65; b.velocity.y = b.velocity.y * .35 + vy * .65; b.velocity.z = b.velocity.z * .35 + vz * .65; } }
+  if (g.d) { g.d.grabbed = false; g.d.stunFor(1.6); for (const b of g.d.list) if (!b.lost) { b.velocity.x = b.velocity.x * .35 + vx * .65; b.velocity.y = b.velocity.y * .35 + vy * .65; b.velocity.z = b.velocity.z * .35 + vz * .65; } }
   else if (world.bodies.includes(g.body)) g.body.velocity.set(vx, vy, vz);
 }
 function useTool(x, y) { const hit = pick(x, y); applyTool(hit, ray.ray.direction.clone(), true); }
@@ -3299,7 +3519,7 @@ const TOOLS = [
   { id: 'shotgun', name: 'Shotgun', tip: 'Tap to fire a spread of pellets. A big push up close. 6 shells', need: 0, i: '<path d="M1.5 9.5h14l7-1v3l-7 1.2h-3.2L11 15H8.2l-1.4 5.5H3.8l1.5-5.8L1.5 13zM14 13h4.5"/>' },
 ];
 const TOOL_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-'];
-const state = { kos: store.get('kos', 0), all: store.get('all', false), tool: 'grab', run: false };
+const state = { kos: store.get('kos', 0), all: store.get('all', false), tool: 'grab', run: false, gore: store.get('gore', true) };
 const unlocked = t => state.all || state.kos >= t.need;
 const seen = new Set(TOOLS.filter(unlocked).map(t => t.id));
 const icon = p => `<svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true">${p}</svg>`;
@@ -3350,17 +3570,17 @@ function renderScan() {
     for (const id of ['Hp', 'St', 'Ba']) setBar(id, 0, '#888');
     scParts.forEach(s => s.setAttribute('fill', 'rgba(255,255,255,.18)')); return;
   }
-  const st = d.ko ? 'Out cold' : d.grabbed ? 'Being carried' : d.state === 'sit' ? 'Sitting' : d.state === 'down' || d.state === 'flop' ? 'On the ground' : d.state === 'getup' ? 'Getting up' : d.state === 'stumble' ? 'Stumbling' : d.speed > 4.6 ? 'Running' : d.speed > .4 ? 'Walking' : 'Standing';
+  const st = d.deceased ? 'Dead' : d.ko ? 'Out cold' : d.grabbed ? 'Being carried' : d.state === 'sit' ? 'Sitting' : d.state === 'down' || d.state === 'flop' ? 'On the ground' : d.state === 'getup' ? 'Getting up' : d.state === 'stumble' ? 'Stumbling' : d.speed > 4.6 ? 'Running' : d.speed > .4 ? 'Walking' : 'Standing';
   $('#scWho').textContent = `${d.player ? 'You' : `#${d.id} · ${d.persona.name}`} · ${st}`;
-  const hp = d.avg();
-  setBar('Hp', hp, hpCol(hp)); setBar('St', d.stamina, d.stamina > 35 ? '#4fb3ff' : '#ff8a2a'); setBar('Ba', d.active ? d.balance : 0, d.balance > 60 ? '#b48cff' : '#ff8a2a');
-  $('#scHeart').textContent = `Heart rate ${Math.round(d.bpm)} bpm`;
-  for (const el of scParts) { const n = el.dataset.p, c = d.cond[n]; el.setAttribute('fill', hpCol(c)); el.firstChild.textContent = `${PART_LABEL[n]}: ${hpTxt(c, n)} ${Math.round(c)}%`; }
+  const hp = d.deceased ? 0 : d.avg();
+  setBar('Hp', hp, hpCol(hp)); setBar('St', d.deceased ? 0 : d.stamina, d.stamina > 35 ? '#4fb3ff' : '#ff8a2a'); setBar('Ba', d.active ? d.balance : 0, d.balance > 60 ? '#b48cff' : '#ff8a2a');
+  $('#scHeart').textContent = d.deceased ? 'Heart stopped' : `Heart rate ${Math.round(d.bpm)} bpm`;
+  for (const el of scParts) { const n = el.dataset.p, c = d.cond[n]; el.setAttribute('fill', hpCol(c)); el.firstChild.textContent = d.lost[n] ? `${PART_LABEL[n]}: lost` : `${PART_LABEL[n]}: ${hpTxt(c, n)} ${Math.round(c)}%`; }
   const fx = d.effects();
   $('#scFx').innerHTML = fx.length ? fx.map(([t, w, why]) => `<span title="${why}">${t}${w ? ' · ' + w : ''}</span>`).join('') : '<span class="ok">Feeling fine</span>';
   const inj = PART_NAMES.filter(n => d.cond[n] <= 70).sort((a, b) => d.cond[a] - d.cond[b]), more = inj.length - 5;
   $('#scList').innerHTML = inj.length ? inj.slice(0, more > 0 ? 4 : 5).map(n => { const c = d.cond[n], t = d.healIn(n); const lab = PART_LABEL[n];
-    return `<li><i style="background:${hpCol(c)}"></i><span>${lab[0].toUpperCase() + lab.slice(1)} · ${hpTxt(c, n)}</span><b>${d.ko ? 'after waking' : t < 1 ? 'nearly fine' : `fine in ${Math.ceil(t)} s`}</b></li>`; }).join('') + (more > 0 ? `<li class="none">+${more + 1} more bruised parts</li>` : '') : '<li class="none">No injuries.</li>';
+    return `<li><i style="background:${hpCol(c)}"></i><span>${lab[0].toUpperCase() + lab.slice(1)} · ${d.lost[n] ? 'Lost' : hpTxt(c, n)}</span><b>${d.deceased ? 'with Revive' : d.ko ? 'after waking' : t < 1 ? 'nearly fine' : `fine in ${Math.ceil(t)} s`}</b></li>`; }).join('') + (more > 0 ? `<li class="none">+${more + 1} more bruised parts</li>` : '') : '<li class="none">No injuries.</li>';
 }
 function toggleScan(force) {
   scanOpen = force ?? !scanOpen; $('#scan').hidden = !scanOpen; $('#bScan').setAttribute('aria-pressed', scanOpen);
@@ -3491,7 +3711,7 @@ const ARTERY = '#d84646', VEIN = '#4a76d8', NERVE = '#f3d046';
 const vessels = (v, off, w) => aS('M51 46 C 51 42, 50 40, 49 40.4 L ' + (49.4 + off) + ' 78', w, 'chest') + aS(`M${48 + off} 38 L ${46.6 + off} 25`, w * .8, 'head') + aS(`M${52 + off} 38 L ${53.4 + off} 25`, w * .8, 'head') +
   two(v, (X, s, M) => aS(M(`M${47 + off} 40 C 40 ${40 + off}, 35 42, 32.6 ${50 + off} L ${30.2 + off} 66 L ${28.6 + off} 90`), w * .8, 'arm' + s) + aS(M(`M${49 + off} 78 C 46 82, 44 ${88 + off}, 42.6 96 L ${44 + off} 128 L ${44.4 + off} 165`), w, 'thigh' + s));
 const ORGANS = [
-  ['brain', 'Brain', 'Nervous', 'f', '#f2a7b4', 'Thinks, feels and runs the whole body', () => aP('M40 13 C 40 4, 60 4, 60 13 C 60 17.5, 56 19.6, 50 19.6 C 44 19.6, 40 17.5, 40 13 Z', 'head'), d => d.ko ? 'Out cold for now' : d.dizzy ? 'Dizzy from a bump on the head' : null, 30],
+  ['brain', 'Brain', 'Nervous', 'f', '#f2a7b4', 'Thinks, feels and runs the whole body', () => aP('M40 13 C 40 4, 60 4, 60 13 C 60 17.5, 56 19.6, 50 19.6 C 44 19.6, 40 17.5, 40 13 Z', 'head'), d => d.deceased ? 'Stopped' : d.ko ? 'Out cold for now' : d.dizzy ? 'Dizzy from a bump on the head' : null, 30],
   ['cord', 'Spinal cord', 'Nervous', 'f', NERVE, 'The main cable of nerves running down inside the spine', () => aL(50, 20, 50, 80, 1.3, 'chest'), null, 6],
   ['nerves', 'Nerves', 'Nervous', 'f', NERVE, 'Wires that carry messages between the brain and every part of the body', v => two(v, (X, s, M) => aS(M('M49 44 C 42 44, 36 47, 32 60 L 29 90'), .5, 'arm' + s) + aS(M('M48 80 C 45 88, 43 100, 43.4 128 L 44 166'), .5, 'thigh' + s)), null, 5],
   ['heart', 'Heart', 'Cardiovascular', 'f', '#d83a3a', 'A pump the size of a fist that pushes blood around the body', () => '<g class="beat">' + aP('M52 44.4 C 53.6 42, 57.6 42.6, 57.2 46 C 56.8 49, 53.4 51.4, 51 53.4 C 48.6 51.2, 46 48.6, 46.2 46 C 46.4 43, 50.4 42.4, 52 44.4 Z', 'chest') + '</g>', d => `Beating ${Math.round(d.bpm)} times a minute${d.bpm > 110 ? ', racing' : d.bpm < 55 ? ', slow while out cold' : ''}`, 24],
@@ -3525,7 +3745,7 @@ const ORGANS = [
   ['adrenals', 'Adrenal glands', 'Endocrine', 'f', '#e0a040', 'Sit on top of the kidneys and make adrenaline in a fright', v => two(v, (X, s, M) => aP(M('M42.6 65.6 L 45.8 65.6 L 44.2 63.6 Z'), 'belly')), d => d.bpm > 110 ? 'Pumping adrenaline' : null, 8.5],
 ];
 const NERVES = [
-  ['cerebrum', 'Cerebrum', 'Brain', 'f', '#f2a7b4', 'The big folded top of the brain: thinking, senses and movement', () => aP('M40 13 C 40 4, 60 4, 60 13 C 60 16.6, 56 18, 50 18 C 44 18, 40 16.6, 40 13 Z', 'head') + aD('M44 9 C 46 11, 44 13, 46.6 14.6 M50 5.6 L 50 17 M56 9 C 54 11, 56 13, 53.4 14.6', .35), d => d.ko ? 'Out cold for now' : null],
+  ['cerebrum', 'Cerebrum', 'Brain', 'f', '#f2a7b4', 'The big folded top of the brain: thinking, senses and movement', () => aP('M40 13 C 40 4, 60 4, 60 13 C 60 16.6, 56 18, 50 18 C 44 18, 40 16.6, 40 13 Z', 'head') + aD('M44 9 C 46 11, 44 13, 46.6 14.6 M50 5.6 L 50 17 M56 9 C 54 11, 56 13, 53.4 14.6', .35), d => d.deceased ? 'Stopped' : d.ko ? 'Out cold for now' : null],
   ['cerebellum', 'Cerebellum', 'Brain', 'f', '#e88aa0', 'The "little brain" at the back that keeps balance and smooth movement', () => aE(50, 20, 4.6, 2, 'head'), d => d.dizzy ? 'Dizzy: balance is off' : null],
   ['brainstem', 'Brainstem', 'Brain', 'f', '#e2c4a0', 'Joins brain to spinal cord; runs breathing and heartbeat', () => aL(50, 18, 50, 25, 1.8, 'head'), d => `Running the heart at ${Math.round(d.bpm)} a minute`],
   ['cord2', 'Spinal cord', 'Brain', 'f', NERVE, 'The main cable of nerves inside the spine', () => aL(50, 25, 50, 80, 1.3, 'chest')],
@@ -3822,7 +4042,7 @@ function push() {
     if (along < bd) { bd = along; best = b; }
   }
   if (!best) return;
-  const d = best.userData && best.userData.dummy;
+  const d = best.userData && !best.lost && best.userData.dummy;
   if (d) { d.shove(fx, fz, 5.2); d.hurt(best.userData.part, 3); if (d.mind) { d.mind.pushed = simT; if (d.persona.angry) d.express('angry', 2); } }
   else { const k = Math.min(1, 40 / best.mass); best.velocity.x += fx * 9 * k; best.velocity.y += 2 * k; best.velocity.z += fz * 9 * k; best.wakeUp(); }
   fxPow(best.position.x, best.position.y, best.position.z, 10); sfx.smack(best.position); shake(.08);
@@ -3834,16 +4054,18 @@ function resetYard() {
   for (const r of rockets.splice(0)) scene.remove(r.obj);
   for (const b of balloons.slice()) popBalloon(b, true);
   for (const d of dummies.slice()) d.remove();
-  clearWeaponMess(); buildCrates(); resetLoose(); spawnStart(); toast('Yard reset', 'small');
+  clearWeaponMess(); clearGore(); buildCrates(); resetLoose(); spawnStart(); toast('Yard reset', 'small');
 }
 $('#labMenu').addEventListener('click', e => {
   const b = e.target.closest('button[data-ev]'); if (!b) return; const id = b.dataset.ev; initAudio();
   if (id === 'sound') return setMute(!muted);
+  if (id === 'gore') { setGore(!state.gore); toast(state.gore ? 'Blood and gore on' : 'Blood and gore off', 'small'); return; }
   openMenu(null);
   if (id === 'reset') resetYard();
   else if (id === 'unlock') { state.all = true; store.set('all', true); checkUnlocks(); updateKO(); toast('Every tool unlocked', 'small'); }
   else if (id === 'help') hintEl.hidden = false;
 });
+$('#goreLbl').textContent = state.gore ? 'On' : 'Off'; $('#bGore').setAttribute('aria-pressed', state.gore);
 document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => openMenu(null)));
 $('#bTools').addEventListener('click', () => { initAudio(); hideHint(); openMenu('tools'); });
 $('#bLab').addEventListener('click', () => { initAudio(); hideHint(); openMenu('lab'); });
@@ -3889,7 +4111,7 @@ const STEP = 1 / 60, chainUp = new THREE.Vector3(0, 1, 0);
 let last = performance.now(), acc = 0, failed = false, scanT = 0;
 const flopBtn = $('#bFlop');
 function visuals(dt, t) {
-  stepParticles(dt); weaponVisuals(dt);
+  stepParticles(dt); weaponVisuals(dt); goreVisuals();
   for (let i = flashes.length - 1; i >= 0; i--) { const f = flashes[i]; f.t += dt; const k = f.t / .45; if (k >= 1) { scene.remove(f.m); f.m.material.dispose(); flashes.splice(i, 1); continue; } f.m.scale.setScalar(f.R * (.2 + k * .75)); f.m.material.opacity = .9 * (1 - k); }
   boomLight.intensity *= Math.exp(-dt * 9);
   FAN.blades.rotation.z -= dt * 14 * FAN.p;
