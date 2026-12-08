@@ -286,6 +286,7 @@ ul.bld span{grid-column:1/-1;opacity:.8}
       <li>With the knife or the sword, the Use button turns into Attack: tap it to swing, hold it to keep swinging. Each blade has its own skill (B): the sword's Spin whirls the blade round you, the knife's Dash darts you forward through everyone in your way</li>
       <li>Picking up the pistol or the shotgun takes you into first person with the gun in your hands, and the buttons come down to a big Fire, Crouch, Run and Jump. Fire shoots at the crosshair: hold it to keep firing, and drag on it to turn. The gun reloads by itself when it's empty. With a blade the big button is Attack</li>
       <li>Shoot someone and they press a hand to where it hit and can only go slowly for a while. A bullet through the heart kills them on the spot when blood and gore is on</li>
+      <li>With blood and gore on, a blade cuts people apart piece by piece: an arm or leg comes off, and you can cut that piece again at the elbow, knee or ankle. Keep cutting the body and it comes apart in half (the sword does it in two blows)</li>
       <li>Climb the tower and take the slide, hop in the boxing ring, or stand in front of the giant fan</li>
       <li class="desk-only">E use · G grab and throw · Ctrl crouch · F push · X fall · C view · V scan · R revive · H reload · right mouse button aim · 1–9, 0, - tools · T tools · L lab</li>
     </ul>
@@ -1831,7 +1832,7 @@ class Dummy {
   }
   get noLegs() { return this.legsOut || this.legGone; }
   // how fast the stumps bleed, in blood (out of 100) a second
-  get bleedRate() { let r = 0; for (const c of this.cuts) r += STUMP_BLEED[c.part.replace(/[LR]$/, '')] || 0; return r; }
+  get bleedRate() { let r = 0; for (const c of this.cuts) if (!c.loose) r += STUMP_BLEED[c.part.replace(/[LR]$/, '')] || 0; return r; }
   get limping() { return Math.min(this.legL, this.legR) < 35 || this.legShot.L || this.legShot.R; }
   get hobble() { return this.legShot.L !== this.legShot.R; }
   get badLeg() { return this.hobble ? (this.legShot.L ? 'L' : 'R') : this.limping ? (this.legL < this.legR ? 'L' : 'R') : null; }
@@ -1844,13 +1845,14 @@ class Dummy {
       out.push(['Dead', '', 'Revive (R) brings them back']);
       if (this.heartShot) out.push(['Shot in the heart', '', 'Died on the spot']);
       if (this.popped.body) out.push(['Blown apart', '', 'Revive puts them back together']);
-      else for (const k of this.cuts) out.push(k.part === 'head' && this.popped.head ? ['Head popped', '', 'Comes back with Revive'] : ['Lost', PART_LABEL[k.part], 'Comes back with Revive']);
+      else for (const k of this.cuts) if (!k.loose) out.push(k.part === 'head' && this.popped.head ? ['Head popped', '', 'Comes back with Revive'] : TORSO_J[k.part] ? ['Cut in half', '', 'Comes back with Revive'] : ['Lost', PART_LABEL[k.part], 'Comes back with Revive']);
+      { const n = this.cuts.filter(k => k.loose).length; if (n) out.push(['Cut up', `${n} more piece${n > 1 ? 's' : ''}`, 'Comes back with Revive']); }
       return out;
     }
     if (this.fading) out.push(['Fading', '', 'Lost too much blood to wake up']);
     else if (this.ko) out.push(['Out cold', `${Math.max(1, Math.ceil(this.koT))} s`, 'Wakes up on its own']);
     if (this.cuts.length) {
-      for (const k of this.cuts) out.push(['Lost', PART_LABEL[k.part], k.part.startsWith('thigh') || k.part.startsWith('shin') || k.part.startsWith('foot') ? 'Can only crawl' : 'Holds the stump and keeps away from you']);
+      for (const k of this.cuts) if (!k.loose) out.push(['Lost', PART_LABEL[k.part], k.part.startsWith('thigh') || k.part.startsWith('shin') || k.part.startsWith('foot') ? 'Can only crawl' : 'Holds the stump and keeps away from you']);
       const r = this.bleedRate; if (r > 0 && goreOn(this)) out.push(['Bleeding out', `${Math.max(1, Math.ceil(this.blood / r))} s`, this.blood < 32 ? 'Very weak and slow' : 'Getting weaker; Revive saves them']);
     }
     if (this.legsOut && !this.legGone) out.push(['Both legs shot', '', 'Can only crawl until they heal']);
@@ -3209,7 +3211,7 @@ const WM = {
   fuller: new THREE.MeshStandardMaterial({ color: 0xaab1ba, roughness: .3, metalness: .75, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
   leather: new THREE.MeshStandardMaterial({ color: 0x3a2417, roughness: .82 }),
 };
-const WMG = gunMats();
+const WMG = gunMats({ worldAura: true });
 // ---- the two guns, built part by part in the hand's frame (the grip at the origin, the barrel along +z, the top along +y,
 // +x the gun's left side). The same build is held in the hand from behind and drawn up close in first person; P collects the
 // parts that move (the pistol's slide and magazine, the shotgun's pump) and the points the shots and shells come out of
@@ -3226,12 +3228,39 @@ function rbox(w, h, d, r, s = 2) {
 const tubeZ = (r, len, seg = 16) => new THREE.CylinderGeometry(r, r, len, seg).rotateX(Math.PI / 2);
 function gunMats(T) {
   const S = (c, r, m = 0, x = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: r, metalness: m }, x));
-  return { slide: S(0x474c55, .36, .5), frame: S(0x1c1e23, .62, .05), grip: S(0x121316, .9), dark: S(0x0b0c0e, .7, .2), steel: S(0x8d939b, .3, .75),
-    wood: S(0x6a3b1d, .5, 0), woodD: S(0x4a2812, .6, 0), rubber: S(0x141516, .95), bead: S(0xe9d9a8, .3, .6),
-    dot: new THREE.MeshBasicMaterial({ color: 0xc6ff86 }), brass: S(0xc9a24a, .3, .85), hull: S(0xb3261e, .55, 0), ...T };
+  const G = c => new THREE.MeshBasicMaterial({ color: c, toneMapped: false });
+  return { slide: S(0x30343d, .28, .75), frame: S(0x17191e, .55, .15), grip: S(0x0f1013, .85), dark: S(0x08090b, .6, .3), steel: S(0xa4adb8, .22, .9),
+    wood: S(0x1c1d22, .45, .3), woodD: S(0x111216, .6, .2), rubber: S(0x101113, .95), bead: G(0xffb070),
+    dot: G(0x8ff4ff), brass: S(0xc9a24a, .3, .85), hull: S(0xb3261e, .55, 0), glowP: G(0x3fe0ff), glowS: G(0xff7424), ...T };
 }
+const AURA_C = { pistol: 0x3fd8ff, shotgun: 0xff6a18 };
+// the inside of a shell a little bigger than the gun: the gun hides all of it but a rim round its outline, a halo that
+// licks upward like flame
+function auraMat(c, w) {
+  return new THREE.ShaderMaterial({
+    uniforms: { uC: { value: new THREE.Color(c) }, uT: { value: 0 }, uI: { value: 1 }, uW: { value: w } },
+    vertexShader: `uniform float uT, uW; varying vec3 vN, vV, vO;
+      void main() {
+        vO = position;
+        float w = uW * (1. + .55 * sin(position.y * 160. - uT * 9. + position.z * 70.) + .35 * sin(position.z * 120. + uT * 6.));
+        vec4 mv = modelViewMatrix * vec4(position + normal * w, 1.);
+        vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `uniform vec3 uC; uniform float uT, uI; varying vec3 vN, vV, vO;
+      void main() {
+        float f = pow(1. - abs(dot(normalize(vN), normalize(vV))), 1.3);
+        float fl = .55 + .45 * sin(vO.y * 210. - uT * 11. + sin(vO.z * 90. + uT * 2.3) * 2.);
+        float a = clamp(f * (.45 + .75 * fl) * uI, 0., 1.);
+        gl_FragColor = vec4(uC * a * 1.5 + vec3(a * a * .3), a);
+      }`,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.BackSide,
+  });
+}
+// in first person the gun is near, so a thin halo; in the hand from behind it is small, so a wider one
+const AURA = { pistol: auraMat(AURA_C.pistol, .0052), shotgun: auraMat(AURA_C.shotgun, .006) }, AURA_W = { pistol: auraMat(AURA_C.pistol, .009), shotgun: auraMat(AURA_C.shotgun, .01) };
 function buildGun(id, g, M, P = {}) {
-  const add = (geo, mat, x, y, z, rx = 0, par = g) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.x = rx; m.castShadow = true; par.add(m); return m; };
+  const made = [];
+  const add = (geo, mat, x, y, z, rx = 0, par = g) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.x = rx; m.castShadow = true; par.add(m); made.push(m); return m; };
   const tube = (r, len, mat, x, y, z, par = g) => add(tubeZ(r, len), mat, x, y, z, 0, par);
   // a trigger guard: a round bar bent down from the frame and back to the front of the grip
   const guard = pts => add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(([y, z]) => new THREE.Vector3(0, y, z))), 18, .0026, 6), M.frame, 0, 0, 0);
@@ -3257,6 +3286,10 @@ function buildGun(id, g, M, P = {}) {
     add(new THREE.BoxGeometry(.0042, .0058, .006), M.dark, 0, .0812, .139, 0, S);
     for (const x of [-.0068, .0068]) add(new THREE.BoxGeometry(.0072, .006, .006), M.dark, x, .0812, -.029, 0, S);
     for (const [x, z] of [[0, .1359], [-.0068, -.0321], [.0068, -.0321]]) { const d = add(new THREE.CircleGeometry(.00125, 10), M.dot, x, .0822, z, 0, S); d.rotation.y = Math.PI; }
+    // glowing lines: down each side of the slide, along the frame under it, and two down each side of the grip
+    for (const x of [-.0167, .0167]) { add(new THREE.BoxGeometry(.0008, .0017, .104), M.glowP, x, .052, .088, 0, S); add(new THREE.BoxGeometry(.0008, .0012, .05), M.glowP, x * .98, .0575, .128, 0, S); }
+    for (const x of [-.0134, .0134]) add(new THREE.BoxGeometry(.0008, .0015, .066), M.glowP, x, .031, .098);
+    for (const x of [-.0161, .0161]) for (const dz of [-.0075, .0075]) add(new THREE.BoxGeometry(.0008, .052, .0016), M.glowP, x, -.024 - .2955 * dz, -.012 + .955 * dz, .3);
     // the magazine: its foot shows under the grip, the rest sits inside until it drops out to be changed
     const G = P.mag = new THREE.Group(); G.position.set(0, -.02, -.012); G.rotation.x = .3; g.add(G);
     add(rbox(.0312, .0085, .05, .003), M.frame, 0, -.0575, .001, 0, G);
@@ -3291,7 +3324,18 @@ function buildGun(id, g, M, P = {}) {
     const st = new THREE.Shape(); [[-.04, .062], [-.1, .05], [-.415, .04], [-.426, .034], [-.426, -.088], [-.416, -.094], [-.2, -.042], [-.075, .002], [-.04, .02]].forEach(([z, y], i) => i ? st.lineTo(z, y) : st.moveTo(z, y)); st.closePath();
     add(new THREE.ExtrudeGeometry(st, { depth: .026, bevelEnabled: true, bevelThickness: .005, bevelSize: .004, bevelSegments: 2 }).translate(0, 0, -.013).rotateY(-Math.PI / 2), M.wood, 0, 0, 0);
     add(rbox(.04, .134, .016, .006), M.rubber, 0, -.027, -.436);
+    for (const z of [.636, .652, .668]) tube(.0124, .0026, M.glowS, 0, .07, z);
+    for (const z of [-.064, .064]) add(tubeZ(.0236, .003, 18), M.glowS, 0, 0, z, 0, U);
+    for (const x of [-.0235, .0235]) add(new THREE.BoxGeometry(.0008, .0035, .19), M.glowS, x, .03, .072);
+    for (const x of [-.0163, .0163]) for (const dz of [-.0075, .0075]) add(new THREE.BoxGeometry(.0008, .046, .0016), M.glowS, x, -.028 - .2955 * dz, -.012 + .955 * dz, .3);
+    for (const x of [-.0177, .0177]) { const l = add(new THREE.BoxGeometry(.0008, .0034, .33), M.glowS, x, .036, -.235); l.rotation.x = -.055; add(new THREE.BoxGeometry(.0008, .0026, .16), M.glowS, x, -.05, -.33).rotation.x = .39; }
     P.muzzle = new THREE.Vector3(0, .07, .715); P.port = new THREE.Vector3(-.026, .061, .086);
+  }
+  // the aura round everything but the smallest bits and the glowing lines themselves
+  const A = (M.worldAura ? AURA_W : AURA)[id]; P.aura = [];
+  for (const m of made) {
+    if (m.material.isMeshBasicMaterial) continue; const gm = m.geometry; if (!gm.boundingSphere) gm.computeBoundingSphere(); if (gm.boundingSphere.radius < .007) continue;
+    const a = new THREE.Mesh(gm, A); a.position.copy(m.position); a.quaternion.copy(m.quaternion); a.scale.copy(m.scale); a.renderOrder = 5; m.parent.add(a); P.aura.push(a);
   }
   return P;
 }
@@ -3324,7 +3368,7 @@ function weaponModel(id) {
     const s = new THREE.Shape(); s.moveTo(-.013, 0); s.lineTo(.014, 0); s.lineTo(.014, .1); s.quadraticCurveTo(.012, .14, -.007, .172); s.lineTo(-.013, .125); s.lineTo(-.013, 0);
     const bl = new THREE.ExtrudeGeometry(s, { depth: .004, bevelEnabled: false }).translate(0, 0, -.002).rotateY(-Math.PI / 2);
     add(bl, WM.blade, 0, .066, 0);
-  } else buildGun(id, g, WMG);
+  } else g.userData.P = buildGun(id, g, WMG);
   g.visible = false; scene.add(g); return g;
 }
 const GUNS = Object.fromEntries(Object.keys(WPN).map(id => [id, weaponModel(id)]));
@@ -3630,7 +3674,7 @@ function slashHit(id = 'knife') {
     if (b.type !== CANNON.Body.DYNAMIC) continue; const dd = b.userData && b.userData.dummy; if (dd === player) continue;
     const r = dd ? .12 : b.crate ? .55 : .25, dx = b.position.x - c.x, dy = b.position.y - c.y, dz = b.position.z - c.z, along = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx);
     // lying or crawling, or the very part you tapped: the blade reaches down to it (and you lunge a little for that one)
-    const tapped = b === T, low = dd && (dd.ko || !dd.active || tapped);
+    const tapped = b === T, low = dd && (dd.ko || !dd.active || tapped || b.lost);
     if (along < -.05 || along > W.reach + r + (tapped ? (big ? .35 : .2) : 0) || side > W.wide + r * .6 || dy < (low ? (big ? -1.55 : -1.45) : (big ? -1.2 : -1.05)) || dy > (big ? .85 : .7)) continue;
     const part = dd && b.userData.part, trunk = /chest|belly|pelvis/.test(part);
     let near = 0;
@@ -3654,13 +3698,33 @@ function bladeOnThing(best, dir, W, rot) {
     else fxDust(h.point, h.n);
   }
 }
+// which joint of a cut-off piece a blade at p cuts: the struck part's own joint inside the piece, or, on the piece's root,
+// the joint nearest the blade (an arm comes apart at the elbow, a leg at the knee and then the ankle, an upper body at
+// the neck, the shoulders or the middle)
+function pieceJoint(d, part, p) {
+  const c = d.cuts.find(c => c.set.includes(part)); if (!c || d.popped.body) return null;
+  if (c.set.includes(PARENT[part])) return part;
+  let best = null, bd = 1e9;
+  for (const k of KIDS[part] || []) {
+    if (!c.set.includes(k) || (k === 'head' && d.popped.head)) continue; const j = d.J[k], w = j.bodyA.pointToWorldFrame(j.pivotA, new CANNON.Vec3());
+    const e = Math.hypot(w.x - p.x, w.y - p.y, w.z - p.z); if (e < bd) { bd = e; best = k; }
+  }
+  return best;
+}
 // a blade meets a person's part b, moving along dir and sweeping across them along ac (the cut's line)
 function bladeOn(d, b, dir, ac, W) {
   const p = new THREE.Vector3(b.position.x, b.position.y, b.position.z), part = b.userData.part, red = goreOn(d), fx = dir.x, fz = dir.z; let at = p;
+  const was = d.cond[part];
   impulse(b, dir, W.imp, p); d.hurt(part, W.dmg * (red && !/chest|belly|pelvis/.test(part) ? 1.4 : 1), 'blade');
   // a sharp blade through an arm, a leg or the neck takes it straight off
   const off = red && CUTS[part] && !d.lost[part] && !(part === 'head' && d.popped.head);
+  // the body itself cuts through once it has taken enough: a sword's blow on a torso already cut, or any blade on one cut to nothing
+  const tj = red && !off && !d.lost[part] && TORSO_CUT[part], through = tj && !d.lost[tj] && !d.J[tj].cut && was <= ((W.cutK || 1) > 1 ? 65 : 0);
+  // and a piece that is already off comes apart at its next joint
+  const pj = red && d.lost[part] && pieceJoint(d, part, p);
   if (off) { sever(d, part); if (part === 'head' && !d.deceased) die(d); bloodSpray(d, p, new THREE.Vector3(ac.x, .35, ac.z), 12); }
+  else if (through) { sever(d, tj); if (!d.deceased) { die(d); toast('Cut in half!', 'small'); } bloodSpray(d, p, new THREE.Vector3(ac.x, .35, ac.z), 16); }
+  else if (pj) { sever(d, pj); bloodSpray(d, p, new THREE.Vector3(ac.x, .35, ac.z), 6); }
   else if (red && d.lost[part]) bleed(d, part, 4);
   else if (red) {
     // the blade leaves a cut across the stroke that keeps dripping
@@ -3880,9 +3944,32 @@ function tickWeapons(dt) {
   for (const o of crates) if (o.wakeUntil && simT > o.wakeUntil) { o.sleepSpeedLimit = o.sleepT; o.wakeUntil = 0; }
   for (let i = debris.length - 1; i >= 0; i--) { const o = debris[i]; if ((o.t += dt) > 40) killDebris(o); else if (o.t > 39) o.m.scale.setScalar(Math.max(.01, 40 - o.t)); }
 }
+const VM_SP = [], _spv = new THREE.Vector3();
+// the sparks that drift off the gun in first person (made the first time they are needed, once the viewmodel's scene exists)
+function vmSparks() {
+  if (!VM_SP.length) for (let i = 0; i < 26; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: starTex, color: 0xffffff, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false })); sp.visible = false; sp.life = 0; sp.t = 1; sp.v = new THREE.Vector3(); VM.scene.add(sp); VM_SP.push(sp); }
+  return VM_SP;
+}
+// a random point on the gun's surface, in the space of the scene the gun is in
+function auraPoint(P, out) {
+  const a = P.aura[(Math.random() * P.aura.length) | 0], pa = a.geometry.attributes.position, i = (Math.random() * pa.count) | 0;
+  return a.localToWorld(out.fromBufferAttribute(pa, i));
+}
+function auraTick(dt) {
+  const t = performance.now() / 1000, fl = VM.on ? Math.min(.7, VM.rec * 1.1 + Math.max(0, VM.flashT) * 5) : 0;
+  for (const k in AURA) { const u = AURA[k].uniforms, w = AURA_W[k].uniforms; u.uT.value = w.uT.value = t; w.uI.value = .9 + .15 * Math.sin(t * 3.1); u.uI.value = w.uI.value + fl; }
+  // first person: sparks off the gun in your hands
+  const P = VM.on && VM.P[VM.id]; vmSparks();
+  if (P && P.aura.length && VM.eq > .3) { VM.spark = (VM.spark || 0) + dt * (14 + fl * 60); while (VM.spark > 1) { VM.spark--; const sp = VM_SP.find(s => s.t >= s.life); if (!sp) break;
+    VM.g[VM.id].updateMatrixWorld(true); auraPoint(P, sp.position); sp.v.set((Math.random() - .5) * .03, .03 + Math.random() * .06, (Math.random() - .5) * .03); sp.t = 0; sp.life = .45 + Math.random() * .55; sp.s0 = .004 + Math.random() * .006; sp.material.color.setHex(AURA_C[VM.id]); sp.visible = true; } }
+  for (const sp of VM_SP) { if (sp.t >= sp.life) { sp.visible = false; continue; } sp.t += dt; const k = sp.t / sp.life; sp.position.addScaledVector(sp.v, dt); sp.scale.setScalar(sp.s0 * (1 - k * .6)); sp.material.opacity = Math.sin(Math.PI * Math.min(1, k)) * .95; if (!VM.on) sp.t = sp.life; }
+}
 function weaponVisuals(dt) {
   const id = heldWpn();
+  auraTick(dt);
   for (const k in GUNS) { const g = GUNS[k], on = k === id && !(isGun(k) && (VM.ok || VM.on)); if (g.visible !== on) g.visible = on; if (on) { if (BL[k]) bladePlace(g, k); else handPose(player, g.position, g.quaternion); } }
+  if (id && isGun(id) && GUNS[id].visible && GUNS[id].userData.P) { const g = GUNS[id], P = g.userData.P; g.updateMatrixWorld(true); wpn.spark = (wpn.spark || 0) + dt * 9;
+    while (wpn.spark > 1) { wpn.spark--; auraPoint(P, _spv); emit(_spv, { color: AURA_C[id], add: true, star: true, life: rand(.35, .7), size: rand(.025, .05), vx: rand(-.15, .15), vy: rand(.25, .6), vz: rand(-.15, .15), drag: 1.5 }); } }
   for (let i = tracers.length - 1; i >= 0; i--) {
     const t = tracers[i], L = t.life || .07; t.t += dt;
     if (t.t >= L) { t.m.removeFromParent(); t.m.material.dispose(); tracers.splice(i, 1); }
@@ -4118,11 +4205,15 @@ function hitMark(kill) { if (camBlend < .5) return; hitEl.classList.remove('on',
 // hit, and bleed. Kept cartoon-style: the blood is green, in drops, splats and pools, with a plain green cap where a part came off.
 // Only other people (never you); Revive brings everyone back whole.
 const goreOn = d => state.gore && d && !d.player;
-const GORE = { q: [], marks: [], pools: [], cutR: { head: .085, arm: .075, fore: .062, thigh: .105, shin: .08, foot: .064 } };
+const GORE = { q: [], marks: [], pools: [], cutR: { head: .085, arm: .075, fore: .062, thigh: .105, shin: .08, foot: .064, belly: .118, chest: .122 } };
 const KIDS = {}; for (const [a, c] of JOINT_DEF) (KIDS[a] = KIDS[a] || []).push(c);
 const PARENT = Object.fromEntries(JOINT_DEF.map(([a, c]) => [c, a]));
 const below = n => [n, ...(KIDS[n] || []).flatMap(below)];
-const STUMP_BLEED = { arm: 3.4, fore: 2.2, thigh: 3.8, shin: 2.6, foot: 1.6 };
+const STUMP_BLEED = { arm: 3.4, fore: 2.2, thigh: 3.8, shin: 2.6, foot: 1.6, belly: 9, chest: 9 };
+// the body can be cut through too: across the waist (a blow to the stomach or the hips) or across the chest. Which joint
+// a blow to each torso part cuts, and which parts count as the torso's joints (a cut there is a cut in half)
+const TORSO_CUT = { pelvis: 'belly', belly: 'belly', chest: 'chest' }, TORSO_J = { belly: 1, chest: 1 };
+const DEPTH = {}; for (const n of PART_NAMES) { let k = 0, p = n; while (PARENT[p]) { p = PARENT[p]; k++; } DEPTH[n] = k; }
 const CUTS = { head: 1, armL: 1, foreL: 1, thighL: 1, shinL: 1, footL: 1, armR: 1, foreR: 1, thighR: 1, shinR: 1, footR: 1 };
 const BLOOD = [0x2f8f1c, 0x247316, 0x3da824];
 // a splat: a round middle, a ring of lumps and a few flecks, white on clear so the material gives the green
@@ -4210,18 +4301,22 @@ function die(d) {
   if (d === selected) scanDirty = true;
 }
 // a part comes off at its joint, taking everything further out with it
+// (a piece that is already off comes apart again at one of its own joints: that becomes a piece of its own)
 function sever(d, part, batch) {
-  const j = d.J[part]; if (!j || j.cut || d.lost[part] || d.lost[j.bodyA.userData.part]) return;
+  const j = d.J[part]; if (!j || j.cut) return;
+  const loose = !!d.lost[part], c0 = loose && d.cuts.find(c => c.set.includes(part));
+  if (loose ? !c0 || !c0.set.includes(j.bodyA.userData.part) : d.lost[j.bodyA.userData.part]) return;
   world.removeConstraint(j); j.cut = true;
-  const set = below(part).filter(n => !d.lost[n]), bodies = set.map(n => d.parts[n]);
+  const set = loose ? below(part).filter(n => c0.set.includes(n)) : below(part).filter(n => !d.lost[n]), bodies = set.map(n => d.parts[n]);
+  if (loose) { c0.set = c0.set.filter(n => !set.includes(n)); c0.bodies = c0.set.map(n => d.parts[n]); }
   for (const n of set) { const b = d.parts[n]; d.lost[n] = true; b.lost = true; b.angularDamping = .65; d.cond[n] = 0; }
   const key = part.replace(/[LR]$/, ''), r = GORE.cutR[key] || .07;
   const nB = _gv.set(j.pivotB.x, j.pivotB.y, j.pivotB.z).normalize().clone();
-  const cut = { part, set, bodies, t0: simT, next: 0, caps: [stumpCap(j.bodyA, j.pivotA, nB.clone().negate(), r), stumpCap(j.bodyB, j.pivotB, nB, r)] };
+  const cut = { part, set, bodies, loose, t0: simT, next: 0, caps: [stumpCap(j.bodyA, j.pivotA, nB.clone().negate(), r), stumpCap(j.bodyB, j.pivotB, nB, r)] };
   d.cuts.push(cut);
   // the piece springs away from the stump so the two don't sit inside each other
   const A = j.bodyA.position, B = j.bodyB.position, dx = B.x - A.x, dy = B.y - A.y, dz = B.z - A.z, l = Math.hypot(dx, dy, dz) || 1;
-  for (const b of bodies) { b.velocity.x += dx / l * 1.6; b.velocity.y += dy / l * 1.6 + .8; b.velocity.z += dz / l * 1.6; }
+  const kick = loose ? .7 : 1.6; for (const b of bodies) { b.velocity.x += dx / l * kick; b.velocity.y += dy / l * kick + (loose ? .5 : .8); b.velocity.z += dz / l * kick; }
   for (const o of dummies) if (o.hold && o.hold.d === d) o.hold.list = o.hold.list.filter(b => !b.lost);
   if (batch) return; // a burst makes its own mess and rebuilds the model once at the end
   // a gush from both sides of the cut
@@ -4232,7 +4327,7 @@ function sever(d, part, batch) {
   // whoever was carrying the body now carries what is left of it
   for (const o of dummies) if (o.hold && o.hold.d === d) o.hold.list = o.hold.list.filter(b => !b.lost);
   if (d.model) splitModel(d);
-  if (part !== 'head') d.maimed(part);
+  if (part !== 'head' && !loose && !TORSO_J[part]) d.maimed(part);
   if (d === selected) scanDirty = true;
 }
 function stumpCap(body, pv, nrm, r) {
@@ -4281,17 +4376,14 @@ function unsplitModel(d) {
 }
 // Revive: every piece goes back where it belongs on the body and the joints hold again
 function mend(d) {
-  for (let i = d.cuts.length - 1; i >= 0; i--) {
-    const c = d.cuts[i];
-    for (const n of c.set) {
-      const j = d.J[n], A = j.bodyA, B = j.bodyB, w = A.pointToWorldFrame(j.pivotA, new CANNON.Vec3());
-      B.quaternion.copy(A.quaternion); const o = B.quaternion.vmult(j.pivotB);
-      B.position.set(w.x - o.x, w.y - o.y, w.z - o.z); B.velocity.copy(A.velocity); B.angularVelocity.set(0, 0, 0); B.lost = false; B.angularDamping = .3;
-      if (j.cut) { world.addConstraint(j); j.cut = false; }
-      if (!world.bodies.includes(B)) world.addBody(B);
-    }
-    for (const k of c.caps) k.m.removeFromParent();
+  for (const n of d.cuts.flatMap(c => c.set).sort((a, b) => DEPTH[a] - DEPTH[b])) {
+    const j = d.J[n], A = j.bodyA, B = j.bodyB, w = A.pointToWorldFrame(j.pivotA, new CANNON.Vec3());
+    B.quaternion.copy(A.quaternion); const o = B.quaternion.vmult(j.pivotB);
+    B.position.set(w.x - o.x, w.y - o.y, w.z - o.z); B.velocity.copy(A.velocity); B.angularVelocity.set(0, 0, 0); B.lost = false; B.angularDamping = .3;
+    if (j.cut) { world.addConstraint(j); j.cut = false; }
+    if (!world.bodies.includes(B)) world.addBody(B);
   }
+  for (const c of d.cuts) for (const k of c.caps) k.m.removeFromParent();
   d.cuts = []; d.lost = {}; d.bleeds = null; d.popped = {}; unsplitModel(d);
 }
 function clearGore() {
@@ -4479,7 +4571,7 @@ function burst(d, p, s) {
 }
 function popHead(d) {
   if (d.popped.head) return;
-  if (!d.lost.head) sever(d, 'head', true);
+  if (!d.cuts.some(c => c.part === 'head')) sever(d, 'head', true);
   const H = d.parts.head, p = new THREE.Vector3(H.position.x, H.position.y, H.position.z), c = d.cuts.find(c => c.part === 'head');
   d.popped.head = true; // the head's body leaves the world on the next step
   if (c) { c.gone = true; c.caps[1].m.visible = false; }
