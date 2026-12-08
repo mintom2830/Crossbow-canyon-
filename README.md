@@ -57,7 +57,10 @@ The people's 3D models are in `flop-lab/models/`, so serve the `flop-lab` folder
   - The feet are placed on the ground under them, so they walk up stairs and slopes without sliding. A limp from a hurt leg shows in the step.
   - Every physics part is moved to match the pose each step, so the body still pushes, bumps and gets pushed by real objects.
 - The ragdoll takes over when something knocks them: a shove makes them stumble and catch themselves, a hard hit, a throw, slippery ice or the Fall button knocks them down, and they get back up.
-- Running into someone works the same for you as for everyone else. A run-in at speed makes both of you stumble, the one who was hit more than the one who ran; a fast one can knock either of you over (bigger, sturdier people stay up more often). Going limp and coming back is a smooth blend, not a switch.
+- People knock each other about: a run-in at speed makes both stumble, the one who was hit more than the one who ran, and a fast one can knock either over (bigger, sturdier people stay up more often). Going limp and coming back is a smooth blend, not a switch.
+- You are built sturdier than everyone else. Walking or running into people, or people running into you, never knocks you over: you push through and they are the ones who stumble and fall. Walls and furniture don't floor you either.
+  - Only a really hard hit puts you down: a cannonball, an anvil, a crate flung at you, a body thrown into you, or a bomb going off close by. A bomb further off only shoves you. A crate just nudged into you does nothing.
+  - Ice and the Fall button still drop you as before, and you still get knocked out by the hardest hits.
 - The cast follows the concept sheet: a construction worker, a chef, a girl in a pink hoodie, a varsity jock, a police officer, a scientist, a delivery driver, a ninja, and you.
   - Each one is a textured 3D model made in Meshy from a front and back picture of the character, then rigged there.
   - `flop-lab/tools/bake.mjs` fits each rigged model onto the ragdoll. It moves the model's 24 bones onto the 14 physics parts, poses the model to match the ragdoll standing still, and makes the file small (about 300 KB each).

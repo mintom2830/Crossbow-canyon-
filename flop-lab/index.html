@@ -1440,8 +1440,9 @@ function lookCols(L) {
     hat: c(L.hat ?? 0xffffff), hat2: c(L.hat2 ?? L.hat ?? 0xffffff), hat3: c(L.hat3 ?? 0xffffff), gear: c(L.gear ?? 0x888888), gear2: c(L.gear2 ?? 0x444444), metal: c(L.metal ?? 0xe8b830), belt: c(L.belt ?? 0x18181c), mask: c(L.mask ?? 0x1b1c1f),
   };
 }
-// two people on their feet running into each other: both are knocked, you as much as anyone. The one who was hit
-// standing takes a little more of it; at a run, either can go down
+// two people on their feet running into each other: both are knocked, and at a run either can go down. The one who was
+// hit standing takes a little more of it. You are built sturdier than anyone else: you keep your feet whoever you walk or
+// run into, or whoever runs into you, and they take all of it
 const BUMPS = new Map();
 function bumpPeople(a, b) {
   if (!a.active || !b.active || a.state === 'sit' || b.state === 'sit' || a.grabbed || b.grabbed) return;
@@ -1451,10 +1452,12 @@ function bumpPeople(a, b) {
   const va = a.v.x * nx + a.v.z * nz, vb = -(b.v.x * nx + b.v.z * nz), close = va + vb;
   if (close < 1.6) return;
   BUMPS.set(key, simT); if (BUMPS.size > 200) BUMPS.clear();
+  const you = a.player || b.player;
   for (const [d, own, fx, fz] of [[a, va, -nx, -nz], [b, vb, nx, nz]]) {
-    const struck = 1 - clamp(own / close, 0, 1); // how much of it came from the other one
+    if (d.player) { d.v.x *= .8; d.v.z *= .8; continue; }
+    const struck = you ? 1 : 1 - clamp(own / close, 0, 1); // how much of it came from the other one (all of it, against you)
     d.shove(fx, fz, close * (.32 + .2 * struck));
-    if (close > 3.4 && d.state !== 'down' && Math.random() < clamp((close - 3.4) / 2.4 + struck * .2, 0, .9) * (d.player ? 1 : 1 / d.sturdy)) d.fall(rand(.7, 1.2));
+    if (close > 3.4 && d.state !== 'down' && Math.random() < clamp((close - 3.4) / 2.4 + struck * .2, 0, .9) / d.sturdy) d.fall(rand(.7, 1.2));
     if (d.mind) d.mind.pushed = simT;
   }
   sfx.thud(Math.min(9, close + 2), a.parts.chest.position);
@@ -1464,12 +1467,28 @@ function onPartHit(e) {
   if (!d || d.dead || od === d) return;
   if (od && !od.dead && !b.lost && !o.lost) bumpPeople(d, od);
   const v = Math.abs(e.contact.getImpactVelocityAlongNormal()), part = b.userData.part, low = part.startsWith('foot') || part.startsWith('shin');
-  // feet meeting the ground is just walking; anything else that hits hard knocks the balance
-  if (v > 2.2 && !(low && (v < 7 || o.mass === 0))) {
+  // feet meeting the ground is just walking; anything else that hits hard knocks the balance. You only feel something
+  // really hard, judged by how fast and how heavy the thing is that comes at you: a cannonball, an anvil, a crate flung at
+  // you, a body thrown into you. Never someone you bump into or knock over as you push past, nor a wall you walk into
+  let hv = v;
+  if (d.player) {
+    // a person counts only when their whole body is flying at you (how fast it closes in on you, so not just a swinging
+    // arm or foot, nor someone you have just knocked over and who is tumbling away with you)
+    const sp = q => Math.hypot(q.velocity.x, q.velocity.y, q.velocity.z);
+    let os = o.type === CANNON.Body.DYNAMIC ? sp(o) : 0;
+    if (od) {
+      const me = d.parts.pelvis, op = od.parts.pelvis.position, nx = me.position.x - op.x, ny = me.position.y - op.y, nz = me.position.z - op.z, l = Math.hypot(nx, ny, nz) || 1;
+      const cl = q => ((q.velocity.x - me.velocity.x) * nx + (q.velocity.y - me.velocity.y) * ny + (q.velocity.z - me.velocity.z) * nz) / l;
+      os = Math.max(cl(od.parts.pelvis), cl(od.parts.chest));
+    }
+    hv = od ? (os > 8 ? Math.max(v, os) : 0) : o.mass === 0 ? v : Math.max(v, os * Math.min(1, o.mass / 8));
+  }
+  const soft = d.player ? 4 : 2.2, down = d.player ? 9 : 6.5;
+  if (hv > soft && !(low && (hv < 7 || o.mass === 0))) {
     d.flinch[part] = .3;
     if (d.active) {
-      d.balance -= (v - 2.2) * (o.mass === 0 ? 4 : 10) / d.sturdy;
-      if (v > (d.player ? 7.5 : 6.5)) d.fall(Math.min(3, (v - 5) * .4));
+      d.balance -= (hv - soft) * (o.mass === 0 ? 4 : 10) / d.sturdy;
+      if (hv > down) d.fall(Math.min(3, (hv - 5) * .4));
     }
   }
   if (v > 4 && o.mass === 0 && !low && !d.far && Math.random() < .6) { const c = e.contact, y = c.bi.position.y + c.ri.y; if (y < .6) dust(c.bi.position.x + c.ri.x, y - .05, c.bi.position.z + c.ri.z, Math.min(6, 2 + (v - 4) | 0), .28, .9); }
@@ -2011,9 +2030,9 @@ class Dummy {
     } else A.drop = 0;
     this.driveTo(Q, X, dt, kIn, A.cmd);
     for (const f of this.feet) { const t = X[PIDX[f.n]]; f.pos.set(t.x, t.y - .05, t.z); f.cur.copy(f.pos); f.from.copy(f.pos); f.to.copy(f.pos); f.t = 1; f.yaw = this.yaw; f.vel.set(0, 0, 0); }
-    // ---- balance: only a real push, a hit or ice takes it away now
+    // ---- balance: only a real push, a hit or ice takes it away now (you shrug off a good deal more)
     if (this.ice && !this.air) this.balance -= Math.hypot(this.want.x * this.want.speed - this.v.x, this.want.z * this.want.speed - this.v.z) * rand(8, 26) * dt / this.sturdy;
-    const danger = Math.max(0, (this.ext || 0) - 2.2) * .5;
+    const danger = Math.max(0, (this.ext || 0) - (this.player ? 5.5 : 2.2)) * .5;
     if (danger > 0) this.balance -= danger * 70 * dt / this.sturdy; else this.balance = Math.min(100, this.balance + 45 * (this.dizzy ? .5 : 1) * dt);
     this.tilt = 0;
     if (this.balance <= 0) return this.fall(rand(.5, 1));
@@ -2948,7 +2967,7 @@ function killProj(p) {
 function explode(p, R = 8, power = 17, dmg = 90) {
   const P = new THREE.Vector3(p.x, p.y, p.z);
   fxBoom(P, R); sfx.boom(P); alertAll(P, 40, 'boom');
-  const hit = new Set();
+  const hit = new Map();
   for (const b of world.bodies) {
     if (b.type !== CANNON.Body.DYNAMIC) continue;
     const dx = b.position.x - p.x, dy = b.position.y - p.y, dz = b.position.z - p.z, d = Math.hypot(dx, dy, dz);
@@ -2956,9 +2975,10 @@ function explode(p, R = 8, power = 17, dmg = 90) {
     const f = 1 - d / R, dd = b.userData && b.userData.dummy; _v.set(dx, dy + 1.2, dz); _v.normalize();
     const k = dd ? power * f : power * f * Math.min(1, 40 / b.mass);
     b.velocity.x += _v.x * k; b.velocity.y += _v.y * k; b.velocity.z += _v.z * k; b.wakeUp();
-    if (dd) { dd.hurt(b.userData.part, dmg * f * .5, 'blast'); hit.add(dd); b.angularVelocity.x += rand(-8, 8) * f; b.angularVelocity.z += rand(-8, 8) * f; }
+    if (dd) { dd.hurt(b.userData.part, dmg * f * .5, 'blast'); hit.set(dd, Math.max(hit.get(dd) || 0, f)); b.angularVelocity.x += rand(-8, 8) * f; b.angularVelocity.z += rand(-8, 8) * f; }
   }
-  for (const d of hit) d.stunFor(4);
+  // everyone caught in it goes down; you only when it goes off close by (further off it just shoves you)
+  for (const [d, f] of hit) if (!d.player || f > .35) d.stunFor(4);
 }
 const ballGeo = new THREE.SphereGeometry(.36, 20, 14), ballMat = new THREE.MeshStandardMaterial({ color: 0x23252a, roughness: .25, metalness: .8 });
 function fireCannon(target, dir) {
