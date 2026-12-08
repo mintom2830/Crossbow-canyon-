@@ -1310,6 +1310,7 @@ class Joint extends CANNON.PointToPointConstraint {
 }
 // world-space drive: blend a body's spin toward the rotation that reaches a target orientation
 function drive(body, qt, kp, rate, s, dt) {
+  if (body.lost) return;
   const qc = body.quaternion; _q2.set(-qc.x, -qc.y, -qc.z, qc.w); qt.mult(_q2, _q);
   if (_q.w < 0) { _q.x = -_q.x; _q.y = -_q.y; _q.z = -_q.z; _q.w = -_q.w; }
   const w = Math.min(1, _q.w), ang = 2 * Math.acos(w), sn = Math.sqrt(1 - w * w);
@@ -1321,7 +1322,7 @@ function drive(body, qt, kp, rate, s, dt) {
 // a muscle: turns a joint's child toward a world orientation relative to its parent, and the parent takes the reaction
 const mq = new CANNON.Quaternion();
 function muscle(j, qW, kp, rate, s, dt, react = .5) {
-  if (s <= 0) return;
+  if (s <= 0 || j.cut || j.bodyB.lost) return;
   const A = j.bodyA, B = j.bodyB, qc = B.quaternion;
   mq.set(-qc.x, -qc.y, -qc.z, qc.w); qW.mult(mq, mq);
   if (mq.w < 0) { mq.x = -mq.x; mq.y = -mq.y; mq.z = -mq.z; mq.w = -mq.w; }
@@ -1336,6 +1337,7 @@ function muscle(j, qW, kp, rate, s, dt, react = .5) {
 // a muscle for a target given in the world (the leg reaching for its foot): it also follows how fast the target turns
 const fq = new CANNON.Quaternion();
 function muscleW(j, qW, kp, rate, s, dt) {
+  if (j.cut || j.bodyB.lost) return;
   let fx = 0, fy = 0, fz = 0;
   if (j.qp && simT - j.qt < dt * 1.5) {
     const p = j.qp; fq.set(-p.x, -p.y, -p.z, p.w); qW.mult(fq, fq);
@@ -1357,6 +1359,7 @@ function muscleW(j, qW, kp, rate, s, dt) {
 }
 // pull a body toward a point (used to place the feet)
 function pull(b, x, y, z, kp, rate, s, dt, fx = 0, fy = 0, fz = 0) {
+  if (b.lost) return;
   const f = Math.min(1, rate * dt * s), v = b.velocity, p = b.position;
   v.x += (fx + (x - p.x) * kp - v.x) * f; v.y += (fy + (y - p.y) * kp - v.y) * f; v.z += (fz + (z - p.z) * kp - v.z) * f;
 }
@@ -1450,7 +1453,7 @@ function bumpPeople(a, b) {
 function onPartHit(e) {
   const b = e.target, o = e.body, d = b.userData.dummy, od = o.userData && o.userData.dummy;
   if (!d || d.dead || od === d) return;
-  if (od && !od.dead) bumpPeople(d, od);
+  if (od && !od.dead && !b.lost && !o.lost) bumpPeople(d, od);
   const v = Math.abs(e.contact.getImpactVelocityAlongNormal()), part = b.userData.part, low = part.startsWith('foot') || part.startsWith('shin');
   // feet meeting the ground is just walking; anything else that hits hard knocks the balance
   if (v > 2.2 && !(low && (v < 7 || o.mass === 0))) {
@@ -1599,6 +1602,7 @@ class Dummy {
   avg() { let s = 0; for (const n of PART_NAMES) s += this.cond[n]; return s / PART_NAMES.length; }
   express(e, t) { this.face.expr = e; this.face.exprT = t; }
   setState(st) {
+    if (st === 'getup' && this.noLegs && !this.player) st = 'crawl';
     const prev = this.state; if (prev === st) return;
     this.state = st; this.stateT = 0;
     if (st !== 'up' && this.animOn) this.animStop();
@@ -1642,6 +1646,7 @@ class Dummy {
   // shoved: the top of the body takes most of it, then the feet try to catch up
   shove(fx, fz, power) {
     for (const n of PART_NAMES) {
+      if (this.lost[n]) continue;
       const k = n === 'chest' || n === 'head' || n === 'belly' ? 1 : n === 'pelvis' || n.startsWith('arm') || n.startsWith('fore') ? .75 : .3, v = this.parts[n].velocity;
       v.x += fx * power * k; v.z += fz * power * k; v.y += .5 * k;
     }
@@ -1672,7 +1677,7 @@ class Dummy {
       if (how && how !== 'blade' && part === 'head' && this.over.head >= 100) popHead(this);
       else if (how && torso && (this.over.body >= 130 || (how === 'blast' && part !== 'pelvis' && dmg * k >= 32))) popBody(this);
       else if (how && CUTS[part] && this.cond[part] <= 0 && dmg * k >= 15 && !(part === 'head' && how === 'shot')) sever(this, part);
-      if (!this.deceased && (this.cond.head <= 0 || this.cond.chest <= 0 || this.cond.belly <= 0 || this.avg() < 30 || this.cuts.length)) die(this);
+      if (!this.deceased && (this.cond.head <= 0 || this.cond.chest <= 0 || this.cond.belly <= 0 || this.avg() < 30)) die(this);
     }
     if (!this.ko && (this.cond.head < 10 || this.cond.chest < 10 || this.avg() < 45 || (part === 'head' && dmg * k > 45))) this.knockout();
     if (how === 'shot' && !this.player && !this.deceased && LEGPART.test(part)) this.shootLeg(part.slice(-1));
@@ -1690,6 +1695,20 @@ class Dummy {
   // what the body's condition is doing to it right now (fictional and mild: it all wears off)
   get legL() { const c = this.cond; return Math.min(c.thighL, c.shinL, c.footL); }
   get legR() { const c = this.cond; return Math.min(c.thighR, c.shinR, c.footR); }
+  // an arm or a leg taken off: they scream, then get away from you (a leg gone: crawling) while they bleed
+  maimed(part) {
+    if (this.deceased || this.player) return;
+    const leg = LEGPART.test(part), h = this.parts.head.position;
+    if (leg) this.legGone = true; else this.armGone = true;
+    if (this.blood == null) this.blood = 100;
+    if (this.ko) return;
+    sfx.scream(h); say(this, leg ? 'legoff' : 'armoff', true); this.express('hurt', 4); alertAll(h, 18, 'scream');
+    if (leg) this.fall(1.1);
+    else if (this.mind && player) { const q = player.parts.pelvis.position; Mind.flee(this, q.x, q.z, 3); say(this, 'armoff', true); }
+  }
+  get noLegs() { return this.legsOut || this.legGone; }
+  // how fast the stumps bleed, in blood (out of 100) a second
+  get bleedRate() { let r = 0; for (const c of this.cuts) r += STUMP_BLEED[c.part.replace(/[LR]$/, '')] || 0; return r; }
   get limping() { return Math.min(this.legL, this.legR) < 35 || this.legShot.L || this.legShot.R; }
   get hobble() { return this.legShot.L !== this.legShot.R; }
   get badLeg() { return this.hobble ? (this.legShot.L ? 'L' : 'R') : this.limping ? (this.legL < this.legR ? 'L' : 'R') : null; }
@@ -1704,12 +1723,18 @@ class Dummy {
       else for (const k of this.cuts) out.push(k.part === 'head' && this.popped.head ? ['Head popped', '', 'Comes back with Revive'] : ['Lost', PART_LABEL[k.part], 'Comes back with Revive']);
       return out;
     }
-    if (this.ko) out.push(['Out cold', `${Math.max(1, Math.ceil(this.koT))} s`, 'Wakes up on its own']);
-    if (this.legsOut) out.push(['Both legs shot', '', 'Can only crawl until they heal']);
+    if (this.fading) out.push(['Fading', '', 'Lost too much blood to wake up']);
+    else if (this.ko) out.push(['Out cold', `${Math.max(1, Math.ceil(this.koT))} s`, 'Wakes up on its own']);
+    if (this.cuts.length) {
+      for (const k of this.cuts) out.push(['Lost', PART_LABEL[k.part], k.part.startsWith('thigh') || k.part.startsWith('shin') || k.part.startsWith('foot') ? 'Can only crawl' : 'Holds the stump and keeps away from you']);
+      const r = this.bleedRate; if (r > 0 && goreOn(this)) out.push(['Bleeding out', `${Math.max(1, Math.ceil(this.blood / r))} s`, this.blood < 32 ? 'Very weak and slow' : 'Getting weaker; Revive saves them']);
+    }
+    if (this.legsOut && !this.legGone) out.push(['Both legs shot', '', 'Can only crawl until they heal']);
+    else if (this.legGone) {}
     else if (this.hobble) out.push(['Shot in the leg', this.legShot.L ? 'left' : 'right', 'Hobbles along on the other leg']);
     else if (this.limping) out.push(['Limping', this.legL < this.legR ? 'left' : 'right', 'Sore leg: slower, no sprinting']);
-    if (Math.min(c.armL, c.foreL) < 35) out.push(['Weak arm', 'left', 'The arm hangs limp for now']);
-    if (Math.min(c.armR, c.foreR) < 35) out.push(['Weak arm', 'right', 'The arm hangs limp for now']);
+    if (Math.min(c.armL, c.foreL) < 35 && !this.lost.foreL) out.push(['Weak arm', 'left', 'The arm hangs limp for now']);
+    if (Math.min(c.armR, c.foreR) < 35 && !this.lost.foreR) out.push(['Weak arm', 'right', 'The arm hangs limp for now']);
     if (this.dizzy) out.push(['Dizzy', '', 'Bumped head: sways and loses balance easily']);
     if (this.winded) out.push(['Winded', '', 'Sore chest or stomach: stamina comes back slowly']);
     if (this.stamina < 25 && !this.ko) out.push(['Tired', '', 'Needs a breather before running again']);
@@ -1721,7 +1746,8 @@ class Dummy {
   healIn(n) { const c = this.cond[n]; return c >= 70 ? 0 : Math.max(0, 5 - this.hurtT) + (70 - c) / (2.2 * (this.state === 'sit' ? 2.5 : 1)); }
   beat(dt) {
     const tgt = this.deceased ? 0 : this.ko ? 50 : !this.active ? 118 : 66 + this.speed * 9 + (100 - this.stamina) * .4 + (100 - this.avg()) * .4;
-    this.bpm += (tgt - this.bpm) * Math.min(1, dt * .8);
+    const shock = this.deceased || this.blood == null ? 0 : (100 - this.blood) * .7;
+    this.bpm += (tgt + shock - this.bpm) * Math.min(1, dt * .8);
     this.beatP = (this.beatP + dt * this.bpm / 60) % 1;
   }
   knockout() {
@@ -1731,15 +1757,16 @@ class Dummy {
     state.kos++; store.set('kos', state.kos); toast('KO!'); updateKO(); checkUnlocks();
   }
   wakeUp() {
+    if (this.fading) { this.koT = 1; return; }
     this.ko = false; this.koSprite.visible = false;
-    for (const n of PART_NAMES) this.cond[n] = Math.max(this.cond[n], 45);
-    this.express('dizzy', 3.5); this.setState(this.legsOut ? 'crawl' : 'getup');
+    for (const n of PART_NAMES) if (!this.lost[n]) this.cond[n] = Math.max(this.cond[n], 45);
+    this.express('dizzy', 3.5); this.setState(this.noLegs ? 'crawl' : 'getup');
     if (this.player) toast('Back on your feet', 'small');
   }
   revive() {
     if (this.cuts.length) mend(this);
     this.deceased = false; this.bleeds = null; this.pool = null; this.popped = {}; this.over = { head: 0, body: 0 }; clearWounds(this);
-    this.legShot = { L: false, R: false }; this.legsOut = false;
+    this.legShot = { L: false, R: false }; this.legsOut = false; this.legGone = false; this.armGone = false; this.blood = 100; this.fading = false;
     for (const n of PART_NAMES) this.cond[n] = 100;
     this.ko = false; this.koSprite.visible = false; this.flopped = false; this.stamina = 100; this.balance = 100;
     if (!this.active) this.setState('getup');
@@ -1772,11 +1799,20 @@ class Dummy {
     this.stateT += dt; this.hurtT += dt; this.pushT = Math.max(0, this.pushT - dt); this.landT = Math.max(0, this.landT - dt);
     for (const n in this.flinch) if (this.flinch[n] > 0) this.flinch[n] -= dt;
     // injuries ease off after a quiet spell
-    if (this.hurtT > 5 && !this.ko) { const r = 2.2 * (this.state === 'sit' ? 2.5 : 1) * dt; for (const n of PART_NAMES) if (this.cond[n] < 100) this.cond[n] = Math.min(100, this.cond[n] + r * (this.legShot[n.slice(-1)] && LEGPART.test(n) ? .5 : 1)); }
+    if (this.hurtT > 5 && !this.ko) { const r = 2.2 * (this.state === 'sit' ? 2.5 : 1) * dt; for (const n of PART_NAMES) if (this.cond[n] < 100 && !this.lost[n]) this.cond[n] = Math.min(100, this.cond[n] + r * (this.legShot[n.slice(-1)] && LEGPART.test(n) ? .5 : 1)); }
     // a shot leg works again once it has healed; with one good leg back, a crawler gets up
     if (this.legShot.L && this.legL >= 99.5) this.legShot.L = false;
     if (this.legShot.R && this.legR >= 99.5) this.legShot.R = false;
     if (this.legsOut && !(this.legShot.L && this.legShot.R)) { this.legsOut = false; if (this.state === 'crawl') this.setState('getup'); }
+    // with a part gone they bleed out: weaker and slower as the blood goes, then they collapse, and then they die
+    if (!this.player && !this.deceased && this.cuts.length && goreOn(this)) {
+      if (this.blood == null) this.blood = 100;
+      this.blood = Math.max(0, this.blood - this.bleedRate * dt);
+      if ((this.stumpT = (this.stumpT || 0) - dt) <= 0) { this.stumpT = .9; for (const c of this.cuts) { const j = this.J[c.part], q = j && j.bodyA.userData.part; if (q && !this.lost[q] && c.caps[0]) bleed(this, q, 1.2, { m: c.caps[0].m }); } }
+      if (this.blood < 18 && !this.fading) { this.fading = true; if (!this.ko) { say(this, 'fade', true); this.knockout(); } this.koT = Infinity; this.express('dizzy', 99); }
+      if (this.blood <= 0) { die(this); toast('Bled out', 'small'); }
+      else if (!this.ko && this.active && this.state === 'up' && simT > (this.moanT || 0)) { this.moanT = simT + rand(3.5, 6.5); if (this.armGone) { say(this, 'crawl'); sfx.whimper(this.parts.head.position); } }
+    }
     this.gy = groundY(pel.x, pel.y, pel.z); this.ground = rayRes.hasHit ? rayRes.body : null;
     this.ice = !!(this.ground && this.ground.material === iceMat);
     if (this.grabbed) { if (!this.ko && this.state !== 'held') this.setState('held'); }
@@ -1817,6 +1853,7 @@ class Dummy {
     let spd = this.want.speed * (legs < 35 ? .55 : 1) * (1 - this.crouch * .55) * (this.hold ? this.hold.k : 1);
     if (this.stamina < 4) spd = Math.min(spd, 3.4);
     if (this.limping) spd = Math.min(spd, this.hobble ? 2.5 : 2.1);
+    if (this.blood < 55) spd = Math.min(spd, this.blood < 32 ? 1.3 : 2.6);
     if (stum) spd = 0;
     // aiming or slashing: the body turns to face it, quicker than walking turns it
     if (this.player && wpn.aimT > 0 && !stum && heldWpn()) { const a = wrapA(wpn.aimYaw - this.yaw), tr = 16 * dt; this.yaw += clamp(a, -tr, tr); }
@@ -1853,7 +1890,7 @@ class Dummy {
     const ty = lo + Math.min(.3, hi - lo) * .35 + .95 - this.crouch * .33 - Math.min(.16, planar * .03) - this.landT * .5 + bob;
     const g = -world.gravity.y;
     if (!this.air) {
-      for (const n of CARRY) P[n].velocity.y += g * dt * s;
+      for (const n of CARRY) if (!P[n].lost) P[n].velocity.y += g * dt * s;
       pv.y += ((ty - pel.y) * 11 - pv.y) * Math.min(1, 11 * dt * s);
       const f = Math.min(1, (this.player ? 9 : 6) * dt * s * (stum ? .15 : 1));
       for (const b of [P.pelvis, P.chest]) { b.velocity.x += (vx - b.velocity.x) * f; b.velocity.z += (vz - b.velocity.z) * f; }
@@ -1878,7 +1915,7 @@ class Dummy {
   // anything that pushed the body last step (a wall, another person, a shove) carries on into how it moves now
   absorb() {
     const c = this.an.cmd; let ex = 0, ez = 0, M = 0;
-    for (let i = 0; i < NPART; i++) { const b = this.list[i]; ex += (b.velocity.x - c[i * 3]) * b.mass; ez += (b.velocity.z - c[i * 3 + 2]) * b.mass; M += b.mass; }
+    for (let i = 0; i < NPART; i++) { const b = this.list[i]; if (b.lost) continue; ex += (b.velocity.x - c[i * 3]) * b.mass; ez += (b.velocity.z - c[i * 3 + 2]) * b.mass; M += b.mass; }
     ex /= M; ez /= M; this.ext = Math.hypot(ex, ez);
     if (this.ext > .03) { this.v.x += ex * .85; this.v.z += ez * .85; const s = Math.hypot(this.v.x, this.v.z); if (s > 14) { this.v.x *= 14 / s; this.v.z *= 14 / s; } }
   }
@@ -1918,6 +1955,12 @@ class Dummy {
     // and a hand held to it
     if (hob) { const a = PIDX['arm' + bad], f = PIDX['fore' + bad], sx = bad === 'L' ? 1 : -1, k = .85 * (1 - A.hold);
       _aqa.copy(Q[2]).multiply(aq(-.42, sx * -.12, 0, _aqb)); nlerpQ(Q[a], _aqa, k, Q[a]); _aqa.multiply(aq(-.75, 0, 0, _aqb)); nlerpQ(Q[f], _aqa, k, Q[f]); }
+    // an arm gone: the other hand holds the stump
+    if (this.armGone && !(this.lost.armL && this.lost.armR) && !(this.lost.foreL && this.lost.foreR)) {
+      const gone = this.lost.foreL || this.lost.armL ? 'L' : 'R', at = this.lost['arm' + gone], g = gone === 'L' ? 'R' : 'L', a = PIDX['arm' + g], f = PIDX['fore' + g], sx = g === 'L' ? 1 : -1, k = .9 * (1 - A.hold);
+      // across the chest to the other shoulder, or to the stump above the elbow (angles fitted so the hand lands on it)
+      _aqa.copy(Q[2]).multiply(aq(at ? -.7 : -.5, sx * (at ? -.6 : -.7), sx * (at ? -2 : -2.2), _aqb)); nlerpQ(Q[a], _aqa, k, Q[a]); _aqa.multiply(aq(at ? -1.5 : -.9, 0, 0, _aqb)); nlerpQ(Q[f], _aqa, k, Q[f]);
+    }
     if (this.player) weaponArms(A, Q, dt);
     let hy = 0, hp = -.04 - (this.persona.slouch || 0);
     if (this.lookAt) { const h = P.head.position, L = this.lookAt, vx = L.x - h.x, vy = L.y - h.y, vz = L.z - h.z, lx = vx * cy - vz * sy, lz = vx * sy + vz * cy;
@@ -1973,7 +2016,7 @@ class Dummy {
     // a hard knock (a bomb, a smack, someone running into them) lays them flat for a moment
     if (C.inT > .4) {
       let ex = 0, ez = 0, M = 0;
-      for (let i = 0; i < NPART; i++) { const b = this.list[i]; ex += (b.velocity.x - C.cmd[i * 3]) * b.mass; ez += (b.velocity.z - C.cmd[i * 3 + 2]) * b.mass; M += b.mass; }
+      for (let i = 0; i < NPART; i++) { const b = this.list[i]; if (b.lost) continue; ex += (b.velocity.x - C.cmd[i * 3]) * b.mass; ez += (b.velocity.z - C.cmd[i * 3 + 2]) * b.mass; M += b.mass; }
       if (Math.hypot(ex, ez) / M > 1.5) return this.fall(1);
     }
     // which way: away from you (slowly once you are well back), round walls and hazards
@@ -1990,7 +2033,7 @@ class Dummy {
     C.yaw += clamp(wrapA(Math.atan2(dx, dz) + C.turn * 1.4 - C.yaw), -1 * dt, 1 * dt);
     const sy = Math.sin(C.yaw), cy = Math.cos(C.yaw), F = _cF.set(sy, 0, cy), Lw = _cL.set(cy, 0, -sy);
     // the pace: one pull of each arm per cycle; slower once they are out of reach, slower still when worn out
-    const f = (safe ? .4 : 1) * (this.stamina > 8 ? 1 : .55) * kIn, T = 1.5;
+    const f = (safe ? .4 : 1) * (this.stamina > 8 ? 1 : .55) * (this.blood < 32 ? .55 : 1) * kIn, T = 1.5;
     C.ph = (C.ph + dt / T * f) % 1;
     const v = .55 * f * (1 + .25 * Math.sin(4 * Math.PI * C.ph));
     C.x += sy * v * dt; C.z += cy * v * dt;
@@ -2048,6 +2091,7 @@ class Dummy {
     const gdt = -world.gravity.y * dt;
     for (let i = 0; i < NPART; i++) {
       const b = this.list[i], v = b.velocity, w = b.angularVelocity, t = X[i], q = b.quaternion;
+      if (b.lost) { c[i * 3] = v.x; c[i * 3 + 1] = v.y; c[i * 3 + 2] = v.z; continue; }
       let x = (t.x - b.position.x) / dt, y = (t.y - b.position.y) / dt + gdt, z = (t.z - b.position.z) / dt;
       _aqa.set(q.x, q.y, q.z, q.w).invert(); _aqb.copy(Q[i]).multiply(_aqa); if (_aqb.w < 0) _aqb.set(-_aqb.x, -_aqb.y, -_aqb.z, -_aqb.w);
       const s = Math.sqrt(Math.max(0, 1 - _aqb.w * _aqb.w)), ang = 2 * Math.acos(Math.min(1, _aqb.w)), k = s > 1e-5 ? ang / s / dt : 0;
@@ -2189,7 +2233,7 @@ class Dummy {
     this.str = Math.min(1, this.str + dt * 1.6); const s = Math.max(.25, this.str);
     const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw), rise = smooth((p - .3) / .7);
     const base = G.seat ? G.seat.floor : this.gy > -90 ? this.gy : pel.y - .5, ty = base + G.h0 + (.95 - G.h0) * rise, g = -world.gravity.y;
-    for (const n of CARRY) P[n].velocity.y += g * dt * s * Math.min(1, p * 2.5);
+    for (const n of CARRY) if (!P[n].lost) P[n].velocity.y += g * dt * s * Math.min(1, p * 2.5);
     const pv = P.pelvis.velocity; pv.y += ((ty - pel.y) * 12 - pv.y) * Math.min(1, 14 * dt * s);
     if (G.seat) {
       // hips slide forward over the feet, the chest leads them a little so the weight stays over the feet
@@ -2224,7 +2268,7 @@ class Dummy {
     if (!S || this.want.speed > .1) return standUp(this);
     if (S.sync) { S.sync(); if (S.tipped) { this.seat = null; return this.fall(1); } }
     const sy = Math.sin(S.yaw), cy = Math.cos(S.yaw);
-    for (const n of UPPER) P[n].velocity.y += g * dt * s;
+    for (const n of UPPER) if (!P[n].lost) P[n].velocity.y += g * dt * s;
     pull(P.pelvis, S.x - sy * .05, S.y + .12, S.z - cy * .05, 9, 10, s, dt);
     yawQ(S.yaw, 0, cq[0]); drive(P.pelvis, cq[0], 10, 12, s, dt);
     this.breath += dt * 1.4; yawQ(S.yaw, -.05 + Math.sin(this.breath) * .02, cq[1]); drive(P.chest, cq[1], 10, 12, s, dt);
@@ -2256,10 +2300,10 @@ class Dummy {
     }
     const sp = P.chest.velocity.length() + P.pelvis.velocity.length();
     this.still = sp < .7 ? this.still + dt : 0;
-    if (st === 'down') { this.downT -= dt; if (this.downT <= 0 && (this.still > .45 || this.stateT > 6)) this.setState(this.legsOut ? 'crawl' : 'getup'); }
+    if (st === 'down') { this.downT -= dt; if (this.downT <= 0 && (this.still > .45 || this.stateT > 6)) this.setState(this.noLegs ? 'crawl' : 'getup'); }
     else if (st === 'ko') { this.koT -= dt; if (this.koT <= 0 && (this.still > .4 || this.koT < -4)) this.wakeUp(); }
   }
-  addVel(x, y, z, k = 1) { for (const b of this.list) { b.velocity.x += x * k; b.velocity.y += y * k; b.velocity.z += z * k; } }
+  addVel(x, y, z, k = 1) { for (const b of this.list) { if (b.lost) continue; b.velocity.x += x * k; b.velocity.y += y * k; b.velocity.z += z * k; } }
   remove() {
     this.dead = true;
     if (this.hold) letGo(this);
@@ -2291,7 +2335,17 @@ const PAIN = {
   Sleepy: { leg: ["OW! I'm awake!", 'Aah, my leg...'], legs: ["AAAH! I'm awake! I'm awake!", 'Owww, my legs!'], crawl: ['Help... please...', 'Leave me alone...', 'Must... keep... going...'] },
   'Show-off': { leg: ['AAH! Not the leg!', 'My leg!'], legs: ['AAAH! Not the legs!', 'My legs! My beautiful legs!'], crawl: ['Okay, okay, you win!', 'Help! Somebody!', 'Stay away from me!'] },
 };
+// an arm or a leg taken off, and fading from the blood lost
+const MAIM = {
+  Cheerful: { armoff: ['AAAH! My arm!', 'My arm! Where is my arm?!'], legoff: ['AAAH! My leg!', "My leg! I can't stand!"], fade: ['I feel... so cold...', 'Everything is... going dark...'] },
+  Grumpy: { armoff: ['ARGH! My ARM!', 'You cut off my arm?!'], legoff: ['ARGH! My LEG!', 'You took my leg?!'], fade: ['This is... your fault...', 'Ugh... so dizzy...'] },
+  Nervous: { armoff: ['AAAAH! My arm!', 'No no no no!'], legoff: ['AAAAAH!', 'My leg! My leg!'], fade: ["I don't feel so good...", 'Somebody... help...'] },
+  Curious: { armoff: ["My arm... it's gone!", 'AAAH! Where did it go?!'], legoff: ['My leg is gone!', 'AAAH! My leg!'], fade: ['So... sleepy...', 'Everything is... spinning...'] },
+  Sleepy: { armoff: ["AAAH! I'm awake! My arm!", 'My arm...?!'], legoff: ['AAAH! My leg!', 'Where is my leg...?'], fade: ['So... tired...', 'Just... a little nap...'] },
+  'Show-off': { armoff: ['NOT THE ARM!', 'My arm! I need that!'], legoff: ['NOT THE LEG!', 'My leg! My beautiful leg!'], fade: ['Tell them... I was cool...', 'Not... like this...'] },
+};
 for (const [k, v] of Object.entries(PAIN)) if (LINES[k]) Object.assign(LINES[k], v);
+for (const [k, v] of Object.entries(MAIM)) if (LINES[k]) Object.assign(LINES[k], v);
 const bubbleBox = document.createElement('div'); bubbleBox.id = 'bubbles'; $('#c').after(bubbleBox);
 function say(d, kind, force) {
   if (!d || d.player || d.dead || d.ko || (!force && simT < (d.sayT || 0))) return;
@@ -2396,20 +2450,26 @@ const Mind = {
     if (d.justUp) {
       d.justUp = false;
       const pushed = simT - M.pushed < 10;
-      say(d, pushed ? 'push' : 'up', true);
-      if (pushed && player) {
+      say(d, d.armGone ? 'crawl' : pushed ? 'push' : 'up', true);
+      if (d.armGone) d.express('hurt', 3);
+      else if (pushed && player) {
         const q = player.parts.head.position; Mind.glance(d, q.x, q.y, q.z, 2.5);
         if (P.timid > .5) Mind.flee(d, q.x, q.z, 3); else d.express(P.angry ? 'angry' : P.social > .8 ? 'happy' : 'surprised', 2);
       } else if (d.cond.head < 60 || d.avg() < 70) d.express('dizzy', 2);
     }
     if ((M.scan -= dt) <= 0) { M.scan = .2; Mind.perceive(d); }
     M.t -= dt;
+    if (d.armGone && player && !player.dead) {
+      const q = player.parts.pelvis.position;
+      if (Math.hypot(pel.x - q.x, pel.z - q.z) < 26) { if (M.mode !== 'flee') d.express('scared', 2); M.mode = 'flee'; M.from = [q.x, q.z]; M.t = Math.max(M.t, 1); }
+      else if (M.mode !== 'flee' && M.mode !== 'dodge') { M.mode = 'idle'; M.t = 5; }
+    }
     const walk = 1.35 * P.speed;
     d.crouch += ((M.mode === 'dodge' ? .65 : 0) - d.crouch) * Math.min(1, dt * 8);
     switch (M.mode) {
       case 'flee': {
         const dx = pel.x - M.from[0], dz = pel.z - M.from[1];
-        if (M.t <= 0 || Math.hypot(dx, dz) > 11) { M.mode = 'idle'; M.t = rand(1, 3); break; }
+        if (M.t <= 0 || Math.hypot(dx, dz) > (d.armGone ? 26 : 11)) { M.mode = 'idle'; M.t = rand(1, 3); break; }
         Mind.steer(d, dx, dz, dt); d.want.speed = 3.4 * P.speed; break;
       }
       case 'dodge':
@@ -3230,7 +3290,7 @@ function slashHit() {
     impulse(best, dir, W.imp, p); d.hurt(part, W.dmg * (red && !/chest|belly|pelvis/.test(part) ? 1.4 : 1), 'blade');
     // a sharp blade through an arm, a leg or the neck takes it straight off
     const off = red && CUTS[part] && !d.lost[part] && !(part === 'head' && d.popped.head);
-    if (off) { sever(d, part); if (!d.deceased) die(d); bloodSpray(d, p, new THREE.Vector3(fz * wpn.side, .35, -fx * wpn.side), 12); }
+    if (off) { sever(d, part); if (part === 'head' && !d.deceased) die(d); bloodSpray(d, p, new THREE.Vector3(fz * wpn.side, .35, -fx * wpn.side), 12); }
     else if (red && d.lost[part]) bleed(d, part, 4);
     else if (red) {
       // the blade leaves a cut across the stroke that keeps dripping
@@ -3320,6 +3380,7 @@ const GORE = { q: [], marks: [], pools: [], cutR: { head: .085, arm: .075, fore:
 const KIDS = {}; for (const [a, c] of JOINT_DEF) (KIDS[a] = KIDS[a] || []).push(c);
 const PARENT = Object.fromEntries(JOINT_DEF.map(([a, c]) => [c, a]));
 const below = n => [n, ...(KIDS[n] || []).flatMap(below)];
+const STUMP_BLEED = { arm: 3.4, fore: 2.2, thigh: 3.8, shin: 2.6, foot: 1.6 };
 const CUTS = { head: 1, armL: 1, foreL: 1, thighL: 1, shinL: 1, footL: 1, armR: 1, foreR: 1, thighR: 1, shinR: 1, footR: 1 };
 const BLOOD = [0x8e0d12, 0x7a0a0e, 0xa3141a];
 // a splat: a round middle, a ring of lumps and a few flecks, white on clear so the material gives the red
@@ -3404,6 +3465,7 @@ function sever(d, part, batch) {
   // whoever was carrying the body now carries what is left of it
   for (const o of dummies) if (o.hold && o.hold.d === d) o.hold.list = o.hold.list.filter(b => !b.lost);
   if (d.model) splitModel(d);
+  if (part !== 'head') d.maimed(part);
   if (d === selected) scanDirty = true;
 }
 function stumpCap(body, pv, nrm, r) {
