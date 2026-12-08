@@ -14,7 +14,7 @@
    PICTURE: the live 3D yard, full-bleed, with floppy crash-test dummies
    COLOUR and TYPE: safety yellow #ffc21a, charcoal #17191e, white; Barlow Condensed 800 + Barlow 600
    LAYOUT: unlock bar top-right, Revive/Scan and Tools/Lab top-left, Fall/Push/View/Run/Jump bottom-right, move stick bottom-left, tool slot bottom-centre */
-:root{--y:#ffc21a;--ink:#f4f5f7;--char:#17191e;--panel:rgba(22,24,29,.84);--line:rgba(255,255,255,.14);--rb:62px;--jb:86px;--gap:10px;--sl:max(14px,env(safe-area-inset-left));--sr:max(14px,env(safe-area-inset-right));--st:max(10px,env(safe-area-inset-top));--sb:max(14px,env(safe-area-inset-bottom));color-scheme:dark}
+:root{--y:#ffc21a;--ink:#f4f5f7;--char:#17191e;--panel:rgba(22,24,29,.84);--line:rgba(255,255,255,.14);--k:1;--rb:calc(62px * var(--k));--jb:calc(86px * var(--k));--gap:calc(10px * var(--k));--sl:max(14px,env(safe-area-inset-left));--sr:max(14px,env(safe-area-inset-right));--st:max(10px,env(safe-area-inset-top));--sb:max(14px,env(safe-area-inset-bottom));color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;overflow:hidden;background:#9cc3dd;color:var(--ink);font:600 15px/1.35 Barlow,system-ui,sans-serif;-webkit-tap-highlight-color:transparent;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
@@ -27,39 +27,39 @@ html,body{margin:0;height:100%;overflow:hidden;background:#9cc3dd;color:var(--in
 button{font:inherit;color:inherit;cursor:pointer}
 button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
 .ic{fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;flex:none}
-#unlock{position:absolute;top:var(--st);right:var(--sr);display:flex;align-items:center;gap:10px;width:min(340px,calc(100vw - 28px));padding:7px 18px 9px 10px;border-radius:999px;background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 6px 20px rgba(0,0,0,.18)}
-#unlock .ic{width:30px;height:30px;color:var(--y)}
+#unlock{position:absolute;top:var(--st);right:var(--sr);display:flex;align-items:center;gap:calc(10px * var(--k));width:min(calc(340px * var(--k)),calc(100vw - 28px));padding:calc(7px * var(--k)) calc(18px * var(--k)) calc(9px * var(--k)) calc(10px * var(--k));border-radius:999px;background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 6px 20px rgba(0,0,0,.18)}
+#unlock .ic{width:calc(30px * var(--k));height:calc(30px * var(--k));color:var(--y)}
 .ut{flex:1}
 .ur{display:flex;justify-content:space-between;align-items:baseline;gap:10px;white-space:nowrap}
-.ur b{font:800 20px/1.1 'Barlow Condensed',sans-serif;overflow:hidden;text-overflow:ellipsis}
-.ur span{font:800 19px/1.1 'Barlow Condensed',sans-serif;opacity:.92}
+.ur b{font:800 calc(20px * var(--k))/1.1 'Barlow Condensed',sans-serif;overflow:hidden;text-overflow:ellipsis}
+.ur span{font:800 calc(19px * var(--k))/1.1 'Barlow Condensed',sans-serif;opacity:.92}
 .meter{height:6px;background:rgba(255,255,255,.16);border-radius:3px;margin-top:5px;overflow:hidden}
 .meter i{display:block;height:100%;width:0;background:#3fcf6b;transition:width .4s}
-#left{position:absolute;left:var(--sl);top:calc(var(--st) + 66px);display:grid;grid-template-columns:repeat(2,var(--rb));gap:var(--gap)}
-.rb{width:var(--rb);height:var(--rb);border-radius:50%;border:2px solid rgba(255,255,255,.26);background:rgba(23,25,30,.5);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0;font:700 13px/1 Barlow,sans-serif;text-shadow:0 1px 2px rgba(0,0,0,.6);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);touch-action:none}
-.rb .ic{width:24px;height:24px}
+#left{position:absolute;left:var(--sl);top:calc(var(--st) + 66px * var(--k));display:grid;grid-template-columns:repeat(2,var(--rb));gap:var(--gap)}
+.rb{width:var(--rb);height:var(--rb);border-radius:50%;border:2px solid rgba(255,255,255,.26);background:rgba(23,25,30,.5);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0;font:700 max(10.5px,calc(13px * var(--k)))/1 Barlow,sans-serif;text-shadow:0 1px 2px rgba(0,0,0,.6);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);touch-action:none}
+.rb .ic{width:calc(24px * var(--k));height:calc(24px * var(--k))}
 .rb[aria-pressed=true]{background:var(--y);border-color:var(--y);color:var(--char);text-shadow:none}
-.tile{width:var(--rb);height:var(--rb);border-radius:12px;border:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0;font:700 13px/1 Barlow,sans-serif;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
-.tile .ic{width:24px;height:24px}
+.tile{width:var(--rb);height:var(--rb);border-radius:12px;border:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0;font:700 max(10.5px,calc(13px * var(--k)))/1 Barlow,sans-serif;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.tile .ic{width:calc(24px * var(--k));height:calc(24px * var(--k))}
 .tile[aria-expanded=true]{background:var(--y);color:var(--char);border-color:var(--y)}
 .rb:active,.tile:active,#jump:active,#slot:active{transform:scale(.93)}
 #right{position:absolute;right:var(--sr);bottom:var(--sb);display:grid;grid-template-columns:var(--rb) var(--rb) var(--jb);grid-template-rows:var(--rb) var(--rb) var(--jb);grid-template-areas:". use fall" "grab push view" "crouch run jump";gap:var(--gap) 12px;place-items:center}
 #bFlop{grid-area:fall}#bPush{grid-area:push}#bView{grid-area:view}#bRun{grid-area:run}#jump{grid-area:jump}#bUse{grid-area:use}#bGrab{grid-area:grab}#bCrouch{grid-area:crouch}
 #bUse .uic{display:contents}#bUse.idle{opacity:.55}#bUse.ctx{border-color:var(--y)}#bGrab.holding{border-color:var(--y);color:var(--y)}
 #jump{width:var(--jb);height:var(--jb);border-radius:50%;border:4px solid rgba(255,255,255,.82);background:rgba(23,25,30,.45);display:grid;place-items:center;padding:0;box-shadow:0 4px 14px rgba(0,0,0,.25);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);touch-action:none}
-#jump .ic{width:42px;height:42px}
-#joy{position:absolute;left:calc(var(--sl) + 8px);bottom:calc(var(--sb) + 6px);width:124px;height:124px;border-radius:50%;background:rgba(23,25,30,.22);border:2px solid rgba(255,255,255,.3);touch-action:none}
-#knob{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px;border-radius:50%;background:rgba(244,245,247,.88);box-shadow:0 4px 12px rgba(0,0,0,.3)}
+#jump .ic{width:calc(42px * var(--k));height:calc(42px * var(--k))}
+#joy{position:absolute;left:calc(var(--sl) + 8px);bottom:calc(var(--sb) + 6px);width:calc(124px * var(--k));height:calc(124px * var(--k));border-radius:50%;background:rgba(23,25,30,.22);border:2px solid rgba(255,255,255,.3);touch-action:none}
+#knob{position:absolute;left:50%;top:50%;width:calc(52px * var(--k));height:calc(52px * var(--k));margin:calc(-26px * var(--k));border-radius:50%;background:rgba(244,245,247,.88);box-shadow:0 4px 12px rgba(0,0,0,.3)}
 #slotBox{position:absolute;left:50%;bottom:var(--sb);transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none}
-#slot{width:60px;height:60px;border-radius:12px;border:2px solid var(--y);background:var(--panel);display:grid;place-items:center;padding:0;box-shadow:0 6px 18px rgba(0,0,0,.25);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
-#slot .ic{width:30px;height:30px}
+#slot{width:calc(60px * var(--k));height:calc(60px * var(--k));border-radius:12px;border:2px solid var(--y);background:var(--panel);display:grid;place-items:center;padding:0;box-shadow:0 6px 18px rgba(0,0,0,.25);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#slot .ic{width:calc(30px * var(--k));height:calc(30px * var(--k))}
 #slot{position:relative}#slot .am{position:absolute;right:-8px;bottom:-8px;min-width:24px;padding:1px 6px;border-radius:10px;background:var(--y);color:#15161a;font:700 13px/1.35 'Barlow Condensed',sans-serif;text-align:center}#slot .am:empty{display:none}#slot .am.rl{background:#fff}
-#tip{position:absolute;left:50%;bottom:calc(var(--sb) + 70px);transform:translateX(-50%);width:max-content;max-width:min(440px,calc(100vw - 2 * var(--jb) - 2 * var(--rb) - 60px));background:var(--panel);border-radius:999px;padding:6px 14px;font-size:14px;text-align:center;opacity:0;transition:opacity .35s;pointer-events:none}
+#tip{position:absolute;left:50%;bottom:calc(var(--sb) + 70px * var(--k));transform:translateX(-50%);width:max-content;max-width:min(440px,calc(100vw - 2 * var(--jb) - 2 * var(--rb) - 60px));background:var(--panel);border-radius:999px;padding:6px 14px;font-size:max(12.5px,calc(14px * var(--k)));text-align:center;opacity:0;transition:opacity .35s;pointer-events:none}
 #tip.show{opacity:1}
 #tip b{color:var(--y);margin-right:5px}
 #xhair{position:fixed;left:50%;top:50%;width:10px;height:10px;margin:-5px;border-radius:50%;background:#fff;border:2px solid var(--char);pointer-events:none;opacity:.85}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:15px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 10px 30px rgba(0,0,0,.25)}
-.pop{position:absolute;z-index:2;left:calc(var(--sl) + 2 * var(--rb) + 2 * var(--gap));top:calc(var(--st) + 66px);width:min(320px,calc(100vw - 2 * var(--rb) - 2 * var(--jb) - 90px));max-height:calc(100% - var(--st) - 80px);overflow:auto;overscroll-behavior:contain;padding:11px 12px 12px}
+.pop{position:absolute;z-index:2;left:calc(var(--sl) + 2 * var(--rb) + 2 * var(--gap));top:calc(var(--st) + 66px * var(--k));width:min(320px,calc(100vw - 2 * var(--rb) - 2 * var(--jb) - 90px));max-height:calc(100% - var(--st) - 80px);overflow:auto;overscroll-behavior:contain;padding:11px 12px 12px}
 .ph{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .ph h2{margin:0;font:800 21px/1 'Barlow Condensed',sans-serif;color:var(--y)}
 .ph button{border:0;background:rgba(255,255,255,.08);height:34px;padding:0 11px;border-radius:9px}
@@ -164,15 +164,11 @@ ul.bld span{grid-column:1/-1;opacity:.8}
 [hidden]{display:none!important}
 @media (pointer:coarse){.tool .k{display:none}}
 @media (orientation:portrait) and (max-width:600px){
-  :root{--rb:54px;--jb:74px;--gap:8px}
-  .rb,.tile{font-size:11.5px}.rb .ic,.tile .ic{width:21px;height:21px}
-  #joy{width:108px;height:108px}#knob{width:46px;height:46px;margin:-23px}
-  #slot{width:52px;height:52px}
   #right{grid-template-columns:var(--rb) var(--jb);grid-template-rows:var(--rb) var(--rb) var(--rb) var(--jb);grid-template-areas:"use fall" "grab push" "crouch view" "run jump";gap:var(--gap) 12px}
-  .pop{right:var(--sr);width:auto;max-height:calc(100% - var(--st) - 66px - var(--sb) - 3 * var(--rb) - var(--jb) - 3 * var(--gap) - 16px)}
+  .pop{right:var(--sr);width:auto;max-height:calc(100% - var(--st) - 66px * var(--k) - var(--sb) - 3 * var(--rb) - var(--jb) - 3 * var(--gap) - 16px)}
   .sc{grid-template-columns:44px minmax(0,1fr);gap:9px}.sc svg{width:44px}
   #scan.wide{width:auto;left:var(--sl);z-index:3}.ana{grid-template-columns:110px minmax(0,1fr);gap:10px}#anaFig{width:110px}
-  #tip{bottom:auto;left:calc(var(--sl) + 2 * var(--rb) + 2 * var(--gap));right:var(--sr);top:calc(var(--st) + 66px);transform:none;width:auto;max-width:none;border-radius:14px}
+  #tip{bottom:auto;left:calc(var(--sl) + 2 * var(--rb) + 2 * var(--gap));right:var(--sr);top:calc(var(--st) + 66px * var(--k));transform:none;width:auto;max-width:none;border-radius:14px}
 }
 @media (max-height:480px){.pop{width:min(300px,calc(100vw - 2 * var(--rb) - 2 * var(--jb) - 90px))}#scan.wide{width:min(420px,calc(100vw - 2 * var(--rb) - 2 * var(--jb) - 90px))}.ana{grid-template-columns:96px minmax(0,1fr);gap:10px}#anaFig{width:96px}#scTabs{margin-top:6px}#scTabs button{height:27px}.sc{grid-template-columns:44px minmax(0,1fr);gap:9px}.sc svg{width:44px}#scList{font-size:12.5px;gap:2px;margin-top:7px;padding-top:6px}#scFx{margin-top:5px}#scHeart{margin-top:5px}#scWho{font-size:13px;margin:4px 0 6px}#hint{padding:12px 16px}#hint h2{font-size:24px;margin-bottom:6px}#hint ul{font-size:14px;line-height:1.38;margin-bottom:10px}#hint button{height:42px}}
 @media (prefers-reduced-motion:reduce){.toast{animation-duration:1.2s}.lbar i{animation:none;width:100%}#tip{transition:none}}
@@ -226,6 +222,7 @@ ul.bld span{grid-column:1/-1;opacity:.8}
       <button data-ev="unlock">Unlock every tool</button>
       <button data-ev="sound" id="bSnd">Sound <b id="sndLbl">On</b></button>
       <button data-ev="gore" id="bGore">Blood and gore <b id="goreLbl">On</b></button>
+      <button data-ev="full" id="bFull" hidden>Full screen <b id="fullLbl">Off</b></button>
       <button data-ev="help">How to play</button>
     </div>
   </div>
@@ -3819,7 +3816,8 @@ let camBlend = 0, camNear = 8;
 function placeCamera(dt) {
   if (cam.pitchGoal != null) { cam.pitch += (cam.pitchGoal - cam.pitch) * Math.min(1, dt * 9); if (Math.abs(cam.pitchGoal - cam.pitch) < .005) cam.pitchGoal = null; }
   camBlend += ((fp && player ? 1 : 0) - camBlend) * Math.min(1, dt * 6.5); if (Math.abs((fp ? 1 : 0) - camBlend) < .002) camBlend = fp && player ? 1 : 0;
-  const e = smooth(camBlend), fov = (innerWidth < innerHeight ? 68 : 55) + 14 * e;
+  // at least about 64 degrees across where the screen allows, never under 55 up and down, and not so tall it bends
+  const e = smooth(camBlend), asp = innerWidth / Math.max(1, innerHeight), fov = Math.min(92, clamp(2 * Math.atan(Math.tan(.56) / asp) * 180 / Math.PI, 55, 78) + 14 * e);
   if (Math.abs(camera.fov - fov) > .01) { camera.fov = fov; camera.updateProjectionMatrix(); }
   // from behind: pulled in when a wall or prop is in the way, eased back out when it clears
   const p3 = Math.max(.05, cam.pitch), cp3 = Math.cos(p3), ox = Math.sin(cam.yaw) * cp3, oy = Math.sin(p3), oz = Math.cos(cam.yaw) * cp3;
@@ -4510,12 +4508,26 @@ $('#labMenu').addEventListener('click', e => {
   const b = e.target.closest('button[data-ev]'); if (!b) return; const id = b.dataset.ev; initAudio();
   if (id === 'sound') return setMute(!muted);
   if (id === 'gore') { setGore(!state.gore); toast(state.gore ? 'Blood and gore on' : 'Blood and gore off', 'small'); return; }
+  if (id === 'full') return toggleFull();
   openMenu(null);
   if (id === 'reset') resetYard();
   else if (id === 'unlock') { state.all = true; store.set('all', true); checkUnlocks(); updateKO(); toast('Every tool unlocked', 'small'); }
   else if (id === 'help') hintEl.hidden = false;
 });
 $('#goreLbl').textContent = state.gore ? 'On' : 'Off'; $('#bGore').setAttribute('aria-pressed', state.gore);
+// full screen: only offered where it can work (not on iPhone, nor in a frame that does not allow it)
+const DE = document.documentElement, fsReq = DE.requestFullscreen || DE.webkitRequestFullscreen;
+const fsOn = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+function showFull() { const on = fsOn(); $('#fullLbl').textContent = on ? 'On' : 'Off'; $('#bFull').setAttribute('aria-pressed', on); }
+function toggleFull() {
+  const no = () => toast("Full screen isn't allowed here", 'small');
+  try {
+    const r = fsOn() ? (document.exitFullscreen || document.webkitExitFullscreen).call(document) : fsReq.call(DE, { navigationUI: 'hide' });
+    if (r && r.then) r.then(showFull, no); else showFull();
+  } catch (err) { no(); }
+}
+if (fsReq && (document.fullscreenEnabled || document.webkitFullscreenEnabled)) $('#bFull').hidden = false;
+document.addEventListener('fullscreenchange', showFull); document.addEventListener('webkitfullscreenchange', showFull); addEventListener('resize', showFull);
 document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => openMenu(null)));
 $('#bTools').addEventListener('click', () => { initAudio(); hideHint(); openMenu('tools'); });
 $('#bLab').addEventListener('click', () => { initAudio(); hideHint(); openMenu('lab'); });
@@ -4550,6 +4562,10 @@ hintEl.querySelectorAll(coarse ? '.desk-only' : '.coarse-only').forEach(el => el
 if (!store.get('seen5', false)) hintEl.hidden = false;
 function resize() {
   const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h;
+  // the buttons, stick and bars scale with the screen's shorter side: down to about three quarters on a phone on its side,
+  // as before on tablets and laptops, and a little larger on a big monitor
+  const m = Math.min(w, h), k = m < 480 ? Math.max(.74, m / 480) : m < 900 ? 1 : Math.min(1.12, m / 900);
+  document.documentElement.style.setProperty('--k', k.toFixed(3));
   camera.updateProjectionMatrix(); viewShift();
 }
 addEventListener('resize', resize);

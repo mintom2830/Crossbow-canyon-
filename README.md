@@ -16,7 +16,8 @@ The people's 3D models are in `flop-lab/models/`, so serve the `flop-lab` folder
   - **Push** shoves whoever is in front of you, and **Fall** makes you go limp.
   - **View** blends smoothly between first person and the camera behind you. The camera pulls in when a wall gets in the way.
   - **Crouch**, **Run**, and the big arrow to jump.
-- The buttons on the left are Revive (stand everyone back up, whole again), Scan (the body scanner), Tools (pick a tool) and Lab (reset the yard, unlock every tool, sound on or off, blood and gore on or off, how to play).
+- The buttons on the left are Revive (stand everyone back up, whole again), Scan (the body scanner), Tools (pick a tool) and Lab (reset the yard, unlock every tool, sound on or off, blood and gore on or off, full screen, how to play).
+- The game fills the screen on any phone, tablet or computer. The buttons, stick and bars scale with the screen: smaller on phones (about three quarters of their size on a phone held sideways), as before on tablets and laptops, a little larger on big monitors. On a tall, narrow screen the camera keeps a wider view across. **Full screen** in the Lab menu hides the browser's bars where the browser and the page's frame allow it; iPhones don't, so it isn't offered there.
 - The tool you're holding sits at the bottom of the screen; tap it to pick another: Grab, Smack, Spawn, Cannon, Anvil, Bomb, Rocket, Balloon, Knife, Pistol, Shotgun. Tap a person or a prop to use it there, or press Use to use it on what's ahead.
 - Knock people out (KO) to unlock the bigger tools. The bar at the top shows the next tool and how many KOs it needs. Your KO count is saved in the browser.
 - Three weapons are free from the start: **Knife**, **Pistol** and **Shotgun**. You hold the one you pick in your hand, in third and first person.
