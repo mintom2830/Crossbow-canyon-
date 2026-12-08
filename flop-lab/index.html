@@ -43,9 +43,16 @@ button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
 .tile .ic{width:calc(24px * var(--k));height:calc(24px * var(--k))}
 .tile[aria-expanded=true]{background:var(--y);color:var(--char);border-color:var(--y)}
 .rb:active,.tile:active,#jump:active,#slot:active{transform:scale(.93)}
-#right{position:absolute;right:var(--sr);bottom:var(--sb);display:grid;grid-template-columns:var(--rb) var(--rb) var(--jb);grid-template-rows:var(--rb) var(--rb) var(--jb);grid-template-areas:". use fall" "grab push view" "crouch run jump";gap:var(--gap) 12px;place-items:center}
+#right{position:absolute;right:var(--sr);bottom:var(--sb);display:grid;grid-template-columns:var(--rb) var(--rb) var(--jb);grid-template-rows:var(--rb) var(--rb) var(--jb);grid-template-areas:"skill use fall" "grab push view" "crouch run jump";gap:var(--gap) 12px;place-items:center}
 #bFlop{grid-area:fall}#bPush{grid-area:push}#bView{grid-area:view}#bRun{grid-area:run}#jump{grid-area:jump}#bUse{grid-area:use}#bGrab{grid-area:grab}#bCrouch{grid-area:crouch}
 #bUse .uic{display:contents}#bUse.idle{opacity:.55}#bUse.ctx{border-color:var(--y)}#bGrab.holding{border-color:var(--y);color:var(--y)}
+/* with the sword in your hands, Use becomes a big red Attack button, and the Spin skill shows beside it with its cooldown */
+#bUse.atk{transform:scale(1.18);background:radial-gradient(circle at 50% 32%,#e25a45,#a3241a 62%,#6e140e);border:2px solid #ffd27a;color:#fff;box-shadow:0 3px 12px rgba(0,0,0,.35),0 0 0 3px rgba(255,210,122,.22)}
+#bUse.atk:active{transform:scale(1.06)}#bUse.atk.hit{box-shadow:0 0 0 4px rgba(255,210,122,.55),0 0 18px rgba(255,120,60,.6)}
+#bSkill{grid-area:skill;position:relative;overflow:hidden;border-color:#ffb547;color:#ffd27a}
+#bSkill .cdr{position:absolute;inset:0;border-radius:50%;background:conic-gradient(rgba(8,9,11,.66) calc(var(--cd,0) * 1turn),transparent 0);pointer-events:none}
+#bSkill .cdn{position:absolute;inset:0;display:grid;place-items:center;font:800 calc(22px * var(--k))/1 'Barlow Condensed',sans-serif;color:#fff;text-shadow:0 1px 3px #000;pointer-events:none}
+#bSkill.ready{box-shadow:0 0 0 2px rgba(255,181,71,.45),0 0 14px rgba(255,160,40,.5)}#bSkill.go{background:#ffb547;color:var(--char)}
 #jump{width:var(--jb);height:var(--jb);border-radius:50%;border:4px solid rgba(255,255,255,.82);background:rgba(23,25,30,.45);display:grid;place-items:center;padding:0;box-shadow:0 4px 14px rgba(0,0,0,.25);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);touch-action:none}
 #jump .ic{width:calc(42px * var(--k));height:calc(42px * var(--k))}
 #joy{position:absolute;left:calc(var(--sl) + 8px);bottom:calc(var(--sb) + 6px);width:calc(124px * var(--k));height:calc(124px * var(--k));border-radius:50%;background:rgba(23,25,30,.22);border:2px solid rgba(255,255,255,.3);touch-action:none}
@@ -54,7 +61,7 @@ button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
 #slot{width:calc(60px * var(--k));height:calc(60px * var(--k));border-radius:12px;border:2px solid var(--y);background:var(--panel);display:grid;place-items:center;padding:0;box-shadow:0 6px 18px rgba(0,0,0,.25);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 #slot .ic{width:calc(30px * var(--k));height:calc(30px * var(--k))}
 #slot{position:relative}#slot .am{position:absolute;right:-8px;bottom:-8px;min-width:24px;padding:1px 6px;border-radius:10px;background:var(--y);color:#15161a;font:700 13px/1.35 'Barlow Condensed',sans-serif;text-align:center}#slot .am:empty{display:none}#slot .am.rl{background:#fff}
-#tip{position:absolute;left:50%;bottom:calc(var(--sb) + 70px * var(--k));transform:translateX(-50%);width:max-content;max-width:min(440px,calc(100vw - 2 * var(--jb) - 2 * var(--rb) - 60px));background:var(--panel);border-radius:999px;padding:6px 14px;font-size:max(12.5px,calc(14px * var(--k)));text-align:center;opacity:0;transition:opacity .35s;pointer-events:none}
+#tip{position:absolute;left:50%;bottom:calc(var(--sb) + 70px * var(--k));transform:translateX(-50%);width:max-content;max-width:min(440px,calc(100vw - 2 * (var(--sr) + 2 * var(--rb) + var(--jb) + 34px)));background:var(--panel);border-radius:999px;padding:6px 14px;font-size:max(12.5px,calc(14px * var(--k)));text-align:center;opacity:0;transition:opacity .35s;pointer-events:none}
 #tip.show{opacity:1}
 #tip b{color:var(--y);margin-right:5px}
 #xhair{position:fixed;left:50%;top:50%;width:10px;height:10px;margin:-5px;border-radius:50%;background:#fff;border:2px solid var(--char);pointer-events:none;opacity:.85}
@@ -165,6 +172,7 @@ ul.bld span{grid-column:1/-1;opacity:.8}
 @media (pointer:coarse){.tool .k{display:none}}
 @media (orientation:portrait) and (max-width:600px){
   #right{grid-template-columns:var(--rb) var(--jb);grid-template-rows:var(--rb) var(--rb) var(--rb) var(--jb);grid-template-areas:"use fall" "grab push" "crouch view" "run jump";gap:var(--gap) 12px}
+  #bSkill{grid-area:auto;position:absolute;top:0;right:calc(100% + 12px)}
   .pop{right:var(--sr);width:auto;max-height:calc(100% - var(--st) - 66px * var(--k) - var(--sb) - 3 * var(--rb) - var(--jb) - 3 * var(--gap) - 16px)}
   .sc{grid-template-columns:44px minmax(0,1fr);gap:9px}.sc svg{width:44px}
   #scan.wide{width:auto;left:var(--sl);z-index:3}.ana{grid-template-columns:110px minmax(0,1fr);gap:10px}#anaFig{width:110px}
@@ -231,6 +239,7 @@ ul.bld span{grid-column:1/-1;opacity:.8}
     <button class="rb" id="bPush" title="Push whoever is in front of you (F)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><path d="M3 12h10M9 7.5l4.5 4.5L9 16.5M18 4.5v15"/></svg><span>Push</span></button>
     <button class="rb" id="bView" aria-pressed="false" title="First person view (C)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>View</span></button>
     <button class="rb" id="bUse" title="Use (E)"><span class="uic"></span><span class="ulb">Use</span></button>
+    <button class="rb" id="bSkill" hidden title="Spin attack (B)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><path d="M19.5 12.5a7.5 7.5 0 1 1-2.2-5.8"/><path d="M19.6 3.6v3.8h-3.8"/><path d="M15.5 8.5l-6 6M8 13l3 3M7.3 16.7l-1.6 1.6"/></svg><span>Spin</span><i class="cdr"></i><b class="cdn"></b></button>
     <button class="rb" id="bGrab" title="Pick up what is in front of you, then throw it (G)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><path d="M8 12V6.5a1.5 1.5 0 0 1 3 0V11M11 10.5V5a1.5 1.5 0 0 1 3 0v5.5M14 10.5V6.5a1.5 1.5 0 0 1 3 0V14c0 4-2.5 7-6 7-2.6 0-4.2-1.2-5.6-3.5L3.8 14.6a1.5 1.5 0 0 1 2.4-1.8L8 15"/></svg><span class="glb">Grab</span></button>
     <button class="rb" id="bCrouch" aria-pressed="false" title="Crouch (hold Ctrl)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><circle cx="13" cy="5" r="2"/><path d="M12.5 8.5l-3 4.5 4 2.5-1 5.5M9.5 13l-3.5 1.5M12.5 8.5l3.5 3 3-1M13.5 15.5h4"/></svg><span>Crouch</span></button>
     <button class="rb" id="bRun" aria-pressed="false" title="Run (hold Shift)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><circle cx="14.5" cy="4.5" r="2"/><path d="M7.5 21l3.2-5.2 3 2.2v3.5M5.5 11.5l3.2-3h4.3l2.4 4 3.1 1M11 8.5l-1.2 6.4"/></svg><span>Run</span></button>
@@ -248,7 +257,8 @@ ul.bld span{grid-column:1/-1;opacity:.8}
       <li>Grab picks up what is in front of you and throws it. Use sits on benches, opens the door, punches the bag, or uses your tool on what is ahead</li>
       <li>Fall goes limp, Push shoves whoever is in front of you, View switches between first person and the view from behind</li>
       <li>Drag to look around, pinch or scroll to zoom</li>
-      <li>Tap the tool at the bottom to pick another, then tap a dummy. Knock dummies out to unlock bigger tools. The knife, pistol and shotgun are free from the start</li>
+      <li>Tap the tool at the bottom to pick another, then tap a dummy. Knock dummies out to unlock bigger tools. The knife, sword, pistol and shotgun are free from the start</li>
+      <li>With the sword, the Use button turns into Attack: tap it to swing, hold it to keep swinging. Spin (B) whirls the blade round you and knocks over everyone in reach, then needs a few seconds</li>
       <li>Climb the tower and take the slide, hop in the boxing ring, or stand in front of the giant fan</li>
       <li class="desk-only">E use · G grab and throw · Ctrl crouch · F push · X fall · C view · V scan · R revive · 1–9, 0, - tools · T tools · L lab</li>
     </ul>
@@ -1275,6 +1285,8 @@ class TwistEq extends CANNON.Equation {
   }
 }
 const jv = new CANNON.Vec3(), jq = new CANNON.Quaternion(), jq2 = new CANNON.Quaternion();
+// two parts that never bump into each other: your own two arms, which meet on a two-handed grip
+class NoHit extends CANNON.Constraint { constructor(a, b) { super(a, b, { collideConnected: false, wakeUpBodies: false }); } update() {} }
 class Joint extends CANNON.PointToPointConstraint {
   constructor(A, B, pA, pB, o) {
     super(A, pA, B, pB, 1e6);
@@ -1587,6 +1599,8 @@ class Dummy {
       else { const u = kind === 'up' ? 1 : -1; o = { cone, twist: tw, cA: new CANNON.Vec3(sx * Math.sin(lo), u * Math.cos(lf) * Math.cos(lo), Math.sin(lf) * Math.cos(lo)), cB: new CANNON.Vec3(0, u, 0) }; }
       const j = new Joint(A, B, pA, pB, o); world.addConstraint(j); this.joints.push(j); this.J[c] = j;
     }
+    this.noHit = [];
+    if (player) for (const [a, b] of [['foreL', 'foreR'], ['armL', 'foreR'], ['armR', 'foreL'], ['armL', 'armR']]) { const c = new NoHit(this.parts[a], this.parts[b]); world.addConstraint(c); this.noHit.push(c); }
     this.feet = [['L', 1], ['R', -1]].map(([s, side]) => ({ s, side, n: 'foot' + s, th: 'thigh' + s, sh: 'shin' + s, hip: HIP[s], pos: new THREE.Vector3(), cur: new THREE.Vector3(), from: new THREE.Vector3(), to: new THREE.Vector3(), start: new THREE.Vector3(), vel: new THREE.Vector3(), nrm: new THREE.Vector3(0, 1, 0), t: 1, dur: .3, yaw, hx: 0, hz: 0 }));
     this.plantFeet();
     this.koSprite = new THREE.Sprite(koMat); this.koSprite.scale.set(1.3, .65, 1); this.koSprite.visible = false; scene.add(this.koSprite);
@@ -1853,7 +1867,8 @@ class Dummy {
     if (this.blood < 55) spd = Math.min(spd, this.blood < 32 ? 1.3 : 2.6);
     if (stum) spd = 0;
     // aiming or slashing: the body turns to face it, quicker than walking turns it
-    if (this.player && wpn.aimT > 0 && !stum && heldWpn()) { const a = wrapA(wpn.aimYaw - this.yaw), tr = 16 * dt; this.yaw += clamp(a, -tr, tr); }
+    if (this.player && wpn.spinT > 0 && !stum) this.yaw = wpn.spinYaw0 + wpn.spinA;
+    else if (this.player && wpn.aimT > 0 && !stum && heldWpn()) { const a = wrapA(wpn.aimYaw - this.yaw), tr = 16 * dt; this.yaw += clamp(a, -tr, tr); }
     else if (spd > .05) {
       const a = wrapA(Math.atan2(this.want.x, this.want.z) - this.yaw), tr = (this.player ? 10 : this.hurry ? 9 : 4) * dt;
       this.yaw += clamp(a, -tr, tr); if (Math.abs(a) > 1.3 && !this.player && !this.hurry) spd *= .2;
@@ -2305,6 +2320,7 @@ class Dummy {
     this.dead = true;
     if (this.hold) letGo(this);
     for (const j of this.joints) world.removeConstraint(j);
+    for (const c of this.noHit) world.removeConstraint(c);
     for (const b of this.list) world.removeBody(b);
     for (const c of this.cuts) for (const k of c.caps) k.m.removeFromParent();
     clearWounds(this);
@@ -3015,17 +3031,21 @@ function smack(hit, dir) {
   fxPow(hit.point.x, hit.point.y, hit.point.z, 18); sfx.smack(hit.point); shake(.12); alertAll(hit.point, 12, 'smack');
 }
 
-// ================= weapons: a knife, a pistol and a shotgun, free from the start and held in your right hand
+// ================= weapons: a knife, a sword, a pistol and a shotgun, free from the start. The sword takes both hands;
+// the others are held in your right hand
 // They hit for real: each bullet is a ray from your shoulder to what you aimed at that stops at the first thing in its way
 // and pushes it, and the knife reaches whatever is just in front of you. Hits on people work like every other tool here:
 // they flinch, stagger, fall or are knocked out; with blood and gore on (further down) they bleed and can die.
 // Wood splinters and crates break into planks; bullets leave holes in props and scenery.
 const WPN = {
-  knife: { melee: true, cd: .36, reach: 1.3, dmg: 24, imp: 2.5, crate: 36, verb: 'Slash' },
+  knife: { melee: true, cd: .36, swingT: .3, hitAt: .1, reach: 1.3, wide: .5, dmg: 24, imp: 2.5, shove: .7, crate: 36, cutK: 1, verb: 'Slash' },
+  // a longsword in both hands: slower, much longer reach and a wider cut, and it hits harder
+  sword: { melee: true, cd: .5, swingT: .46, hitAt: .2, reach: 1.95, wide: .85, dmg: 34, imp: 4.2, shove: 1.6, crate: 55, cutK: 1.3, verb: 'Attack' },
   pistol: { cd: .17, mag: 12, reload: 1.4, dmg: 30, head: 52, imp: 9, shove: 2.4, crate: 22, pellets: 1, spread: .004, kick: .3, range: 120, verb: 'Shoot' },
   shotgun: { cd: .8, mag: 6, reload: 2.4, dmg: 12, head: 18, imp: 6, shove: 1.5, crate: 11, pellets: 9, spread: .055, kick: .55, range: 45, verb: 'Shoot' },
 };
-const wpn = { ammo: { pistol: 12, shotgun: 6 }, cd: 0, reload: 0, rid: null, kick: 0, swing: 0, side: 1, hitAt: -1, aimT: 0, aimYaw: 0, pitch: 0, pitchGoal: 0, idle: 0, queued: null, shown: '' };
+const wpn = { ammo: { pistol: 12, shotgun: 6 }, cd: 0, reload: 0, rid: null, kick: 0, swing: 0, swingT: .3, swid: 'knife', side: 1, hitAt: -1, swishAt: -1, aimT: 0, aimYaw: 0, pitch: 0, pitchGoal: 0, idle: 0, queued: null, shown: '',
+  spinT: 0, spinA: 0, spinYaw0: 0, spinB: null, spinHit: null, skillCD: 0, skillShown: '' };
 const heldWpn = () => player && !player.dead && !player.hold && WPN[state.tool] ? state.tool : null;
 for (const [n, l] of Object.entries({ Cheerful: ['Whoa, is that real?!', 'Hey, careful with that!'], Grumpy: ['Put that thing away!', 'Are you serious?!'], Nervous: ['Eek! Run!', "Don't shoot!"],
   Curious: ['Was that a gunshot?!', 'Whoa, I am out of here!'], Sleepy: ["Wha-! I'm awake!", 'Too loud!'], 'Show-off': ['Missed me!', 'Ha, too slow!'] })) if (LINES[n]) LINES[n].shot = l;
@@ -3035,6 +3055,8 @@ Object.assign(sfx, {
   shot(p) { const k = near(p); noise(.24, 'lowpass', 5200, 240, 1.1 * k, .9); noise(.05, 'highpass', 2600, 5200, .7 * k); tone(150, .12, .45 * k, 'sine', 45); },
   blast(p) { const k = near(p); noise(.55, 'lowpass', 3200, 110, 1.25 * k, .8); noise(.08, 'highpass', 1800, 4500, .8 * k); tone(95, .3, .6 * k, 'sine', 32); },
   swish(p) { noise(.17, 'bandpass', 900, 3800, .4 * near(p), 2.2); },
+  whoosh(p) { const k = near(p); noise(.28, 'bandpass', 520, 2600, .55 * k, 1.7); noise(.12, 'highpass', 2400, 5200, .18 * k); },
+  spin(p) { const k = near(p); noise(.62, 'bandpass', 380, 1900, .6 * k, 1.4); noise(.3, 'bandpass', 900, 3400, .3 * k, 2); tone(170, .3, .12 * k, 'triangle', 95); },
   wood(p) { noise(.08, 'bandpass', 1300, 480, .65 * near(p), 1.8); },
   ping(p) { const k = near(p); tone(2300, .14, .12 * k, 'triangle', 1500); noise(.04, 'highpass', 3000, 6000, .4 * k); },
   thump(p) { noise(.11, 'lowpass', 750, 140, .75 * near(p)); },
@@ -3049,11 +3071,36 @@ const WM = {
   grip: new THREE.MeshStandardMaterial({ color: 0x15161a, roughness: .85 }),
   blade: new THREE.MeshStandardMaterial({ color: 0xdfe3e8, roughness: .16, metalness: .92 }),
   stock: new THREE.MeshStandardMaterial({ color: 0x7b4a25, roughness: .55 }),
+  // the sword's steel is a little less of a mirror than the knife's, so it reads bright against the grass it would reflect
+  sblade: new THREE.MeshStandardMaterial({ color: 0xf1f3f6, roughness: .3, metalness: .45, envMapIntensity: .85 }),
+  steel: new THREE.MeshStandardMaterial({ color: 0xa9afb7, roughness: .34, metalness: .7 }),
+  fuller: new THREE.MeshStandardMaterial({ color: 0xaab1ba, roughness: .3, metalness: .75, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+  leather: new THREE.MeshStandardMaterial({ color: 0x3a2417, roughness: .82 }),
 };
 function weaponModel(id) {
   const g = new THREE.Group(), add = (geo, mat, x, y, z, rx = 0) => { const m = mesh(geo, mat, x, y, z, true, g); m.rotation.x = rx; return m; };
   const tube = (r, len, mat, x, y, z) => add(new THREE.CylinderGeometry(r, r, len, 14).rotateX(Math.PI / 2), mat, x, y, z);
-  if (id === 'knife') {
+  if (id === 'sword') {
+    // a two-handed longsword: a long straight blade with a fuller down the middle, a guard whose arms curve up toward the
+    // blade, a grip long enough for both hands wound in leather, and a round pommel. The grip's top (under the guard) is
+    // where the right hand holds it, the blade runs along +y, its edges face along x
+    const L = .9, B0 = .079;
+    const sh = new THREE.Shape(); sh.moveTo(-.021, 0); sh.lineTo(.021, 0); sh.lineTo(.017, L - .15); sh.quadraticCurveTo(.01, L - .045, 0, L); sh.quadraticCurveTo(-.01, L - .045, -.017, L - .15); sh.lineTo(-.021, 0);
+    add(new THREE.ExtrudeGeometry(sh, { depth: .002, bevelEnabled: true, bevelThickness: .0034, bevelSize: .0055, bevelSegments: 1, curveSegments: 8 }).translate(0, 0, -.001), WM.sblade, 0, B0, 0);
+    for (const z of [.0047, -.0047]) { const f = add(new THREE.PlaneGeometry(.01, L * .64), WM.fuller, 0, B0 + .015 + L * .32, z); if (z < 0) f.rotation.y = Math.PI; }
+    const qc = new THREE.CatmullRomCurve3([[-.128, .05], [-.095, .02], [-.05, .004], [0, 0], [.05, .004], [.095, .02], [.128, .05]].map(([x, y]) => new THREE.Vector3(x, y, 0)));
+    add(new THREE.TubeGeometry(qc, 28, .0082, 8, false), WM.steel, 0, .061, 0);
+    for (const x of [-.129, .129]) add(new THREE.SphereGeometry(.0125, 12, 8), WM.steel, x, .061 + .051, 0);
+    add(new THREE.BoxGeometry(.046, .024, .028), WM.steel, 0, .066, 0);
+    // the grip: a wound leather cord, with a ridge every few centimetres
+    const gp = [new THREE.Vector2(.0005, -.196), new THREE.Vector2(.0172, -.194)];
+    for (let y = -.18; y < .04; y += .02) gp.push(new THREE.Vector2(.0162, y), new THREE.Vector2(.0176, y + .01));
+    gp.push(new THREE.Vector2(.0168, .046), new THREE.Vector2(.0158, .054), new THREE.Vector2(.0005, .056));
+    add(new THREE.LatheGeometry(gp, 16), WM.leather, 0, 0, 0);
+    add(new THREE.CylinderGeometry(.03, .03, .024, 20).rotateX(Math.PI / 2), WM.steel, 0, -.218, 0);
+    add(new THREE.CylinderGeometry(.0105, .0125, .013, 10), WM.steel, 0, -.236, 0);
+    add(new THREE.CylinderGeometry(.012, .016, .012, 10), WM.steel, 0, -.199, 0);
+  } else if (id === 'knife') {
     // held in the fist like a hammer, the blade comes out of the thumb side
     add(new THREE.CylinderGeometry(.016, .015, .115, 10), WM.grip, 0, 0, 0);
     add(new THREE.BoxGeometry(.012, .012, .06), WM.gun, 0, .062, 0);
@@ -3081,7 +3128,7 @@ function weaponModel(id) {
 const GUNS = Object.fromEntries(Object.keys(WPN).map(id => [id, weaponModel(id)]));
 // where the right hand holds it: in the forearm's frame, the fist is past the wrist and the forearm points down
 const HAND_P = new THREE.Vector3(-.005, -.175, .016), HAND_Q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2);
-const MUZZLE = { knife: new THREE.Vector3(0, .2, 0), pistol: new THREE.Vector3(0, .062, .16), shotgun: new THREE.Vector3(0, .07, .71) };
+const MUZZLE = { knife: new THREE.Vector3(0, .2, 0), sword: new THREE.Vector3(0, .9, 0), pistol: new THREE.Vector3(0, .062, .16), shotgun: new THREE.Vector3(0, .07, .71) };
 const _wq = new THREE.Quaternion(), _wv = new THREE.Vector3(), _wv2 = new THREE.Vector3();
 function handPose(d, outP, outQ) {
   const b = d.parts.foreR; outQ.set(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w);
@@ -3103,12 +3150,78 @@ function weaponArms(A, Q, dt) {
     // stock tucked under the right arm, the left hand on the pump
     set(PIDX.armR, -.45 - p * .5, .32); set(PIDX.foreR, -1.57 - p, .04);
     set(PIDX.armL, -1.05 - p * .7, -.28); set(PIDX.foreL, -1.52 - p, -.62);
+  } else if (A.wid === 'sword') {
+    swordArms(Q, w);
   } else if (wpn.swing > 0) {
     // a slash across the body, forehand and backhand in turn
     const u = smooth(1 - wpn.swing), k = w * smooth(Math.min(1, wpn.swing * 5)) * smooth(Math.min(1, (1 - wpn.swing) * 7 + .15)), s = wpn.side;
     const a = s > 0 ? u : 1 - u, ax = -2.3 + a * 1.4, ay = -1 + a * 1.9, fx = -2.5 + a * 1.4, fy = -.6 + a * 2;
     set(PIDX.armR, ax, ay, k); set(PIDX.foreR, fx, fy, k);
   }
+}
+
+// ---- the sword: both hands on the grip, the right under the guard and the left just below it. At rest it is held up in
+// front in a high guard, the blade rising forward and to the right (higher in first person, so it stands in view the way a
+// sword held out in front of you would). A swing cocks it over one shoulder and cuts down across the body, forehand and
+// backhand in turn; the Spin holds it out level and the body whirls round. Each arm reaches its hand onto the grip, and
+// the sword is kept in the right fist at the angle the pose gives it, so it stays in that hand when you fall.
+// (Everything here is in the chest's frame: +x is your left, +y up, +z ahead.)
+const SWD = { g: new THREE.Vector3(), d: new THREE.Vector3(), x: new THREE.Vector3(), px: new THREE.Vector3(0, 0, 1), q: new THREE.Quaternion(), off: HAND_Q.clone(), m: new THREE.Matrix4(),
+  qa: new THREE.Quaternion(), qf: new THREE.Quaternion(), qz: new THREE.Quaternion(), S: new THREE.Vector3(), T: new THREE.Vector3(), P: new THREE.Vector3(), E: new THREE.Vector3(), H: new THREE.Vector3(),
+  u1: new THREE.Vector3(), u2: new THREE.Vector3(), z: new THREE.Vector3(), G: new THREE.Vector3(), D: new THREE.Vector3(), X: new THREE.Vector3(), Z: new THREE.Vector3() };
+const SWD_B = { g: new THREE.Vector3(), d: new THREE.Vector3(), x: new THREE.Vector3() };
+const SWD_GUARD = { g: new THREE.Vector3(-.07, -.05, .4), d: new THREE.Vector3(-.36, .8, .46).normalize() }, SWD_GUARD_FP = { g: new THREE.Vector3(-.06, .22, .46), d: new THREE.Vector3(-.36, .8, .48).normalize() };
+const SWD_SPIN = { g: new THREE.Vector3(.07, -.1, .43), d: new THREE.Vector3(.72, -.06, .69).normalize(), x: new THREE.Vector3(.69, 0, -.72).normalize() };
+const SWD_UR = new THREE.Vector3(-.65, .76, 0).normalize(), SWD_UL = new THREE.Vector3(.65, .76, 0).normalize(), SWD_PIV = new THREE.Vector3(-.03, -.02, .15);
+const SWD_GRIP = .11, SWD_FIST = new THREE.Vector3(...PART_DEF.foreR.sph[2]), SWD_TH0 = 1.75, SWD_TH1 = -1.15, SPIN_REL = Math.atan2(SWD_SPIN.d.x, SWD_SPIN.d.z);
+function swGuard(e, o) {
+  o.g.copy(SWD_GUARD.g).lerp(SWD_GUARD_FP.g, e); o.d.copy(SWD_GUARD.d).lerp(SWD_GUARD_FP.d, e).normalize();
+  o.x.set(0, 0, 1).addScaledVector(o.d, -o.d.z).normalize(); return o;
+}
+// a point of the cut: the blade turned th from straight ahead toward over the shoulder, in the plane of the stroke
+function swCut(th, side, e, o) {
+  const u = side > 0 ? SWD_UR : SWD_UL, c = Math.cos(th), sn = Math.sin(th);
+  o.d.set(0, 0, c).addScaledVector(u, sn); o.x.set(0, 0, sn).addScaledVector(u, -c);
+  o.g.copy(SWD_PIV).addScaledVector(o.d, .3); o.g.y += .14 * e; o.g.z += .04 * e; return o;
+}
+function swMix(a, b, k) { a.g.lerp(b.g, k); a.d.lerp(b.d, k).normalize(); a.x.lerp(b.x, k); return a; }
+function swordArms(Q, w) {
+  const e = smooth(camBlend), o = SWD;
+  swGuard(e, o);
+  if (wpn.spinT > 0) {
+    // the spin: out level to the front left, and back to the guard as it ends
+    const t = 1 - wpn.spinT / SPIN.T, k = smooth(Math.min(1, t / .12)) * smooth(Math.min(1, (1 - t) / .15));
+    SWD_B.g.copy(SWD_SPIN.g); SWD_B.g.y += .1 * e; SWD_B.d.copy(SWD_SPIN.d); SWD_B.x.copy(SWD_SPIN.x); swMix(o, SWD_B, k);
+  } else if (wpn.swing > 0 && wpn.swid === 'sword') {
+    // wind up over the shoulder, cut down across, then come back up to the guard
+    const u = 1 - wpn.swing, sd = wpn.side;
+    if (u < .28) swMix(o, swCut(SWD_TH0, sd, e, SWD_B), smooth(u / .28));
+    else if (u < .55) { swCut(SWD_TH0 + (SWD_TH1 - SWD_TH0) * smooth((u - .28) / .27), sd, e, o); }
+    else { const k = smooth((u - .55) / .45); swCut(SWD_TH1 + (.5 - SWD_TH1) * k, sd, e, SWD_B); swGuard(e, o); swMix(SWD_B, o, k); o.g.copy(SWD_B.g); o.d.copy(SWD_B.d); o.x.copy(SWD_B.x); }
+  }
+  // looking up or down (first person, or aiming at someone): the whole hold tilts with it
+  const pt = -wpn.pitch * .6; if (Math.abs(pt) > 1e-3) { o.qz.setFromAxisAngle(CRX, pt); o.g.applyQuaternion(o.qz); o.d.applyQuaternion(o.qz); o.x.applyQuaternion(o.qz); }
+  // a double edge: whichever edge is nearer to where the last one pointed leads
+  o.x.addScaledVector(o.d, -o.x.dot(o.d)); if (o.x.lengthSq() < 1e-6) o.x.copy(o.px); o.x.normalize(); if (o.x.dot(o.px) < 0) o.x.negate(); o.px.copy(o.x);
+  // both hands onto the grip: the right at the top, the left just below it
+  const C = Q[2], G = o.G.copy(o.g).applyQuaternion(C), D = o.D.copy(o.d).applyQuaternion(C);
+  for (const i of [1, 0]) {
+    const A = CR_ARM[i], S = o.S.copy(A.sh).applyQuaternion(C), T = i ? o.T.copy(G) : o.T.copy(G).addScaledVector(D, -SWD_GRIP);
+    // the elbow hangs down and out to its own side; once the hand crosses the body it comes round to the front
+    const across = clamp((A.side * -(i ? o.g.x : o.g.x - o.d.x * SWD_GRIP) + .05) / .22, 0, 1);
+    const pole = o.P.set(A.side * (.8 - .5 * across), -.55 + .05 * across, -.25 + .75 * across).applyQuaternion(C);
+    reach2(S, T, A.l1, A.l2, pole, o.E, o.H);
+    const u1 = o.u1.subVectors(o.E, S).normalize(), u2 = o.u2.subVectors(o.H, o.E).normalize();
+    crawlBoneQ(u1, o.z.copy(pole).negate(), o.qa); o.qf.copy(o.qa); rotL(o.qf, CRX, -Math.acos(clamp(u1.dot(u2), -1, 1)));
+    nlerpQ(Q[A.a], o.qa, w, Q[A.a]); nlerpQ(Q[A.f], o.qf, w, Q[A.f]);
+  }
+  // the sword's turn, kept as an offset from the right forearm
+  const X = o.X.copy(o.x).applyQuaternion(C), Z = o.Z.crossVectors(X, D);
+  o.q.setFromRotationMatrix(o.m.makeBasis(X, D, Z)); o.off.copy(Q[PIDX.foreR]).invert().multiply(o.q);
+}
+function swordPlace(g) {
+  const b = player.parts.foreR; g.quaternion.set(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w);
+  g.position.copy(SWD_FIST).applyQuaternion(g.quaternion).add(b.position); g.quaternion.multiply(SWD.off);
 }
 
 // ---- what a shot or a blade meets: scenery and props by their meshes, people by their body parts; the shooter is skipped
@@ -3254,16 +3367,29 @@ function fire(id, target) {
 }
 function startReload(id) { if (wpn.reload > 0 || WPN[id].melee) return; wpn.reload = WPN[id].reload; wpn.rid = id; sfx.click(); }
 
-// ---- the knife: the hit lands a moment into the swing, on whatever is closest in front
+// ---- the knife and the sword: the hit lands a moment into the swing, on whatever is closest in front
 const arcG = new THREE.RingGeometry(.5, .78, 24, 1, Math.PI / 2 - .9, 1.8).rotateX(Math.PI / 2);
-function slash() {
-  wpn.cd = WPN.knife.cd; wpn.swing = 1; wpn.side = -wpn.side; wpn.hitAt = simT + .1; sfx.swish(player.parts.chest.position);
-  const c = player.parts.chest.position, m = new THREE.Mesh(arcG, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .35, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+const swArcG = new THREE.RingGeometry(.8, 2.05, 32, 1, Math.PI / 2 - 1.2, 2.4).rotateX(Math.PI / 2);
+const arcMat = o => new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: o, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
+function slash(id = 'knife') {
+  const W = WPN[id], c = player.parts.chest.position;
+  wpn.cd = W.cd; wpn.swing = 1; wpn.swingT = W.swingT; wpn.swid = id; wpn.side = -wpn.side; wpn.hitAt = simT + W.hitAt;
+  if (id === 'sword') {
+    // the swoosh and the streak come as the blade comes down, not as it is drawn back
+    wpn.swishAt = simT + .13;
+    // someone you tapped just out of reach: you step into the swing
+    const T = wpn.meleeAt, fx = Math.sin(wpn.aimYaw), fz = Math.cos(wpn.aimYaw);
+    if (T && player.state === 'up') { const along = (T.position.x - c.x) * fx + (T.position.z - c.z) * fz; if (along > 1.35 && along < W.reach + 1.2) { const k = Math.min(3.2, (along - 1.2) * 3.4); player.v.x += fx * k; player.v.z += fz * k; } }
+    const m = new THREE.Mesh(swArcG, arcMat(.3)); m.position.set(c.x, c.y - .02, c.z); m.rotation.set(0, wpn.aimYaw, wpn.side * -.62, 'YXZ'); m.visible = false; scene.add(m); tracers.push({ m, t: -.12, life: .2 });
+    return;
+  }
+  sfx.swish(c);
+  const m = new THREE.Mesh(arcG, arcMat(.35));
   m.position.set(c.x, c.y + .05, c.z); m.rotation.set(0, wpn.aimYaw, wpn.side * .35, 'YXZ'); scene.add(m); tracers.push({ m, t: 0, life: .16 });
 }
-function slashHit() {
+function slashHit(id = 'knife') {
   if (!player || !player.active) return;
-  const W = WPN.knife, c = player.parts.chest.position, fx = Math.sin(wpn.aimYaw), fz = Math.cos(wpn.aimYaw);
+  const W = WPN[id], c = player.parts.chest.position, fx = Math.sin(wpn.aimYaw), fz = Math.cos(wpn.aimYaw), big = id === 'sword';
   let best = null, bs = 1e9;
   // the part you tapped; if it has swayed out of reach, only its near neighbours on that person stand in for it
   // (a tap on the body never takes off a limb in its place)
@@ -3273,7 +3399,7 @@ function slashHit() {
     const r = dd ? .12 : b.crate ? .55 : .25, dx = b.position.x - c.x, dy = b.position.y - c.y, dz = b.position.z - c.z, along = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx);
     // lying or crawling, or the very part you tapped: the blade reaches down to it (and you lunge a little for that one)
     const tapped = b === T, low = dd && (dd.ko || !dd.active || tapped);
-    if (along < -.05 || along > W.reach + r + (tapped ? .2 : 0) || side > .5 + r * .6 || dy < (low ? -1.45 : -1.05) || dy > .7) continue;
+    if (along < -.05 || along > W.reach + r + (tapped ? (big ? .35 : .2) : 0) || side > W.wide + r * .6 || dy < (low ? (big ? -1.55 : -1.45) : (big ? -1.2 : -1.05)) || dy > (big ? .85 : .7)) continue;
     const part = dd && b.userData.part, trunk = /chest|belly|pelvis/.test(part);
     let near = 0;
     if (T && dd === TD && !tapped) { near = Math.hypot(b.position.x - T.position.x, b.position.y - T.position.y, b.position.z - T.position.z); if (near > .45 || (TBody && !trunk)) continue; }
@@ -3282,42 +3408,109 @@ function slashHit() {
   }
   if (!best) return;
   const dir = new THREE.Vector3(fx, 0, fz), d = best.userData && best.userData.dummy, p = new THREE.Vector3(best.position.x, best.position.y, best.position.z);
-  if (d) {
-    const part = best.userData.part, red = goreOn(d);
-    impulse(best, dir, W.imp, p); d.hurt(part, W.dmg * (red && !/chest|belly|pelvis/.test(part) ? 1.4 : 1), 'blade');
-    // a sharp blade through an arm, a leg or the neck takes it straight off
-    const off = red && CUTS[part] && !d.lost[part] && !(part === 'head' && d.popped.head);
-    if (off) { sever(d, part); if (part === 'head' && !d.deceased) die(d); bloodSpray(d, p, new THREE.Vector3(fz * wpn.side, .35, -fx * wpn.side), 12); }
-    else if (red && d.lost[part]) bleed(d, part, 4);
-    else if (red) {
-      // the blade leaves a cut across the stroke that keeps dripping
-      // where the blade meets the model: along the line from the chest, or else straight in from the side it came from
-      const o = player.parts.chest.position, aim = new THREE.Vector3(p.x - o.x, p.y - o.y, p.z - o.z).normalize();
-      const mh = modelHit(d, _ray.set(_wh.copy(p).addScaledVector(aim, -.6), aim), part) || modelHit(d, _ray.set(_wh.copy(p).addScaledVector(dir, -.6), dir), part);
-      const hp = mh ? mh.part : part, r = PART_DEF[part].sph ? Math.max(...PART_DEF[part].sph.map(s => s[3])) : .06, wp = mh ? mh.point : p.clone().addScaledVector(aim, -r), wn = mh ? mh.n : aim.clone().negate();
-      // on an arm or a leg the gash runs mostly along the limb, where its surface is straight; on the body it follows the swing
-      const swing = new THREE.Vector3(fz * wpn.side, -.45, -fx * wpn.side).normalize(), limb = !/chest|belly|pelvis|head/.test(hp), B = d.parts[hp].quaternion;
-      const along = limb ? new THREE.Vector3(0, 1, 0).applyQuaternion(_gq.set(B.x, B.y, B.z, B.w)).addScaledVector(swing, .5).normalize() : swing;
-      const w = (mh || !d.model) && addWound(d, hp, wp, wn, 'cut', along, limb ? (/thigh|shin/.test(hp) ? rand(.12, .15) : rand(.1, .13)) : 0); if (w) bleed(d, w.part, 12, w); else bleed(d, part, 6);
-    }
-    if (!d.ko && d.active) d.shove(fx, fz, .7);
-    if (d.mind) d.mind.pushed = simT;
-    fxHit(p, dir, red); if (red) bloodSpray(d, p, new THREE.Vector3(fz * wpn.side, 0, -fx * wpn.side), 6);
-    sfx.thump(p); sfx.smack(p); return;
-  }
+  if (d) { bladeOn(d, best, dir, new THREE.Vector3(fz * wpn.side, 0, -fx * wpn.side), W); if (big) { flashAtk(); shake(.05); } return; }
   // a crate or a prop: find the face the blade meets and cut it
-  const o = new THREE.Vector3(c.x, c.y + .1, c.z), to = p.clone().sub(o).normalize(), h = shotRay(o, to, 3, player);
+  bladeOnThing(best, dir, W, wpn.side * .5);
+}
+function bladeOnThing(best, dir, W, rot) {
+  const c = player.parts.chest.position, p = new THREE.Vector3(best.position.x, best.position.y, best.position.z);
+  const o = new THREE.Vector3(c.x, c.y + .1, c.z), to = p.clone().sub(o).normalize(), h = shotRay(o, to, 3.4, player);
   impulse(best, dir, W.imp * .6, p);
   if (h && h.body === best) {
-    if (isWood(h)) { markAt(h, cutG, DM.cut, wpn.side * .5); fxWood(h.point, h.n, 7); sfx.wood(h.point); damageCrate(best, W.crate, dir); }
+    if (isWood(h)) { markAt(h, cutG, DM.cut, rot); fxWood(h.point, h.n, 7); sfx.wood(h.point); damageCrate(best, W.crate, dir); }
     else if (isMetal(h)) { fxSpark(h.point, h.n); sfx.ping(h.point); }
     else fxDust(h.point, h.n);
   }
 }
+// a blade meets a person's part b, moving along dir and sweeping across them along ac (the cut's line)
+function bladeOn(d, b, dir, ac, W) {
+  const p = new THREE.Vector3(b.position.x, b.position.y, b.position.z), part = b.userData.part, red = goreOn(d), fx = dir.x, fz = dir.z;
+  impulse(b, dir, W.imp, p); d.hurt(part, W.dmg * (red && !/chest|belly|pelvis/.test(part) ? 1.4 : 1), 'blade');
+  // a sharp blade through an arm, a leg or the neck takes it straight off
+  const off = red && CUTS[part] && !d.lost[part] && !(part === 'head' && d.popped.head);
+  if (off) { sever(d, part); if (part === 'head' && !d.deceased) die(d); bloodSpray(d, p, new THREE.Vector3(ac.x, .35, ac.z), 12); }
+  else if (red && d.lost[part]) bleed(d, part, 4);
+  else if (red) {
+    // the blade leaves a cut across the stroke that keeps dripping
+    // where the blade meets the model: along the line from the chest, or else straight in from the side it came from
+    const o = player.parts.chest.position, aim = new THREE.Vector3(p.x - o.x, p.y - o.y, p.z - o.z).normalize();
+    const mh = modelHit(d, _ray.set(_wh.copy(p).addScaledVector(aim, -.6), aim), part) || modelHit(d, _ray.set(_wh.copy(p).addScaledVector(dir, -.6), dir), part);
+    const hp = mh ? mh.part : part, r = PART_DEF[part].sph ? Math.max(...PART_DEF[part].sph.map(s => s[3])) : .06, wp = mh ? mh.point : p.clone().addScaledVector(aim, -r), wn = mh ? mh.n : aim.clone().negate();
+    // on an arm or a leg the gash runs mostly along the limb, where its surface is straight; on the body it follows the swing
+    const swing = new THREE.Vector3(ac.x, -.45, ac.z).normalize(), limb = !/chest|belly|pelvis|head/.test(hp), B = d.parts[hp].quaternion, K = W.cutK || 1;
+    const along = limb ? new THREE.Vector3(0, 1, 0).applyQuaternion(_gq.set(B.x, B.y, B.z, B.w)).addScaledVector(swing, .5).normalize() : swing;
+    const w = (mh || !d.model) && addWound(d, hp, wp, wn, 'cut', along, (limb ? (/thigh|shin/.test(hp) ? rand(.12, .15) : rand(.1, .13)) : K > 1 ? rand(.16, .2) : 0) * (limb ? Math.min(K, 1.15) : 1)); if (w) bleed(d, w.part, 12, w); else bleed(d, part, 6);
+  }
+  if (!d.ko && d.active) d.shove(fx, fz, W.shove);
+  if (d.mind) d.mind.pushed = simT;
+  fxHit(p, dir, red); if (red) bloodSpray(d, p, new THREE.Vector3(ac.x, 0, ac.z), 6);
+  sfx.thump(p); sfx.smack(p);
+}
+
+// ---- the sword's skill, Spin: the body whirls round once with the blade held out level, and everyone it passes through
+// at about waist height is cut and knocked over (people already down are under it). Crates in reach take a hit too.
+// It can be used again after a few seconds.
+const SPIN = { T: .62, cd: 5, reach: 2.35, dmg: 30, imp: 5.5, shove: 3.4, crate: 45, cutK: 1.3, wide: 0 };
+const spinSegG = new THREE.RingGeometry(.8, 2.3, 3, 1, Math.PI / 2 - .15, .3).rotateX(Math.PI / 2);
+function startSpin() {
+  initAudio();
+  if (!player || !player.active || player.state === 'sit' || player.hold || heldWpn() !== 'sword' || wpn.spinT > 0) return false;
+  if (wpn.skillCD > 0) { toast(`Spin is ready again in ${Math.ceil(wpn.skillCD)} s`, 'small'); return false; }
+  wpn.spinT = SPIN.T; wpn.spinA = 0; wpn.spinYaw0 = player.yaw; wpn.spinB = null; wpn.spinHit = new Set(); wpn.skillCD = SPIN.cd;
+  wpn.swing = 0; wpn.hitAt = -1; wpn.swishAt = -1; wpn.queued = null; wpn.aimT = 0;
+  sfx.spin(player.parts.chest.position); $('#bSkill').classList.add('go'); setTimeout(() => $('#bSkill').classList.remove('go'), 220);
+  alertAll(player.parts.chest.position, 12, 'smack');
+  return true;
+}
+function tickSpin(dt) {
+  if (!(wpn.spinT > 0)) return;
+  if (!player || !player.active || heldWpn() !== 'sword') { wpn.spinT = 0; return; }
+  wpn.spinT = Math.max(0, wpn.spinT - dt); const t = 1 - wpn.spinT / SPIN.T;
+  wpn.spinA = Math.PI * 2 * smooth(t);
+  // where the blade points now: the body's turn plus the angle it is held at
+  const B = wpn.spinYaw0 + wpn.spinA + SPIN_REL, c = player.parts.chest.position, by = c.y - .14;
+  if (wpn.spinB != null) {
+    const b0 = wpn.spinB, sw = B - b0;
+    if (sw > 1e-4) {
+      for (const d of dummies) {
+        if (d === player || d.dead || wpn.spinHit.has(d)) continue;
+        // the first part the blade meets: the nearest within reach at the blade's height
+        let hit = null, hd = 1e9;
+        for (const b of d.list) {
+          if (b.lost || !world.bodies.includes(b)) continue;
+          const dx = b.position.x - c.x, dz = b.position.z - c.z, r = Math.hypot(dx, dz), dy = b.position.y - by;
+          if (r < .15 || r > SPIN.reach || Math.abs(dy) > .3) continue;
+          const a = ((Math.atan2(dx, dz) - b0) % 6.2832 + 6.2832) % 6.2832; if (a > sw + .05) continue;
+          if (r + Math.abs(dy) * .5 < hd) { hd = r + Math.abs(dy) * .5; hit = b; }
+        }
+        if (!hit) continue;
+        wpn.spinHit.add(d);
+        const dx = hit.position.x - c.x, dz = hit.position.z - c.z, l = Math.hypot(dx, dz) || 1, out = new THREE.Vector3(dx / l, 0, dz / l), tan = new THREE.Vector3(dz / l, 0, -dx / l);
+        const dir = out.clone().multiplyScalar(.6).addScaledVector(tan, -.8).normalize();
+        bladeOn(d, hit, dir, tan.clone().negate(), SPIN);
+        // and over they go
+        if (!d.ko && d.active) { d.shove(out.x, out.z, SPIN.shove); d.fall(rand(.8, 1.1)); }
+        shake(.06);
+      }
+      for (const b of crates) {
+        if (!b.crate || wpn.spinHit.has(b)) continue;
+        const dx = b.position.x - c.x, dz = b.position.z - c.z, r = Math.hypot(dx, dz);
+        if (r > SPIN.reach + .5 || Math.abs(b.position.y - by) > .8) continue;
+        const a = ((Math.atan2(dx, dz) - b0) % 6.2832 + 6.2832) % 6.2832; if (a > sw + .05) continue;
+        wpn.spinHit.add(b); bladeOnThing(b, new THREE.Vector3(dx / (r || 1), 0, dz / (r || 1)), SPIN, rand(-.4, .4));
+      }
+    }
+  }
+  wpn.spinB = B;
+  // a streak where the blade goes
+  if (t > .04 && t < .97) { const m = new THREE.Mesh(spinSegG, arcMat(.32)); m.position.set(c.x, by, c.z); m.rotation.y = B; scene.add(m); tracers.push({ m, t: 0, life: .24 }); }
+  if (wpn.spinT <= 0) { wpn.spinB = null; wpn.cd = Math.max(wpn.cd, .15); }
+}
+function flashAtk() { const b = $('#bUse'); b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 140); }
 
 // ---- using it: tapped, or the Use button aiming for you
 function attack(id, target) {
-  if (!player || !player.active || player.state === 'sit' || player.hold) return;
+  if (!player || !player.active || player.state === 'sit' || player.hold || wpn.spinT > 0) return;
   const W = WPN[id], c = player.parts.chest.position;
   target = target ? new THREE.Vector3(target.x, target.y, target.z) : new THREE.Vector3(c.x + Math.sin(player.yaw) * 20, c.y + .12, c.z + Math.cos(player.yaw) * 20);
   const yaw = Math.atan2(target.x - c.x, target.z - c.z);
@@ -3326,7 +3519,7 @@ function attack(id, target) {
     // the part of a person you tapped, if any: the blade goes for that one
     let bd = .35; wpn.meleeAt = null;
     for (const d of dummies) if (d !== player && !d.dead) for (const b of d.list) { if (!world.bodies.includes(b)) continue; const e = Math.hypot(b.position.x - target.x, b.position.y - target.y, b.position.z - target.z); if (e < bd) { bd = e; wpn.meleeAt = b; } }
-    if (wpn.cd <= 0) slash(); return;
+    if (wpn.cd <= 0) slash(id); return;
   }
   wpn.pitchGoal = clamp(Math.atan2(target.y - (c.y + .12), Math.hypot(target.x - c.x, target.z - c.z)), -.8, .8);
   if (wpn.reload > 0) { sfx.click(); return; }
@@ -3339,7 +3532,7 @@ function attack(id, target) {
 function weaponAim(id) {
   const W = WPN[id];
   if (camBlend > .5) { camera.getWorldPosition(aimO); camera.getWorldDirection(aimD); ray.set(aimO, aimD); const h = pickRay(); return h ? h.point : aimO.clone().addScaledVector(aimD, 60); }
-  const c = player.parts.chest.position, fx = Math.sin(player.yaw), fz = Math.cos(player.yaw), far = W.melee ? 2.4 : Math.min(W.range, 26);
+  const c = player.parts.chest.position, fx = Math.sin(player.yaw), fz = Math.cos(player.yaw), far = W.melee ? W.reach + 1.1 : Math.min(W.range, 26);
   let best = null, bs = 1e9;
   const consider = (q, pen) => { const dx = q.x - c.x, dz = q.z - c.z, along = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx);
     if (along < .2 || along > far || side > along * .45 + .5) return; const s = along + side * 2.5 + pen; if (s < bs) { bs = s; best = q; } };
@@ -3348,11 +3541,15 @@ function weaponAim(id) {
   return best ? new THREE.Vector3(best.x, best.y, best.z) : null;
 }
 function tickWeapons(dt) {
-  wpn.cd = Math.max(0, wpn.cd - dt); wpn.kick *= Math.exp(-dt * 13); wpn.swing = Math.max(0, wpn.swing - dt / .3); wpn.aimT -= dt; wpn.idle += dt;
+  wpn.cd = Math.max(0, wpn.cd - dt); wpn.kick *= Math.exp(-dt * 13); wpn.swing = Math.max(0, wpn.swing - dt / wpn.swingT); wpn.aimT -= dt; wpn.idle += dt;
+  wpn.skillCD = Math.max(0, wpn.skillCD - dt); tickSpin(dt);
+  if (wpn.swishAt >= 0 && simT >= wpn.swishAt) { wpn.swishAt = -1; if (player) sfx.whoosh(player.parts.chest.position); }
   if (wpn.reload > 0 && (wpn.reload -= dt) <= 0) { wpn.reload = 0; wpn.ammo[wpn.rid] = WPN[wpn.rid].mag; sfx.rack(); }
   const id = heldWpn(), W = id && WPN[id];
   if (W && !W.melee && wpn.reload <= 0 && wpn.ammo[id] < W.mag && (wpn.ammo[id] === 0 || wpn.idle > 3)) startReload(id);
-  if (wpn.hitAt >= 0 && simT >= wpn.hitAt) { wpn.hitAt = -1; slashHit(); }
+  if (wpn.hitAt >= 0 && simT >= wpn.hitAt) { wpn.hitAt = -1; slashHit(wpn.swid); }
+  // holding Attack (or E) with the sword keeps it swinging
+  if (id === 'sword' && (atkHold || keys.KeyE) && wpn.cd <= 0 && !(wpn.spinT > 0) && player.active && useCtx && useCtx.id === 'tool:sword') useToolAhead();
   if (wpn.queued) { const q = wpn.queued; if (!id || id !== q.id || !player.active) wpn.queued = null; else if (Math.abs(wrapA(wpn.aimYaw - player.yaw)) < .3 || simT - q.t > .35) { wpn.queued = null; fire(q.id, q.target); } }
   // in first person the weapon points where you look
   if (id && camBlend > .5 && player.active) { wpn.aimYaw = cam.yaw + Math.PI; wpn.aimT = Math.max(wpn.aimT, .1); wpn.pitchGoal = clamp(-cam.pitch, -.9, .9); }
@@ -3363,8 +3560,19 @@ function tickWeapons(dt) {
 }
 function weaponVisuals(dt) {
   const id = heldWpn();
-  for (const k in GUNS) { const g = GUNS[k], on = k === id; if (g.visible !== on) g.visible = on; if (on) handPose(player, g.position, g.quaternion); }
-  for (let i = tracers.length - 1; i >= 0; i--) { const t = tracers[i], L = t.life || .07; t.t += dt; if (t.t >= L) { t.m.removeFromParent(); t.m.material.dispose(); tracers.splice(i, 1); } else t.m.material.opacity = (t.life ? .35 : .6) * (1 - t.t / L); }
+  for (const k in GUNS) { const g = GUNS[k], on = k === id; if (g.visible !== on) g.visible = on; if (on) { if (k === 'sword') swordPlace(g); else handPose(player, g.position, g.quaternion); } }
+  for (let i = tracers.length - 1; i >= 0; i--) {
+    const t = tracers[i], L = t.life || .07; t.t += dt;
+    if (t.t >= L) { t.m.removeFromParent(); t.m.material.dispose(); tracers.splice(i, 1); }
+    else { t.m.visible = t.t >= 0; t.m.material.opacity = (t.life ? .35 : .6) * (1 - Math.max(0, t.t) / L); }
+  }
+  // the Spin button: only with the sword, dark while it gets ready again, with the seconds left
+  const sk = id === 'sword' ? (wpn.skillCD > 0 ? 'c' + Math.ceil(wpn.skillCD) + ':' + (wpn.skillCD / SPIN.cd).toFixed(2) : 'ready') : '';
+  if (sk !== wpn.skillShown) {
+    wpn.skillShown = sk; const b = $('#bSkill');
+    b.hidden = !sk; b.classList.toggle('ready', sk === 'ready');
+    b.style.setProperty('--cd', sk && sk !== 'ready' ? (wpn.skillCD / SPIN.cd).toFixed(2) : 0); b.querySelector('.cdn').textContent = sk && sk !== 'ready' ? Math.ceil(wpn.skillCD) : '';
+  }
   const txt = !id || WPN[id].melee ? '' : wpn.reload > 0 && wpn.rid === id ? '…' : String(wpn.ammo[id]);
   if (txt !== wpn.shown) { wpn.shown = txt; const a = $('#ammo'); if (a) { a.textContent = txt; a.classList.toggle('rl', txt === '…'); } }
 }
@@ -3992,8 +4200,9 @@ const TOOLS = [
   { id: 'knife', name: 'Knife', tip: 'Tap a dummy or a crate up close to slash it. With blood and gore on, a tapped arm, leg or head comes off. Crates break after a few cuts', need: 0, i: '<path d="M3.5 20.5l5-5M7 17l-2.5-2.5M8.5 15.5L19.5 4.5c.6 3.6-1.6 8-6.4 11.4z"/>' },
   { id: 'pistol', name: 'Pistol', tip: 'Tap to shoot where you tap. 12 shots, then it reloads', need: 0, i: '<path d="M3 6.5h17.5v4.5H11l-1.2 2.5H7.5L5.8 20H2.8l1.6-6.8L3 11zM10 11v2.5"/>' },
   { id: 'shotgun', name: 'Shotgun', tip: 'Tap to fire a spread of pellets. A big push up close. 6 shells', need: 0, i: '<path d="M1.5 9.5h14l7-1v3l-7 1.2h-3.2L11 15H8.2l-1.4 5.5H3.8l1.5-5.8L1.5 13zM14 13h4.5"/>' },
+  { id: 'sword', name: 'Sword', tip: 'A longsword in both hands. Tap or hold Attack to swing; Spin cuts everyone round you', need: 0, i: '<path d="M20.5 3.5l-.6 3.9-9.6 9.6-3.3-3.3 9.6-9.6z"/><path d="M5.2 12.3l6.5 6.5M8.4 15.6l-3.9 3.9"/><circle cx="3.7" cy="20.3" r="1.3"/>' },
 ];
-const TOOL_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-'];
+const TOOL_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '='];
 const state = { kos: store.get('kos', 0), all: store.get('all', false), tool: 'grab', run: false, gore: store.get('gore', true) };
 const unlocked = t => state.all || state.kos >= t.need;
 const seen = new Set(TOOLS.filter(unlocked).map(t => t.id));
@@ -4010,7 +4219,7 @@ function showTip() {
 function pickTool(id) {
   const t = TOOLS.find(x => x.id === id); if (!t) return false;
   if (!unlocked(t)) { toast(`${t.name} unlocks at ${t.need} KOs`, 'small'); return false; }
-  state.tool = id; renderTools(); showTip(); return true;
+  state.tool = id; renderTools(); showTip(); refreshUse(); return true;
 }
 $('#toolGrid').addEventListener('click', e => { const b = e.target.closest('.tool'); if (b) { initAudio(); if (pickTool(b.dataset.t)) openMenu(null); } });
 $('#slot').addEventListener('click', () => { initAudio(); hideHint(); openMenu('tools'); });
@@ -4435,7 +4644,7 @@ function setView(on) {
 }
 function setRun(on) { state.run = on; $('#bRun').setAttribute('aria-pressed', on); }
 function setCrouch(on) { state.crouch = on; $('#bCrouch').setAttribute('aria-pressed', on); }
-const VERB = { grab: 'Grab', smack: 'Smack', spawn: 'Spawn', cannon: 'Fire', anvil: 'Anvil', bomb: 'Plant', rocket: 'Rocket', balloon: 'Balloon', knife: 'Slash', pistol: 'Shoot', shotgun: 'Shoot' };
+const VERB = { grab: 'Grab', smack: 'Smack', spawn: 'Spawn', cannon: 'Fire', anvil: 'Anvil', bomb: 'Plant', rocket: 'Rocket', balloon: 'Balloon', knife: 'Slash', sword: 'Attack', pistol: 'Shoot', shotgun: 'Shoot' };
 const UI_IC = {
   use: '<path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V11l4.6.8a2 2 0 0 1 1.6 2.3l-.9 4.9H10l-3.6-4.6a1.4 1.4 0 0 1 2.1-1.9L9 13M5 4.5l1.5 1M17 4.5l-1.5 1M11 1.5v1"/>',
   sit: '<path d="M7 4v9h9l1 7M7 13l-1 7M16 13V9"/>', stand: '<circle cx="12" cy="4.5" r="2"/><path d="M12 7.5v7M8 10.5h8M12 14.5l-3 6M12 14.5l3 6"/>',
@@ -4494,7 +4703,7 @@ function useToolAhead() {
 let useCtx = null, useKey = '';
 function refreshUse() {
   useCtx = useContext(); const k = useCtx ? useCtx.id : 'none'; if (k === useKey) return; useKey = k;
-  const b = $('#bUse'); b.classList.toggle('idle', !useCtx); b.classList.toggle('ctx', !!useCtx && !useCtx.tool);
+  const b = $('#bUse'); b.classList.toggle('idle', !useCtx); b.classList.toggle('ctx', !!useCtx && !useCtx.tool); b.classList.toggle('atk', !!useCtx && useCtx.id === 'tool:sword');
   b.querySelector('.uic').innerHTML = icon(useCtx ? useCtx.ic : UI_IC.use); b.querySelector('.ulb').textContent = useCtx ? useCtx.label : 'Use';
   b.title = (useCtx ? useCtx.label : 'Use') + ' (E)';
 }
@@ -4566,7 +4775,14 @@ $('#bPush').addEventListener('pointerdown', e => { e.preventDefault(); initAudio
 $('#bView').addEventListener('click', () => { hideHint(); setView(!fp); });
 $('#bRun').addEventListener('click', () => { initAudio(); hideHint(); setRun(!state.run); });
 $('#bCrouch').addEventListener('click', () => { initAudio(); hideHint(); setCrouch(!state.crouch); });
-$('#bUse').addEventListener('click', doUse);
+// with the sword the button is pressed, not clicked: it swings at once, and keeps swinging while it is held
+// the sword swings as soon as Attack goes down and keeps swinging while it is held; the click that comes when it is let go is skipped
+let atkHold = false, atkUp = -1e9;
+$('#bUse').addEventListener('pointerdown', () => { refreshUse(); if (useCtx && useCtx.id === 'tool:sword') { atkHold = true; doUse(); } });
+for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('#bUse').addEventListener(ev, () => { if (atkHold) atkUp = performance.now(); atkHold = false; });
+// (the click that follows that press is not a second swing)
+$('#bUse').addEventListener('click', () => { if (performance.now() - atkUp < 600) { atkUp = -1e9; return; } doUse(); });
+$('#bSkill').addEventListener('click', () => { hideHint(); startSpin(); });
 $('#bGrab').addEventListener('click', () => { initAudio(); hideHint(); grabOrThrow(); });
 function setMute(m) { muted = m; store.set('muted', m); if (master) master.gain.value = m ? 0 : .7; $('#sndLbl').textContent = m ? 'Off' : 'On'; $('#bSnd').setAttribute('aria-pressed', !m); }
 setMute(muted);
@@ -4576,7 +4792,7 @@ addEventListener('keydown', e => {
   keys[e.code] = true; initAudio(); hideHint();
   const ki = TOOL_KEYS.indexOf(e.key); if (ki >= 0 && TOOLS[ki]) pickTool(TOOLS[ki].id);
   if (e.code === 'KeyV') toggleScan(); if (e.code === 'KeyR') reviveAll(); if (e.code === 'KeyL') openMenu('lab'); if (e.code === 'KeyE' && !e.repeat) doUse(); if (e.code === 'KeyG' && !e.repeat) grabOrThrow(); if (e.code === 'KeyT') openMenu('tools');
-  if (e.code === 'Space' && !e.repeat) pin.jumpAt = simT; if (e.code === 'KeyX' && !e.repeat) toggleFlop(); if (e.code === 'KeyC' && !e.repeat) setView(!fp); if (e.code === 'KeyF' && !e.repeat) push();
+  if (e.code === 'Space' && !e.repeat) pin.jumpAt = simT; if (e.code === 'KeyX' && !e.repeat) toggleFlop(); if (e.code === 'KeyC' && !e.repeat) setView(!fp); if (e.code === 'KeyF' && !e.repeat) push(); if (e.code === 'KeyB' && !e.repeat) startSpin();
   if (e.code === 'Escape') { openMenu(null); toggleScan(false); }
   if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
 });

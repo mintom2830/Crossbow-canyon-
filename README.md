@@ -18,15 +18,20 @@ The people's 3D models are in `flop-lab/models/`, so serve the `flop-lab` folder
   - **Crouch**, **Run**, and the big arrow to jump.
 - The buttons on the left are Revive (stand everyone back up, whole again), Scan (the body scanner), Tools (pick a tool) and Lab (reset the yard, unlock every tool, sound on or off, blood and gore on or off, full screen, how to play).
 - The game fills the screen on any phone, tablet or computer. The buttons, stick and bars scale with the screen: smaller on phones (about three quarters of their size on a phone held sideways), as before on tablets and laptops, a little larger on big monitors. On a tall, narrow screen the camera keeps a wider view across. **Full screen** in the Lab menu hides the browser's bars where the browser and the page's frame allow it; iPhones don't, so it isn't offered there.
-- The tool you're holding sits at the bottom of the screen; tap it to pick another: Grab, Smack, Spawn, Cannon, Anvil, Bomb, Rocket, Balloon, Knife, Pistol, Shotgun. Tap a person or a prop to use it there, or press Use to use it on what's ahead.
+- The tool you're holding sits at the bottom of the screen; tap it to pick another: Grab, Smack, Spawn, Cannon, Anvil, Bomb, Rocket, Balloon, Knife, Pistol, Shotgun, Sword. Tap a person or a prop to use it there, or press Use to use it on what's ahead.
 - Knock people out (KO) to unlock the bigger tools. The bar at the top shows the next tool and how many KOs it needs. Your KO count is saved in the browser.
-- Three weapons are free from the start: **Knife**, **Pistol** and **Shotgun**. You hold the one you pick in your hand, in third and first person.
+- Four weapons are free from the start: **Knife**, **Pistol**, **Shotgun** and **Sword**. You hold the one you pick in your hand, in third and first person.
   - Tap where to hit or shoot, or press Use to aim at whoever is ahead. In first person you aim with the crosshair.
   - The knife slashes whatever is just in front of you, going for the exact part you tap (you lunge a little for it). The pistol fires one bullet at a time (12 to a magazine) and the shotgun a spread of pellets (6 shells) that pushes hard up close. Both reload by themselves; the number on the tool shows the rounds left.
   - Each bullet is a real ray that stops at the first thing in its way and pushes it. Hits make people flinch, stagger, fall or get knocked out. Gunshots send everyone nearby running.
   - Shoot someone in one leg and they hobble on it: short quick steps on the hurt leg, a hop on the good one, a hand pressed to the wound, and no sprinting.
   - Shoot both legs and they go down with a scream, then drag themselves away from you on their arms, glancing back and calling for help or begging you to stay away. They crawl slowly, turn away from walls, and a hit or a shove knocks them flat again. Once one leg heals (about 40 seconds after a pistol shot in each) they get up and hobble; Revive stands them up at once. This works with blood and gore on or off.
   - Bullets leave holes in props and scenery, wood splinters, and a crate breaks into planks after a few cuts or shots.
+- The **Sword** is a two-handed longsword with a steel blade, a curved crossguard, a leather grip and a round pommel.
+  - You hold it in both hands in a raised guard, the blade up and leaning forward. In first person it rises from the bottom of the screen into view, the way a held sword would; it tilts as you look up or down.
+  - While you hold it the Use button turns into a big red **Attack** button. Tap it to swing once, or hold it (or E) to keep swinging. Each swing winds up over one shoulder and cuts down across the other, the next one from the other side, with a whoosh and a white arc.
+  - It reaches further than the knife (about 2 m) and you step in when someone is just out of reach. It hits harder: it takes off a tapped arm, leg or head like the knife, cuts deeper, and shoves people back.
+  - **Spin** is its skill: the round orange button next to Attack, or B. You turn a full circle with the blade out at waist height and cut everyone around you, up to a little over 2 m away, who all fall down. It then needs 5 seconds to be ready again; the button darkens and counts the seconds down. Someone already lying on the ground is under the blade.
 - **Blood and gore** (on by default; switch it off in the Lab menu). It is cartoon-style: the blood is green, with no bones or insides.
   - Other people can die for good: when the head, chest or stomach has nothing left, when the whole body is badly hurt, or when they bleed out. A dead person stays down, their heart stops on the scanner, and the KO still counts.
   - The knife takes off any arm, forearm, leg, foot or the head it hits in one slash, with everything further out (an arm takes the forearm with it). Tap the part you want; a tap on the body or Use only cuts. Someone lying down or crawling can be cut too.
@@ -40,7 +45,7 @@ The people's 3D models are in `flop-lab/models/`, so serve the `flop-lab` folder
   - Splats and pools lie flat on what they land on: the ground, a step, a bench or a table top. They stay off walls and steep slopes, shrink where they would hang over an edge, and a pool spreads only as far as the top it is on.
   - Revive (R) puts every part back and stands everyone up whole. You never die or lose parts yourself; you only get knocked out.
   - With it off, weapons and other tools only knock people out, as before, and the blood is cleared.
-- Keys: E use, G grab and throw, F push, X fall, C view, Ctrl crouch, Shift run, Space jump, V scan, R revive everyone, 1–9, 0 and - tools, T tools, L lab, Q and Z turn the camera.
+- Keys: E use, G grab and throw, F push, X fall, C view, Ctrl crouch, Shift run, Space jump, V scan, R revive everyone, 1–9, 0, - and = tools (= is the sword), B spin with the sword, T tools, L lab, Q and Z turn the camera.
 
 ### The people
 
