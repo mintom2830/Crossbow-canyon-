@@ -53,6 +53,17 @@ button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
 #bSkill .cdr{position:absolute;inset:0;border-radius:50%;background:conic-gradient(rgba(8,9,11,.66) calc(var(--cd,0) * 1turn),transparent 0);pointer-events:none}
 #bSkill .cdn{position:absolute;inset:0;display:grid;place-items:center;font:800 calc(22px * var(--k))/1 'Barlow Condensed',sans-serif;color:#fff;text-shadow:0 1px 3px #000;pointer-events:none}
 #bSkill.ready{box-shadow:0 0 0 2px rgba(255,181,71,.45),0 0 14px rgba(255,160,40,.5)}#bSkill.go{background:#ffb547;color:var(--char)}
+/* a gun in hand: a big Fire button with a bullet on it, Aim beside it, Reload above it, and on a touch screen a second Fire by the stick */
+#bAim{grid-area:skill}
+#bReload{position:absolute;left:calc(var(--rb) + 12px);bottom:calc(100% + var(--gap));overflow:hidden}
+#bReload .cdr{position:absolute;inset:0;border-radius:50%;background:conic-gradient(rgba(8,9,11,.66) calc(var(--cd,0) * 1turn),transparent 0);pointer-events:none}
+#bReload.lo{border-color:var(--y);color:var(--y);box-shadow:0 0 0 2px rgba(255,194,26,.3)}
+#bUse.fire{transform:scale(1.24);background:radial-gradient(circle at 50% 35%,rgba(74,78,88,.62),rgba(16,18,22,.62));border:3px solid rgba(255,255,255,.82);color:#fff;box-shadow:0 3px 12px rgba(0,0,0,.35)}
+#bUse.fire .ic{width:calc(30px * var(--k));height:calc(30px * var(--k))}
+#bUse.fire:active{transform:scale(1.14)}#bUse.fire.hit{box-shadow:0 0 0 4px rgba(255,210,122,.5),0 0 16px rgba(255,170,60,.55)}
+#bFire2{position:absolute;left:calc(var(--sl) + 132px * var(--k) + 18px);bottom:calc(var(--sb) + 80px * var(--k));width:calc(var(--rb) * 1.1);height:calc(var(--rb) * 1.1);border:3px solid rgba(255,255,255,.8);background:radial-gradient(circle at 50% 35%,rgba(74,78,88,.55),rgba(16,18,22,.55))}
+#bFire2 .ic{width:calc(28px * var(--k));height:calc(28px * var(--k))}
+#bFire2:active{transform:scale(.92)}
 #jump{width:var(--jb);height:var(--jb);border-radius:50%;border:4px solid rgba(255,255,255,.82);background:rgba(23,25,30,.45);display:grid;place-items:center;padding:0;box-shadow:0 4px 14px rgba(0,0,0,.25);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);touch-action:none}
 #jump .ic{width:calc(42px * var(--k));height:calc(42px * var(--k))}
 #joy{position:absolute;left:calc(var(--sl) + 8px);bottom:calc(var(--sb) + 6px);width:calc(124px * var(--k));height:calc(124px * var(--k));border-radius:50%;background:rgba(23,25,30,.22);border:2px solid rgba(255,255,255,.3);touch-action:none}
@@ -60,11 +71,23 @@ button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
 #slotBox{position:absolute;left:50%;bottom:var(--sb);transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none}
 #slot{width:calc(60px * var(--k));height:calc(60px * var(--k));border-radius:12px;border:2px solid var(--y);background:var(--panel);display:grid;place-items:center;padding:0;box-shadow:0 6px 18px rgba(0,0,0,.25);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 #slot .ic{width:calc(30px * var(--k));height:calc(30px * var(--k))}
-#slot{position:relative}#slot .am{position:absolute;right:-8px;bottom:-8px;min-width:24px;padding:1px 6px;border-radius:10px;background:var(--y);color:#15161a;font:700 13px/1.35 'Barlow Condensed',sans-serif;text-align:center}#slot .am:empty{display:none}#slot .am.rl{background:#fff}
+#slot{position:relative}#slot .am{position:absolute;right:-8px;bottom:-8px;min-width:24px;padding:1px 6px;border-radius:10px;background:var(--y);color:#15161a;font:700 13px/1.35 'Barlow Condensed',sans-serif;text-align:center}#slot .am:empty{display:none}#slot .am.rl{background:#fff}#slot .am.lo{background:#ff6a4d;color:#fff}
 #tip{position:absolute;left:50%;bottom:calc(var(--sb) + 70px * var(--k));transform:translateX(-50%);width:max-content;max-width:min(440px,calc(100vw - 2 * (var(--sr) + 2 * var(--rb) + var(--jb) + 34px)));background:var(--panel);border-radius:999px;padding:6px 14px;font-size:max(12.5px,calc(14px * var(--k)));text-align:center;opacity:0;transition:opacity .35s;pointer-events:none}
 #tip.show{opacity:1}
 #tip b{color:var(--y);margin-right:5px}
 #xhair{position:fixed;left:50%;top:50%;width:10px;height:10px;margin:-5px;border-radius:50%;background:#fff;border:2px solid var(--char);pointer-events:none;opacity:.85}
+#xhair i,#xhair b{display:none}
+#xhair.gun{width:0;height:0;margin:0;border:0;background:none;border-radius:0;opacity:1}
+#xhair.gun i{display:block;position:absolute;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.5);border-radius:1px}
+#xhair.gun i:nth-child(1){width:2px;height:9px;left:-1px;bottom:var(--g,6px)}#xhair.gun i:nth-child(2){width:2px;height:9px;left:-1px;top:var(--g,6px)}
+#xhair.gun i:nth-child(3){width:9px;height:2px;top:-1px;right:var(--g,6px)}#xhair.gun i:nth-child(4){width:9px;height:2px;top:-1px;left:var(--g,6px)}
+#xhair.gun b{display:block;position:absolute;width:3px;height:3px;left:-1.5px;top:-1.5px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.5)}
+#xhair.gun.sg b{width:calc(var(--g,6px) * 2);height:calc(var(--g,6px) * 2);left:calc(var(--g,6px) * -1);top:calc(var(--g,6px) * -1);background:none;border:1.5px solid rgba(255,255,255,.6);box-shadow:0 0 0 1px rgba(0,0,0,.25);box-sizing:border-box}
+#hitmk{position:fixed;left:50%;top:50%;width:0;height:0;pointer-events:none;opacity:0}
+#hitmk i{position:absolute;width:2.5px;height:9px;left:-1.25px;top:-4.5px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.45);border-radius:1px}
+#hitmk i:nth-child(1){transform:rotate(45deg) translateY(-12px)}#hitmk i:nth-child(2){transform:rotate(135deg) translateY(-12px)}#hitmk i:nth-child(3){transform:rotate(225deg) translateY(-12px)}#hitmk i:nth-child(4){transform:rotate(315deg) translateY(-12px)}
+#hitmk.on{animation:hm .3s ease-out}#hitmk.kill i{background:#ff5a48}
+@keyframes hm{0%{opacity:1;transform:scale(1.3)}55%{opacity:1}100%{opacity:0;transform:scale(1)}}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:15px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 10px 30px rgba(0,0,0,.25)}
 .pop{position:absolute;z-index:2;left:calc(var(--sl) + 2 * var(--rb) + 2 * var(--gap));top:calc(var(--st) + 66px * var(--k));width:min(320px,calc(100vw - 2 * var(--rb) - 2 * var(--jb) - 90px));max-height:calc(100% - var(--st) - 80px);overflow:auto;overscroll-behavior:contain;padding:11px 12px 12px}
 .ph{display:flex;align-items:center;justify-content:space-between;gap:8px}
@@ -173,6 +196,9 @@ ul.bld span{grid-column:1/-1;opacity:.8}
 @media (orientation:portrait) and (max-width:600px){
   #right{grid-template-columns:var(--rb) var(--jb);grid-template-rows:var(--rb) var(--rb) var(--rb) var(--jb);grid-template-areas:"use fall" "grab push" "crouch view" "run jump";gap:var(--gap) 12px}
   #bSkill{grid-area:auto;position:absolute;top:0;right:calc(100% + 12px)}
+  #bAim{grid-area:auto;position:absolute;top:0;right:calc(100% + 12px)}
+  #bReload{left:auto;bottom:auto;top:calc(var(--rb) + var(--gap));right:calc(100% + 12px)}
+  #bFire2{left:calc(var(--sl) + 8px + 62px * var(--k) - var(--rb) * .55);bottom:calc(var(--sb) + 146px * var(--k))}
   .pop{right:var(--sr);width:auto;max-height:calc(100% - var(--st) - 66px * var(--k) - var(--sb) - 3 * var(--rb) - var(--jb) - 3 * var(--gap) - 16px)}
   .sc{grid-template-columns:44px minmax(0,1fr);gap:9px}.sc svg{width:44px}
   #scan.wide{width:auto;left:var(--sl);z-index:3}.ana{grid-template-columns:110px minmax(0,1fr);gap:10px}#anaFig{width:110px}
@@ -198,7 +224,8 @@ ul.bld span{grid-column:1/-1;opacity:.8}
     <button class="tile" id="bLab" aria-expanded="false" title="Lab (E)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><path d="M9 3h6M10 3v6.2L4.6 18.6A1.6 1.6 0 0 0 6 21h12a1.6 1.6 0 0 0 1.4-2.4L14 9.2V3M7.3 15h9.4"/></svg><span>Lab</span></button>
   </div>
   <div id="toasts"></div>
-  <div id="xhair" hidden></div>
+  <div id="xhair" hidden><i></i><i></i><i></i><i></i><b></b></div>
+  <div id="hitmk" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
   <aside id="scan" class="panel pop" hidden>
     <div class="ph"><h2>Body scan</h2><button id="scX">Close</button></div>
     <div id="scTabs" role="tablist" aria-label="What to look at"><button role="tab" data-t="health" aria-selected="true">Health</button><button role="tab" data-t="bones" aria-selected="false">Bones</button><button role="tab" data-t="joints" aria-selected="false">Joints</button><button role="tab" data-t="muscles" aria-selected="false">Muscles</button><button role="tab" data-t="organs" aria-selected="false">Organs</button><button role="tab" data-t="nerves" aria-selected="false">Nerves</button><button role="tab" data-t="fat" aria-selected="false">Fat</button><button role="tab" data-t="skin" aria-selected="false">Skin</button><button role="tab" data-t="layers" aria-selected="false">Layers</button><button role="tab" data-t="build" aria-selected="false">Build</button></div>
@@ -240,12 +267,15 @@ ul.bld span{grid-column:1/-1;opacity:.8}
     <button class="rb" id="bView" aria-pressed="false" title="First person view (C)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>View</span></button>
     <button class="rb" id="bUse" title="Use (E)"><span class="uic"></span><span class="ulb">Use</span></button>
     <button class="rb" id="bSkill" hidden title="Spin attack (B)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><path d="M19.5 12.5a7.5 7.5 0 1 1-2.2-5.8"/><path d="M19.6 3.6v3.8h-3.8"/><path d="M15.5 8.5l-6 6M8 13l3 3M7.3 16.7l-1.6 1.6"/></svg><span>Spin</span><i class="cdr"></i><b class="cdn"></b></button>
+    <button class="rb" id="bAim" hidden aria-pressed="false" title="Aim down the sights (or hold the right mouse button)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="7.3"/><path d="M12 1.8v5.6M12 16.6v5.6M1.8 12h5.6M16.6 12h5.6"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg><span>Aim</span></button>
+    <button class="rb" id="bReload" hidden title="Reload (H)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><path d="M19.4 9A8 8 0 0 0 5.3 7.3M4.6 3.7v3.9h3.9M4.6 15a8 8 0 0 0 14.1 1.7M19.4 20.3v-3.9h-3.9"/><path d="M11 15.6v-3.4c0-1.2.4-2.2 1-2.8.6.6 1 1.6 1 2.8v3.4z"/></svg><span>Reload</span><i class="cdr"></i></button>
     <button class="rb" id="bGrab" title="Pick up what is in front of you, then throw it (G)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><path d="M8 12V6.5a1.5 1.5 0 0 1 3 0V11M11 10.5V5a1.5 1.5 0 0 1 3 0v5.5M14 10.5V6.5a1.5 1.5 0 0 1 3 0V14c0 4-2.5 7-6 7-2.6 0-4.2-1.2-5.6-3.5L3.8 14.6a1.5 1.5 0 0 1 2.4-1.8L8 15"/></svg><span class="glb">Grab</span></button>
     <button class="rb" id="bCrouch" aria-pressed="false" title="Crouch (hold Ctrl)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><circle cx="13" cy="5" r="2"/><path d="M12.5 8.5l-3 4.5 4 2.5-1 5.5M9.5 13l-3.5 1.5M12.5 8.5l3.5 3 3-1M13.5 15.5h4"/></svg><span>Crouch</span></button>
     <button class="rb" id="bRun" aria-pressed="false" title="Run (hold Shift)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><circle cx="14.5" cy="4.5" r="2"/><path d="M7.5 21l3.2-5.2 3 2.2v3.5M5.5 11.5l3.2-3h4.3l2.4 4 3.1 1M11 8.5l-1.2 6.4"/></svg><span>Run</span></button>
     <button id="jump" aria-label="Jump" title="Jump (Space)"><svg viewBox="0 0 24 24" class="ic" stroke-width="3" aria-hidden="true"><path d="M12 20V6M5.5 12.5L12 6l6.5 6.5"/></svg></button>
   </div>
   <div id="joy" hidden><i id="knob"></i></div>
+  <button class="rb" id="bFire2" hidden title="Fire" aria-label="Fire"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><g transform="rotate(38 12 12)"><path d="M9.7 21.6V10.4c0-3.6 1-6.3 2.3-7.9 1.3 1.6 2.3 4.3 2.3 7.9v11.2zM9.7 18.4h4.6M9.7 10.8h4.6"/></g></svg></button>
   <div id="tip"></div>
   <div id="slotBox"><button id="slot" title="Change tool (T)"></button></div>
   <div id="hint" class="panel" hidden>
@@ -259,8 +289,9 @@ ul.bld span{grid-column:1/-1;opacity:.8}
       <li>Drag to look around, pinch or scroll to zoom</li>
       <li>Tap the tool at the bottom to pick another, then tap a dummy. Knock dummies out to unlock bigger tools. The knife, sword, pistol and shotgun are free from the start</li>
       <li>With the knife or the sword, the Use button turns into Attack: tap it to swing, hold it to keep swinging. Each blade has its own skill (B): the sword's Spin whirls the blade round you, the knife's Dash darts you forward through everyone in your way</li>
+      <li>Picking up the pistol or the shotgun takes you into first person with the gun in your hands. Fire shoots at the crosshair (hold it to keep firing, and drag on it to turn), Aim looks down the sights, Reload refills it. On a phone there is a second Fire button on the left</li>
       <li>Climb the tower and take the slide, hop in the boxing ring, or stand in front of the giant fan</li>
-      <li class="desk-only">E use · G grab and throw · Ctrl crouch · F push · X fall · C view · V scan · R revive · 1–9, 0, - tools · T tools · L lab</li>
+      <li class="desk-only">E use · G grab and throw · Ctrl crouch · F push · X fall · C view · V scan · R revive · H reload · right mouse button aim · 1–9, 0, - tools · T tools · L lab</li>
     </ul>
     <button id="hintGo">Start testing</button>
   </div>
@@ -3088,10 +3119,12 @@ Object.assign(sfx, {
   thump(p) { noise(.11, 'lowpass', 750, 140, .75 * near(p)); },
   click() { tone(1900, .025, .12, 'square', 1400); },
   rack() { noise(.06, 'bandpass', 1800, 900, .45, 2); setTimeout(() => noise(.07, 'bandpass', 1200, 650, .45, 2), 130); },
+  magOut() { noise(.06, 'bandpass', 1400, 600, .35, 2.2); tone(420, .05, .05, 'square', 300); },
+  magIn() { noise(.05, 'bandpass', 2200, 900, .4, 2.4); tone(640, .04, .06, 'square', 520); },
   splinter(p) { const k = near(p); noise(.35, 'bandpass', 900, 260, .9 * k, 1.2); noise(.12, 'highpass', 2000, 4200, .5 * k); },
 });
 
-// ---- the three weapons, modelled in the hand's frame: the grip at the origin, the barrel along +z, the top along +y
+// ---- the blades, modelled in the hand's frame: the grip at the origin, the barrel along +z, the top along +y
 const WM = {
   gun: new THREE.MeshStandardMaterial({ color: 0x2a2d33, roughness: .38, metalness: .6 }),
   grip: new THREE.MeshStandardMaterial({ color: 0x15161a, roughness: .85 }),
@@ -3103,9 +3136,94 @@ const WM = {
   fuller: new THREE.MeshStandardMaterial({ color: 0xaab1ba, roughness: .3, metalness: .75, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
   leather: new THREE.MeshStandardMaterial({ color: 0x3a2417, roughness: .82 }),
 };
+const WMG = gunMats();
+// ---- the two guns, built part by part in the hand's frame (the grip at the origin, the barrel along +z, the top along +y,
+// +x the gun's left side). The same build is held in the hand from behind and drawn up close in first person; P collects the
+// parts that move (the pistol's slide and magazine, the shotgun's pump) and the points the shots and shells come out of
+function rbox(w, h, d, r, s = 2) {
+  // a box with rounded edges: each corner of a finely cut box is pushed out round an inner box
+  const g = new THREE.BoxGeometry(w, h, d, s * 2, s * 2, s * 2), p = g.attributes.position, nr = g.attributes.normal, v = new THREE.Vector3(), c = new THREE.Vector3();
+  r = Math.min(r, w / 2, h / 2, d / 2) * .999; const hx = w / 2 - r, hy = h / 2 - r, hz = d / 2 - r;
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i); c.set(clamp(v.x, -hx, hx), clamp(v.y, -hy, hy), clamp(v.z, -hz, hz));
+    v.sub(c).normalize(); nr.setXYZ(i, v.x, v.y, v.z); v.multiplyScalar(r).add(c); p.setXYZ(i, v.x, v.y, v.z);
+  }
+  return g;
+}
+const tubeZ = (r, len, seg = 16) => new THREE.CylinderGeometry(r, r, len, seg).rotateX(Math.PI / 2);
+function gunMats(T) {
+  const S = (c, r, m = 0, x = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: r, metalness: m }, x));
+  return { slide: S(0x474c55, .36, .5), frame: S(0x1c1e23, .62, .05), grip: S(0x121316, .9), dark: S(0x0b0c0e, .7, .2), steel: S(0x8d939b, .3, .75),
+    wood: S(0x6a3b1d, .5, 0), woodD: S(0x4a2812, .6, 0), rubber: S(0x141516, .95), bead: S(0xe9d9a8, .3, .6),
+    dot: new THREE.MeshBasicMaterial({ color: 0xc6ff86 }), brass: S(0xc9a24a, .3, .85), hull: S(0xb3261e, .55, 0), ...T };
+}
+function buildGun(id, g, M, P = {}) {
+  const add = (geo, mat, x, y, z, rx = 0, par = g) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.x = rx; m.castShadow = true; par.add(m); return m; };
+  const tube = (r, len, mat, x, y, z, par = g) => add(tubeZ(r, len), mat, x, y, z, 0, par);
+  // a trigger guard: a round bar bent down from the frame and back to the front of the grip
+  const guard = pts => add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(([y, z]) => new THREE.Vector3(0, y, z))), 18, .0026, 6), M.frame, 0, 0, 0);
+  if (id === 'pistol') {
+    // the frame and the grip, which slopes back toward its foot
+    add(rbox(.026, .024, .158, .004), M.frame, 0, .036, .047);
+    for (let i = 0; i < 3; i++) add(new THREE.BoxGeometry(.0272, .003, .0055), M.dark, 0, .0242, .086 + i * .016);
+    add(rbox(.0295, .108, .046, .008), M.frame, 0, -.02, -.012, .3);
+    add(rbox(.0312, .07, .031, .006), M.grip, 0, -.024, -.012, .3);
+    add(rbox(.024, .013, .03, .005), M.frame, 0, .024, -.036, -.35);
+    guard([[.025, .058], [.011, .061], [-.001, .05], [-.004, .034], [-.001, .02], [.007, .011]]);
+    add(rbox(.0058, .017, .005, .002), M.dark, 0, .013, .031, .3);
+    add(new THREE.BoxGeometry(.003, .0045, .022), M.dark, .0142, .041, .032);
+    // the slide: bevelled along the top, grip lines at the back, the port the shells fly out of on the right, the sights
+    const S = P.slide = new THREE.Group(); g.add(S);
+    const sh = new THREE.Shape(); sh.moveTo(-.0152, -.0165); sh.lineTo(.0152, -.0165); sh.lineTo(.0152, .0085); sh.lineTo(.0106, .0165); sh.lineTo(-.0106, .0165); sh.lineTo(-.0152, .0085); sh.closePath();
+    add(new THREE.ExtrudeGeometry(sh, { depth: .186, bevelEnabled: true, bevelThickness: .002, bevelSize: .0012, bevelSegments: 1 }).translate(0, .062, -.037), M.slide, 0, 0, 0, 0, S);
+    for (let i = 0; i < 7; i++) add(new THREE.BoxGeometry(.0318, .0165, .0016), M.dark, 0, .0598, -.033 + i * .0042, 0, S);
+    add(new THREE.BoxGeometry(.0016, .0115, .036), M.dark, -.0153, .0665, .057, 0, S);
+    add(new THREE.BoxGeometry(.0016, .0075, .027), M.steel, -.0158, .0665, .059, 0, S);
+    tube(.0074, .007, M.steel, 0, .062, .1515, S);
+    add(new THREE.CircleGeometry(.0046, 14), M.dark, 0, .062, .1552, 0, S);
+    add(new THREE.BoxGeometry(.0042, .0058, .006), M.dark, 0, .0812, .139, 0, S);
+    for (const x of [-.0068, .0068]) add(new THREE.BoxGeometry(.0072, .006, .006), M.dark, x, .0812, -.029, 0, S);
+    for (const [x, z] of [[0, .1359], [-.0068, -.0321], [.0068, -.0321]]) { const d = add(new THREE.CircleGeometry(.00125, 10), M.dot, x, .0822, z, 0, S); d.rotation.y = Math.PI; }
+    // the magazine: its foot shows under the grip, the rest sits inside until it drops out to be changed
+    const G = P.mag = new THREE.Group(); G.position.set(0, -.02, -.012); G.rotation.x = .3; g.add(G);
+    add(rbox(.0312, .0085, .05, .003), M.frame, 0, -.0575, .001, 0, G);
+    add(new THREE.BoxGeometry(.021, .1, .033), M.slide, 0, -.004, .002, 0, G);
+    P.muzzle = new THREE.Vector3(0, .062, .16); P.port = new THREE.Vector3(-.017, .067, .057);
+  } else {
+    // a pump shotgun: receiver, barrel with a rib and a bead, the magazine tube under it, a ridged wooden pump, a pistol grip
+    add(rbox(.046, .07, .23, .006), M.slide, 0, .048, .072);
+    add(new THREE.BoxGeometry(.0016, .021, .062), M.dark, -.0232, .06, .085);
+    add(new THREE.BoxGeometry(.0016, .014, .05), M.steel, -.0238, .06, .085);
+    add(new THREE.BoxGeometry(.026, .0016, .076), M.dark, 0, .0128, .11);
+    add(new THREE.BoxGeometry(.011, .003, .226), M.dark, 0, .0836, .072);
+    tube(.0118, .525, M.slide, 0, .07, .4475);
+    add(new THREE.BoxGeometry(.0075, .0042, .51), M.slide, 0, .0838, .45);
+    add(new THREE.SphereGeometry(.0029, 10, 8), M.bead, 0, .0878, .703);
+    tube(.0128, .014, M.slide, 0, .07, .703);
+    add(new THREE.CircleGeometry(.0086, 16), M.dark, 0, .07, .7102);
+    tube(.0112, .42, M.slide, 0, .043, .395);
+    tube(.0128, .02, M.steel, 0, .043, .604);
+    add(rbox(.03, .046, .016, .004), M.slide, 0, .056, .575);
+    // the pump slides back and forward on two bars
+    const U = P.pump = new THREE.Group(); U.position.set(0, .043, .36); g.add(U);
+    const pg = []; for (let i = 0; i <= 16; i++) { const t = i / 16, z = -.08 + t * .16, rib = i > 1 && i < 15 && i % 2 === 0; pg.push(new THREE.Vector2(rib ? .0238 : .0222, z)); }
+    add(new THREE.LatheGeometry(pg, 18).rotateX(Math.PI / 2), M.wood, 0, 0, 0, 0, U);
+    for (const x of [-.0165, .0165]) add(new THREE.BoxGeometry(.003, .006, .18), M.steel, x, .002, -.17, 0, U);
+    add(new THREE.CircleGeometry(.0225, 18), M.woodD, 0, 0, .0802, 0, U);
+    // trigger, guard, grip and stock
+    guard([[.013, .062], [-.002, .058], [-.007, .04], [-.005, .022], [.004, .012]]);
+    add(rbox(.0058, .017, .005, .002), M.dark, 0, .0055, .038, .3);
+    add(rbox(.03, .1, .046, .008), M.frame, 0, -.024, -.012, .3);
+    add(rbox(.0316, .064, .031, .006), M.grip, 0, -.028, -.012, .3);
+    const st = new THREE.Shape(); [[-.04, .062], [-.1, .05], [-.415, .04], [-.426, .034], [-.426, -.088], [-.416, -.094], [-.2, -.042], [-.075, .002], [-.04, .02]].forEach(([z, y], i) => i ? st.lineTo(z, y) : st.moveTo(z, y)); st.closePath();
+    add(new THREE.ExtrudeGeometry(st, { depth: .026, bevelEnabled: true, bevelThickness: .005, bevelSize: .004, bevelSegments: 2 }).translate(0, 0, -.013).rotateY(-Math.PI / 2), M.wood, 0, 0, 0);
+    add(rbox(.04, .134, .016, .006), M.rubber, 0, -.027, -.436);
+    P.muzzle = new THREE.Vector3(0, .07, .715); P.port = new THREE.Vector3(-.026, .061, .086);
+  }
+  return P;
+}
 function weaponModel(id) {
   const g = new THREE.Group(), add = (geo, mat, x, y, z, rx = 0) => { const m = mesh(geo, mat, x, y, z, true, g); m.rotation.x = rx; return m; };
-  const tube = (r, len, mat, x, y, z) => add(new THREE.CylinderGeometry(r, r, len, 14).rotateX(Math.PI / 2), mat, x, y, z);
   if (id === 'sword') {
     // a two-handed longsword: a long straight blade with a fuller down the middle, a guard whose arms curve up toward the
     // blade, a grip long enough for both hands wound in leather, and a round pommel. The grip's top (under the guard) is
@@ -3133,22 +3251,7 @@ function weaponModel(id) {
     const s = new THREE.Shape(); s.moveTo(-.013, 0); s.lineTo(.014, 0); s.lineTo(.014, .1); s.quadraticCurveTo(.012, .14, -.007, .172); s.lineTo(-.013, .125); s.lineTo(-.013, 0);
     const bl = new THREE.ExtrudeGeometry(s, { depth: .004, bevelEnabled: false }).translate(0, 0, -.002).rotateY(-Math.PI / 2);
     add(bl, WM.blade, 0, .066, 0);
-  } else if (id === 'pistol') {
-    add(new THREE.BoxGeometry(.03, .105, .046), WM.grip, 0, -.02, -.012, -.28);
-    add(new THREE.BoxGeometry(.028, .024, .15), WM.gun, 0, .036, .05);
-    add(new THREE.BoxGeometry(.031, .033, .19), WM.gun, 0, .062, .056);
-    add(new THREE.BoxGeometry(.006, .03, .042), WM.grip, 0, .012, .03);
-    add(new THREE.BoxGeometry(.006, .009, .006), WM.grip, 0, .082, .145);
-    add(new THREE.BoxGeometry(.014, .009, .006), WM.grip, 0, .082, -.033);
-  } else {
-    add(new THREE.BoxGeometry(.03, .095, .046), WM.grip, 0, -.022, -.01, -.32);
-    add(new THREE.BoxGeometry(.044, .068, .22), WM.gun, 0, .048, .07);
-    tube(.0115, .52, WM.gun, 0, .07, .44);
-    tube(.0115, .4, WM.gun, 0, .043, .38);
-    tube(.022, .15, WM.stock, 0, .043, .36);
-    add(new THREE.BoxGeometry(.04, .075, .3), WM.stock, 0, .02, -.2, .12);
-    add(new THREE.BoxGeometry(.006, .012, .008), WM.grip, 0, .086, .69);
-  }
+  } else buildGun(id, g, WMG);
   g.visible = false; scene.add(g); return g;
 }
 const GUNS = Object.fromEntries(Object.keys(WPN).map(id => [id, weaponModel(id)]));
@@ -3165,7 +3268,7 @@ function muzzleAt(id, out) { handPose(player, out, _wq); return out.add(_wv.copy
 // ---- how the arms hold each weapon, turned to aim up or down; set while the body plays its walk, run or idle
 const yxz = (rx, ry, o) => o.setFromEuler(TE.set(rx, ry, 0, 'YXZ'));
 function weaponArms(A, Q, dt) {
-  const id = heldWpn(); A.wp = (A.wp || 0) + ((id ? 1 : 0) - (A.wp || 0)) * Math.min(1, dt * 10); if (id) A.wid = id;
+  const id = heldWpn(), up = id && !(isGun(id) && (VM.ok || VM.on)); A.wp = (A.wp || 0) + ((up ? 1 : 0) - (A.wp || 0)) * Math.min(1, dt * 10); if (id) A.wid = id;
   if (A.wp < .01 || !A.wid) return;
   const w = A.wp, lift = smooth(camBlend) * .32, p = wpn.pitch + wpn.kick + lift, set = (i, rx, ry, k = w) => nlerpQ(Q[i], yxz(rx, ry, _wq), k, Q[i]);
   if (A.wid === 'pistol') {
@@ -3386,26 +3489,38 @@ function fire(id, target) {
   const W = WPN[id];
   if (wpn.ammo[id] <= 0) { sfx.click(); return startReload(id); }
   wpn.ammo[id]--; wpn.cd = W.cd; wpn.kick = W.kick; wpn.idle = 0;
-  const c = player.parts.chest.position, o = new THREE.Vector3(c.x, c.y + .12, c.z), mz = muzzleAt(id, new THREE.Vector3());
+  // in first person the shot goes from your eye to the crosshair, and its tracer and smoke from the gun in your hands
+  const c = player.parts.chest.position, fpv = VM.on && VM.id === id, o = camBlend > .5 ? camera.position.clone() : new THREE.Vector3(c.x, c.y + .12, c.z);
+  const mz = fpv ? vmMuzzle(new THREE.Vector3()) : muzzleAt(id, new THREE.Vector3()), spread = gunSpread(W); let hits = 0, downs = 0;
   const dir = target.clone().sub(o); if (dir.lengthSq() < .01) dir.set(Math.sin(player.yaw), 0, Math.cos(player.yaw)); dir.normalize();
   const sd = _wv2.set(Math.cos(player.yaw), 0, -Math.sin(player.yaw));   // the body's right-hand side
   for (let i = 0; i < W.pellets; i++) {
-    const dd = dir.clone(); if (W.spread) { dd.x += _gauss() * W.spread; dd.y += _gauss() * W.spread; dd.z += _gauss() * W.spread; dd.normalize(); }
+    const dd = dir.clone(); if (spread) { dd.x += _gauss() * spread; dd.y += _gauss() * spread; dd.z += _gauss() * spread; dd.normalize(); }
     const h = shotRay(o, dd, W.range, player), end = h ? h.point : o.clone().addScaledVector(dd, W.range);
     if (i < 4) tracer(mz, end);
-    if (h) bulletHit(h, dd, W, h.dist);
+    if (h) { const hd = h.body.userData && h.body.userData.dummy, was = hd && (hd.ko || hd.deceased); bulletHit(h, dd, W, h.dist); if (hd && hd !== player) { hits++; if (!was && (hd.ko || hd.deceased)) downs++; } }
   }
+  if (hits) hitMark(downs > 0);
+  VM.bloom = Math.min(1.6, VM.bloom + (W.pellets > 1 ? .9 : .45));
   // flash, smoke and the spent shell
-  emit(mz, { color: 0xfff0c0, add: true, star: true, life: .06, size: W.pellets > 1 ? .55 : .34, drag: 0 });
-  emit(mz, { color: 0xffa040, add: true, life: .07, size: W.pellets > 1 ? .4 : .22, vx: dir.x * 3, vy: dir.y * 3, vz: dir.z * 3, drag: 6 });
+  if (!fpv) emit(mz, { color: 0xfff0c0, add: true, star: true, life: .06, size: W.pellets > 1 ? .55 : .34, drag: 0 });
+  if (!fpv) emit(mz, { color: 0xffa040, add: true, life: .07, size: W.pellets > 1 ? .4 : .22, vx: dir.x * 3, vy: dir.y * 3, vz: dir.z * 3, drag: 6 });
   for (let i = 0; i < (W.pellets > 1 ? 4 : 2); i++) emit(mz, { color: 0xb3aea6, life: rand(.4, .8), size: rand(.08, .16), grow: 2.2, vx: dir.x * rand(.5, 1.5), vy: rand(.2, .6), vz: dir.z * rand(.5, 1.5), op: .45 });
-  emit(mz, { color: W.pellets > 1 ? 0xc0392b : 0xd6a640, life: .9, size: W.pellets > 1 ? .06 : .04, vx: -sd.x * rand(1.6, 2.4) + dir.x * .3, vy: rand(2, 3), vz: -sd.z * rand(1.6, 2.4) + dir.z * .3, grav: 11, drag: .2 });
+  if (!fpv) emit(mz, { color: W.pellets > 1 ? 0xc0392b : 0xd6a640, life: .9, size: W.pellets > 1 ? .06 : .04, vx: -sd.x * rand(1.6, 2.4) + dir.x * .3, vy: rand(2, 3), vz: -sd.z * rand(1.6, 2.4) + dir.z * .3, grav: 11, drag: .2 });
+  vmShot(id, W);
+  // the view climbs a little with each shot (less down the sights) and mostly settles back
+  if (camBlend > .5) { const r = (W.pellets > 1 ? .042 : .015) * (1 - .35 * smooth(VM.ads)); cam.pitch = clamp(cam.pitch - r, -1.2, 1.35); VM.rcv += r * .7; }
   boomLight.position.copy(mz); boomLight.intensity = Math.max(boomLight.intensity, W.pellets > 1 ? 34 : 16);
   if (W.pellets > 1) { sfx.blast(mz); shake(.22); } else { sfx.shot(mz); shake(.07); }
   alertAll(mz, 32, 'shot');
   if (wpn.ammo[id] === 0) startReload(id);
 }
-function startReload(id) { if (wpn.reload > 0 || WPN[id].melee) return; wpn.reload = WPN[id].reload; wpn.rid = id; sfx.click(); }
+function startReload(id) { if (wpn.reload > 0 || WPN[id].melee) return; wpn.reload = WPN[id].reload; wpn.rid = id; VM.rl0 = wpn.ammo[id]; sfx.click(); }
+// how wide the shots go: wider for a moment after each one and on the move, tighter down the sights
+function gunSpread(W) {
+  const sp = player ? Math.min(1.5, Math.hypot(player.v.x, player.v.z) / 3.6) : 0, A = smooth(VM.ads);
+  return W.spread * (W.pellets > 1 ? (1 + .25 * VM.bloom + .25 * sp) * (1 - .3 * A) : (1 + 1.2 * VM.bloom + .8 * sp + (player && player.air ? 1.5 : 0)) * (1 - .7 * A));
+}
 
 // ---- the knife and the sword: the hit lands a moment into the swing, on whatever is closest in front
 const arcG = new THREE.RingGeometry(.5, .78, 24, 1, Math.PI / 2 - .9, 1.8).rotateX(Math.PI / 2);
@@ -3677,8 +3792,8 @@ function tickWeapons(dt) {
   const id = heldWpn(), W = id && WPN[id];
   if (W && !W.melee && wpn.reload <= 0 && wpn.ammo[id] < W.mag && (wpn.ammo[id] === 0 || wpn.idle > 3)) startReload(id);
   if (wpn.hitAt >= 0 && simT >= wpn.hitAt) { wpn.hitAt = -1; slashHit(wpn.swid); }
-  // holding Attack (or E) with a blade keeps it swinging
-  if (W && W.melee && (atkHold || keys.KeyE) && wpn.cd <= 0 && !skillBusy() && player.active && useCtx && useCtx.id === 'tool:' + id) useToolAhead();
+  // holding Attack or Fire (or E) keeps a blade swinging and a gun firing
+  if (W && (atkHold || keys.KeyE) && wpn.cd <= 0 && !skillBusy() && player.active && useCtx && useCtx.id === 'tool:' + id && (W.melee || (wpn.reload <= 0 && !wpn.queued))) useToolAhead();
   if (wpn.queued) { const q = wpn.queued; if (!id || id !== q.id || !player.active) wpn.queued = null; else if (Math.abs(wrapA(wpn.aimYaw - player.yaw)) < .3 || simT - q.t > .35) { wpn.queued = null; fire(q.id, q.target); } }
   // in first person the weapon points where you look
   if (id && camBlend > .5 && player.active) { wpn.aimYaw = cam.yaw + Math.PI; wpn.aimT = Math.max(wpn.aimT, .1); wpn.pitchGoal = clamp(-cam.pitch, -.9, .9); }
@@ -3689,7 +3804,7 @@ function tickWeapons(dt) {
 }
 function weaponVisuals(dt) {
   const id = heldWpn();
-  for (const k in GUNS) { const g = GUNS[k], on = k === id; if (g.visible !== on) g.visible = on; if (on) { if (BL[k]) bladePlace(g, k); else handPose(player, g.position, g.quaternion); } }
+  for (const k in GUNS) { const g = GUNS[k], on = k === id && !(isGun(k) && (VM.ok || VM.on)); if (g.visible !== on) g.visible = on; if (on) { if (BL[k]) bladePlace(g, k); else handPose(player, g.position, g.quaternion); } }
   for (let i = tracers.length - 1; i >= 0; i--) {
     const t = tracers[i], L = t.life || .07; t.t += dt;
     if (t.t >= L) { t.m.removeFromParent(); t.m.material.dispose(); tracers.splice(i, 1); }
@@ -3704,9 +3819,227 @@ function weaponVisuals(dt) {
     b.hidden = !sk; b.classList.toggle('ready', !!SK && cdl <= 0);
     b.style.setProperty('--cd', SK && cdl > 0 ? (cdl / SK.cd).toFixed(2) : 0); b.querySelector('.cdn').textContent = SK && cdl > 0 ? Math.ceil(cdl) : '';
   }
-  const txt = !id || WPN[id].melee ? '' : wpn.reload > 0 && wpn.rid === id ? '…' : String(wpn.ammo[id]);
-  if (txt !== wpn.shown) { wpn.shown = txt; const a = $('#ammo'); if (a) { a.textContent = txt; a.classList.toggle('rl', txt === '…'); } }
+  const txt = !id || WPN[id].melee ? '' : wpn.reload > 0 && wpn.rid === id ? '…' : wpn.ammo[id] + '/' + WPN[id].mag;
+  if (txt !== wpn.shown) { wpn.shown = txt; const a = $('#ammo'); if (a) { a.textContent = txt; a.classList.toggle('rl', txt === '…'); a.classList.toggle('lo', !!id && !WPN[id].melee && txt !== '…' && wpn.ammo[id] <= WPN[id].mag / 4); } }
+  // a gun's own buttons: Aim and Reload, and on a touch screen a second Fire by the stick; Reload fills round as it goes
+  const gn = !!id && isGun(id), rld = gn && wpn.reload > 0 && wpn.rid === id, low = gn && !rld && wpn.ammo[id] <= WPN[id].mag / 3;
+  const gk = gn ? id + (VM.aim ? 'a' : '') + (rld ? 'r' + (wpn.reload / WPN[id].reload).toFixed(2) : low ? 'lo' : '') + (joyEl.hidden ? '' : 'j') : '';
+  if (gk !== wpn.gunShown) {
+    wpn.gunShown = gk; const A = $('#bAim'), R = $('#bReload');
+    A.hidden = R.hidden = !gn; $('#bFire2').hidden = !gn || joyEl.hidden; A.setAttribute('aria-pressed', VM.aim);
+    R.style.setProperty('--cd', rld ? (wpn.reload / WPN[id].reload).toFixed(2) : 0); R.classList.toggle('lo', low);
+  }
 }
+
+// ================= a gun in your hands, the way a shooter game shows it: in first person the gun you hold is drawn big at
+// the lower right, in both gloved hands, on its own over the yard so it never pokes into a wall you stand against. It sways
+// a little behind as you look round, bobs as you walk, drops low while you run, kicks back and climbs when it fires, blows
+// its slide back or works its pump and flicks the empty shells out to the right. Reloading tips it over: the pistol drops
+// its magazine and the other hand pushes a new one in; the shotgun takes its shells in one at a time. Aim brings the
+// sights up to your eye and the view closes in. Lit by the same sun as the yard, from wherever it is as you turn.
+const VM = { scene: new THREE.Scene(), cam: new THREE.PerspectiveCamera(54, 1, .01, 20), rig: new THREE.Group(), g: {}, P: {}, id: null, ok: false, on: false, eq: 0,
+  aim: false, rmb: false, aimFP: false, autoFP: false, ads: 0, run: 0, bob: 0, bobA: 0, sw: new THREE.Vector2(), lyaw: 0, lpit: 0, rec: 0, rcv: 0, slide: 0,
+  pumpT: -1, rl0: 0, rlPrev: -1, flashT: 0, shells: [], bloom: 0, lit: 1, hitT: 0 };
+VM.scene.environment = scene.environment;
+const vmSun = new THREE.DirectionalLight(0xfff0d8, 2.4), vmFill = new THREE.HemisphereLight(0xd8ecff, 0x56653a, .75), vmFlash = new THREE.PointLight(0xffb45a, 0, 1.6, 2);
+VM.scene.add(vmSun, vmFill, vmFlash, VM.rig);
+const VMG = gunMats({ glove: new THREE.MeshStandardMaterial({ color: 0x24262b, roughness: .78, metalness: .05 }), knuck: new THREE.MeshStandardMaterial({ color: 0x15161a, roughness: .55, metalness: .1 }),
+  sleeve: new THREE.MeshStandardMaterial({ color: 0x2c3a55, roughness: .9 }), cuff: new THREE.MeshStandardMaterial({ color: 0x1f2a3f, roughness: .85 }) });
+const vmFlashS = new THREE.Sprite(new THREE.SpriteMaterial({ map: starTex, color: 0xffd28a, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false }));
+vmFlashS.visible = false;
+// a capsule from a to b (a finger, a thumb), and a sleeve: a forearm from the wrist w out along dir
+const _vu = new THREE.Vector3(), _vd = new THREE.Vector3();
+function vmCap(par, a, b, r, mat) {
+  const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), L = A.distanceTo(B), m = new THREE.Mesh(new THREE.CapsuleGeometry(r, Math.max(.0005, L), 4, 10), mat);
+  m.position.copy(A).add(B).multiplyScalar(.5); m.quaternion.setFromUnitVectors(UP3, _vd.subVectors(B, A).normalize()); par.add(m); return m;
+}
+function vmArm(par, w, dir, M) {
+  const W = new THREE.Vector3(...w), D = new THREE.Vector3(...dir).normalize(), q = new THREE.Quaternion().setFromUnitVectors(UP3, D.clone().negate());
+  const at = (geo, mat, k) => { const m = new THREE.Mesh(geo, mat); m.position.copy(W).addScaledVector(D, k); m.quaternion.copy(q); par.add(m); return m; };
+  at(new THREE.CylinderGeometry(.027, .029, .05, 14), M.glove, .012);
+  at(new THREE.CylinderGeometry(.031, .033, .022, 14), M.cuff, .045);
+  at(new THREE.CylinderGeometry(.032, .043, .42, 14), M.sleeve, .26);
+}
+// the right hand round a grip at c sloped by a: a fist with the fingers' knuckles across the front, the thumb along the
+// left side and the trigger finger in the guard; then the forearm out to the lower right
+function vmRightHand(par, c, a, M) {
+  const H = new THREE.Group(); H.position.set(...c); H.rotation.x = a; par.add(H);
+  const f = new THREE.Mesh(rbox(.05, .071, .059, .016), M.glove); f.position.set(-.004, .008, -.004); H.add(f);
+  for (const [y, r] of [[.027, .0098], [.007, .0096], [-.013, .0088]]) vmCap(H, [-.017, y, .027], [.019, y, .029], r, M.glove);
+  const k = new THREE.Mesh(rbox(.012, .05, .03, .005), M.knuck); k.position.set(-.028, .01, .004); H.add(k);
+  vmCap(par, [.005, .016, .008], [.002, .013, .028], .0084, M.glove); vmCap(par, [.002, .013, .028], [.0, .006, .033], .0078, M.glove);
+  vmCap(par, [.019, .019, -.02], [.0205, .029, .026], .0097, M.glove);
+  vmArm(par, [-.013, -.024, -.05], [-.34, -.48, -.81], M);
+}
+function vmPistol() {
+  const g = new THREE.Group(), P = buildGun('pistol', g, VMG);
+  vmRightHand(g, [0, -.02, -.012], .3, VMG);
+  // the other hand cups the first from the left and the front, its thumb forward along the frame
+  const L = P.left = new THREE.Group(); g.add(L);
+  const lp = new THREE.Mesh(rbox(.034, .064, .062, .013), VMG.glove); lp.position.set(.03, -.02, .0); lp.rotation.x = .3; L.add(lp);
+  for (const [y, r] of [[-.004, .0094], [-.024, .0092], [-.043, .0085]]) vmCap(L, [.032, y, .036], [-.013, y - .004, .04], r, VMG.glove);
+  vmCap(L, [.029, .006, -.008], [.026, .017, .044], .0092, VMG.glove);
+  vmArm(L, [.04, -.04, -.03], [.34, -.55, -.76], VMG);
+  P.lhMag = new THREE.Vector3(-.03, -.11, -.04);
+  return [g, P];
+}
+function vmShotgun() {
+  const g = new THREE.Group(), P = buildGun('shotgun', g, VMG);
+  vmRightHand(g, [0, -.024, -.012], .3, VMG);
+  // the left hand under the pump, fingers up its left side, thumb on its right
+  const L = P.left = new THREE.Group(); L.position.copy(P.pump.position); g.add(L);
+  const lp = new THREE.Mesh(rbox(.046, .026, .085, .011), VMG.glove); lp.position.set(0, -.031, 0); L.add(lp);
+  for (const z of [-.03, -.01, .01, .029]) vmCap(L, [.022, -.026, z], [.029, .012, z + .003], .0086, VMG.glove);
+  vmCap(L, [-.022, -.024, -.034], [-.028, .006, .026], .0093, VMG.glove);
+  vmArm(L, [.01, -.044, -.05], [.2, -.62, -.76], VMG);
+  // a shell for the reload, carried in the left hand's fingers
+  const sh = P.shell = new THREE.Group(); sh.position.set(0, -.008, .02); sh.visible = false; L.add(sh);
+  sh.add(new THREE.Mesh(tubeZ(.0105, .045, 12), VMG.hull)); const bs = new THREE.Mesh(tubeZ(.0112, .01, 12), VMG.brass); bs.position.z = -.022; sh.add(bs);
+  P.lhPort = new THREE.Vector3(0, -.026, -.25);
+  return [g, P];
+}
+for (const [id, mk] of [['pistol', vmPistol], ['shotgun', vmShotgun]]) { const [g, P] = mk(); g.visible = false; VM.rig.add(g); VM.g[id] = g; VM.P[id] = P; }
+VM.rig.add(vmFlashS);
+// where it sits: from the hip at the lower right (moved in toward the middle on a narrow screen), and aimed, with the
+// sights on the middle of the screen
+const VPOSE = {
+  pistol: { hip: [.078, -.112, -.29], yaw: .025, pit: 0, ads: [0, -.0822, -.31], fov: .26, kick: [.04, .14], run: [.3, .4] },
+  shotgun: { hip: [.088, -.13, -.21], yaw: .03, pit: 0, ads: [0, -.0868, -.3], fov: .16, kick: [.06, .26], run: [.22, .3] },
+};
+const VSH = { pistol: [new THREE.CylinderGeometry(.0046, .0046, .019, 8), 'brass'], shotgun: [new THREE.CylinderGeometry(.0106, .0106, .046, 10), 'hull'] };
+function vmShell(id) {
+  const P = VM.P[id], g = VM.g[id]; if (!P || !VM.on) return;
+  let s = VM.shells.find(o => o.t >= o.life); if (!s) { if (VM.shells.length > 8) return; s = { m: new THREE.Mesh(), v: new THREE.Vector3(), w: new THREE.Vector3() }; VM.scene.add(s.m); VM.shells.push(s); }
+  s.m.geometry = VSH[id][0]; s.m.material = VMG[VSH[id][1]]; s.m.visible = true; s.t = 0; s.life = .7;
+  g.localToWorld(s.m.position.copy(P.port)); s.m.quaternion.setFromEuler(TE.set(rand(0, 3), rand(0, 3), 0));
+  s.v.set(rand(1.2, 1.7), rand(1, 1.6), rand(-.5, -.1)); s.w.set(rand(-20, 20), rand(-20, 20), rand(-20, 20));
+}
+// the tracer, smoke and light start where the muzzle is on screen: the gun is drawn with its own camera, so its muzzle is
+// carried over by where it lands on the screen
+const _vm = new THREE.Vector3();
+function vmMuzzle(out) {
+  const P = VM.P[VM.id], g = VM.g[VM.id]; g.localToWorld(_vm.copy(P.muzzle)).project(VM.cam);
+  out.set(_vm.x, _vm.y, .5).unproject(camera).sub(camera.position).normalize(); return out.multiplyScalar(.55).add(camera.position);
+}
+function vmShot(id, W) {
+  if (!VM.on || VM.id !== id) return;
+  VM.rec = 1; VM.flashT = .05; vmFlashS.material.rotation = rand(0, 6.28); vmFlashS.scale.setScalar(W.pellets > 1 ? rand(.13, .16) : rand(.075, .095));
+  if (id === 'pistol') { VM.slide = 1; vmShell(id); } else VM.pumpT = 0;
+}
+const isGun = id => !!WPN[id] && !WPN[id].melee;
+const _vq = new THREE.Quaternion(), _vs = new THREE.Vector3(), vmRC = new CANNON.RaycastResult(), vmA = new CANNON.Vec3(), vmB = new CANNON.Vec3();
+function vmFrame(dt) {
+  const id = heldWpn(), gun = id && isGun(id) ? id : null;
+  VM.ok = !!(gun && player && fp && camBlend > .85 && player.active && player.state !== 'sit' && !player.hold);
+  if (!gun) VM.aim = false;
+  // the gun you put away goes down before the next comes up
+  if (VM.id && (VM.id !== gun || !VM.ok)) { VM.eq = Math.max(0, VM.eq - dt * (VM.ok || gun ? 7 : 10)); if (VM.eq <= 0) VM.id = null; }
+  else if (VM.ok) { if (!VM.id) { VM.id = gun; VM.eq = 0; VM.lyaw = cam.yaw; VM.lpit = cam.pitch; } VM.eq = Math.min(1, VM.eq + dt * 3.4); }
+  VM.on = !!VM.id && VM.eq > 0;
+  for (const k in VM.g) VM.g[k].visible = VM.on && k === VM.id;
+  for (const s of VM.shells) if (s.t < s.life) { s.t += dt; s.v.y -= 9.8 * dt; s.m.position.addScaledVector(s.v, dt); s.m.rotation.x += s.w.x * dt; s.m.rotation.y += s.w.y * dt; if (s.t >= s.life) s.m.visible = false; }
+  VM.bloom = Math.max(0, VM.bloom - dt * 2.2); VM.rec *= Math.exp(-dt * 13); VM.slide = Math.max(0, VM.slide - dt * 15);
+  // the view climbs with each shot and settles most of the way back
+  if (VM.rcv > 0) { const d = Math.min(VM.rcv, VM.rcv * dt * 7 + dt * .02); cam.pitch += d; VM.rcv -= d; }
+  if (!VM.on) { VM.ads = 0; VM.flashT = 0; vmFlashS.visible = false; vmFlash.intensity = 0; return; }
+  const G = VM.id, P = VM.P[G], V = VPOSE[G], W = WPN[G], asp = camera.aspect;
+  // the camera: the same view as the yard's, a little wider on a tall screen, closing in a touch as you aim
+  const sp = player ? Math.hypot(player.v.x, player.v.z) : 0, running = sp > 4.4 && !player.air;
+  const rl = wpn.reload > 0 && wpn.rid === G ? clamp(1 - wpn.reload / W.reload, 0, 1) : -1;
+  VM.run += ((running && !VM.aim ? 1 : 0) - VM.run) * Math.min(1, dt * 8);
+  VM.ads += ((VM.aim && rl < 0 && VM.run < .5 ? 1 : 0) - VM.ads) * Math.min(1, dt * 12);
+  const a = smooth(VM.ads), r = smooth(VM.run) * (1 - a), e = smooth(VM.eq);
+  const fov = (54 + clamp((1.3 - asp) * 26, 0, 22)) * (1 - .1 * a);
+  if (Math.abs(VM.cam.fov - fov) > .01 || VM.cam.aspect !== asp) { VM.cam.fov = fov; VM.cam.aspect = asp; VM.cam.updateProjectionMatrix(); }
+  const cv = camera.view; if (cv && cv.enabled) VM.cam.setViewOffset(cv.fullWidth, cv.fullHeight, cv.offsetX, cv.offsetY, cv.width, cv.height); else if (VM.cam.view && VM.cam.view.enabled) VM.cam.clearViewOffset();
+  // sway: it lags behind as you look round; bob: it rocks with your steps
+  const dy = wrapA(cam.yaw - VM.lyaw), dp = cam.pitch - VM.lpit; VM.lyaw = cam.yaw; VM.lpit = cam.pitch;
+  VM.sw.x += clamp(dy, -.25, .25) * .55; VM.sw.y += clamp(dp, -.25, .25) * .55; VM.sw.multiplyScalar(Math.exp(-dt * 9));
+  const amp = Math.min(1, sp / 3.6) * (player.air ? .2 : 1); VM.bobA += (amp - VM.bobA) * Math.min(1, dt * 6); VM.bob += dt * (5.5 + sp * 1.5);
+  const bk = VM.bobA * (1 - .85 * a), bx = Math.sin(VM.bob) * .0075 * bk, by = -Math.abs(Math.cos(VM.bob)) * .009 * bk;
+  const k = clamp(asp / 1.75, .5, 1), sk = 1 - .75 * a;
+  let x = V.hip[0] * k * (1 - a) + V.ads[0] * a, y = V.hip[1] * (1 - a) + V.ads[1] * a, z = V.hip[2] * (1 - a) + V.ads[2] * a;
+  let yaw = V.yaw * (1 - a), pit = V.pit * (1 - a), roll = 0;
+  x += bx + VM.sw.x * .1 * sk; y += by + VM.sw.y * .1 * sk; roll += VM.sw.x * .5 * sk; yaw += VM.sw.x * .2 * sk;
+  // running: lowered and turned in; coming up: from below the screen
+  x -= .02 * r; y -= .035 * r; z += .02 * r; pit += V.run[0] * r; yaw += V.run[1] * r; roll -= .25 * r;
+  y -= .26 * (1 - e); pit += .7 * (1 - e);
+  // the kick
+  const kk = 1 - .45 * a; z += V.kick[0] * VM.rec * kk; y += .008 * VM.rec * kk; pit -= V.kick[1] * VM.rec * kk;
+  // reloading
+  const lh = _vs.set(0, 0, 0); let magY = 0, magVis = true, slide = VM.slide, pump = 0, shellIn = false;
+  if (G === 'pistol' && wpn.ammo[G] === 0 && (rl < 0 || rl < .82)) slide = 1;   // empty: the slide stays back
+  if (rl >= 0) {
+    if (G === 'pistol') {
+      const t = smooth(rl / .16) * (1 - smooth((rl - .84) / .16));
+      roll -= .5 * t; pit -= .22 * t; x -= .035 * t; y += .03 * t;
+      if (rl > .12 && rl < .42) { const q = (rl - .12) / .3; magY = -.02 - 1.6 * q * q; magVis = magY > -.3; }
+      else if (rl >= .42 && rl < .55) magVis = false;
+      else if (rl >= .55 && rl < .8) magY = -.15 * (1 - smooth((rl - .55) / .2));
+      const away = smooth((rl - .16) / .12) * (1 - smooth((rl - .4) / .12)), toMag = smooth((rl - .46) / .1) * (1 - smooth((rl - .78) / .1));
+      lh.set(.02, -.3, -.06).multiplyScalar(away).addScaledVector(P.lhMag, toMag); lh.y += magY * toMag;
+      if (VM.rl0 === 0 && rl >= .8) slide = rl < .86 ? smooth((rl - .8) / .06) : 1 - smooth((rl - .86) / .06);
+    } else {
+      const t = smooth(rl / .12) * (1 - smooth((rl - .86) / .14)), n = Math.max(1, W.mag - VM.rl0);
+      roll += .45 * t; pit -= .1 * t; x -= .025 * t; y += .035 * t;
+      const port = smooth((rl - .08) / .07) * (1 - smooth((rl - .84) / .07));
+      let cyc = 0; if (rl > .15 && rl < .84) { const c = (rl - .15) / .69 * n, f = c - Math.floor(c); cyc = f < .45 ? smooth(f / .45) : 1 - smooth((f - .45) / .4); shellIn = f > .25 && f < .8; }
+      lh.copy(P.lhPort).multiplyScalar(port); lh.y -= .1 * cyc * port; lh.z -= .04 * cyc * port; lh.x += .015 * cyc * port;
+      if (VM.rl0 === 0 && rl > .86) pump = rl < .93 ? smooth((rl - .86) / .07) : 1 - smooth((rl - .93) / .07);
+    }
+  }
+  // the pump after each shot, and its spent shell
+  if (G === 'shotgun' && VM.pumpT >= 0) {
+    const t = VM.pumpT += dt; pump = Math.max(pump, t < .12 ? 0 : t < .25 ? smooth((t - .12) / .13) : t < .38 ? 1 - smooth((t - .25) / .13) : 0);
+    if (t - dt < .22 && t >= .22) { vmShell(G); sfx.rack(); } if (t > .4) VM.pumpT = -1;
+  }
+  // sounds as the reload goes: the magazine out and in, each shell going in
+  if (rl >= 0) {
+    const was = VM.rlPrev; const at = q => was < q && rl >= q;
+    if (G === 'pistol') { if (at(.14)) sfx.magOut(); if (at(.76)) sfx.magIn(); }
+    else { const n = Math.max(1, W.mag - VM.rl0); for (let i = 0; i < n; i++) if (at(.15 + (i + .62) / n * .69)) sfx.magIn(); }
+    VM.rlPrev = rl;
+  } else VM.rlPrev = -1;
+  if (P.slide) P.slide.position.z = -.028 * slide;
+  if (P.mag) { P.mag.children.forEach(m => m.visible = magVis); P.mag.position.set(0, -.02 + Math.cos(.3) * magY, -.012 + Math.sin(.3) * magY); }
+  if (P.pump) P.pump.position.z = .36 - .085 * pump;
+  if (G === 'shotgun') P.left.position.copy(P.pump.position).add(lh); else P.left.position.copy(lh);
+  if (P.shell) P.shell.visible = shellIn;
+  // on a tall, narrow screen it all sits further off, so it looks smaller without moving on the screen
+  const far = 1 + (1 - k) * 1.3; VM.rig.position.set(x * far, y * far, z * far); VM.rig.rotation.set(pit, Math.PI + yaw, roll, 'YXZ');
+  // the flash at the muzzle
+  if (VM.flashT > 0) { VM.flashT -= dt; vmFlashS.visible = true; VM.g[G].localToWorld(vmFlashS.position.copy(P.muzzle)); vmFlashS.position.z -= .02; VM.rig.worldToLocal(vmFlashS.position); vmFlash.intensity = 3.5; vmFlash.position.copy(vmFlashS.position).applyMatrix4(VM.rig.matrixWorld); }
+  else { vmFlashS.visible = false; vmFlash.intensity *= .5; }
+  // the sun, turned into the camera's frame; dimmer when something stands between you and it
+  vmSun.position.copy(SUN).normalize().applyQuaternion(_vq.copy(camera.quaternion).invert()).multiplyScalar(5);
+  vmA.set(camera.position.x, camera.position.y, camera.position.z); vmB.set(vmA.x + SUN.x, vmA.y + SUN.y, vmA.z + SUN.z); vmRC.reset(); world.raycastClosest(vmA, vmB, CAMO, vmRC);
+  VM.lit += ((vmRC.hasHit ? .25 : 1) - VM.lit) * Math.min(1, dt * 5); vmSun.intensity = 2.4 * VM.lit; vmFill.intensity = .55 + .2 * VM.lit;
+  VM.scene.updateMatrixWorld();
+}
+// the yard, then the gun in your hands drawn over it
+function renderView() {
+  renderer.render(scene, camera);
+  if (VM.on) { renderer.autoClear = false; renderer.clearDepth(); renderer.render(VM.scene, VM.cam); renderer.autoClear = true; }
+}
+// aim down the sights (the Aim button or the right mouse button); it takes you into first person, and back out after if
+// that is where you were
+function setAim(on) {
+  const id = heldWpn(); if (on && (!id || !isGun(id) || !player || !player.active)) return;
+  if (on && !fp) { setView(true, true); VM.aimFP = true; }
+  VM.aim = on; if (on) setRun(false);
+  if (!on && VM.aimFP) { VM.aimFP = false; if (fp) setView(false, true); }
+  tone(on ? 700 : 520, .05, .05, 'triangle', on ? 900 : 420);
+}
+function gunReload() { const id = heldWpn(); if (!id || !isGun(id)) return; if (wpn.ammo[id] >= WPN[id].mag) return toast('Full', 'small'); startReload(id); }
+// picking a gun takes you into first person, and putting it down takes you back if it was the gun that took you there
+function gunView(was, id) {
+  const g = isGun(id), wg = isGun(was);
+  if (g && !wg && !fp) { setView(true, true); VM.autoFP = true; }
+  else if (!g && wg) { VM.aim = false; VM.aimFP = false; if (VM.autoFP) { VM.autoFP = false; if (fp) setView(false, true); } }
+}
+// the hit marker: a quick cross on the crosshair when a shot lands on someone, red when it put them down
+const hitEl = $('#hitmk');
+function hitMark(kill) { if (camBlend < .5) return; hitEl.classList.remove('on', 'kill'); void hitEl.offsetWidth; hitEl.classList.add('on'); hitEl.classList.toggle('kill', !!kill); }
 
 // ================= blood and gore (Lab menu switch): people can die for good, lose an arm, a leg or the head to a hard
 // hit, and bleed. Kept cartoon-style: the blood is green, in drops, splats and pools, with a plain green cap where a part came off.
@@ -4172,6 +4505,7 @@ function moveCam(dt) {
   const sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw), m = Math.min(1, Math.hypot(mx, mz));
   pin.x = cy * mx + sy * mz; pin.z = -sy * mx + cy * mz; pin.m = m;
   pin.speed = usingKeys ? (keys.ShiftLeft || keys.ShiftRight || state.run ? 5.6 : 3.4) : m * (state.run ? 5.6 : 3.6);
+  if (VM.on) pin.speed *= 1 - .35 * smooth(VM.ads);
   pin.crouch = !!(keys.ControlLeft || keys.ControlRight || state.crouch);
   if (player) { const p = player.parts.pelvis.position; focus.lerp(V3.set(p.x, Math.max(1, p.y) + .25, p.z), 1 - Math.exp(-8 * dt)); }
 }
@@ -4183,7 +4517,7 @@ function placeCamera(dt) {
   if (cam.pitchGoal != null) { cam.pitch += (cam.pitchGoal - cam.pitch) * Math.min(1, dt * 9); if (Math.abs(cam.pitchGoal - cam.pitch) < .005) cam.pitchGoal = null; }
   camBlend += ((fp && player ? 1 : 0) - camBlend) * Math.min(1, dt * 6.5); if (Math.abs((fp ? 1 : 0) - camBlend) < .002) camBlend = fp && player ? 1 : 0;
   // at least about 64 degrees across where the screen allows, never under 55 up and down, and not so tall it bends
-  const e = smooth(camBlend), asp = innerWidth / Math.max(1, innerHeight), fov = Math.min(92, clamp(2 * Math.atan(Math.tan(.56) / asp) * 180 / Math.PI, 55, 78) + 14 * e);
+  const e = smooth(camBlend), asp = innerWidth / Math.max(1, innerHeight), fov = Math.min(92, clamp(2 * Math.atan(Math.tan(.56) / asp) * 180 / Math.PI, 55, 78) + 14 * e) * (1 - (VM.id ? VPOSE[VM.id].fov * smooth(VM.ads) : 0));
   if (Math.abs(camera.fov - fov) > .01) { camera.fov = fov; camera.updateProjectionMatrix(); }
   // from behind: pulled in when a wall or prop is in the way, eased back out when it clears
   const p3 = Math.max(.05, cam.pitch), cp3 = Math.cos(p3), ox = Math.sin(cam.yaw) * cp3, oy = Math.sin(p3), oz = Math.cos(cam.yaw) * cp3;
@@ -4204,6 +4538,13 @@ function placeCamera(dt) {
   }
   camera.position.copy(camTo); camera.lookAt(camLook);
   xhEl.hidden = e < .9;
+  vmFrame(dt);
+  // with a gun up the crosshair is four ticks that open out as the shots spread, and fades as the sights come up
+  const xg = VM.on && !xhEl.hidden; if (xg !== xhEl.classList.contains('gun')) { xhEl.classList.toggle('gun', xg); xhEl.style.opacity = ''; }
+  if (xg) {
+    const W = WPN[VM.id], px = gunSpread(W) * innerHeight / 2 / Math.tan(camera.fov * Math.PI / 360), g = clamp((W.pellets > 1 ? 1.4 : 3) * px + (W.pellets > 1 ? 4 : 5), 4, 70);
+    xhEl.style.setProperty('--g', g.toFixed(1) + 'px'); xhEl.style.opacity = (1 - smooth(VM.ads)).toFixed(2); xhEl.classList.toggle('sg', W.pellets > 1);
+  }
   if (cam.shake > .001) { const s = cam.shake * .5; camera.position.x += rand(-s, s); camera.position.y += rand(-s, s); camera.position.z += rand(-s, s); cam.shake *= Math.exp(-dt * 7); }
   sky.position.copy(camera.position);
   // the shadow map moves in whole texels, so shadow edges stay still instead of crawling as you walk
@@ -4271,6 +4612,8 @@ function applyTool(hit, rdir, tapped) {
   if (t === 'balloon') return attachBalloon(hit.body, hit.point);
 }
 const ptrs = new Map(); let gest = null;
+// dragging turns the view (more slowly down the sights)
+function lookBy(dx, dy) { const k = 1 - .45 * smooth(VM.ads); cam.yaw -= dx * .0065 * k; cam.pitch = clamp(cam.pitch + dy * .005 * k, fp ? -1.2 : .05, 1.35); }
 canvas.addEventListener('pointerdown', e => {
   initAudio(); hideHint(); closeMenus();
   canvas.setPointerCapture(e.pointerId);
@@ -4279,6 +4622,7 @@ canvas.addEventListener('pointerdown', e => {
     gest = { mode: 'pend', sx: e.clientX, sy: e.clientY, t: performance.now(), btn: e.button };
     lastPtr = { x: e.clientX, y: e.clientY };
     if (state.tool === 'grab' && e.button === 0) { const h = pick(e.clientX, e.clientY); if (h && startGrab(h)) gest.mode = 'grab'; }
+    if (e.button === 2 && isGun(state.tool) && heldWpn()) { VM.rmb = true; setAim(true); }
   } else if (ptrs.size === 2) {
     endGrab(); const [a, b] = [...ptrs.values()]; gest = { mode: 'pinch', d: Math.hypot(a.x - b.x, a.y - b.y) };
   }
@@ -4289,10 +4633,11 @@ canvas.addEventListener('pointermove', e => {
   if (gest.mode === 'grab') { lastPtr = { x: e.clientX, y: e.clientY }; return; }
   if (gest.mode === 'pinch') { if (ptrs.size < 2 || fp) return; const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y); cam.dist = clamp(cam.dist * gest.d / Math.max(10, d), 4, 70); gest.d = d; return; }
   if (gest.mode === 'pend' && Math.hypot(e.clientX - gest.sx, e.clientY - gest.sy) > 8) gest.mode = 'orbit';
-  if (gest.mode === 'orbit') { cam.yaw -= dx * .0065; cam.pitch = clamp(cam.pitch + dy * .005, fp ? -1.2 : .05, 1.35); }
+  if (gest.mode === 'orbit') lookBy(dx, dy);
 });
 function ptrEnd(e) {
   if (!ptrs.has(e.pointerId)) return; ptrs.delete(e.pointerId);
+  if (VM.rmb && (e.button === 2 || e.type === 'pointercancel')) { VM.rmb = false; setAim(false); }
   if (!gest) return;
   if (gest.mode === 'grab') { endGrab(); gest = null; return; }
   if (gest.mode === 'pend' && e.type === 'pointerup' && gest.btn === 0 && performance.now() - gest.t < 500) useTool(e.clientX, e.clientY);
@@ -4329,8 +4674,8 @@ const TOOLS = [
   { id: 'rocket', name: 'Rocket', tip: 'Tap a dummy to strap on a rocket', need: 12, i: '<path d="M12 2.5c3.5 2.5 4.6 7 3.8 12.5H8.2C7.4 9.5 8.5 5 12 2.5z"/><circle cx="12" cy="9" r="1.6"/><path d="M8.2 13l-3 4h3.5M15.8 13l3 4h-3.5M10.5 18v3M13.5 18v3"/>' },
   { id: 'balloon', name: 'Balloon', tip: 'Tap a dummy to tie on a balloon (up to 3)', need: 16, i: '<ellipse cx="12" cy="9" rx="6" ry="7"/><path d="M11 16.5h2M12 16.5c0 2.5-2 2.5-2 5"/>' },
   { id: 'knife', name: 'Knife', tip: 'Tap or hold Attack to slash. Dash (B) darts you forward, cutting all in your way', need: 0, i: '<path d="M3.5 20.5l5-5M7 17l-2.5-2.5M8.5 15.5L19.5 4.5c.6 3.6-1.6 8-6.4 11.4z"/>' },
-  { id: 'pistol', name: 'Pistol', tip: 'Tap to shoot where you tap. 12 shots, then it reloads', need: 0, i: '<path d="M3 6.5h17.5v4.5H11l-1.2 2.5H7.5L5.8 20H2.8l1.6-6.8L3 11zM10 11v2.5"/>' },
-  { id: 'shotgun', name: 'Shotgun', tip: 'Tap to fire a spread of pellets. A big push up close. 6 shells', need: 0, i: '<path d="M1.5 9.5h14l7-1v3l-7 1.2h-3.2L11 15H8.2l-1.4 5.5H3.8l1.5-5.8L1.5 13zM14 13h4.5"/>' },
+  { id: 'pistol', name: 'Pistol', tip: 'Fire shoots at the crosshair; hold it to keep firing. Aim looks down the sights. 12 shots, then Reload', need: 0, i: '<path d="M3 6.5h17.5v4.5H11l-1.2 2.5H7.5L5.8 20H2.8l1.6-6.8L3 11zM10 11v2.5"/>' },
+  { id: 'shotgun', name: 'Shotgun', tip: 'Fire a spread of pellets, a big push up close; hold to keep firing. Aim tightens the spread. 6 shells', need: 0, i: '<path d="M1.5 9.5h14l7-1v3l-7 1.2h-3.2L11 15H8.2l-1.4 5.5H3.8l1.5-5.8L1.5 13zM14 13h4.5"/>' },
   { id: 'sword', name: 'Sword', tip: 'A longsword in both hands. Tap or hold Attack to swing; Spin cuts everyone round you', need: 0, i: '<path d="M20.5 3.5l-.6 3.9-9.6 9.6-3.3-3.3 9.6-9.6z"/><path d="M5.2 12.3l6.5 6.5M8.4 15.6l-3.9 3.9"/><circle cx="3.7" cy="20.3" r="1.3"/>' },
 ];
 const TOOL_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '='];
@@ -4350,7 +4695,7 @@ function showTip() {
 function pickTool(id) {
   const t = TOOLS.find(x => x.id === id); if (!t) return false;
   if (!unlocked(t)) { toast(`${t.name} unlocks at ${t.need} KOs`, 'small'); return false; }
-  state.tool = id; renderTools(); showTip(); refreshUse(); return true;
+  const was = state.tool; state.tool = id; renderTools(); showTip(); refreshUse(); gunView(was, id); return true;
 }
 $('#toolGrid').addEventListener('click', e => { const b = e.target.closest('.tool'); if (b) { initAudio(); if (pickTool(b.dataset.t)) openMenu(null); } });
 $('#slot').addEventListener('click', () => { initAudio(); hideHint(); openMenu('tools'); });
@@ -4766,8 +5111,9 @@ function openMenu(id) {
   $('#bTools').setAttribute('aria-expanded', menu === 'tools'); $('#bLab').setAttribute('aria-expanded', menu === 'lab');
 }
 function closeMenus() { if (menu) openMenu(null); }
-function setView(on) {
-  fp = on; store.set('fp', fp);
+function setView(on, auto) {
+  // (switched for you by picking up a gun or aiming: not kept for next time)
+  fp = on; if (!auto) { store.set('fp', fp); VM.autoFP = VM.aimFP = false; } if (!on) VM.aim = false;
   if (player && camBlend < .05) eye.copy(player.parts.head.position);
   // the camera glides between views rather than jumping
   cam.pitchGoal = fp ? .12 : Math.max(clamp(cam.pitch, .05, 1.35), .28);
@@ -4775,8 +5121,9 @@ function setView(on) {
 }
 function setRun(on) { state.run = on; $('#bRun').setAttribute('aria-pressed', on); }
 function setCrouch(on) { state.crouch = on; $('#bCrouch').setAttribute('aria-pressed', on); }
-const VERB = { grab: 'Grab', smack: 'Smack', spawn: 'Spawn', cannon: 'Fire', anvil: 'Anvil', bomb: 'Plant', rocket: 'Rocket', balloon: 'Balloon', knife: 'Attack', sword: 'Attack', pistol: 'Shoot', shotgun: 'Shoot' };
+const VERB = { grab: 'Grab', smack: 'Smack', spawn: 'Spawn', cannon: 'Fire', anvil: 'Anvil', bomb: 'Plant', rocket: 'Rocket', balloon: 'Balloon', knife: 'Attack', sword: 'Attack', pistol: 'Fire', shotgun: 'Fire' };
 const UI_IC = {
+  fire: '<g transform="rotate(38 12 12)"><path d="M9.7 21.6V10.4c0-3.6 1-6.3 2.3-7.9 1.3 1.6 2.3 4.3 2.3 7.9v11.2zM9.7 18.4h4.6M9.7 10.8h4.6"/></g>',
   use: '<path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V11l4.6.8a2 2 0 0 1 1.6 2.3l-.9 4.9H10l-3.6-4.6a1.4 1.4 0 0 1 2.1-1.9L9 13M5 4.5l1.5 1M17 4.5l-1.5 1M11 1.5v1"/>',
   sit: '<path d="M7 4v9h9l1 7M7 13l-1 7M16 13V9"/>', stand: '<circle cx="12" cy="4.5" r="2"/><path d="M12 7.5v7M8 10.5h8M12 14.5l-3 6M12 14.5l3 6"/>',
   door: '<path d="M5 21V3h11v18M16 21h3M12.5 12h.5"/>', drop: '<path d="M12 4v12M7 11l5 5 5-5M5 20h14"/>', punch: '<path d="M6 10h9a3 3 0 0 1 0 6H9a3 3 0 0 1-3-3v-3zM6 10V7a2 2 0 0 1 4 0v3M10 10V6.5a2 2 0 0 1 4 0V10M14 16v3"/>'
@@ -4834,10 +5181,12 @@ function useToolAhead() {
 let useCtx = null, useKey = '';
 // the Use button is the Attack button while a blade is in your hand
 const bladeUse = () => !!useCtx && useCtx.tool && !!(WPN[useCtx.id.slice(5)] || {}).melee;
+// and the Fire button, with a bullet on it, while a gun is
+const gunUse = () => !!useCtx && useCtx.tool && isGun(useCtx.id.slice(5));
 function refreshUse() {
   useCtx = useContext(); const k = useCtx ? useCtx.id : 'none'; if (k === useKey) return; useKey = k;
-  const b = $('#bUse'); b.classList.toggle('idle', !useCtx); b.classList.toggle('ctx', !!useCtx && !useCtx.tool); b.classList.toggle('atk', bladeUse());
-  b.querySelector('.uic').innerHTML = icon(useCtx ? useCtx.ic : UI_IC.use); b.querySelector('.ulb').textContent = useCtx ? useCtx.label : 'Use';
+  const b = $('#bUse'), gu = gunUse(); b.classList.toggle('idle', !useCtx); b.classList.toggle('ctx', !!useCtx && !useCtx.tool); b.classList.toggle('atk', bladeUse()); b.classList.toggle('fire', gu);
+  b.querySelector('.uic').innerHTML = icon(gu ? UI_IC.fire : useCtx ? useCtx.ic : UI_IC.use); b.querySelector('.ulb').textContent = useCtx ? useCtx.label : 'Use';
   b.title = (useCtx ? useCtx.label : 'Use') + ' (E)';
 }
 function doUse() { initAudio(); hideHint(); refreshUse(); if (useCtx) useCtx.act(); else if (player && player.active) toast(state.tool === 'grab' ? 'Nothing to use here. Pick a tool to use it ahead of you' : 'Nothing to use here', 'small'); useKey = ''; }
@@ -4910,9 +5259,21 @@ $('#bRun').addEventListener('click', () => { initAudio(); hideHint(); setRun(!st
 $('#bCrouch').addEventListener('click', () => { initAudio(); hideHint(); setCrouch(!state.crouch); });
 // with the sword the button is pressed, not clicked: it swings at once, and keeps swinging while it is held
 // the sword swings as soon as Attack goes down and keeps swinging while it is held; the click that comes when it is let go is skipped
-let atkHold = false, atkUp = -1e9;
-$('#bUse').addEventListener('pointerdown', () => { refreshUse(); if (bladeUse()) { atkHold = true; doUse(); } });
-for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('#bUse').addEventListener(ev, () => { if (atkHold) atkUp = performance.now(); atkHold = false; });
+// a gun fires the same way, and a thumb held on Fire can slide about to aim while it keeps firing
+let atkHold = false, atkUp = -1e9, atkPt = null;
+function atkDown(e) {
+  refreshUse(); if (!bladeUse() && !gunUse()) return;
+  atkHold = true; if (gunUse()) { atkPt = { id: e.pointerId, x: e.clientX, y: e.clientY }; try { e.currentTarget.setPointerCapture(e.pointerId); } catch (er) {} }
+  doUse();
+}
+function atkMove(e) { if (!atkHold || !atkPt || e.pointerId !== atkPt.id) return; const dx = e.clientX - atkPt.x, dy = e.clientY - atkPt.y; atkPt.x = e.clientX; atkPt.y = e.clientY; lookBy(dx, dy); }
+function atkEnd() { if (atkHold) atkUp = performance.now(); atkHold = false; atkPt = null; }
+for (const b of [$('#bUse'), $('#bFire2')]) {
+  b.addEventListener('pointerdown', e => { initAudio(); hideHint(); atkDown(e); }); b.addEventListener('pointermove', atkMove);
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, atkEnd);
+}
+$('#bAim').addEventListener('click', () => { initAudio(); hideHint(); setAim(!VM.aim); });
+$('#bReload').addEventListener('click', () => { initAudio(); hideHint(); gunReload(); });
 // (the click that follows that press is not a second swing)
 $('#bUse').addEventListener('click', () => { if (performance.now() - atkUp < 600) { atkUp = -1e9; return; } doUse(); });
 $('#bSkill').addEventListener('click', () => { hideHint(); useSkill(); });
@@ -4925,7 +5286,7 @@ addEventListener('keydown', e => {
   keys[e.code] = true; initAudio(); hideHint();
   const ki = TOOL_KEYS.indexOf(e.key); if (ki >= 0 && TOOLS[ki]) pickTool(TOOLS[ki].id);
   if (e.code === 'KeyV') toggleScan(); if (e.code === 'KeyR') reviveAll(); if (e.code === 'KeyL') openMenu('lab'); if (e.code === 'KeyE' && !e.repeat) doUse(); if (e.code === 'KeyG' && !e.repeat) grabOrThrow(); if (e.code === 'KeyT') openMenu('tools');
-  if (e.code === 'Space' && !e.repeat) pin.jumpAt = simT; if (e.code === 'KeyX' && !e.repeat) toggleFlop(); if (e.code === 'KeyC' && !e.repeat) setView(!fp); if (e.code === 'KeyF' && !e.repeat) push(); if (e.code === 'KeyB' && !e.repeat) useSkill();
+  if (e.code === 'Space' && !e.repeat) pin.jumpAt = simT; if (e.code === 'KeyX' && !e.repeat) toggleFlop(); if (e.code === 'KeyC' && !e.repeat) setView(!fp); if (e.code === 'KeyF' && !e.repeat) push(); if (e.code === 'KeyB' && !e.repeat) useSkill(); if (e.code === 'KeyH' && !e.repeat) gunReload();
   if (e.code === 'Escape') { openMenu(null); toggleScan(false); }
   if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
 });
@@ -5011,7 +5372,7 @@ function frame(t) {
     visuals(dt, t / 1000);
     drawPeople(); goreVisuals();
     placeCamera(dt);
-    renderer.render(scene, camera);
+    renderView();
   } catch (err) { failed = true; console.error(err); toast('Something broke. Reload to keep playing.', 'small'); }
 }
 // bodies built with a shape keep the bounding box of where they were made; refresh them so ground rays can find the fixed scenery
@@ -5023,7 +5384,7 @@ for (const b of world.bodies) b.aabbNeedsUpdate = true;
   for (const m of people) if (!done.has(m)) { done.add(m); groundAO(m, .3); }
 }
 renderTools(); updateKO(); spawnStart(); resize(); setView(fp); showTip(); loadModels(); setScanTab(anaTab);
-placeCamera(0); renderer.render(scene, camera);
+placeCamera(0); renderView();
 window.__flopReady = true; $('#load').remove();
 requestAnimationFrame(t => { last = t; frame(t); });
 }
