@@ -86,5 +86,14 @@ export function createShopView(buildModel) {
       return true;
     },
     stop() { cancelAnimationFrame(raf); shown = null; },
+    spinTo(v) { spin = v; }, // (tests: turn the preview to an angle)
+    // (tests: a big picture of a model at turn ry, zoomed in on part of it: zoom 1 is the whole model)
+    snap(id, ry, size = 768, zoom = 1, cy = 0) {
+      if (!init()) return null;
+      r.setSize(size, size, false); cam.zoom = zoom; cam.position.y = 0.62 + cy; cam.lookAt(0, -0.02 + cy, 0); cam.updateProjectionMatrix();
+      draw(id, ry); const url = r.domElement.toDataURL('image/png');
+      r.setSize(S, S, false); cam.zoom = 1; cam.position.y = 0.62; cam.lookAt(0, -0.02, 0); cam.updateProjectionMatrix();
+      return url;
+    },
   };
 }

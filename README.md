@@ -502,6 +502,24 @@ Tap **Play as** to switch, and **Lv up** to level up. The pill under the wind on
 their level (tap it to open the Heroes tab), and when you leave the shop with a new hero or a new level, they flex
 for you with a banner. During a throw, a pink chip shows the hero's power at work.
 
+### Hero details
+Every hero has a face with shiny eyes that blink (and squint with the effort of a throw), ears and rosy cheeks, hands
+with thumbs, a shirt collar and sleeve cuffs, shorts with a belt and buckle, socks, and rounded sneakers with white
+soles, laces and a heel tab. On top of that each one has their own gear, and most of it shows from behind, where the
+camera sits while you aim:
+
+| Hero | Own gear | Waiting to throw | Story |
+|---|---|---|---|
+| Sam | name and number **7** on the back, hair under the cap, a button on the cap | rocks from foot to foot | a farm kid who once threw a rock right over the barn |
+| Bruno | **99** on the back, a wide leather lifting belt, stubble, bushy eyebrows, dark socks | big, slow breaths | the circus strongman who lifts a cow before breakfast |
+| Zip | a lightning bolt on the back, a striped yellow scarf whose tails stream out in the wind, yellow socks | bounces on his toes | the fastest kid in town, who races the wind |
+| Luna | a starry midnight-blue cape with a gold hem that billows in the wind and through the throw, a gold cord, a star in her hair | sways and hums | a young star wizard who found a fallen star in the garden |
+| Rex | **23** on the back, white knee and elbow pads, a chin strap, short hair under the helmet | bobs on springy knees | a stunt rider who learned to bounce before learning to walk |
+
+The scarf and cape react to the round's wind and to how fast the body moves: they lift and stream out behind in a
+headwind or through the throw, and flutter faster the stronger the air. The numbers, the collar, cuffs and pads turn
+gold with the Level 10 Legend look. The Heroes tab shows each hero's short story and the things they love.
+
 ## Jackpot
 Every throw has a **25% chance** (about 1 in 4) to hit the jackpot. When it does, a slot-machine reel spins and multiplies
 that throw's money by x3, x5, x10, x25, x50 or even x100, with coin rain and fireworks. The **Luck** 🍀 upgrade

@@ -443,6 +443,51 @@ function heroStarGeo(r1, r2, depth) {
   return g;
 }
 
+// The name and number on the back of a hero's shirt (Zip: a lightning bolt). Gold at hero level 10.
+const jerseyCache = {};
+function jerseyTex(h, gold) {
+  const key = h.id + (gold ? ':gold' : '');
+  if (jerseyCache[key]) return jerseyCache[key];
+  const c = document.createElement('canvas'); c.width = 256; c.height = 160;
+  const x = c.getContext('2d'), k = h.look, hex = v => '#' + v.toString(16).padStart(6, '0');
+  x.lineJoin = 'round'; x.strokeStyle = hex(k.pants); x.fillStyle = gold ? '#f5c542' : k.num === 'bolt' ? hex(k.accent) : '#ffffff';
+  x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.font = 'bold 34px system-ui, sans-serif'; x.lineWidth = 8;
+  x.strokeText(h.name.toUpperCase(), 128, 24); x.fillText(h.name.toUpperCase(), 128, 24);
+  if (k.num === 'bolt') {
+    x.beginPath();
+    [[140, 46], [100, 106], [124, 106], [110, 154], [160, 88], [135, 88], [154, 46]].forEach(([px, py], i) => (i ? x.lineTo(px, py) : x.moveTo(px, py)));
+    x.closePath(); x.lineWidth = 12; x.stroke(); x.fill();
+  } else if (k.num) {
+    x.font = 'bold 108px system-ui, sans-serif'; x.lineWidth = 16;
+    x.strokeText(k.num, 128, 102); x.fillText(k.num, 128, 102);
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return (jerseyCache[key] = t);
+}
+// Luna's cape: midnight blue to violet, scattered gold stars and a gold hem.
+let capeT = null;
+function capeTex() {
+  if (capeT) return capeT;
+  const c = document.createElement('canvas'); c.width = 128; c.height = 256;
+  const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 256);
+  g.addColorStop(0, '#26246a'); g.addColorStop(1, '#4b2f92');
+  x.fillStyle = g; x.fillRect(0, 0, 128, 256);
+  const star = (cx, cy, r) => {
+    x.beginPath();
+    for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; x.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); }
+    x.closePath(); x.fill();
+  };
+  x.fillStyle = '#ffd96a';
+  for (const [cx, cy, r] of [[24, 40, 9], [92, 30, 6], [62, 74, 11], [18, 118, 6], [104, 104, 9], [46, 156, 8], [96, 172, 6], [20, 200, 9], [74, 212, 7], [112, 222, 5]]) star(cx, cy, r);
+  x.fillStyle = 'rgba(255,255,255,0.75)';
+  for (const [cx, cy] of [[48, 22], [110, 60], [36, 90], [80, 132], [10, 160], [120, 150], [56, 190], [100, 196]]) { x.beginPath(); x.arc(cx, cy, 2, 0, Math.PI * 2); x.fill(); }
+  x.fillStyle = '#f5c542'; x.fillRect(0, 238, 128, 10);
+  x.fillStyle = '#fff1b0'; for (let i = 0; i < 8; i++) { x.beginPath(); x.arc(8 + i * 16, 243, 2.2, 0, Math.PI * 2); x.fill(); }
+  capeT = new THREE.CanvasTexture(c); capeT.colorSpace = THREE.SRGBColorSpace; capeT.anisotropy = 4;
+  return capeT;
+}
+
 function buildThrower() {
   const g = new THREE.Group();
   const body = new THREE.Group(); g.add(body);
@@ -451,7 +496,13 @@ function buildThrower() {
     cap: std(0xd8312f), band: std(0xffffff), gold: std(0xf5c542, { metalness: 0.6, roughness: 0.3, emissive: 0x4a3500 }),
     strap: std(0x2a1a12, { roughness: 0.6 }), abs: std(0xe2ad68), dark: std(0x1d1d1d),
     hair: std(0x3b2416, { roughness: 0.75 }), star: std(0xffd23a, { emissive: 0x3a2a00 }), lens: std(0x9fe6ff, { metalness: 0.2, roughness: 0.15, emissive: 0x0d3040 }),
+    shine: std(0xffffff, { emissive: 0xffffff, emissiveIntensity: 0.7 }), cheek: std(0xff9a8c), stubble: std(0x8a6048, { roughness: 0.95 }),
+    sole: std(0xf4f1ea, { roughness: 0.7 }), sock: std(0xffffff), pad: std(0xffffff, { roughness: 0.5 }), lift: std(0x6b3f22, { roughness: 0.6 }),
+    stripe: std(0xffffff),
+    jersey: new THREE.MeshStandardMaterial({ map: jerseyTex(HEROES[0], false), alphaTest: 0.5, roughness: 0.8 }),
+    cape: new THREE.MeshStandardMaterial({ map: capeTex(), side: THREE.DoubleSide, roughness: 0.75 }),
   };
+  const tiny = []; // small details that cast no shadow (they would only cost time)
   const P = {};
   // The pelvis (the point between the hip joints) carries the legs and the trunk, so the hips can move and turn
   // on their own while the feet stay planted (the legs are posed by IK in rig.js).
@@ -469,7 +520,19 @@ function buildThrower() {
   const shins = P.knees.map(k => { const l = mesh(new THREE.CapsuleGeometry(0.1, 0.3, 4, 10), mats.pants, k); l.position.y = -0.2; return l; });
   P.legs = [...thighs, ...shins];
   P.ankles = P.knees.map(k => { const a = new THREE.Group(); a.position.y = -SHIN; k.add(a); return a; });
-  P.shoes = P.ankles.map(a => { const sh = mesh(new THREE.BoxGeometry(0.17, 0.1, 0.32), mats.shoe, a); sh.position.set(0, 0, 0.05); return sh; });
+  // rounded sneakers: the upper, a white sole, two laces and a heel tab
+  const shoeGeo = new THREE.CapsuleGeometry(0.085, 0.15, 4, 12), soleGeo = new THREE.CapsuleGeometry(0.09, 0.15, 3, 12);
+  const laceGeo = new THREE.BoxGeometry(0.075, 0.012, 0.022), tabGeo = new THREE.BoxGeometry(0.05, 0.06, 0.02);
+  P.heels = [];
+  P.shoes = P.ankles.map(a => {
+    const sh = mesh(shoeGeo, mats.shoe, a); sh.position.set(0, 0, 0.05); sh.rotation.x = Math.PI / 2; sh.scale.set(1, 1, 0.59);
+    const so = mesh(soleGeo, mats.sole, a); so.position.set(0, -0.033, 0.05); so.rotation.x = Math.PI / 2; so.scale.set(1, 1, 0.25);
+    for (const [z, y] of [[0.025, 0.051], [0.075, 0.049]]) { const l = mesh(laceGeo, mats.sole, a); l.position.set(0, y, z); tiny.push(l); }
+    const tab = mesh(tabGeo, mats.cap, a); tab.position.set(0, 0.035, -0.112); P.heels.push(tab); tiny.push(tab);
+    return sh;
+  });
+  P.socks = P.knees.map(k => { const so = mesh(new THREE.CylinderGeometry(0.105, 0.1, 0.075, 14), mats.sock, k); so.position.y = -SHIN + 0.055; return so; });
+  P.kneePads = P.knees.map(k => { const pd = mesh(new THREE.SphereGeometry(0.07, 14, 10), mats.pad, k); pd.position.set(0, -0.04, 0.09); return pd; });
   P.waist = mesh(new THREE.CapsuleGeometry(0.22, 0.3, 4, 12), mats.shirt); P.waist.position.y = 1.05;
   P.chest = mesh(new THREE.SphereGeometry(0.3, 22, 16), mats.shirt); P.chest.position.y = 1.38;
   P.pecs = [-1, 1].map(() => mesh(new THREE.SphereGeometry(0.13, 16, 12), mats.shirt));
@@ -477,9 +540,11 @@ function buildThrower() {
   P.neck = mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.22, 12), mats.skin); P.neck.position.y = 1.66;
   const headFrom = upper.children.length; // (the head's parts go on a neck joint below, so it can turn and nod)
   const head = mesh(new THREE.SphereGeometry(0.19, 20, 16), mats.skin); head.position.y = 1.82;
-  P.brows = [];
+  P.brows = []; P.eyes = [];
   for (const sd of [-1, 1]) {
-    mesh(new THREE.SphereGeometry(0.026, 10, 8), mats.dark).position.set(sd * 0.068, 1.84, 0.165);
+    const eye = mesh(new THREE.SphereGeometry(0.026, 12, 10), mats.dark); eye.position.set(sd * 0.068, 1.84, 0.165);
+    const shine = new THREE.Mesh(new THREE.SphereGeometry(0.0085, 8, 6), mats.shine); shine.position.set(0.009, 0.01, 0.022); eye.add(shine);
+    P.eyes.push(eye); tiny.push(eye, shine);
     const brow = mesh(new THREE.BoxGeometry(0.075, 0.018, 0.02), mats.dark); brow.position.set(sd * 0.068, 1.895, 0.17); brow.rotation.z = sd * 0.25;
     P.brows.push([brow, sd]);
   }
@@ -488,14 +553,29 @@ function buildThrower() {
   P.mouthO = mesh(new THREE.SphereGeometry(0.04, 12, 8), mats.dark); // open with effort through the throw
   P.mouthO.position.set(0, 1.765, 0.166); P.mouthO.scale.set(1, 0.5, 0.45); P.mouthO.visible = false;
   mesh(new THREE.SphereGeometry(0.03, 10, 8), mats.skin).position.set(0, 1.81, 0.19); // nose
+  // ears and rosy cheeks
+  for (const sd of [-1, 1]) {
+    const ear = mesh(new THREE.SphereGeometry(0.048, 12, 10), mats.skin); ear.position.set(sd * 0.186, 1.81, -0.005); ear.scale.set(0.5, 1, 0.75);
+    const ch = mesh(new THREE.SphereGeometry(0.034, 12, 8), mats.cheek); ch.position.set(sd * 0.112, 1.785, 0.152); ch.scale.set(1, 0.62, 0.42); ch.rotation.y = sd * 0.635;
+    tiny.push(ear, ch);
+  }
+  // short hair that shows under a cap or helmet, round the back and sides (Sam, Rex)
+  P.backHair = mesh(new THREE.SphereGeometry(0.197, 22, 6, Math.PI * 1.5 - 1.95, 3.9, 1.25, 0.75), mats.hair); P.backHair.position.y = 1.82;
+  // Bruno's stubble, below the mouth
+  P.stubble = mesh(new THREE.SphereGeometry(0.1915, 20, 6, Math.PI / 2 - 0.95, 1.9, 1.98, 0.62), mats.stubble); P.stubble.position.y = 1.82;
+  // Rex's chin strap, from the helmet's rim down under the chin
+  P.strap = mesh(new THREE.TorusGeometry(0.2, 0.0095, 4, 26, Math.PI), mats.dark); P.strap.rotation.set(-0.35, 0, Math.PI); P.strap.position.set(0, 1.83, 0);
+  tiny.push(P.stubble, P.strap);
   P.abs = new THREE.Group(); upper.add(P.abs);
   for (let r = 0; r < 3; r++) for (const sd of [-1, 1]) {
     const a = mesh(new THREE.SphereGeometry(0.05, 10, 8), mats.abs, P.abs);
     a.position.set(sd * 0.055, 0.98 + r * 0.1, 0.2); a.scale.set(1, 0.85, 0.45);
   }
   P.cap = new THREE.Group(); upper.add(P.cap);
-  mesh(new THREE.SphereGeometry(0.2, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), mats.cap, P.cap).position.y = 1.86;
-  mesh(new THREE.BoxGeometry(0.3, 0.025, 0.2), mats.cap, P.cap).position.set(0, 1.87, 0.22);
+  // (it sits a little high with the peak tipped up, so the eyes show under it)
+  mesh(new THREE.SphereGeometry(0.2, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), mats.cap, P.cap).position.y = 1.88;
+  const peak = mesh(new THREE.BoxGeometry(0.3, 0.025, 0.2), mats.cap, P.cap); peak.position.set(0, 1.895, 0.215); peak.rotation.x = -0.16;
+  tiny.push(mesh(new THREE.SphereGeometry(0.024, 10, 6), mats.cap, P.cap)); P.cap.children[2].position.y = 2.075; // the button on top
   P.headband = mesh(new THREE.TorusGeometry(0.19, 0.035, 8, 28), mats.cap); P.headband.rotation.x = Math.PI / 2; P.headband.position.y = 1.9;
   // the heroes' own headwear and hair (only one look shows at a time: see dressBody). `trim` parts turn gold at
   // hero level 10.
@@ -508,6 +588,8 @@ function buildThrower() {
   }
   P.tail = mesh(new THREE.CapsuleGeometry(0.075, 0.2, 4, 10), mats.hair, P.hair); // Luna's long hair
   P.tail.position.set(0, 1.7, -0.15); P.tail.rotation.x = 0.25; P.tail.scale.set(1.5, 1, 0.8);
+  P.clip = mesh(heroStarGeo(0.045, 0.02, 0.014), mats.star, P.hair); P.clip.position.set(0, 1.8, -0.215); P.clip.rotation.set(-0.25, Math.PI, 0);
+  P.trim.push(P.clip); tiny.push(P.clip);
   P.goggles = new THREE.Group(); upper.add(P.goggles);
   const strap = mesh(new THREE.TorusGeometry(0.197, 0.018, 6, 28), mats.dark, P.goggles); strap.rotation.x = Math.PI / 2 - 0.25; strap.position.y = 1.91;
   for (const sd of [-1, 1]) {
@@ -534,6 +616,44 @@ function buildThrower() {
   }
   P.head = new THREE.Group(); P.head.position.y = 1.7; upper.add(P.head);
   for (const part of upper.children.slice(headFrom).filter(o => o !== P.abs && o !== P.head)) P.head.attach(part);
+  // the number on the back of the shirt (a patch of sphere just outside the chest, so it bulges with it)
+  P.jersey = new THREE.Mesh(new THREE.SphereGeometry(0.303, 18, 10, Math.PI * 1.5 - 0.62, 1.24, Math.PI / 2 - 0.52, 0.9), mats.jersey);
+  P.chest.add(P.jersey); tiny.push(P.jersey);
+  // the shirt's collar
+  P.collar = mesh(new THREE.TorusGeometry(0.1, 0.022, 6, 22), mats.cap); P.collar.rotation.x = Math.PI / 2;
+  P.trim.push(P.collar); tiny.push(P.collar);
+  // the top of the shorts over the hips, with a belt and buckle (Bruno: a wide lifting belt)
+  P.shorts = new THREE.Group(); upper.add(P.shorts); P.shorts.position.y = 0.9;
+  mesh(new THREE.SphereGeometry(0.228, 22, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), mats.pants, P.shorts);
+  mesh(new THREE.CylinderGeometry(0.228, 0.228, 0.08, 22, 1, true), mats.pants, P.shorts).position.y = 0.04;
+  P.waistband = new THREE.Group(); P.shorts.add(P.waistband); P.waistband.position.y = 0.08;
+  mesh(new THREE.TorusGeometry(0.228, 0.017, 6, 28), mats.dark, P.waistband).rotation.x = Math.PI / 2;
+  mesh(new THREE.BoxGeometry(0.06, 0.04, 0.02), mats.sole, P.waistband).position.z = 0.236;
+  P.liftBelt = new THREE.Group(); P.shorts.add(P.liftBelt); P.liftBelt.position.y = 0.09;
+  mesh(new THREE.CylinderGeometry(0.236, 0.238, 0.13, 26), mats.lift, P.liftBelt);
+  mesh(new THREE.BoxGeometry(0.085, 0.075, 0.02), mats.sole, P.liftBelt).position.z = 0.24;
+  P.trim.push(P.liftBelt.children[1]);
+  tiny.push(...P.waistband.children, P.liftBelt.children[1]);
+  // Zip's scarf: wrapped round the neck, two striped tails that stream out behind in the wind (clothPose)
+  P.scarf = new THREE.Group(); upper.add(P.scarf);
+  P.scarfWrap = mesh(new THREE.TorusGeometry(0.105, 0.042, 8, 22), mats.cap, P.scarf); P.scarfWrap.rotation.x = Math.PI / 2;
+  P.trim.push(P.scarfWrap);
+  P.scarfTails = [];
+  for (const [x, n, w] of [[0.15, 5, 0.085], [0.075, 3, 0.07]]) { // (off to one side: the bolt on the back shows)
+    const joints = [];
+    for (let i = 0; i < n; i++) {
+      const j = new THREE.Group(); (i ? joints[i - 1] : P.scarf).add(j);
+      if (i) j.position.y = -0.115; else j.position.x = x;
+      const seg = mesh(new THREE.BoxGeometry(w, 0.12, 0.022), i % 2 ? mats.stripe : mats.cap, j); seg.position.y = -0.058;
+      joints.push(j);
+    }
+    P.scarfTails.push(joints);
+  }
+  // Luna's cape (its cloth is shaped every frame: clothPose) with a gold cord round the neck
+  P.cape = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 6, 10), mats.cape); upper.add(P.cape); P.cape.frustumCulled = false;
+  P.capeCord = mesh(new THREE.TorusGeometry(0.112, 0.013, 5, 22), mats.star); P.capeCord.rotation.x = Math.PI / 2;
+  P.trim.push(P.capeCord); tiny.push(P.capeCord);
+  P.cloth = { lift: 0.25, side: 0, flap: 0, vel: new THREE.Vector3(), at: null };
   P.belt = new THREE.Group(); upper.add(P.belt); P.belt.position.y = 0.86;
   mesh(new THREE.CylinderGeometry(0.235, 0.235, 0.12, 24), mats.strap, P.belt);
   mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.05, 24), mats.gold, P.belt).rotation.x = Math.PI / 2;
@@ -548,13 +668,20 @@ function buildThrower() {
     A.fore = mesh(new THREE.CapsuleGeometry(0.065, 0.2, 4, 10), mats.skin, A.elbow); A.fore.position.y = -0.15;
     A.band = mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.07, 14), mats.band, A.elbow); A.band.position.y = -0.27;
     A.hand = mesh(new THREE.SphereGeometry(0.085, 12, 10), mats.skin, A.elbow); A.hand.position.y = -0.34;
+    A.thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.028, 0.04, 3, 8), mats.skin); A.hand.add(A.thumb);
+    A.thumb.position.set(-sd * 0.055, 0.025, 0.05); A.thumb.rotation.set(0.5, 0, sd * 0.6);
+    A.cuff = mesh(new THREE.TorusGeometry(0.077, 0.017, 6, 16), mats.cap, pivot); A.cuff.rotation.x = Math.PI / 2; A.cuff.position.y = -0.285;
+    A.pad = mesh(new THREE.SphereGeometry(0.06, 12, 10), mats.pad, A.elbow); A.pad.position.y = -0.025;
+    P.trim.push(A.cuff); tiny.push(A.thumb, A.cuff);
     A.anchor = new THREE.Group(); A.anchor.position.y = -0.43; A.elbow.add(A.anchor);
     return A;
   };
   // The thrower faces +Z, so their right hand is on the -X side.
   const R = mkArm(-1), L = mkArm(1);
   P.badge = mesh(heroStarGeo(0.07, 0.032, 0.02), mats.star); // the hero badge on the chest (hero level 5 on)
+  P.trim.push(...P.kneePads, R.pad, L.pad);
   shadowAll(g);
+  for (const o of tiny) o.castShadow = false;
   return { group: g, body, pelvis, torso, P, mats, R, L };
 }
 const thrower = buildThrower();
@@ -595,12 +722,80 @@ function shapeBody(T, m, pump, h, L) {
     A.fore.scale.set(1 + 0.7 * m, 1, 1 + 0.7 * m);
     A.band.scale.set(1 + 0.7 * m, 1, 1 + 0.7 * m);
     A.hand.scale.setScalar(1 + 0.3 * m);
+    A.cuff.scale.set(1 + 0.9 * m, 1 + 0.9 * m, 1);
+    A.pad.position.z = -0.05 * (1 + 0.7 * m); A.pad.scale.set(1.1, 1.05, 0.6).multiplyScalar(1 + 0.7 * m);
   }
+  // the neckwear sits where the neck meets the chest
+  const ns = 1 + 0.8 * m, cy = 1.38 + 0.3 * P.chest.scale.y * 0.96;
+  for (const [o, dy] of [[P.collar, 0], [P.scarfWrap, 0.005], [P.capeCord, 0.012]]) { o.position.y = cy + dy; o.scale.set(ns, ns, 1); }
+  for (const J of P.scarfTails) J[0].position.set(J[0].position.x, cy - 0.01, -(0.105 * ns + 0.03));
+  P.shorts.scale.set(P.waist.scale.x, 1, P.waist.scale.z);
+  P.socks.forEach(s => s.scale.set(1 + 0.5 * m, 1, 1 + 0.5 * m));
+  P.kneePads.forEach(p => { p.position.z = 0.09 * (1 + 0.5 * m); p.scale.set(1.15, 1.1, 0.55).multiplyScalar(1 + 0.5 * m); });
+  T.m = m;
   dressBody(T, m, h, L);
+  clothPose(T, 0);
+}
+// Zip's scarf tails and Luna's cape hang from the neck and shoulders, clear of the body. On the field (clothTick)
+// they lift and stream out behind when air rushes past (wind, or the body moving fast through the throw) and
+// flutter more the faster it goes.
+const _clv = new THREE.Vector3(), _clq = new THREE.Quaternion();
+function clothTick(T, dt, time) {
+  const { P } = T, C = P.cloth;
+  if (!P.scarf.visible && !P.cape.visible) return;
+  P.neck.getWorldPosition(_clv);
+  if (C.at && dt > 0) C.vel.subVectors(_clv, C.at).divideScalar(dt); else C.vel.set(0, 0, 0);
+  if (C.vel.lengthSq() > 400) C.vel.set(0, 0, 0); // (a jump, not a movement)
+  (C.at ??= new THREE.Vector3()).copy(_clv);
+  // the air going past, as the upper body feels it
+  P.chest.parent.getWorldQuaternion(_clq).invert();
+  _clv.copy(round.wind).sub(C.vel).applyQuaternion(_clq);
+  const back = -_clv.z, side = _clv.x, k = 1 - Math.exp(-dt * 6);
+  C.lift += (THREE.MathUtils.clamp(0.15 + 0.1 * Math.max(0, back) + 0.03 * Math.abs(side), 0.12, 1.25) - C.lift) * k;
+  C.side += (THREE.MathUtils.clamp(side * 0.06, -0.45, 0.45) - C.side) * k;
+  C.flap += (Math.min(1, 0.12 + Math.hypot(back, side) * 0.1) - C.flap) * k;
+  clothPose(T, time);
+}
+function clothPose(T, time) {
+  const { P } = T, C = P.cloth, m = T.m || 0;
+  if (P.scarf.visible) P.scarfTails.forEach((J, t) => {
+    for (let i = 0; i < J.length; i++) {
+      const fl = Math.sin(time * (6 + 6 * C.flap) - i * 1.1 + t * 1.7) * (0.04 + 0.28 * C.flap) * (0.4 + i * 0.25);
+      J[i].rotation.x = (i ? C.lift * 0.15 - 0.12 : 0.5 + C.lift * 0.9) + fl;
+      J[i].rotation.z = (i ? C.side * 0.3 : C.side + 0.1) + fl * 0.4;
+    }
+  });
+  if (!P.cape.visible) return;
+  // the cape: from round the neck it comes back over the shoulder blades, then hangs (and billows) behind
+  const pos = P.cape.geometry.attributes.position, sx = P.chest.scale.x, sz = P.chest.scale.z;
+  const yTop = 1.38 + 0.3 * P.chest.scale.y * 0.96 + 0.015, y14 = yTop - 0.12, H = y14 - 0.69;
+  const zTop = -(0.12 + 0.1 * m), zBack = -(0.3 * sz + 0.035), wT = 0.42 * sx, wB = 0.74 * sx;
+  const sp = 3 + 4 * C.flap, amp = 0.012 + 0.06 * C.flap;
+  for (let r = 0; r <= 10; r++) {
+    const v = r / 10;
+    for (let c = 0; c <= 6; c++) {
+      const u = c / 3 - 1, i = r * 7 + c, w = (wT + (wB - wT) * v) / 2;
+      let y, z, x = u * w;
+      if (v <= 0.14) {
+        const e = v / 0.14, s = e * e * (3 - 2 * e);
+        y = yTop - 0.12 * e; z = zTop + (zBack - zTop) * s + u * u * 0.1 * (1 - s * 0.6);
+      } else {
+        const vv = (v - 0.14) / 0.86, a = C.lift * (0.35 + 0.65 * vv), d = H * vv;
+        y = y14 - d * Math.cos(a);
+        z = zBack - d * Math.sin(a) - 0.05 * vv + u * u * 0.04 - (1 - u * u) * 0.02 * vv
+          + Math.sin(time * sp + vv * 5 + u * 1.5) * amp * vv;
+        x += C.side * d * vv * 0.6 + Math.sin(time * sp * 0.7 + vv * 4) * amp * 0.5 * vv;
+      }
+      pos.setXYZ(i, x, y, z);
+    }
+  }
+  pos.needsUpdate = true;
+  P.cape.geometry.computeVertexNormals();
 }
 // The outfit. Sam keeps the old looks that unlock with the muscle tiers (blue, red, then gold and shirtless);
 // the other heroes wear their own colours and headwear, lose their sleeves once the arms outgrow them, and get
 // the champion's belt at Titan. Hero level 5 adds a star badge and coloured shoes; level 10 turns the trim gold.
+const _pink = new THREE.Color(0xff7f8c);
 function dressBody(T, m, h, L) {
   const { P, R, L: Lf, mats } = T, k = h.look, ti = tierFor(m), t = TIERS[ti], stage = heroStage(L);
   const tiers = !!k.tiers;
@@ -622,6 +817,21 @@ function dressBody(T, m, h, L) {
   P.hair.visible = !!k.hair; P.tufts.visible = k.hat === 'goggles'; P.tail.visible = k.hat === 'wizard';
   P.mustache.visible = !!k.mustache;
   P.belt.visible = ti >= 3;
+  // the details: hair under the hat, cheeks, brows, socks, and each hero's own gear
+  const gear = k.gear || '';
+  P.hair.visible = !!k.hair && k.hairStyle !== 'short'; P.backHair.visible = k.hairStyle === 'short';
+  mats.cheek.color.setHex(k.skin).lerp(_pink, 0.42);
+  mats.stubble.color.setHex(k.skin).lerp(_pink.setHex(k.mustache || 0x3b2416), 0.55); _pink.setHex(0xff7f8c);
+  const bw = k.brows || 1; for (const [b] of P.brows) b.scale.set(1 + (bw - 1) * 0.5, bw, 1);
+  mats.sock.color.setHex(k.sock ?? 0xffffff);
+  P.stubble.visible = gear === 'lift'; P.liftBelt.visible = gear === 'lift' && ti < 3; P.waistband.visible = gear !== 'lift' && ti < 3;
+  P.scarf.visible = gear === 'scarf'; P.cape.visible = P.capeCord.visible = P.clip.visible = gear === 'cape';
+  P.strap.visible = gear === 'pads'; for (const pd of [...P.kneePads, R.pad, Lf.pad]) pd.visible = gear === 'pads';
+  P.collar.visible = !shirtless && gear !== 'scarf' && gear !== 'cape';
+  P.jersey.visible = !!k.num && !shirtless && gear !== 'cape';
+  if (P.jersey.visible) mats.jersey.map = jerseyTex(h, stage > 1);
+  for (const A of [R, Lf]) A.cuff.visible = sleeves;
+  for (const tb of P.heels) tb.material = stage > 0 ? mats.sole : mats.cap;
   // hero level looks: the badge and shoes, and gold trim at level 10
   P.badge.visible = stage > 0 && !shirtless;
   P.badge.position.set(0, 1.33, 0.3 * P.chest.scale.z + 0.018);
@@ -2889,6 +3099,7 @@ function update(dt, time) {
     ease(arm, 'l', TAU); ease(arm, 'lz', Math.PI / 2 + 0.85 * angle); ease(arm, 'ly', Math.PI / 2 + rig.sh.yaw); ease(arm, 'lex', -0.3);
     const W = bodyRig.stance('aim', pw);
     if (phase === 'power') W.pel.y += Math.sin(time * 10) * 0.012;
+    heroIdle(W, time, phase === 'power' ? 0.5 * (1 - pw) : 1);
     bodyRig.easeTo(W, k, dt, footDown);
   } else {
     // standing where the throw left them, arms dropping to the sides
@@ -2901,6 +3112,7 @@ function update(dt, time) {
   bodyRig.apply(1 + 0.12 * curMuscle, time, throwAnim.t < 0 && flex.t < 0 && !(rp.active && rp.poseT != null));
   thrower.group.updateMatrixWorld(true);
   thrower.pelvis.getWorldPosition(throwerAt);
+  clothTick(thrower, dt, time);
   if (throwAnim.t >= 0) throwMoments(throwAnim.t);
   const rpT = rp.active && rp.poseT != null ? rp.poseT : -1;
   if (rpT >= T_PLANT && rpT <= 0.6) { // (the replay: the smear behind the hand)
@@ -3379,6 +3591,15 @@ function groundOrWater(x, z) { const w = world.waterAt(x, z); return w && !w.fro
 // badges whose ring fills with the level; the effect now → next; perks as stars; tap a tile for its details)
 // and Areas. Few words: numbers, icons and bars do the talking.
 // A hero for the shop: their own thrower in the double-biceps pose, built at their muscles for level L.
+// Each hero's own way of waiting to throw (a: how much of it shows; it fades out as the power builds).
+function heroIdle(W, t, a) {
+  const id = save.hero;
+  if (id === 'sam') { const s = Math.sin(t * 1.7); W.pel.x += s * 0.018 * a; W.sh.latX += s * 0.02 * a; } // rocks from foot to foot
+  else if (id === 'bruno') { const b = Math.sin(t * 1.3); W.sh.flex -= b * 0.035 * a; W.squash += b * 0.012 * a; } // big slow breaths
+  else if (id === 'zip') { const h = Math.max(0, Math.sin(t * 8)); W.pel.y += h * 0.03 * a; W.feet[0].pitch = W.feet[1].pitch = h * 0.22 * a; } // bounces on the toes
+  else if (id === 'luna') { const s = Math.sin(t * 1.2); W.pel.x += s * 0.02 * a; W.sh.latX -= s * 0.03 * a; W.sh.yaw += Math.sin(t * 0.6) * 0.04 * a; } // sways, humming
+  else if (id === 'rex') W.pel.y -= (0.5 + 0.5 * Math.sin(t * 4.2)) * 0.04 * a; // bobs on springy knees
+}
 function buildHeroModel(id, L) {
   const T = buildThrower(), rg = createRig(T), m = muscleTarget(id, L);
   shapeBody(T, m, 0, heroById(id), L);
@@ -3449,6 +3670,7 @@ function renderShop() {
       <button class="buy lvup${hp.id === heroFlash ? ' flash' : ''}" data-hlv="${hp.id}" ${maxed || save.money < lvC ? 'disabled' : ''}>${maxed ? '★ MAX' : `⬆️ Lv ${hL + 1} · ${priceLabel(lvC)}`}</button>`}
     </div>`;
   $('heroInfo').innerHTML = (heroNote ? `<div class="perkNote">${heroNote}</div>` : '') + `<div class="fdesc">${hp.note}</div>`
+    + `<div class="hstory">📖 ${hp.story}<span class="hlikes">❤️ Loves: ${hp.likes}</span></div>`
     + `<div class="hstats">${nowS.map(([ic, k, v], i) => `<div class="hs"><span class="k">${ic} ${k}</span><b>${v}</b>${nextS ? `<span class="nx">→ ${nextS[i][2]}</span>` : ''}</div>`).join('')}</div>`
     + hp.perks.map(([at, name, what]) => `<div class="perk${hL >= at ? ' on' : ''}">${hL >= at ? '⭐' : '🔒 Lv ' + at} <b>${name}</b>: ${what}</div>`).join('')
     + `<div class="perk${hL >= 5 ? ' on' : ''}">${hL >= 5 ? '✨' : '🔒 Lv 5'} <b>New look</b>: a star badge and ${hp.look.hat === 'cap' ? 'red' : 'coloured'} shoes</div>`
@@ -3648,6 +3870,8 @@ requestAnimationFrame(loop);
 // Small hook for automated testing / debugging from the console.
 window.__toss = {
   hero: (id, L = 1) => { save.heroes[id] = L; save.hero = id; shownMuscle = muscleTarget(); applyMuscles(shownMuscle); updateHud(); return hfx(); },
+  nextWind: (x, z) => { nextRound = { events: [], wind: [x, z], golden: false }; }, // (tests: the next round's wind)
+  shopSpin: v => shopView.spinTo(v), heroSnap: (id, L, ry, size, zoom, cy) => shopView.snap(heroModelId(id, L), ry, size, zoom, cy), cloth: () => ({ ...thrower.P.cloth, vel: thrower.P.cloth.vel.length() }),
   get phase() { return phase; }, get obj() { return obj; }, save,
   camPos: () => [camera.position.x, camera.position.y, camera.position.z, Math.round(camera.fov)], flightTime: () => flightTime,
   get camera() { return camera; }, get simTime() { return simTime; }, // for tests: step the game at a fixed rate without rendering (camera checks)

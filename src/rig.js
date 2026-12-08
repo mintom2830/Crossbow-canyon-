@@ -140,6 +140,11 @@ export function createRig(th) {
       b.userData.y0 ??= b.position.y;
       b.rotation.z = sd * (0.25 - 0.6 * e); b.position.y = b.userData.y0 - 0.012 * e;
     }
+    // a blink now and then (and a double blink once in a while), and a squint with the effort
+    if (P.eyes) {
+      const u = time % 3.7, u2 = time % 11.3, shut = u > 3.58 || (u2 > 6.1 && u2 < 6.22);
+      for (const eye of P.eyes) eye.scale.y = shut ? 0.12 : 1 - 0.4 * e;
+    }
   }
 
   // Where the body wants to be in each pose other than the throw. Feet are toe tips on the ground.
