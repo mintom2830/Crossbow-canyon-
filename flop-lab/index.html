@@ -307,7 +307,7 @@ ul.bld span{grid-column:1/-1;opacity:.8}
       <li>With the knife or the sword, the Use button turns into Attack: tap it to swing, hold it to keep swinging. Each blade has its own skill (B): the sword's Spin whirls the blade round you, the knife's Dash darts you forward through everyone in your way. Every weapon glows with its own aura: cyan pistol, orange shotgun, violet knife, gold sword</li>
       <li>Picking up the knife or the sword takes you into first person with the blade in your right hand and your left hand up. Attack sweeps it across the view; whoever you hit flashes white and the damage pops up over them</li>
       <li>Picking up the pistol or the shotgun takes you into first person with the gun in your hands, and the buttons come down to a big Fire, Aim, Crouch, Run and Jump. Fire shoots at the crosshair: hold it to keep firing, and drag on it to turn. Tap Aim to raise the sights and again to lower them. The gun reloads by itself when it's empty. With a blade the big button is Attack</li>
-      <li>Shoot someone and they press a hand to where it hit and can only go slowly for a while. A bullet through the heart kills them on the spot when blood and gore is on</li>
+      <li>Shoot or cut someone and they drop on the spot. After a few seconds they get up, press a hand to where it hit and stagger away slowly. A bullet through the heart kills them on the spot when blood and gore is on</li>
       <li>With blood and gore on, a blade cuts people apart piece by piece: an arm or leg comes off, and you can cut that piece again at the elbow, knee or ankle. Keep cutting the body and it comes apart in half (the sword does it in two blows)</li>
       <li>Climb the tower and take the slide, hop in the boxing ring, or stand in front of the giant fan. Follow the path south of the plaza into town, with streets of tall buildings</li>
       <li class="desk-only">E use · G grab and throw · Ctrl crouch · F push · X fall · C view · V scan · R revive · H reload · right mouse button aim (or block in a fist fight) · B block · 1–9, 0, - tools · T tools · L lab</li>
@@ -1689,7 +1689,8 @@ function onPartHit(e) {
   }
   if (v > 4 && o.mass === 0 && !low && !d.far && Math.random() < .6) { const c = e.contact, y = c.bi.position.y + c.ri.y; if (y < .6) dust(c.bi.position.x + c.ri.x, y - .05, c.bi.position.z + c.ri.z, Math.min(6, 2 + (v - 4) | 0), .28, .9); }
   const dm = low ? 9.5 : 6.5;
-  if (v > dm) {
+  // (going down after a shot or a cut doesn't hurt them any more on top of it)
+  if (v > dm && !(simT - (d.dropT ?? -99) < 1.8)) {
     d.hurt(part, (v - dm) * 5.5);
     const c = e.contact; fxPow(c.bi.position.x + c.ri.x, c.bi.position.y + c.ri.y, c.bi.position.z + c.ri.z, v);
     sfx.thud(v, b.position);
@@ -1796,6 +1797,24 @@ function holdWound(d, part, wp, how) {
   const loc = new THREE.Vector3(wp.x - b.position.x, wp.y - b.position.y, wp.z - b.position.z).applyQuaternion(_soQi.set(-q.x, -q.y, -q.z, q.w));
   if (!d.sore) sfx.yelp(d.parts.head.position);
   d.sore = { part, loc, how, t: SORE_T };
+}
+// ---- shot or cut: the legs give out and they drop where they stand, moaning, for a few seconds. Then they get up
+// slowly and stagger off holding it, never at a run while it hurts. (Your fists only start a fight.)
+const DROP = { shot: [2.8, 4.2], blade: [2.2, 3.4] }, DROP_T = 20, DROP_SPD = 1.45, DROP_SINK = ['head', 'chest', 'belly', 'pelvis', 'armL', 'armR', 'foreL', 'foreR'];
+const dropped = d => simT - (d.dropT ?? -99) < DROP_T;
+function dropHit(d, how, fx, fz) {
+  if (!d || d.player || d.dead || d.deceased || d.state === 'crawl' || d.state === 'held' || d.state === 'flop') return;
+  const M = d.mind, first = d.state !== 'down';
+  if (M && M.mode !== 'idle') { M.mode = 'idle'; M.t = .5; }
+  d.fighting = d.filming = false;
+  if (d.ko) { d.dropT = simT; return; }
+  if (first) {
+    // whatever they were doing stops: most of the way they were moving goes, and the hit rocks them back a little
+    for (const n of PART_NAMES) { if (d.lost[n]) continue; const v = d.parts[n].velocity; v.x *= .4; v.z *= .4; }
+    d.addVel(fx * .7, 0, fz * .7); d.parts.pelvis.velocity.y -= .8;
+    if (!(d.sayT > simT + 3)) say(d, 'dropped', true);
+  }
+  d.fall(rand(...DROP[how])); d.dropT = simT; d.express('hurt', 3.5);
 }
 // one arm (0 left, 1 right) reaching its fist to T (the body's frame, from the chest's middle), the elbow out toward pole
 function soreReach(Q, i, T, pole, k) {
@@ -2062,7 +2081,7 @@ class Dummy {
     if (this.cuts.length) mend(this);
     this.deceased = false; this.bleeds = null; this.pool = null; this.noPool = null; this.popped = {}; this.over = { head: 0, body: 0 }; clearWounds(this);
     this.legShot = { L: false, R: false }; this.legsOut = false; this.legGone = false; this.armGone = false; this.blood = 100; this.fading = false;
-    this.sore = null; this.heartShot = false; this.fighting = this.filming = false;
+    this.sore = null; this.heartShot = false; this.fighting = this.filming = false; this.dropT = -99;
     if (this.mind && (this.mind.mode === 'fight' || this.mind.mode === 'film')) { this.mind.mode = 'idle'; this.mind.t = rand(1, 2); }
     for (const n of PART_NAMES) this.cond[n] = 100;
     this.ko = false; this.koSprite.visible = false; this.flopped = false; this.stamina = 100; this.balance = 100;
@@ -2104,7 +2123,7 @@ class Dummy {
     // a wound they hold eases off after a while; until then a moan now and then
     if (this.sore) {
       if ((this.sore.t -= dt) <= 0 || this.lost[this.sore.part] || this.deceased) this.sore = null;
-      else if (!this.ko && this.state === 'up' && simT > (this.soreMoan || 0)) { this.soreMoan = simT + rand(4, 8); if (Math.random() < .6) sfx.whimper(this.parts.head.position); }
+      else if (!this.ko && (this.state === 'up' || this.state === 'down') && simT > (this.soreMoan || 0)) { const dn = this.state === 'down'; this.soreMoan = simT + (dn ? rand(1.6, 2.6) : rand(4, 8)); if (dn || Math.random() < .6) sfx.whimper(this.parts.head.position); }
     }
     // with a part gone they bleed out: weaker and slower as the blood goes, then they collapse, and then they die
     if (!this.player && !this.deceased && this.cuts.length && goreOn(this)) {
@@ -2615,7 +2634,11 @@ class Dummy {
     }
     const sp = P.chest.velocity.length() + P.pelvis.velocity.length();
     this.still = sp < .7 ? this.still + dt : 0;
-    if (st === 'down') { this.downT -= dt; if (this.downT <= 0 && (this.still > .45 || this.stateT > 6)) this.setState(this.noLegs ? 'crawl' : 'getup'); }
+    if (st === 'down') {
+      // a drop: for its first moment the body sinks onto the ground instead of slamming into it
+      if (simT - (this.dropT ?? -99) < 1.2) for (const n of DROP_SINK) { const v = P[n].velocity; if (!P[n].lost && v.y < -3.6) v.y += (-3.6 - v.y) * Math.min(1, dt * 18); }
+      this.downT -= dt; if (this.downT <= 0 && (this.still > .45 || this.stateT > 6)) this.setState(this.noLegs ? 'crawl' : 'getup');
+    }
     else if (st === 'ko') { this.koT -= dt; if (this.koT <= 0 && (this.still > .4 || this.koT < -4)) this.wakeUp(); }
   }
   addVel(x, y, z, k = 1) { for (const b of this.list) { if (b.lost) continue; b.velocity.x += x * k; b.velocity.y += y * k; b.velocity.z += z * k; } }
@@ -2674,6 +2697,8 @@ const BRAWL = {
 for (const [k, v] of Object.entries(BRAWL)) if (LINES[k]) Object.assign(LINES[k], v);
 // a takedown they stuffed, and one that put them on their back
 for (const k in LINES) { const L = LINES[k]; L.sprawl = L.sprawl || ['Nope!', 'Nice try!', 'Not today!', 'Ha! No.']; L.taken = L.taken || ['Oof!', 'Get off me!', 'Hey! Off!', 'Ugh!']; }
+// shot or cut: a cry as they go down, and something as they get back up and stagger off
+for (const k in LINES) { const L = LINES[k]; L.dropped = L.dropped || ['AAH!', 'Ugh!', "I'm hit!", 'Ow!']; L.hurtUp = L.hurtUp || ['Ow... it hurts...', 'Somebody help...', 'Why would you...', 'I need a doctor...', 'Stay away from me...']; }
 const bubbleBox = document.createElement('div'); bubbleBox.id = 'bubbles'; $('#c').after(bubbleBox);
 function say(d, kind, force) {
   if (!d || d.player || d.dead || d.ko || (!force && simT < (d.sayT || 0))) return;
@@ -2785,9 +2810,10 @@ const Mind = {
     // just back on their feet (or caught a stumble): say something, and remember who pushed them
     if (d.justUp) {
       d.justUp = false;
-      const pushed = simT - M.pushed < 10;
-      say(d, d.armGone ? 'crawl' : M.mode === 'fight' ? 'fight' : pushed ? 'push' : 'up', true);
-      if (d.armGone) d.express('hurt', 3);
+      const pushed = simT - M.pushed < 10, hit = dropped(d);
+      say(d, d.armGone ? 'crawl' : hit ? 'hurtUp' : M.mode === 'fight' ? 'fight' : pushed ? 'push' : 'up', true);
+      if (hit && player) { const q = player.parts.pelvis.position; d.dropT = simT - 1.8; d.express('hurt', 4); M.mode = 'flee'; M.from = [q.x, q.z]; M.t = rand(7, 10); Mind.glance(d, q.x, q.y + .5, q.z, 1.5); }
+      else if (d.armGone) d.express('hurt', 3);
       else if (M.mode === 'fight') d.express('angry', 2.5);
       else if (pushed && player) {
         const q = player.parts.head.position; Mind.glance(d, q.x, q.y, q.z, 2.5);
@@ -2807,7 +2833,7 @@ const Mind = {
       case 'flee': {
         const dx = pel.x - M.from[0], dz = pel.z - M.from[1];
         if (M.t <= 0 || Math.hypot(dx, dz) > (d.armGone ? 26 : 11)) { M.mode = 'idle'; M.t = rand(1, 3); break; }
-        Mind.steer(d, dx, dz, dt); d.want.speed = 3.4 * P.speed; break;
+        Mind.steer(d, dx, dz, dt); d.want.speed = dropped(d) || d.sore || d.armGone ? DROP_SPD * (d.armGone ? 1.25 : 1) : 3.4 * P.speed; break;
       }
       case 'fight': {
         // after you: close in, square up and throw punches until you go down, get away, or they cool off
@@ -3950,7 +3976,8 @@ function bulletHit(h, dir, W, dist) {
     if (heart && !d.deceased) { d.heartShot = true; if (gore) { die(d); toast('Heart shot!', 'small'); } else if (!d.ko) d.knockout(); }
     holdWound(d, wpart, wp, 'shot');
     if (gore) { const w = addWound(d, wpart, wp, wn, 'hole'); if (w) bleed(d, wpart, 9, w); }
-    if (!d.ko && d.active) d.shove(dir.x, dir.z, W.shove * fall * (firstLeg ? .7 : leg ? 1.7 : 1));
+    if (!d.player && d.state !== 'crawl') dropHit(d, 'shot', dir.x, dir.z);
+    else if (!d.ko && d.active) d.shove(dir.x, dir.z, W.shove * fall * (firstLeg ? .7 : leg ? 1.7 : 1));
     else if (d.state === 'crawl') { d.fall(.7); if (Math.random() < .5) sfx.yelp(d.parts.head.position); }
     if (d.mind) d.mind.pushed = simT;
     const red = goreOn(d); fxHit(p, dir, red); if (red) bloodSpray(d, p, dir, W.pellets > 1 ? 3 : 7);
@@ -4107,7 +4134,8 @@ function bladeOn(d, b, dir, ac, W) {
     const w = (mh || !d.model) && addWound(d, hp, wp, wn, 'cut', along, (limb ? (/thigh|shin/.test(hp) ? rand(.12, .15) : rand(.1, .13)) : K > 1 ? rand(.16, .2) : 0) * (limb ? Math.min(K, 1.15) : 1)); if (w) bleed(d, w.part, 12, w); else bleed(d, part, 6);
   }
   holdWound(d, part, at, 'cut');
-  if (!d.ko && d.active) d.shove(fx, fz, W.shove);
+  if (!d.player && d.state !== 'crawl') dropHit(d, 'blade', fx, fz);
+  else if (!d.ko && d.active) d.shove(fx, fz, W.shove);
   if (d.mind) d.mind.pushed = simT;
   fxHit(p, dir, red); if (red) bloodSpray(d, p, new THREE.Vector3(ac.x, 0, ac.z), 6);
   sfx.thump(p); sfx.smack(p);
