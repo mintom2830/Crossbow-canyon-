@@ -203,12 +203,39 @@ ul.bld span{grid-column:1/-1;opacity:.8}
 @keyframes slide{from{transform:translateX(-20%)}to{transform:translateX(170%)}}
 /* next to a car: a yellow Drive button over the middle of the bottom */
 #bDrive{position:absolute;left:50%;bottom:calc(var(--sb) + 74px * var(--k));transform:translateX(-50%);display:flex;align-items:center;gap:7px;height:calc(52px * var(--k));padding:0 calc(20px * var(--k)) 0 calc(14px * var(--k));border-radius:999px;border:2px solid var(--y);background:var(--y);color:var(--char);font:800 max(15px,calc(19px * var(--k)))/1 'Barlow Condensed',sans-serif;letter-spacing:.02em;box-shadow:0 4px 14px rgba(0,0,0,.3);touch-action:manipulation}
+#cash{position:absolute;top:calc(var(--st) + 54px * var(--k));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:7px;padding:5px 13px 5px 6px;border-radius:999px;background:rgba(23,25,30,.8);border:1px solid var(--line);color:var(--ink);font:800 max(17px,calc(21px * var(--k)))/1 'Barlow Condensed',sans-serif;pointer-events:none;white-space:nowrap}
+#cash .cs{display:grid;place-items:center;width:1.25em;height:1.25em;border-radius:50%;background:#3fae49;color:#fff;font-size:.85em}
+#cash b{color:#9dff9f;font-weight:800}
+#wanted{padding:3px 8px;border-radius:999px;background:#e0443a;color:#fff;font:800 .78em/1 'Barlow Condensed',sans-serif;font-style:normal;letter-spacing:.04em;animation:wnt 1s steps(2) infinite}
+@keyframes wnt{50%{background:#2b5fd9}}
+#bRob,#bFill{position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:7px;height:calc(52px * var(--k));padding:0 calc(20px * var(--k)) 0 calc(14px * var(--k));border-radius:999px;font:800 max(15px,calc(19px * var(--k)))/1 'Barlow Condensed',sans-serif;letter-spacing:.02em;box-shadow:0 4px 14px rgba(0,0,0,.3);touch-action:manipulation}
+#bRob{bottom:calc(var(--sb) + 136px * var(--k));border:2px solid #e0443a;background:#e0443a;color:#fff}
+#bFill{bottom:calc(var(--sb) + 150px * var(--k));border:2px solid #3fae49;background:#3fae49;color:#fff}
+#bRob .ic,#bFill .ic{width:calc(28px * var(--k));height:calc(28px * var(--k))}
+#bRob:active,#bFill:active{transform:translateX(-50%) scale(.94)}
+#gasMenu{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(380px,calc(100vw - 28px));max-height:calc(100% - 40px);overflow:auto;padding:12px 12px 10px;color:var(--ink);z-index:5;background:rgba(22,24,29,.97)}
+#gasMenu .gmTop{display:flex;align-items:center;gap:10px}
+#gasMenu h2{flex:1;margin:0;font:800 22px/1 'Barlow Condensed',sans-serif;color:var(--y)}
+#gmCash{font:800 19px/1 'Barlow Condensed',sans-serif;color:#9dff9f}
+#gmClose{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.08);color:var(--ink);display:grid;place-items:center}
+#gmClose .ic{width:18px;height:18px}
+#gmNote{margin:8px 2px 9px;font:600 14px/1.3 Barlow,sans-serif;opacity:.88}
+#gmList{display:grid;gap:6px}
+#gmList button{display:flex;align-items:center;gap:10px;min-height:46px;padding:5px 12px 5px 8px;border-radius:11px;border:1px solid var(--line);background:rgba(255,255,255,.07);color:var(--ink);text-align:left;font:700 16px/1.1 Barlow,sans-serif;touch-action:manipulation}
+#gmList button:active:not(:disabled){background:rgba(255,194,26,.25)}
+#gmList button:disabled{opacity:.45}
+#gmList button.stop{background:#e0443a;border-color:#e0443a;justify-content:center}
+#gmList .gi{width:30px;font-size:24px;text-align:center}
+#gmList .gn{flex:1;display:flex;flex-direction:column;gap:2px}
+#gmList small{font:600 12px/1 Barlow,sans-serif;opacity:.7}
+#gmList b{font:800 19px/1 'Barlow Condensed',sans-serif;color:var(--y);text-align:right}
+#gmList b small{display:block;color:var(--ink)}
 #bDrive .ic{width:calc(28px * var(--k));height:calc(28px * var(--k))}
 #bDrive:active{transform:translateX(-50%) scale(.94)}
 body.nearCar #tip{opacity:0}
 /* driving: the yard's buttons give way to the car's: steer arrows lower left, the pedals and the handbrake lower right,
    the speedo upper right, and Get out, Respawn, View and Horn upper left */
-body.driving #right,body.driving #left,body.driving #joy,body.driving #slotBox,body.driving #unlock,body.driving #xhair,body.driving #bDrive,body.driving #tip,body.driving #fistTgt,body.driving #hitmk{display:none!important}
+body.driving #bRob,body.driving #right,body.driving #left,body.driving #joy,body.driving #slotBox,body.driving #unlock,body.driving #xhair,body.driving #bDrive,body.driving #tip,body.driving #fistTgt,body.driving #hitmk{display:none!important}
 #drive{position:absolute;inset:0;pointer-events:none}
 #drive button{pointer-events:auto;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #dTop{position:absolute;top:var(--st);left:var(--sl);display:flex;gap:var(--gap)}
@@ -323,6 +350,14 @@ body.driving #right,body.driving #left,body.driving #joy,body.driving #slotBox,b
   <div id="joy" hidden><i id="knob"></i></div>
   <div id="tip"></div>
   <div id="slotBox"><button id="slot" title="Change tool (T)"></button></div>
+  <div id="cash" hidden role="status" aria-label="Your money"><span class="cs">$</span><b id="cashN">$60.00</b><i id="wanted" hidden></i></div>
+  <button id="bRob" hidden title="Rob the till (Q)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><path d="M7 9.5c0-3 2.2-5.5 5-5.5s5 2.5 5 5.5V11H7zM5.5 11h13v8.5a1.5 1.5 0 0 1-1.5 1.5H7a1.5 1.5 0 0 1-1.5-1.5zM12 14v3.5M10.3 15.7h3.4"/></svg><span>Rob</span></button>
+  <button id="bFill" hidden title="Fill up (G)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><path d="M5 20V5.5A1.5 1.5 0 0 1 6.5 4h6A1.5 1.5 0 0 1 14 5.5V20M3.5 20h12M7 7.5h5v3.5H7zM14 9.5h2.2a1.3 1.3 0 0 1 1.3 1.3V16a1.5 1.5 0 0 0 3 0V8.5L18 6"/></svg><span>Fill up</span></button>
+  <div id="gasMenu" class="panel pop" hidden role="dialog" aria-labelledby="gmHead">
+    <div class="gmTop"><h2 id="gmHead">Gas station shop</h2><span id="gmCash">$60.00</span><button id="gmClose" aria-label="Close" title="Close (Esc)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <p id="gmNote"></p>
+    <div id="gmList"></div>
+  </div>
   <button id="bDrive" hidden title="Get in and drive (E)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><path d="M3.5 15.5v-3.2l2.2-4.6h12.6l2.2 4.6v3.2zM3.5 15.5V18h2.8v-2.5M17.7 15.5V18h2.8v-2.5M3.5 12.3h17M7 13.9h1.5M15.5 13.9H17M8 7.7l1-2.4h6l1 2.4"/></svg><span>Drive</span></button>
   <div id="drive" hidden>
     <div id="dTop">
@@ -331,7 +366,7 @@ body.driving #right,body.driving #left,body.driving #joy,body.driving #slotBox,b
       <button class="rb" id="dView" title="Change the view (C)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><rect x="2.5" y="7" width="12.5" height="10" rx="2"/><path d="M15 11l6.5-3.2v8.4L15 13"/></svg><span>View</span></button>
       <button class="rb" id="dHorn" title="Horn (H)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><path d="M3.5 9.5v5h3.2l6.3 4.5V5L6.7 9.5zM16.5 9a4.2 4.2 0 0 1 0 6M19 6.5a7.8 7.8 0 0 1 0 11"/></svg><span>Horn</span></button>
     </div>
-    <div id="dSpeedo" role="status" aria-label="Speed in kilometres an hour"><svg viewBox="0 0 100 96" aria-hidden="true"><path class="trk" d="M21.7 80.3A40 40 0 1 1 78.3 80.3"/><path id="dArc" d="M21.7 80.3A40 40 0 1 1 78.3 80.3"/><text id="dSpd" x="50" y="60" text-anchor="middle">0</text><text class="u" x="50" y="75" text-anchor="middle">km/h</text><text id="dGear" x="50" y="94" text-anchor="middle">D</text></svg><div class="dmg"><span>Damage</span><em id="dDmg">0%</em></div></div>
+    <div id="dSpeedo" role="status" aria-label="Speed in kilometres an hour"><svg viewBox="0 0 100 96" aria-hidden="true"><path class="trk" d="M21.7 80.3A40 40 0 1 1 78.3 80.3"/><path id="dArc" d="M21.7 80.3A40 40 0 1 1 78.3 80.3"/><text id="dSpd" x="50" y="60" text-anchor="middle">0</text><text class="u" x="50" y="75" text-anchor="middle">km/h</text><text id="dGear" x="50" y="94" text-anchor="middle">D</text></svg><div class="dmg"><span>Damage</span><em id="dDmg">0%</em></div><div class="dmg"><span>Fuel</span><em id="dFuel">50%</em></div></div>
     <div id="dSteer"><button id="dL" aria-label="Steer left" title="Steer left (A)"><svg viewBox="0 0 24 24" class="ic" stroke-width="3" aria-hidden="true"><path d="M15 4.5L7.5 12l7.5 7.5"/></svg></button><button id="dR" aria-label="Steer right" title="Steer right (D)"><svg viewBox="0 0 24 24" class="ic" stroke-width="3" aria-hidden="true"><path d="M9 4.5l7.5 7.5L9 19.5"/></svg></button></div>
     <div id="dPedals">
       <button class="rb" id="dHand" title="Handbrake: hold it to slide the back round (Space)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M10 16.5v-9h2.9a2.6 2.6 0 0 1 0 5.2H10"/></svg><span>Handbrake</span></button>
@@ -358,6 +393,7 @@ body.driving #right,body.driving #left,body.driving #joy,body.driving #slotBox,b
       <li>Shoot or cut someone and they drop on the spot. After a few seconds they get up, press a hand to where it hit and stagger away slowly. A bullet through the heart kills them on the spot when blood and gore is on</li>
       <li>With blood and gore on, a blade cuts people apart piece by piece: an arm or leg comes off, and you can cut that piece again at the elbow, knee or ankle. Keep cutting the body and it comes apart in half (the sword does it in two blows)</li>
       <li>Walk up to a car and tap Drive (E) to get in. Gas and Brake are the pedals at the lower right (Brake backs you up once you've stopped), the arrows at the lower left steer, and the handbrake slides the back round. Drag the screen to look around the car, even while you hold Gas and steer. Crashes dent the car, smash its lamps and knock panels off; Respawn gives you a fixed car where you are</li>
+      <li>The gas station is on the first street into town, to the west. Park beside a pump and tap Fill up (G) for the attendant to fill your car, or get out and use Pump gas yourself. Cars burn gas as you drive and stop when the tank is empty. Open the shop door, and at the counter Buy food that heals you. Walk in with a weapon and tap Rob (Q): the cashier hands over the till, the alarm goes off and the police come after you</li>
       <li>Everyone has something to do. The builder hammers away at the brick wall on the building site south of the plaza, the cook grills burgers in the park, the scientist goes round the test machines with a clipboard, the courier carries parcels from the pile by the door, and the police officer walks the yard and comes running when there's a fight or a gunshot. People get hungry and queue at the grill for a burger, then eat it at the picnic table or the cafe table, and nap on a bench when they're tired. The icon over a head shows what they're up to: ! alert, ? confused, Zzz resting, a gear working, a fork and knife eating or cooking, a heart happy and an anger mark fighting. The scanner names their job and mood, and Head icons in the Lab menu turns the icons off.</li>
       <li>Dogs, cats and pigeons live in the yard and the town. Dogs come over and follow you, cats keep their distance, and pigeons fly off when you get close. With empty hands, Use turns into Pet next to a dog or a cat</li>
       <li>Climb the tower and take the slide, hop in the boxing ring, or stand in front of the giant fan. Follow the path south of the plaza into town, with streets of tall buildings</li>
@@ -903,6 +939,20 @@ function tank(P) {
   prop(L, P.x, P.z, P.ry, pmat(.75, .1), b);
 }
 dozer({ x: -16, z: -28, ry: .35 }); sedan({ x: 14, z: -26, ry: -.4 }, 0x2f63b8); monster({ x: 25, z: -30, ry: -.25 }); tank({ x: 39, z: -34, ry: -.55 }); sedan({ x: -38, z: -14, ry: 1.4 }, 0xd8d8d4);
+// ================= the gas station's plan, where a glass tower stood on the town's north edge, by the avenue
+const GAS = {
+  x0: -158, x1: -131, z0: -128, z1: -101,
+  lot: (cx, cz) => Math.abs(cx + 144.5) < .6 && Math.abs(cz + 114.5) < .6,
+  shop: { x0: -157.5, x1: -141.5, z0: -127.5, z1: -118, h: 4.6 },
+  door: { x: -147.5, w: 2 },
+  canopy: { x0: -153, x1: -135, z0: -112.5, z1: -101.6, y: 5.3, lanes: [-151.3, -146.5, -141.5, -136.7] },
+  PUMPS: [{ n: 1, x: -149, z: -106.8 }, { n: 2, x: -144, z: -106.8 }, { n: 3, x: -139, z: -106.8 }],
+  GRADES: [{ name: 'Regular', price: 2.99, hex: 0x3fae49, css: '#3fae49' }, { name: 'Plus', price: 3.49, hex: 0xf2c11d, css: '#f2c11d' }, { name: 'Premium', price: 3.99, hex: 0xe0443a, css: '#e0443a' }],
+  POLE: { x: -132.6, z: -102.6 }, ICE: { x: -150.6 }, VEND: { x: -145.4 },
+  FRIDGE: { x0: -157.2, x1: -149.6 }, WSHELF: { x: -157, z: -122.4, d: 5.6 },
+  GONDOLAS: [{ x: -154.2, z: -122.6, d: 4.4 }, { x: -150.6, z: -122.6, d: 4.4 }],
+  COUNTER: { x0: -145.3, x1: -141.75, z: -120.9 }, TILL: { x: -143.4 }, COFFEE: { x0: -147.7, x1: -145.4 }, STOCK: { x: -149.3, z: -126.6 },
+};
 // ================= the city: a grid of streets south of the plaza, lined with tall buildings you can walk between
 {
   // the same city every visit
@@ -956,6 +1006,7 @@ dozer({ x: -16, z: -28, ry: .35 }); sedan({ x: 14, z: -26, ry: -.4 }, 0x2f63b8);
   let CB = null; const cbox = (hx, hy, hz, x, y, z) => CB.addShape(new CANNON.Box(new CANNON.Vec3(hx, hy, hz)), new CANNON.Vec3(x - CB.position.x, y, z - CB.position.z));
   const BUILT = [];
   function building(cx, cz, w, d, H) {
+    const s0 = S.length, g0 = G.length, c0 = CB.shapes.length, gone = GAS.lot(cx, cz);
     const glass = H > 52 && rnd() < .72, L = glass ? G : S, c = glass ? pick(GTINT) : pick(TINT), pc = pick(PAR);
     const tiers = H > 70 && rnd() < .65, h1 = tiers ? Math.round(H * rnd(.5, .66) / FLOOR) * FLOOR : H;
     L.push([fac(w, h1, d, cx, h1 / 2, cz), c]); cbox(w / 2, h1 / 2, d / 2, cx, h1 / 2, cz);
@@ -972,6 +1023,7 @@ dozer({ x: -16, z: -28, ry: .35 }); sedan({ x: 14, z: -26, ry: -.4 }, 0x2f63b8);
     S.push([plain(bx(pw * .4, 3, pd * .35, cx + rnd(-.15, .15) * pw, H + 1.5, cz + rnd(-.15, .15) * pd)), 0x9a9b9d]);
     if (H > 105) S.push([plain(cyl(.4, 16, cx, H + 8, cz, 0, 0, 8)), 0xd8d8d8], [plain(cyl(.14, 9, cx, H + 20.5, cz, 0, 0, 6)), 0xc23b2b]);
     BUILT.push({ x: cx, z: cz, w, d, H });
+    if (gone) { S.length = s0; G.length = g0; for (const k of ['shapes', 'shapeOffsets', 'shapeOrientations']) CB[k].length = c0; CB.updateBoundingRadius(); BUILT.pop(); }
   }
   // the blocks between the streets: one big tower, two buildings or four, taller towards the middle of town
   const R = CITY.road, SW = CITY.walk, snap = v => Math.max(9, Math.floor(v / BAY) * BAY);
@@ -1037,9 +1089,278 @@ dozer({ x: -16, z: -28, ry: .35 }); sedan({ x: 14, z: -26, ry: -.4 }, 0x2f63b8);
     const P = side < 2 ? { x: b.x0 + (b.x1 - b.x0) * u, z: side ? b.z1 + 2.2 : b.z0 - 2.2, ry: Math.PI / 2 + (side ? 0 : Math.PI) }
       : { x: side === 2 ? b.x1 + 2.2 : b.x0 - 2.2, z: b.z0 + (b.z1 - b.z0) * u, ry: side === 2 ? 0 : Math.PI };
     if (parked.some(q => Math.hypot(q.x - P.x, q.z - P.z) < 9)) continue;
-    parked.push(P); sedan(P, pick(CARS));
+    parked.push(P); const col = pick(CARS); if (P.x > GAS.x0 - 4 && P.x < GAS.x1 + 6 && P.z > GAS.z0 - 4 && P.z < GAS.z1 + 6) continue; sedan(P, col);
   }
   CITY.built = BUILT; CITY.blocks = blocks;
+}
+// ================= the gas station, on the town's north edge where a glass tower stood: a red canopy over three pumps,
+// and a little shop behind with glass doors that open, shelves, fridges and a till
+{
+  const S = GAS.shop, D = GAS.door, C = GAS.canopy;
+  // every wall, pump, post and shelf is one shape of a single still body
+  const GB = GAS.body = new CANNON.Body({ mass: 0 }); GB.position.set((GAS.x0 + GAS.x1) / 2, 0, (GAS.z0 + GAS.z1) / 2);
+  const gbox = (hx, hy, hz, x, y, z) => GB.addShape(new CANNON.Box(new CANNON.Vec3(hx, hy, hz)), new CANNON.Vec3(x - GB.position.x, y, z - GB.position.z));
+  // the signs, product faces and posters all come from one picture, so they cost one draw
+  const AT = 1024, atlasC = document.createElement('canvas'); atlasC.width = atlasC.height = AT;
+  const pump = (g, x, y, s, col) => { // a petrol pump: body, screen, hose and nozzle
+    g.save(); g.translate(x, y); g.scale(s, s); g.fillStyle = col; g.strokeStyle = col; g.lineWidth = 6; g.lineCap = g.lineJoin = 'round';
+    g.fillRect(-30, -40, 38, 80); g.fillRect(-36, 34, 50, 10); g.clearRect(-23, -32, 24, 18); g.fillStyle = col;
+    g.beginPath(); g.moveTo(8, -24); g.lineTo(22, -24); g.lineTo(30, -14); g.lineTo(30, 22); g.quadraticCurveTo(30, 30, 22, 30); g.stroke();
+    g.beginPath(); g.moveTo(26, -30); g.lineTo(34, -22); g.stroke(); g.restore();
+  };
+  const font = (w, s) => `${w} ${s}px "Barlow Condensed", Impact, sans-serif`;
+  const R = {
+    gas: [0, 0, 1024, 128], shop: [0, 128, 512, 128], open: [512, 128, 256, 96], ice: [768, 128, 256, 96], price: [0, 256, 256, 384], vend: [256, 256, 192, 384],
+    fridge: [448, 256, 256, 256], shelf: [704, 256, 320, 128], chips: [704, 384, 320, 128], nums: [0, 640, 192, 64], poster: [192, 640, 256, 192], awn: [448, 640, 256, 64],
+    reg: [704, 640, 96, 64], cigs: [800, 640, 224, 128], roll: [448, 704, 256, 64], gasS: [0, 704, 192, 64], air: [0, 768, 192, 64], box: [704, 768, 128, 96],
+  };
+  GAS.R = R;
+  function drawAtlas() {
+    const g = atlasC.getContext('2d'); g.clearRect(0, 0, AT, AT); g.textAlign = 'center'; g.textBaseline = 'middle';
+    const txt = (s, x, y, f, col, stroke) => { g.font = f; if (stroke) { g.lineWidth = stroke[1]; g.strokeStyle = stroke[0]; g.strokeText(s, x, y); } g.fillStyle = col; g.fillText(s, x, y); };
+    // GAS STATION, for the canopy
+    g.fillStyle = '#d42b22'; g.fillRect(0, 0, 1024, 128); g.fillStyle = '#b41f18'; g.fillRect(0, 0, 1024, 8); g.fillStyle = '#ffc21a'; g.fillRect(0, 104, 1024, 16);
+    g.fillStyle = '#fff'; g.beginPath(); g.roundRect(36, 14, 88, 84, 14); g.fill(); pump(g, 76, 56, .9, '#d42b22');
+    txt('GAS STATION', 574, 58, font(900, 92), '#fff');
+    // Shop, with a trolley
+    g.fillStyle = '#ffc21a'; g.fillRect(0, 128, 512, 128); g.fillStyle = '#d42b22'; g.fillRect(8, 136, 496, 112);
+    g.save(); g.translate(120, 192); g.strokeStyle = '#fff'; g.lineWidth = 8; g.lineCap = g.lineJoin = 'round';
+    g.beginPath(); g.moveTo(-52, -30); g.lineTo(-34, -30); g.lineTo(-20, 14); g.lineTo(34, 14); g.lineTo(44, -16); g.lineTo(-28, -16); g.stroke();
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(-12, 30, 8, 0, 7); g.arc(28, 30, 8, 0, 7); g.fill(); g.restore();
+    txt('Shop', 320, 194, font(900, 104), '#fff');
+    // OPEN, in neon
+    g.fillStyle = '#140e10'; g.beginPath(); g.roundRect(512, 128, 256, 96, 14); g.fill();
+    g.strokeStyle = '#3aa8ff'; g.lineWidth = 5; g.shadowColor = '#3aa8ff'; g.shadowBlur = 14; g.beginPath(); g.roundRect(524, 138, 232, 76, 12); g.stroke();
+    g.shadowColor = '#ff3030'; g.shadowBlur = 22; txt('OPEN', 640, 177, font(900, 64), '#ff4a3a'); g.shadowBlur = 0; txt('OPEN', 640, 177, font(900, 64), 'rgba(255,220,210,.55)');
+    // ICE
+    g.fillStyle = '#f4f8fb'; g.fillRect(768, 128, 256, 96); g.fillStyle = '#1f6fd1'; g.fillRect(768, 128, 256, 12); g.fillRect(768, 212, 256, 12);
+    g.strokeStyle = '#9cc8f2'; g.lineWidth = 3; for (const [sx, sy] of [[800, 176], [992, 176]]) for (let k = 0; k < 3; k++) { const a = k * Math.PI / 3; g.beginPath(); g.moveTo(sx - Math.cos(a) * 16, sy - Math.sin(a) * 16); g.lineTo(sx + Math.cos(a) * 16, sy + Math.sin(a) * 16); g.stroke(); }
+    txt('ICE', 896, 178, font(900, 76), '#1f6fd1');
+    // the price sign: Regular, Plus and Premium a gallon
+    g.fillStyle = '#1b1c21'; g.fillRect(0, 256, 256, 384); g.fillStyle = '#d42b22'; g.fillRect(0, 256, 256, 96); g.fillStyle = '#ffc21a'; g.fillRect(0, 346, 256, 8);
+    pump(g, 52, 302, .62, '#fff'); txt('GAS', 156, 304, font(900, 72), '#fff');
+    GAS.GRADES.forEach((G, i) => {
+      const y = 372 + i * 88; g.fillStyle = G.css; g.fillRect(12, y, 10, 72); txt(G.name, 78, y + 20, font(800, 26), '#fff');
+      g.fillStyle = '#0d0d10'; g.fillRect(34, y + 36, 210, 44); g.shadowColor = '#ffb12a'; g.shadowBlur = 10; txt(G.price.toFixed(2), 128, y + 59, font(900, 46), '#ffbf3a'); g.shadowBlur = 0;
+      txt('9', 212, y + 48, font(800, 20), '#ffbf3a'); g.fillStyle = '#ffbf3a'; g.fillRect(203, y + 54, 18, 2); txt('10', 212, y + 66, font(800, 18), '#ffbf3a');
+    });
+    // the drinks machine's front
+    g.fillStyle = '#c8282a'; g.fillRect(256, 256, 192, 384); g.fillStyle = '#a61d1f'; g.fillRect(256, 256, 192, 46); txt('COLD DRINKS', 352, 280, font(900, 30), '#fff');
+    g.fillStyle = '#10243c'; g.fillRect(270, 312, 120, 248);
+    const can = ['#e23b2f', '#2f7fd8', '#f2c11d', '#3fae49', '#f07a1c', '#9b4ad1', '#f4f2ee', '#1b1b1f'];
+    for (let r = 0; r < 5; r++) for (let c = 0; c < 4; c++) { g.fillStyle = can[(r * 3 + c) % can.length]; g.beginPath(); g.roundRect(276 + c * 28, 320 + r * 48, 20, 36, 5); g.fill(); g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(280 + c * 28, 324 + r * 48, 4, 26); g.fillStyle = '#c9ced6'; g.fillRect(272 + c * 28, 358 + r * 48, 28, 3); }
+    g.fillStyle = '#e8e8e4'; g.fillRect(398, 330, 40, 60); g.fillStyle = '#1b1b1f'; g.fillRect(410, 340, 16, 4); g.fillRect(404, 360, 28, 20); g.fillStyle = '#1b1b1f'; g.fillRect(280, 580, 100, 40);
+    // a drinks fridge door
+    { const gr = g.createLinearGradient(0, 256, 0, 512); gr.addColorStop(0, '#d9f1ff'); gr.addColorStop(.08, '#2a3a4a'); gr.addColorStop(1, '#1c2632'); g.fillStyle = gr; g.fillRect(448, 256, 256, 256); }
+    const bot = ['#e23b2f', '#3fae49', '#f2c11d', '#2f7fd8', '#f07a1c', '#f4f2ee', '#9b4ad1', '#26a9a0'];
+    for (let r = 0; r < 4; r++) { const y = 290 + r * 56; g.fillStyle = '#c9ced6'; g.fillRect(452, y + 44, 248, 4); for (let c = 0; c < 11; c++) { g.fillStyle = bot[(r * 5 + c * 3) % bot.length]; g.beginPath(); g.roundRect(458 + c * 22, y + 8, 15, 36, [6, 6, 2, 2]); g.fill(); g.fillRect(462 + c * 22, y + 2, 7, 8); } }
+    g.strokeStyle = '#8a9096'; g.lineWidth = 8; g.strokeRect(452, 260, 248, 248); g.fillStyle = '#c9ced6'; g.fillRect(684, 330, 8, 90);
+    // product facings: boxes on a shelf, and bags of crisps
+    for (const [x0, y0, bags] of [[704, 256, false], [704, 384, true]]) {
+      g.fillStyle = '#f1efe9'; g.fillRect(x0, y0, 320, 128); let x = x0 + 4;
+      const col = ['#e23b2f', '#2f7fd8', '#f2c11d', '#3fae49', '#f07a1c', '#9b4ad1', '#1d9bd1', '#d63a8a', '#7a4a26'];
+      while (x < x0 + 312) {
+        const w = bags ? 34 + Math.random() * 10 : 18 + Math.random() * 20, h = bags ? 84 + Math.random() * 18 : 60 + Math.random() * 46, c = col[(Math.random() * col.length) | 0], y = y0 + 112 - h;
+        g.fillStyle = c; if (bags) { g.beginPath(); g.roundRect(x, y, w, h, [10, 10, 4, 4]); g.fill(); g.fillStyle = 'rgba(255,255,255,.75)'; g.beginPath(); g.ellipse(x + w / 2, y + h * .45, w * .32, h * .16, 0, 0, 7); g.fill(); }
+        else { g.fillRect(x, y, w, h); g.fillStyle = 'rgba(255,255,255,.7)'; g.fillRect(x + 3, y + h * .3, w - 6, h * .18); g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(x + w - 3, y, 3, h); }
+        x += w + 2;
+      }
+      g.fillStyle = '#d8dbe0'; g.fillRect(x0, y0 + 112, 320, 16); g.fillStyle = '#ffd34a'; for (let k = 0; k < 8; k++) g.fillRect(x0 + 10 + k * 40, y0 + 115, 22, 10);
+    }
+    // the pump numbers
+    for (let i = 0; i < 3; i++) { g.fillStyle = '#d42b22'; g.fillRect(i * 64, 640, 64, 64); g.fillStyle = '#fff'; g.beginPath(); g.arc(i * 64 + 32, 672, 24, 0, 7); g.fill(); txt(String(i + 1), i * 64 + 32, 674, font(900, 40), '#d42b22'); }
+    // a poster in the window
+    g.fillStyle = '#ffd23a'; g.fillRect(192, 640, 256, 192); g.fillStyle = '#d42b22'; g.fillRect(192, 640, 256, 40); txt('TODAY', 320, 661, font(900, 32), '#fff');
+    txt('HOT DOG', 320, 708, font(900, 40), '#c8282a'); txt('$2.49', 320, 746, font(900, 40), '#1b1b1f'); txt('COFFEE  $1.99', 320, 796, font(800, 32), '#1b1b1f');
+    // awning stripes
+    for (let k = 0; k < 8; k++) { g.fillStyle = k % 2 ? '#f4f2ee' : '#d42b22'; g.fillRect(448 + k * 32, 640, 32, 64); }
+    // the till's screen
+    g.fillStyle = '#0b1f12'; g.fillRect(704, 640, 96, 64); txt('$0.00', 752, 672, font(800, 30), '#7dff8a');
+    // cigarettes and scratch cards behind the till
+    g.fillStyle = '#2a2b30'; g.fillRect(800, 640, 224, 128);
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 11; c++) { g.fillStyle = ['#f4f2ee', '#d42b22', '#2f7fd8', '#f2c11d', '#3fae49'][(r + c * 2) % 5]; g.fillRect(804 + c * 20, 646 + r * 30, 16, 24); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(804 + c * 20, 662 + r * 30, 16, 8); }
+    // hot dogs on the roller
+    g.fillStyle = '#c9ced6'; g.fillRect(448, 704, 256, 64); for (let k = 0; k < 9; k++) { g.fillStyle = '#a8552e'; g.beginPath(); g.roundRect(456 + k * 27, 716, 22, 40, 10); g.fill(); g.fillStyle = 'rgba(255,220,180,.4)'; g.fillRect(460 + k * 27, 720, 5, 32); }
+    // the small GAS sign for the pump tops, and AIR
+    g.fillStyle = '#d42b22'; g.fillRect(0, 704, 192, 64); pump(g, 34, 736, .45, '#fff'); txt('GAS', 118, 738, font(900, 46), '#fff');
+    g.fillStyle = '#2f7fd8'; g.fillRect(0, 768, 192, 64); txt('AIR · WATER', 96, 800, font(900, 34), '#fff');
+    // a cardboard box's side
+    g.fillStyle = '#c8975a'; g.fillRect(704, 768, 128, 96); g.fillStyle = '#e9d8a8'; g.fillRect(756, 768, 24, 96); g.strokeStyle = '#7a5a32'; g.lineWidth = 3; g.strokeRect(716, 800, 28, 22); txt('↑↑', 812, 812, font(900, 22), '#7a5a32');
+  }
+  drawAtlas();
+  const atlas = new THREE.CanvasTexture(atlasC); atlas.colorSpace = THREE.SRGBColorSpace; atlas.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { drawAtlas(); atlas.needsUpdate = true; });
+  const quv = (g, r) => { const [x, y, w, h] = r, uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (x + uv.getX(i) * w) / AT, 1 - (y + (1 - uv.getY(i)) * h) / AT); return g; };
+  // a picture on a flat face: ry 0 faces north (+z), PI/2 east (+x)
+  const sq = (r, w, h, x, y, z, ry = 0, rx = 0) => place(quv(new THREE.PlaneGeometry(w, h), r), x, y, z, 1, 1, 1, rx, ry, 0);
+  const SIGN = [], LABEL = [], L = [], LM = [], LI = [], LG = [], LIT = [];
+  const glassMat = new THREE.MeshStandardMaterial({ color: 0x9fc4dc, roughness: .05, metalness: .3, transparent: true, opacity: .26, depthWrite: false, side: THREE.DoubleSide });
+  const W = 0xece7dc, RED = 0xd42b22, YEL = 0xffc21a, DK = 0x2b2d32, GR = 0x9aa0a6, CON = 0xb9bcbf;
+  // ---- the forecourt: concrete slabs, painted arrows, oil stains
+  const slabTex = ctex(256, 256, (g, w) => {
+    g.fillStyle = '#c4c4c0'; g.fillRect(0, 0, w, w);
+    for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(${Math.random() < .5 ? '40,40,40' : '255,255,255'},${rand(.03, .09)})`; g.fillRect(Math.random() * w, Math.random() * w, rand(1, 3), rand(1, 3)); }
+    g.fillStyle = 'rgba(60,60,60,.35)'; g.fillRect(0, 0, w, 3); g.fillRect(0, 0, 3, w);
+  }, [27 / 4, 27 / 4]);
+  const fc = mesh(new THREE.PlaneGeometry(GAS.x1 - GAS.x0, GAS.z1 - GAS.z0), new THREE.MeshStandardMaterial({ map: slabTex, roughness: .9, ...decal }), (GAS.x0 + GAS.x1) / 2, .042, (GAS.z0 + GAS.z1) / 2, false);
+  fc.rotation.x = -Math.PI / 2; fc.userData.body = groundBody; pickables.push(fc);
+  { // arrows to show the way in (from the street) and out (to the avenue), parking bays, stains under the pumps
+    const arrow = (x, z, ry, s = 1) => { const sh = new THREE.Shape([[-.22, -1.3], [.22, -1.3], [.22, .2], [.6, .2], [0, 1.3], [-.6, .2], [-.22, .2]].map(([a, b]) => new THREE.Vector2(a * s, b * s))); const g = new THREE.ShapeGeometry(sh); g.rotateX(-Math.PI / 2); g.rotateY(ry); g.translate(x, .05, z); return g; };
+    for (const x of C.lanes) L.push([arrow(x, -102.8, 0), 0xf4f2ec]);
+    L.push([arrow(-133.5, -115.2, -Math.PI / 2), 0xf4f2ec], [arrow(-137.5, -115.2, -Math.PI / 2), 0xf4f2ec]);
+    for (let k = 0; k < 3; k++) L.push([bx(.12, .01, 4.6, -141.2 + k * 2.9, .05, -125.2), 0xf4f2ec]);
+    for (const x of GAS.PUMPS.map(p => p.x)) for (const s of [-1, 1]) L.push([cyl(.55 + Math.random() * .3, .004, x + s * 2.6, .05, -106.8 + rand(-1.2, 1.2), 0, 0, 18), 0x8e8e8a]);
+  }
+  // ---- the canopy: a deep red fascia with a yellow stripe, white underneath with lights, on slim posts in the islands
+  { const cx = (C.x0 + C.x1) / 2, cz = (C.z0 + C.z1) / 2, w = C.x1 - C.x0, d = C.z1 - C.z0, y = C.y;
+    L.push([bx(w, 1.2, d, cx, y + .6, cz), RED], [bx(w + .06, .12, d + .06, cx, y + .06, cz), YEL], [bx(w + .04, .1, d + .04, cx, y + 1.22, cz), 0xf4f2ee]);
+    LIT.push([bx(w - .3, .03, d - .3, cx, y - .005, cz), 0xd9dad6]);
+    for (const [sx, sz, ry, len] of [[cx, C.z1 + .01, 0, w], [cx, C.z0 - .01, Math.PI, w], [C.x1 + .01, cz, Math.PI / 2, d], [C.x0 - .01, cz, -Math.PI / 2, d]]) SIGN.push([sq(R.gas, Math.min(8.4, len * .72), 1.05, sx, y + .66, sz, ry), 0xffffff]);
+    for (const x of C.lanes) for (const z of [-109.6, -104.4]) LIT.push([bx(1.5, .04, 1.1, x, y - .045, z), 0xffffff]);
+    for (const p of GAS.PUMPS) for (const z of [p.z - 2.45, p.z + 2.45]) { L.push([bx(.34, y - .2, .34, p.x, .2 + (y - .2) / 2, z), 0xe4e6ea], [bx(.38, .5, .38, p.x, .45, z), RED]); gbox(.17, y / 2, .17, p.x, y / 2, z); }
+  }
+  // ---- the pump islands: striped kerbs, a pump with three nozzles each side, bollards, a bin and a bucket for the windscreen
+  const kerbTex = ctex(128, 128, (g, w) => { g.fillStyle = '#ffc21a'; g.fillRect(0, 0, w, w); g.fillStyle = '#1b1c20'; for (let i = -w; i < w * 2; i += 64) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + 32, 0); g.lineTo(i + 32 - w, w); g.lineTo(i - w, w); g.fill(); } }, [1, 1]);
+  const LK = [];
+  GAS.screenMeshes = [];
+  for (const p of GAS.PUMPS) {
+    const { x, z } = p, len = 6.6;
+    LK.push([uvBox(1.3, .2, len, x, .1, z), 0xffffff]); L.push([bx(1.26, .02, len - .04, x, .205, z), CON]);
+    gbox(.65, .1, len / 2, x, .1, z);
+    // the pump: a white body on a plinth with a red head, number and GAS on top
+    L.push([bx(.7, .14, 1.2, x, .27, z), GR], [bx(.52, 1.6, 1.0, x, 1.14, z), 0xf4f3ef], [bx(.56, .34, 1.06, x, 2.11, z), RED], [bx(.58, .04, 1.08, x, 1.92, z), YEL]);
+    gbox(.3, 1.15, .55, x, 1.15, z);
+    for (const s of [-1, 1]) {
+      const fx = x + s * .262, ry = s * Math.PI / 2;
+      L.push([bx(.02, .42, .5, fx, 1.56, z), 0x1b1c20], [bx(.02, .28, .8, fx, 1.0, z), 0xd9dbde]);
+      LABEL.push([sq(R.gasS, .58, .19, x + s * .283, 2.12, z - s * .12, ry), 0xffffff]);
+      const n = p.n - 1; LABEL.push([sq([n * 64, 640, 64, 64], .2, .2, x + s * .283, 2.12, z + s * .38, ry), 0xffffff]);
+      // three nozzles in their holsters, green, yellow and red, with hoses hanging in a loop
+      GAS.GRADES.forEach((G, i) => {
+        const nz = z - .28 + i * .28;
+        LM.push([bx(.08, .1, .12, fx + s * .05, 1.02, nz), G.hex], [beam(fx + s * .1, 1.07, nz, fx + s * .1, .9, nz + .02, .045), DK], [bx(.05, .05, .1, fx + s * .1, .87, nz + .04), G.hex]);
+        LM.push([beam(fx + s * .03, 1.82, nz, fx + s * .16, .55, nz, .035), DK], [beam(fx + s * .16, .55, nz, fx + s * .1, .88, nz, .035), DK]);
+      });
+      const sm = mesh(new THREE.PlaneGeometry(.36, .26), null, fx + s * .012, 1.58, z, false); sm.rotation.y = ry; sm.userData.pump = p; GAS.screenMeshes.push(sm);
+    }
+    // bollards at both ends, a bin and a bucket with a squeegee
+    for (const bz of [z - len / 2 - .35, z + len / 2 + .35]) { L.push([cyl(.11, 1.0, x, .5, bz, 0, 0, 14), YEL], [cyl(.115, .1, x, .72, bz, 0, 0, 14), 0x1b1c20], [cyl(.115, .1, x, .42, bz, 0, 0, 14), 0x1b1c20]); gbox(.11, .5, .11, x, .5, bz); }
+    L.push([cyl(.22, .75, x, .2 + .375, z + 1.25, 0, 0, 16, .2), 0x3a3d42], [cyl(.235, .06, x, .97, z + 1.25, 0, 0, 16), 0x2b2d32]); gbox(.22, .55, .22, x, .55, z + 1.25);
+    LM.push([cyl(.17, .3, x, .35, z - 1.3, 0, 0, 14, .14), 0x2f7fd8], [beam(x, .3, z - 1.3, x + .05, .9, z - 1.25, .03), DK], [bx(.24, .06, .04, x + .05, .92, z - 1.25), DK]);
+  }
+  const kerb = prop(LK, 0, 0, 0, new THREE.MeshStandardMaterial({ map: kerbTex, roughness: .6 }), groundBody, true); kerb.castShadow = false;
+  // the pumps' little screens: what you've pumped and what it costs, drawn on one picture
+  { const cv = document.createElement('canvas'); cv.width = 384; cv.height = 128; const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+    GAS.screen = { cv, tex, dirty: true };
+    GAS.PUMPS.forEach((p, i) => { p.shown = null; for (const m of GAS.screenMeshes) if (m.userData.pump === p) { const g = m.geometry, uv = g.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setX(k, (i + uv.getX(k)) / 3); m.material = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }); } });
+    const m0 = GAS.screenMeshes[0].material; for (const m of GAS.screenMeshes) m.material = m0;
+  }
+  // ---- the price sign on a pole at the corner, its faces to the street and the avenue
+  { const { x, z } = GAS.POLE, a = Math.PI / 4;
+    L.push([cyl(.16, 4.2, x, 2.1, z, 0, 0, 14), 0x8a9096], [bx(1.9, .45, 1.9, x, .22, z), 0x9a9690], [bx(1.7, .05, 1.7, x, .46, z), 0x5d4630]);
+    for (const [ox, oz] of [[.45, .3], [-.4, -.35], [.3, -.5]]) L.push([leafBall(.38, 1, ox * 9), 0x4f8c37]), L[L.length - 1][0].translate(x + ox, .75, z + oz);
+    const sw = 1.5, sh = 2.25, sy = 4.2 + sh / 2 - .1;
+    L.push([place(new THREE.BoxGeometry(sw + .16, sh + .16, .3), x, sy, z, 1, 1, 1, 0, a, 0), RED]);
+    for (const s of [1, -1]) SIGN.push([sq(R.price, sw, sh, x + Math.sin(a) * .155 * s, sy, z + Math.cos(a) * .155 * s, a + (s < 0 ? Math.PI : 0)), 0xffffff]);
+    gbox(.16, 2.1, .16, x, 2.1, z); gbox(.95, .23, .95, x, .23, z);
+  }
+  // ---- the shop: cream walls, a red fascia with the Shop sign, big windows, striped awnings, glass double doors
+  { const { x0, x1, z0, z1, h } = S, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, t = .25, wx = x1 - x0, dz = z1 - z0;
+    const dl = D.x - D.w / 2, dr = D.x + D.w / 2, fz = z1 - t / 2;
+    // back and side walls, and the roof with a low wall round it
+    L.push([bx(wx, h, t, cx, h / 2, z0 + t / 2), W], [bx(t, h, dz, x0 + t / 2, h / 2, cz), W], [bx(t, h, dz, x1 - t / 2, h / 2, cz), W]);
+    L.push([bx(wx, .25, dz, cx, h - .125, cz), 0xd9d4ca], [bx(wx + .2, .55, .2, cx, h + .27, z1 - .1), W], [bx(wx + .2, .55, .2, cx, h + .27, z0 + .1), W], [bx(.2, .55, dz, x0 + .1, h + .27, cz), W], [bx(.2, .55, dz, x1 - .1, h + .27, cz), W]);
+    // the front: knee walls under the windows, the windows, a red fascia band from the top of the windows up
+    for (const [a, b] of [[x0, dl], [dr, x1]]) {
+      const w = b - a, mx = (a + b) / 2;
+      L.push([bx(w, .5, t, mx, .25, fz), W]); LG.push([bx(w, 2.25, .04, mx, .5 + 1.125, fz), 0xffffff]);
+      for (let k = 0; k <= Math.round(w / 1.6); k++) LM.push([bx(.08, 2.3, .12, a + k * w / Math.round(w / 1.6), .5 + 1.125, fz), DK]);
+      LM.push([bx(w, .08, .14, mx, .5, fz), DK], [bx(w, .1, .14, mx, 2.75, fz), DK]);
+      gbox(w / 2, 1.4, t / 2, mx, 1.4, fz);
+      // a striped awning over each run of windows, its front edge hanging down
+      const n = Math.max(1, Math.round(w / 1.4)), sw = w / n;
+      for (let k = 0; k < n; k++) { const ax = a + sw * (k + .5); SIGN.push([sq(R.awn, sw, 1.15, ax, 3.0, z1 + .46, 0, -1.05), 0xffffff], [sq(R.awn, sw, .22, ax, 2.66, z1 + .93), 0xffffff]); }
+    }
+    LM.push([bx(.12, 2.5, .16, dl, 1.25, fz), DK], [bx(.12, 2.5, .16, dr, 1.25, fz), DK], [bx(D.w + .12, .12, .16, D.x, 2.46, fz), DK]);
+    LG.push([bx(D.w, .3, .04, D.x, 2.64, fz), 0xffffff]);
+    L.push([bx(wx, h - 2.8, t, cx, 2.8 + (h - 2.8) / 2, fz), RED], [bx(wx + .02, .12, t + .02, cx, 2.86, fz), YEL]);
+    SIGN.push([sq(R.shop, 4.4, 1.1, cx, 3.72, z1 + .01), 0xffffff]);
+    SIGN.push([sq(R.open, .8, .3, dl - .9, 2.2, fz - .04, Math.PI), 0xffffff], [sq(R.open, .8, .3, dl - .9, 2.2, fz + .03), 0xffffff]);
+    LABEL.push([sq(R.poster, .72, .54, dr + 1.6, 1.55, fz + .03), 0xffffff], [sq(R.poster, .72, .54, x0 + 1.3, 1.5, fz + .03), 0xffffff]);
+    // walls you bump into (the front's two runs are above)
+    gbox(wx / 2, h / 2, t / 2, cx, h / 2, z0 + t / 2); gbox(t / 2, h / 2, dz / 2, x0 + t / 2, h / 2, cz); gbox(t / 2, h / 2, dz / 2, x1 - t / 2, h / 2, cz);
+    gbox(wx / 2, .15, dz / 2, cx, h - .15, cz); gbox(D.w / 2, (h - 2.4) / 2, t / 2, D.x, 2.4 + (h - 2.4) / 2, fz);
+  }
+  // ---- outside the shop: the ICE freezer, the drinks machine, bins, planters, an air and water stand, a skip round the side
+  { const fz = S.z1 + .45;
+    const ix = GAS.ICE.x; L.push([bx(2, 1.15, .8, ix, .575, fz), 0xf4f6f8], [bx(2.04, .1, .84, ix, 1.2, fz), 0x1f6fd1], [bx(2, .1, .82, ix, .05, fz), 0x8a9096]);
+    SIGN.push([sq(R.ice, 1.5, .56, ix, .7, fz + .41), 0xffffff]); gbox(1, .62, .42, ix, .62, fz);
+    const vx = GAS.VEND.x; L.push([bx(1.0, 1.95, .8, vx, .975, fz), 0xa61d1f]); SIGN.push([sq(R.vend, .94, 1.88, vx, .99, fz + .41), 0xffffff]); gbox(.5, .98, .42, vx, .98, fz);
+    for (const [bx0, c] of [[S.x0 + 4.4, 0x3a3d42], [S.x1 - 1.9, 0x2f7d3a]]) { L.push([cyl(.27, .85, bx0, .425, S.z1 + .5, 0, 0, 16, .24), c], [cyl(.29, .07, bx0, .88, S.z1 + .5, 0, 0, 16), 0x2b2d32]); gbox(.27, .45, .27, bx0, .45, S.z1 + .5); }
+    for (const [px, pz, w, d] of [[S.x0 + .55, S.z1 + .55, .9, .9], [S.x1 - .55, S.z1 + .55, .9, .9], [GAS.x0 + .5, -108, .8, 12]]) {
+      L.push([bx(w, .5, d, px, .25, pz), 0x9a9690], [bx(w - .1, .04, d - .1, px, .5, pz), 0x5d4630]); gbox(w / 2, .25, d / 2, px, .25, pz);
+      for (let k = 0; k < Math.max(1, Math.round(d / 1.2)); k++) { const g = leafBall(.42, 1, px * 3 + k); g.translate(px + rand(-.05, .05), .82, pz - d / 2 + (k + .5) * d / Math.max(1, Math.round(d / 1.2))); L.push([g, k % 2 ? 0x4f8c37 : 0x3f7a2f]); }
+    }
+    const ax = GAS.x1 - .9, az = -122.5; L.push([bx(.6, 1.3, .45, ax, .65, az), 0x2f7fd8], [cyl(.012, .9, ax - .2, .5, az + .3, 1.2, 0, 6), DK]); LABEL.push([sq(R.air, .56, .19, ax, 1.12, az + .23), 0xffffff]); gbox(.3, .65, .23, ax, .65, az);
+    L.push([bx(2.0, 1.25, 1.2, -133.4, .7, GAS.z0 + .8), 0x2f6a3a], [bx(2.1, .08, 1.3, -133.4, 1.36, GAS.z0 + .8), 0x24552e], [cyl(.1, .06, -134.2, .06, GAS.z0 + .5, Math.PI / 2, 0, 10), DK], [cyl(.1, .06, -132.6, .06, GAS.z0 + .5, Math.PI / 2, 0, 10), DK]);
+    gbox(1, .7, .6, -133.4, .7, GAS.z0 + .8);
+  }
+  // ---- inside: a tiled floor, lights in the ceiling, fridges along the back, two runs of shelves, the counter and till
+  { const { x0, x1, z0, z1 } = S, t = .25, ix0 = x0 + t, ix1 = x1 - t, iz0 = z0 + t, iz1 = z1 - t;
+    const tileTex = ctex(128, 128, (g, w) => { g.fillStyle = '#eceae4'; g.fillRect(0, 0, w, w); g.fillStyle = '#d2cfc6'; g.fillRect(0, 0, w / 2, w / 2); g.fillRect(w / 2, w / 2, w / 2, w / 2); g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(0, 0, w, 2); g.fillRect(0, 0, 2, w); }, [(ix1 - ix0) / 1.2, (iz1 - iz0) / 1.2]);
+    const fl = mesh(new THREE.PlaneGeometry(ix1 - ix0, iz1 - iz0), new THREE.MeshStandardMaterial({ map: tileTex, roughness: .35, ...decal }), (ix0 + ix1) / 2, .06, (iz0 + iz1) / 2, false);
+    fl.rotation.x = -Math.PI / 2; fl.receiveShadow = false; fl.userData.body = groundBody; pickables.push(fl);
+    LI.push([bx(1.6, .02, 1.0, D.x, .07, iz1 - .7), 0x3a3d42]);
+    LIT.push([bx(ix1 - ix0, .02, iz1 - iz0, (ix0 + ix1) / 2, S.h - .26, (iz0 + iz1) / 2), 0xd8d6cf]);
+    for (const x of [-155, -151, -147, -143.5]) for (const z of [-125, -121]) LIT.push([bx(1.2, .03, .6, x, S.h - .29, z), 0xffffff]);
+    // fridges full of drinks along the back wall
+    const F = GAS.FRIDGE; LI.push([bx(F.x1 - F.x0, 2.25, .8, (F.x0 + F.x1) / 2, 1.125, iz0 + .4), 0xd9dbde], [bx(F.x1 - F.x0, .3, .82, (F.x0 + F.x1) / 2, 2.1, iz0 + .4), RED]);
+    const nd = 4, dw = (F.x1 - F.x0) / nd; for (let k = 0; k < nd; k++) SIGN.push([sq(R.fridge, dw - .06, 1.7, F.x0 + dw * (k + .5), 1.05, iz0 + .81), 0xffffff]);
+    gbox((F.x1 - F.x0) / 2, 1.125, .4, (F.x0 + F.x1) / 2, 1.125, iz0 + .4);
+    // a tall shelf on the west wall and two runs of shelves (gondolas), stocked on both sides
+    const shelfUnit = (x, z, w, d, h, faces) => {
+      LI.push([bx(w, h, d, x, h / 2, z), 0xf2f2ef], [bx(w + .04, .06, d + .04, x, h, z), 0xd8dbe0]);
+      const tiers = Math.floor((h - .05) / .48);
+      for (const [fx, fz, ry, len] of faces) for (let k = 0; k < tiers; k++) LABEL.push([sq(k % 2 ? R.chips : R.shelf, len, .44, fx, .28 + k * .48, fz, ry), 0xffffff]);
+      gbox(w / 2, h / 2, d / 2, x, h / 2, z);
+    };
+    const WS = GAS.WSHELF; shelfUnit(WS.x, WS.z, .5, WS.d, 1.8, [[WS.x + .26, WS.z, Math.PI / 2, WS.d]]);
+    for (const Gd of GAS.GONDOLAS) shelfUnit(Gd.x, Gd.z, 1.0, Gd.d, 1.5, [[Gd.x + .51, Gd.z, Math.PI / 2, Gd.d], [Gd.x - .51, Gd.z, -Math.PI / 2, Gd.d], [Gd.x, Gd.z + Gd.d / 2 + .01, 0, .96], [Gd.x, Gd.z - Gd.d / 2 - .01, Math.PI, .96]]);
+    // the counter with the till on it, sweets on the front, cigarettes and cards on the wall behind
+    const K = GAS.COUNTER, kx = (K.x0 + K.x1) / 2;
+    LI.push([bx(K.x1 - K.x0, 1.0, .8, kx, .5, K.z), RED], [bx(K.x1 - K.x0 + .06, .06, .9, kx, 1.03, K.z), 0x2b2d32], [bx(K.x1 - K.x0, .12, .04, kx, .9, K.z + .41), YEL]);
+    LI.push([bx(.42, .14, .36, GAS.TILL.x, 1.13, K.z - .05), 0x2b2d32], [bx(.3, .2, .04, GAS.TILL.x, 1.32, K.z - .2, -.3), 0x1b1c20], [bx(.16, .26, .04, GAS.TILL.x + .3, 1.19, K.z + .3), 0x1b1c20]);
+    LABEL.push([sq(R.reg, .26, .17, GAS.TILL.x, 1.33, K.z - .225, Math.PI, .3), 0xffffff]);
+    LI.push([bx(.7, .35, .3, K.x0 + .55, 1.23, K.z + .15), 0xc9ced6]); LABEL.push([sq(R.chips, .66, .3, K.x0 + .55, 1.23, K.z + .31), 0xffffff]);
+    gbox((K.x1 - K.x0) / 2, .55, .4, kx, .55, K.z);
+    LI.push([bx(.45, 2.0, 3.8, ix1 - .225, 1.0, -124.1), 0x3a3d42]); LABEL.push([sq(R.cigs, 3.6, 1.6, ix1 - .46, 1.25, -124.1, -Math.PI / 2), 0xffffff]); gbox(.225, 1, 1.9, ix1 - .225, 1, -124.1);
+    // coffee and a hot dog roller on a side counter, and boxes of stock waiting in the corner
+    const H = GAS.COFFEE; LI.push([bx(H.x1 - H.x0, .95, .7, (H.x0 + H.x1) / 2, .475, iz0 + .35), 0x7a4a2a], [bx(H.x1 - H.x0 + .04, .05, .74, (H.x0 + H.x1) / 2, .97, iz0 + .35), 0x2b2d32]);
+    LI.push([bx(.5, .7, .45, H.x0 + .4, 1.35, iz0 + .3), 0x1b1c20], [bx(.2, .08, .2, H.x0 + .4, 1.1, iz0 + .42), 0x8a9096], [bx(.75, .25, .45, H.x1 - .55, 1.12, iz0 + .35), 0xc9ced6]);
+    LABEL.push([sq(R.roll, .72, .18, H.x1 - .55, 1.16, iz0 + .58), 0xffffff]);
+    gbox((H.x1 - H.x0) / 2, .7, .35, (H.x0 + H.x1) / 2, .7, iz0 + .35);
+    const B = GAS.STOCK; for (const [ox, oy, oz, s] of [[0, .25, 0, .5], [.55, .25, .05, .5], [.05, .75, .02, .48], [.5, .72, 0, .44], [.25, 1.17, .03, .42]]) {
+      LI.push([bx(s, s, s, B.x + ox, oy, B.z + oz, 0, (ox * 7) % .3), 0xc8975a], [bx(s * .2, s + .005, s + .005, B.x + ox, oy, B.z + oz, 0, (ox * 7) % .3), 0xe9d8a8]); }
+    gbox(.55, .7, .35, B.x + .27, .7, B.z);
+  }
+  // ---- the glass double doors: each swings out on its hinge, and the gap between them is solid until they're open
+  { const fz = S.z1 - .12, hw = D.w / 2, mk = s => {
+      const g = new THREE.Group(); g.position.set(D.x + s * hw, 0, fz);
+      const fr = [[bx(.07, 2.32, .06, -s * .035, 1.2, 0), DK], [bx(.07, 2.32, .06, -s * (hw - .035), 1.2, 0), DK], [bx(hw, .08, .06, -s * hw / 2, .08, 0), DK], [bx(hw, .08, .06, -s * hw / 2, 2.32, 0), DK], [bx(hw - .1, .14, .07, -s * hw / 2, .36, 0), DK], [bx(.04, .38, .1, -s * (hw - .16), 1.15, .02), 0xc9ced6]];
+      mesh(bake(fr), pmat(.4, .3), 0, 0, 0, true, g); mesh(new THREE.BoxGeometry(hw - .1, 2.1, .02).translate(-s * hw / 2, 1.24, 0), glassMat, 0, 0, 0, false, g);
+      scene.add(g); return g; };
+    GAS.doorL = mk(-1); GAS.doorR = mk(1); GAS.doorBody = sbox(hw, 1.2, .1, D.x, 1.2, fz); GAS.doorAng = 0; GAS.doorGoal = 0;
+  }
+  // everything above, in a handful of meshes
+  const opq = prop(L, 0, 0, 0, pmat(.62)); opq.castShadow = true;
+  const met = prop(LM, 0, 0, 0, pmat(.38, .45)); met.castShadow = true;
+  const inn = prop(LI, 0, 0, 0, pmat(.55)); inn.receiveShadow = false; inn.castShadow = false;
+  const signMat = new THREE.MeshStandardMaterial({ map: atlas, roughness: .5, emissive: 0xffffff, emissiveMap: atlas, emissiveIntensity: .5, side: THREE.DoubleSide });
+  const sg = prop(SIGN, 0, 0, 0, signMat, groundBody, true); sg.castShadow = false;
+  const lb = prop(LABEL, 0, 0, 0, new THREE.MeshStandardMaterial({ map: atlas, roughness: .6, emissive: 0xffffff, emissiveMap: atlas, emissiveIntensity: .18 }), groundBody, true); lb.castShadow = false; lb.receiveShadow = false;
+  const gl = mesh(bake(LG), glassMat, 0, 0, 0, false); gl.renderOrder = 2;
+  mesh(bake(LIT), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), 0, 0, 0, false);
+  GAS.atlas = atlas; GAS.sq = sq; world.addBody(GB);
 }
 { // boxing ring
   const R = { x: -2, z: -30 }, h = 3.5, top = 1.0, pr = h - .25, L = [], AP = 0x1f3a66, CAN = 0xd6dade, RED = 0xc8302a, BLU = 0x2a5fc8, WH = 0xf2f2f2;
@@ -1666,12 +1987,12 @@ const ROLES = {
   hero: { persona: null, skin: 0xefb88d, hair: 0x6a3d20, iris: 0x3a2418, torso: 0x3466c9, top2: 0x2a55ad, sleeve: 0x3466c9, cuff: 0xf2f2ee, glove: 0x1f1f22, pants: 0x4a3a2c, pants2: 0x3d2f23, sock: 0xf4f2ee, shoe: 0x7a4a2a, shoe2: 0x7a4a2a, sole: 0x3a2414, hat: 0x3c63c9, hat2: 0x2e4fa8, gear: 0x2c3652, gear2: 0xf6c21b,
     f: 'capBack messy hooddown cuffs gloves shorts cargo socks boots backpack packstar' },
 };
-const CAST = ['worker', 'chef', 'hoodie', 'varsity', 'police', 'scientist', 'delivery', 'ninja'];
+const CAST = ['worker', 'chef', 'hoodie', 'varsity', 'police', 'scientist', 'delivery', 'ninja'], NEXT_ROLE = { r: null };
 const SKIN = [0xefb98f, 0xe2a77c, 0xc98d62, 0xa86f48, 0x845436, 0xf4c4a0];
 function makeLook(id, player) {
-  const role = player ? 'hero' : CAST[(id - 1) % CAST.length], R = ROLES[role], L = { role, ...R, f: new Set(R.f.split(' ')) };
+  const role = player ? 'hero' : NEXT_ROLE.r || CAST[(id - 1) % CAST.length], R = ROLES[role], L = { role, ...R, f: new Set(R.f.split(' ')) };
   // a second worker or chef is someone else in the same uniform
-  const lap = player ? 0 : Math.floor((id - 1) / CAST.length);
+  const lap = player || NEXT_ROLE.r ? 0 : Math.floor((id - 1) / CAST.length);
   if (lap) { L.skin = SKIN[(id * 5 + lap) % SKIN.length]; if (L.hair !== 0xef5fa6) L.hair = [0x2a1c14, 0x4b2e1b, 0x7a4a26, 0x1b1b1f][(id + lap) % 4]; }
   return L;
 }
@@ -2141,7 +2462,7 @@ class Dummy {
     for (const n of PART_NAMES) this.cond[n] = 100;
     this.ko = false; this.koSprite.visible = false; this.flopped = false; this.stamina = 100; this.balance = 100;
     if (!this.active) this.setState('getup');
-    const p = this.parts.pelvis.position; if (!this.player && (Math.hypot(p.x, p.z) > 70 || p.y > 30)) this.teleport();
+    const p = this.parts.pelvis.position; if (this.staff) Gas.home(this); else if (!this.player && (Math.hypot(p.x, p.z) > 70 || p.y > 30)) this.teleport();
   }
   teleport(r0 = 6) {
     const a = rand(0, 6.28), r = rand(0, r0), p = this.parts.pelvis.position, dx = Math.cos(a) * r - p.x, dz = Math.sin(a) * r - p.z;
@@ -2351,7 +2672,7 @@ class Dummy {
     }
     if (this.player) weaponArms(A, Q, dt);
     fistArms(this, A, Q, dt);
-    jobArms(this, A, Q, dt);
+    jobArms(this, A, Q, dt); gasArms(this, A, Q, dt);
     kickLeg(this, A, Q, dt);
     let hy = 0, hp = -.04 - (this.persona.slouch || 0);
     if (this.lookAt) { const h = P.head.position, L = this.lookAt, vx = L.x - h.x, vy = L.y - h.y, vz = L.z - h.z, lx = vx * cy - vz * sy, lz = vx * sy + vz * cy;
@@ -2838,7 +3159,7 @@ const Mind = {
     const M = d.mind, pel = d.parts.pelvis.position;
     let l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
     // (walking to a spot, look ahead only as far as the spot: a seat's bench just past it isn't in the way)
-    const reach = /^(seat|job|food|walk|go|chat)$/.test(M.mode) ? Math.min(1.6, Math.max(.5, l + .3)) : 1.6;
+    const reach = /^(seat|job|food|walk|go|chat|gas)$/.test(M.mode) ? Math.min(1.6, Math.max(.5, l + .3)) : 1.6;
     for (const o of dummies) {
       if (o === d) continue; const q = o.parts.pelvis.position, ox = pel.x - q.x, oz = pel.z - q.z, r = Math.hypot(ox, oz);
       if (r < 1.3 && r > .01) { const k = (1.3 - r) * 1.5 / r; dx += ox * k; dz += oz * k; }
@@ -2935,6 +3256,7 @@ const Mind = {
         break;
       }
       case 'job': Jobs.work(d, dt, walk); break;
+      case 'gas': Gas.think(d, dt, walk); break;
       case 'food': Jobs.food(d, dt, walk); break;
       case 'respond': Jobs.respond(d, dt); break;
       case 'dodge':
@@ -2992,6 +3314,7 @@ const Mind = {
   hear(d, x, y, z, kind) {
     const M = d.mind, P = d.persona, pel = d.parts.pelvis.position, dist = Math.hypot(x - pel.x, z - pel.z);
     if (!d.active || d.state === 'getup') return;
+    if (d.staff && Gas.robbing && Gas.robbing.d === d) return;
     Mind.glance(d, x, y, z, 2.2);
     if (Jobs.hear(d, x, z, kind, dist)) return;
     if (kind === 'horn') return;
@@ -3154,6 +3477,7 @@ const Jobs = {
   },
   // a free moment: eat if hungry, sit down if tired, go to work if it's time
   next(d) {
+    if (d.staff) return Gas.resume(d);
     const M = d.mind, N = d.need, J = d.job;
     if (!N || d.armGone || d.noLegs || dropped(d) || d.sore || d.legShot.L || d.legShot.R) return false;
     if (N.food > 70 && Jobs.goEat(d)) return true;
@@ -3228,7 +3552,7 @@ const Jobs = {
     if (thru === !!d.legsThru) return; d.legsThru = thru;
     for (const n of ['thighL', 'thighR', 'shinL', 'shinR', 'footL', 'footR']) { const b = d.parts[n]; if (!b || b.lost) continue; if (thru) { b.legMask0 = b.collisionFilterMask; b.collisionFilterMask &= ~TABLE_G; } else b.collisionFilterMask = b.legMask0 ?? -1; }
   },
-  crouch(d) { const M = d.mind, J = d.job; return M.mode === 'job' && M.working && J ? (J.def.courier ? .5 : J.spot && J.spot.h < .8 ? .18 : 0) : 0; },
+  crouch(d) { const M = d.mind, J = d.job; if (M.mode === 'gas') return Gas.crouch(d); return M.mode === 'job' && M.working && J ? (J.def.courier ? .5 : J.spot && J.spot.h < .8 ? .18 : 0) : 0; },
   stuck(d, dt) {
     const M = d.mind, pel = d.parts.pelvis.position;
     if ((M.stuckT += dt) > 3) { M.stuckT = 0; const moved = Math.hypot(pel.x - M.lastX, pel.z - M.lastZ); M.lastX = pel.x; M.lastZ = pel.z; return moved < .45; }
@@ -3301,11 +3625,12 @@ const Jobs = {
     return true;
   },
   respond(d, dt) {
-    const M = d.mind, pel = d.parts.pelvis.position, pl = player, fight = pl && !pl.dead && !pl.inCar && pl.fightT > 0;
+    const M = d.mind, pel = d.parts.pelvis.position, pl = player, wanted = pl && !pl.dead && !pl.inCar && simT < (pl.wantedT || 0), fight = pl && !pl.dead && !pl.inCar && (pl.fightT > 0 || wanted);
     if (M.t <= 0 || dropped(d)) { say(d, 'copDone', true); M.mode = 'idle'; M.t = rand(1, 2); return; }
     const q = fight ? pl.parts.pelvis.position : null, gx = q ? q.x : M.goal[0], gz = q ? q.z : M.goal[1], dx = gx - pel.x, dz = gz - pel.z, dist = Math.hypot(dx, dz);
     if (fight) M.t = Math.max(M.t, 5);
-    if (dist > 4.5) { Mind.steer(d, dx, dz, dt); d.want.speed = 3.3 * d.persona.speed; }
+    if (dist > (wanted ? 1.6 : 4.5)) { Mind.steer(d, dx, dz, dt); d.want.speed = 3.3 * d.persona.speed * (wanted ? 1.3 : 1); if (wanted && Math.random() < dt * .25) say(d, 'copWarn'); }
+    else if (wanted) { Gas.arrest(d); return; }
     else { d.want.speed = 0; d.faceTo = Math.atan2(dx, dz); if (Math.random() < dt * .3) say(d, 'copWarn'); }
     M.alertT = Math.max(M.alertT || 0, simT + .5);
     if (pl && Math.hypot(pl.parts.pelvis.position.x - pel.x, pl.parts.pelvis.position.z - pel.z) < 20) { const h = pl.parts.head.position; Mind.glance(d, h.x, h.y, h.z, .4); }
@@ -3327,6 +3652,7 @@ const Jobs = {
     if (d.state === 'crawl' || dropped(d)) return ['Hurt', null];
     if (!d.active) return ['Knocked down', null];
     if (M.mode === 'respond') return ['Alert', 'alert'];
+    if (M.mode === 'gas') return Gas.mood(d);
     if (simT < (M.alertT || 0)) return ['Alert', 'alert'];
     if (M.mode === 'flee' || M.mode === 'dodge') return ['Scared', null];
     if (M.mode === 'film') return ['Filming', null];
@@ -3525,7 +3851,7 @@ function letGo(d, throwIt) {
   } else if (h.d) h.d.fall(1);
 }
 function spawnDummy(x, y, z, yaw = rand(0, 6.28)) {
-  const max = coarse ? 9 : 12, npcs = dummies.filter(d => !d.player);
+  const max = coarse ? 9 : 12, npcs = dummies.filter(d => !d.player && !d.staff);
   if (npcs.length >= max) { (npcs.find(d => d.ko) || npcs[0]).remove(); }
   return new Dummy(x, y, z, yaw);
 }
@@ -3799,7 +4125,7 @@ async function loadModels() {
     // models/index.json says where each role's file lives (next to it, or wherever the host keeps big files)
     let where = {}; try { const r = await fetch(new URL('index.json', base)); if (r.ok) where = await r.json(); } catch (e) {}
     const src = r => new URL(typeof where[r] === 'string' ? where[r] : r + '.glb', base).href;
-    await Promise.all([...['hero', ...CAST].map(r => loader.loadAsync(src(r)).then(g => {
+    await Promise.all([...['hero', ...CAST, 'attendant'].map(r => loader.loadAsync(src(r)).then(g => {
       MODELS[r] = kitFrom(g); for (const d of dummies) if (d.look.role === r) dress(d);
     }).catch(e => console.warn('model for ' + r + ' not loaded; using the drawn one', e))), loadCritters(loader, src)]);
   } catch (e) { console.warn('models not available; using the drawn cast', e); }
@@ -6671,6 +6997,7 @@ function useContext() {
   if (player.state === 'sit') return { id: 'stand', label: 'Stand', ic: UI_IC.stand, act: () => standUp(player) };
   if (!player.active) return null;
   if (player.hold) return { id: 'drop', label: 'Drop', ic: UI_IC.drop, act: () => letGo(player) };
+  if (!fistMode()) { const g = Gas.useCtx(); if (g) return g; }
   if (state.tool === 'grab') { const d = punchTarget(); if (d || fistMode()) return { id: 'punchP', label: 'Punch', ic: UI_IC.punch, act: () => punchPerson() }; }
   const p = player.parts.pelvis.position;
   const S = nearSeat(p.x, p.z, 1.5, player);
@@ -7079,7 +7406,7 @@ function resetYard() {
   for (const r of rockets.splice(0)) scene.remove(r.obj);
   for (const b of balloons.slice()) popBalloon(b, true);
   for (const d of dummies.slice()) d.remove();
-  clearWeaponMess(); clearGore(); buildCrates(); resetLoose(); resetCritters(); Jobs.reset(); spawnStart(); toast('Yard reset', 'small');
+  Gas.reset(); clearWeaponMess(); clearGore(); buildCrates(); resetLoose(); resetCritters(); Jobs.reset(); spawnStart(); toast('Yard reset', 'small');
 }
 function setIcons(on) { state.icons = on; store.set('icons', on); $('#iconLbl').textContent = on ? 'On' : 'Off'; $('#bIcons').setAttribute('aria-pressed', on); }
 setIcons(state.icons);
@@ -7152,14 +7479,15 @@ addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   keys[e.code] = true; initAudio(); hideHint();
   if (DRIVE.car) {
-    if (!e.repeat) { if (e.code === 'KeyE' || e.code === 'KeyF') exitCar(); else if (e.code === 'KeyR') respawnCar(); else if (e.code === 'KeyH') carHorn(); else if (e.code === 'KeyC') { DRIVE.view = (DRIVE.view + 1) % 3; store.set('carView', DRIVE.view); } }
+    if (!e.repeat) { if (e.code === 'KeyG') Gas.fillBtn(); else if (e.code === 'KeyE' || e.code === 'KeyF') exitCar(); else if (e.code === 'KeyR') respawnCar(); else if (e.code === 'KeyH') carHorn(); else if (e.code === 'KeyC') { DRIVE.view = (DRIVE.view + 1) % 3; store.set('carView', DRIVE.view); } }
     if (e.code === 'Escape') openMenu(null); if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault(); return;
   }
-  if (e.code === 'KeyE' && !e.repeat && player && !player.hold) { const c = carNear(); if (c) { enterCar(c); return; } }
+  if (e.code === 'KeyE' && !e.repeat && player && !player.hold) { const c = carNear(), g = Gas.useCtx(); if (c && !g) { enterCar(c); return; } }
+  if (e.code === 'KeyQ' && !e.repeat) Gas.rob();
   const ki = TOOL_KEYS.indexOf(e.key); if (ki >= 0 && TOOLS[ki]) pickTool(TOOLS[ki].id);
   if (e.code === 'KeyV') toggleScan(); if (e.code === 'KeyR') reviveAll(); if (e.code === 'KeyL') openMenu('lab'); if (e.code === 'KeyE' && !e.repeat) doUse(); if (e.code === 'KeyG' && !e.repeat) grabOrThrow(); if (e.code === 'KeyT') openMenu('tools');
   if (e.code === 'Space' && !e.repeat) pin.jumpAt = simT; if (e.code === 'KeyX' && !e.repeat) toggleFlop(); if (e.code === 'KeyC' && !e.repeat) setView(!fp); if (e.code === 'KeyF' && !e.repeat) push(); if (e.code === 'KeyB' && !e.repeat) useSkill(); if (e.code === 'KeyK' && !e.repeat) kickPerson(); if (e.code === 'KeyH' && !e.repeat) gunReload();
-  if (e.code === 'Escape') { openMenu(null); toggleScan(false); }
+  if (e.code === 'Escape') { openMenu(null); toggleScan(false); Gas.closeMenu(); }
   if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
@@ -7824,7 +8152,7 @@ function fixCar(c, x, z, yaw) {
 }
 function respawnCar() {
   const c = DRIVE.car; if (!c) return; const p = c.body.position, s = freeSpot(p.x, p.z, 2.4) || [c.home[0], c.home[1]];
-  fixCar(c, s[0], s[1], carYaw(c)); DRIVE.camYaw = carYaw(c); DRIVE.lyaw = DRIVE.lpitch = 0; sfx.ding();
+  fixCar(c, s[0], s[1], carYaw(c)); if ((c.fuel ?? 1) < .1) c.fuel = .1; DRIVE.camYaw = carYaw(c); DRIVE.lyaw = DRIVE.lpitch = 0; sfx.ding();
 }
 // the nearest car you could get into
 function carNear() {
@@ -7879,13 +8207,14 @@ function tickCars(dt) {
       const k = keys, gas = DRIVE.gas || k.KeyW || k.ArrowUp, br = DRIVE.brake || k.KeyS || k.ArrowDown;
       const L = DRIVE.left || k.KeyA || k.ArrowLeft, R = DRIVE.right || k.KeyD || k.ArrowRight; hand = DRIVE.hand || k.Space;
       steer = ((L ? 1 : 0) - (R ? 1 : 0)) * .56 / (1 + Math.abs(vF) / 9);
-      const pw = c.dead ? 0 : CAR.power * (c.dmg > 70 ? .55 : 1);
+      const pw = c.dead || c.fuel <= 0 ? 0 : CAR.power * (c.dmg > 70 ? .55 : 1) * (c.boost || 1);
       if (gas) { if (vF < -1.5) brk = CAR.brake; else eng = pw * (1 - clamp(vF / CAR.vmax, 0, 1)); }
       // traction control: the back wheels spinning or sliding sideways under power gets less of it, so Gas in a bend
       // doesn't spin you round (the handbrake still does)
       if (eng > 0 && !hand) { b.vectorToWorldFrame(_cxa, _crt); const rearLat = b.velocity.dot(_crt) - CAR.wheelZ * b.angularVelocity.y; if (Math.abs(rearLat) > 1.1) eng *= .35; }
       if (br) { if (vF > 1.2) brk = CAR.brake; else eng = -pw * .5 * (1 - clamp(-vF / 13, 0, 1)); }
       if (!gas && !br) brk = 1.6;
+      Gas.burn(c, eng / CAR.power, dt);
       DRIVE.gear = vF < -.5 && br ? 'R' : 'D'; DRIVE.speed = Math.abs(vF);
       c.brakeOn = !!((br && vF > -.5) || (gas && vF < -1.5) || hand); c.revOn = DRIVE.gear === 'R'; c.gasOn = eng > 0;
       b.wakeUp();
@@ -7928,6 +8257,7 @@ function carVisuals(dt, t) {
     const c = DRIVE.car, kmh = Math.round((DRIVE.speed || 0) * 3.6), el = $('#dSpd');
     if (el.textContent !== String(kmh)) { el.textContent = kmh; $('#dArc').style.strokeDashoffset = 188.5 * (1 - Math.min(1, kmh / 160)); }
     const g = $('#dGear'); if (g.textContent !== DRIVE.gear) g.textContent = DRIVE.gear || 'D';
+    const fu = Math.round((c.fuel ?? 0) * 100) + '%', fe = $('#dFuel'); if (fe.textContent !== fu) { fe.textContent = fu; fe.parentNode.classList.toggle('bad', (c.fuel ?? 1) < .15); }
     const dm = Math.round(c.dmg) + '%'; const de = $('#dDmg'); if (de.textContent !== dm) { de.textContent = dm; de.parentNode.classList.toggle('bad', c.dmg > 60); }
     if (DRIVE.eng) { const f = 46 + Math.min(DRIVE.speed || 0, 45) * 3.4 + (DRIVE.gas || keys.KeyW || keys.ArrowUp ? 18 : 0); DRIVE.eng.o.frequency.setTargetAtTime(c.dead ? 25 : f, ac.currentTime, .08); DRIVE.eng.g.gain.setTargetAtTime(c.dead ? 0 : .045, ac.currentTime, .2); }
   }
@@ -7989,14 +8319,516 @@ function resetCritters() {
   onPress($('#bDrive'), () => { hideHint(); enterCar(carNear()); });
 }
 
-function spawnStart() { player = new Dummy(0, 0, 0, Math.PI + cam.yaw, true); select(null); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + .3; spawnDummy(Math.cos(a) * 5.5, 0, Math.sin(a) * 5.5, a + rand(-.8, .8)); } }
+// ================= the gas station at work: the attendant's rounds, fuel for the cars, money, food from the till, and a
+// robbery if you walk in with a weapon. The attendant changes job every minute: sweeping, the pumps, the till, the shelves,
+// the windows, and round again, and drops what they're doing to serve you
+const GAS_TASKS = ['sweep', 'pump', 'till', 'stock', 'windows'];
+const GAS_TASK = {
+  sweep: { title: 'Sweeping', tool: 'broom', spots: [[-146.5, -109.5, .4], [-141.5, -104, -2.2], [-151.3, -115, 1.2], [-138.5, -115.4, -1.4], [-147.5, -116.6, 3.1], [-152.6, -119.4, 2.6], [-148.6, -121.2, .3], [-155.6, -120.6, -1]] },
+  pump: { title: 'At the pumps', tool: null, spots: [[-146.5, -105.6, -Math.PI / 2], [-141.5, -107.9, Math.PI / 2], [-136.7, -105.4, -Math.PI / 2], [-151.3, -108, Math.PI / 2]] },
+  till: { title: 'At the till', tool: null, spots: [[GAS.TILL.x, GAS.COUNTER.z - 1.2, 0]] },
+  stock: { title: 'Stocking shelves', tool: 'box', spots: [[-152.65, -123.2, -Math.PI / 2], [-151.7, -121.4, Math.PI / 2], [-155.75, -122.8, -Math.PI / 2], [-149.3, -121.9, -Math.PI / 2], [-153.2, -125.75, Math.PI]] },
+  windows: { title: 'Cleaning windows', tool: 'squeegee', spots: [[-155.6, -117.15, Math.PI], [-152.25, -117.15, Math.PI], [-155.2, -118.9, 0], [-152.4, -118.9, 0], [-144.4, -118.9, 0], [-142.6, -118.9, 0]] },
+};
+const GAS_FOOD = [
+  { id: 'hotdog', name: 'Hot dog', price: 2.49, heal: 22, ic: '🌭', col: 0xa8552e },
+  { id: 'sandwich', name: 'Sandwich', price: 3.99, heal: 35, ic: '🥪', col: 0xe9c98a },
+  { id: 'donut', name: 'Donut', price: 1.49, heal: 10, stam: 40, ic: '🍩', col: 0xd96aa8 },
+  { id: 'chips', name: 'Chips', price: 1.29, heal: 8, ic: '🥔', col: 0xf2c11d },
+  { id: 'candy', name: 'Candy bar', price: .99, heal: 6, stam: 60, ic: '🍫', col: 0x6b3a1e },
+  { id: 'soda', name: 'Soda', price: 1.49, heal: 4, stam: 100, ic: '🥤', col: 0xe23b2f },
+  { id: 'coffee', name: 'Coffee', price: 1.99, heal: 3, stam: 100, ic: '☕', col: 0xf4f2ee },
+];
+const GAS_AISLE = [-155.7, -152.4, -148.9], TANK_GAL = 12, FILL_RATE = .1; // a tank holds 12 gallons; the pump fills a tenth of it a second
+JOBS.attendant = { title: 'Gas station attendant' };
+JOB_LINES.attendant = {
+  sweep: ['Gotta keep it clean.', 'So much dust...', 'Sweep, sweep.', 'Who drops gum here?!'],
+  pump: ['Need a fill-up?', 'Pumps are open!', 'Full service, right here!', 'Regular, Plus or Premium?'],
+  till: ['Next customer, please!', 'Anything else today?', 'Cash or card?', 'Hot dogs are fresh!'],
+  stock: ['Restocking the chips...', 'Where do these go again?', 'Fresh stock!', 'Heavy box...'],
+  windows: ['Squeaky clean!', 'Shiny!', 'Streak free!', 'Can see right through it now.'],
+  toSweep: ['Time to sweep up.', 'Broom time!'], toPump: ['Back to the pumps.', 'Pump duty!'], toTill: ['My turn at the till.', 'Till time!'],
+  toStock: ['Time to stock the shelves.', 'Shelves need filling.'], toWindows: ['These windows need a clean.', 'Window time!'],
+  coming: ['Be right with you!', 'Coming!', 'One second!'], fill: ['Fill her up?', 'Which grade?', 'Gas? Sure thing!'], filled: ['All done!', 'Full tank!', 'Drive safe!'],
+  sale: ['Here you go!', 'Enjoy!', 'Have a nice day!', 'Thanks, come again!'], handsup: ['Whoa! Easy with that thing!', "Don't shoot!", 'Hey, hey, put that down!'],
+  robbed: ["Okay! Okay! Don't shoot!", 'Take it, take it all!', "Please, I'm just the cashier!"], call: ["I'm calling the cops!", 'Police! We just got robbed!', 'Somebody call 911!'],
+  calm: ['...is it over?', 'My hands are still shaking.', 'I need a new job...'], free: ['Back to work, I guess.'],
+};
+// the drawn outfit, for when the model files can't be read: red polo with a yellow band, red cap, dark cargo trousers
+ROLES.attendant = { persona: 'Cheerful', skin: 0xe9b086, hair: 0x1b1a1f, iris: 0x2a1c14, torso: 0xd42b22, top2: 0xffc21a, sleeve: 0xd42b22, cuff: 0xffc21a, glove: 0x1f1f22, pants: 0x3a3b42, pants2: 0x2f3036, sock: 0x2a2b30, shoe: 0x1b1b1f, shoe2: 0x1b1b1f, sole: 0x111114, hat: 0xd42b22, hat2: 0xd42b22, hat3: 0xffc21a, belt: 0x18181c,
+  f: 'cap messy polo short gloves belt cargo boots' };
+// the tools: a broom, a squeegee, a box of stock, the nozzle of a pump, and a spray bottle in the other hand
+Object.assign(TOOLG, {
+  broom: bake([[cyl(.016, 1.4, 0, -.33, 0, 0, 0, 8), 0xb88a52], [bx(.06, .07, .36, 0, -1.03, 0), 0xd42b22], [bx(.05, .14, .34, 0, -1.13, 0), 0xe0c070]]),
+  squeegee: bake([[cyl(.014, .34, 0, .1, 0, 0, 0, 8), 0x2b2d32], [bx(.03, .05, .3, 0, .28, 0), 0x2b2d32], [bx(.012, .02, .3, 0, .31, 0), 0x1b1c20]]),
+  nozzle: bake([[bx(.04, .16, .05, 0, .02, 0), 0x2b2d32], [cyl(.012, .2, 0, .13, .06, 1.1, 0, 8), 0x9aa1a8], [bx(.03, .05, .03, 0, -.06, .03), 0x3fae49]]),
+  spray: bake([[cyl(.035, .16, 0, .06, 0, 0, 0, 10), 0x2f7fd8], [bx(.03, .05, .04, 0, .16, .01), 0xf4f2ee]]),
+  gbox: bake([[bx(.42, .3, .32, 0, 0, 0), 0xc8975a], [bx(.08, .305, .325, 0, 0, 0), 0xe9d8a8], [bx(.3, .08, .2, 0, .17, 0), 0xf2c11d]]),
+  cash: bake([[bx(.15, .03, .07, 0, 0, 0), 0x4f9a52], [bx(.04, .032, .072, 0, 0, 0), 0xe9e3c9]]),
+});
+const Gas = {
+  cash: store.get('cash', 60), staff: null, t0: 0, pumping: null, menu: null, tillT: 0, alarmT: 0, robbing: null, cashT: -99, wantedT: 0, sale: null, fillAsk: null,
+  door: { a: 0, goal: 0, t: 0 }, hose: null, toldLow: false,
+  // ---- money
+  pay(n) { Gas.cash = Math.max(0, Math.round((Gas.cash - n) * 100) / 100); Gas.cashT = simT; store.set('cash', Gas.cash); },
+  earn(n) { Gas.cash = Math.round((Gas.cash + n) * 100) / 100; Gas.cashT = simT; store.set('cash', Gas.cash); },
+  money: n => '$' + n.toFixed(2),
+  // ---- places
+  inShop(x, z) { const S = GAS.shop; return x > S.x0 + .2 && x < S.x1 - .2 && z > S.z0 + .2 && z < S.z1 - .1; },
+  onLot(x, z) { return x > GAS.x0 - 4 && x < GAS.x1 + 4 && z > GAS.z0 - 2 && z < GAS.z1 + 4; },
+  aisle: x => x < -154.7 ? 0 : x < -151.1 ? 1 : 2,
+  behind(x, z) { const K = GAS.COUNTER; return x > K.x0 - .25 && z < K.z - .35 && Gas.inShop(x, z); },
+  // the next place to walk to on the way to x, z: through the door if one of you is inside and the other out, round the
+  // end of the counter to get behind it or out again
+  route(d, x, z) {
+    const p = d.parts.pelvis.position, D = GAS.door, K = GAS.COUNTER, inA = Gas.inShop(p.x, p.z), inB = Gas.inShop(x, z);
+    if (inA !== inB) {
+      const ins = [D.x, GAS.shop.z1 - 1.15], out = [D.x, GAS.shop.z1 + 1.15], first = inA ? ins : out, second = inA ? out : ins;
+      if (Math.hypot(p.x - D.x, p.z - GAS.shop.z1) < 2.6) Gas.openDoor(4);
+      // (outside, close along the shop front away from the door: step out onto the forecourt first)
+      if (!inA && p.z < GAS.shop.z1 + 1.3 && Math.abs(p.x - D.x) > 1.2) return [p.x, GAS.shop.z1 + 2.3];
+      // (lined up with the doorway: straight through it)
+      if (Math.abs(p.x - D.x) < .5 && Math.abs(p.z - GAS.shop.z1) < 1.3) return second;
+      return Math.hypot(p.x - first[0], p.z - first[1]) < .45 ? second : first;
+    }
+    if (inA && inB && !Gas.behind(p.x, p.z) && !Gas.behind(x, z) && Gas.aisle(p.x) !== Gas.aisle(x) && Math.min(p.z, z) < -120.3) {
+      const FZ = -119.4; if (p.z < FZ - .5) return [GAS_AISLE[Gas.aisle(p.x)], FZ]; if (Math.abs(p.x - GAS_AISLE[Gas.aisle(x)]) > .5) return [GAS_AISLE[Gas.aisle(x)], FZ];
+    }
+    // outside along the shop front: come at it from the forecourt, round the ice freezer and the drinks machine
+    if (!inA && z > GAS.shop.z1 && z < GAS.shop.z1 + 1.3 && Math.abs(p.x - x) > .9) { const w = [x, GAS.shop.z1 + 2.3]; if (Math.hypot(p.x - w[0], p.z - w[1]) > .45) return w; }
+    if (inA && Gas.behind(p.x, p.z) !== Gas.behind(x, z)) { const end = [K.x0 - .7, K.z - 1.05]; if (Math.hypot(p.x - end[0], p.z - end[1]) > .45) return end; }
+    return [x, z];
+  },
+  // ---- the attendant
+  spawn() {
+    const T = GAS_TASK.till.spots[0]; NEXT_ROLE.r = 'attendant';
+    try { const d = Gas.staff = new Dummy(T[0], 0, T[1], 0); d.staff = true; d.mind.mode = 'gas'; Gas.t0 = simT; Gas.task = null; d.gas = { spot: null, at: 0, i: 0, carry: false, sub: null }; }
+    finally { NEXT_ROLE.r = null; }
+  },
+  able(d) { return d && !d.dead && !d.ko && !d.deceased && d.active && d.state === 'up' && !d.armGone && !d.noLegs && !dropped(d); },
+  // a free moment: back to the job of the minute
+  resume(d) { const M = d.mind; M.mode = 'gas'; M.t = 60; M.stuckT = 0; if (d.gas) { d.gas.spot = null; d.gas.sub = null; } return true; },
+  mood(d) {
+    const G = d.gas, M = d.mind; if (!G) return ['Idle', null];
+    if (Gas.robbing && Gas.robbing.d === d) return ['Scared', 'alert'];
+    if (G.sub === 'handsup' || simT < (G.scaredT || 0)) return ['Scared', 'alert'];
+    if (G.sub === 'serve' || G.sub === 'fill') return ['Serving you', 'heart'];
+    const T = GAS_TASK[Gas.task || 'till']; return [T.title, M.working ? 'gear' : null];
+  },
+  crouch(d) { const G = d.gas; if (!G) return 0; if (G.sub === 'cower') return .55; if (d.mind.working && Gas.task === 'sweep') return .08; if (d.mind.working && Gas.task === 'stock' && G.spot && G.spot[1] < -125) return .3; return 0; },
+  // where the till is, and whether they're standing at it
+  atTill(d) { const T = GAS_TASK.till.spots[0], p = d.parts.pelvis.position; return Math.hypot(p.x - T[0], p.z - T[1]) < .8; },
+  think(d, dt, walk) {
+    const M = d.mind, G = d.gas || (d.gas = { spot: null, at: 0, i: 0, carry: false, sub: null }), pel = d.parts.pelvis.position;
+    M.t = 60; M.working = false;
+    // the job changes every minute
+    const task = GAS_TASKS[Math.floor((simT - Gas.t0) / 60) % GAS_TASKS.length];
+    if (task !== Gas.task) { const was = Gas.task; Gas.task = task; G.spot = null; G.carry = false; if (was) say(d, 'to' + task[0].toUpperCase() + task.slice(1), true); }
+    // a robbery comes first, then you at the till or at a pump, then the job
+    const R = Gas.robbing; if (R && R.d === d) return Gas.robbed(d, dt, walk);
+    if (G.sub === 'cower') { d.want.speed = 0; if (simT > G.cowerT) { G.sub = null; say(d, 'calm', true); } else { const q = player && player.parts.head.position; if (q) Mind.glance(d, q.x, q.y, q.z, .4); } return; }
+    if (G.sub === 'handsup') { d.want.speed = 0; if (simT > G.handsT) { G.sub = null; } else { const q = player.parts.pelvis.position; d.faceTo = Math.atan2(q.x - pel.x, q.z - pel.z); const h = player.parts.head.position; Mind.glance(d, h.x, h.y, h.z, .4); } return; }
+    const want = Gas.fillAsk && !Gas.fillAsk.self ? 'fill' : Gas.sale ? 'serve' : null;
+    if (want === 'serve') return Gas.serve(d, dt, walk);
+    if (want === 'fill') return Gas.fillUp(d, dt, walk);
+    G.sub = null;
+    const T = GAS_TASK[task];
+    // the stock: fetch a box from the corner first
+    if (task === 'stock' && !G.carry) { if (Gas.walkTo(d, -148.6, -125.55, walk, Math.PI)) { G.carry = true; sfx.parcel(pel); } return; }
+    if (!G.spot) { const sp = T.spots.filter(s => s !== G.last); G.spot = sp[(Math.random() * sp.length) | 0]; G.at = task === 'till' ? 30 : rand(9, 15); }
+    const [sx, sz, yaw] = G.spot;
+    if (!Gas.walkTo(d, sx, sz, walk, yaw)) return;
+    const facing = Math.abs(wrapA(yaw - d.yaw)) < .45; M.working = facing;
+    if (facing) G.at -= dt;
+    if (M.lookT <= 0) Mind.glance(d, sx + Math.sin(yaw) * .8, task === 'windows' ? 1.6 : task === 'sweep' ? .1 : 1, sz + Math.cos(yaw) * .8, rand(.6, 1.4));
+    // the sweeping moves about a little, and the dust flies
+    if (task === 'sweep' && facing) { d.faceTo = yaw + Math.sin(simT * 1.3 + d.id) * .5; if (Math.random() < dt * 3) dust(pel.x + Math.sin(d.yaw) * .9, .05, pel.z + Math.cos(d.yaw) * .9, 1); }
+    // at the pumps: the car you've parked at one gets a wave
+    if (task === 'pump' && player) { const c = DRIVE.car && Gas.carPump(DRIVE.car); if (c && Math.random() < dt * .15) say(d, 'fill'); }
+    if (M.working && Math.random() < dt / 16) say(d, task);
+    if (G.at <= 0) { G.last = G.spot; G.spot = null; if (task === 'stock') G.carry = false; }
+  },
+  // walk somewhere (by way of the door and round the counter), then turn to face yaw. True when there and facing
+  walkTo(d, x, z, walk, yaw) {
+    const M = d.mind, pel = d.parts.pelvis.position, [wx, wz] = Gas.route(d, x, z), dx = wx - pel.x, dz = wz - pel.z, dist = Math.hypot(dx, dz), last = wx === x && wz === z;
+    if (dist > (last ? .4 : .45)) {
+      if (Jobs.stuck(d, dt60)) { M.detour = (M.detour || 0) + rand(-1, 1); }
+      Mind.steer(d, dx, dz, dt60); d.want.speed = !last ? walk * .9 : dist < 1.2 ? walk * .55 : walk * (dist > 10 ? 1.25 : 1); return false;
+    }
+    d.want.speed = 0; if (yaw != null) d.faceTo = yaw; return yaw == null || Math.abs(wrapA(yaw - d.yaw)) < .45;
+  },
+  // you're at the counter: they come to the till, then hand it over
+  serve(d, dt, walk) {
+    const G = d.gas, S = Gas.sale, T = GAS_TASK.till.spots[0]; G.sub = 'serve';
+    if (!S.told && !Gas.atTill(d)) { S.told = true; say(d, 'coming', true); }
+    if (!Gas.walkTo(d, T[0], T[1], walk * 1.3, 0)) return;
+    const q = player.parts.head.position; Mind.glance(d, q.x, q.y, q.z, .4); d.mind.working = true;
+    if (!S.ready) { S.ready = true; S.at = simT; Gas.menuState(); }
+  },
+  // filling your car at a pump while you sit in it
+  fillUp(d, dt, walk) {
+    const G = d.gas, A = Gas.fillAsk, c = A.car; G.sub = 'fill';
+    if (!c || !DRIVE.car || DRIVE.car !== c) { Gas.fillAsk = null; return; }
+    const f = Gas.filler(c, A.pump), side = f.side, ex = f.p.x + side.x * .55, ez = f.p.z + side.z * .55;
+    if (!A.told) { A.told = true; say(d, 'fill', true); }
+    if (!Gas.walkTo(d, ex, ez, walk * 1.35, Math.atan2(f.p.x - ex, f.p.z - ez))) return;
+    d.mind.working = true;
+    if (!Gas.pumping) Gas.startPump(c, A.pump, A.grade, d);
+  },
+  // the robbery, step by step: hands up, to the till, the money handed over, then down behind the counter
+  robbed(d, dt, walk) {
+    const R = Gas.robbing, G = d.gas, pel = d.parts.pelvis.position, T = GAS_TASK.till.spots[0], h = player.parts.head.position;
+    Mind.glance(d, h.x, h.y, h.z, .4); G.sub = 'robbed';
+    R.t += dt;
+    if (R.step === 'hands') { d.want.speed = 0; d.faceTo = Math.atan2(h.x - pel.x, h.z - pel.z); if (R.t > 1.3) { R.step = 'till'; R.t = 0; } return; }
+    if (R.step === 'till') { if (Gas.walkTo(d, T[0], T[1], walk * 1.2, 0) || R.t > 14) { R.step = 'give'; R.t = 0; Gas.drawerT = simT; sfx.ding(); } return; }
+    if (R.step === 'give') {
+      d.want.speed = 0; d.faceTo = 0; d.mind.working = true;
+      if (R.t > 1.4 && !R.paid) { R.paid = true; Gas.loot(R); }
+      if (R.t > 2.4) { Gas.robbing = null; G.sub = 'cower'; G.cowerT = simT + 22; G.scaredT = simT + 40; say(d, 'call', true); Gas.callCops(); }
+    }
+  },
+  // ---- the till and the food menu
+  atCounter() {
+    if (!player) return false; const p = player.parts.pelvis.position, K = GAS.COUNTER;
+    return p.x > K.x0 - .3 && p.x < K.x1 && p.z > K.z + .35 && p.z < K.z + 2.1;
+  },
+  staffOK() { const d = Gas.staff; return Gas.able(d) && !Gas.robbing && !(d.gas && (d.gas.sub === 'cower' || d.gas.sub === 'handsup')) && d.mind && d.mind.mode === 'gas'; },
+  buyMenu() {
+    if (!Gas.staffOK()) { Gas.sale = null; Gas.openMenu('food', true); return; }
+    Gas.sale = { told: false, ready: Gas.atTill(Gas.staff), at: simT }; Gas.openMenu('food', false);
+  },
+  buy(it) {
+    const free = !Gas.staffOK(), d = Gas.staff;
+    if (!free && !(Gas.sale && Gas.sale.ready)) { toast('Wait for the cashier', 'small'); return; }
+    if (!free && Gas.cash < it.price) { toast(`Not enough money: ${it.name} is ${Gas.money(it.price)}`, 'small'); sfx.thud && sfx.thud(player.parts.chest.position); return; }
+    if (!free) { Gas.pay(it.price); say(d, 'sale', true); d.express('happy', 1.5); tone(1320, .06, .08, 'square', 1320); tone(1760, .08, .08, 'square', 1760, .07); }
+    else toast(`Nobody at the till: you take a ${it.name.toLowerCase()} for free`, 'small');
+    Gas.closeMenu(); Gas.eat(it);
+  },
+  eat(it) {
+    const d = player; if (!d) return; d.eat = { it, t: 2.2, m: null }; sfx.parcel(d.parts.chest.position);
+    setTimeout(() => {
+      if (!player || player !== d) return;
+      for (const n of PART_NAMES) if (!d.lost[n]) d.cond[n] = Math.min(100, d.cond[n] + it.heal * (d.cond[n] < 60 ? 1.3 : 1));
+      if (it.stam) d.stamina = Math.min(100, d.stamina + it.stam);
+      if (d.blood != null) d.blood = Math.min(100, d.blood + it.heal * .4);
+      toast(`${it.ic} ${it.name}: +${it.heal} health${it.stam ? ', more stamina' : ''}`, 'small'); scanDirty = true;
+    }, 1800);
+    for (let k = 0; k < 4; k++) setTimeout(() => noise(.07, 'bandpass', 1800, 900, .12, 2), 300 + k * 380);
+  },
+  // ---- the pumps
+  // a car parked alongside a pump's island (a lane between two islands is by both of them)
+  atPump(c, P) { const p = c.body.position, dx = p.x - P.x, dz = p.z - P.z; return Math.abs(dx) > 1.1 && Math.abs(dx) < 3.8 && Math.abs(dz) < 3.2; },
+  carPump(c) { let best = null, bd = 9; for (const P of GAS.PUMPS) { const d = Math.hypot(c.body.position.x - P.x, c.body.position.z - P.z); if (Gas.atPump(c, P) && d < bd) { bd = d; best = P; } } return best; },
+  // the filler cap on the side of the car nearer the pump (car: front +z, left +x)
+  filler(c, P) {
+    const b = c.body, out = { p: new THREE.Vector3(), side: new THREE.Vector3() }; let bd = 1e9;
+    for (const s of [1, -1]) { b.pointToWorldFrame(_gsfl.set(s * .9, .88 - CAR.lift, -1.3), _gsfw); const d = Math.hypot(_gsfw.x - P.x, _gsfw.z - P.z); if (d < bd) { bd = d; out.p.set(_gsfw.x, _gsfw.y, _gsfw.z); b.vectorToWorldFrame(_gsfl.set(s, 0, 0), _gsfw); out.side.set(_gsfw.x, 0, _gsfw.z).normalize(); } }
+    return out;
+  },
+  nearPump() { // a pump you're standing by on foot, with a car parked at it
+    if (!player) return null; const p = player.parts.pelvis.position;
+    for (const P of GAS.PUMPS) if (Math.abs(p.x - P.x) < 2.6 && Math.abs(p.z - P.z) < 3.8) { const c = CARS.find(c => !c.by && Gas.atPump(c, P)); return { P, c }; }
+    return null;
+  },
+  startPump(c, P, gi, by) {
+    if (c.fuel >= .995) { toast('The tank is already full', 'small'); Gas.fillAsk = null; return; }
+    Gas.pumping = { c, P, g: GAS.GRADES[gi], gi, by, gal: 0, cost: 0, t: 0 }; c.boost = 1 + gi * .04; P.busy = true; sfx.parcel(V3.set(P.x, 1, P.z));
+    noise(.25, 'lowpass', 900, 300, .15, 1);
+    if (Gas.menu) Gas.menuState();
+  },
+  stopPump(why) {
+    const U = Gas.pumping; if (!U) return; Gas.pumping = null; U.P.busy = false; Gas.fillAsk = null; if (Gas.hose) Gas.hose.visible = false;
+    if (U.by && !U.by.player) { say(U.by, 'filled', true); U.by.express('happy', 1.5); }
+    const msg = `${U.gal.toFixed(2)} gal of ${U.g.name}: ${Gas.money(U.cost)}`;
+    toast(why ? `${why}. ${msg}` : msg, 'small'); tone(880, .08, .1, 'sine', 1100);
+    U.P.last = U; Gas.menuState(); if (Gas.menu && Gas.menu.kind === 'pump' && !why) setTimeout(() => { if (Gas.menu && Gas.menu.kind === 'pump' && !Gas.pumping) Gas.closeMenu(); }, 1400);
+  },
+  tickPump(dt) {
+    const U = Gas.pumping; if (!U) return;
+    const c = U.c, f = Gas.filler(c, U.P);
+    if (c.body.velocity.length() > 1.2 || Math.hypot(f.p.x - U.P.x, f.p.z - U.P.z) > 5) return Gas.stopPump('You drove off with the nozzle in');
+    if (U.by && U.by.player) { const q = U.by.parts.pelvis.position; if (Math.hypot(q.x - f.p.x, q.z - f.p.z) > 3.2 || !U.by.active || U.by.inCar) return Gas.stopPump('You put the nozzle back'); }
+    else if (U.by && !Gas.able(U.by)) return Gas.stopPump('The attendant stopped');
+    U.t += dt; if (U.t < .6) return; // (the nozzle goes in first)
+    const add = Math.min(1 - c.fuel, FILL_RATE * dt), gal = add * TANK_GAL, cost = gal * U.g.price;
+    if (cost > Gas.cash + 1e-6) return Gas.stopPump('Out of money');
+    c.fuel += add; U.gal += gal; U.cost += cost; Gas.pay(cost); U.P.shown = null;
+    if ((U.clk = (U.clk || 0) + dt) > .12) { U.clk = 0; tone(2200, .015, .025, 'square', 2200); }
+    if (c.fuel >= .999) { c.fuel = 1; Gas.stopPump(); }
+  },
+  // ---- fuel: burned by the engine, more under full throttle; a car that runs dry rolls to a stop
+  burn(c, thr, dt) {
+    if (c.fuel == null) c.fuel = rand(.3, .7);
+    if (c.fuel <= 0) return;
+    c.fuel = Math.max(0, c.fuel - dt * (.0004 + .0052 * Math.max(0, thr)));
+    if (c === DRIVE.car) {
+      if (c.fuel < .15 && !c.lowTold) { c.lowTold = true; toast('Low on gas! The gas station is on the first street into town, to the west', 'small'); }
+      if (c.fuel <= 0) { toast('Out of gas! Push it to the gas station, or tap Respawn', 'small'); noise(.5, 'lowpass', 300, 80, .3, 1); }
+    }
+    if (c.fuel > .2) c.lowTold = false;
+  },
+  // ---- the door
+  openDoor(t = 6) { const D = Gas.door; if (D.goal < 1) { D.goal = 1; tone(330, .08, .06, 'triangle', 260); } D.t = Math.max(D.t, t); },
+  toggleDoor() { const D = Gas.door; if (D.goal > 0) { D.goal = 0; D.t = 0; tone(260, .08, .06, 'triangle', 200); } else Gas.openDoor(8); if (player) player.pushT = .4; },
+  tickDoor(dt) {
+    const D = Gas.door, Dd = GAS.door;
+    if (D.goal > 0 && (D.t -= dt) <= 0) {
+      // (someone in the doorway keeps it open)
+      const busy = dummies.some(o => { const q = o.parts.pelvis.position; return Math.abs(q.x - Dd.x) < 1.3 && Math.abs(q.z - GAS.shop.z1) < 1.4; });
+      if (busy) D.t = 1; else { D.goal = 0; tone(260, .08, .05, 'triangle', 200); }
+    }
+    D.a += Math.sign(D.goal - D.a) * Math.min(Math.abs(D.goal - D.a), dt / .45);
+    const e = smooth(D.a); GAS.doorL.rotation.y = -e * 1.55; GAS.doorR.rotation.y = e * 1.55;
+    GAS.doorBody.collisionFilterGroup = D.a > .45 ? 0 : 1;
+  },
+  // ---- robbing it
+  canRob() {
+    if (!player || player.inCar || !player.active || !heldWpn() || Gas.robbing || simT < Gas.tillT) return false;
+    const d = Gas.staff; if (!Gas.able(d) || !d.mind || d.mind.mode !== 'gas' || (d.gas && d.gas.sub === 'cower')) return false;
+    const p = player.parts.pelvis.position, q = d.parts.pelvis.position; return Gas.onLot(p.x, p.z) && Math.hypot(p.x - q.x, p.z - q.z) < 6.5;
+  },
+  rob() {
+    if (!Gas.canRob()) return; const d = Gas.staff;
+    Gas.closeMenu(); Gas.sale = null; Gas.fillAsk = null; if (Gas.pumping && !Gas.pumping.by.player) Gas.stopPump('The attendant stopped');
+    Gas.robbing = { d, step: 'hands', t: 0, paid: false }; d.gas.sub = 'robbed'; d.gas.carry = false; d.sayT = 0; say(d, 'robbed', true); d.express('scared', 4);
+    toast('Robbery! The cashier is getting the money out', 'small'); Gas.refreshRob(true);
+  },
+  loot() {
+    const n = Math.round(rand(160, 320) * 100) / 100; Gas.earn(n); Gas.lootN = n; Gas.tillT = simT + 150; Gas.alarmT = simT + 22; Gas.cashFly = { t: 0 };
+    player.wantedT = simT + 75; player.loot = (player.loot || 0) + n;
+    toast(`+${Gas.money(n)} from the till. The alarm is going off: run!`); sfx.ding();
+    alertAll(V3.set(GAS.door.x, 1, GAS.shop.z1), 45, 'scream');
+  },
+  callCops() {
+    for (const o of dummies) {
+      if (o.player || !o.mind || !o.job || !o.job.def.patrol || !Gas.able(o) || o.mind.mode === 'fight') continue;
+      if (o.state === 'sit') standUp(o); const M = o.mind; if (o.job.spot && o.job.spot.by === o) o.job.spot.by = null;
+      M.mode = 'respond'; M.goal = [GAS.door.x, GAS.shop.z1 + 3]; M.t = 120; M.far = true; o.sayT = 0; say(o, 'cop', true); o.express('angry', 2);
+    }
+  },
+  // a cop catching up with you while you're wanted: you're knocked down and the money goes back
+  arrest(cop) {
+    const p = player; if (!p || simT > (p.wantedT || 0)) return;
+    p.wantedT = 0; const back = Math.min(Gas.cash, p.loot || 0); p.loot = 0; if (back > 0) Gas.pay(back);
+    cop.sayT = 0; JOB_LINES.police.busted = ["You're under arrest!", 'Gotcha!', 'Busted!']; say(cop, 'busted', true);
+    p.fall(2.5); shake(.4); toast(back > 0 ? `Busted! The police took back ${Gas.money(back)}` : 'Busted!');
+    cop.mind.mode = 'idle'; cop.mind.t = 3; cop.mind.far = false;
+  },
+  // ---- the buttons and the menu
+  useCtx() {
+    if (!player || player.inCar) return null; const p = player.parts.pelvis.position;
+    if (!Gas.onLot(p.x, p.z)) return null;
+    if (Math.abs(p.x - GAS.door.x) < 1.6 && Math.abs(p.z - GAS.shop.z1) < 1.6) { const op = Gas.door.goal > 0; return { id: op ? 'gdoorC' : 'gdoor', label: op ? 'Close' : 'Open', ic: UI_IC.door, act: Gas.toggleDoor }; }
+    if (Gas.atCounter()) return { id: 'gbuy', label: 'Buy', ic: GAS_IC.bag, act: Gas.buyMenu };
+    const np = Gas.nearPump(); if (np) return { id: 'gpump', label: 'Pump gas', ic: GAS_IC.pump, act: () => np.c ? Gas.openMenu('pump', true, np) : toast('Park a car next to this pump first', 'small') };
+    return null;
+  },
+  openMenu(kind, self, np) {
+    const el = $('#gasMenu'); Gas.menu = { kind, self, np, car: kind === 'pump' ? (np ? np.c : DRIVE.car) : null, P: kind === 'pump' ? (np ? np.P : Gas.carPump(DRIVE.car)) : null };
+    el.hidden = false; Gas.menuState(true);
+  },
+  closeMenu() {
+    const M = Gas.menu; Gas.menu = null; $('#gasMenu').hidden = true;
+    if (M && M.kind === 'food') Gas.sale = null;
+    if (M && M.kind === 'pump' && !Gas.pumping) Gas.fillAsk = null;
+  },
+  menuState(build) {
+    const M = Gas.menu, el = $('#gasMenu'); if (!M) return;
+    const head = $('#gmHead'), list = $('#gmList'), note = $('#gmNote');
+    if (M.kind === 'food') {
+      head.textContent = 'Gas station shop';
+      const free = M.self || !Gas.staffOK(), ready = free || (Gas.sale && Gas.sale.ready);
+      note.textContent = free ? 'Nobody at the till. Help yourself!' : ready ? 'What can I get you?' : 'The cashier is on the way...';
+      if (build || list.dataset.k !== 'food' + ready) {
+        list.dataset.k = 'food' + ready;
+        list.innerHTML = GAS_FOOD.map((it, i) => `<button data-i="${i}" ${ready ? '' : 'disabled'}><span class="gi">${it.ic}</span><span class="gn">${it.name}<small>+${it.heal} health${it.stam ? ' · energy' : ''}</small></span><b>${free ? 'Free' : Gas.money(it.price)}</b></button>`).join('');
+      }
+    } else {
+      const U = Gas.pumping, P = M.P, self = M.self;
+      head.textContent = P ? `Pump ${P.n}` : 'Pump';
+      if (U) {
+        note.innerHTML = `${U.g.name}: <b>${U.gal.toFixed(2)} gal</b> · <b>${Gas.money(U.cost)}</b> · tank ${Math.round(U.c.fuel * 100)}%`;
+        if (build || list.dataset.k !== 'stop') { list.dataset.k = 'stop'; list.innerHTML = `<button data-stop="1" class="stop"><span class="gi">✋</span><span class="gn">Stop</span><b></b></button>`; }
+      } else {
+        const c = M.car; note.textContent = c ? `Tank ${Math.round((c.fuel ?? 0) * 100)}% · ${self ? 'you pump it yourself' : Gas.staffOK() ? 'the attendant fills it for you' : 'nobody to serve you: get out and pump it'}` : 'No car at this pump';
+        const k = 'grades' + !!c; if (build || list.dataset.k !== k) { list.dataset.k = k; list.innerHTML = GAS.GRADES.map((G, i) => `<button data-g="${i}" ${c ? '' : 'disabled'}><span class="gi" style="color:${G.css}">⛽</span><span class="gn">${G.name}<small>${i ? '+' + i * 4 + '% power' : 'Fine for every car'}</small></span><b>${Gas.money(G.price)}<small>/gal</small></b></button>`).join(''); }
+      }
+    }
+    $('#gmCash').textContent = Gas.money(Gas.cash);
+  },
+  pickGrade(gi) {
+    const M = Gas.menu; if (!M || !M.car) return;
+    if (Gas.cash < .5) { toast('You have no money for gas', 'small'); return; }
+    if (M.self) Gas.startPump(M.car, M.P, gi, player);
+    else if (Gas.staffOK()) { Gas.fillAsk = { car: M.car, pump: M.P, grade: gi, told: false }; toast('The attendant is coming to fill it up', 'small'); }
+    else toast('Nobody to serve you: get out and pump it yourself', 'small');
+    Gas.menuState();
+  },
+  refreshRob(force) { const on = Gas.canRob(); if (on === Gas.robOn && !force) return; Gas.robOn = on; GAS_EL.rob.hidden = !on; },
+  refreshFill() { const c = DRIVE.car, P = c && c.body.velocity.length() < 1 && Gas.carPump(c); const on = !!P && !Gas.menu; if (on !== Gas.fillOn) { Gas.fillOn = on; GAS_EL.fill.hidden = !on; } },
+  // ---- every frame: the door, the pump screens and hose, the till drawer, the alarm, the HUD, the attendant's things in hand
+  visuals(dt, t) {
+    Gas.tickDoor(dt); Gas.tickPump(dt);
+    for (const c of CARS) if (c.fuel == null) c.fuel = rand(.3, .7);
+    // a customer who walked off, a car that left: close the menu
+    const M = Gas.menu;
+    if (M && player) {
+      const p = player.parts.pelvis.position;
+      if (M.kind === 'food' && !Gas.atCounter()) Gas.closeMenu();
+      else if (M.kind === 'pump' && M.self && !Gas.pumping && (!M.P || Math.abs(p.x - M.P.x) > 3 || Math.abs(p.z - M.P.z) > 4.2)) Gas.closeMenu();
+      else if (M.kind === 'pump' && !M.self && !DRIVE.car) Gas.closeMenu();
+      else if ((Gas.menuT = (Gas.menuT || 0) + dt) > .25) { Gas.menuT = 0; Gas.menuState(); }
+    }
+    if (Gas.sale && !Gas.menu) Gas.sale = null;
+    // a gun pointed at the attendant from close by: hands up
+    const d = Gas.staff;
+    if (d && Gas.able(d) && d.gas && !Gas.robbing && d.mind.mode === 'gas' && player && player.active && heldWpn() && isGun(heldWpn())) {
+      const q = d.parts.chest.position, h = player.parts.head.position, dx = q.x - h.x, dz = q.z - h.z, dist = Math.hypot(dx, dz), aim = camBlend > .5 ? cam.yaw + Math.PI : player.yaw;
+      if (dist < 7 && Math.abs(wrapA(Math.atan2(dx, dz) - aim)) < .3 && d.gas.sub !== 'cower') { if (d.gas.sub !== 'handsup') { d.gas.sub = 'handsup'; d.sayT = 0; say(d, 'handsup', true); d.express('scared', 2); } d.gas.handsT = simT + 2.5; }
+    }
+    Gas.refreshRob(); Gas.refreshFill(); Gas.hud(dt, t); Gas.screens(t); Gas.drawHose(); Gas.inHand(dt, t);
+    // the alarm: a bell and a red light flashing over the door
+    if (simT < Gas.alarmT) {
+      if ((Gas.bellT = (Gas.bellT || 0) - dt) <= 0) { Gas.bellT = .5; const p = V3.set(GAS.door.x, 3, GAS.shop.z1), k = near(p) * .7; tone(980, .22, .07 * k, 'square', 980); tone(740, .22, .07 * k, 'square', 740, .25); }
+      GAS.alarm.visible = true; GAS.alarm.material.color.setHex(Math.sin(t * 14) > 0 ? 0xff2a1a : 0x5a0d08);
+    } else if (GAS.alarm.visible) GAS.alarm.visible = false;
+    // the cops lose you when you're far away and the time is up; or catch up with you
+    if (player && player.wantedT && simT > player.wantedT) { player.wantedT = 0; player.loot = 0; toast('The police lost you', 'small'); }
+  },
+  hud(dt) {
+    const p = player && player.parts.pelvis.position, near = p && Math.hypot(p.x - (GAS.x0 + GAS.x1) / 2, p.z - (GAS.z0 + GAS.z1) / 2) < 45;
+    const show = !Gas.menu && !!(near || simT - Gas.cashT < 4 || (player && player.wantedT));
+    const el = GAS_EL.cash; if (el.hidden === show) el.hidden = !show;
+    if (show) { const s = Gas.money(Gas.cash); if (Gas.shownCash !== s) { Gas.shownCash = s; GAS_EL.cashN.textContent = s; } const w = player && player.wantedT ? Math.ceil(player.wantedT - simT) : 0; const ws = w > 0 ? `WANTED ${w}s` : ''; if (Gas.shownW !== ws) { Gas.shownW = ws; const we = GAS_EL.wanted; we.textContent = ws; we.hidden = !ws; } }
+  },
+  // ---- the pump screens: dollars and gallons, the grade, in green figures
+  screens(t) {
+    const S = GAS.screen, g = S.cv.getContext('2d'); let dirty = S.dirty;
+    for (const P of GAS.PUMPS) { const U = Gas.pumping && Gas.pumping.P === P ? Gas.pumping : P.last, k = U ? U.cost.toFixed(2) + U.gal.toFixed(3) + U.g.name : 'idle'; if (P.shown !== k) { P.shown = k; dirty = true; } }
+    if (!dirty) return; S.dirty = false;
+    GAS.PUMPS.forEach((P, i) => {
+      const U = Gas.pumping && Gas.pumping.P === P ? Gas.pumping : P.last, x = i * 128;
+      g.fillStyle = '#0c1a10'; g.fillRect(x, 0, 128, 128); g.strokeStyle = '#2a2d32'; g.lineWidth = 6; g.strokeRect(x + 3, 3, 122, 122);
+      g.textAlign = 'right'; g.textBaseline = 'middle'; g.fillStyle = '#7dff8a'; g.shadowColor = '#5aff6a'; g.shadowBlur = 6;
+      g.font = '800 15px Barlow, sans-serif'; g.textAlign = 'left'; g.fillText('$', x + 10, 30); g.fillText('GAL', x + 10, 72);
+      g.textAlign = 'right'; g.font = '900 34px "Barlow Condensed", Impact, sans-serif'; g.fillText(U ? U.cost.toFixed(2) : '0.00', x + 120, 32);
+      g.font = '900 26px "Barlow Condensed", Impact, sans-serif'; g.fillText(U ? U.gal.toFixed(3) : '0.000', x + 120, 72);
+      g.shadowBlur = 0; g.textAlign = 'center'; g.font = '800 16px Barlow, sans-serif'; g.fillStyle = U ? U.g.css : '#9aa1a8'; g.fillText(U ? U.g.name.toUpperCase() : 'PUMP ' + P.n, x + 64, 106);
+    });
+    S.tex.needsUpdate = true;
+  },
+  // ---- the hose from the pump to the car while it's filling
+  drawHose() {
+    const U = Gas.pumping; if (!U) return;
+    const f = Gas.filler(U.c, U.P), s = Math.sign(f.p.x - U.P.x) || 1, a = new THREE.Vector3(U.P.x + s * .3, 1.75, U.P.z), b = f.p;
+    const mid = a.clone().lerp(b, .5); mid.y = Math.min(a.y, b.y) - .55;
+    const curve = new THREE.CatmullRomCurve3([a, a.clone().lerp(mid, .5).setY(a.y - .5), mid, mid.clone().lerp(b, .6).setY(b.y - .2), b]);
+    const g = new THREE.TubeGeometry(curve, 20, .022, 6, false);
+    if (!Gas.hose) { Gas.hose = mesh(g, pmat(.6), 0, 0, 0, false); Gas.hose.material = new THREE.MeshStandardMaterial({ color: 0x1b1c20, roughness: .6 }); }
+    else { Gas.hose.geometry.dispose(); Gas.hose.geometry = g; }
+    Gas.hose.visible = true;
+    if (!Gas.nozM) Gas.nozM = mesh(TOOLG.nozzle, TOOLM, 0, 0, 0, false);
+    Gas.nozM.visible = true; Gas.nozM.position.copy(b); Gas.nozM.lookAt(a.x, b.y + .4, a.z);
+  },
+  // the broom, squeegee, box of stock or spray bottle in the attendant's hands; your snack; the money on the counter
+  inHand(dt, t) {
+    const d = Gas.staff, A = d && d.an, up = d && d.active && d.state === 'up' && !d.dead && !d.far && d.gas;
+    let k = null, kl = null;
+    if (up && d.mind.mode === 'gas' && !d.gas.sub) { const task = Gas.task; if (task === 'sweep') k = 'broom'; else if (task === 'windows') { k = 'squeegee'; kl = 'spray'; } }
+    const box = up && d.gas.carry && Gas.task === 'stock' && d.mind.mode === 'gas' && !d.gas.sub;
+    for (const [key, want, left] of [['gR', k, false], ['gL', kl, true]]) {
+      if (want && !(left ? d.lost.foreL || d.lost.armL : d.lost.foreR || d.lost.armR)) {
+        if (!d[key]) d[key] = mesh(TOOLG[want], TOOLM, 0, 0, 0, true); if (d[key + 'k'] !== want) { d[key].geometry = TOOLG[want]; d[key + 'k'] = want; }
+        d[key].visible = true; (left ? handPoseL : handPose)(d, d[key].position, d[key].quaternion);
+        if (want === 'broom') { d[key].rotateX(.5); }
+      } else if (d && d[key]) d[key].visible = false;
+    }
+    if (box) {
+      if (!d.gBox) d.gBox = mesh(TOOLG.gbox, TOOLM, 0, 0, 0, true);
+      if (d.mind.working) { const p = d.parts.pelvis.position, a = d.yaw; if (!d.gBoxDown) { d.gBoxDown = true; d.gBox.position.set(p.x + Math.sin(a) * .25 - Math.cos(a) * .5, d.gy + .15, p.z + Math.cos(a) * .25 + Math.sin(a) * .5); d.gBox.rotation.set(0, a + .3, 0); } }
+      else { d.gBoxDown = false; handPose(d, _gsv, _gsq); handPoseL(d, _gsv2, _gsq2); d.gBox.position.copy(_gsv).add(_gsv2).multiplyScalar(.5); d.gBox.position.y += .08; d.gBox.rotation.set(0, d.yaw, 0); }
+      d.gBox.visible = true;
+    }
+    else if (d && d.gBox) d.gBox.visible = false;
+    // the till drawer slides out during a robbery, and a bundle of notes flies to you
+    const dr = GAS.drawer, op = simT - (Gas.drawerT ?? -99) < 6; dr.position.z = GAS.COUNTER.z - .16 - (op ? Math.min(1, (simT - Gas.drawerT) / .3) * .22 : 0);
+    if (Gas.cashFly && player) {
+      const F = Gas.cashFly; F.t += dt; if (!Gas.cashM) Gas.cashM = mesh(TOOLG.cash, TOOLM, 0, 0, 0, false);
+      const a = _gsv.set(GAS.TILL.x, 1.2, GAS.COUNTER.z), b = player.parts.chest.position, u = Math.min(1, F.t / .6);
+      Gas.cashM.position.set(a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u + Math.sin(u * Math.PI) * .5, a.z + (b.z - a.z) * u); Gas.cashM.rotation.y = F.t * 9; Gas.cashM.visible = u < 1;
+      if (u >= 1) Gas.cashFly = null;
+    }
+    // your snack, in your hand on its way to your mouth
+    const p = player, E = p && p.eat;
+    if (E) { E.t -= dt; if (!E.m) { E.m = mesh(new THREE.BoxGeometry(.13, .05, .06), new THREE.MeshStandardMaterial({ color: E.it.col, roughness: .6 }), 0, 0, 0, false); }
+      handPose(p, E.m.position, E.m.quaternion); E.m.visible = !p.inCar && p.active; if (E.t <= 0) { E.m.removeFromParent(); E.m.geometry.dispose(); E.m.material.dispose(); p.eat = null; } }
+  },
+  // after a Revive: back to the station if they ended up far away
+  home(d) {
+    const T = GAS_TASK.till.spots[0], p = d.parts.pelvis.position; if (Math.hypot(p.x - T[0], p.z - T[1]) < 40 && p.y < 30) return;
+    let minY = 1e9; for (const b of d.list) minY = Math.min(minY, b.position.y); const dx = T[0] - p.x, dz = T[1] - p.z;
+    for (const b of d.list) { b.position.x += dx; b.position.y += 1.2 - minY; b.position.z += dz; b.velocity.set(0, 0, 0); b.angularVelocity.set(0, 0, 0); }
+  },
+  fillBtn() { const c = DRIVE.car; if (!c || !Gas.carPump(c)) return; if (c.body.velocity.length() > 1) { toast('Stop at the pump first', 'small'); return; } Gas.openMenu('pump', false); },
+  reset() {
+    Gas.stopPump && Gas.pumping && Gas.stopPump(); Gas.pumping = null; Gas.robbing = null; Gas.sale = null; Gas.fillAsk = null; Gas.alarmT = 0; Gas.tillT = 0; Gas.closeMenu();
+    for (const P of GAS.PUMPS) { P.last = null; P.shown = null; P.busy = false; } GAS.screen.dirty = true; Gas.door.goal = 0; Gas.door.t = 0;
+    for (const k of ['gR', 'gL', 'gBox']) if (Gas.staff && Gas.staff[k]) Gas.staff[k].removeFromParent();
+  },
+};
+const _gsfl = new CANNON.Vec3(), _gsfw = new CANNON.Vec3(), _gsv = new THREE.Vector3(), _gsv2 = new THREE.Vector3(), _gsq = new THREE.Quaternion(), _gsq2 = new THREE.Quaternion(), dt60 = 1 / 60;
+const GAS_EL = { cash: $('#cash'), cashN: $('#cashN'), wanted: $('#wanted'), rob: $('#bRob'), fill: $('#bFill') };
+const GAS_IC = {
+  bag: '<path d="M5 8h14l-1.2 12H6.2zM9 8V6.5a3 3 0 0 1 6 0V8"/>',
+  pump: '<path d="M5 20V5.5A1.5 1.5 0 0 1 6.5 4h6A1.5 1.5 0 0 1 14 5.5V20M3.5 20h12M7 7.5h5v3.5H7zM14 9.5h2.2a1.3 1.3 0 0 1 1.3 1.3V16a1.5 1.5 0 0 0 3 0V8.5L18 6"/>',
+};
+// the till's cash drawer, and a red light over the shop door for the alarm
+GAS.drawer = mesh(new THREE.BoxGeometry(.36, .06, .3), pmat(.5), GAS.TILL.x, 1.07, GAS.COUNTER.z - .16, false);
+GAS.alarm = new THREE.Group(); scene.add(GAS.alarm); GAS.alarm.visible = false; GAS.alarm.material = new THREE.MeshBasicMaterial({ color: 0xff2a1a, toneMapped: false });
+for (const x of [GAS.shop.x0 + 1.1, GAS.shop.x1 - 1.1, GAS.door.x]) { const m = new THREE.Mesh(new THREE.SphereGeometry(.2, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), GAS.alarm.material); m.position.set(x, x === GAS.door.x ? 2.94 : 4.62, x === GAS.door.x ? GAS.shop.z1 + .14 : GAS.shop.z1 - .2); m.scale.set(1, 1.3, 1); GAS.alarm.add(m); }
+// ---- the attendant's arms at work: two hands on the broom, wiping a window, a box in both arms, typing at the till, and
+// hands up when someone points a weapon at them
+const GA = { swA: -.75, swZ: .25, swF: -.55, swL: -.85, wiA: -2.25, wiZ: .35, wiF: -1.2, spA: -.7, spF: -1.5, tyA: -.55, tyF: -1.1, huX: 0, huZ: 1.77, huY: 1.57, huF: -1.37, stA: -1.55, stF: -.35, puA: -.95, puF: -.6, caA: -1.05, caF: -.9 };
+Gas.GA = GA;
+function gasArms(d, A, Q, dt) {
+  const free = 1 - A.hold; if (free < .01) return;
+  const aR = PIDX.armR, fR = PIDX.foreR, aL = PIDX.armL, fL = PIDX.foreL;
+  const set = (a, f, rx, rz, ry, fx, k) => { _aqa.copy(Q[2]).multiply(aq(rx, rz, ry, _aqb)); nlerpQ(Q[a], _aqa, k, Q[a]); _aqa.multiply(aq(fx, 0, 0, _aqb)); nlerpQ(Q[f], _aqa, k, Q[f]); };
+  // you, eating: the snack goes up to your mouth
+  if (d.player) { const E = d.eat; A.ew = (A.ew || 0) + ((E ? 1 : 0) - (A.ew || 0)) * Math.min(1, dt * 8); if (A.ew > .01) { const b = Math.sin(simT * 7) * .08; set(aR, fR, -.95 + b, -.35, .2, -2.05, A.ew * free); } return; }
+  if (!d.gas || !d.mind) return;
+  const G = d.gas, M = d.mind, sub = G.sub, task = Gas.task, robbedNow = Gas.robbing && Gas.robbing.d === d;
+  const pose = d.mind.mode !== 'gas' ? null : robbedNow ? (Gas.robbing.step === 'give' ? 'give' : 'up') : sub === 'handsup' || sub === 'cower' ? 'up' : sub === 'fill' || (Gas.pumping && Gas.pumping.by === d) ? 'pump' : sub === 'serve' ? (M.working ? 'type' : null) : G.carry && task === 'stock' ? (M.working ? 'stock' : 'carry') : M.working ? { sweep: 'sweep', windows: 'wipe', till: 'type', stock: 'stock', pump: null }[task] : task === 'sweep' ? 'hold' : null;
+  A.gw = (A.gw || 0) + ((pose ? 1 : 0) - (A.gw || 0)) * Math.min(1, dt * 5); if (pose) A.gp = pose;
+  if (A.gw < .01) return;
+  const k = A.gw * free, s = simT, P = A.gp;
+  if (P === 'up') { const sh = Math.sin(s * 23) * .05; set(aR, fR, GA.huX, -GA.huZ + sh, -GA.huY, GA.huF, k); set(aL, fL, GA.huX, GA.huZ - sh, GA.huY, GA.huF, k); }
+  else if (P === 'sweep' || P === 'hold') { const sw = P === 'sweep' ? Math.sin(s * 3.2) * .38 : 0; set(aR, fR, GA.swA, -GA.swZ, sw, GA.swF, k); set(aL, fL, GA.swL, GA.swZ, sw, GA.swF - .3, k); }
+  else if (P === 'wipe') { const a = s * 4.2; set(aR, fR, GA.wiA + Math.sin(a) * .18, -GA.wiZ + Math.cos(a) * .22, 0, GA.wiF, k); set(aL, fL, GA.spA, .1, 0, GA.spF, k); if (Math.random() < dt * .6) sfx.scribble(d.parts.chest.position); }
+  else if (P === 'type') { const tp = Math.max(0, Math.sin(s * 11)) * .1; set(aR, fR, GA.tyA - tp, -.18, .1, GA.tyF, k); set(aL, fL, GA.tyA - Math.max(0, Math.sin(s * 11 + 2)) * .1, .18, -.1, GA.tyF, k); }
+  else if (P === 'give') { set(aR, fR, -1.25, -.1, 0, -.35, k); set(aL, fL, GA.huX, GA.huZ, GA.huY, GA.huF, k); }
+  else if (P === 'carry') { set(aL, fL, GA.caA, .03, 0, GA.caF, k); set(aR, fR, GA.caA, -.03, 0, GA.caF, k); }
+  else if (P === 'stock') { const r = Math.sin(s * 2.4), up = r > 0 ? r : 0, dn = r < 0 ? -r : 0; set(aR, fR, GA.stA - up * .45 + dn * .5, -.1, 0, GA.stF - dn * .4, k); set(aL, fL, -1.2 + dn * .3, .12, 0, -.5, k); }
+  else if (P === 'pump') { set(aR, fR, GA.puA, -.25, 0, GA.puF, k); }
+}
+// the buttons and the menu's rows
+onPress($('#bRob'), () => { initAudio(); Gas.rob(); });
+onPress($('#bFill'), () => { initAudio(); Gas.fillBtn(); });
+onPress($('#gmClose'), () => Gas.closeMenu());
+$('#gmList').addEventListener('pointerdown', e => {
+  const b = e.target.closest('button'); if (!b || b.disabled) return; e.preventDefault(); initAudio();
+  if (b.dataset.stop) Gas.stopPump(); else if (b.dataset.g != null) Gas.pickGrade(+b.dataset.g); else if (b.dataset.i != null) Gas.buy(GAS_FOOD[+b.dataset.i]);
+});
+function spawnStart() { player = new Dummy(0, 0, 0, Math.PI + cam.yaw, true); select(null); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + .3; spawnDummy(Math.cos(a) * 5.5, 0, Math.sin(a) * 5.5, a + rand(-.8, .8)); } Gas.spawn(); }
 
 // ================= loop
 const STEP = 1 / 60, chainUp = new THREE.Vector3(0, 1, 0);
 let last = performance.now(), acc = 0, failed = false, scanT = 0;
 const flopBtn = $('#bFlop');
 function visuals(dt, t) {
-  stepParticles(dt); weaponVisuals(dt); phones(t); jobVisuals(dt, t); carVisuals(dt, t); critterVisuals(dt, t); refreshDrive();
+  stepParticles(dt); weaponVisuals(dt); phones(t); jobVisuals(dt, t); Gas.visuals(dt, t); carVisuals(dt, t); critterVisuals(dt, t); refreshDrive();
   for (let i = flashes.length - 1; i >= 0; i--) { const f = flashes[i]; f.t += dt; const k = f.t / .45; if (k >= 1) { scene.remove(f.m); f.m.material.dispose(); flashes.splice(i, 1); continue; } f.m.scale.setScalar(f.R * (.2 + k * .75)); f.m.material.opacity = .9 * (1 - k); }
   boomLight.intensity *= Math.exp(-dt * 9);
   FAN.blades.rotation.z -= dt * 14 * FAN.p;
