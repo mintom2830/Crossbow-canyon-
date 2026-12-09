@@ -3217,6 +3217,7 @@ const Jobs = {
     M.t = 60;
     if ((simT > J.shiftEnd && !J.carry) || N.food > 88 || N.energy < 12) return Jobs.stop(d, true);
     if (!J.spot || Jobs.taken(J.spot, d)) { J.spot = Jobs.pick(d); M.atSpot = false; }
+    if (Jobs.taken(J.spot, d)) return Jobs.stop(d, true); // (every spot for this job is taken: a break instead)
     const S = J.spot; S.by = d;
     const dx = S.x - pel.x, dz = S.z - pel.z, dist = Math.hypot(dx, dz);
     if (!M.atSpot) {
