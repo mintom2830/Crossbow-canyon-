@@ -1871,7 +1871,7 @@ class Dummy {
     this.look = makeLook(this.id, player); this.cols = lookCols(this.look);
     this.persona = player ? { name: 'You', speed: 1, sturdy: 1.25, smile: .3 } : (PERSONAS.find(p => p.name === this.look.persona) || PERSONAS[(this.id - 1) % PERSONAS.length]);
     this.sturdy = this.persona.sturdy;
-    this.parts = {}; this.list = []; this.joints = []; this.J = {}; this.cond = {}; this.flinch = {}; this.lost = {}; this.cuts = []; this.limbs = null; this.deceased = false; this.popped = {}; this.over = { head: 0, body: 0 }; this.wounds = []; this.legShot = { L: false, R: false }; this.sore = null; this.heartShot = false; this.legsOut = false;
+    this.parts = {}; this.list = []; this.joints = []; this.J = {}; this.cond = {}; this.flinch = {}; this.lost = {}; this.cuts = []; this.limbs = null; this.deceased = false; this.popped = {}; this.over = { head: 0, body: 0 }; this.wounds = []; this.bruises = []; this.legShot = { L: false, R: false }; this.sore = null; this.heartShot = false; this.legsOut = false;
     this.state = 'up'; this.stateT = 0; this.str = 1; this.balance = 100; this.stamina = 100; this.hurtT = 99; this.still = 0;
     this.ko = false; this.koT = 0; this.downT = 0; this.grabbed = false; this.flopped = false; this.hold = null; this.seat = null;
     this.yaw = yaw; this.v = { x: 0, z: 0 }; this.want = { x: 0, z: 0, speed: 0 }; this.crouch = 0; this.wantJump = false; this.jumpCD = 0;
@@ -2079,7 +2079,7 @@ class Dummy {
   }
   revive() {
     if (this.cuts.length) mend(this);
-    this.deceased = false; this.bleeds = null; this.pool = null; this.noPool = null; this.popped = {}; this.over = { head: 0, body: 0 }; clearWounds(this);
+    this.deceased = false; this.bleeds = null; this.pool = null; this.noPool = null; this.popped = {}; this.over = { head: 0, body: 0 }; clearWounds(this); clearBruises(this);
     this.legShot = { L: false, R: false }; this.legsOut = false; this.legGone = false; this.armGone = false; this.blood = 100; this.fading = false;
     this.sore = null; this.heartShot = false; this.fighting = this.filming = false; this.dropT = -99;
     if (this.mind && (this.mind.mode === 'fight' || this.mind.mode === 'film')) { this.mind.mode = 'idle'; this.mind.t = rand(1, 2); }
@@ -2649,7 +2649,7 @@ class Dummy {
     for (const c of this.noHit) world.removeConstraint(c);
     for (const b of this.list) world.removeBody(b);
     for (const c of this.cuts) for (const k of c.caps) k.m.removeFromParent();
-    clearWounds(this);
+    clearWounds(this); clearBruises(this);
     freeSlot(this); undress(this); scene.remove(this.koSprite); if (this.phone) { scene.remove(this.phone); scene.remove(this.recS); } drop(dummies, this); if (this.bubble) this.bubble.remove();
     if (grab && grab.d === this) endGrab();
     for (const d of dummies) if (d.hold && d.hold.d === this) letGo(d);
@@ -5196,6 +5196,7 @@ function tickGore(dt) {
 const _cv = new CANNON.Vec3();
 function goreVisuals() {
   for (const d of dummies) {
+    if (d.bruises.length) bruiseVisuals(d);
     for (const c of d.cuts) for (const k of c.caps) placeCap(k);
     for (const w of d.wounds) {
       const hide = w.part === 'head' && d.popped.head; w.m.visible = !hide; if (hide) { if (w.run) w.run.visible = false; continue; }
@@ -5266,6 +5267,71 @@ function addWound(d, part, p, n, kind, along, len) {
 }
 function dropWound(w) { w.m.removeFromParent(); if (w.run) w.run.removeFromParent(); }
 function clearWounds(d) { for (const w of d.wounds) dropWound(w); d.wounds = []; }
+// ---- bruises: a punch or a kick that lands leaves a mark on the skin where it hit. It starts red, and over the next
+// half a minute goes purple and then blue. More hits on the same spot make it darker and bigger, and after a few the skin
+// there splits and bleeds (with blood and gore on). They fade a minute or so after the part has healed; Revive clears them.
+const bruiseTex = ctex(128, 128, g => {
+  // a few soft blotches over each other, so it isn't a perfect circle
+  for (const [x, y, r, a] of [[64, 64, 58, .55], [52, 58, 34, .5], [76, 70, 30, .45], [60, 78, 26, .4], [72, 50, 24, .4], [64, 64, 20, .55]]) {
+    const gr = g.createRadialGradient(x, y, 1, x, y, r); gr.addColorStop(0, `rgba(255,255,255,${a})`); gr.addColorStop(.55, `rgba(255,255,255,${a * .6})`); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  }
+});
+const BRUISE_SPLIT = 5, BRUISE_C = [new THREE.Color(0xc42a26), new THREE.Color(0x5e1846), new THREE.Color(0x232a66)], _bzA = new THREE.Vector3(), _bzB = new THREE.Vector3();
+const bruiseMat = () => new THREE.MeshStandardMaterial({ map: bruiseTex, color: BRUISE_C[0], transparent: true, opacity: .4, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, roughness: .65, metalness: 0 });
+// a hit on part, coming from o along dir: the skin under it bruises, or an old bruise there gets worse
+function bruise(d, part, o, dir) {
+  if (!d || d.dead || !d.parts[part] || d.lost[part] || (part === 'head' && d.popped.head)) return null;
+  const b = d.parts[part], ray = new THREE.Ray(new THREE.Vector3(o.x, o.y, o.z), new THREE.Vector3(dir.x, dir.y, dir.z).normalize());
+  // the mark goes on the part the hit was for, even where an arm or a shoulder is in the way of the line
+  let mh = d.model ? modelHit(d, ray, part, true) : null;
+  // a ray that just missed the skin: aim it straight at the part instead
+  if (!mh && d.model) { ray.direction.set(b.position.x - o.x, b.position.y - o.y, b.position.z - o.z).normalize(); mh = modelHit(d, ray, part, true) || modelHit(d, ray, part); }
+  let p, n;
+  if (mh) { p = mh.point; n = mh.n; part = mh.part; if (n.dot(ray.direction) > 0) n.negate(); }
+  else { const r = PART_DEF[part].sph ? Math.max(...PART_DEF[part].sph.map(q => q[3])) : .08; n = ray.direction.clone().negate(); p = new THREE.Vector3(b.position.x, b.position.y, b.position.z).addScaledVector(n, r); }
+  // the same spot again
+  for (const z of d.bruises) {
+    if (z.part !== part || z.at.distanceTo(p) > (part === 'head' ? .14 : .11) + .012 * z.lv) continue;
+    z.lv++; z.t0 = simT - (simT - z.t0) * .5; z.hitT = simT; z.k = Math.min(1.75, 1 + .16 * (z.lv - 1));
+    if (goreOn(d) && !d.player) {
+      if (!z.split && z.lv >= BRUISE_SPLIT) {
+        // the skin splits: a short cut across it that bleeds
+        z.split = addWound(d, part, p, n, 'cut', _bzA.set(rand(-1, 1), rand(-.3, .3), rand(-1, 1)), part === 'head' ? rand(.04, .05) : rand(.075, .095));
+        if (z.split) bleed(d, z.split.part, 7, z.split); else bleed(d, part, 5);
+        bloodSpray(d, p, ray.direction.clone().negate(), 4);
+      } else if (z.split) { bleed(d, part, 3, z.split); bloodSpray(d, p, ray.direction.clone().negate(), 2); }
+    }
+    return z;
+  }
+  const K = d.model && d.model.userData.kit, z = { part, bone: K && K.idx[part] !== undefined ? K.idx[part] : -1, lv: 1, t0: simT, hitT: simT, k: 1, split: null, at: p.clone(), m: new THREE.Mesh(flatG, bruiseMat()), L: new THREE.Matrix4() };
+  const q = new THREE.Quaternion().setFromUnitVectors(_bzB.set(0, 0, 1), n).multiply(new THREE.Quaternion().setFromAxisAngle(_bzB.set(0, 0, 1), rand(0, 6.28)));
+  const sz = (part === 'head' ? rand(.064, .074) : rand(.075, .09)), W = new THREE.Matrix4().compose(_bzA.copy(p).addScaledVector(n, d.model ? .003 : part === 'head' ? .02 : .011), q, new THREE.Vector3(sz * rand(.85, 1.15), sz, 1));
+  z.L.copy(woundFrame(d, z, _ww)).invert().multiply(W);
+  z.m.matrixAutoUpdate = false; z.m.matrix.copy(W); z.m.renderOrder = 1; scene.add(z.m);
+  d.bruises.push(z); while (d.bruises.length > 16) dropBruise(d.bruises.shift());
+  return z;
+}
+function dropBruise(z) { z.m.removeFromParent(); z.m.material.dispose(); }
+function clearBruises(d) { for (const z of d.bruises) dropBruise(z); d.bruises = []; }
+// each frame: follow the part, and the colour goes from red through purple to blue as it ages
+function bruiseVisuals(d) {
+  const hideHead = d.player && (camBlend > .7 || camNear < .9);
+  for (let i = d.bruises.length - 1; i >= 0; i--) {
+    const z = d.bruises[i], age = simT - z.t0, since = simT - z.hitT;
+    // gone a while after the part has healed (or long after the last hit)
+    const fade = since > 75 && (d.cond[z.part] > 70 || since > 150) ? clamp((since - 75) / 20, 0, 1) : 0;
+    if (fade >= 1 || d.lost[z.part]) { dropBruise(z); d.bruises.splice(i, 1); continue; }
+    const hide = (z.part === 'head' && (d.popped.head || hideHead)); z.m.visible = !hide; if (hide) continue;
+    woundFrame(d, z, _ww); z.m.matrix.multiplyMatrices(_ww, z.L); if (z.k !== 1) z.m.matrix.multiply(_wg.makeScale(z.k, z.k, 1));
+    z.at.setFromMatrixPosition(z.m.matrix);
+    const c = z.m.material.color, u = clamp(age / 7, 0, 1), v = clamp((age - 7) / 18, 0, 1);
+    if (v > 0) c.copy(BRUISE_C[1]).lerp(BRUISE_C[2], v); else c.copy(BRUISE_C[0]).lerp(BRUISE_C[1], u);
+    // a fresh hit flushes it a little redder for a moment
+    if (since < 1.2 && age > 2) c.lerp(BRUISE_C[0], (1 - since / 1.2) * .35);
+    z.m.material.opacity = (Math.min(.94, .6 + .085 * (z.lv - 1)) + (since < .25 ? .06 : 0)) * (1 - fade);
+  }
+}
 // where a shot or a blade really meets the model: the triangles each bone carries, turned to where that bone is now
 function kitTris(K) {
   if (K.tris) return K.tris;
@@ -5284,10 +5350,10 @@ function kitTris(K) {
     return { v, c, r };
   });
 }
-function modelHit(d, ray, part) {
+function modelHit(d, ray, part, only) {
   const m = d.model; if (!m) return null;
   const K = m.userData.kit, T = kitTris(K), B = m.skeleton.bones; let best = null, bd = Infinity;
-  for (const n of new Set([part, PARENT[part], ...(KIDS[part] || [])])) {
+  for (const n of only ? [part] : new Set([part, PARENT[part], ...(KIDS[part] || [])])) {
     if (!n || (n === 'head' && d.popped.head)) continue;
     const i = K.idx[n]; if (i === undefined || !T[i].v.length) continue;
     const t = T[i], v = t.v; _wM.multiplyMatrices(B[i].matrixWorld, K.inv[i]);
@@ -6139,6 +6205,13 @@ function throwPunch(by, d, kind = 'jab') {
   if (by.player) { FV.act = { kind, t: 0, hand: by.punchHand }; FV.kick = null; }
   sfx.swish(by.parts.chest.position); fistHits.push({ by, d, t: P.hit, kind });
 }
+// where a fist or a foot meets them: from in front along the line of it (an uppercut from under the chin, a hook from the side)
+function punchMark(d, part, b, fx, fz, kind) {
+  const sx = fz, sz = -fx, hook = kind === 'hook' ? (Math.random() < .5 ? 1 : -1) * .5 : 0;
+  const dir = _bzA.set(fx + sx * hook, kind === 'upper' ? .55 : kind === 'gnp' ? -.9 : 0, fz + sz * hook).normalize();
+  const o = _bzB.set(b.position.x - dir.x * .5, b.position.y - dir.y * .5 + (part === 'head' && kind !== 'upper' ? -.065 : 0), b.position.z - dir.z * .5);
+  bruise(d, part, o.clone(), dir.clone());
+}
 function landPunch(by, d, kind = 'jab') {
   // a swing at the air can still catch someone who steps in
   if (!d && by.player) d = punchTarget();
@@ -6159,7 +6232,7 @@ function landPunch(by, d, kind = 'jab') {
       // you are sturdier: it hurts and rocks you back a little, it doesn't throw you over
       d.hurt(part, rand(4, 6) * P.k);
       for (const n of ['head', 'chest', 'belly', 'pelvis']) { const v = d.parts[n].velocity, w = n === 'pelvis' ? .5 : 1; v.x += fx * 1.3 * w; v.z += fz * 1.3 * w; }
-      d.balance -= 9; ouch(); shake(.16); d.flinch[part] = .3;
+      d.balance -= 9; ouch(); shake(.16); d.flinch[part] = .3; punchMark(d, part, b, fx, fz, kind);
       FV.jolt = 1; FV.joltS = rand(-1, 1);
       // in first person the punch snaps your head round
       if (camBlend > .5) { cam.yaw += rand(.025, .055) * (Math.random() < .5 ? -1 : 1); cam.pitch = clamp(cam.pitch - (part === 'head' ? .06 : .025), -1.2, 1.35); }
@@ -6177,6 +6250,7 @@ function landPunch(by, d, kind = 'jab') {
     // fists knock people out, they don't kill
     const dmg = Math.min(rand(P.dmg[0], P.dmg[1]), Math.max(0, (d.cond[part] - 5) / k));
     if (dmg > 0) d.hurt(part, dmg);
+    punchMark(d, part, b, fx, fz, kind);
     if (!d.ko && d.cond[part] < 12) d.knockout();
     if (d.active) d.shove(fx, fz, P.push);
     if (kind === 'gnp') b.velocity.y -= 1.6;
@@ -6256,7 +6330,7 @@ function landKick(by, d, zone) {
     d.hurt(part, blk ? rand(1, 2) : rand(5, 8) * K.k);
     for (const n of ['head', 'chest', 'belly', 'pelvis']) { const v = d.parts[n].velocity, w = n === 'pelvis' ? .6 : 1; v.x += fx * (blk ? 1.6 : 2.6) * w; v.z += fz * (blk ? 1.6 : 2.6) * w; }
     d.balance -= blk ? 6 : 16; FV.jolt = blk ? .6 : 1.2; FV.joltS = rand(-1, 1); shake(blk ? .06 : .2);
-    if (blk) fistNote('Blocked', true); else { ouch(); d.flinch[part] = .35; if (camBlend > .5) cam.pitch = clamp(cam.pitch - .05, -1.2, 1.35); }
+    if (blk) fistNote('Blocked', true); else { ouch(); d.flinch[part] = .35; punchMark(d, part, b, fx, fz, 'kick'); if (camBlend > .5) cam.pitch = clamp(cam.pitch - .05, -1.2, 1.35); }
     d.fightT = Math.max(d.fightT, 6);
   } else {
     // they check or cover some kicks to the body and head (a low kick is hard to stop)
@@ -6270,6 +6344,7 @@ function landKick(by, d, zone) {
     // kicks knock people out and down, they don't kill
     const kk = part === 'head' ? 1.5 : 1.15, dmg = Math.min(rand(K.dmg[0], K.dmg[1]), Math.max(0, (d.cond[part] - 5) / kk));
     if (dmg > 0) d.hurt(part, dmg);
+    punchMark(d, part, b, fx, fz, 'kick');
     if (!d.ko && (part === 'head' || part === 'chest') && d.cond[part] < 12) d.knockout();
     let down = false;
     if (!d.ko) {
