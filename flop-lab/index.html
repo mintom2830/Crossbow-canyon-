@@ -57,6 +57,10 @@ button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
 /* a weapon in hand: the buttons come down to a big Fire (a gun) or Attack (a blade) button, Crouch, Run and Jump,
    with a blade's skill beside them; Fire has a bullet on it, Attack a fist */
 #right.cmb{grid-template-areas:". use use" "skill use use" "crouch run jump"}
+#bBlock{grid-area:skill;transition:background .12s,border-color .12s,color .12s,transform .1s;touch-action:none}
+#bBlock[aria-pressed=true]{background:rgba(82,160,255,.92);border-color:#bcdcff;color:#fff;transform:scale(.94)}
+#fistTgt{position:fixed;left:50%;top:50%;transform:translate(12px,-50%);pointer-events:none;font:800 13px/1 'Barlow Condensed',sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.8);opacity:0;transition:opacity .12s}
+#fistTgt.on{opacity:.95}#fistTgt.blk{color:#9fd0ff}
 #bAim{grid-area:skill;transition:background .18s,border-color .18s,color .18s,transform .12s}
 #bAim[aria-pressed=true]{background:rgba(255,206,58,.92);border-color:#ffe08a;color:var(--char);text-shadow:none}
 #bAim:active{transform:scale(.93)}
@@ -203,7 +207,7 @@ ul.bld span{grid-column:1/-1;opacity:.8}
   #right{grid-template-columns:var(--rb) var(--jb);grid-template-rows:var(--rb) var(--rb) var(--rb) var(--jb);grid-template-areas:"use fall" "grab push" "crouch view" "run jump";gap:var(--gap) 12px}
   #bSkill{grid-area:auto;position:absolute;top:0;right:calc(100% + 12px)}
   #right.cmb{grid-template-rows:calc(var(--rb) * 1.8) var(--rb) var(--jb);grid-template-areas:"use use" "crouch skill" "run jump"}
-  #right.cmb #bSkill,#right.cmb #bAim{grid-area:skill;position:relative;top:auto;right:auto}
+  #right.cmb #bSkill,#right.cmb #bAim,#right.cmb #bBlock{grid-area:skill;position:relative;top:auto;right:auto}
   .pop{right:var(--sr);width:auto;max-height:calc(100% - var(--st) - 66px * var(--k) - var(--sb) - 3 * var(--rb) - var(--jb) - 3 * var(--gap) - 16px)}
   .sc{grid-template-columns:44px minmax(0,1fr);gap:9px}.sc svg{width:44px}
   #scan.wide{width:auto;left:var(--sl);z-index:3}.ana{grid-template-columns:110px minmax(0,1fr);gap:10px}#anaFig{width:110px}
@@ -272,6 +276,7 @@ ul.bld span{grid-column:1/-1;opacity:.8}
     <button class="rb" id="bView" aria-pressed="false" title="First person view (C)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>View</span></button>
     <button class="rb" id="bUse" title="Use (E)"><span class="uic"></span><span class="ulb">Use</span></button>
     <button class="rb" id="bAim" hidden aria-pressed="false" title="Aim down the sights (or hold the right mouse button)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="7.3"/><path d="M12 1.8v5.6M12 16.6v5.6M1.8 12h5.6M16.6 12h5.6"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg><span>Aim</span></button>
+    <button class="rb" id="bBlock" hidden aria-pressed="false" title="Block: hold it (or hold the right mouse button, or B)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><path d="M12 2.6l7.4 2.9v6.1c0 4.5-3.1 8.2-7.4 9.9-4.3-1.7-7.4-5.4-7.4-9.9V5.5z"/><path d="M8.6 11.4l2.4 2.4 4.4-4.6"/></svg><span>Block</span></button>
     <button class="rb" id="bSkill" hidden title="Spin attack (B)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><path d="M19.5 12.5a7.5 7.5 0 1 1-2.2-5.8"/><path d="M19.6 3.6v3.8h-3.8"/><path d="M15.5 8.5l-6 6M8 13l3 3M7.3 16.7l-1.6 1.6"/></svg><span>Spin</span><i class="cdr"></i><b class="cdn"></b></button>
     <button class="rb" id="bGrab" title="Pick up what is in front of you, then throw it (G)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><path d="M8 12V6.5a1.5 1.5 0 0 1 3 0V11M11 10.5V5a1.5 1.5 0 0 1 3 0v5.5M14 10.5V6.5a1.5 1.5 0 0 1 3 0V14c0 4-2.5 7-6 7-2.6 0-4.2-1.2-5.6-3.5L3.8 14.6a1.5 1.5 0 0 1 2.4-1.8L8 15"/></svg><span class="glb">Grab</span></button>
     <button class="rb" id="bCrouch" aria-pressed="false" title="Crouch (hold Ctrl)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><circle cx="13" cy="5" r="2"/><path d="M12.5 8.5l-3 4.5 4 2.5-1 5.5M9.5 13l-3.5 1.5M12.5 8.5l3.5 3 3-1M13.5 15.5h4"/></svg><span>Crouch</span></button>
@@ -288,7 +293,8 @@ ul.bld span{grid-column:1/-1;opacity:.8}
       <li class="coarse-only">Move with the stick. Tap Run to sprint and the arrow to jump</li>
       <li class="desk-only">WASD to move, Shift to run, Space to jump</li>
       <li>Grab picks up what is in front of you and throws it. Use sits on benches, opens the door, punches the bag, or uses your tool on what is ahead</li>
-      <li>With empty hands, walk up to someone and Use turns into Punch. Most people punch you back, so put your hands up; timid ones run. Everyone nearby gets out their phone and films you</li>
+      <li>With empty hands, walk up to someone and Use turns into Punch. Most people punch you back; timid ones run. Everyone nearby gets out their phone and films you</li>
+      <li>In a fist fight you go into first person with your fists up. Keep tapping Punch for a jab, cross, hook and uppercut, look at the face or lower to pick head or body, and hold Block to cover up</li>
       <li>Fall goes limp, Push shoves whoever is in front of you, View switches between first person and the view from behind</li>
       <li>Drag to look around, pinch or scroll to zoom</li>
       <li>Tap the tool at the bottom to pick another, then tap a dummy. Knock dummies out to unlock bigger tools. The knife, sword, pistol and shotgun are free from the start</li>
@@ -296,8 +302,8 @@ ul.bld span{grid-column:1/-1;opacity:.8}
       <li>Picking up the pistol or the shotgun takes you into first person with the gun in your hands, and the buttons come down to a big Fire, Aim, Crouch, Run and Jump. Fire shoots at the crosshair: hold it to keep firing, and drag on it to turn. Tap Aim to raise the sights and again to lower them. The gun reloads by itself when it's empty. With a blade the big button is Attack</li>
       <li>Shoot someone and they press a hand to where it hit and can only go slowly for a while. A bullet through the heart kills them on the spot when blood and gore is on</li>
       <li>With blood and gore on, a blade cuts people apart piece by piece: an arm or leg comes off, and you can cut that piece again at the elbow, knee or ankle. Keep cutting the body and it comes apart in half (the sword does it in two blows)</li>
-      <li>Climb the tower and take the slide, hop in the boxing ring, or stand in front of the giant fan</li>
-      <li class="desk-only">E use · G grab and throw · Ctrl crouch · F push · X fall · C view · V scan · R revive · H reload · right mouse button aim · 1–9, 0, - tools · T tools · L lab</li>
+      <li>Climb the tower and take the slide, hop in the boxing ring, or stand in front of the giant fan. Follow the path south of the plaza into town, with streets of tall buildings</li>
+      <li class="desk-only">E use · G grab and throw · Ctrl crouch · F push · X fall · C view · V scan · R revive · H reload · right mouse button aim (or block in a fist fight) · B block · 1–9, 0, - tools · T tools · L lab</li>
     </ul>
     <button id="hintGo">Start testing</button>
   </div>
@@ -331,10 +337,10 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(raw(0xd3e5ee), 90, 320);
-const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 1000);
+scene.fog = new THREE.Fog(raw(0xd3e5ee), 120, 700);
+const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 1800);
 const SUN = new THREE.Vector3(48, 78, 30);
-const sky = new THREE.Mesh(new THREE.SphereGeometry(600, 32, 16), new THREE.ShaderMaterial({
+const sky = new THREE.Mesh(new THREE.SphereGeometry(1500, 32, 16), new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, fog: false, toneMapped: false,
   uniforms: { top: { value: raw(0x4f8fdc) }, hor: { value: raw(0xd3e5ee) }, sd: { value: SUN.clone().normalize() } },
   vertexShader: 'varying vec3 vP;void main(){vP=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
@@ -357,7 +363,7 @@ scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff0d8, 2.7);
 sun.castShadow = true;
 const SHR = coarse ? 30 : 40; sun.shadow.mapSize.set(coarse ? 1024 : 2048, coarse ? 1024 : 2048);
-Object.assign(sun.shadow.camera, { left: -SHR, right: SHR, top: SHR, bottom: -SHR, near: 5, far: 230 });
+Object.assign(sun.shadow.camera, { left: -SHR, right: SHR, top: SHR, bottom: -SHR, near: 5, far: 340 });
 sun.shadow.camera.updateProjectionMatrix();
 sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.04;
 scene.add(sun, sun.target);
@@ -376,7 +382,7 @@ function ctex(w, h, draw, rep) {
 const grassTex = ctex(256, 256, (g, w, h) => {
   g.fillStyle = '#62953f'; g.fillRect(0, 0, w, h);
   for (let i = 0; i < 4200; i++) { g.fillStyle = `hsl(${rand(82, 108)},${rand(34, 52)}%,${rand(26, 46)}%)`; g.fillRect(Math.random() * w, Math.random() * h, rand(1, 2.2), rand(2, 6)); }
-}, [110, 110]);
+}, [330, 330]);
 const concTex = ctex(1024, 1024, (g, w) => {
   const n = 8, t = w / n;
   g.fillStyle = '#c6c6c1'; g.fillRect(0, 0, w, w);
@@ -448,11 +454,13 @@ const koMat = new THREE.SpriteMaterial({ map: koTex, depthWrite: false });
 // ================= physics world
 const world = new CANNON.World({ gravity: new CANNON.Vec3(0, -9.82, 0), allowSleep: true });
 world.broadphase = new CANNON.SAPBroadphase(world);
+// sweep along north-south: the town to the south then never overlaps the plaza, so its many still walls cost nothing up here
+world.broadphase.axisIndex = 2;
 // a person's left and right lower legs pass close while running; letting them knock together trips the stride
 { const bp = world.broadphase, need = bp.needBroadphaseCollision.bind(bp);
   const owner = b => b.userData && b.userData.dummy;
   // while a person moves by a played pose, their own parts never knock each other
-  bp.needBroadphaseCollision = (a, b) => !(a.legSide && b.legSide && a.legSide !== b.legSide && a.userData.dummy === b.userData.dummy)
+  bp.needBroadphaseCollision = (a, b) => !((a.type & 2 || a.sleepState === 2) && (b.type & 2 || b.sleepState === 2)) && !(a.legSide && b.legSide && a.legSide !== b.legSide && a.userData.dummy === b.userData.dummy)
     && !(a.userData && b.userData && a.userData.dummy && a.userData.dummy === b.userData.dummy && a.userData.dummy.animOn)
     && !(a.heldBy && a.heldBy === owner(b)) && !(b.heldBy && b.heldBy === owner(a)) && need(a, b); }
 world.solver.iterations = 12;
@@ -532,7 +540,7 @@ const pmat = (rough = .65, metal = 0, map = null) => { const k = rough + '|' + m
 const groundBody = new CANNON.Body({ mass: 0, shape: new CANNON.Plane(), material: groundMat });
 groundBody.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
 world.addBody(groundBody);
-const ground = mesh(new THREE.PlaneGeometry(800, 800, 40, 40), new THREE.MeshStandardMaterial({ map: grassTex, roughness: 1 }), 0, 0, 0, false);
+const ground = mesh(new THREE.PlaneGeometry(2400, 2400, 60, 60), new THREE.MeshStandardMaterial({ map: grassTex, roughness: 1 }), 0, 0, 0, false);
 ground.rotation.x = -Math.PI / 2; ground.userData.body = groundBody; pickables.push(ground);
 const decal = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 };
 // one prop: its shapes in local space (front is +z), placed at x,z and turned by ry; body is one of its colliders, so tools can aim at it
@@ -543,6 +551,8 @@ function prop(list, x, z, ry = 0, mat = pmat(), body = groundBody, uvs = false) 
 function pbox(P, hx, hy, hz, lx, ly, lz, mat) { const c = Math.cos(P.ry || 0), s = Math.sin(P.ry || 0); return sbox(hx, hy, hz, P.x + c * lx + s * lz, ly, P.z - s * lx + c * lz, P.ry || 0, mat); }
 // the concrete test plaza
 const PLAZA = { x0: -52, x1: 52, z0: -68, z1: 30 }, PW = PLAZA.x1 - PLAZA.x0, PD = PLAZA.z1 - PLAZA.z0, TRACK_Z = 40;
+// the town south of the plaza: avenues run north-south at xs, streets east-west at zs
+const CITY = { x0: -207, x1: 207, z0: -417, z1: -83, xs: [-200, -120, -40, 40, 120, 200], zs: [-90, -170, -250, -330, -410], road: 7, walk: 4 };
 concTex.wrapS = concTex.wrapT = THREE.RepeatWrapping; concTex.repeat.set(PW / 16, PD / 16);
 const plaza = mesh(new THREE.PlaneGeometry(PW, PD), new THREE.MeshStandardMaterial({ map: concTex, roughness: .92, ...decal }), (PLAZA.x0 + PLAZA.x1) / 2, .015, (PLAZA.z0 + PLAZA.z1) / 2, false);
 plaza.rotation.x = -Math.PI / 2; plaza.userData.body = groundBody; pickables.push(plaza);
@@ -586,19 +596,22 @@ function leafBall(r, detail = 2, seed = 1) {
 }
 { // hills, trees, clouds
   const hillMats = [0x6e9c48, 0x5f8d3e, 0x7aa752].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 1 }));
-  for (let i = 0; i < 11; i++) {
-    const a = i / 11 * Math.PI * 2 + rand(-.2, .2), r = rand(210, 280), s = rand(55, 95);
+  for (let i = 0; i < 18; i++) {
+    // a ring of hills far out, clear of the railway line and further back behind the town
+    const a = i / 18 * Math.PI * 2 + rand(-.12, .12); if (Math.abs(Math.sin(a)) < .3) continue;
+    const r = rand(470, 640) + (Math.sin(a) < -.3 ? 160 : 0), s = rand(110, 190);
     const h = mesh(new THREE.SphereGeometry(1, 28, 14), hillMats[i % 3], Math.cos(a) * r, -s * .08, Math.sin(a) * r, false);
     h.scale.set(s, s * rand(.28, .42), s * rand(.8, 1.2));
   }
   const coneG = new THREE.ConeGeometry(2.1, 6.2, 14, 3), ballG = leafBall(2.5, 2, 3), trunkG = new THREE.CylinderGeometry(.22, .34, 1.8, 8);
-  const N = 70, cones = new THREE.InstancedMesh(coneG, windy(new THREE.MeshStandardMaterial({ color: 0x2f6a37, roughness: .88 }), -1.5, 4.6, .16), N);
+  const N = 170, cones = new THREE.InstancedMesh(coneG, windy(new THREE.MeshStandardMaterial({ color: 0x2f6a37, roughness: .88 }), -1.5, 4.6, .16), N);
   const balls = new THREE.InstancedMesh(ballG, windy(new THREE.MeshStandardMaterial({ color: 0x4f8c37, roughness: .88 }), -2.5, 5, .14), N);
   const trunks = new THREE.InstancedMesh(trunkG, new THREE.MeshStandardMaterial({ color: 0x6b4a2f, roughness: 1 }), N * 2);
   const o = new THREE.Object3D(); let ci = 0, bi = 0, ti = 0;
   while (ti < N * 2) {
-    const a = Math.random() * Math.PI * 2, r = rand(62, 175), x = Math.cos(a) * r, z = Math.sin(a) * r;
+    const a = Math.random() * Math.PI * 2, r = rand(62, 440), x = Math.cos(a) * r, z = Math.sin(a) * r;
     if (Math.abs(z - TRACK_Z) < 7 || (x > PLAZA.x0 - 6 && x < PLAZA.x1 + 6 && z > PLAZA.z0 - 6 && z < PLAZA.z1 + 6)) continue;
+    if (x > CITY.x0 - 12 && x < CITY.x1 + 12 && z > CITY.z0 - 12 && z < PLAZA.z0 + 2) continue;
     const s = rand(.8, 1.7), conifer = ci < N && (bi >= N || Math.random() < .55);
     o.position.set(x, .9 * s, z); o.scale.setScalar(s); o.rotation.set(0, Math.random() * 6, 0); o.updateMatrix(); trunks.setMatrixAt(ti++, o.matrix);
     o.position.y = (conifer ? 4.6 : 3.8) * s; o.updateMatrix();
@@ -609,10 +622,10 @@ function leafBall(r, detail = 2, seed = 1) {
 const clouds = [];
 {
   const cg = new THREE.IcosahedronGeometry(1, 2), cm = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, emissive: 0x9fb4c6, emissiveIntensity: .35 });
-  for (let i = 0; i < 12; i++) {
-    const g = new THREE.Group(), a = Math.random() * 6.28, r = rand(110, 260);
-    g.position.set(Math.cos(a) * r, rand(75, 115), Math.sin(a) * r);
-    for (let k = 0; k < 6; k++) { const m = new THREE.Mesh(cg, cm); m.position.set(rand(-10, 10), rand(-1.5, 2), rand(-4, 4)); m.scale.setScalar(rand(4, 8.5)); m.scale.y *= .65; g.add(m); }
+  for (let i = 0; i < 22; i++) {
+    const g = new THREE.Group(), a = Math.random() * 6.28, r = rand(140, 650);
+    g.position.set(Math.cos(a) * r, rand(185, 245), Math.sin(a) * r);
+    for (let k = 0; k < 6; k++) { const m = new THREE.Mesh(cg, cm); m.position.set(rand(-17, 17), rand(-2.5, 3.5), rand(-7, 7)); m.scale.setScalar(rand(7, 14)); m.scale.y *= .65; g.add(m); }
     scene.add(g); clouds.push(g);
   }
 }
@@ -620,12 +633,12 @@ const clouds = [];
 // ================= attractions
 const TR_SPEED = 22, train = [];
 {
-  mesh(new THREE.BoxGeometry(540, .1, 4.6), new THREE.MeshStandardMaterial({ color: 0x8c8276, roughness: 1 }), 0, .05, TRACK_Z, false);
-  const n = 600, sl = new THREE.InstancedMesh(new THREE.BoxGeometry(.3, .12, 3.1), new THREE.MeshStandardMaterial({ color: 0x5b4636, roughness: 1 }), n);
+  mesh(new THREE.BoxGeometry(1300, .1, 4.6), new THREE.MeshStandardMaterial({ color: 0x8c8276, roughness: 1 }), 0, .05, TRACK_Z, false);
+  const n = 1445, sl = new THREE.InstancedMesh(new THREE.BoxGeometry(.3, .12, 3.1), new THREE.MeshStandardMaterial({ color: 0x5b4636, roughness: 1 }), n);
   const o = new THREE.Object3D();
-  for (let i = 0; i < n; i++) { o.position.set(-270 + i * .9, .15, TRACK_Z); o.updateMatrix(); sl.setMatrixAt(i, o.matrix); }
+  for (let i = 0; i < n; i++) { o.position.set(-650 + i * .9, .15, TRACK_Z); o.updateMatrix(); sl.setMatrixAt(i, o.matrix); }
   sl.receiveShadow = true; scene.add(sl);
-  for (const dz of [-.75, .75]) mesh(new THREE.BoxGeometry(540, .15, .1), M.steel, 0, .28, TRACK_Z + dz, false);
+  for (const dz of [-.75, .75]) mesh(new THREE.BoxGeometry(1300, .15, .1), M.steel, 0, .28, TRACK_Z + dz, false);
   const glass = new THREE.MeshStandardMaterial({ color: 0x1d2633, roughness: .15, metalness: .4 });
   const wheelG = new THREE.CylinderGeometry(.46, .46, 3.0, 16); wheelG.rotateX(Math.PI / 2);
   const car = (len, color, loco, x) => {
@@ -735,7 +748,7 @@ function buildCrates() {
 buildCrates();
 
 // ================= the proving ground: a climbing tower with a slide, a stone tower, a brick wall, vehicles, a boxing ring, benches and lamps
-const TOWER = { x: 8, z: -46, H: 8 }, SLIDE = { body: null, dx: 1, dz: 0 };
+const TOWER = { x: 8, z: -46, H: 12 }, SLIDE = { body: null, dx: 1, dz: 0 };
 {
   const { x: tx, z: tz, H } = TOWER, ST = 0x6f7781, SD = 0x5b626b, TR = 0x9aa2aa, RAIL = 0xffc21a, L = [], h = 2.5;
   // corner posts, bracing and the deck
@@ -759,22 +772,22 @@ const TOWER = { x: 8, z: -46, H: 8 }, SLIDE = { body: null, dx: 1, dz: 0 };
   };
   rail(-h, -h, h, -h); rail(-h, -h, -h, h); rail(-.45, h, h, h); rail(h, -h, h, -.98); rail(h, .98, h, h);
   // stairs up the front
-  const sx = -1.4, W = 1.6, N = 32, rise = H / N, run = .42, z0 = h + N * run;
+  const sx = -1.4, W = 1.6, N = Math.round(H / .25), rise = H / N, run = .42, z0 = h + N * run;
   for (let i = 0; i < N; i++) L.push([bx(W, .06, run + .03, sx, (i + 1) * rise - .03, z0 - (i + .5) * run), TR]);
   for (const s of [-1, 1]) {
     const x = sx + s * (W / 2 + .06);
     L.push([beam(x, .05, z0 + .1, x, H - .1, h, .1, .3), ST], [beam(x, 1.0, z0, x, H + 1.0, h, .07), RAIL]);
     for (let i = 0; i <= N; i += 4) L.push([bx(.05, .95, .05, x, i * rise + .5, z0 - i * run), ST]);
-    for (const i of [8, 16, 24]) L.push([bx(.16, i * rise, .16, x, i * rise / 2, z0 - i * run), SD]);
+    for (let i = 8; i < N; i += 8) L.push([bx(.16, i * rise, .16, x, i * rise / 2, z0 - i * run), SD]);
   }
   slab(tx + sx, 0, tz + z0 + .21, tx + sx, H, tz + h, W / 2);
   prop(L, tx, tz, 0, pmat(.5, .35), deck);
   // the slide: a slippery trough from the deck to the ground
-  const s = span(h, H, 0, h + 17, .3, 0), SL = [], put = g => g.applyQuaternion(s.q).translate(s.c.x, s.c.y, s.c.z), RED = 0xe0532c;
+  const SLL = 17 * H / 8, s = span(h, H, 0, h + SLL, .3, 0), SL = [], put = g => g.applyQuaternion(s.q).translate(s.c.x, s.c.y, s.c.z), RED = 0xe0532c;
   SL.push([put(new THREE.BoxGeometry(1.7, .08, s.len)), RED]);
   for (const k of [-1, 1]) SL.push([put(new THREE.BoxGeometry(.08, .45, s.len).translate(k * .89, .2, 0)), RED], [put(new THREE.CylinderGeometry(.06, .06, s.len, 8).rotateX(Math.PI / 2).translate(k * .89, .43, 0)), 0xf07a40]);
-  for (const d of [4, 9, 14]) { const y = H - d / 17 * (H - .3); for (const k of [-.6, .6]) SL.push([bx(.14, y - .1, .14, h + d, (y - .1) / 2, k), ST]); }
-  SL.push([bx(1.9, .3, .6, h + 17.2, .15, 0), RED]);
+  for (const d of [.24, .53, .82].map(f => f * SLL)) { const y = H - d / SLL * (H - .3); for (const k of [-.6, .6]) SL.push([bx(.14, y - .1, .14, h + d, (y - .1) / 2, k), ST]); }
+  SL.push([bx(1.9, .3, .6, h + SLL + .2, .15, 0), RED]);
   const sb = new CANNON.Body({ mass: 0, material: slideMat });
   sb.addShape(new CANNON.Box(new CANNON.Vec3(.85, .1, s.len / 2)), new CANNON.Vec3(0, -.1, 0));
   for (const k of [-1, 1]) sb.addShape(new CANNON.Box(new CANNON.Vec3(.05, .3, s.len / 2)), new CANNON.Vec3(k * .9, .2, 0));
@@ -783,11 +796,12 @@ const TOWER = { x: 8, z: -46, H: 8 }, SLIDE = { body: null, dx: 1, dz: 0 };
 }
 { // stone tower
   const P = { x: -12, z: -56 }, L = [], DOOR = 0x3b2a1e, SLIT = 0x1d1c1a;
-  L.push([uvBox(5, 10, 5, 0, 5, 0), 0xffffff], [uvBox(5.8, .7, 5.8, 0, 10.35, 0), 0xf0f0f0]);
-  for (const k of [-2.45, -1.22, 0, 1.22, 2.45]) for (const s of [-1, 1]) L.push([uvBox(.8, .9, .5, k, 11.15, s * 2.65), 0xffffff], [uvBox(.5, .9, .8, s * 2.65, 11.15, k), 0xffffff]);
+  const TH = 20;
+  L.push([uvBox(5, TH, 5, 0, TH / 2, 0), 0xffffff], [uvBox(5.8, .7, 5.8, 0, TH + .35, 0), 0xf0f0f0]);
+  for (const k of [-2.45, -1.22, 0, 1.22, 2.45]) for (const s of [-1, 1]) L.push([uvBox(.8, .9, .5, k, TH + 1.15, s * 2.65), 0xffffff], [uvBox(.5, .9, .8, s * 2.65, TH + 1.15, k), 0xffffff]);
   L.push([bx(1.4, 2.4, .1, 0, 1.2, 2.52), DOOR]);
-  for (const y of [4.2, 7.4]) L.push([bx(.24, 1.1, .1, 0, y, 2.52), SLIT], [bx(.24, 1.1, .1, 0, y, -2.52), SLIT], [bx(.1, 1.1, .24, 2.52, y, 0), SLIT], [bx(.1, 1.1, .24, -2.52, y, 0), SLIT]);
-  const b = sbox(2.5, 5, 2.5, P.x, 5, P.z); sbox(2.9, .35, 2.9, P.x, 10.35, P.z);
+  for (const y of [4.2, 7.4, 10.6, 13.8, 17]) L.push([bx(.24, 1.1, .1, 0, y, 2.52), SLIT], [bx(.24, 1.1, .1, 0, y, -2.52), SLIT], [bx(.1, 1.1, .24, 2.52, y, 0), SLIT], [bx(.1, 1.1, .24, -2.52, y, 0), SLIT]);
+  const b = sbox(2.5, TH / 2, 2.5, P.x, TH / 2, P.z); sbox(2.9, .35, 2.9, P.x, TH + .35, P.z);
   prop(L, P.x, P.z, 0, new THREE.MeshStandardMaterial({ vertexColors: true, map: stoneTex, roughness: .95 }), b, true);
 }
 { // brick wall
@@ -831,6 +845,144 @@ function tank(P) {
   prop(L, P.x, P.z, P.ry, pmat(.75, .1), b);
 }
 dozer({ x: -16, z: -28, ry: .35 }); sedan({ x: 14, z: -26, ry: -.4 }, 0x2f63b8); monster({ x: 25, z: -30, ry: -.25 }); tank({ x: 39, z: -34, ry: -.55 }); sedan({ x: -38, z: -14, ry: 1.4 }, 0xd8d8d4);
+// ================= the city: a grid of streets south of the plaza, lined with tall buildings you can walk between
+{
+  // the same city every visit
+  let seed = 7331;
+  const rnd = (a = 0, b = 1) => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return a + (((t ^ (t >>> 14)) >>> 0) / 4294967296) * (b - a); };
+  const pick = a => a[(rnd() * a.length) | 0];
+  // facades, one tile is 4 bays by 4 floors: punched windows for stone and brick, a curtain wall of glass for the towers
+  const BAY = 3, FLOOR = 3.5;
+  const winTex = ctex(256, 256, (g, w) => {
+    g.fillStyle = '#ece9e3'; g.fillRect(0, 0, w, w);
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+      const x = i * 64, y = j * 64, l = rnd(), gr = g.createLinearGradient(0, y + 12, 0, y + 50);
+      gr.addColorStop(0, `hsl(208,30%,${50 + l * 16}%)`); gr.addColorStop(1, `hsl(214,34%,${20 + l * 12}%)`);
+      g.fillStyle = 'rgba(0,0,0,.07)'; g.fillRect(x, y + 58, 64, 3);
+      g.fillStyle = '#8f8b84'; g.fillRect(x + 9, y + 9, 46, 44);
+      g.fillStyle = gr; g.fillRect(x + 12, y + 12, 40, 38);
+      g.fillStyle = 'rgba(255,255,255,.55)'; g.fillRect(x + 31, y + 12, 2, 38);
+      g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(x + 7, y + 53, 50, 3);
+    }
+  }, [1, 1]);
+  const glassTex = ctex(256, 256, (g, w) => {
+    g.fillStyle = '#7f8a96'; g.fillRect(0, 0, w, w);
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+      const x = i * 64, y = j * 64, l = rnd(), gr = g.createLinearGradient(x, y, x + 40, y + 64);
+      gr.addColorStop(0, `hsl(206,42%,${44 + l * 18}%)`); gr.addColorStop(1, `hsl(214,40%,${22 + l * 10}%)`);
+      g.fillStyle = gr; g.fillRect(x + 3, y + 2, 58, 50);
+      g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(x + 31, y + 2, 2, 50);
+    }
+  }, [1, 1]);
+  const asphTex = ctex(256, 256, (g, w) => {
+    g.fillStyle = '#7d7d7b'; g.fillRect(0, 0, w, w);
+    for (let i = 0; i < 9000; i++) { g.fillStyle = `rgba(${Math.random() < .5 ? '20,20,20' : '255,255,255'},${rand(.04, .12)})`; g.fillRect(Math.random() * w, Math.random() * w, rand(1, 2.5), rand(1, 2.5)); }
+  }, [1, 1]);
+  // a box whose walls are measured in bays and floors so windows keep their size; its roof (and floor) show plain wall.
+  // A shop front keeps one row of the tile all the way up, which reads as tall shop windows
+  const ROOF = [.004, .004], SHOPV = 1 - 30 / 256;
+  function fac(w, h, d, x, y, z, shop = false) {
+    const g = new THREE.BoxGeometry(w, h, d), uv = g.attributes.uv, f = [[d, h], [d, h], null, null, [w, h], [w, h]];
+    for (let i = 0; i < uv.count; i++) { const s = f[i >> 2]; if (!s) uv.setXY(i, ROOF[0], ROOF[1]); else uv.setXY(i, uv.getX(i) * s[0] / (BAY * 4), shop ? SHOPV : uv.getY(i) * s[1] / (FLOOR * 4)); }
+    return place(g, x, y, z);
+  }
+  const plain = g => { const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, ROOF[0], ROOF[1]); return g; };
+  const S = [], G = [];
+  const TINT = [0xf4e8d4, 0xdadfe4, 0xd39a78, 0xeadcbc, 0xbdc8d0, 0xdcc8a8, 0xc7d3c2], GTINT = [0xc4dcf2, 0xaecde8, 0xcde4ea, 0xbac6dc, 0xd8e2ea];
+  const SHOP = [0x3e4c5a, 0x4a3f38, 0x34404c], PAR = [0xb8b2a6, 0xa6a9ad, 0x9c948a];
+  const parapet = (cx, cz, w, d, y, col) => {
+    S.push([plain(bx(w + .4, 1.2, .4, cx, y + .6, cz + d / 2)), col], [plain(bx(w + .4, 1.2, .4, cx, y + .6, cz - d / 2)), col],
+      [plain(bx(.4, 1.2, d, cx + w / 2, y + .6, cz)), col], [plain(bx(.4, 1.2, d, cx - w / 2, y + .6, cz)), col]);
+  };
+  // every wall and lamp post in a block is a shape of one still body, so the physics has a few dozen bodies to sort, not hundreds
+  let CB = null; const cbox = (hx, hy, hz, x, y, z) => CB.addShape(new CANNON.Box(new CANNON.Vec3(hx, hy, hz)), new CANNON.Vec3(x - CB.position.x, y, z - CB.position.z));
+  const BUILT = [];
+  function building(cx, cz, w, d, H) {
+    const glass = H > 52 && rnd() < .72, L = glass ? G : S, c = glass ? pick(GTINT) : pick(TINT), pc = pick(PAR);
+    const tiers = H > 70 && rnd() < .65, h1 = tiers ? Math.round(H * rnd(.5, .66) / FLOOR) * FLOOR : H;
+    L.push([fac(w, h1, d, cx, h1 / 2, cz), c]); cbox(w / 2, h1 / 2, d / 2, cx, h1 / 2, cz);
+    // shop fronts along the street with a band above them
+    S.push([fac(w + .3, 4.2, d + .3, cx, 2.1, cz, true), pick(SHOP)], [plain(bx(w + .8, .45, d + .8, cx, 4.4, cz)), pc]);
+    let pw = w, pd = d;
+    if (tiers) {
+      pw = Math.max(9, Math.round(w * rnd(.55, .75) / BAY) * BAY); pd = Math.max(9, Math.round(d * rnd(.55, .75) / BAY) * BAY);
+      const h2 = H - h1; L.push([fac(pw, h2, pd, cx, h1 + h2 / 2, cz), c]); cbox(pw / 2, h2 / 2, pd / 2, cx, h1 + h2 / 2, cz);
+      parapet(cx, cz, w, d, h1, pc);
+    }
+    parapet(cx, cz, pw, pd, H, pc);
+    // a plant room on the roof, and a mast with a red light on the tallest
+    S.push([plain(bx(pw * .4, 3, pd * .35, cx + rnd(-.15, .15) * pw, H + 1.5, cz + rnd(-.15, .15) * pd)), 0x9a9b9d]);
+    if (H > 105) S.push([plain(cyl(.4, 16, cx, H + 8, cz, 0, 0, 8)), 0xd8d8d8], [plain(cyl(.14, 9, cx, H + 20.5, cz, 0, 0, 6)), 0xc23b2b]);
+    BUILT.push({ x: cx, z: cz, w, d, H });
+  }
+  // the blocks between the streets: one big tower, two buildings or four, taller towards the middle of town
+  const R = CITY.road, SW = CITY.walk, snap = v => Math.max(9, Math.floor(v / BAY) * BAY);
+  const blocks = [];
+  for (let i = 0; i < CITY.xs.length - 1; i++) for (let j = 0; j < CITY.zs.length - 1; j++) blocks.push({ x0: CITY.xs[i] + R, x1: CITY.xs[i + 1] - R, z1: CITY.zs[j] - R, z0: CITY.zs[j + 1] + R });
+  for (const b of blocks) {
+    const ix0 = b.x0 + SW, ix1 = b.x1 - SW, iz0 = b.z0 + SW, iz1 = b.z1 - SW, cx = (ix0 + ix1) / 2, cz = (iz0 + iz1) / 2, bw = ix1 - ix0, bd = iz1 - iz0;
+    CB = b.body = new CANNON.Body({ mass: 0 }); CB.position.set(cx, 0, cz);
+    const far = Math.hypot(cx * .8, cz + 230) / 230, Hmax = 34 + 140 * Math.pow(clamp(1 - far, 0, 1), 1.3);
+    const H = () => Math.max(14, Math.round(Hmax * rnd(.55, 1) / FLOOR) * FLOOR), k = rnd();
+    if (Math.abs(cx) < 1 && Math.abs(cz + 210) < 1) building(cx, cz, 36, 36, 168);       // the landmark in the middle of town
+    else if (k < .3 && Hmax > 70) building(cx, cz, snap(bw * rnd(.55, .75)), snap(bd * rnd(.55, .75)), H());
+    else if (k < .6) { const g = 4, hw = (bw - g) / 2; for (const s of [-1, 1]) building(cx + s * (hw + g) / 2, cz, snap(hw - rnd(0, 4)), snap(bd - rnd(0, 8)), H()); }
+    else { const g = 4, hw = (bw - g) / 2, hd = (bd - g) / 2; for (const s of [-1, 1]) for (const t of [-1, 1]) building(cx + s * (hw + g) / 2, cz + t * (hd + g) / 2, snap(hw - rnd(0, 5)), snap(hd - rnd(0, 5)), H()); }
+  }
+  for (const [L, mat] of [[S, new THREE.MeshStandardMaterial({ vertexColors: true, map: winTex, roughness: .8 })], [G, new THREE.MeshStandardMaterial({ vertexColors: true, map: glassTex, roughness: .22, metalness: .38 })]]) {
+    const m = prop(L, 0, 0, 0, mat, groundBody, true); m.castShadow = true;
+  }
+  // the streets: asphalt, pavements round every block, lane lines and zebra crossings, flat on the ground
+  const Q = [];
+  const quad = (x0, z0, x1, z1, y, col) => Q.push([Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1), y, new THREE.Color(col)]);
+  const ASPH = 0x6b6e72, WALK = 0xd2cfc8, LINE = 0xf4f1e6, YEL = 0xe8c33a;
+  quad(CITY.x0, CITY.z0, CITY.x1, CITY.z1, .018, ASPH);
+  quad(-9, CITY.z1, 9, PLAZA.z0, .018, WALK);
+  for (const b of blocks) quad(b.x0, b.z0, b.x1, b.z1, .036, WALK);
+  for (const x of CITY.xs) for (let j = 0; j < CITY.zs.length - 1; j++) {
+    const a = CITY.zs[j] - R - 4, e = CITY.zs[j + 1] + R + 4;
+    for (let z = a; z > e + 3; z -= 9) quad(x - .12, z, x + .12, z - 3.2, .027, YEL);
+    for (const zz of [CITY.zs[j] - R - 2.4, CITY.zs[j + 1] + R + 2.4]) for (let k = -R + 1; k <= R - 1.4; k += 1.1) quad(x + k, zz - 1.6, x + k + .55, zz + 1.6, .027, LINE);
+  }
+  for (const z of CITY.zs) for (let i = 0; i < CITY.xs.length - 1; i++) {
+    const a = CITY.xs[i] + R + 4, e = CITY.xs[i + 1] - R - 4;
+    for (let x = a; x < e - 3; x += 9) quad(x, z - .12, x + 3.2, z + .12, .027, YEL);
+    for (const xx of [CITY.xs[i] + R + 2.4, CITY.xs[i + 1] - R - 2.4]) for (let k = -R + 1; k <= R - 1.4; k += 1.1) quad(xx - 1.6, z + k, xx + 1.6, z + k + .55, .027, LINE);
+  }
+  {
+    const n = Q.length, pos = new Float32Array(n * 18), nor = new Float32Array(n * 18), col = new Float32Array(n * 18), uv = new Float32Array(n * 12);
+    Q.forEach(([x0, z0, x1, z1, y, c], q) => {
+      const v = [[x0, z0], [x0, z1], [x1, z1], [x0, z0], [x1, z1], [x1, z0]];
+      v.forEach(([x, z], k) => { const o = (q * 6 + k) * 3; pos[o] = x; pos[o + 1] = y; pos[o + 2] = z; nor[o + 1] = 1; col[o] = c.r; col[o + 1] = c.g; col[o + 2] = c.b; uv[(q * 6 + k) * 2] = x / 7; uv[(q * 6 + k) * 2 + 1] = z / 7; });
+    });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    const m = mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, map: asphTex, roughness: .95, ...decal }), 0, 0, 0, false); m.userData.body = groundBody; pickables.push(m);
+  }
+  // street lamps along the pavements
+  {
+    const L = [[cyl(.1, 7.2, 0, 3.6, 0, 0, 0, 8, .14), 0x3a3d42], [bx(.12, .12, 1.9, 0, 7.1, .9), 0x3a3d42], [bx(.36, .16, .7, 0, 7.0, 1.7), 0x2b2d31], [bx(.28, .04, .56, 0, 6.91, 1.7), 0xfff4d6]];
+    const spots = [];
+    for (const b of blocks) {
+      for (let x = b.x0 + 8; x < b.x1 - 4; x += 26) spots.push([x, b.z1 - .8, 0, b], [x, b.z0 + .8, Math.PI, b]);
+      for (let z = b.z0 + 8; z < b.z1 - 4; z += 26) spots.push([b.x1 - .8, z, Math.PI / 2, b], [b.x0 + .8, z, -Math.PI / 2, b]);
+    }
+    const im = new THREE.InstancedMesh(bake(L), pmat(.5, .4), spots.length), o = new THREE.Object3D();
+    spots.forEach(([x, z, ry, b], i) => { o.position.set(x, 0, z); o.rotation.set(0, ry, 0); o.updateMatrix(); im.setMatrixAt(i, o.matrix); CB = b.body; cbox(.13, 3.6, .13, x, 3.6, z); });
+    for (const b of blocks) world.addBody(b.body);
+    im.castShadow = true; im.receiveShadow = true; scene.add(im);
+  }
+  // cars parked at the kerb
+  const CARS = [0xc8302a, 0x2f63b8, 0xf2f2ee, 0x2a2c30, 0x8a9096, 0x2f7d3a, 0xe0a526];
+  const parked = [];
+  for (let i = 0; i < 40 && parked.length < 14; i++) {
+    const b = pick(blocks), side = (rnd() * 4) | 0, u = rnd(.15, .85);
+    const P = side < 2 ? { x: b.x0 + (b.x1 - b.x0) * u, z: side ? b.z1 + 2.2 : b.z0 - 2.2, ry: Math.PI / 2 + (side ? 0 : Math.PI) }
+      : { x: side === 2 ? b.x1 + 2.2 : b.x0 - 2.2, z: b.z0 + (b.z1 - b.z0) * u, ry: side === 2 ? 0 : Math.PI };
+    if (parked.some(q => Math.hypot(q.x - P.x, q.z - P.z) < 9)) continue;
+    parked.push(P); sedan(P, pick(CARS));
+  }
+  CITY.built = BUILT; CITY.blocks = blocks;
+}
 { // boxing ring
   const R = { x: -2, z: -30 }, h = 3.5, top = 1.0, pr = h - .25, L = [], AP = 0x1f3a66, CAN = 0xd6dade, RED = 0xc8302a, BLU = 0x2a5fc8, WH = 0xf2f2f2;
   L.push([bx(2 * h, top, 2 * h, 0, top / 2, 0), AP], [bx(2 * h + .1, .06, 2 * h + .1, 0, top + .03, 0), CAN]);
@@ -1930,7 +2082,7 @@ class Dummy {
   }
   update(dt) {
     const P = this.parts, pel = P.pelvis.position;
-    if (pel.y < -25 || Math.abs(pel.x) > 320 || Math.abs(pel.z) > 320) {
+    if (pel.y < -25 || Math.abs(pel.x) > 1150 || Math.abs(pel.z) > 1150) {
       if (this.ko && !this.player) this.gone = true; else { if (this.player) this.revive(); this.teleport(this.player ? 2 : 6); }
       return;
     }
@@ -2650,12 +2802,14 @@ const Mind = {
         const q = pl.parts.pelvis.position, h = pl.parts.head.position, dx = q.x - pel.x, dz = q.z - pel.z, dist = Math.hypot(dx, dz);
         if (dist > 13) { calm('ran'); break; }
         Mind.glance(d, h.x, h.y, h.z, .4);
+        if (dist < 8) pl.fightT = Math.max(pl.fightT, 3);
         if (dist > .9) { Mind.steer(d, dx, dz, dt); d.want.speed = dist > 2.4 ? 3.2 * P.speed : 1.3; }
         else { d.want.speed = 0; d.faceTo = Math.atan2(dx, dz); }
         M.swingT -= dt;
         const facing = Math.abs(wrapA(Math.atan2(dx, dz) - d.yaw)) < .55;
         if (dist < 1.2 && M.swingT <= 0 && facing && pl.active && pl.state !== 'sit') {
-          M.swingT = rand(.85, 1.4); throwPunch(d, pl);
+          const two = Math.random() < .35 && !M.two; M.two = two; M.swingT = two ? rand(.32, .42) : rand(.85, 1.4);
+          throwPunch(d, pl, Math.random() < .22 ? 'hook' : 'jab');
           if (Math.random() < .25) say(d, 'fight');
         }
         break;
@@ -3493,11 +3647,11 @@ const PUNCH_T = .42, FIST_ARMS = [[PIDX.armL, PIDX.foreL, 1, 'L'], [PIDX.armR, P
 // out fast, held a moment, back to the guard
 const punchCurve = t => { const u = 1 - t / PUNCH_T; return u <= 0 || u >= 1 ? 0 : u < .24 ? smooth(u / .24) : u < .42 ? 1 : 1 - smooth((u - .42) / .58); };
 function fistArms(d, A, Q, dt) {
-  const fight = d.player ? d.fightT > 0 && !heldWpn() : !!d.fighting;
+  const fv = d.player && FV.on, fight = d.player ? d.fightT > 0 && !heldWpn() && !fv : !!d.fighting;
   A.fg = (A.fg || 0) + ((fight ? 1 : 0) - (A.fg || 0)) * Math.min(1, dt * 9);
   const film = !d.player && !!d.filming && !d.lost.foreR && !d.lost.armR;
   d.phoneW += ((film ? 1 : 0) - d.phoneW) * Math.min(1, dt * 4.5);
-  const pk = d.punchT > 0 ? punchCurve(d.punchT) : 0, free = 1 - A.hold;
+  const pk = d.punchT > 0 && !fv ? punchCurve(d.punchT) : 0, free = 1 - A.hold;
   if ((A.fg < .01 && pk < .01 && d.phoneW < .01) || free < .01) return;
   for (const [a, f, sx, s] of FIST_ARMS) {
     const g = A.fg * free;
@@ -4171,11 +4325,14 @@ function weaponVisuals(dt) {
   const txt = !id || WPN[id].melee ? '' : wpn.reload > 0 && wpn.rid === id ? '…' : wpn.ammo[id] + '/' + WPN[id].mag;
   if (txt !== wpn.shown) { wpn.shown = txt; const a = $('#ammo'); if (a) { a.textContent = txt; a.classList.toggle('rl', txt === '…'); a.classList.toggle('lo', !!id && !WPN[id].melee && txt !== '…' && wpn.ammo[id] <= WPN[id].mag / 4); } }
   // a weapon picked: just the big Fire or Attack button, Crouch, Run and Jump (and a blade's skill)
-  const cm = !!WPN[state.tool];
+  const cm = !!WPN[state.tool] || fistMode();
   if (cm !== wpn.cmb) { wpn.cmb = cm; $('#right').classList.toggle('cmb', cm); }
   // and with a gun, Aim beside it, lit while the sights are up
   const ak = id && isGun(id) ? (VM.aim ? 'on' : 'off') : '';
   if (ak !== wpn.aimShown) { wpn.aimShown = ak; const A = $('#bAim'); A.hidden = !ak; A.setAttribute('aria-pressed', ak === 'on'); }
+  // and in a fist fight, Block there instead, lit while it is held
+  const bk = fistMode() ? (FV.block ? 'on' : 'off') : '';
+  if (bk !== wpn.blkShown) { wpn.blkShown = bk; const B = $('#bBlock'); B.hidden = !bk; B.setAttribute('aria-pressed', bk === 'on'); }
 }
 
 // ================= a gun in your hands, the way a shooter game shows it: in first person the gun you hold is drawn big at
@@ -4363,10 +4520,92 @@ function vmFrame(dt) {
   VM.lit += ((vmRC.hasHit ? .25 : 1) - VM.lit) * Math.min(1, dt * 5); vmSun.intensity = 2.4 * VM.lit; vmFill.intensity = .55 + .2 * VM.lit;
   VM.scene.updateMatrixWorld();
 }
-// the yard, then the gun in your hands drawn over it
+// ================= fists in first person, in a fight: both gloved fists up in a guard at the bottom of the screen, like
+// a fighting game. Punch throws them out into the middle of the view (a jab, a cross, a hook from the side, an uppercut
+// from below), Block brings both up in front of your face, and a punch that lands on you knocks them about.
+const FV = { on: false, eq: 0, was: false, autoFP: false, block: false, btn: false, rmb: false, blk: 0, act: null, jolt: 0, joltS: 1, stop: 0, bob: 0, bobA: 0, sw: new THREE.Vector2(), lyaw: 0, lpit: 0, br: 0, F: {}, S: {}, noteT: 0 };
+const FVM = { glove: new THREE.MeshStandardMaterial({ color: 0x1d1f24, roughness: .5, metalness: .05 }), pad: new THREE.MeshStandardMaterial({ color: 0xb3262d, roughness: .45 }),
+  wrap: new THREE.MeshStandardMaterial({ color: 0xece8df, roughness: .85 }) };
+// one fist, knuckles forward (-z), the back of the hand up, the thumb on the inside (t: +1 the left hand, -1 the right)
+function fvFist(t) {
+  const F = new THREE.Group(), add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); F.add(m); return m; };
+  add(rbox(.084, .078, .092, .026), FVM.glove, 0, 0, .012);
+  add(rbox(.088, .058, .036, .015), FVM.pad, 0, .007, -.032);
+  vmCap(F, [-.033, -.027, -.017], [.033, -.027, -.017], .017, FVM.glove);
+  vmCap(F, [t * .044, .005, .03], [t * .038, -.017, -.022], .0135, FVM.glove);
+  // the forearm: a wrapped wrist and a sleeve, laid each frame from the wrist toward an elbow below the screen
+  const S = new THREE.Group(), cy = (geo, mat, k) => { const m = new THREE.Mesh(geo, mat); m.position.y = k; S.add(m); };
+  cy(new THREE.CylinderGeometry(.038, .04, .055, 16), FVM.wrap, .012); cy(new THREE.CylinderGeometry(.042, .054, .52, 16), VMG.sleeve, .3);
+  F.visible = S.visible = false; VM.scene.add(F, S);
+  return [F, S];
+}
+[FV.F.L, FV.S.L] = fvFist(1); [FV.F.R, FV.S.R] = fvFist(-1);
+// poses, in front of the eye: x, y, z, then the turn (pitch, yaw, roll); hooks and uppercuts curve through "via"
+const FPOSE = {
+  guard: { L: [-.12, -.105, -.34, .3, -.25, 1.2], R: [.135, -.125, -.31, .3, .25, -1.2] },
+  block: { L: [-.056, -.03, -.25, .12, -.1, 1.45], R: [.06, -.035, -.245, .12, .1, -1.45] },
+  jab: { L: [-.035, -.035, -.6, .6, -.38, .3] }, cross: { R: [.03, -.035, -.62, .6, .4, -.3] },
+  hook: { L: [.01, -.035, -.5, .15, -1.0, 1.45], via: [-.28, -.04, -.46, .2, -.7, 1.45] },
+  upper: { R: [.02, -.025, -.5, 1.0, .1, -1.2], via: [.08, -.26, -.42, .5, .2, -1.2] },
+};
+const FELB = { L: new THREE.Vector3(-.3, -.5, -.02), R: new THREE.Vector3(.32, -.52, -.02) };
+const _fp = new Array(6), _fw = new THREE.Vector3(), _fd = new THREE.Vector3();
+const fistNoteEl = document.createElement('div'); fistNoteEl.id = 'fistTgt'; document.body.append(fistNoteEl);
+function fistNote(txt, blk) { fistNoteEl.textContent = txt; fistNoteEl.classList.add('on'); fistNoteEl.classList.toggle('blk', !!blk); FV.noteT = .6; }
+function fistFrame(dt) {
+  const fm = fistMode();
+  // a fight takes you into first person, and back out after if that's where you were
+  if (fm && !FV.was) { if (!fp) { setView(true, true); FV.autoFP = true; } FV.lyaw = cam.yaw; FV.lpit = cam.pitch; }
+  else if (!fm && FV.was) { FV.act = null; if (FV.autoFP) { FV.autoFP = false; if (fp && !VM.on) setView(false, true); } }
+  FV.was = fm;
+  const ok = fm && fp && camBlend > .85 && player.active && !player.hold;
+  FV.block = ok && (FV.btn || FV.rmb || !!keys.KeyB);
+  FV.eq = clamp(FV.eq + (ok ? dt * 4 : -dt * 8), 0, 1); FV.on = FV.eq > 0 && !VM.on;
+  for (const s of 'LR') FV.F[s].visible = FV.S[s].visible = FV.on;
+  // what a punch would land on, next to the crosshair
+  if (FV.noteT > 0) { FV.noteT -= dt; if (FV.noteT <= 0) fistNoteEl.classList.remove('on'); }
+  else if (FV.on) { const d = punchTarget(), t = d ? (aimPart(d) === 'head' ? 'Head' : 'Body') : ''; if (fistNoteEl.textContent !== t || fistNoteEl.classList.contains('blk')) { fistNoteEl.textContent = t; fistNoteEl.classList.remove('blk'); } fistNoteEl.classList.toggle('on', !!t); }
+  else if (fistNoteEl.classList.contains('on')) fistNoteEl.classList.remove('on');
+  if (!FV.on) { FV.blk = 0; return; }
+  const asp = camera.aspect, fov = 54 + clamp((1.3 - asp) * 26, 0, 22);
+  if (Math.abs(VM.cam.fov - fov) > .01 || VM.cam.aspect !== asp) { VM.cam.fov = fov; VM.cam.aspect = asp; VM.cam.updateProjectionMatrix(); }
+  const cv = camera.view; if (cv && cv.enabled) VM.cam.setViewOffset(cv.fullWidth, cv.fullHeight, cv.offsetX, cv.offsetY, cv.width, cv.height); else if (VM.cam.view && VM.cam.view.enabled) VM.cam.clearViewOffset();
+  // sway as you look round, bob as you move, a little bounce on your feet
+  const dy = wrapA(cam.yaw - FV.lyaw), dp = cam.pitch - FV.lpit; FV.lyaw = cam.yaw; FV.lpit = cam.pitch;
+  FV.sw.x += clamp(dy, -.25, .25) * .5; FV.sw.y += clamp(dp, -.25, .25) * .5; FV.sw.multiplyScalar(Math.exp(-dt * 9));
+  const sp = Math.hypot(player.v.x, player.v.z), amp = Math.min(1, sp / 3.6) * (player.air ? .2 : 1); FV.bobA += (amp - FV.bobA) * Math.min(1, dt * 6); FV.bob += dt * (5.5 + sp * 1.5); FV.br += dt * 3.1;
+  FV.blk += ((FV.block ? 1 : 0) - FV.blk) * Math.min(1, dt * 16); FV.jolt *= Math.exp(-dt * 7);
+  const A = FV.act, P = A && PUNCHES[A.kind];
+  if (A) { if (FV.stop > 0) FV.stop -= dt; else A.t += dt; if (A.t >= P.t) FV.act = null; }
+  const e = smooth(FV.eq), k = clamp(asp / 1.75, .55, 1), far = 1 + (1 - k) * 1.2, bl = smooth(FV.blk);
+  for (const s of 'LR') {
+    const G = FPOSE.guard[s], B = FPOSE.block[s], sx = s === 'L' ? -1 : 1;
+    for (let i = 0; i < 6; i++) _fp[i] = G[i] + (B[i] - G[i]) * bl;
+    // the punch: out fast to where it lands, held a moment, then back to the guard
+    if (A && P.hand === s) {
+      const Q = FPOSE[A.kind], T = Q[s], V = Q.via, u = A.t / P.t, out = P.hit / P.t;
+      const w = u < out ? 1 - Math.pow(1 - u / out, 2.2) : u < out + .14 ? 1 : 1 - smooth((u - out - .14) / (1 - out - .14));
+      for (let i = 0; i < 6; i++) _fp[i] = V ? (1 - w) * (1 - w) * _fp[i] + 2 * (1 - w) * w * V[i] + w * w * T[i] : _fp[i] + (T[i] - _fp[i]) * w;
+    }
+    const breath = Math.sin(FV.br + (s === 'L' ? 0 : 1.4)) * .005 * (1 - bl), bk = FV.bobA;
+    let x = _fp[0] * k + Math.sin(FV.bob) * .008 * bk + FV.sw.x * .1, y = _fp[1] + breath - Math.abs(Math.cos(FV.bob)) * .01 * bk + FV.sw.y * .1, z = _fp[2];
+    let rx = _fp[3], ry = _fp[4] + FV.sw.x * .2, rz = _fp[5];
+    // knocked about by a punch you took
+    y -= .045 * FV.jolt; z += .05 * FV.jolt; x += .03 * FV.jolt * FV.joltS; rx -= .35 * FV.jolt; rz += .3 * FV.jolt * FV.joltS;
+    // up from below the screen as the fight starts
+    y -= .3 * (1 - e); rx += .7 * (1 - e);
+    const F = FV.F[s]; F.position.set(x * far, y * far, z * far); F.rotation.set(rx, ry, rz, 'YXZ'); F.updateMatrixWorld();
+    // the forearm, from the wrist down to an elbow below the screen
+    const S = FV.S[s]; F.localToWorld(_fw.set(0, 0, .058)); S.position.copy(_fw); _fd.copy(FELB[s]).multiplyScalar(far).sub(_fw).normalize(); S.quaternion.setFromUnitVectors(UP3, _fd);
+  }
+  // lit by the sun from wherever it is as you turn, as the gun is
+  vmSun.position.copy(SUN).normalize().applyQuaternion(_vq.copy(camera.quaternion).invert()).multiplyScalar(5); vmSun.intensity = 2.4 * VM.lit; vmFill.intensity = .55 + .2 * VM.lit; vmFlash.intensity = 0;
+  VM.scene.updateMatrixWorld();
+}
+// the yard, then the gun in your hands (or your fists) drawn over it
 function renderView() {
   renderer.render(scene, camera);
-  if (VM.on) { renderer.autoClear = false; renderer.clearDepth(); renderer.render(VM.scene, VM.cam); renderer.autoClear = true; }
+  if (VM.on || FV.on) { renderer.autoClear = false; renderer.clearDepth(); renderer.render(VM.scene, VM.cam); renderer.autoClear = true; }
 }
 // aim down the sights (the Aim button or the right mouse button); it takes you into first person, and back out after if
 // that is where you were
@@ -4815,7 +5054,7 @@ function preStep(dt) {
 }
 function postStep(dt) {
   simT += dt;
-  for (const b of train) if (b.position.x > 250) b.position.x -= 520;
+  for (const b of train) if (b.position.x > 620) b.position.x -= 1300;
   const lx = train[0].position.x; if (lx > -80 && lx - TR_SPEED * dt <= -80) { sfx.horn(V3.set(lx, 2, TRACK_Z)); alertAll(V3, 60, 'horn'); }
   LP.cd -= dt;
   for (const d of dummies) {
@@ -4899,7 +5138,7 @@ function placeCamera(dt) {
   }
   camera.position.copy(camTo); camera.lookAt(camLook);
   xhEl.hidden = e < .9;
-  vmFrame(dt);
+  vmFrame(dt); fistFrame(dt);
   // with a gun up the crosshair is four ticks that open out as the shots spread, and fades as the sights come up
   const xg = VM.on && !xhEl.hidden; if (xg !== xhEl.classList.contains('gun')) { xhEl.classList.toggle('gun', xg); xhEl.style.opacity = ''; }
   if (xg) {
@@ -4910,7 +5149,7 @@ function placeCamera(dt) {
   sky.position.copy(camera.position);
   // the shadow map moves in whole texels, so shadow edges stay still instead of crawling as you walk
   { const tx = SHR * 2 / sun.shadow.mapSize.x, a = Math.round(focus.dot(SLX) / tx) * tx, b = Math.round(focus.dot(SLY) / tx) * tx, c = focus.dot(SLZ);
-    V3.copy(SLX).multiplyScalar(a).addScaledVector(SLY, b).addScaledVector(SLZ, c); sun.target.position.copy(V3); sun.position.copy(V3).add(SUN); }
+    V3.copy(SLX).multiplyScalar(a).addScaledVector(SLY, b).addScaledVector(SLZ, c); sun.target.position.copy(V3); sun.position.copy(V3).addScaledVector(SUN, 2.6); }
 }
 const SLZ = SUN.clone().normalize(), SLX = new THREE.Vector3(0, 1, 0).cross(SLZ).normalize(), SLY = SLZ.clone().cross(SLX);
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
@@ -4984,6 +5223,7 @@ canvas.addEventListener('pointerdown', e => {
     lastPtr = { x: e.clientX, y: e.clientY };
     if (state.tool === 'grab' && e.button === 0) { const h = pick(e.clientX, e.clientY); if (h && startGrab(h)) gest.mode = 'grab'; }
     if (e.button === 2 && isGun(state.tool) && heldWpn()) { VM.rmb = true; setAim(true); }
+    if (e.button === 2 && fistMode()) FV.rmb = true;
   } else if (ptrs.size === 2) {
     endGrab(); const [a, b] = [...ptrs.values()]; gest = { mode: 'pinch', d: Math.hypot(a.x - b.x, a.y - b.y) };
   }
@@ -4999,6 +5239,7 @@ canvas.addEventListener('pointermove', e => {
 function ptrEnd(e) {
   if (!ptrs.has(e.pointerId)) return; ptrs.delete(e.pointerId);
   if (VM.rmb && (e.button === 2 || e.type === 'pointercancel')) { VM.rmb = false; setAim(false); }
+  if (FV.rmb && (e.button === 2 || e.type === 'pointercancel')) FV.rmb = false;
   if (!gest) return;
   if (gest.mode === 'grab') { endGrab(); gest = null; return; }
   if (gest.mode === 'pend' && e.type === 'pointerup' && gest.btn === 0 && performance.now() - gest.t < 500) useTool(e.clientX, e.clientY);
@@ -5495,7 +5736,7 @@ function useContext() {
   if (player.state === 'sit') return { id: 'stand', label: 'Stand', ic: UI_IC.stand, act: () => standUp(player) };
   if (!player.active) return null;
   if (player.hold) return { id: 'drop', label: 'Drop', ic: UI_IC.drop, act: () => letGo(player) };
-  if (state.tool === 'grab') { const d = punchTarget(); if (d) return { id: 'punchP', label: 'Punch', ic: UI_IC.punch, act: () => punchPerson() }; }
+  if (state.tool === 'grab') { const d = punchTarget(); if (d || fistMode()) return { id: 'punchP', label: 'Punch', ic: UI_IC.punch, act: () => punchPerson() }; }
   const p = player.parts.pelvis.position;
   const S = nearSeat(p.x, p.z, 1.5, player);
   if (S) return { id: 'sit', label: 'Sit', ic: UI_IC.sit, act: () => sitDown(player, S) };
@@ -5529,38 +5770,82 @@ function punchTarget() {
   }
   return best;
 }
+// four punches that chain if you keep pressing: a jab, a cross, a hook and an uppercut, each harder than the last
+const PUNCHES = {
+  jab: { hand: 'L', t: .36, hit: .09, dmg: [8, 10], push: 1.6, k: .8 },
+  cross: { hand: 'R', t: .42, hit: .11, dmg: [11, 14], push: 2.2, k: 1 },
+  hook: { hand: 'L', t: .5, hit: .15, dmg: [12, 15], push: 2.6, k: 1.15 },
+  upper: { hand: 'R', t: .52, hit: .16, dmg: [13, 17], push: 2.3, k: 1.2, lift: 2.6 },
+}, COMBO = ['jab', 'cross', 'hook', 'upper'];
+// in a fist fight: your hands are empty and you've punched someone or someone is after you
+const fistMode = () => !!player && state.tool === 'grab' && !heldWpn() && player.fightT > 0 && !player.ko && player.state !== 'sit';
 function punchPerson() {
-  if (!player || !player.active || player.state === 'sit' || simT < (player.punchCd || 0)) return;
-  const d = punchTarget(); if (!d) return;
-  player.punchCd = simT + .34; player.fightT = 2.4; player.yaw = punchYaw(); throwPunch(player, d);
+  if (!player || !player.active || player.state === 'sit' || player.hold || simT < (player.punchCd || 0) || FV.block) return;
+  const d = punchTarget(); if (!d && !fistMode()) return;
+  const k = simT - (player.lastPunch || -9) < .8 ? ((player.combo || 0) + 1) % COMBO.length : 0, kind = COMBO[k], P = PUNCHES[kind];
+  player.combo = k; player.lastPunch = simT; player.punchCd = simT + P.t * .72; player.fightT = Math.max(player.fightT, 6); player.yaw = punchYaw();
+  throwPunch(player, d, kind);
 }
+// where you're looking on them, in first person: the head or the body
+function aimPart(d) {
+  if (camBlend < .5) return Math.random() < .5 ? 'head' : Math.random() < .6 ? 'chest' : 'belly';
+  camera.getWorldDirection(_apD); const h = d.parts.head.position, c = d.parts.chest.position, b = d.parts.belly.position, o = camera.position;
+  const t = (c.x - o.x) * _apD.x + (c.y - o.y) * _apD.y + (c.z - o.z) * _apD.z, y = o.y + _apD.y * Math.max(.2, t);
+  return y > (h.y + c.y) / 2 ? 'head' : y > (c.y + b.y) / 2 ? 'chest' : 'belly';
+}
+const _apD = new THREE.Vector3();
 // a punch thrown: the arm goes out now, and it lands (or misses) a moment later, when the fist gets there
 const fistHits = [];
-function throwPunch(by, d) {
-  by.punchT = PUNCH_T; by.punchHand = by.punchHand === 'R' ? 'L' : 'R';
-  sfx.swish(by.parts.chest.position); fistHits.push({ by, d, t: .1 });
+function throwPunch(by, d, kind = 'jab') {
+  const P = PUNCHES[kind];
+  by.punchT = PUNCH_T; by.punchHand = by.player ? P.hand : by.punchHand === 'R' ? 'L' : 'R'; by.punchKind = kind;
+  if (by.player) FV.act = { kind, t: 0 };
+  sfx.swish(by.parts.chest.position); fistHits.push({ by, d, t: P.hit, kind });
 }
-function landPunch(by, d) {
-  if (by.dead || !by.active || d.dead) return;
+function landPunch(by, d, kind = 'jab') {
+  // a swing at the air can still catch someone who steps in
+  if (!d && by.player) d = punchTarget();
+  if (!d || by.dead || !by.active || d.dead) return;
   const c = by.parts.chest.position, fx = Math.sin(by.yaw), fz = Math.cos(by.yaw), q = d.parts.chest.position;
   const dx = q.x - c.x, dz = q.z - c.z, along = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx);
   if (along < 0 || along > 1.5 || side > .75 || Math.abs(q.y - c.y) > 1) return;
-  const part = Math.random() < .5 ? 'head' : Math.random() < .6 ? 'chest' : 'belly', b = d.parts[part], k = part === 'head' ? 1.5 : 1.15;
+  const P = PUNCHES[kind] || PUNCHES.jab, part = kind === 'upper' ? 'head' : by.player ? aimPart(d) : Math.random() < .5 ? 'head' : Math.random() < .6 ? 'chest' : 'belly', b = d.parts[part], k = part === 'head' ? 1.5 : 1.15;
   if (d.lost[part]) return;
+  // a guard up and facing the punch takes most of it
+  const dyaw = d.player && camBlend > .5 ? cam.yaw + Math.PI : d.yaw, facing = Math.cos(wrapA(dyaw - Math.atan2(-fx, -fz))) > .35;
   if (d.player) {
-    // you are sturdier: it hurts and rocks you back a little, it doesn't throw you over
-    d.hurt(part, rand(4, 6));
-    for (const n of ['head', 'chest', 'belly', 'pelvis']) { const v = d.parts[n].velocity, w = n === 'pelvis' ? .5 : 1; v.x += fx * 1.3 * w; v.z += fz * 1.3 * w; }
-    d.balance -= 9; ouch(); shake(.16); d.flinch[part] = .3;
+    const blk = FV.block && facing;
+    if (blk) {
+      d.hurt(part, rand(.6, 1.2) * P.k); d.balance -= 3; FV.jolt = Math.max(FV.jolt, .45); FV.joltS = rand(-1, 1); sfx.thump(b.position); shake(.04);
+      fistNote('Blocked', true);
+    } else {
+      // you are sturdier: it hurts and rocks you back a little, it doesn't throw you over
+      d.hurt(part, rand(4, 6) * P.k);
+      for (const n of ['head', 'chest', 'belly', 'pelvis']) { const v = d.parts[n].velocity, w = n === 'pelvis' ? .5 : 1; v.x += fx * 1.3 * w; v.z += fz * 1.3 * w; }
+      d.balance -= 9; ouch(); shake(.16); d.flinch[part] = .3;
+      FV.jolt = 1; FV.joltS = rand(-1, 1);
+      // in first person the punch snaps your head round
+      if (camBlend > .5) { cam.yaw += rand(.025, .055) * (Math.random() < .5 ? -1 : 1); cam.pitch = clamp(cam.pitch - (part === 'head' ? .06 : .025), -1.2, 1.35); }
+    }
+    d.fightT = Math.max(d.fightT, 6);
   } else {
+    // they block some of yours when their guard is up and they see it coming (a hook goes round the guard more often)
+    const blk = d.fighting && facing && d.state === 'up' && Math.random() < (d.persona.angry ? .3 : .2) * (kind === 'hook' ? .4 : kind === 'upper' ? .6 : 1);
+    if (blk) {
+      d.hurt(part, rand(1.5, 3)); b.velocity.x += fx * .8; b.velocity.z += fz * .8; d.blockT = .35;
+      sfx.thump(b.position); shake(.03); if (by.player) { fistNote('Blocked', true); FV.stop = .04; }
+      if (d.mind) Mind.provoke(d);
+      alertAll(c, 18, 'fight'); return;
+    }
     // fists knock people out, they don't kill
-    const dmg = Math.min(rand(11, 15), Math.max(0, (d.cond[part] - 5) / k));
+    const dmg = Math.min(rand(P.dmg[0], P.dmg[1]), Math.max(0, (d.cond[part] - 5) / k));
     if (dmg > 0) d.hurt(part, dmg);
     if (!d.ko && d.cond[part] < 12) d.knockout();
-    if (d.active) d.shove(fx, fz, 2.1);
-    b.velocity.x += fx * 2.6; b.velocity.z += fz * 2.6; b.velocity.y += .4;
+    if (d.active) d.shove(fx, fz, P.push);
+    b.velocity.x += fx * (1.4 + P.push * .55); b.velocity.z += fz * (1.4 + P.push * .55); b.velocity.y += .4 + (P.lift || 0);
     if (!d.ko) { d.express('hurt', 1.2); if (d.mind) Mind.provoke(d); }
-    shake(.06);
+    shake(.06 * P.k);
+    if (by.player) { FV.stop = .06; hitMark(d.ko); fistNote(d.ko ? 'Knockout' : part === 'head' ? 'Head' : 'Body'); }
   }
   // a small flash where it lands (smaller when it's right in front of your eyes)
   V3.set(b.position.x - fx * .12, b.position.y, b.position.z - fz * .12); sfx.smack(V3);
@@ -5568,7 +5853,10 @@ function landPunch(by, d) {
   alertAll(c, 18, 'fight');
 }
 function tickFight(dt) {
-  for (let i = fistHits.length - 1; i >= 0; i--) { const h = fistHits[i]; if ((h.t -= dt) > 0) continue; fistHits.splice(i, 1); landPunch(h.by, h.d); }
+  for (let i = fistHits.length - 1; i >= 0; i--) { const h = fistHits[i]; if ((h.t -= dt) > 0) continue; fistHits.splice(i, 1); landPunch(h.by, h.d, h.kind); }
+  // hold Punch (or E) to keep punching through the combo
+  if (fistMode() && (atkHold || keys.KeyE) && !FV.block && player.active && simT >= (player.punchCd || 0)) punchPerson();
+  for (const d of dummies) if (d.blockT > 0) d.blockT -= dt;
   // knocked out or worse: that's the end of their fight, or their video
   for (const d of dummies) { const M = d.mind; if (M && (M.mode === 'fight' || M.mode === 'film') && (d.ko || d.deceased)) { M.mode = 'idle'; M.t = rand(2, 4); d.fighting = d.filming = false; } }
 }
@@ -5605,10 +5893,12 @@ let useCtx = null, useKey = '';
 const bladeUse = () => !!useCtx && useCtx.tool && !!(WPN[useCtx.id.slice(5)] || {}).melee;
 // and the Fire button, with a bullet on it, while a gun is
 const gunUse = () => !!useCtx && useCtx.tool && isGun(useCtx.id.slice(5));
+// and the big red Punch button in a fist fight
+const fistUse = () => !!useCtx && useCtx.id === 'punchP' && fistMode();
 function refreshUse() {
-  useCtx = useContext(); const k = useCtx ? useCtx.id : 'none'; if (k === useKey) return; useKey = k;
-  const b = $('#bUse'), gu = gunUse(); b.classList.toggle('idle', !useCtx); b.classList.toggle('ctx', !!useCtx && !useCtx.tool); b.classList.toggle('atk', bladeUse()); b.classList.toggle('fire', gu);
-  b.querySelector('.uic').innerHTML = icon(gu ? UI_IC.fire : bladeUse() ? UI_IC.punch : useCtx ? useCtx.ic : UI_IC.use); b.querySelector('.ulb').textContent = useCtx ? useCtx.label : 'Use';
+  useCtx = useContext(); const k = useCtx ? useCtx.id + (fistUse() ? '!' : '') : 'none'; if (k === useKey) return; useKey = k;
+  const b = $('#bUse'), gu = gunUse(); b.classList.toggle('idle', !useCtx); b.classList.toggle('ctx', !!useCtx && !useCtx.tool); b.classList.toggle('atk', bladeUse() || fistUse()); b.classList.toggle('fire', gu);
+  b.querySelector('.uic').innerHTML = icon(gu ? UI_IC.fire : bladeUse() || fistUse() ? UI_IC.punch : useCtx ? useCtx.ic : UI_IC.use); b.querySelector('.ulb').textContent = useCtx ? useCtx.label : 'Use';
   b.title = (useCtx ? useCtx.label : 'Use') + ' (E)';
 }
 function doUse() { initAudio(); hideHint(); refreshUse(); if (useCtx) useCtx.act(); else if (player && player.active) toast(state.tool === 'grab' ? 'Nothing to use here. Pick a tool to use it ahead of you' : 'Nothing to use here', 'small'); useKey = ''; }
@@ -5684,7 +5974,7 @@ $('#bCrouch').addEventListener('click', () => { initAudio(); hideHint(); setCrou
 // a gun fires the same way, and a thumb held on Fire can slide about to aim while it keeps firing
 let atkHold = false, atkUp = -1e9, atkPt = null;
 function atkDown(e) {
-  refreshUse(); if (!bladeUse() && !gunUse()) return;
+  refreshUse(); if (!bladeUse() && !gunUse() && !fistUse()) return;
   atkHold = true; if (gunUse()) { atkPt = { id: e.pointerId, x: e.clientX, y: e.clientY }; try { e.currentTarget.setPointerCapture(e.pointerId); } catch (er) {} }
   doUse();
 }
@@ -5698,6 +5988,9 @@ for (const b of [$('#bUse')]) {
 $('#bUse').addEventListener('click', () => { if (performance.now() - atkUp < 600) { atkUp = -1e9; return; } doUse(); });
 $('#bSkill').addEventListener('click', () => { hideHint(); useSkill(); });
 $('#bAim').addEventListener('click', () => { initAudio(); hideHint(); setAim(!VM.aim); });
+{ const B = $('#bBlock'), up = () => { FV.btn = false; };
+  B.addEventListener('pointerdown', e => { initAudio(); hideHint(); FV.btn = true; try { B.setPointerCapture(e.pointerId); } catch (er) {} });
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) B.addEventListener(ev, up); }
 $('#bGrab').addEventListener('click', () => { initAudio(); hideHint(); grabOrThrow(); });
 function setMute(m) { muted = m; store.set('muted', m); if (master) master.gain.value = m ? 0 : .7; $('#sndLbl').textContent = m ? 'Off' : 'On'; $('#bSnd').setAttribute('aria-pressed', !m); }
 setMute(muted);
@@ -5746,7 +6039,7 @@ function visuals(dt, t) {
   { const bp = BAG.body.position; V3.set(BAG.x, BAG.top - .1, BAG.z); BAG.body.quaternion.vmult(cv[4].set(0, .55, 0), cv[4]); V3b.set(bp.x + cv[4].x, bp.y + cv[4].y, bp.z + cv[4].z).sub(V3);
     BAG.chain.position.copy(V3).addScaledVector(V3b, .5); BAG.chain.scale.set(1, V3b.length(), 1); BAG.chain.quaternion.setFromUnitVectors(chainUp, V3b.normalize()); }
   grassTime.value = t; windT.value = t; updateBlobs(dt);
-  for (const c of clouds) { c.position.x += dt * 1.6; if (c.position.x > 280) c.position.x -= 560; }
+  for (const c of clouds) { c.position.x += dt * 1.6; if (c.position.x > 700) c.position.x -= 1400; }
   for (const d of dummies) if (d.ko) { const h = d.parts.head.position; d.koSprite.position.set(h.x, h.y + .7 + Math.sin(t * 4 + d.id) * .07, h.z); }
   if (selected) { const p = selected.parts.pelvis.position; ring.visible = true; ring.position.set(p.x, .035, p.z); ring.material.opacity = .6 + .3 * Math.sin(t * 5); } else ring.visible = false;
   for (const r of rockets) {

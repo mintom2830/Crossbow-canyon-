@@ -89,6 +89,12 @@ The people's 3D models are in `flop-lab/models/`, so serve the `flop-lab` folder
   - Short speech bubbles show what they say.
 - You can **punch** people. With empty hands (the Grab tool), walk up to someone and the Use button (E) turns into **Punch**, with a fist on it.
   - Each tap throws a jab with one hand, then the other, and your hands come up in a guard for a moment after. A punch lands on the head, chest or stomach, hurts, and rocks them back.
+  - Once a fight starts you go into first person with your gloved fists up in front of you, and you go back to the view from behind a few seconds after it ends.
+    - Punches chain into a combo if you keep tapping: jab, cross, hook, then an uppercut that snaps the head back. Hold Punch (or E) to keep throwing.
+    - Where you look picks the target: look at the face for a head shot, lower for the body. A small Head or Body label next to the crosshair shows which.
+    - Hold **Block** (or B, or the right mouse button) to bring both gloves up in front of your face. Punches that land on your guard do very little.
+    - They block some of your punches too, more often when they're angry and least against hooks and uppercuts. Their punches knock your view about.
+    - The buttons come down to a big Punch, Block, Crouch, Run and Jump, as with a weapon.
   - Most people fight back. They get angry, say so, put their hands up and come after you, throwing a punch about every second while you're in reach. Their punches hurt you and rock you back, but don't knock you over.
   - The timid ones, and anyone already badly hurt or missing an arm or leg, run away instead.
   - A fight ends when one of you is knocked out (they say something smug if it's you), when you get more than about 13 m away, or after about 14 seconds without being hit. Fists only knock people out, even with blood and gore on.
@@ -101,7 +107,7 @@ The people's 3D models are in `flop-lab/models/`, so serve the `flop-lab` folder
 ### The yard
 
 - A big concrete test plaza:
-  - a steel tower with stairs and a slide, a stone tower, and a brick wall with a door that swings open and eases shut
+  - a 12 m steel tower with stairs and a long slide, a 20 m stone tower, and a brick wall with a door that swings open and eases shut
   - a boxing ring with bouncy ropes, and parked vehicles
   - a launch pad, a trampoline, a giant fan, a crate stack, a wrecking ball, a spinning sweeper arm and a train
 - A park with trees, rocks, a picnic table, a café table and chairs, barrels, balls and a push cart.
@@ -109,6 +115,11 @@ The people's 3D models are in `flop-lab/models/`, so serve the `flop-lab` folder
   - ice, concrete and rubber ramps, each with its own friction
   - real steps, and a lift that rides up to a high deck
 - A gym with a hanging punching bag and a seesaw.
+- A town just south of the plaza, along a path over the grass:
+  - a grid of streets with lane lines, zebra crossings, pavements, street lamps and parked cars
+  - about 50 buildings of stone, brick and glass, taller towards the middle of town, with shop fronts at street level, roofs with plant rooms, and setbacks on the tallest; the tower in the middle is 168 m with a mast on top
+  - you can walk the streets and run into the walls; anything thrown hard enough can land on a roof
+- The world is three times as wide as before: trees spread much further out, the hills sit far back in the haze, you can see about twice as far, and the railway runs a long way in both directions.
 - Loose props have real weight, friction and bounce. Balls bounce, barrels thud, and chairs slide further on ice than on rubber.
 
 ### How it looks and runs
