@@ -7,5 +7,9 @@
  "scientist": "scientist.glb",
  "delivery": "delivery.glb",
  "ninja": "ninja.glb",
- "hero": "hero.glb"
+ "hero": "hero.glb",
+ "car": "car.glb",
+ "dog": "dog.glb",
+ "cat": "cat.glb",
+ "pigeon": "pigeon.glb"
 }

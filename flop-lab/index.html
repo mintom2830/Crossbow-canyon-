@@ -201,6 +201,37 @@ ul.bld span{grid-column:1/-1;opacity:.8}
 .lbar i{display:block;height:100%;width:40%;background:var(--y);animation:slide 1.1s ease-in-out infinite alternate}
 #load.err .lbar{display:none}
 @keyframes slide{from{transform:translateX(-20%)}to{transform:translateX(170%)}}
+/* next to a car: a yellow Drive button over the middle of the bottom */
+#bDrive{position:absolute;left:50%;bottom:calc(var(--sb) + 74px * var(--k));transform:translateX(-50%);display:flex;align-items:center;gap:7px;height:calc(52px * var(--k));padding:0 calc(20px * var(--k)) 0 calc(14px * var(--k));border-radius:999px;border:2px solid var(--y);background:var(--y);color:var(--char);font:800 max(15px,calc(19px * var(--k)))/1 'Barlow Condensed',sans-serif;letter-spacing:.02em;box-shadow:0 4px 14px rgba(0,0,0,.3);touch-action:manipulation}
+#bDrive .ic{width:calc(28px * var(--k));height:calc(28px * var(--k))}
+#bDrive:active{transform:translateX(-50%) scale(.94)}
+body.nearCar #tip{opacity:0}
+/* driving: the yard's buttons give way to the car's: steer arrows lower left, the pedals and the handbrake lower right,
+   the speedo upper right, and Get out, Respawn, View and Horn upper left */
+body.driving #right,body.driving #left,body.driving #joy,body.driving #slotBox,body.driving #unlock,body.driving #xhair,body.driving #bDrive,body.driving #tip,body.driving #fistTgt,body.driving #hitmk{display:none!important}
+#drive{position:absolute;inset:0;pointer-events:none}
+#drive button{pointer-events:auto;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#dTop{position:absolute;top:var(--st);left:var(--sl);display:flex;gap:var(--gap)}
+#dSteer{position:absolute;left:var(--sl);bottom:var(--sb);display:flex;gap:calc(16px * var(--k))}
+#dSteer button{width:calc(92px * var(--k));height:calc(92px * var(--k));border-radius:50%;border:3px solid rgba(255,255,255,.82);background:rgba(23,25,30,.5);display:grid;place-items:center;padding:0;color:#fff;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+#dSteer .ic{width:calc(42px * var(--k));height:calc(42px * var(--k))}
+#dSteer button.on{background:var(--y);border-color:var(--y);color:var(--char);transform:scale(.94)}
+#dPedals{position:absolute;right:var(--sr);bottom:var(--sb);display:grid;grid-template-columns:auto auto;grid-template-rows:auto auto;gap:var(--gap) calc(14px * var(--k));align-items:end;justify-items:center}
+#dHand{grid-column:1;grid-row:1}#dHand.on{background:var(--y);border-color:var(--y);color:var(--char);text-shadow:none}
+#dBrake{grid-column:1;grid-row:2}#dGas{grid-column:2;grid-row:1 / span 2}
+.ped{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;border-radius:16px;border:3px solid;background:rgba(23,25,30,.6);color:#fff;font:800 max(13px,calc(16px * var(--k)))/1 'Barlow Condensed',sans-serif;letter-spacing:.04em;text-transform:uppercase;padding:0;box-shadow:0 4px 14px rgba(0,0,0,.25),inset 0 -7px 0 rgba(0,0,0,.28)}
+.ped .ic{width:calc(32px * var(--k));height:calc(32px * var(--k))}
+.ped.on{transform:translateY(3px);box-shadow:0 1px 6px rgba(0,0,0,.25),inset 0 -2px 0 rgba(0,0,0,.28)}
+#dGas{width:calc(82px * var(--k));height:calc(152px * var(--k));border-color:#46d27a}#dGas.on{background:#2fae5e}
+#dBrake{width:calc(82px * var(--k));height:calc(86px * var(--k));border-color:#ff6a4d}#dBrake.on{background:#d2452c}
+#dSpeedo{position:absolute;top:var(--st);right:var(--sr);width:calc(128px * var(--k));padding:calc(6px * var(--k)) calc(10px * var(--k)) calc(9px * var(--k));border-radius:18px;background:var(--panel);border:1px solid var(--line);color:var(--ink)}
+#dSpeedo svg{display:block;width:100%;height:auto}
+#dSpeedo .trk,#dArc{fill:none;stroke-width:8;stroke-linecap:round}#dSpeedo .trk{stroke:rgba(255,255,255,.14)}
+#dArc{stroke:var(--y);stroke-dasharray:188.5;stroke-dashoffset:188.5;transition:stroke-dashoffset .12s linear}
+#dSpd{font:800 34px 'Barlow Condensed',sans-serif;fill:currentColor}#dSpeedo .u{font:700 11px Barlow,sans-serif;fill:currentColor;opacity:.72}
+#dGear{font:800 17px 'Barlow Condensed',sans-serif;fill:var(--y)}
+.dmg{display:flex;justify-content:space-between;align-items:baseline;margin-top:2px;font:700 max(11px,calc(12px * var(--k)))/1 Barlow,sans-serif;opacity:.9}.dmg em{font:800 max(14px,calc(16px * var(--k)))/1 'Barlow Condensed',sans-serif;font-style:normal}.dmg.bad em{color:#ff6a4d}
+@media (orientation:portrait) and (max-width:600px){#dSteer button{width:calc(84px * var(--k));height:calc(84px * var(--k))}#dGas{height:calc(140px * var(--k))}}
 [hidden]{display:none!important}
 /* nothing over the moving game blurs what is behind it: redrawing that blur every frame made phones stutter */
 #unlock,.tile,#jump,#slot,.panel,.pop{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
@@ -291,6 +322,22 @@ ul.bld span{grid-column:1/-1;opacity:.8}
   <div id="joy" hidden><i id="knob"></i></div>
   <div id="tip"></div>
   <div id="slotBox"><button id="slot" title="Change tool (T)"></button></div>
+  <button id="bDrive" hidden title="Get in and drive (E)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><path d="M3.5 15.5v-3.2l2.2-4.6h12.6l2.2 4.6v3.2zM3.5 15.5V18h2.8v-2.5M17.7 15.5V18h2.8v-2.5M3.5 12.3h17M7 13.9h1.5M15.5 13.9H17M8 7.7l1-2.4h6l1 2.4"/></svg><span>Drive</span></button>
+  <div id="drive" hidden>
+    <div id="dTop">
+      <button class="rb" id="dOut" title="Get out (E)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><path d="M13 4H5v16h8M10 12h10M17 8.5l3.5 3.5-3.5 3.5"/></svg><span>Get out</span></button>
+      <button class="rb" id="dRe" title="A fixed car, back on its wheels (R)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><path d="M4.6 13a7.5 7.5 0 1 0 2.2-6.3M4.4 3.6v4.6H9"/></svg><span>Respawn</span></button>
+      <button class="rb" id="dView" title="Change the view (C)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><rect x="2.5" y="7" width="12.5" height="10" rx="2"/><path d="M15 11l6.5-3.2v8.4L15 13"/></svg><span>View</span></button>
+      <button class="rb" id="dHorn" title="Horn (H)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><path d="M3.5 9.5v5h3.2l6.3 4.5V5L6.7 9.5zM16.5 9a4.2 4.2 0 0 1 0 6M19 6.5a7.8 7.8 0 0 1 0 11"/></svg><span>Horn</span></button>
+    </div>
+    <div id="dSpeedo" role="status" aria-label="Speed in kilometres an hour"><svg viewBox="0 0 100 96" aria-hidden="true"><path class="trk" d="M21.7 80.3A40 40 0 1 1 78.3 80.3"/><path id="dArc" d="M21.7 80.3A40 40 0 1 1 78.3 80.3"/><text id="dSpd" x="50" y="60" text-anchor="middle">0</text><text class="u" x="50" y="75" text-anchor="middle">km/h</text><text id="dGear" x="50" y="94" text-anchor="middle">D</text></svg><div class="dmg"><span>Damage</span><em id="dDmg">0%</em></div></div>
+    <div id="dSteer"><button id="dL" aria-label="Steer left" title="Steer left (A)"><svg viewBox="0 0 24 24" class="ic" stroke-width="3" aria-hidden="true"><path d="M15 4.5L7.5 12l7.5 7.5"/></svg></button><button id="dR" aria-label="Steer right" title="Steer right (D)"><svg viewBox="0 0 24 24" class="ic" stroke-width="3" aria-hidden="true"><path d="M9 4.5l7.5 7.5L9 19.5"/></svg></button></div>
+    <div id="dPedals">
+      <button class="rb" id="dHand" title="Handbrake: hold it to slide the back round (Space)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M10 16.5v-9h2.9a2.6 2.6 0 0 1 0 5.2H10"/></svg><span>Handbrake</span></button>
+      <button class="ped" id="dBrake" title="Brake, and back up when stopped (S)"><svg viewBox="0 0 24 24" class="ic" stroke-width="3" aria-hidden="true"><path d="M5 12h14"/></svg><span>Brake</span></button>
+      <button class="ped" id="dGas" title="Gas (W)"><svg viewBox="0 0 24 24" class="ic" stroke-width="3" aria-hidden="true"><path d="M12 19V6M6 11.5L12 5.5l6 6"/></svg><span>Gas</span></button>
+    </div>
+  </div>
   <div id="hint" class="panel" hidden>
     <h2>Welcome to the yard</h2>
     <ul>
@@ -309,8 +356,10 @@ ul.bld span{grid-column:1/-1;opacity:.8}
       <li>Picking up the pistol or the shotgun takes you into first person with the gun in your hands, and the buttons come down to a big Fire, Aim, Crouch, Run and Jump. Fire shoots at the crosshair: hold it to keep firing, and drag on it to turn. Tap Aim to raise the sights and again to lower them. The gun reloads by itself when it's empty. With a blade the big button is Attack</li>
       <li>Shoot or cut someone and they drop on the spot. After a few seconds they get up, press a hand to where it hit and stagger away slowly. A bullet through the heart kills them on the spot when blood and gore is on</li>
       <li>With blood and gore on, a blade cuts people apart piece by piece: an arm or leg comes off, and you can cut that piece again at the elbow, knee or ankle. Keep cutting the body and it comes apart in half (the sword does it in two blows)</li>
+      <li>Walk up to a car and tap Drive (E) to get in. Gas and Brake are the pedals at the lower right (Brake backs you up once you've stopped), the arrows at the lower left steer, and the handbrake slides the back round. Crashes dent the car and knock panels off; Respawn gives you a fixed car where you are</li>
+      <li>Dogs, cats and pigeons live in the yard and the town. Dogs come over and follow you, cats keep their distance, and pigeons fly off when you get close. With empty hands, Use turns into Pet next to a dog or a cat</li>
       <li>Climb the tower and take the slide, hop in the boxing ring, or stand in front of the giant fan. Follow the path south of the plaza into town, with streets of tall buildings</li>
-      <li class="desk-only">E use · G grab and throw · Ctrl crouch · F push · X fall · C view · V scan · R revive · H reload · right mouse button aim (or block in a fist fight) · B block · 1–9, 0, - tools · T tools · L lab</li>
+      <li class="desk-only">E use · G grab and throw · Ctrl crouch · F push · X fall · C view · V scan · R revive · H reload · in a car: W gas, S brake, A and D steer, Space handbrake, H horn, C view, R respawn, E get out · right mouse button aim (or block in a fist fight) · B block · 1–9, 0, - tools · T tools · L lab</li>
     </ul>
     <button id="hintGo">Start testing</button>
   </div>
@@ -1313,7 +1362,7 @@ function blobAt(i, x, y, z, sx, sz, yaw, op) {
 function updateBlobs(dt) {
   let i = 0;
   for (const d of dummies) {
-    if (d.dead) continue; const P = d.parts, pel = P.pelvis.position, gy = d.gy;
+    if (d.dead || d.inCar) continue; const P = d.parts, pel = P.pelvis.position, gy = d.gy;
     if (gy < -90) continue;
     const hp = pel.y - gy, low = !d.active || d.state === 'getup';
     for (const f of d.feet) {
@@ -2107,6 +2156,7 @@ class Dummy {
     }
   }
   update(dt) {
+    if (this.inCar) { rideCar(this); return; }
     const P = this.parts, pel = P.pelvis.position;
     if (pel.y < -25 || Math.abs(pel.x) > 1150 || Math.abs(pel.z) > 1150) {
       if (this.ko && !this.player) this.gone = true; else { if (this.player) this.revive(); this.teleport(this.player ? 2 : 6); }
@@ -2719,7 +2769,7 @@ function bubbles(dt) {
   }
 }
 // tell everyone nearby that something happened here
-function alertAll(p, r, kind) { for (const d of dummies) { if (d.player || !d.mind) continue; const q = d.parts.pelvis.position; if ((q.x - p.x) ** 2 + (q.z - p.z) ** 2 < r * r) d.hear(p.x, p.y, p.z, kind); } }
+function alertAll(p, r, kind) { animalsHear(p, r, kind); for (const d of dummies) { if (d.player || !d.mind) continue; const q = d.parts.pelvis.position; if ((q.x - p.x) ** 2 + (q.z - p.z) ** 2 < r * r) d.hear(p.x, p.y, p.z, kind); } }
 // is there scenery in the way at knee or chest height?
 const avA = new CANNON.Vec3(), avB = new CANNON.Vec3(), avR = new CANNON.RaycastResult(), AVO = { collisionFilterMask: 1, skipBackfaces: true };
 function blocked(x, y, z, dx, dz, dist) {
@@ -2757,16 +2807,17 @@ const Mind = {
     // a lit bomb close by: get away from it (it is usually lying still, so check these first)
     for (const p of projs) if (p.kind === 'bomb' && !p.dead) { const q = p.body.position; if (Math.hypot(q.x - pel.x, q.z - pel.z) < 7) return Mind.flee(d, q.x, q.z, 5); }
     for (const b of world.bodies) {
-      if (b.type !== CANNON.Body.DYNAMIC || b.sleepState === CANNON.Body.SLEEPING || (b.userData && b.userData.dummy)) continue;
+      if (b.type !== CANNON.Body.DYNAMIC || b.sleepState === CANNON.Body.SLEEPING || (b.userData && (b.userData.dummy || b.userData.animal))) continue;
       const dx = b.position.x - pel.x, dz = b.position.z - pel.z, dist = Math.hypot(dx, dz);
       if (dist > 9) continue;
       const v = b.velocity, hs = Math.hypot(v.x, v.z), sp = Math.hypot(hs, v.y);
       if (sp < 5.5 || b.position.y > 4 || M.mode === 'dodge') continue;
       // where will it be closest to me, and how soon?
       const tc = -(dx * v.x + dz * v.z) / (hs * hs || 1), cx = dx + v.x * tc, cz = dz + v.z * tc;
-      if (tc > 0 && tc < 1.3 && Math.hypot(cx, cz) < 1.4) { Mind.glance(d, b.position.x, b.position.y, b.position.z, 1); return Mind.dodge(d, dx, dz); }
+      const big = b.userData && b.userData.car; // (a car is wide: jump clear of all of it)
+      if (tc > 0 && tc < (big ? 1.6 : 1.3) && Math.hypot(cx, cz) < (big ? 2.6 : 1.4)) { Mind.glance(d, b.position.x, b.position.y, b.position.z, 1); return Mind.dodge(d, dx, dz); }
     }
-    if (player && !player.ko && M.mode !== 'flee') {
+    if (player && !player.ko && !player.inCar && M.mode !== 'flee') {
       const q = player.parts.head.position, dx = q.x - pel.x, dz = q.z - pel.z, dist = Math.hypot(dx, dz);
       if (dist < 7) {
         Mind.glance(d, q.x, q.y, q.z, .5);
@@ -2957,7 +3008,7 @@ function reachAhead(d) {
   const c = d.parts.chest.position, fx = Math.sin(d.yaw), fz = Math.cos(d.yaw);
   let best = null, bd = 1e9;
   for (const b of world.bodies) {
-    if (b.type !== CANNON.Body.DYNAMIC || b === WB.ball || b === DOOR.body) continue;
+    if (b.type !== CANNON.Body.DYNAMIC || b === WB.ball || b === DOOR.body || (b.userData && b.userData.animal)) continue;
     const o = b.userData && b.userData.dummy; if (o === d || (o && o.dead)) continue;
     const dx = b.position.x - c.x, dy = b.position.y - c.y, dz = b.position.z - c.z, along = dx * fx + dz * fz;
     if (along < .05 || along > 1.5 || Math.abs(dx * fz - dz * fx) > .75 || dy < -1.5 || dy > .9) continue;
@@ -3220,6 +3271,7 @@ function drawPeople() {
   for (const P of PIECES) P.n = 0;
   for (const d of dummies) {
     if (d.slot < 0) continue;
+    if (d.inCar) { if (d.model) d.model.visible = false; continue; }
     for (const n of PART_NAMES) { const b = d.parts[n]; PM4[n].compose(_dp.copy(b.position), _dq.copy(b.quaternion), n === 'head' ? HEADK : ONE3); }
     d.far = camera.position.distanceToSquared(_dp.copy(d.parts.head.position)) > 900;
     // your own head in first person, and anyone else's the first-person camera is right inside (dashing through them)
@@ -3286,9 +3338,9 @@ async function loadModels() {
     // models/index.json says where each role's file lives (next to it, or wherever the host keeps big files)
     let where = {}; try { const r = await fetch(new URL('index.json', base)); if (r.ok) where = await r.json(); } catch (e) {}
     const src = r => new URL(typeof where[r] === 'string' ? where[r] : r + '.glb', base).href;
-    await Promise.all(['hero', ...CAST].map(r => loader.loadAsync(src(r)).then(g => {
+    await Promise.all([...['hero', ...CAST].map(r => loader.loadAsync(src(r)).then(g => {
       MODELS[r] = kitFrom(g); for (const d of dummies) if (d.look.role === r) dress(d);
-    }).catch(e => console.warn('model for ' + r + ' not loaded; using the drawn one', e))));
+    }).catch(e => console.warn('model for ' + r + ' not loaded; using the drawn one', e))), loadCritters(loader, src)]);
   } catch (e) { console.warn('models not available; using the drawn cast', e); }
   window.__modelsDone = true; warmUp(); // the cast's own shaders and pictures, ready before they come into view
 }
@@ -3352,7 +3404,7 @@ function explode(p, R = 8, power = 17, dmg = 90) {
     if (b.type !== CANNON.Body.DYNAMIC) continue;
     const dx = b.position.x - p.x, dy = b.position.y - p.y, dz = b.position.z - p.z, d = Math.hypot(dx, dy, dz);
     if (d > R) continue;
-    const f = 1 - d / R, dd = b.userData && b.userData.dummy; _v.set(dx, dy + 1.2, dz); _v.normalize();
+    const f = 1 - d / R, dd = b.userData && b.userData.dummy; if (dd && dd.inCar) continue; _v.set(dx, dy + 1.2, dz); _v.normalize();
     const k = dd ? power * f : power * f * Math.min(1, 40 / b.mass);
     b.velocity.x += _v.x * k; b.velocity.y += _v.y * k; b.velocity.z += _v.z * k; b.wakeUp();
     if (dd) { dd.hurt(b.userData.part, dmg * f * .5, 'blast'); hit.set(dd, Math.max(hit.get(dd) || 0, f)); b.angularVelocity.x += rand(-8, 8) * f; b.angularVelocity.z += rand(-8, 8) * f; }
@@ -3451,7 +3503,7 @@ const wpn = { ammo: { pistol: 12, shotgun: 6 }, cd: 0, reload: 0, rid: null, kic
   spinT: 0, spinId: 'sword', spinA: 0, spinYaw0: 0, spinB: null, spinHit: null, dashT: 0, dashX: 0, dashZ: 1, dashYaw: 0, dashHit: null, dashP: null, dashSlow: 0,
   skillCDs: {}, skillMax: 5, skillShown: '' };
 Object.defineProperty(wpn, 'skillCD', { get() { const id = heldWpn(); return (id && wpn.skillCDs[id]) || 0; }, set(v) { const id = heldWpn(); if (id) wpn.skillCDs[id] = v; } });
-const heldWpn = () => player && !player.dead && !player.hold && WPN[state.tool] ? state.tool : null;
+const heldWpn = () => player && !player.dead && !player.hold && !player.inCar && WPN[state.tool] ? state.tool : null;
 for (const [n, l] of Object.entries({ Cheerful: ['Whoa, is that real?!', 'Hey, careful with that!'], Grumpy: ['Put that thing away!', 'Are you serious?!'], Nervous: ['Eek! Run!', "Don't shoot!"],
   Curious: ['Was that a gunshot?!', 'Whoa, I am out of here!'], Sleepy: ["Wha-! I'm awake!", 'Too loud!'], 'Show-off': ['Missed me!', 'Ha, too slow!'] })) if (LINES[n]) LINES[n].shot = l;
 Object.assign(sfx, {
@@ -5422,7 +5474,7 @@ function popBody(d) {
 let simT = 0, focus = new THREE.Vector3(0, 1, 0);
 const now = () => simT;
 function preStep(dt) {
-  stepEnv(dt); tickWeapons(dt); tickGore(dt); tickFight(dt);
+  stepEnv(dt); tickWeapons(dt); tickGore(dt); tickFight(dt); tickCars(dt); tickAnimals(dt);
   for (const d of dummies) if (d.hold) carry(d, dt);
   for (let i = releasing.length - 1; i >= 0; i--) { const r = releasing[i]; if ((r.t -= dt) > 0) continue; for (const p of r.list) if (p.heldBy === r.d && !(r.d.hold && r.d.hold.list === r.list)) p.heldBy = null; releasing.splice(i, 1); }
   for (const d of dummies) d.update(dt);
@@ -5492,6 +5544,7 @@ const keys = {};
 const joy = { x: 0, y: 0, id: null };
 const pin = { x: 0, z: 0, m: 0, speed: 0, jumpAt: -1, crouch: false };
 function moveCam(dt) {
+  if (DRIVE.car) { pin.x = pin.z = pin.m = pin.speed = 0; pin.crouch = false; return; }
   let kx = 0, kz = 0;
   if (keys.KeyD || keys.ArrowRight) kx += 1; if (keys.KeyA || keys.ArrowLeft) kx -= 1;
   if (keys.KeyS || keys.ArrowDown) kz += 1; if (keys.KeyW || keys.ArrowUp) kz -= 1;
@@ -5508,6 +5561,7 @@ let fp = store.get('fp', false);
 const camA = new CANNON.Vec3(), camB = new CANNON.Vec3(), camR = new CANNON.RaycastResult(), CAMO = { collisionFilterMask: 1, skipBackfaces: false }, camLook = new THREE.Vector3(), camTo = new THREE.Vector3();
 let camBlend = 0, camNear = 8;
 function placeCamera(dt) {
+  if (DRIVE.car) { carCamera(dt); return; }
   // the view follows the player smoothly, from where they are drawn this frame
   if (player) { const p = player.parts.pelvis.position; focus.lerp(V3.set(p.x, Math.max(1, p.y) + .25, p.z), 1 - Math.exp(-8 * dt)); }
   if (cam.pitchGoal != null) { cam.pitch += (cam.pitchGoal - cam.pitch) * Math.min(1, dt * 9); if (Math.abs(cam.pitchGoal - cam.pitch) < .005) cam.pitchGoal = null; }
@@ -5595,7 +5649,7 @@ function endGrab() {
   if (g.d) { g.d.grabbed = false; g.d.stunFor(1.6); for (const b of g.d.list) if (!b.lost) { b.velocity.x = b.velocity.x * .35 + vx * .65; b.velocity.y = b.velocity.y * .35 + vy * .65; b.velocity.z = b.velocity.z * .35 + vz * .65; } }
   else if (world.bodies.includes(g.body)) g.body.velocity.set(vx, vy, vz);
 }
-function useTool(x, y) { const hit = pick(x, y); applyTool(hit, ray.ray.direction.clone(), true); }
+function useTool(x, y) { if (DRIVE.car) return; const hit = pick(x, y); applyTool(hit, ray.ray.direction.clone(), true); }
 function applyTool(hit, rdir, tapped) {
   const t = state.tool, dyn = hit && hit.body.type === CANNON.Body.DYNAMIC, d = dyn && hit.body.userData && hit.body.userData.dummy;
   if (d) select(d);
@@ -5620,7 +5674,7 @@ canvas.addEventListener('pointerdown', e => {
   if (ptrs.size === 1) {
     gest = { mode: 'pend', sx: e.clientX, sy: e.clientY, t: performance.now(), btn: e.button };
     lastPtr = { x: e.clientX, y: e.clientY };
-    if (state.tool === 'grab' && e.button === 0) { const h = pick(e.clientX, e.clientY); if (h && startGrab(h)) gest.mode = 'grab'; }
+    if (state.tool === 'grab' && e.button === 0 && !DRIVE.car) { const h = pick(e.clientX, e.clientY); if (h && startGrab(h)) gest.mode = 'grab'; }
     if (e.button === 2 && isGun(state.tool) && heldWpn()) { VM.rmb = true; setAim(true); }
     if (e.button === 2 && fistMode()) FV.rmb = true;
   } else if (ptrs.size === 2) {
@@ -6124,6 +6178,7 @@ function setRun(on) { state.run = on; $('#bRun').setAttribute('aria-pressed', on
 function setCrouch(on) { state.crouch = on; $('#bCrouch').setAttribute('aria-pressed', on); }
 const VERB = { grab: 'Grab', smack: 'Smack', spawn: 'Spawn', cannon: 'Fire', anvil: 'Anvil', bomb: 'Plant', rocket: 'Rocket', balloon: 'Balloon', knife: 'Attack', sword: 'Attack', pistol: 'Fire', shotgun: 'Fire' };
 const UI_IC = {
+  pet: '<circle cx="6.6" cy="9.6" r="1.7"/><circle cx="10" cy="5.8" r="1.7"/><circle cx="14.6" cy="5.8" r="1.7"/><circle cx="18" cy="9.6" r="1.7"/><path d="M12.3 11.2c-3 0-5.6 3.9-5.6 6.1a2.4 2.4 0 0 0 3.3 2.2c1.5-.6 3.1-.6 4.6 0a2.4 2.4 0 0 0 3.3-2.2c0-2.2-2.6-6.1-5.6-6.1z"/>',
   fire: '<g transform="rotate(38 12 12)"><path d="M9.7 21.6V10.4c0-3.6 1-6.3 2.3-7.9 1.3 1.6 2.3 4.3 2.3 7.9v11.2zM9.7 18.4h4.6M9.7 10.8h4.6"/></g>',
   use: '<path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V11l4.6.8a2 2 0 0 1 1.6 2.3l-.9 4.9H10l-3.6-4.6a1.4 1.4 0 0 1 2.1-1.9L9 13M5 4.5l1.5 1M17 4.5l-1.5 1M11 1.5v1"/>',
   sit: '<path d="M7 4v9h9l1 7M7 13l-1 7M16 13V9"/>', stand: '<circle cx="12" cy="4.5" r="2"/><path d="M12 7.5v7M8 10.5h8M12 14.5l-3 6M12 14.5l3 6"/>',
@@ -6131,7 +6186,7 @@ const UI_IC = {
 };
 // the Use button's job depends on where you are and what you hold; otherwise it uses the equipped tool on whatever is ahead
 function useContext() {
-  if (!player || player.ko) return null;
+  if (!player || player.ko || player.inCar) return null;
   if (player.state === 'sit') return { id: 'stand', label: 'Stand', ic: UI_IC.stand, act: () => standUp(player) };
   if (!player.active) return null;
   if (player.hold) return { id: 'drop', label: 'Drop', ic: UI_IC.drop, act: () => letGo(player) };
@@ -6141,6 +6196,7 @@ function useContext() {
   if (S) return { id: 'sit', label: 'Sit', ic: UI_IC.sit, act: () => sitDown(player, S) };
   if (Math.hypot(p.x - DOOR.x, p.z - DOOR.z) < 1.8) { const op = Math.abs(DOOR.ang) > .6 && DOOR.openT > 0; return { id: op ? 'doorC' : 'door', label: op ? 'Close' : 'Open', ic: UI_IC.door, act: openDoor }; }
   if (Math.hypot(p.x - BAG.body.position.x, p.z - BAG.body.position.z) < 1.5) return { id: 'punch', label: 'Punch', ic: UI_IC.punch, act: punchBag };
+  if (state.tool === 'grab') { const a = animalAhead(); if (a) return { id: 'pet:' + a.kind, label: 'Pet', ic: UI_IC.pet, act: () => petAnimal(a) }; }
   const t = TOOLS.find(x => x.id === state.tool);
   if (t.id === 'grab') return null;
   return { id: 'tool:' + t.id, label: VERB[t.id], ic: t.i, tool: true, act: () => t.id === 'grab' ? grabOrThrow() : useToolAhead() };
@@ -6179,7 +6235,7 @@ const PUNCHES = {
   gnp: { t: .34, hit: .1, dmg: [7, 10], push: .4, k: .9 },
 }, COMBO = ['jab', 'cross', 'hook', 'upper'];
 // in a fist fight: your hands are empty and you've punched someone or someone is after you
-const fistMode = () => !!player && state.tool === 'grab' && !heldWpn() && player.fightT > 0 && !player.ko && player.state !== 'sit';
+const fistMode = () => !!player && !player.inCar && state.tool === 'grab' && !heldWpn() && player.fightT > 0 && !player.ko && player.state !== 'sit';
 function punchPerson() {
   if (!player || !player.active || player.state === 'sit' || player.hold || simT < (player.punchCd || 0) || FT.lungeT > 0) return;
   if (FT.top) { player.punchCd = simT + PUNCHES.gnp.t * .75; player.fightT = Math.max(player.fightT, 6); throwPunch(player, FT.top.d, 'gnp'); return; }
@@ -6215,7 +6271,7 @@ function punchMark(d, part, b, fx, fz, kind) {
 function landPunch(by, d, kind = 'jab') {
   // a swing at the air can still catch someone who steps in
   if (!d && by.player) d = punchTarget();
-  if (!d || by.dead || !by.active || d.dead) return;
+  if (!d || by.dead || !by.active || d.dead || d.inCar || by.inCar) return;
   const c = by.parts.chest.position, fx = Math.sin(by.yaw), fz = Math.cos(by.yaw), q = d.parts.chest.position;
   const dx = q.x - c.x, dz = q.z - c.z, along = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx);
   if (kind === 'gnp' ? Math.hypot(dx, dz) > 1.9 : along < 0 || along > 1.5 || side > .75 || Math.abs(q.y - c.y) > 1) return;
@@ -6316,7 +6372,7 @@ function throwKick(by, d, zone) {
 }
 function landKick(by, d, zone) {
   if (!d && by.player) d = kickTarget();
-  if (!d || by.dead || !by.active || d.dead) return;
+  if (!d || by.dead || !by.active || d.dead || d.inCar || by.inCar) return;
   const c = by.parts.chest.position, fx = Math.sin(by.yaw), fz = Math.cos(by.yaw), q = d.parts.chest.position;
   const dx = q.x - c.x, dz = q.z - c.z, along = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx);
   if (along < 0 || along > 2.05 || side > .8 || Math.abs(q.y - c.y) > 1) return;
@@ -6542,7 +6598,7 @@ function resetYard() {
   for (const r of rockets.splice(0)) scene.remove(r.obj);
   for (const b of balloons.slice()) popBalloon(b, true);
   for (const d of dummies.slice()) d.remove();
-  clearWeaponMess(); clearGore(); buildCrates(); resetLoose(); spawnStart(); toast('Yard reset', 'small');
+  clearWeaponMess(); clearGore(); buildCrates(); resetLoose(); resetCritters(); spawnStart(); toast('Yard reset', 'small');
 }
 $('#labMenu').addEventListener('click', e => {
   const b = e.target.closest('button[data-ev]'); if (!b) return; const id = b.dataset.ev; initAudio();
@@ -6611,6 +6667,11 @@ addEventListener('keydown', e => {
   if (e.code.startsWith('Control')) { keys[e.code] = true; if (!e.repeat && fistMode()) takedown(); return; }
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   keys[e.code] = true; initAudio(); hideHint();
+  if (DRIVE.car) {
+    if (!e.repeat) { if (e.code === 'KeyE' || e.code === 'KeyF') exitCar(); else if (e.code === 'KeyR') respawnCar(); else if (e.code === 'KeyH') carHorn(); else if (e.code === 'KeyC') { DRIVE.view = (DRIVE.view + 1) % 3; store.set('carView', DRIVE.view); } }
+    if (e.code === 'Escape') openMenu(null); if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault(); return;
+  }
+  if (e.code === 'KeyE' && !e.repeat && player && !player.hold) { const c = carNear(); if (c) { enterCar(c); return; } }
   const ki = TOOL_KEYS.indexOf(e.key); if (ki >= 0 && TOOLS[ki]) pickTool(TOOLS[ki].id);
   if (e.code === 'KeyV') toggleScan(); if (e.code === 'KeyR') reviveAll(); if (e.code === 'KeyL') openMenu('lab'); if (e.code === 'KeyE' && !e.repeat) doUse(); if (e.code === 'KeyG' && !e.repeat) grabOrThrow(); if (e.code === 'KeyT') openMenu('tools');
   if (e.code === 'Space' && !e.repeat) pin.jumpAt = simT; if (e.code === 'KeyX' && !e.repeat) toggleFlop(); if (e.code === 'KeyC' && !e.repeat) setView(!fp); if (e.code === 'KeyF' && !e.repeat) push(); if (e.code === 'KeyB' && !e.repeat) useSkill(); if (e.code === 'KeyK' && !e.repeat) kickPerson(); if (e.code === 'KeyH' && !e.repeat) gunReload();
@@ -6634,6 +6695,661 @@ function resize() {
 }
 addEventListener('resize', resize);
 let player = null;
+// ================= animals and cars
+// Meshy-made dogs, cats and pigeons that live in the yard and the town, and sports cars you can get in and drive.
+// The models are plain meshes: each animal gets a few bones here when it loads (legs, head, tail, wings) and is moved by
+// hand (a trot, a sit, a peck, a flap). A car is a physics box on four ray wheels; its wheels and the panels that can come
+// off in a crash are cut out of the model when it loads, and hard knocks dent the body where they land.
+const CRIT = { dog: null, cat: null, pigeon: null }, CARK = { kit: null };
+const ramp = (v, a, b) => clamp((v - a) / (b - a), 0, 1);
+// a model's one mesh as plain float geometry in the model's own units (Meshy's are centred and about 1.9 across)
+function plainGeo(g) {
+  let src = null; g.scene.updateMatrixWorld(true); g.scene.traverse(o => { if (o.isMesh && !src) src = o; });
+  const geo = new THREE.BufferGeometry(), A = src.geometry.attributes;
+  for (const k of ['position', 'normal', 'uv']) {
+    const a = A[k]; if (!a) continue; const n = a.count, s = a.itemSize, f = new Float32Array(n * s);
+    for (let i = 0; i < n; i++) { f[i * s] = a.getX(i); if (s > 1) f[i * s + 1] = a.getY(i); if (s > 2) f[i * s + 2] = a.getZ(i); }
+    geo.setAttribute(k, new THREE.BufferAttribute(f, s));
+  }
+  if (src.geometry.index) geo.setIndex(new THREE.BufferAttribute(new Uint32Array(src.geometry.index.array), 1));
+  geo.applyMatrix4(src.matrixWorld); // (the node carries the scale and offset that the packed positions need)
+  const mat = src.material; mat.metalness = 0;
+  return { geo, mat };
+}
+// ---- animals. Each part is a pivot and a weight over the model's own coordinates (front +z, up +y, the animal's left +x)
+const side = (s, x) => ramp(x * s, 0, .06);
+const leg4 = (s, z0, z1, top, bot) => (x, y, z) => side(s, x) * ramp(y, top, bot) * Math.min(ramp(z, z0 - .06, z0 + .02), ramp(z, z1 + .06, z1 - .02));
+const ASPEC = {
+  dog: { scale: .43, bodyY: 0, r: .2, mass: 16, walk: 1.25, trot: 3.2, run: 6.8, stride: 2.6, quad: true,
+    parts: {
+      legFL: { p: [.107, -.06, .46], w: leg4(1, .28, .66, -.05, -.22) }, legFR: { p: [-.107, -.06, .46], w: leg4(-1, .28, .66, -.05, -.22) },
+      legBL: { p: [.108, -.03, -.44], w: leg4(1, -.64, -.26, -.02, -.2) }, legBR: { p: [-.108, -.03, -.44], w: leg4(-1, -.64, -.26, -.02, -.2) },
+      head: { p: [0, .24, .46], w: (x, y, z) => ramp(z, .4, .56) * ramp(y, .05, .2) }, tail: { p: [0, .1, -.52], w: (x, y, z) => ramp(z, -.47, -.6) * ramp(y, -.06, .04) },
+    } },
+  cat: { scale: .26, bodyY: -.05, r: .12, mass: 4, walk: .8, trot: 2, run: 6.2, stride: 4, quad: true,
+    parts: {
+      legFL: { p: [.12, -.2, .42], w: leg4(1, .27, .58, -.17, -.32) }, legFR: { p: [-.12, -.2, .42], w: leg4(-1, .27, .58, -.17, -.32) },
+      legBL: { p: [.13, -.12, -.36], w: leg4(1, -.58, -.1, -.12, -.3) }, legBR: { p: [-.13, -.12, -.36], w: leg4(-1, -.58, -.1, -.12, -.3) },
+      head: { p: [0, .2, .43], w: (x, y, z) => ramp(z, .37, .5) * ramp(y, .06, .2) }, tail: { p: [0, .04, -.48], w: (x, y, z) => ramp(z, -.44, -.56) * ramp(y, -.14, -.02) },
+    } },
+  pigeon: { scale: .16, bodyY: -.2, r: .07, mass: .4, walk: .45, trot: .9, run: 1.6, stride: 9, bird: true,
+    parts: {
+      legL: { p: [.09, -.62, .06], w: (x, y, z) => side(1, x) * ramp(y, -.6, -.7) * ramp(z, -.2, -.1) }, legR: { p: [-.09, -.62, .06], w: (x, y, z) => side(-1, x) * ramp(y, -.6, -.7) * ramp(z, -.2, -.1) },
+      head: { p: [0, .36, .12], w: (x, y, z) => ramp(y, .3, .46) }, tail: { p: [0, -.48, -.22], w: (x, y, z) => ramp(z, -.22, -.38) * ramp(y, -.4, -.52) },
+      wingL: { p: [.24, .14, .02], w: (x, y, z) => ramp(x, .22, .31) * ramp(y, .3, .18) * ramp(y, -.6, -.48) }, wingR: { p: [-.24, .14, .02], w: (x, y, z) => ramp(-x, .22, .31) * ramp(y, .3, .18) * ramp(y, -.6, -.48) },
+    } },
+};
+function critterKit(g, kind) {
+  const spec = ASPEC[kind], { geo, mat } = plainGeo(g), P = geo.attributes.position, n = P.count, names = ['body', ...Object.keys(spec.parts)];
+  const si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
+  for (let i = 0; i < n; i++) {
+    const x = P.getX(i), y = P.getY(i), z = P.getZ(i), W = [];
+    for (let b = 1; b < names.length; b++) { const w = spec.parts[names[b]].w(x, y, z); if (w > 0) W.push([b, w]); }
+    W.sort((a, c) => c[1] - a[1]); W.length = Math.min(3, W.length);
+    let s = 0; for (const q of W) s += q[1]; if (s > 1) { for (const q of W) q[1] /= s; s = 1; }
+    sw[i * 4] = 1 - s; W.forEach((q, k) => { si[i * 4 + 1 + k] = q[0]; sw[i * 4 + 1 + k] = q[1]; });
+  }
+  geo.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); geo.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
+  // to metres, standing on the ground
+  geo.computeBoundingBox(); const y0 = geo.boundingBox.min.y, s = spec.scale;
+  geo.translate(0, -y0, 0); geo.scale(s, s, s); geo.computeBoundingBox(); geo.computeBoundingSphere();
+  const piv = names.map(nm => { const p = nm === 'body' ? [0, spec.bodyY, 0] : spec.parts[nm].p; return new THREE.Vector3(p[0] * s, (p[1] - y0) * s, p[2] * s); });
+  return { kind, geo, mat, names, piv, spec, h: geo.boundingBox.max.y };
+}
+function critterMesh(K) {
+  const bones = K.names.map(() => new THREE.Bone()), root = new THREE.Bone();
+  root.add(bones[0]); bones[0].position.copy(K.piv[0]);
+  for (let b = 1; b < bones.length; b++) { bones[0].add(bones[b]); bones[b].position.copy(K.piv[b]).sub(K.piv[0]); }
+  const m = new THREE.SkinnedMesh(K.geo, K.mat); m.add(root); m.updateMatrixWorld(true);
+  m.bind(new THREE.Skeleton(bones)); m.castShadow = true; m.receiveShadow = false;
+  const B = {}; K.names.forEach((nm, i) => { B[nm] = bones[i]; });
+  return { m, B };
+}
+const ANIMALS = [], ANIM_HOME = {
+  dog: [[9, 8], [-14, -22], [30, -6], [-40, -120], [40, -205]],
+  cat: [[-46, 24], [44, -60], [-30, -95], [45, -160], [-115, -175]],
+  pigeon: [[-12, -40], [16, -46], [-44, -128], [44, -255]],
+};
+const ANIMAL_G = 8; // their own collision group: people's ground and wall checks look past them
+// they walk by setting their own speed, so nothing they stand on drags at them
+const animalMat = new CANNON.Material('animal'); animalMat.friction = 0; animalMat.restitution = .1;
+world.addContactMaterial(new CANNON.ContactMaterial(animalMat, groundMat, { friction: 0, restitution: .1 }));
+world.addContactMaterial(new CANNON.ContactMaterial(animalMat, partMat, { friction: 0, restitution: .1 }));
+function addAnimal(kind, x, z) {
+  const K = CRIT[kind]; if (!K) return null;
+  const S = K.spec, { m, B } = critterMesh(K); scene.add(m);
+  const body = new CANNON.Body({ mass: S.mass, shape: new CANNON.Sphere(S.r), fixedRotation: true, linearDamping: .25, collisionFilterGroup: ANIMAL_G, material: animalMat });
+  body.allowSleep = false; body.position.set(x, S.r + .02, z);
+  const a = { kind, K, S, m, B, body, yaw: rand(0, 6.28), mode: 'idle', t: rand(.5, 3), gx: x, gz: z, hx: x, hz: z, h0: [x, z], speed: 0, want: 0, phase: rand(0, 6), look: 0, lookP: 0,
+    wag: 0, sitK: 0, peck: 0, peckT: rand(.5, 2), roll: 0, tumbleT: 0, fly: null, near: null, nearD: 99, scanT: 0, soundT: rand(2, 8), friendT: 0, petT: 0, from: null, chase: null, head: 0 };
+  body.userData = { animal: a }; world.addBody(body);
+  body.addEventListener('collide', e => animalBump(a, e));
+  ANIMALS.push(a); return a;
+}
+function spawnAnimals() {
+  for (const kind of ['dog', 'cat', 'pigeon']) {
+    if (!CRIT[kind]) continue;
+    for (const [hx, hz] of ANIM_HOME[kind]) {
+      const n = kind === 'pigeon' ? 6 : 1;
+      for (let i = 0; i < n; i++) { const p = freeSpot(hx + rand(-2, 2) * (n > 1), hz + rand(-2, 2) * (n > 1), .5); if (p) addAnimal(kind, p[0], p[1]); }
+    }
+  }
+}
+// somewhere near (x, z) with nothing standing there
+const fsA = new CANNON.Vec3(), fsB = new CANNON.Vec3(), fsR = new CANNON.RaycastResult(), FSO = { collisionFilterMask: 1, skipBackfaces: false };
+function clearAt(x, z, r) {
+  for (const b of world.bodies) {
+    if (b === groundBody || b.type !== CANNON.Body.STATIC) continue;
+    if (b.aabbNeedsUpdate) b.updateAABB(); const lo = b.aabb.lowerBound, hi = b.aabb.upperBound;
+    if (lo.y > 2 || hi.y < .05) continue;
+    if (x + r > lo.x && x - r < hi.x && z + r > lo.z && z - r < hi.z) return false;
+  }
+  return true;
+}
+function freeSpot(x, z, r) {
+  for (let k = 0; k < 24; k++) { const a = k * 2.4, d = k * .9, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d; if (clearAt(px, pz, r)) return [px, pz]; }
+  return null;
+}
+// a knock: a fast thrown thing, a car, a kick. They yelp, tumble over and run off; nobody gets hurt
+function animalBump(a, e) {
+  const o = e.body; if (o === groundBody || a.fly) return;
+  const v = Math.abs(e.contact.getImpactVelocityAlongNormal()), car = o.userData && o.userData.car;
+  if (o.type === CANNON.Body.STATIC || v < (car ? 1.6 : 2.8)) return;
+  const dx = a.body.position.x - o.position.x, dz = a.body.position.z - o.position.z, l = Math.hypot(dx, dz) || 1;
+  knockAnimal(a, dx / l, dz / l, Math.min(9, v * (car ? 1.2 : .8)), o.position);
+}
+function knockAnimal(a, fx, fz, v, from) {
+  if (a.fly) return;
+  if (a.kind === 'pigeon') { a.scare = from ? { x: from.x, z: from.z } : { x: a.body.position.x, z: a.body.position.z - 1 }; return; }
+  a.mode = 'tumble'; a.tumbleT = .75; a.t = .75; a.rollV = (Math.random() < .5 ? -1 : 1) * rand(8, 12);
+  a.body.velocity.set(fx * v, Math.min(5, 1.5 + v * .35), fz * v);
+  animalSound(a, 'hurt'); a.from = from ? { x: from.x, z: from.z } : null; a.friendT = 0;
+}
+// a noise somewhere: a shot, a bang, someone screaming or a fight
+function animalsHear(p, r, kind) {
+  const loud = kind === 'shot' || kind === 'boom' || kind === 'bang' || kind === 'scream', rr = (loud ? r * 1.25 : r * .9) ** 2;
+  for (const a of ANIMALS) {
+    const q = a.body.position; if ((q.x - p.x) ** 2 + (q.z - p.z) ** 2 > rr || a.mode === 'tumble') continue;
+    if (a.kind === 'pigeon') { if (kind !== 'horn' || Math.random() < .6) a.scare = { x: p.x, z: p.z }; continue; }
+    if (loud) { animalFlee(a, p.x, p.z, rand(4, 7)); if (Math.random() < .6) animalSound(a, 'scared'); }
+    else if (a.kind === 'dog' && (kind === 'fight' || kind === 'horn' || kind === 'smack')) { a.mode = 'bark'; a.t = rand(1.8, 3); a.barkAt = { x: p.x, z: p.z }; }
+    else if (a.kind === 'cat' && kind !== 'horn') animalFlee(a, p.x, p.z, rand(2, 4));
+  }
+}
+function animalFlee(a, x, z, t) {
+  if (a.fly || a.mode === 'tumble') return;
+  const q = a.body.position, dx = q.x - x, dz = q.z - z, l = Math.hypot(dx, dz) || 1;
+  a.mode = 'flee'; a.t = t; a.gx = q.x + dx / l * 14 + rand(-3, 3); a.gz = q.z + dz / l * 14 + rand(-3, 3); a.friendT = 0;
+}
+function animalSound(a, what) {
+  const p = a.body.position, k = near(p);
+  if (a.kind === 'dog') {
+    if (what === 'bark') { const f = rand(300, 380); tone(f, .11, .22 * k, 'sawtooth', f * .55); noise(.09, 'bandpass', 900, 500, .2 * k, 1.5); }
+    else if (what === 'hurt' || what === 'scared') { const f = rand(900, 1100); tone(f, .32, .16 * k, 'sawtooth', f * .6); tone(f * .8, .4, .1 * k, 'triangle', f * .5, .2); }
+    else if (what === 'happy') { tone(560, .12, .1 * k, 'triangle', 760); tone(700, .14, .08 * k, 'triangle', 900, .14); }
+  } else if (a.kind === 'cat') {
+    if (what === 'hurt' || what === 'hiss') { noise(.55, 'highpass', 2500, 4200, .25 * k, .8); if (what === 'hurt') tone(820, .5, .1 * k, 'sawtooth', 520); }
+    else if (what === 'meow') { tone(620, .42, .1 * k, 'triangle', 780); tone(780, .3, .08 * k, 'triangle', 540, .25); }
+    else if (what === 'purr') { for (let i = 0; i < 5; i++) tone(48, .16, .08 * k, 'sawtooth', 44, i * .17); }
+    else if (what === 'scared') tone(900, .35, .1 * k, 'sawtooth', 600);
+  } else {
+    if (what === 'coo') { tone(330, .22, .07 * k, 'sine', 270); tone(300, .3, .06 * k, 'sine', 240, .24); }
+    else if (what === 'flap') noise(.5, 'bandpass', 900, 600, .22 * k, 1.2);
+  }
+}
+// pigeons don't run: they go up, fly off a way and land somewhere else
+function takeOff(a, from) {
+  if (a.fly) return;
+  const q = a.body.position; let dx = q.x - (from ? from.x : q.x - rand(-1, 1)), dz = q.z - (from ? from.z : q.z - rand(-1, 1)); const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+  const d = rand(14, 26), turn = rand(-.7, .7), c = Math.cos(turn), s = Math.sin(turn), ex = q.x + (dx * c - dz * s) * d, ez = q.z + (dx * s + dz * c) * d;
+  const land = freeSpot(ex, ez, .3) || [q.x, q.z];
+  world.removeBody(a.body);
+  a.fly = { x0: q.x, z0: q.z, y0: q.y, x1: land[0], z1: land[1], t: 0, T: d / rand(5.5, 7), top: rand(3, 5.5) };
+  a.yaw = Math.atan2(land[0] - q.x, land[1] - q.z); a.mode = 'fly'; animalSound(a, 'flap');
+}
+function flyTick(a, dt) {
+  const F = a.fly; F.t += dt; const k = Math.min(1, F.t / F.T), b = a.body;
+  b.position.set(F.x0 + (F.x1 - F.x0) * k, F.y0 + Math.sin(k * Math.PI) * F.top + (a.S.r - F.y0) * k, F.z0 + (F.z1 - F.z0) * k);
+  b.previousPosition.copy(b.position); b.interpolatedPosition && b.interpolatedPosition.copy(b.position);
+  if (k >= 1) { a.fly = null; b.velocity.set(0, 0, 0); world.addBody(b); a.mode = 'idle'; a.t = rand(1, 3); a.hx = b.position.x; a.hz = b.position.z; }
+}
+const anA = new CANNON.Vec3(), anB = new CANNON.Vec3(), anR = new CANNON.RaycastResult(), ANO = { collisionFilterMask: 1, skipBackfaces: true };
+function animalBlocked(a, dx, dz, d) {
+  const p = a.body.position; anA.set(p.x, p.y + .05, p.z); anB.set(p.x + dx * d, p.y + .05, p.z + dz * d); anR.reset(); world.raycastClosest(anA, anB, ANO, anR); return anR.hasHit;
+}
+function pickWander(a, r) {
+  for (let k = 0; k < 6; k++) { const ang = rand(0, 6.28), d = rand(r * .3, r), x = a.hx + Math.cos(ang) * d, z = a.hz + Math.sin(ang) * d; const q = a.body.position;
+    const dx = x - q.x, dz = z - q.z, l = Math.hypot(dx, dz) || 1; if (!animalBlocked(a, dx / l, dz / l, Math.min(l, 4))) { a.gx = x; a.gz = z; return; } }
+  a.gx = a.hx; a.gz = a.hz;
+}
+function tickAnimals(dt) {
+  for (const a of ANIMALS) {
+    if (a.fly) { flyTick(a, dt); continue; }
+    if (a.scare) { const f = a.scare; a.scare = null; takeOff(a, f); continue; }
+    const b = a.body, p = b.position, S = a.S;
+    if (p.y < -5 || Math.abs(p.x) > 1100 || Math.abs(p.z) > 1100) { b.position.set(a.hx, S.r + .05, a.hz); b.velocity.set(0, 0, 0); }
+    a.t -= dt; a.petT = Math.max(0, a.petT - dt); a.friendT = Math.max(0, a.friendT - dt); a.soundT -= dt;
+    // who is closest, a few times a second
+    if ((a.scanT -= dt) <= 0) {
+      a.scanT = .2 + Math.random() * .1; a.near = null; a.nearD = 99; a.nearRun = 0;
+      for (const d of dummies) { if (d.inCar || d.dead || d.deceased) continue; const q = d.parts.pelvis.position, dd = Math.hypot(q.x - p.x, q.z - p.z); if (dd < a.nearD) { a.nearD = dd; a.near = d; a.nearRun = Math.hypot(d.parts.pelvis.velocity.x, d.parts.pelvis.velocity.z); } }
+      a.cat = null; a.dog = null;
+      for (const o of ANIMALS) { if (o === a || o.fly) continue; const q = o.body.position, dd = Math.hypot(q.x - p.x, q.z - p.z);
+        if (o.kind === 'cat' && dd < 9 && (!a.cat || dd < a.cat.d)) a.cat = { o, d: dd }; if (o.kind === 'dog' && dd < 6 && (!a.dog || dd < a.dog.d)) a.dog = { o, d: dd }; }
+      // a car coming fast: everyone gets out of the way
+      for (const c of CARS) { const q = c.body.position, v = c.body.velocity, sp = Math.hypot(v.x, v.z); if (sp < 4) continue; const dx = p.x - q.x, dz = p.z - q.z, along = (dx * v.x + dz * v.z) / sp;
+        if (along > 0 && along < sp * 1.2 && Math.abs(dx * v.z - dz * v.x) / sp < 2.4) { if (a.kind === 'pigeon') takeOff(a, q); else if (a.mode !== 'tumble') { animalFlee(a, q.x - v.z, q.z + v.x, 1.6); a.gx = p.x + (Math.random() < .5 ? -v.z : v.z); a.gz = p.z + (Math.random() < .5 ? v.x : -v.x); } } }
+      if (a.fly) continue;
+    }
+    const N = a.near, nd = a.nearD;
+    // what to do next
+    if (a.mode === 'tumble') { if (a.t <= 0) { const f = a.from || { x: p.x - Math.sin(a.yaw), z: p.z - Math.cos(a.yaw) }; a.mode = 'idle'; animalFlee(a, f.x, f.z, rand(3, 5)); } }
+    else if (a.kind === 'pigeon') {
+      if (N && (nd < 1.3 || (nd < 3 && a.nearRun > 2.2) || (nd < 2.2 && a.nearRun > .8))) { takeOff(a, N.parts.pelvis.position); continue; }
+      if (a.dog && a.dog.d < 2.5) { takeOff(a, a.dog.o.body.position); continue; }
+      if (a.t <= 0) { if (a.mode === 'walk' || Math.random() < .45) { a.mode = 'peck'; a.t = rand(1.5, 4); } else { a.mode = 'walk'; a.t = rand(1, 3); pickWander(a, 4); } }
+      if (a.soundT <= 0) { a.soundT = rand(5, 14); if (Math.random() < .5) animalSound(a, 'coo'); }
+    } else if (a.kind === 'cat') {
+      const scary = N && ((nd < 3.2 && a.nearRun > 2.5) || (nd < 2 && a.petT <= 0 && !N.player));
+      if (a.mode !== 'flee' && a.dog && a.dog.d < 4.5) { animalFlee(a, a.dog.o.body.position.x, a.dog.o.body.position.z, rand(3, 5)); animalSound(a, 'hiss'); }
+      else if (a.mode !== 'flee' && scary) animalFlee(a, N.parts.pelvis.position.x, N.parts.pelvis.position.z, rand(2, 4));
+      else if (a.t <= 0) {
+        if (a.mode === 'flee') { a.hx = p.x; a.hz = p.z; }
+        const r = Math.random(); if (r < .4) { a.mode = 'sit'; a.t = rand(4, 10); } else if (r < .7) { a.mode = 'idle'; a.t = rand(2, 5); } else { a.mode = 'walk'; a.t = rand(3, 7); pickWander(a, 7); }
+      }
+      if (a.soundT <= 0) { a.soundT = rand(8, 20); if (a.mode !== 'flee' && Math.random() < .5) animalSound(a, 'meow'); }
+    } else {
+      // dogs: come over to you and tag along for a while, bark at trouble, chase cats
+      const P = player && !player.inCar && !player.dead ? player : null, pd = P ? Math.hypot(P.parts.pelvis.position.x - p.x, P.parts.pelvis.position.z - p.z) : 99;
+      if (a.mode !== 'flee' && a.mode !== 'bark') {
+        if (a.cat && a.cat.d < 7 && a.mode !== 'chase' && Math.random() < dt * .25) { a.mode = 'chase'; a.t = rand(3, 5); a.chase = a.cat.o; animalSound(a, 'bark'); }
+        else if (a.mode !== 'chase' && P && a.petT <= 0 && (a.friendT > 0 || (pd < 9 && a.mode !== 'follow' && Math.random() < dt * .35))) { if (a.mode !== 'follow') { a.mode = 'follow'; a.friendT = Math.max(a.friendT, rand(25, 45)); animalSound(a, 'happy'); } }
+      }
+      if (a.mode === 'follow' && (!P || a.friendT <= 0 || pd > 30)) { a.mode = 'idle'; a.t = 2; a.hx = p.x; a.hz = p.z; }
+      if (a.mode === 'chase' && (a.t <= 0 || !a.chase || a.chase.fly)) { a.mode = 'idle'; a.t = 2; a.chase = null; a.hx = p.x; a.hz = p.z; }
+      if (a.mode === 'bark') { if (a.soundT <= 0) { a.soundT = rand(.35, .6); animalSound(a, 'bark'); } if (a.t <= 0) { a.mode = 'idle'; a.t = 1; } }
+      else if (a.t <= 0 && a.mode !== 'follow' && a.mode !== 'chase') {
+        if (a.mode === 'flee') { a.hx = p.x; a.hz = p.z; }
+        const r = Math.random(); if (r < .3) { a.mode = 'sit'; a.t = rand(3, 8); } else if (r < .55) { a.mode = 'idle'; a.t = rand(1.5, 4); } else { a.mode = 'walk'; a.t = rand(3, 8); pickWander(a, 10); }
+      }
+      if (a.soundT <= 0 && a.mode !== 'bark') { a.soundT = rand(6, 16); if (Math.random() < .35) animalSound(a, 'bark'); }
+    }
+    // where to go and how fast
+    let want = 0, gx = a.gx, gz = a.gz;
+    switch (a.mode) {
+      case 'walk': want = S.walk; break;
+      case 'flee': want = S.run; break;
+      case 'follow': { const q = player.parts.pelvis.position, fx = Math.sin(player.yaw), fz = Math.cos(player.yaw), s = (a.ANIMALS_IDX ?? (a.ANIMALS_IDX = ANIMALS.indexOf(a))) % 2 ? 1 : -1;
+        gx = q.x - fx * 1.4 + fz * s * 1.1; gz = q.z - fz * 1.4 - fx * s * 1.1; const dd = Math.hypot(gx - p.x, gz - p.z); want = dd < .5 ? 0 : clamp(dd * 1.6, S.walk, S.run); a.wag = 1; break; }
+      case 'chase': { const q = a.chase.body.position; gx = q.x; gz = q.z; want = S.run * .92; break; }
+      case 'tumble': want = 0; break;
+      default: want = 0;
+    }
+    const dx = gx - p.x, dz = gz - p.z, l = Math.hypot(dx, dz);
+    if (want > 0 && l < .35) { want = 0; if (a.mode === 'walk') a.t = Math.min(a.t, .2); }
+    if (want > 0 && a.mode !== 'tumble') {
+      const goal = Math.atan2(dx, dz); let dy = wrapA(goal - a.yaw);
+      // a wall in the way: go round it
+      if ((a.blkT = (a.blkT || 0) - dt) <= 0) { a.blkT = .25; if (animalBlocked(a, Math.sin(a.yaw), Math.cos(a.yaw), .5 + want * .25)) { a.avoid = (Math.random() < .5 ? -1 : 1) * 1.6; a.avoidT = .6; } }
+      if ((a.avoidT = (a.avoidT || 0) - dt) > 0) dy = a.avoid;
+      a.yaw += clamp(dy, -1, 1) * Math.min(1, dt * (want > 3 ? 7 : 5));
+      want *= clamp(1.2 - Math.abs(dy) * .5, .35, 1);
+    } else if (N && nd < 6 && a.mode !== 'tumble' && a.kind !== 'pigeon') {
+      // standing about: turn the head, then the body, to whoever is near
+      const q = N.parts.pelvis.position, goal = Math.atan2(q.x - p.x, q.z - p.z), dy = wrapA(goal - a.yaw);
+      if (Math.abs(dy) > 1.1) a.yaw += Math.sign(dy) * Math.min(Math.abs(dy) - 1.1, dt * 2);
+    }
+    a.want = want; a.speed += (want - a.speed) * Math.min(1, dt * (want > a.speed ? 4 : 6));
+    if (a.mode !== 'tumble') {
+      const vx = Math.sin(a.yaw) * a.speed, vz = Math.cos(a.yaw) * a.speed, k = Math.min(1, dt * 14);
+      b.velocity.x += (vx - b.velocity.x) * k; b.velocity.z += (vz - b.velocity.z) * k;
+    }
+    a.sitK += ((a.mode === 'sit' ? 1 : 0) - a.sitK) * Math.min(1, dt * 3);
+    a.wag += ((a.mode === 'follow' || a.petT > 0 ? 1 : a.mode === 'bark' ? .5 : .15) - a.wag) * Math.min(1, dt * 2);
+  }
+}
+// drawn each frame: where the body is, and the legs, head, tail and wings moving by hand
+function critterVisuals(dt, t) {
+  for (const a of ANIMALS) {
+    const b = a.body, p = b.position, S = a.S, B = a.B, K = a.K, m = a.m, hv = a.fly ? 6 : Math.hypot(b.velocity.x, b.velocity.z);
+    const far = camera.position.distanceToSquared(p) > 3600; m.visible = camera.position.distanceToSquared(p) < 160000; if (!m.visible) continue;
+    m.position.set(p.x, p.y - S.r, p.z); m.rotation.set(0, a.yaw, 0);
+    if (a.mode === 'tumble') { a.roll += a.rollV * dt; m.rotation.z = a.roll; m.position.y += S.r * .6; }
+    else if (a.roll) { a.roll = 0; }
+    if (far && (a.farT = (a.farT || 0) - dt) > 0) continue; a.farT = .1;
+    a.phase += Math.min(hv, S.run) * dt * S.stride;
+    const g = clamp(hv / S.run, 0, 1), amp = hv > .12 ? .3 + .55 * g : 0, sw = Math.sin(a.phase);
+    B.body.position.copy(K.piv[0]); B.body.rotation.set(0, 0, 0);
+    if (S.quad) {
+      const sit = a.sitK;
+      B.legFL.rotation.x = amp * sw - sit * .25; B.legBR.rotation.x = amp * sw - sit * 1.3;
+      B.legFR.rotation.x = -amp * sw - sit * .25; B.legBL.rotation.x = -amp * sw - sit * 1.3;
+      B.body.position.y += Math.abs(sw) * .025 * K.h * g - sit * K.h * .16; B.body.rotation.x = -sit * .42;
+      B.body.position.z -= sit * K.h * .12;
+      // head: looks at whoever is close, sniffs the ground walking about, up when sat
+      const N = a.near; let hy = 0, hp = 0;
+      if (N && a.nearD < 6 && a.mode !== 'flee' && a.mode !== 'tumble') { const q = N.parts.head.position; hy = clamp(wrapA(Math.atan2(q.x - p.x, q.z - p.z) - a.yaw), -1, 1); hp = -clamp((q.y - p.y - K.h) / Math.max(1, a.nearD), -.2, .5); }
+      else if (a.mode === 'walk' && a.kind === 'dog') hp = .25 + Math.sin(t * 2.2 + a.phase * .1) * .15;
+      a.look += (hy - a.look) * Math.min(1, dt * 5); a.lookP += (hp - a.lookP) * Math.min(1, dt * 4);
+      B.head.rotation.set(a.lookP + sit * .35 + (a.mode === 'bark' ? Math.sin(t * 30) * .08 : 0), a.look, 0);
+      // (a positive turn about x lifts the tail)
+      if (a.kind === 'dog') { B.tail.rotation.set(.25 + a.wag * .4 - (a.mode === 'flee' ? .7 : 0), Math.sin(t * (6 + a.wag * 10)) * (.15 + a.wag * .5), 0); }
+      else { B.tail.rotation.set(.12 + (a.mode === 'flee' ? .45 : 0) - sit * .45, Math.sin(t * 1.4 + a.phase * .2) * .35, 0); }
+    } else {
+      // a pigeon: the head nods with each step, pecks at the ground, and the wings flap in the air
+      const fl = !!a.fly;
+      B.legL.rotation.x = fl ? .9 : amp * sw * .8; B.legR.rotation.x = fl ? .9 : -amp * sw * .8;
+      if (a.mode === 'peck' && !fl) { if ((a.peckT -= dt) <= 0) { a.peckT = rand(.25, 1.1); a.peck = 1; } }
+      a.peck = Math.max(0, a.peck - dt * 4);
+      const pk = Math.sin(a.peck * Math.PI);
+      B.head.position.copy(K.piv[K.names.indexOf('head')]).sub(K.piv[0]); B.head.position.z += (hv > .1 ? Math.sin(a.phase * 2) * .012 : 0) + pk * .012;
+      B.head.rotation.set(pk * 1.1, 0, 0); B.body.rotation.x = pk * .35 + (fl ? .25 : 0);
+      const f = fl ? .35 + 1.15 * (.5 + .5 * Math.sin(t * 26)) : 0;
+      B.wingL.rotation.set(0, 0, f); B.wingR.rotation.set(0, 0, -f); B.tail.rotation.x = fl ? -.3 : Math.sin(t * 3) * .05;
+    }
+  }
+}
+// near enough to pet: a dog sits and wags, a cat purrs (or hisses if you came running)
+function animalAhead() {
+  if (!player) return null; const c = player.parts.pelvis.position, fx = Math.sin(player.yaw), fz = Math.cos(player.yaw);
+  let best = null, bs = 1e9;
+  for (const a of ANIMALS) {
+    if (a.kind === 'pigeon' || a.fly || a.mode === 'tumble' || a.mode === 'flee') continue;
+    const q = a.body.position, dx = q.x - c.x, dz = q.z - c.z, d = Math.hypot(dx, dz), along = dx * fx + dz * fz;
+    if (d > 1.6 || along < -.2) continue; if (d < bs) { bs = d; best = a; }
+  }
+  return best;
+}
+function petAnimal(a) {
+  if (!a) return; player.pushT = .5;
+  const q = player.parts.pelvis.position; a.yaw = Math.atan2(q.x - a.body.position.x, q.z - a.body.position.z);
+  if (a.kind === 'cat' && Math.hypot(player.parts.pelvis.velocity.x, player.parts.pelvis.velocity.z) > 2.5) { animalSound(a, 'hiss'); animalFlee(a, q.x, q.z, 2.5); return; }
+  a.petT = 3; a.mode = 'sit'; a.t = rand(3, 5); a.speed = 0;
+  if (a.kind === 'dog') { a.friendT = rand(40, 70); animalSound(a, 'happy'); toast('Good dog!', 'small'); }
+  else { animalSound(a, Math.random() < .25 ? 'meow' : 'purr'); toast('Purr…', 'small'); }
+}
+
+// ---- cars
+const CARS = [], CARBITS = [], DRIVE = { car: null, view: 0, camYaw: 0, gas: false, brake: false, left: false, right: false, hand: false, shake: 0, told: false, eng: null };
+const CAR = { s: 2.3, lift: .55, wheelR: .368, wheelX: .82, wheelZ: 1.27, wheelY: .368, rest: .3, stiff: 40, mass: 650, power: 3400, vmax: 50, brake: 26, gripF: 1.4, gripB: 1.5, gripHand: .62 };
+const CAR_HOME = [[-9, 17, Math.PI / 2], [11, 21, -Math.PI / 2], [-40, -104, Math.PI], [40, -110, Math.PI], [-120, -140, 0], [0, 26, Math.PI / 2]];
+// the panels a crash can knock off, by where they are on the car (car coordinates: front +z, its left +x, ground y = 0)
+const PANELS = [
+  { id: 'bumperF', name: 'front bumper', hp: 28, test: (x, y, z) => z > 1.86 && y < .78 },
+  { id: 'bumperB', name: 'rear bumper', hp: 28, test: (x, y, z) => z < -1.9 && y < .82 },
+  { id: 'hood', name: 'bonnet', hp: 40, test: (x, y, z) => z > .72 && z < 1.98 && y > .74 && Math.abs(x) < .84 },
+  { id: 'boot', name: 'boot lid', hp: 40, test: (x, y, z) => z < -1.15 && z > -2 && y > .8 && Math.abs(x) < .84 },
+  { id: 'doorL', name: 'left door', hp: 34, test: (x, y, z) => x > .76 && z > -.62 && z < .74 && y > .3 && y < 1 },
+  { id: 'doorR', name: 'right door', hp: 34, test: (x, y, z) => x < -.76 && z > -.62 && z < .74 && y > .3 && y < 1 },
+];
+function carKit(g) {
+  const { geo, mat } = plainGeo(g);
+  geo.rotateY(Math.PI / 2); // its front was -x: now +z
+  geo.computeBoundingBox(); const y0 = geo.boundingBox.min.y; geo.translate(0, -y0, 0); geo.scale(CAR.s, CAR.s, CAR.s);
+  mat.roughness = .34; mat.metalness = .12;
+  const P = geo.attributes.position, n = P.count, grp = new Int8Array(n).fill(-1);
+  const W = [[1, 1], [-1, 1], [1, -1], [-1, -1]]; // the wheels: FL, FR, BL, BR (front +z, left +x)
+  for (let i = 0; i < n; i++) {
+    const x = P.getX(i), y = P.getY(i), z = P.getZ(i);
+    let gi = -1;
+    for (let w = 0; w < 4; w++) { const [sx, sz] = W[w]; if (x * sx > .6 && Math.hypot(y - CAR.wheelY, z - sz * CAR.wheelZ) < .39) { gi = w; break; } }
+    if (gi < 0) for (let k = 0; k < PANELS.length; k++) if (PANELS[k].test(x, y, z)) { gi = 4 + k; break; }
+    grp[i] = gi;
+  }
+  // a triangle goes with a wheel or a panel when all its corners do; otherwise it stays with the body
+  const idx = geo.index.array, lists = Array.from({ length: 4 + PANELS.length + 1 }, () => []);
+  for (let t = 0; t < idx.length; t += 3) { const a = grp[idx[t]], b = grp[idx[t + 1]], c = grp[idx[t + 2]]; (a === b && b === c && a >= 0 ? lists[a] : lists[lists.length - 1]).push(idx[t], idx[t + 1], idx[t + 2]); }
+  const sub = L => {
+    const map = new Map(), out = new THREE.BufferGeometry(), at = {}; for (const k of ['position', 'normal', 'uv']) at[k] = [];
+    const ix = L.map(v => { let j = map.get(v); if (j === undefined) { j = map.size; map.set(v, j); for (const k of ['position', 'normal', 'uv']) { const A = geo.attributes[k]; for (let c = 0; c < A.itemSize; c++) at[k].push(A.array[v * A.itemSize + c]); } } return j; });
+    for (const k of ['position', 'normal', 'uv']) out.setAttribute(k, new THREE.Float32BufferAttribute(at[k], geo.attributes[k].itemSize));
+    out.setIndex(ix); out.computeBoundingBox(); return out;
+  };
+  const wheels = W.map((_, w) => { const g2 = sub(lists[w]), c = new THREE.Vector3(W[w][0] * CAR.wheelX, CAR.wheelY, W[w][1] * CAR.wheelZ); g2.translate(-c.x, -c.y, -c.z); return { geo: g2, c }; });
+  const panels = PANELS.map((q, k) => { const g2 = sub(lists[4 + k]), bb = g2.boundingBox, c = new THREE.Vector3(); bb.getCenter(c); g2.translate(-c.x, -c.y, -c.z);
+    const h = new THREE.Vector3(); bb.getSize(h).multiplyScalar(.5).max(new THREE.Vector3(.03, .03, .03)); return { ...q, geo: g2, c, h, tris: lists[4 + k].length / 3 }; });
+  const body = sub(lists[lists.length - 1]);
+  // the dark inside: cabin, engine bay and boot, seen where a panel has come off
+  const inside = mergeGeos([new THREE.BoxGeometry(1.56, .72, 2.1).translate(0, .72, -.25), new THREE.BoxGeometry(1.46, .4, 1.12).translate(0, .55, 1.38), new THREE.BoxGeometry(1.46, .4, .78).translate(0, .6, -1.62)]);
+  return { mat, body, wheels, panels, inside, insideMat: new THREE.MeshStandardMaterial({ color: 0x141518, roughness: .9 }) };
+}
+function mergeGeos(list) {
+  const pos = [], nrm = [], ix = []; let o = 0;
+  for (const g of list) { const p = g.attributes.position.array, n = g.attributes.normal.array, id = g.index.array; for (let i = 0; i < p.length; i++) { pos.push(p[i]); nrm.push(n[i]); } for (const v of id) ix.push(v + o); o += p.length / 3; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3)); g.setIndex(ix); return g;
+}
+const carGround = new CANNON.Material('car');
+world.addContactMaterial(new CANNON.ContactMaterial(carGround, groundMat, { friction: .45, restitution: .05 }));
+function addCar(x, z, yaw) {
+  const K = CARK.kit; if (!K) return null;
+  const group = new THREE.Group(), vis = new THREE.Group(); group.add(vis); vis.position.y = -CAR.lift; scene.add(group);
+  const bodyGeo = K.body.clone(), bodyM = new THREE.Mesh(bodyGeo, K.mat); bodyM.castShadow = true; bodyM.receiveShadow = true; vis.add(bodyM);
+  const inside = new THREE.Mesh(K.inside, K.insideMat); vis.add(inside);
+  const wheels = K.wheels.map(w => { const m = new THREE.Mesh(w.geo, K.mat); m.position.copy(w.c); m.rotation.order = 'YXZ'; m.castShadow = true; vis.add(m); return m; });
+  const panels = K.panels.map(q => { const g = q.geo.clone(), m = new THREE.Mesh(g, K.mat); m.position.copy(q.c); m.castShadow = true; vis.add(m); return { q, m, g, hp: q.hp, off: false, b: null }; });
+  for (const g of [bodyGeo, ...panels.map(p => p.g)]) { g.userData.orig = g.attributes.position.array.slice(); g.userData.nrm = g.attributes.normal.array.slice(); }
+  const body = new CANNON.Body({ mass: CAR.mass, material: carGround, linearDamping: .02, angularDamping: .25 });
+  body.addShape(new CANNON.Box(new CANNON.Vec3(.92, .3, 2.12)), new CANNON.Vec3(0, .6 - CAR.lift, 0));
+  body.addShape(new CANNON.Box(new CANNON.Vec3(.74, .24, 1.02)), new CANNON.Vec3(0, 1.14 - CAR.lift, -.22));
+  body.position.set(x, CAR.lift + .05, z); body.quaternion.setFromEuler(0, yaw, 0);
+  const veh = new CANNON.RaycastVehicle({ chassisBody: body, indexRightAxis: 0, indexUpAxis: 1, indexForwardAxis: 2 });
+  const sag = 9.82 / (4 * CAR.stiff);
+  for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) veh.addWheel({
+    radius: CAR.wheelR, directionLocal: new CANNON.Vec3(0, -1, 0), axleLocal: new CANNON.Vec3(-1, 0, 0), suspensionStiffness: CAR.stiff, suspensionRestLength: CAR.rest,
+    frictionSlip: sz > 0 ? CAR.gripF : CAR.gripB, dampingRelaxation: 2.4, dampingCompression: 4.4, maxSuspensionForce: 1e6, rollInfluence: .02, maxSuspensionTravel: .26,
+    customSlidingRotationalSpeed: -30, useCustomSlidingRotationalSpeed: true,
+    chassisConnectionPointLocal: new CANNON.Vec3(sx * CAR.wheelX, CAR.wheelY - CAR.lift + CAR.rest - sag, sz * CAR.wheelZ),
+  });
+  veh.addToWorld(world);
+  // a parked car that has stood still a moment sleeps, wheels and all, until something knocks it or you get in
+  body.allowSleep = true; body.sleepSpeedLimit = .15; body.sleepTimeLimit = 1.5;
+  const upd = veh.updateVehicle.bind(veh); veh.updateVehicle = dt => { if (body.sleepState !== CANNON.Body.SLEEPING) upd(dt); };
+  const c = { group, vis, bodyM, bodyGeo, wheels, panels, body, veh, steer: 0, spin: [0, 0, 0, 0], dmg: 0, dead: false, by: null, home: [x, z, yaw], dents: [], smokeT: 0, skidT: 0, hitT: 0, slip: 0 };
+  body.userData = { car: c }; link(group, body); pickables.push(bodyM);
+  body.addEventListener('collide', e => carHit(c, e));
+  CARS.push(c); return c;
+}
+function spawnCars() { for (const [x, z, yaw] of CAR_HOME.slice(0, 5)) { const p = freeSpot(x, z, 2.5); if (p) addCar(p[0], p[1], yaw); } }
+const carYaw = c => { const q = c.body.quaternion; return Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.y * q.y + q.x * q.x)); };
+const _cxa = new CANNON.Vec3(1, 0, 0), _crt = new CANNON.Vec3(), _cf = new CANNON.Vec3(), _cl = new CANNON.Vec3(), _cw = new CANNON.Vec3(), _cn = new CANNON.Vec3(), _crq = new CANNON.Quaternion();
+// a crash: how hard, and where on the car. Thrown people and little things barely count; a wall counts in full
+function carHit(c, e) {
+  const o = e.body, ct = e.contact; if (!ct) return;
+  const v = Math.abs(ct.getImpactVelocityAlongNormal()), other = o.userData && o.userData.car;
+  let k = o.type === CANNON.Body.STATIC || o.mass === 0 ? 1 : Math.min(1, o.mass / (other ? 650 : 400));
+  if (o === groundBody) k = v > 5 ? .7 : 0; // landing on the roof or side after a roll
+  const hv = v * k; if (hv < 3.2) return;
+  const me = ct.bi === c.body, r = me ? ct.ri : ct.rj, s = me ? -1 : 1, nW = ct.ni; // ni points from bi to bj: s turns it into the car
+  const qi = c.body.quaternion.conjugate(_crq); qi.vmult(r, _cl); _cn.set(nW.x * s, nW.y * s, nW.z * s); const w = [c.body.position.x + r.x, c.body.position.y + r.y, c.body.position.z + r.z], nw = [_cn.x, _cn.y, _cn.z]; qi.vmult(_cn, _cn);
+  c.queue = c.queue || []; c.queue.push({ p: w, n: nw, lp: [_cl.x, _cl.y + CAR.lift, _cl.z], ln: [_cn.x, _cn.y, _cn.z], v: hv });
+}
+const _dp3 = new THREE.Vector3(), _dn3 = new THREE.Vector3();
+function crash(c, h) {
+  const big = h.v > 9, lp = _dp3.fromArray(h.lp), ln = _dn3.fromArray(h.ln); // in the model's own coordinates
+  const dmg = (h.v - 3.2) * 2; c.dmg = Math.min(100, c.dmg + dmg);
+  dent(c, lp, ln, h.v);
+  // the panel nearest the hit takes it, and comes off when it has had enough
+  // (how far the hit was from the panel itself, not from its middle: a door hit at its front edge is still a door hit)
+  for (const pn of c.panels) {
+    if (pn.off) continue; const C = pn.q.c, H = pn.q.h;
+    const d = Math.hypot(Math.max(0, Math.abs(lp.x - C.x) - H.x), Math.max(0, Math.abs(lp.y - C.y) - H.y), Math.max(0, Math.abs(lp.z - C.z) - H.z));
+    if (d > .55) continue; pn.hp -= dmg * 1.3 * (1 - d / .55); if (pn.hp <= 0) panelOff(c, pn, h);
+  }
+  const p = V3.set(h.p[0], h.p[1], h.p[2]);
+  sfx.thud(Math.min(30, h.v * 2), p); noise(.25 + Math.min(.4, h.v * .02), 'bandpass', 1500, 300, Math.min(.9, .2 + h.v * .05) * near(p), 1.1);
+  if (big) noise(.5, 'highpass', 3000, 6000, .25 * near(p));
+  for (let i = 0; i < Math.min(14, 3 + h.v); i++) emit(p, { color: i % 3 ? 0xcfd3d6 : 0xffd27a, add: i % 3 === 0, star: i % 3 === 0, life: rand(.25, .6), size: rand(.08, .2), vx: rand(-4, 4), vy: rand(1, 5), vz: rand(-4, 4), grav: 12, drag: 1 });
+  if (c === DRIVE.car) { DRIVE.shake = Math.min(1.2, DRIVE.shake + h.v * .05); if (h.v > 7) ouch(); }
+  alertAll(p, 22, 'smack');
+  if (c.dmg >= 100 && !c.dead) { c.dead = true; if (c === DRIVE.car) toast('Wrecked! The engine is dead. Tap Respawn for a fixed car', 'small'); }
+}
+// the body and any panels still on it are pushed in around the hit, more the harder it was
+function dent(c, lp, ln, v) {
+  const depth = Math.min(.24, (v - 3.2) * .03), R = Math.min(1.15, .4 + v * .04);
+  const each = (g, off) => {
+    const P = g.attributes.position.array, O = g.userData.orig, N = g.attributes.normal.array, N0 = g.userData.nrm; let moved = false;
+    const px = lp.x - off.x, py = lp.y - off.y, pz = lp.z - off.z;
+    for (let i = 0; i < P.length; i += 3) {
+      const dx = P[i] - px, dy = P[i + 1] - py, dz = P[i + 2] - pz, d2 = dx * dx + dy * dy + dz * dz; if (d2 > R * R) continue;
+      const f = (1 - Math.sqrt(d2) / R) ** 2 * depth;
+      P[i] += ln.x * f; P[i + 1] += ln.y * f; P[i + 2] += ln.z * f;
+      // never pushed in further than a hand's width from where it was made
+      const ox = P[i] - O[i], oy = P[i + 1] - O[i + 1], oz = P[i + 2] - O[i + 2], ol = Math.hypot(ox, oy, oz); if (ol > .32) { const s = .32 / ol; P[i] = O[i] + ox * s; P[i + 1] = O[i + 1] + oy * s; P[i + 2] = O[i + 2] + oz * s; }
+      moved = true;
+    }
+    if (!moved) return;
+    g.attributes.position.needsUpdate = true; g.computeVertexNormals();
+    // shading changes only where the shape did, so the seams of the paint don't show elsewhere
+    const NN = g.attributes.normal.array; for (let i = 0; i < NN.length; i += 3) if (P[i] === O[i] && P[i + 1] === O[i + 1] && P[i + 2] === O[i + 2]) { NN[i] = N0[i]; NN[i + 1] = N0[i + 1]; NN[i + 2] = N0[i + 2]; }
+    g.attributes.normal.needsUpdate = true; g.computeBoundingSphere();
+  };
+  each(c.bodyGeo, _zero3);
+  for (const pn of c.panels) if (!pn.off) each(pn.g, pn.q.c);
+}
+const _zero3 = new THREE.Vector3();
+function panelOff(c, pn, h) {
+  pn.off = true; const m = pn.m; m.updateMatrixWorld(); const wp = new THREE.Vector3(), wq = new THREE.Quaternion(); m.getWorldPosition(wp); m.getWorldQuaternion(wq);
+  m.removeFromParent(); scene.add(m); m.position.copy(wp); m.quaternion.copy(wq);
+  const b = new CANNON.Body({ mass: Math.max(6, pn.q.tris / 120), shape: new CANNON.Box(new CANNON.Vec3(pn.q.h.x, pn.q.h.y, pn.q.h.z)), material: carGround, linearDamping: .05, angularDamping: .1 });
+  b.position.set(wp.x, wp.y, wp.z); b.quaternion.set(wq.x, wq.y, wq.z, wq.w);
+  const v = c.body.velocity; b.velocity.set(v.x * .8 + h.n[0] * -2 + rand(-1.5, 1.5), v.y + rand(1.5, 3.5), v.z * .8 + h.n[2] * -2 + rand(-1.5, 1.5));
+  b.angularVelocity.set(rand(-5, 5), rand(-5, 5), rand(-5, 5)); world.addBody(b); pn.b = b; pn.l = link(m, b); pickables.push(m);
+  CARBITS.push({ c, pn, b, m, t: 60 }); while (CARBITS.length > 24) dropBit(CARBITS[0]);
+  sfx.crack(wp); noise(.4, 'bandpass', 700, 200, .5 * near(wp), 1.6);
+  if (c === DRIVE.car) toast(`Your ${pn.q.name} came off`, 'small');
+}
+function dropBit(B) {
+  const i = CARBITS.indexOf(B); if (i >= 0) CARBITS.splice(i, 1);
+  if (B.b) world.removeBody(B.b); const li = links.indexOf(B.pn.l); if (li >= 0) links.splice(li, 1); const pi = pickables.indexOf(B.m); if (pi >= 0) pickables.splice(pi, 1);
+  B.m.removeFromParent(); B.pn.b = null; B.pn.l = null;
+}
+// a fixed car: dents out, panels back on, engine running, sat on its wheels
+function fixCar(c, x, z, yaw) {
+  for (const B of CARBITS.slice()) if (B.c === c) dropBit(B);
+  for (const pn of c.panels) { if (pn.off) { pn.m.removeFromParent(); c.vis.add(pn.m); pn.m.position.copy(pn.q.c); pn.m.quaternion.identity(); pn.off = false; } pn.hp = pn.q.hp; }
+  for (const g of [c.bodyGeo, ...c.panels.map(p => p.g)]) { g.attributes.position.array.set(g.userData.orig); g.attributes.normal.array.set(g.userData.nrm); g.attributes.position.needsUpdate = g.attributes.normal.needsUpdate = true; g.computeBoundingSphere(); }
+  c.dmg = 0; c.dead = false; c.queue = [];
+  const b = c.body; b.wakeUp(); b.position.set(x, CAR.lift + .5, z); b.quaternion.setFromEuler(0, yaw, 0); b.velocity.set(0, 0, 0); b.angularVelocity.set(0, 0, 0);
+  b.previousPosition && b.previousPosition.copy(b.position); if (b.ip) { b.ip.p.copy(b.position); b.ip.q.copy(b.quaternion); }
+}
+function respawnCar() {
+  const c = DRIVE.car; if (!c) return; const p = c.body.position, s = freeSpot(p.x, p.z, 2.4) || [c.home[0], c.home[1]];
+  fixCar(c, s[0], s[1], carYaw(c)); DRIVE.camYaw = carYaw(c); sfx.ding();
+}
+// the nearest car you could get into
+function carNear() {
+  if (!player || player.inCar || !player.active || player.hold) return null; const p = player.parts.pelvis.position; let best = null, bd = 9;
+  for (const c of CARS) { if (c.by) continue; const q = c.body.position, d = Math.hypot(q.x - p.x, q.z - p.z); if (d < 3.4 && d < bd && Math.abs(q.y - p.y) < 2.2) { bd = d; best = c; } }
+  return best;
+}
+function enterCar(c) {
+  if (!c || !player || player.inCar) return; initAudio();
+  if (player.hold) letGo(player);
+  DRIVE.car = c; c.by = player; player.inCar = c; player.fightT = 0; FT.top = null;
+  for (const d of dummies) if (d.fighting && d.mind) { d.fighting = false; d.mind.mode = 'idle'; d.mind.t = 1; }
+  const pel = player.parts.pelvis.position; player.carOff = player.list.map(b => [b.position.x - pel.x, b.position.y - pel.y, b.position.z - pel.z]);
+  player.carQ = player.list.map(b => b.quaternion.clone()); player.carYaw0 = carYaw(c); player.yawIn = player.yaw; player.carA = 0;
+  for (const b of player.list) { b.carMask = b.collisionFilterMask; b.collisionFilterMask = 0; b.velocity.set(0, 0, 0); b.angularVelocity.set(0, 0, 0); }
+  if (player.model) player.model.visible = false;
+  DRIVE.camYaw = carYaw(c); DRIVE.view = store.get('carView', 0); DRIVE.shake = 0;
+  document.body.classList.add('driving'); $('#drive').hidden = false;
+  tone(140, .08, .12, 'square', 90); engine(true);
+  if (!DRIVE.told) { DRIVE.told = true; toast(matchMedia('(pointer: coarse)').matches ? 'Gas to go, Brake to slow down or back up, the arrows to steer' : 'W to go, S to brake or back up, A and D to steer, Space for the handbrake', 'small'); }
+}
+function exitCar() {
+  const c = DRIVE.car; if (!c) return; const d = player, b = c.body, yaw = carYaw(c);
+  // out of the driver's door if there's room, else the other side, else over the top
+  let spot = null;
+  for (const s of [1, -1]) { const lx = s * 1.55, x = b.position.x + Math.cos(yaw) * lx, z = b.position.z - Math.sin(yaw) * lx;
+    anA.set(b.position.x, 1, b.position.z); anB.set(x, 1, z); anR.reset(); world.raycastClosest(anA, anB, ANO, anR); if (!anR.hasHit && clearAt(x, z, .35)) { spot = [x, z]; break; } }
+  if (!spot) spot = freeSpot(b.position.x, b.position.z, .6) || [b.position.x, b.position.z];
+  const gy = Math.max(0, groundY(spot[0], 3, spot[1])), pel = d.parts.pelvis.position, a = d.carA, ca = Math.cos(a), sa = Math.sin(a);
+  let lo = 0; for (const o of d.carOff) lo = Math.min(lo, o[1]);
+  d.list.forEach((p, i) => { const o = d.carOff[i]; p.position.set(spot[0] + o[0] * ca + o[2] * sa, gy + .08 - lo + o[1], spot[1] - o[0] * sa + o[2] * ca); p.velocity.set(0, 0, 0); p.angularVelocity.set(0, 0, 0); p.collisionFilterMask = p.carMask ?? -1; if (p.ip) { p.ip.p.copy(p.position); p.ip.q.copy(p.quaternion); } });
+  d.inCar = null; c.by = null; DRIVE.car = null; d.yaw = wrapA(d.yawIn + a); d.setState('up'); d.plantFeet(); if (d.model) d.model.visible = true;
+  document.body.classList.remove('driving'); $('#drive').hidden = true; DRIVE.gas = DRIVE.brake = DRIVE.left = DRIVE.right = DRIVE.hand = false;
+  for (const k of ['#dGas', '#dBrake', '#dL', '#dR', '#dHand']) $(k).classList.remove('on');
+  cam.yaw = DRIVE.camYaw + Math.PI; cam.pitch = .3; focus.set(pel.x, pel.y + .25, pel.z); engine(false); tone(120, .08, .1, 'square', 80);
+}
+// while you're in: your body rides in the seat, out of the way of everything
+const _rq = new CANNON.Quaternion();
+function rideCar(d) {
+  const c = d.inCar, b = c.body, a = carYaw(c) - d.carYaw0, ca = Math.cos(a), sa = Math.sin(a); b.pointToWorldFrame(_cl.set(.38, -.05, -.25), _cw);
+  _rq.setFromAxisAngle(_cl.set(0, 1, 0), a);
+  d.list.forEach((p, i) => { const o = d.carOff[i]; p.position.set(_cw.x + o[0] * ca + o[2] * sa, _cw.y + o[1], _cw.z - o[0] * sa + o[2] * ca); _rq.mult(d.carQ[i], p.quaternion); p.velocity.copy(b.velocity); p.angularVelocity.set(0, 0, 0); });
+  d.carA = a; d.stateT += 1 / 60;
+}
+// each step: the pedals and the wheel
+function tickCars(dt) {
+  for (const B of CARBITS.slice()) if ((B.t -= dt) <= 0 || B.b.position.y < -20) dropBit(B);
+  for (const c of CARS) {
+    const b = c.body, V = c.veh; b.vectorToWorldFrame(FWD, _cf); const vF = b.velocity.dot(_cf), sp = b.velocity.length();
+    let eng = 0, brk = 0, steer = 0, hand = false;
+    if (c === DRIVE.car) {
+      const k = keys, gas = DRIVE.gas || k.KeyW || k.ArrowUp, br = DRIVE.brake || k.KeyS || k.ArrowDown;
+      const L = DRIVE.left || k.KeyA || k.ArrowLeft, R = DRIVE.right || k.KeyD || k.ArrowRight; hand = DRIVE.hand || k.Space;
+      steer = ((L ? 1 : 0) - (R ? 1 : 0)) * .56 / (1 + Math.abs(vF) / 9);
+      const pw = c.dead ? 0 : CAR.power * (c.dmg > 70 ? .55 : 1);
+      if (gas) { if (vF < -1.5) brk = CAR.brake; else eng = pw * (1 - clamp(vF / CAR.vmax, 0, 1)); }
+      // traction control: the back wheels spinning or sliding sideways under power gets less of it, so Gas in a bend
+      // doesn't spin you round (the handbrake still does)
+      if (eng > 0 && !hand) { b.vectorToWorldFrame(_cxa, _crt); const rearLat = b.velocity.dot(_crt) - CAR.wheelZ * b.angularVelocity.y; if (Math.abs(rearLat) > 1.1) eng *= .35; }
+      if (br) { if (vF > 1.2) brk = CAR.brake; else eng = -pw * .5 * (1 - clamp(-vF / 13, 0, 1)); }
+      if (!gas && !br) brk = 1.6;
+      DRIVE.gear = vF < -.5 && br ? 'R' : 'D'; DRIVE.speed = Math.abs(vF);
+      b.wakeUp();
+    } else { brk = 9; }
+    c.steer += (steer - c.steer) * Math.min(1, dt * (steer ? 5 : 7));
+    V.setSteeringValue(c.steer, 0); V.setSteeringValue(c.steer, 1);
+    for (let i = 0; i < 4; i++) V.setBrake(brk, i);
+    V.applyEngineForce(0, 0); V.applyEngineForce(0, 1); V.applyEngineForce(-eng, 2); V.applyEngineForce(-eng, 3);
+    // the handbrake locks the back wheels and lets them slide: for skids and spins
+    const hb = hand && c === DRIVE.car; for (const i of [2, 3]) { V.wheelInfos[i].frictionSlip = hb ? CAR.gripHand : CAR.gripB; if (hb) V.setBrake(Math.max(brk, 14), i); }
+    // air pushes back harder the faster you go
+    if (sp > 1) { const dr = .0011 * sp * dt; b.velocity.x -= b.velocity.x * dr; b.velocity.z -= b.velocity.z * dr; }
+    c.slip = V.wheelInfos.reduce((s, w) => s + (w.sliding && w.isInContact ? 1 : 0), 0);
+    for (let i = 0; i < 4; i++) { const w = V.wheelInfos[i]; c.spin[i] += (w.isInContact ? vF : (c === DRIVE.car ? eng / 400 : 0) + c.spin[i] * 0) * dt / CAR.wheelR; }
+  }
+}
+// drawn each frame: wheels turned and spun, crashes dented in, smoke from a hurt engine, the speedo
+function carVisuals(dt, t) {
+  for (const c of CARS) {
+    if (c.queue && c.queue.length) { const q = c.queue.splice(0); q.sort((a, b) => b.v - a.v); crash(c, q[0]); for (const h of q.slice(1, 3)) if (Math.hypot(h.lp[0] - q[0].lp[0], h.lp[1] - q[0].lp[1], h.lp[2] - q[0].lp[2]) > .8) dent(c, _dp3.fromArray(h.lp), _dn3.fromArray(h.ln), h.v); }
+    const V = c.veh;
+    for (let i = 0; i < 4; i++) {
+      const w = V.wheelInfos[i], m = c.wheels[i], base = c.vis.parent ? 0 : 0;
+      m.position.y = w.chassisConnectionPointLocal.y + CAR.lift - Math.min(w.suspensionLength ?? CAR.rest, CAR.rest + .26) + base;
+      m.rotation.y = i < 2 ? c.steer : 0; m.rotation.x = c.spin[i];
+    }
+    // smoke: grey and thin when hurt, thick and black when wrecked
+    if (c.dmg > 30 && (c.smokeT -= dt) <= 0) {
+      const k = (c.dmg - 30) / 70; c.smokeT = .18 - k * .08; c.group.localToWorld(V3.set(0, 1.0 - CAR.lift, 1.55));
+      emit(V3, { color: c.dead ? 0x2a2b2e : k > .5 ? 0x5d5f63 : 0xb8babd, life: rand(1, 1.8), size: rand(.3, .55) + k * .3, grow: 1.7, vx: rand(-.4, .4), vy: rand(1.4, 2.4), vz: rand(-.4, .4), drag: .8, op: .4 + k * .2 });
+    }
+    // tyres squeal when they slide
+    if (c.slip >= 2 && c.body.velocity.length() > 5 && (c.skidT -= dt) <= 0) { c.skidT = .14; const p = c.body.position; noise(.18, 'bandpass', 2100, 1700, .12 * near(p), 6); if (Math.random() < .5) emit(V3.set(p.x, .15, p.z), { color: 0xd6d6d6, life: rand(.6, 1.1), size: rand(.5, .8), grow: 1.5, vy: rand(.2, .6), op: .4 }); }
+  }
+  if (DRIVE.car) {
+    const c = DRIVE.car, kmh = Math.round((DRIVE.speed || 0) * 3.6), el = $('#dSpd');
+    if (el.textContent !== String(kmh)) { el.textContent = kmh; $('#dArc').style.strokeDashoffset = 188.5 * (1 - Math.min(1, kmh / 160)); }
+    const g = $('#dGear'); if (g.textContent !== DRIVE.gear) g.textContent = DRIVE.gear || 'D';
+    const dm = Math.round(c.dmg) + '%'; const de = $('#dDmg'); if (de.textContent !== dm) { de.textContent = dm; de.parentNode.classList.toggle('bad', c.dmg > 60); }
+    if (DRIVE.eng) { const f = 46 + Math.min(DRIVE.speed || 0, 45) * 3.4 + (DRIVE.gas || keys.KeyW || keys.ArrowUp ? 18 : 0); DRIVE.eng.o.frequency.setTargetAtTime(c.dead ? 25 : f, ac.currentTime, .08); DRIVE.eng.g.gain.setTargetAtTime(c.dead ? 0 : .045, ac.currentTime, .2); }
+  }
+}
+function engine(on) {
+  if (on && ac && !muted && !DRIVE.eng) {
+    const o = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain(); o.type = 'sawtooth'; o.frequency.value = 46; f.type = 'lowpass'; f.frequency.value = 520; g.gain.value = 0;
+    o.connect(f).connect(g).connect(master); o.start(); DRIVE.eng = { o, g };
+  } else if (!on && DRIVE.eng) { const E = DRIVE.eng; DRIVE.eng = null; E.g.gain.setTargetAtTime(0, ac.currentTime, .05); setTimeout(() => E.o.stop(), 300); }
+}
+// the camera, while you drive: behind the car (far or close), or on the bonnet
+const CARCAM = [{ d: 7, h: 2.5, look: 1.1 }, { d: 4.8, h: 1.75, look: .95 }];
+const _ccq = new THREE.Quaternion(), _ccv = new THREE.Vector3();
+function carCamera(dt) {
+  const c = DRIVE.car, g = c.group, yaw = carYaw(c), sp = c.body.velocity.length();
+  DRIVE.camYaw += wrapA(yaw - DRIVE.camYaw) * Math.min(1, dt * (2.2 + sp * .08));
+  const fov = Math.min(84, 66 + sp * .35); if (Math.abs(camera.fov - fov) > .05) { camera.fov = fov; camera.updateProjectionMatrix(); }
+  DRIVE.shake = Math.max(0, DRIVE.shake - dt * 2.5); const sh = DRIVE.shake * .18;
+  if (DRIVE.view === 2) {
+    g.updateMatrixWorld(); g.localToWorld(camera.position.set(0, 1.2 - CAR.lift, 1.2)); g.getWorldQuaternion(_ccq); camera.quaternion.copy(_ccq).multiply(_ccq.setFromAxisAngle(_ccv.set(0, 1, 0), Math.PI)).multiply(_ccq.setFromAxisAngle(_ccv.set(1, 0, 0), -.07));
+    camera.position.x += rand(-sh, sh); camera.position.y += rand(-sh, sh); return;
+  }
+  const V = CARCAM[DRIVE.view] || CARCAM[0], p = g.position, fx = Math.sin(DRIVE.camYaw), fz = Math.cos(DRIVE.camYaw);
+  // pulled in when a wall is between the camera and the car
+  camA.set(p.x, p.y + 1, p.z); camB.set(p.x - fx * V.d, p.y + V.h, p.z - fz * V.d); camR.reset(); world.raycastClosest(camA, camB, CAMO, camR);
+  const d = camR.hasHit ? Math.max(1.6, camR.distance - .3) : V.d;
+  camera.position.set(p.x - fx * d + rand(-sh, sh), Math.max(.5, p.y + V.h * (d / V.d) + rand(-sh, sh)), p.z - fz * d + rand(-sh, sh));
+  camera.lookAt(p.x + fx * 2, p.y + V.look, p.z + fz * 2);
+  focus.set(p.x, p.y, p.z);
+}
+function carHorn() { if (!DRIVE.car) return; const p = DRIVE.car.body.position; sfx.horn(p); alertAll(p, 30, 'horn'); }
+// the Drive button over everything else, when you're next to a car you could get into
+let driveNear = null;
+function refreshDrive() {
+  const c = carNear(); if (c === driveNear) return; driveNear = c; $('#bDrive').hidden = !c; document.body.classList.toggle('nearCar', !!c);
+}
+async function loadCritters(loader, src) {
+  await Promise.all([['dog', g => { CRIT.dog = critterKit(g, 'dog'); }], ['cat', g => { CRIT.cat = critterKit(g, 'cat'); }], ['pigeon', g => { CRIT.pigeon = critterKit(g, 'pigeon'); }], ['car', g => { CARK.kit = carKit(g); }]]
+    .map(([r, f]) => loader.loadAsync(src(r)).then(f).catch(e => console.warn('model for ' + r + ' not loaded', e))));
+  spawnAnimals(); spawnCars();
+}
+function resetCritters() {
+  if (DRIVE.car) exitCar();
+  CARS.forEach(c => { fixCar(c, c.home[0], c.home[1], c.home[2]); });
+  for (const a of ANIMALS) { if (a.fly) { a.fly = null; world.addBody(a.body); } a.hx = a.h0[0]; a.hz = a.h0[1]; a.body.position.set(a.hx, a.S.r + .05, a.hz); a.body.velocity.set(0, 0, 0); a.mode = 'idle'; a.t = 1; a.friendT = a.petT = 0; a.scare = null; }
+}
+// the buttons
+{
+  const hold = (id, key) => { const el = $(id); const on = v => { DRIVE[key] = v; el.classList.toggle('on', v); };
+    el.addEventListener('pointerdown', e => { e.preventDefault(); initAudio(); try { el.setPointerCapture(e.pointerId); } catch (_) {} on(true); });
+    for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(ev, () => on(false)); };
+  hold('#dGas', 'gas'); hold('#dBrake', 'brake'); hold('#dL', 'left'); hold('#dR', 'right'); hold('#dHand', 'hand');
+  $('#dOut').addEventListener('click', exitCar); $('#dRe').addEventListener('click', respawnCar); $('#dHorn').addEventListener('click', carHorn);
+  $('#dView').addEventListener('click', () => { DRIVE.view = (DRIVE.view + 1) % 3; store.set('carView', DRIVE.view); });
+  $('#bDrive').addEventListener('click', () => { hideHint(); enterCar(carNear()); });
+}
+
 function spawnStart() { player = new Dummy(0, 0, 0, Math.PI + cam.yaw, true); select(null); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + .3; spawnDummy(Math.cos(a) * 5.5, 0, Math.sin(a) * 5.5, a + rand(-.8, .8)); } }
 
 // ================= loop
@@ -6641,7 +7357,7 @@ const STEP = 1 / 60, chainUp = new THREE.Vector3(0, 1, 0);
 let last = performance.now(), acc = 0, failed = false, scanT = 0;
 const flopBtn = $('#bFlop');
 function visuals(dt, t) {
-  stepParticles(dt); weaponVisuals(dt); phones(t);
+  stepParticles(dt); weaponVisuals(dt); phones(t); carVisuals(dt, t); critterVisuals(dt, t); refreshDrive();
   for (let i = flashes.length - 1; i >= 0; i--) { const f = flashes[i]; f.t += dt; const k = f.t / .45; if (k >= 1) { scene.remove(f.m); f.m.material.dispose(); flashes.splice(i, 1); continue; } f.m.scale.setScalar(f.R * (.2 + k * .75)); f.m.material.opacity = .9 * (1 - k); }
   boomLight.intensity *= Math.exp(-dt * 9);
   FAN.blades.rotation.z -= dt * 14 * FAN.p;

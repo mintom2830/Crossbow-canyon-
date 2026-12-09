@@ -113,12 +113,28 @@ The people's 3D models are in `flop-lab/models/`, so serve the `flop-lab` folder
       - On top you kneel over them, look down, and Punch rains blows on the head or body you're looking at. They stay down while you're there.
       - The button reads **Get up**; press it to stand. You also get up after about 6 seconds, or once they're knocked out.
     - The buttons come down to a big Punch, Kick, Block, Takedown, Run and Jump.
+  - Punches and kicks bruise, like in real life. The spot where one lands goes red straight away, then darkens to purple over about ten seconds and to blue over about half a minute.
+    - Each hit on the same spot makes the bruise bigger and darker. The fifth splits the skin: a cut opens, sprays a little and bleeds (with blood and gore on; with it off, the bruise just gets darker).
+    - Bruises show on clothes as well as skin, on the face as well as the body, and on you too. Revive clears them.
   - Most people fight back. They get angry, say so, put their hands up and come after you, throwing a punch about every second while you're in reach, and now and then a kick from a step away. Their punches and kicks hurt you and rock you back, but don't knock you over.
   - The timid ones, and anyone already badly hurt or missing an arm or leg, run away instead.
   - A fight ends when one of you is knocked out (they say something smug if it's you), when you get more than about 13 m away, or after about 14 seconds without being hit. Fists only knock people out, even with blood and gore on.
   - Everyone within about 18 m stops what they're doing and films you. Each takes out a phone, holds it up with its camera and light toward you, and a blinking REC shows over their head. They keep a few metres back: the curious come closest, the timid stay furthest away.
   - While they film they say things like "I'm getting this!" or "This is going viral!", and they turn to keep you in shot. Each punch keeps them filming. About 10 seconds after the fight ends they put the phone away, sometimes saying they posted it.
   - A gunshot still sends nearby filmers running.
+- You can **drive** the cars. Walk up to one and a yellow **Drive** button appears (or press E); tap it to get in, whatever you're holding.
+  - The yard's buttons give way to the car's: **◀ ▶** arrows to steer at the lower left, **Gas** and **Brake** pedals and a **Handbrake** at the lower right, a speedometer (km/h, the gear and how damaged the car is) at the top right, and **Get out**, **Respawn**, **View** and **Horn** at the top left. On a computer: W gas, S brake, A and D steer, Space handbrake, H horn, C view, R respawn, E get out.
+  - It's a rear-wheel-drive sports car on real suspension: about 4.5 seconds to 100 km/h and a top speed near 140 km/h. Steering gets gentler the faster you go, and it grips about as hard as a real car, so it slides before it rolls. Traction control eases off the power when the back starts to slide, so Gas in a bend doesn't spin you round. Brake hard and it stops; keep holding Brake once stopped and it backs up. The handbrake locks the back wheels so the back slides round, for skids and spins.
+  - The camera follows from behind and swings round after the car. View switches between far behind, close behind and a bonnet view, and the camera pulls in when a wall gets in the way. It shakes when you crash.
+  - Crashes do damage: the bodywork dents in where it was hit, more the harder the hit, and panels come off: the bumpers, bonnet, boot lid and doors. They lie where they fell and you can pick them up. A hurt engine smokes, grey then black, gets weaker, and dies when the damage reaches 100%. **Respawn** gives you a fixed car, back on its wheels, where you are.
+  - Hit someone and they go flying. People jump out of the way of a car coming at them, and stop picking fights with you while you're in one.
+  - Five cars are parked around the yard and the town. They're Meshy-made models (`flop-lab/models/car.glb`); the wheels, bumpers, bonnet, boot and doors are cut out of the model when the game loads.
+- **Animals** live in the yard and the town: five dogs, five cats and four flocks of pigeons, Meshy-made models (`dog.glb`, `cat.glb`, `pigeon.glb`) that the game moves by hand: legs that trot, a head that turns to look at you, a tail that wags.
+  - Dogs wander, sit, sniff about, come over to you and follow you around for a while, bark at fights and at the horn, and chase cats.
+  - Cats sit, wander and keep their distance: they slink off from anyone who comes running and hiss at dogs.
+  - Pigeons walk about pecking at the ground, and fly off together when someone gets close, a dog comes by, or there's a loud noise. They land again a little way off.
+  - A gunshot or a bang sends them running. Hit one with something thrown, or with a car, and it yelps, tumbles over and runs off; animals never get hurt.
+  - With empty hands, Use turns into **Pet** next to a dog or a cat: a dog sits and wags and follows you for longer; a cat purrs (unless you came running at it).
 - The body scanner shows a simple body diagram with each part's condition, plus stamina, balance and heart rate. It also lists the effects of injuries: a limp from a hurt leg, dizziness after a knock to the head, a weak arm, and being winded. Injuries heal over time, and faster while sitting. Nothing is graphic.
 - The scanner's tabs go inside whoever is scanned: Bones (31 named bones, front and back), Joints (cartilage, ligaments, tendons, fascia, joint capsules, synovial membrane and fluid, menisci, bursae, discs, periosteum, marrow), Muscles (37, front and back), Organs (32, grouped by body system), Nerves, Fat and soft tissue, Skin (its three layers, glands, follicles and cells), Layers (the trunk from the organs out to the clothes) and Build (which parts of a realistic 3D human this game really simulates). Tap a name or the picture to see what it does and how that part of this person is doing right now. Each structure takes the colour of the part it sits in, the heart beats at the person's heart rate, the lungs move with their breathing, and the skin shows their own skin tone and hair colour. The people in the yard look the same as always; none of this is drawn on them. Reproductive organs are left out: this is an all-ages slapstick game.
 
@@ -126,7 +142,7 @@ The people's 3D models are in `flop-lab/models/`, so serve the `flop-lab` folder
 
 - A big concrete test plaza:
   - a 12 m steel tower with stairs and a long slide, a 20 m stone tower, and a brick wall with a door that swings open and eases shut
-  - a boxing ring with bouncy ropes, and parked vehicles
+  - a boxing ring with bouncy ropes, parked vehicles, and sports cars you can drive
   - a launch pad, a trampoline, a giant fan, a crate stack, a wrecking ball, a spinning sweeper arm and a train
 - A park with trees, rocks, a picnic table, a café table and chairs, barrels, balls and a push cart.
 - A physics test track:
