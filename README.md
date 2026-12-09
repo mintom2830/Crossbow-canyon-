@@ -11,7 +11,7 @@ The people's 3D models are in `flop-lab/models/`, so serve the `flop-lab` folder
 
 - You play as the kid in the blue hoodie, blue cap and backpack. Move with WASD or the on-screen stick on phones. Drag to look around, and pinch or scroll to zoom.
 - The buttons on the right:
-  - **Use** changes with what's around you. It says Sit next to a free bench or chair, Stand while sitting, Drop while carrying, Open or Close by the door, and Punch by the punching bag. Otherwise it uses your current tool on whoever or whatever is in front of you.
+  - **Use** changes with what's around you. It says Sit next to a free bench or chair, Stand while sitting, Drop while carrying, Open or Close by the door, Punch by the punching bag, and Punch with empty hands when someone is right in front of you. Otherwise it uses your current tool on whoever or whatever is in front of you.
   - **Grab** picks up whatever is in front of you (a barrel, chair, ball, rock or another person) and becomes **Throw** while you carry it. Heavy crates are too heavy to lift; push them instead.
   - **Push** shoves whoever is in front of you, and **Fall** makes you go limp.
   - **View** blends smoothly between first person and the camera behind you. The camera pulls in when a wall gets in the way.
@@ -87,6 +87,14 @@ The people's 3D models are in `flop-lab/models/`, so serve the `flop-lab` folder
   - They wander, chat with each other, sit on benches and greet you.
   - They dodge things thrown at them, run from bombs, react to loud noises, and avoid the yard's dangerous machines.
   - Short speech bubbles show what they say.
+- You can **punch** people. With empty hands (the Grab tool), walk up to someone and the Use button (E) turns into **Punch**, with a fist on it.
+  - Each tap throws a jab with one hand, then the other, and your hands come up in a guard for a moment after. A punch lands on the head, chest or stomach, hurts, and rocks them back.
+  - Most people fight back. They get angry, say so, put their hands up and come after you, throwing a punch about every second while you're in reach. Their punches hurt you and rock you back, but don't knock you over.
+  - The timid ones, and anyone already badly hurt or missing an arm or leg, run away instead.
+  - A fight ends when one of you is knocked out (they say something smug if it's you), when you get more than about 13 m away, or after about 14 seconds without being hit. Fists only knock people out, even with blood and gore on.
+  - Everyone within about 18 m stops what they're doing and films you. Each takes out a phone, holds it up with its camera and light toward you, and a blinking REC shows over their head. They keep a few metres back: the curious come closest, the timid stay furthest away.
+  - While they film they say things like "I'm getting this!" or "This is going viral!", and they turn to keep you in shot. Each punch keeps them filming. About 10 seconds after the fight ends they put the phone away, sometimes saying they posted it.
+  - A gunshot still sends nearby filmers running.
 - The body scanner shows a simple body diagram with each part's condition, plus stamina, balance and heart rate. It also lists the effects of injuries: a limp from a hurt leg, dizziness after a knock to the head, a weak arm, and being winded. Injuries heal over time, and faster while sitting. Nothing is graphic.
 - The scanner's tabs go inside whoever is scanned: Bones (31 named bones, front and back), Joints (cartilage, ligaments, tendons, fascia, joint capsules, synovial membrane and fluid, menisci, bursae, discs, periosteum, marrow), Muscles (37, front and back), Organs (32, grouped by body system), Nerves, Fat and soft tissue, Skin (its three layers, glands, follicles and cells), Layers (the trunk from the organs out to the clothes) and Build (which parts of a realistic 3D human this game really simulates). Tap a name or the picture to see what it does and how that part of this person is doing right now. Each structure takes the colour of the part it sits in, the heart beats at the person's heart rate, the lungs move with their breathing, and the skin shows their own skin tone and hair colour. The people in the yard look the same as always; none of this is drawn on them. Reproductive organs are left out: this is an all-ages slapstick game.
 

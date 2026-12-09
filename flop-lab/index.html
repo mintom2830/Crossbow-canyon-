@@ -45,6 +45,7 @@ button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
 .rb:active,.tile:active,#jump:active,#slot:active{transform:scale(.93)}
 #right{position:absolute;right:var(--sr);bottom:var(--sb);display:grid;grid-template-columns:var(--rb) var(--rb) var(--jb);grid-template-rows:var(--rb) var(--rb) var(--jb);grid-template-areas:"skill use fall" "grab push view" "crouch run jump";gap:var(--gap) 12px;place-items:center}
 #bFlop{grid-area:fall}#bPush{grid-area:push}#bView{grid-area:view}#bRun{grid-area:run}#jump{grid-area:jump}#bUse{grid-area:use}#bGrab{grid-area:grab}#bCrouch{grid-area:crouch}
+#ouch{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .45s ease-out;background:radial-gradient(ellipse at center,rgba(170,0,0,0) 52%,rgba(190,10,10,.5) 100%)}
 #bUse .uic{display:contents}#bUse.idle{opacity:.55}#bUse.ctx{border-color:var(--y)}#bGrab.holding{border-color:var(--y);color:var(--y)}
 /* with a blade in your hand (knife or sword), Use becomes a big red Attack button, and that blade's skill shows beside it with its cooldown */
 #bUse.atk{transform:scale(1.18);background:radial-gradient(circle at 50% 32%,#e25a45,#a3241a 62%,#6e140e);border:2px solid #ffd27a;color:#fff;box-shadow:0 3px 12px rgba(0,0,0,.35),0 0 0 3px rgba(255,210,122,.22)}
@@ -287,6 +288,7 @@ ul.bld span{grid-column:1/-1;opacity:.8}
       <li class="coarse-only">Move with the stick. Tap Run to sprint and the arrow to jump</li>
       <li class="desk-only">WASD to move, Shift to run, Space to jump</li>
       <li>Grab picks up what is in front of you and throws it. Use sits on benches, opens the door, punches the bag, or uses your tool on what is ahead</li>
+      <li>With empty hands, walk up to someone and Use turns into Punch. Most people punch you back, so put your hands up; timid ones run. Everyone nearby gets out their phone and films you</li>
       <li>Fall goes limp, Push shoves whoever is in front of you, View switches between first person and the view from behind</li>
       <li>Drag to look around, pinch or scroll to zoom</li>
       <li>Tap the tool at the bottom to pick another, then tap a dummy. Knock dummies out to unlock bigger tools. The knife, sword, pistol and shotgun are free from the start</li>
@@ -1695,7 +1697,7 @@ class Dummy {
     this.state = 'up'; this.stateT = 0; this.str = 1; this.balance = 100; this.stamina = 100; this.hurtT = 99; this.still = 0;
     this.ko = false; this.koT = 0; this.downT = 0; this.grabbed = false; this.flopped = false; this.hold = null; this.seat = null;
     this.yaw = yaw; this.v = { x: 0, z: 0 }; this.want = { x: 0, z: 0, speed: 0 }; this.crouch = 0; this.wantJump = false; this.jumpCD = 0;
-    this.air = false; this.airT = 0; this.landT = 0; this.pushT = 0; this.lookAt = null; this.hy = 0; this.hp = 0; this.gy = 0; this.ground = null;
+    this.air = false; this.airT = 0; this.landT = 0; this.pushT = 0; this.punchT = 0; this.punchHand = 'L'; this.fightT = 0; this.phoneW = 0; this.lookAt = null; this.hy = 0; this.hp = 0; this.gy = 0; this.ground = null;
     this.bpm = 70; this.beatP = Math.random(); this.breath = rand(0, 6); this.lastBounce = 0; this.launchedAt = 0;
     this.target = null; this.idle = rand(.5, 2.5); this.walkT = 0;
     this.face = { blink: 0, blinkT: rand(1, 4), lid: .1, brow: 0, angry: 0, worry: 0, smile: 0, open: 0, lx: 0, ly: 0, expr: null, exprT: 0, talk: 0 };
@@ -1901,7 +1903,8 @@ class Dummy {
     if (this.cuts.length) mend(this);
     this.deceased = false; this.bleeds = null; this.pool = null; this.noPool = null; this.popped = {}; this.over = { head: 0, body: 0 }; clearWounds(this);
     this.legShot = { L: false, R: false }; this.legsOut = false; this.legGone = false; this.armGone = false; this.blood = 100; this.fading = false;
-    this.sore = null; this.heartShot = false;
+    this.sore = null; this.heartShot = false; this.fighting = this.filming = false;
+    if (this.mind && (this.mind.mode === 'fight' || this.mind.mode === 'film')) { this.mind.mode = 'idle'; this.mind.t = rand(1, 2); }
     for (const n of PART_NAMES) this.cond[n] = 100;
     this.ko = false; this.koSprite.visible = false; this.flopped = false; this.stamina = 100; this.balance = 100;
     if (!this.active) this.setState('getup');
@@ -1931,7 +1934,7 @@ class Dummy {
       if (this.ko && !this.player) this.gone = true; else { if (this.player) this.revive(); this.teleport(this.player ? 2 : 6); }
       return;
     }
-    this.stateT += dt; this.hurtT += dt; this.pushT = Math.max(0, this.pushT - dt); this.landT = Math.max(0, this.landT - dt);
+    this.stateT += dt; this.hurtT += dt; this.pushT = Math.max(0, this.pushT - dt); this.punchT = Math.max(0, this.punchT - dt); this.fightT = Math.max(0, this.fightT - dt); this.landT = Math.max(0, this.landT - dt);
     for (const n in this.flinch) if (this.flinch[n] > 0) this.flinch[n] -= dt;
     // injuries ease off after a quiet spell
     if (this.hurtT > 5 && !this.ko) { const r = 2.2 * (this.state === 'sit' ? 2.5 : 1) * dt; for (const n of PART_NAMES) if (this.cond[n] < 100 && !this.lost[n]) this.cond[n] = Math.min(100, this.cond[n] + r * (this.legShot[n.slice(-1)] && LEGPART.test(n) ? .5 : 1)); }
@@ -2004,7 +2007,7 @@ class Dummy {
       const a = wrapA(Math.atan2(this.want.x, this.want.z) - this.yaw), tr = (this.player ? 10 : this.hurry ? 9 : 4) * dt;
       this.yaw += clamp(a, -tr, tr); if (Math.abs(a) > 1.3 && !this.player && !this.hurry) spd *= .2;
     }
-    else if (this.faceTo != null && !stum) { const a = wrapA(this.faceTo - this.yaw), tr = 2.6 * dt; this.yaw += clamp(a, -tr, tr); }
+    else if (this.faceTo != null && !stum) { const a = wrapA(this.faceTo - this.yaw), tr = (this.fighting ? 8 : this.filming ? 4.5 : 2.6) * dt; this.yaw += clamp(a, -tr, tr); }
     const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
     if (stum) { const k = Math.min(1, dt * 8); this.v.x += (pv.x - this.v.x) * k; this.v.z += (pv.z - this.v.z) * k; this.v.x *= 1 - dt * 2.2; this.v.z *= 1 - dt * 2.2; }
     else { const ac = (this.player ? 16 : this.hurry ? 15 : 7) * dt * (this.ice ? .13 : 1); this.v.x += clamp(this.want.x * spd - this.v.x, -ac, ac); this.v.z += clamp(this.want.z * spd - this.v.z, -ac, ac); }
@@ -2108,6 +2111,7 @@ class Dummy {
       _aqa.copy(Q[2]).multiply(aq(at ? -.7 : -.5, sx * (at ? -.6 : -.7), sx * (at ? -2 : -2.2), _aqb)); nlerpQ(Q[a], _aqa, k, Q[a]); _aqa.multiply(aq(at ? -1.5 : -.9, 0, 0, _aqb)); nlerpQ(Q[f], _aqa, k, Q[f]);
     }
     if (this.player) weaponArms(A, Q, dt);
+    fistArms(this, A, Q, dt);
     let hy = 0, hp = -.04 - (this.persona.slouch || 0);
     if (this.lookAt) { const h = P.head.position, L = this.lookAt, vx = L.x - h.x, vy = L.y - h.y, vz = L.z - h.z, lx = vx * cy - vz * sy, lz = vx * sy + vz * cy;
       hy = clamp(Math.atan2(lx, lz), -1.1, 1.1); hp = clamp(Math.atan2(vy, Math.hypot(lx, lz)), -.6, .5); }
@@ -2458,7 +2462,7 @@ class Dummy {
     for (const b of this.list) world.removeBody(b);
     for (const c of this.cuts) for (const k of c.caps) k.m.removeFromParent();
     clearWounds(this);
-    freeSlot(this); undress(this); scene.remove(this.koSprite); drop(dummies, this); if (this.bubble) this.bubble.remove();
+    freeSlot(this); undress(this); scene.remove(this.koSprite); if (this.phone) { scene.remove(this.phone); scene.remove(this.recS); } drop(dummies, this); if (this.bubble) this.bubble.remove();
     if (grab && grab.d === this) endGrab();
     for (const d of dummies) if (d.hold && d.hold.d === this) letGo(d);
     if (selected === this) select(null);
@@ -2493,6 +2497,16 @@ const MAIM = {
 };
 for (const [k, v] of Object.entries(PAIN)) if (LINES[k]) Object.assign(LINES[k], v);
 for (const [k, v] of Object.entries(MAIM)) if (LINES[k]) Object.assign(LINES[k], v);
+// punched, fighting back, done fighting, and getting it all on their phone
+const BRAWL = {
+  Cheerful: { punched: ['Ow! Hey!', 'Why would you do that?!'], fight: ["Okay, that's it!", 'You asked for it!'], won: ['And stay down!', 'Had enough?'], ran: ['Yeah, keep running!', 'Bye then!'], film: ['Ooh, a fight!', "I'm getting this!", 'This is going online!'], filmed: ['So many views!', 'Posted!'] },
+  Grumpy: { punched: ['You punched me?!', "Oh, you're gonna get it!"], fight: ['Come here!', 'You want some?!'], won: ['Hmph. Stay down.', 'Serves you right.'], ran: ['Coward!', "That's what I thought."], film: ['Typical. Recording this.', 'Somebody has to film it.'], filmed: ['Disgraceful. Posted.', 'Hmph. Saved it.'] },
+  Nervous: { punched: ['OW! Please stop!', "D-don't hurt me!"], fight: ['Leave me alone!'], film: ['I-is that a fight?', "I'm filming, I'm filming..."], filmed: ['Oh no, oh no...', 'I got it, I think.'] },
+  Curious: { punched: ['Ow! Why?!', 'Hey! What was that for?'], fight: ['Fine, round two!', 'Okay, my turn!'], won: ['Interesting outcome.', 'I win, I think?'], ran: ['Where are you going?', 'Running? Noted.'], film: ['Ooh, let me record this!', 'For science!', 'Is this real?'], filmed: ['Great footage!', 'I got it all!'] },
+  Sleepy: { punched: ["OW! I'm awake!", 'Hey... rude...'], fight: ["Okay... now I'm mad...", 'You woke me up!'], won: ['Nap time now.', 'Mmm... stay down...'], ran: ['Too tired to chase...', 'Whatever... *yawn*'], film: ['*yawn* filming...', 'Mm, a fight?'], filmed: ['Zzz... posted.', 'Got it... *yawn*'] },
+  'Show-off': { punched: ['Oh, you want a fight?!', 'Big mistake!'], fight: ['Watch this!', 'Square up!'], won: ['Too easy!', 'Who wants next?'], ran: ['Yeah, run!', 'Scared, huh?'], film: ['Get my good side!', 'This is going viral!', 'Everybody, look!'], filmed: ['A million views, easy!', 'Posted. I look great.'] },
+};
+for (const [k, v] of Object.entries(BRAWL)) if (LINES[k]) Object.assign(LINES[k], v);
 const bubbleBox = document.createElement('div'); bubbleBox.id = 'bubbles'; $('#c').after(bubbleBox);
 function say(d, kind, force) {
   if (!d || d.player || d.dead || d.ko || (!force && simT < (d.sayT || 0))) return;
@@ -2536,6 +2550,14 @@ const Mind = {
   init(d) { d.mind = { mode: 'idle', t: rand(.5, 3), look: new THREE.Vector3(), lookT: 0, scan: rand(0, .2), probe: 0, detour: 0, greet: -99, pushed: -99, goal: null, from: null, dir: null, mate: null, lastX: 0, lastZ: 0, stuckT: 0 }; },
   glance(d, x, y, z, t) { const M = d.mind; M.look.set(x, y, z); M.lookT = Math.max(M.lookT, t); },
   flee(d, x, z, t = 5) { const M = d.mind; if (M.mode !== 'flee') { d.express('scared', 2); say(d, 'boom'); } M.mode = 'flee'; M.from = [x, z]; M.t = t; },
+  // punched by you: most hit back, the timid and the badly hurt run
+  provoke(d) {
+    const M = d.mind, P = d.persona, q = player.parts.pelvis.position;
+    if (d.state === 'sit') standUp(d);
+    if (P.timid > .6 || d.armGone || d.noLegs || d.avg() < 50) { Mind.flee(d, q.x, q.z, rand(4, 6)); say(d, 'punched', true); d.filming = false; return; }
+    if (M.mode !== 'fight') { M.mode = 'fight'; M.swingT = rand(.5, .85); say(d, 'punched', true); }
+    M.t = 14; d.express('angry', 3);
+  },
   dodge(d, dx, dz) { const M = d.mind, l = Math.hypot(dx, dz) || 1, s = Math.random() < .5 ? 1 : -1; M.mode = 'dodge'; M.t = .7; M.dir = [-dz / l * s, dx / l * s]; d.express('scared', 1.2); say(d, 'dodge', true); },
   // look around every so often: flying things, bombs, the player
   perceive(d) {
@@ -2556,7 +2578,7 @@ const Mind = {
       const q = player.parts.head.position, dx = q.x - pel.x, dz = q.z - pel.z, dist = Math.hypot(dx, dz);
       if (dist < 7) {
         Mind.glance(d, q.x, q.y, q.z, .5);
-        if (dist < 3.5 && simT - M.greet > 30) { M.greet = simT; say(d, 'hi'); if (P.social > .5) d.express('happy', 1.6); if (M.mode === 'idle') d.faceTo = Math.atan2(dx, dz); }
+        if (dist < 3.5 && simT - M.greet > 30 && M.mode !== 'fight' && M.mode !== 'film') { M.greet = simT; say(d, 'hi'); if (P.social > .5) d.express('happy', 1.6); if (M.mode === 'idle') d.faceTo = Math.atan2(dx, dz); }
         if (P.timid > .5 && dist < 2.2) Mind.flee(d, q.x, q.z, 3);
       }
     }
@@ -2597,8 +2619,9 @@ const Mind = {
     if (d.justUp) {
       d.justUp = false;
       const pushed = simT - M.pushed < 10;
-      say(d, d.armGone ? 'crawl' : pushed ? 'push' : 'up', true);
+      say(d, d.armGone ? 'crawl' : M.mode === 'fight' ? 'fight' : pushed ? 'push' : 'up', true);
       if (d.armGone) d.express('hurt', 3);
+      else if (M.mode === 'fight') d.express('angry', 2.5);
       else if (pushed && player) {
         const q = player.parts.head.position; Mind.glance(d, q.x, q.y, q.z, 2.5);
         if (P.timid > .5) Mind.flee(d, q.x, q.z, 3); else d.express(P.angry ? 'angry' : P.social > .8 ? 'happy' : 'surprised', 2);
@@ -2612,12 +2635,44 @@ const Mind = {
       else if (M.mode !== 'flee' && M.mode !== 'dodge') { M.mode = 'idle'; M.t = 5; }
     }
     const walk = 1.35 * P.speed;
-    d.crouch += ((M.mode === 'dodge' ? .65 : 0) - d.crouch) * Math.min(1, dt * 8);
+    d.crouch += ((M.mode === 'dodge' ? .65 : M.mode === 'fight' ? .14 : 0) - d.crouch) * Math.min(1, dt * 8);
     switch (M.mode) {
       case 'flee': {
         const dx = pel.x - M.from[0], dz = pel.z - M.from[1];
         if (M.t <= 0 || Math.hypot(dx, dz) > (d.armGone ? 26 : 11)) { M.mode = 'idle'; M.t = rand(1, 3); break; }
         Mind.steer(d, dx, dz, dt); d.want.speed = 3.4 * P.speed; break;
+      }
+      case 'fight': {
+        // after you: close in, square up and throw punches until you go down, get away, or they cool off
+        const pl = player, calm = line => { if (line) say(d, line, true); M.mode = 'idle'; M.t = rand(2, 4); d.want.speed = 0; };
+        if (!pl || pl.dead || M.t <= 0) { calm(); break; }
+        if (pl.ko) { calm('won'); d.express(P.angry ? 'angry' : 'happy', 2); break; }
+        const q = pl.parts.pelvis.position, h = pl.parts.head.position, dx = q.x - pel.x, dz = q.z - pel.z, dist = Math.hypot(dx, dz);
+        if (dist > 13) { calm('ran'); break; }
+        Mind.glance(d, h.x, h.y, h.z, .4);
+        if (dist > .9) { Mind.steer(d, dx, dz, dt); d.want.speed = dist > 2.4 ? 3.2 * P.speed : 1.3; }
+        else { d.want.speed = 0; d.faceTo = Math.atan2(dx, dz); }
+        M.swingT -= dt;
+        const facing = Math.abs(wrapA(Math.atan2(dx, dz) - d.yaw)) < .55;
+        if (dist < 1.2 && M.swingT <= 0 && facing && pl.active && pl.state !== 'sit') {
+          M.swingT = rand(.85, 1.4); throwPunch(d, pl);
+          if (Math.random() < .25) say(d, 'fight');
+        }
+        break;
+      }
+      case 'film': {
+        // phone out, recording you from a few metres away
+        const pl = player;
+        if (!pl || M.t <= 0) { if (Math.random() < .6) say(d, 'filmed', true); M.mode = 'idle'; M.t = rand(2, 5); M.backing = false; d.want.speed = 0; break; }
+        const q = pl.parts.pelvis.position, h = pl.parts.head.position, dx = q.x - pel.x, dz = q.z - pel.z, dist = Math.hypot(dx, dz), R = M.filmR || 4;
+        if (dist > 26) { M.mode = 'idle'; M.t = rand(2, 4); M.backing = false; d.want.speed = 0; break; }
+        Mind.glance(d, h.x, h.y, h.z, .4);
+        M.backing = dist < R - 1.3;
+        if (M.backing) { Mind.steer(d, -dx, -dz, dt); d.want.speed = walk; }
+        else if (dist > R + 1.6) { Mind.steer(d, dx, dz, dt); d.want.speed = walk * (dist > R + 6 ? 1.7 : 1); }
+        else { d.want.speed = 0; d.faceTo = Math.atan2(dx, dz); }
+        if (Math.random() < dt * .07) say(d, 'film');
+        break;
       }
       case 'dodge':
         if (M.t <= 0) { M.mode = 'idle'; M.t = rand(.5, 1.5); break; }
@@ -2666,7 +2721,8 @@ const Mind = {
         }
       }
     }
-    d.hurry = M.mode === 'flee' || M.mode === 'dodge';
+    d.hurry = M.mode === 'flee' || M.mode === 'dodge' || M.mode === 'fight';
+    d.fighting = M.mode === 'fight'; d.filming = M.mode === 'film' && !M.backing;
     d.lookAt = M.lookT > 0 ? M.look : null;
   },
   hear(d, x, y, z, kind) {
@@ -2674,13 +2730,24 @@ const Mind = {
     if (!d.active || d.state === 'getup') return;
     Mind.glance(d, x, y, z, 2.2);
     if (kind === 'horn') return;
+    // a fight nearby: out come the phones
+    if (kind === 'fight') {
+      if (M.mode === 'fight' || M.mode === 'flee' || M.mode === 'dodge' || d.armGone || d.noLegs || dist > 18) return;
+      if (M.mode !== 'film') {
+        if (d.state === 'sit') standUp(d);
+        M.mode = 'film'; M.t = rand(9, 13); M.backing = false; M.stuckT = 0;
+        M.filmR = P.timid > .5 ? rand(5.5, 7) : P.curious > .7 ? rand(2.6, 3.3) : rand(3.4, 4.6);
+        say(d, 'film', true); d.express(P.timid > .5 ? 'scared' : 'surprised', 1.5);
+      } else M.t = Math.max(M.t, 8);
+      return;
+    }
     if (kind === 'scream') { d.express('surprised', 1.5); if (P.timid > .3 && dist < 18) Mind.flee(d, x, z, rand(3, 5)); else if (Math.random() < .5) say(d, 'what'); return; }
     d.express('surprised', 1.1);
     // a gunshot sends everyone nearby running, whatever their mood
     if (kind === 'shot') { if (dist < 30) Mind.flee(d, x, z, rand(4, 7)); if (Math.random() < .5) say(d, 'shot', true); return; }
     if (Math.random() < .55) say(d, kind === 'boom' || kind === 'bang' ? 'boom' : 'what');
     if ((kind === 'boom' || kind === 'bang') && P.timid > .5 && dist < 20) Mind.flee(d, x, z, 4);
-    else if (P.curious > .7 && dist > 3 && dist < 25 && M.mode !== 'flee' && M.mode !== 'chat') { M.mode = 'go'; M.goal = [x, z]; M.t = 9; M.stuckT = 0; }
+    else if (P.curious > .7 && dist > 3 && dist < 25 && M.mode !== 'flee' && M.mode !== 'chat' && M.mode !== 'fight' && M.mode !== 'film') { M.mode = 'go'; M.goal = [x, z]; M.t = 9; M.stuckT = 0; }
     else if (M.mode === 'idle' || M.mode === 'chat') d.faceTo = Math.atan2(x - pel.x, z - pel.z);
   },
 };
@@ -3422,6 +3489,80 @@ function muzzleAt(id, out) { handPose(player, out, _wq); return out.add(_wv.copy
 
 // ---- how the arms hold each weapon, turned to aim up or down; set while the body plays its walk, run or idle
 const yxz = (rx, ry, o) => o.setFromEuler(TE.set(rx, ry, 0, 'YXZ'));
+const PUNCH_T = .42, FIST_ARMS = [[PIDX.armL, PIDX.foreL, 1, 'L'], [PIDX.armR, PIDX.foreR, -1, 'R']];
+// out fast, held a moment, back to the guard
+const punchCurve = t => { const u = 1 - t / PUNCH_T; return u <= 0 || u >= 1 ? 0 : u < .24 ? smooth(u / .24) : u < .42 ? 1 : 1 - smooth((u - .42) / .58); };
+function fistArms(d, A, Q, dt) {
+  const fight = d.player ? d.fightT > 0 && !heldWpn() : !!d.fighting;
+  A.fg = (A.fg || 0) + ((fight ? 1 : 0) - (A.fg || 0)) * Math.min(1, dt * 9);
+  const film = !d.player && !!d.filming && !d.lost.foreR && !d.lost.armR;
+  d.phoneW += ((film ? 1 : 0) - d.phoneW) * Math.min(1, dt * 4.5);
+  const pk = d.punchT > 0 ? punchCurve(d.punchT) : 0, free = 1 - A.hold;
+  if ((A.fg < .01 && pk < .01 && d.phoneW < .01) || free < .01) return;
+  for (const [a, f, sx, s] of FIST_ARMS) {
+    const g = A.fg * free;
+    if (g > .01) { _aqa.copy(Q[2]).multiply(aq(FA.gA, sx * FA.gZ, sx * FA.gY, _aqb)); nlerpQ(Q[a], _aqa, g, Q[a]); _aqa.multiply(aq(FA.gF, 0, sx * FA.gFY, _aqb)); nlerpQ(Q[f], _aqa, g, Q[f]); }
+    if (pk > .01 && d.punchHand === s) { const k = pk * free; _aqa.copy(Q[2]).multiply(aq(FA.jA, sx * FA.jZ, 0, _aqb)); nlerpQ(Q[a], _aqa, k, Q[a]); _aqa.multiply(aq(FA.jF, 0, sx * FA.jFY, _aqb)); nlerpQ(Q[f], _aqa, k, Q[f]); }
+  }
+  if (d.phoneW > .01) { const k = smooth(d.phoneW) * free, a = PIDX.armR, f = PIDX.foreR; _aqa.copy(Q[2]).multiply(aq(FA.pA, -FA.pZ, FA.pY, _aqb)); nlerpQ(Q[a], _aqa, k, Q[a]); _aqa.multiply(aq(FA.pF, 0, FA.pFY, _aqb)); nlerpQ(Q[f], _aqa, k, Q[f]); }
+}
+// the angles: guard (upper arm forward, in; elbow bent so the fists sit by the chin), jab (straight out), phone (hand up in front of the face)
+const FA = { gA: -.75, gZ: -.3, gY: -.28, gF: -1.85, gFY: 3, jA: -1.5, jZ: -.14, jF: -.08, jFY: 0, pA: -1, pZ: -.5, pY: .6, pF: -1.05, pFY: 0, ph: .025, pk: 1.35 };
+// ---- phones: one each, made the first time someone films. The screen faces them; the camera and its light face you
+const PHONE = (() => {
+  const atlas = ctex(384, 256, g => {
+    // the screen: you, small, with REC in the corner
+    const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#3d6f9e'); gr.addColorStop(.62, '#8fb3cf'); gr.addColorStop(.63, '#5c7a4a'); gr.addColorStop(1, '#3f5734'); g.fillStyle = gr; g.fillRect(0, 0, 128, 256);
+    g.fillStyle = '#26303a'; g.beginPath(); g.arc(64, 112, 13, 0, 7); g.fill(); g.fillRect(52, 126, 24, 46); g.fillRect(54, 170, 8, 32); g.fillRect(66, 170, 8, 32);
+    g.fillStyle = '#ff2b2b'; g.beginPath(); g.arc(18, 20, 7, 0, 7); g.fill(); g.fillStyle = '#fff'; g.font = 'bold 16px sans-serif'; g.fillText('REC', 30, 26);
+    g.fillStyle = 'rgba(255,255,255,.85)'; g.font = '13px sans-serif'; g.fillText('00:07', 72, 26);
+    g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 3; g.beginPath(); g.arc(64, 232, 12, 0, 7); g.stroke();
+    // the back: dark, with the camera lens and its light up in the corner
+    g.fillStyle = '#2a2f37'; g.fillRect(128, 0, 128, 256);
+    g.fillStyle = '#14171c'; g.fillRect(140, 10, 54, 54);
+    g.fillStyle = '#050608'; g.beginPath(); g.arc(158, 28, 12, 0, 7); g.fill(); g.strokeStyle = '#4f6f9a'; g.lineWidth = 3; g.beginPath(); g.arc(158, 28, 7, 0, 7); g.stroke();
+    g.fillStyle = '#fffbe8'; g.beginPath(); g.arc(181, 50, 6, 0, 7); g.fill();
+    // the sides
+    g.fillStyle = '#1b1e23'; g.fillRect(256, 0, 128, 256);
+  });
+  const geo = new THREE.BoxGeometry(.072, .148, .009), uv = geo.attributes.uv;
+  // each face of the box gets its part of the picture: +z (toward you) the back, -z (toward them) the screen, the rest the sides
+  for (let f = 0; f < 6; f++) { const r = f === 4 ? [1 / 3, 2 / 3] : f === 5 ? [0, 1 / 3] : [2 / 3, 1]; for (let i = f * 4; i < f * 4 + 4; i++) uv.setX(i, r[0] + uv.getX(i) * (r[1] - r[0])); }
+  const mat = new THREE.MeshBasicMaterial({ map: atlas, toneMapped: false });
+  const dot = ctex(64, 64, g => { const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.25, 'rgba(255,250,225,.75)'); gr.addColorStop(1, 'rgba(255,240,200,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); });
+  const light = new THREE.SpriteMaterial({ map: dot, color: 0xfff4d6, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false });
+  const recTex = ctex(256, 96, g => {
+    g.fillStyle = 'rgba(16,18,22,.72)'; g.beginPath(); if (g.roundRect) g.roundRect(4, 14, 248, 68, 34); else g.rect(4, 14, 248, 68); g.fill();
+    g.fillStyle = '#ff2b2b'; g.beginPath(); g.arc(52, 48, 17, 0, 7); g.fill(); g.fillStyle = '#fff'; g.font = 'bold 44px sans-serif'; g.textBaseline = 'middle'; g.fillText('REC', 88, 50);
+  });
+  const rec = new THREE.SpriteMaterial({ map: recTex, depthWrite: false, transparent: true });
+  const make = () => {
+    const g = new THREE.Group(), m = new THREE.Mesh(geo, mat), l = new THREE.Sprite(light);
+    l.position.set(.019, .052, .012); l.scale.setScalar(.085); g.add(m, l); g.visible = false; scene.add(g);
+    const r = new THREE.Sprite(rec); r.scale.set(.3, .113, 1); r.visible = false; scene.add(r);
+    return [g, r];
+  };
+  make(); // one kept hidden, so the warm-up sends all of this to the graphics card before anyone films
+  return { make, rec };
+})();
+const _phq = new THREE.Quaternion(), _phv = new THREE.Vector3();
+function phones(t) {
+  PHONE.rec.opacity = (t % 1.1) < .6 ? 1 : .4;
+  const eye = player && player.parts.head.position;
+  for (const d of dummies) {
+    if (d.player) continue;
+    if (d.state !== 'up') d.phoneW = 0;
+    const on = !!eye && d.phoneW > .05 && d.state === 'up' && !d.dead && !d.lost.foreR && !d.far;
+    if (!on) { if (d.phone) d.phone.visible = d.recS.visible = false; continue; }
+    if (!d.phone) [d.phone, d.recS] = PHONE.make();
+    const g = d.phone, h = d.parts.head.position; g.visible = true;
+    handPose(d, g.position, _phq); g.position.y += .03;
+    // held in front of the palm, the camera toward you
+    _phv.set(eye.x - g.position.x, 0, eye.z - g.position.z).normalize(); g.position.addScaledVector(_phv, FA.ph);
+    g.lookAt(eye.x, eye.y, eye.z); g.scale.setScalar((.35 + .65 * smooth(d.phoneW)) * FA.pk);
+    d.recS.visible = d.phoneW > .6; d.recS.position.set(h.x, h.y + .42, h.z);
+  }
+}
 function weaponArms(A, Q, dt) {
   const id = heldWpn(), up = id && !(isGun(id) && (VM.ok || VM.on)); A.wp = (A.wp || 0) + ((up ? 1 : 0) - (A.wp || 0)) * Math.min(1, dt * 10); if (id) A.wid = id;
   if (A.wp < .01 || !A.wid) return;
@@ -4645,7 +4786,7 @@ function popBody(d) {
 let simT = 0, focus = new THREE.Vector3(0, 1, 0);
 const now = () => simT;
 function preStep(dt) {
-  stepEnv(dt); tickWeapons(dt); tickGore(dt);
+  stepEnv(dt); tickWeapons(dt); tickGore(dt); tickFight(dt);
   for (const d of dummies) if (d.hold) carry(d, dt);
   for (let i = releasing.length - 1; i >= 0; i--) { const r = releasing[i]; if ((r.t -= dt) > 0) continue; for (const p of r.list) if (p.heldBy === r.d && !(r.d.hold && r.d.hold.list === r.list)) p.heldBy = null; releasing.splice(i, 1); }
   for (const d of dummies) d.update(dt);
@@ -5353,6 +5494,7 @@ function useContext() {
   if (player.state === 'sit') return { id: 'stand', label: 'Stand', ic: UI_IC.stand, act: () => standUp(player) };
   if (!player.active) return null;
   if (player.hold) return { id: 'drop', label: 'Drop', ic: UI_IC.drop, act: () => letGo(player) };
+  if (state.tool === 'grab') { const d = punchTarget(); if (d) return { id: 'punchP', label: 'Punch', ic: UI_IC.punch, act: () => punchPerson() }; }
   const p = player.parts.pelvis.position;
   const S = nearSeat(p.x, p.z, 1.5, player);
   if (S) return { id: 'sit', label: 'Sit', ic: UI_IC.sit, act: () => sitDown(player, S) };
@@ -5372,6 +5514,64 @@ function punchBag() {
   const b = BAG.body, fx = Math.sin(player.yaw), fz = Math.cos(player.yaw); player.pushT = .4;
   b.wakeUp(); b.velocity.x += fx * 3.4; b.velocity.z += fz * 3.4; sfx.smack(b.position); shake(.05);
 }
+// ---- fists: punch whoever is in front of you. They punch back (or run), and everyone near gets their phone out
+// in first person you punch where you look, otherwise the way you face
+const punchYaw = () => camBlend > .5 ? cam.yaw + Math.PI : player.yaw;
+function punchTarget() {
+  const c = player.parts.chest.position, yaw = punchYaw(), fx = Math.sin(yaw), fz = Math.cos(yaw);
+  let best = null, bs = 1e9;
+  for (const d of dummies) {
+    if (d === player || d.dead || d.ko || d.deceased || !d.mind || d.lost.chest) continue;
+    const q = d.parts.chest.position, dx = q.x - c.x, dy = q.y - c.y, dz = q.z - c.z, along = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx);
+    if (along < .15 || along > 1.35 || side > .6 || Math.abs(dy) > .8) continue;
+    const sc = along + side * 1.5; if (sc < bs) { bs = sc; best = d; }
+  }
+  return best;
+}
+function punchPerson() {
+  if (!player || !player.active || player.state === 'sit' || simT < (player.punchCd || 0)) return;
+  const d = punchTarget(); if (!d) return;
+  player.punchCd = simT + .34; player.fightT = 2.4; player.yaw = punchYaw(); throwPunch(player, d);
+}
+// a punch thrown: the arm goes out now, and it lands (or misses) a moment later, when the fist gets there
+const fistHits = [];
+function throwPunch(by, d) {
+  by.punchT = PUNCH_T; by.punchHand = by.punchHand === 'R' ? 'L' : 'R';
+  sfx.swish(by.parts.chest.position); fistHits.push({ by, d, t: .1 });
+}
+function landPunch(by, d) {
+  if (by.dead || !by.active || d.dead) return;
+  const c = by.parts.chest.position, fx = Math.sin(by.yaw), fz = Math.cos(by.yaw), q = d.parts.chest.position;
+  const dx = q.x - c.x, dz = q.z - c.z, along = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx);
+  if (along < 0 || along > 1.5 || side > .75 || Math.abs(q.y - c.y) > 1) return;
+  const part = Math.random() < .5 ? 'head' : Math.random() < .6 ? 'chest' : 'belly', b = d.parts[part], k = part === 'head' ? 1.5 : 1.15;
+  if (d.lost[part]) return;
+  if (d.player) {
+    // you are sturdier: it hurts and rocks you back a little, it doesn't throw you over
+    d.hurt(part, rand(4, 6));
+    for (const n of ['head', 'chest', 'belly', 'pelvis']) { const v = d.parts[n].velocity, w = n === 'pelvis' ? .5 : 1; v.x += fx * 1.3 * w; v.z += fz * 1.3 * w; }
+    d.balance -= 9; ouch(); shake(.16); d.flinch[part] = .3;
+  } else {
+    // fists knock people out, they don't kill
+    const dmg = Math.min(rand(11, 15), Math.max(0, (d.cond[part] - 5) / k));
+    if (dmg > 0) d.hurt(part, dmg);
+    if (!d.ko && d.cond[part] < 12) d.knockout();
+    if (d.active) d.shove(fx, fz, 2.1);
+    b.velocity.x += fx * 2.6; b.velocity.z += fz * 2.6; b.velocity.y += .4;
+    if (!d.ko) { d.express('hurt', 1.2); if (d.mind) Mind.provoke(d); }
+    shake(.06);
+  }
+  sfx.smack(b.position); fxPow(b.position.x - fx * .12, b.position.y, b.position.z - fz * .12, 3);
+  alertAll(c, 18, 'fight');
+}
+function tickFight(dt) {
+  for (let i = fistHits.length - 1; i >= 0; i--) { const h = fistHits[i]; if ((h.t -= dt) > 0) continue; fistHits.splice(i, 1); landPunch(h.by, h.d); }
+  // knocked out or worse: that's the end of their fight, or their video
+  for (const d of dummies) { const M = d.mind; if (M && (M.mode === 'fight' || M.mode === 'film') && (d.ko || d.deceased)) { M.mode = 'idle'; M.t = rand(2, 4); d.fighting = d.filming = false; } }
+}
+// a red edge on the screen when you're hit
+const ouchEl = document.createElement('div'); ouchEl.id = 'ouch'; $('#c').after(ouchEl);
+function ouch() { ouchEl.style.transition = 'none'; ouchEl.style.opacity = '1'; void ouchEl.offsetWidth; ouchEl.style.transition = ''; ouchEl.style.opacity = '0'; }
 function grabOrThrow() {
   if (!player || !player.active) return;
   if (player.hold) { player.pushT = .4; letGo(player, true); return; }
@@ -5532,7 +5732,7 @@ const STEP = 1 / 60, chainUp = new THREE.Vector3(0, 1, 0);
 let last = performance.now(), acc = 0, failed = false, scanT = 0;
 const flopBtn = $('#bFlop');
 function visuals(dt, t) {
-  stepParticles(dt); weaponVisuals(dt);
+  stepParticles(dt); weaponVisuals(dt); phones(t);
   for (let i = flashes.length - 1; i >= 0; i--) { const f = flashes[i]; f.t += dt; const k = f.t / .45; if (k >= 1) { scene.remove(f.m); f.m.material.dispose(); flashes.splice(i, 1); continue; } f.m.scale.setScalar(f.R * (.2 + k * .75)); f.m.material.opacity = .9 * (1 - k); }
   boomLight.intensity *= Math.exp(-dt * 9);
   FAN.blades.rotation.z -= dt * 14 * FAN.p;
