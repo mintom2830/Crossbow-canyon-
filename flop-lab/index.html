@@ -301,6 +301,7 @@ body.driving #right,body.driving #left,body.driving #joy,body.driving #slotBox,b
       <button data-ev="unlock">Unlock every tool</button>
       <button data-ev="sound" id="bSnd">Sound <b id="sndLbl">On</b></button>
       <button data-ev="gore" id="bGore">Blood and gore <b id="goreLbl">On</b></button>
+      <button data-ev="icons" id="bIcons">Head icons <b id="iconLbl">On</b></button>
       <button data-ev="full" id="bFull" hidden>Full screen <b id="fullLbl">Off</b></button>
       <button data-ev="help">How to play</button>
     </div>
@@ -357,6 +358,7 @@ body.driving #right,body.driving #left,body.driving #joy,body.driving #slotBox,b
       <li>Shoot or cut someone and they drop on the spot. After a few seconds they get up, press a hand to where it hit and stagger away slowly. A bullet through the heart kills them on the spot when blood and gore is on</li>
       <li>With blood and gore on, a blade cuts people apart piece by piece: an arm or leg comes off, and you can cut that piece again at the elbow, knee or ankle. Keep cutting the body and it comes apart in half (the sword does it in two blows)</li>
       <li>Walk up to a car and tap Drive (E) to get in. Gas and Brake are the pedals at the lower right (Brake backs you up once you've stopped), the arrows at the lower left steer, and the handbrake slides the back round. Drag the screen to look around the car, even while you hold Gas and steer. Crashes dent the car, smash its lamps and knock panels off; Respawn gives you a fixed car where you are</li>
+      <li>Everyone has something to do. The builder hammers away at the brick wall on the building site south of the plaza, the cook grills burgers in the park, the scientist goes round the test machines with a clipboard, the courier carries parcels from the pile by the door, and the police officer walks the yard and comes running when there's a fight or a gunshot. People get hungry and queue at the grill for a burger, then eat it at the picnic table or the cafe table, and nap on a bench when they're tired. The icon over a head shows what they're up to: ! alert, ? confused, Zzz resting, a gear working, a fork and knife eating or cooking, a heart happy and an anger mark fighting. The scanner names their job and mood, and Head icons in the Lab menu turns the icons off.</li>
       <li>Dogs, cats and pigeons live in the yard and the town. Dogs come over and follow you, cats keep their distance, and pigeons fly off when you get close. With empty hands, Use turns into Pet next to a dog or a cat</li>
       <li>Climb the tower and take the slide, hop in the boxing ring, or stand in front of the giant fan. Follow the path south of the plaza into town, with streets of tall buildings</li>
       <li class="desk-only">E use · G grab and throw · Ctrl crouch · F push · X fall · C view · V scan · R revive · H reload · in a car: W gas, S brake, A and D steer, Space handbrake, H horn, C view, R respawn, E get out · right mouse button aim (or block in a fist fight) · B block · 1–9, 0, - tools · T tools · L lab</li>
@@ -1960,7 +1962,7 @@ class Dummy {
   get active() { const s = this.state; return s === 'up' || s === 'stumble' || s === 'getup' || s === 'sit'; }
   get speed() { return Math.hypot(this.v.x, this.v.z); }
   avg() { let s = 0; for (const n of PART_NAMES) s += this.cond[n]; return s / PART_NAMES.length; }
-  express(e, t) { this.face.expr = e; this.face.exprT = t; }
+  express(e, t) { this.face.expr = e; this.face.exprT = t; if (this.mind && (e === 'happy' || e === 'dizzy')) this.mind[e === 'happy' ? 'happyT' : 'huhT'] = simT + t; }
   setState(st) {
     if (st === 'getup' && this.noLegs && !this.player) st = 'crawl';
     const prev = this.state; if (prev === st) return;
@@ -1977,7 +1979,7 @@ class Dummy {
       const S = prev === 'sit' && this.lastSeat; this.lastSeat = null;
       if (S) this.yaw = S.yaw;
       const gy = S ? S.floor : this.gy > -90 ? this.gy : pel.y - .5;
-      this.gu = { seat: S ? { x: S.x + Math.sin(S.yaw) * .45, z: S.z + Math.cos(S.yaw) * .45, floor: S.floor } : null, dur: (this.player ? 1.15 : 1.7) * (prev === 'ko' ? 1.35 : 1) * (prev === 'sit' ? .45 : 1), h0: clamp(pel.y - gy, .15, .95), lean: fy < -.45 ? 1 : .7, back: fy > .45, qp: P.pelvis.quaternion.clone(), qc: P.chest.quaternion.clone() };
+      this.gu = { seat: S ? { x: S.x + Math.sin(S.yaw) * (S.eat ? -.5 : .45), z: S.z + Math.cos(S.yaw) * (S.eat ? -.5 : .45), floor: S.floor } : null, dur: (this.player ? 1.15 : 1.7) * (prev === 'ko' ? 1.35 : 1) * (prev === 'sit' ? .45 : 1), h0: clamp(pel.y - gy, .15, .95), lean: fy < -.45 ? 1 : .7, back: fy > .45, qp: P.pelvis.quaternion.clone(), qc: P.chest.quaternion.clone() };
       for (const f of this.feet) { const b = P[f.n].position; f.start.set(b.x, this.groundAt(b.x, b.z), b.z); f.t = 1; f.yaw = this.yaw; }
     }
     if (st === 'crawl') {
@@ -2345,6 +2347,7 @@ class Dummy {
     }
     if (this.player) weaponArms(A, Q, dt);
     fistArms(this, A, Q, dt);
+    jobArms(this, A, Q, dt);
     kickLeg(this, A, Q, dt);
     let hy = 0, hp = -.04 - (this.persona.slouch || 0);
     if (this.lookAt) { const h = P.head.position, L = this.lookAt, vx = L.x - h.x, vy = L.y - h.y, vz = L.z - h.z, lx = vx * cy - vz * sy, lz = vx * sy + vz * cy;
@@ -2700,7 +2703,7 @@ class Dummy {
     for (const b of this.list) world.removeBody(b);
     for (const c of this.cuts) for (const k of c.caps) k.m.removeFromParent();
     clearWounds(this); clearBruises(this);
-    freeSlot(this); undress(this); scene.remove(this.koSprite); if (this.phone) { scene.remove(this.phone); scene.remove(this.recS); } drop(dummies, this); if (this.bubble) this.bubble.remove();
+    freeSlot(this); undress(this); scene.remove(this.koSprite); if (this.phone) { scene.remove(this.phone); scene.remove(this.recS); } drop(dummies, this); if (this.bubble) this.bubble.remove(); Jobs.gone(this);
     if (grab && grab.d === this) endGrab();
     for (const d of dummies) if (d.hold && d.hold.d === this) letGo(d);
     if (selected === this) select(null);
@@ -2752,7 +2755,7 @@ for (const k in LINES) { const L = LINES[k]; L.dropped = L.dropped || ['AAH!', '
 const bubbleBox = document.createElement('div'); bubbleBox.id = 'bubbles'; $('#c').after(bubbleBox);
 function say(d, kind, force) {
   if (!d || d.player || d.dead || d.ko || (!force && simT < (d.sayT || 0))) return;
-  const arr = (LINES[d.persona.name] || {})[kind]; if (!arr) return;
+  const arr = (JOB_LINES[d.look.role] || {})[kind] || JOB_LINES.any[kind] || (LINES[d.persona.name] || {})[kind]; if (!arr) return;
   const text = arr[Math.floor(Math.random() * arr.length)];
   d.sayT = simT + rand(3.5, 6); d.face.talk = Math.min(1.6, .35 + text.length * .045);
   let b = d.bubble; if (!b) { b = d.bubble = document.createElement('div'); b.className = 'bub'; bubbleBox.append(b); }
@@ -2789,7 +2792,7 @@ function hazardAway(x, z, margin = 0) {
   return best;
 }
 const Mind = {
-  init(d) { d.mind = { mode: 'idle', t: rand(.5, 3), look: new THREE.Vector3(), lookT: 0, scan: rand(0, .2), probe: 0, detour: 0, greet: -99, pushed: -99, goal: null, from: null, dir: null, mate: null, lastX: 0, lastZ: 0, stuckT: 0 }; },
+  init(d) { d.mind = { mode: 'idle', t: rand(.5, 3), look: new THREE.Vector3(), lookT: 0, scan: rand(0, .2), probe: 0, detour: 0, greet: -99, pushed: -99, goal: null, from: null, dir: null, mate: null, lastX: 0, lastZ: 0, stuckT: 0 }; Jobs.init(d); },
   glance(d, x, y, z, t) { const M = d.mind; M.look.set(x, y, z); M.lookT = Math.max(M.lookT, t); },
   flee(d, x, z, t = 5) { const M = d.mind; if (M.mode !== 'flee') { d.express('scared', 2); say(d, 'boom'); } M.mode = 'flee'; M.from = [x, z]; M.t = t; },
   // punched by you: most hit back, the timid and the badly hurt run
@@ -2848,12 +2851,12 @@ const Mind = {
   },
   think(d, dt) {
     const M = d.mind, P = d.persona, pel = d.parts.pelvis.position;
-    M.lookT -= dt;
+    M.lookT -= dt; Jobs.tick(d, dt);
     if (d.state === 'sit') {
       // sitting: watch the world go by, get up when bored or when something scary happens
-      d.want.speed = 0; M.t -= dt;
+      d.want.speed = 0; M.t -= dt; Jobs.sitting(d, dt);
       if ((M.scan -= dt) <= 0) { M.scan = .3; Mind.perceive(d); }
-      if (M.t <= 0 || M.mode === 'flee' || M.mode === 'dodge') { standUp(d); if (M.mode === 'seat') { M.mode = 'idle'; M.t = rand(1, 3); } }
+      if (M.t <= 0 || M.mode === 'flee' || M.mode === 'dodge') { const done = M.t <= 0 && M.mode === 'seat'; standUp(d); if (M.mode === 'seat') { M.mode = 'idle'; M.t = rand(1, 3); } Jobs.rose(d, done); }
       else if (M.lookT <= 0 && Math.random() < dt * .4) { const a = d.yaw + rand(-1.1, 1.1); Mind.glance(d, pel.x + Math.sin(a) * 6, pel.y + rand(0, 1), pel.z + Math.cos(a) * 6, rand(1.5, 3)); }
       d.lookAt = M.lookT > 0 ? M.look : null; return;
     }
@@ -2879,7 +2882,7 @@ const Mind = {
       else if (M.mode !== 'flee' && M.mode !== 'dodge') { M.mode = 'idle'; M.t = 5; }
     }
     const walk = 1.35 * P.speed;
-    d.crouch += ((M.mode === 'dodge' ? .65 : M.mode === 'fight' ? .14 : 0) - d.crouch) * Math.min(1, dt * 8);
+    d.crouch += ((M.mode === 'dodge' ? .65 : M.mode === 'fight' ? .14 : Jobs.crouch(d)) - d.crouch) * Math.min(1, dt * 8);
     switch (M.mode) {
       case 'flee': {
         const dx = pel.x - M.from[0], dz = pel.z - M.from[1];
@@ -2925,6 +2928,9 @@ const Mind = {
         if (Math.random() < dt * .07) say(d, 'film');
         break;
       }
+      case 'job': Jobs.work(d, dt, walk); break;
+      case 'food': Jobs.food(d, dt, walk); break;
+      case 'respond': Jobs.respond(d, dt); break;
       case 'dodge':
         if (M.t <= 0) { M.mode = 'idle'; M.t = rand(.5, 1.5); break; }
         d.want.x = M.dir[0]; d.want.z = M.dir[1]; d.want.speed = 3; break;
@@ -2940,13 +2946,13 @@ const Mind = {
       case 'seat': {
         const S = M.seat; if (S && S.sync) S.sync();
         if (!S || !seatFree(S) || M.t <= 0) { M.mode = 'idle'; M.seat = null; M.t = rand(1, 3); break; }
-        const sy = Math.sin(S.yaw), cy = Math.cos(S.yaw), dx = S.x + sy * .55 - pel.x, dz = S.z + cy * .55 - pel.z, dist = Math.hypot(dx, dz);
+        const sy = Math.sin(S.yaw), cy = Math.cos(S.yaw), ap = S.eat ? -.5 : .55, dx = S.x + sy * ap - pel.x, dz = S.z + cy * ap - pel.z, dist = Math.hypot(dx, dz);
         if (dist < .4) {
           d.want.speed = 0; d.faceTo = S.yaw;
-          if (Math.abs(wrapA(S.yaw - d.yaw)) < .35) { d.seat = S; S.by = d; d.setState('sit'); M.t = rand(8, 20); }
+          if (Math.abs(wrapA(S.yaw - d.yaw)) < .35) { d.seat = S; S.by = d; d.setState('sit'); M.t = M.purpose ? 45 : rand(8, 20); }
           break;
         }
-        Mind.steer(d, dx, dz, dt); d.want.speed = walk * (dist < 1.6 ? .55 : 1);
+        Mind.steer(d, dx, dz, dt); d.want.speed = walk * (dist < 1.6 ? .55 : dist > 12 ? 1.3 : 1);
         break;
       }
       case 'chat': {
@@ -2962,6 +2968,7 @@ const Mind = {
         if (M.lookT <= 0 && Math.random() < dt * .6) { const a = d.yaw + rand(-1.3, 1.3); Mind.glance(d, pel.x + Math.sin(a) * 6, pel.y + rand(-.3, 1.2), pel.z + Math.cos(a) * 6, rand(1.2, 3)); }
         if (Math.random() < dt * .04) say(d, 'idle');
         if (M.t <= 0) {
+          if (Jobs.next(d)) break;
           // sometimes strike up a chat with someone standing nearby, otherwise wander somewhere new
           const mate = Math.random() < P.social * .6 && dummies.find(o => o !== d && !o.player && o.mind && o.state === 'up' && o.mind.mode === 'idle' && o.parts.pelvis.position.distanceTo(pel) < 4.5);
           if (mate) { M.mode = mate.mind.mode = 'chat'; M.mate = mate; mate.mind.mate = d; M.t = mate.mind.t = rand(6, 10); M.talker = true; mate.mind.talker = false; break; }
@@ -2980,6 +2987,7 @@ const Mind = {
     const M = d.mind, P = d.persona, pel = d.parts.pelvis.position, dist = Math.hypot(x - pel.x, z - pel.z);
     if (!d.active || d.state === 'getup') return;
     Mind.glance(d, x, y, z, 2.2);
+    if (Jobs.hear(d, x, z, kind, dist)) return;
     if (kind === 'horn') return;
     // a fight nearby: out come the phones
     if (kind === 'fight') {
@@ -3003,6 +3011,435 @@ const Mind = {
   },
 };
 function standUp(d) { d.lastSeat = d.seat; d.seat = null; d.setState('getup'); }
+// ================= jobs, needs and moods. Each kind of person has work to do somewhere in the yard, everyone gets hungry and
+// tired, and an icon over their head shows what they're up to: ! alert, ? confused, Zzz resting, a gear working, a fork and
+// knife for food, a heart when they're happy and an anger mark when they're fighting
+const WORKSITE = { x: -26, z: -58.5 }, GRILL = { x: -41.5, z: 15.4, on: 0, smokeT: 0, sizT: 0, pat: [], coal: null }, PARCELS = { x: 7.7, z: 22.95 };
+{ // the building site south of the plaza: a brick wall going up, a sawhorse with a plank, a pallet of bricks, a toolbox, cones and a sign
+  const { x, z } = WORKSITE, BR = new THREE.MeshStandardMaterial({ vertexColors: true, map: brickTex, roughness: .9 }), L = [], W = 5, wz = z - 1.7;
+  for (let i = 0; i < 5; i++) { const len = W - i * .9, h = .25; L.push([uvBox(len, h, .3, -W / 2 + len / 2, h / 2 + i * h, 0), 0xffffff]); sbox(len / 2, h / 2, .15, x - W / 2 + len / 2, h / 2 + i * h, wz); }
+  prop(L, x, wz, 0, BR, undefined, true);
+  // a few loose bricks on top and a bucket of mortar by the wall
+  prop([[bx(.22, .07, .1, -1.15, .785, .02, 0, .3), 0xb0553a], [bx(.22, .07, .1, -.2, .535, -.03, 0, -.2), 0xa94f36], [cyl(.16, .26, 1.6, .13, .45, 0, 0, 16, .13), 0x9aa1a8], [cyl(.135, .02, 1.6, .255, .45, 0, 0, 16), 0x8f8a80]], x, wz, 0, pmat(.8));
+  // the sawhorse: two A-shaped leg pairs under a beam, a plank across it
+  const sx = x + 4.5, sz = z + 2, SL = [[bx(1.5, .08, .1, 0, .7, 0), 0xb88a52], [bx(2, .045, .28, .1, .765, 0), 0xd4a96a]];
+  for (const lx of [-.6, .6]) for (const s of [-1, 1]) SL.push([beam(lx, .7, 0, lx, 0, s * .32, .06), 0x9c7040]);
+  prop(SL, sx, sz, 0, pmat(.85), sbox(1, .39, .16, sx + .1, .39, sz));
+  // a pallet stacked with bricks
+  const px = x - 4.3, pz = z + 2.2;
+  prop([[bx(1.1, .12, .9, 0, .06, 0), 0xa77a45]], px, pz, 0, pmat(.85), sbox(.55, .38, .45, px, .38, pz));
+  prop([[uvBox(.95, .6, .75, 0, .42, 0), 0xffffff]], px, pz, 0, BR, undefined, true);
+  // a red toolbox
+  const tx = x + 2.6, tz = z + 2.7;
+  prop([[bx(.5, .24, .22, 0, .12, 0), 0xd0362c], [bx(.5, .03, .23, 0, .2, 0), 0x9a2520], [beam(-.12, .24, 0, -.12, .32, 0, .025), 0x2b2c30], [beam(.12, .24, 0, .12, .32, 0, .025), 0x2b2c30], [bx(.27, .025, .025, 0, .33, 0), 0x2b2c30]], tx, tz, .4, pmat(.45, .2), sbox(.25, .12, .11, tx, .12, tz, .4));
+  // cones round the edge
+  for (const [cx, cz] of [[-6.2, 4.6], [6.8, 4.6], [-6.2, -3.4], [6.8, -3.4], [.3, 4.9]]) {
+    const ox = x + cx, oz = z + cz;
+    prop([[cyl(.02, .62, 0, .33, 0, 0, 0, 14, .17), 0xff6a1a], [cyl(.115, .1, 0, .38, 0, 0, 0, 14, .135), 0xf4f1ea], [bx(.4, .04, .4, 0, .02, 0), 0x2a2b30]], ox, oz, 0, pmat(.6), sbox(.14, .32, .14, ox, .32, oz));
+  }
+  // an A-board sign at the way in
+  const signTex = ctex(256, 160, g => {
+    g.fillStyle = '#ffc21a'; g.fillRect(0, 0, 256, 160); g.fillStyle = '#17191e';
+    for (let i = -2; i < 12; i++) { g.beginPath(); g.moveTo(i * 26, 0); g.lineTo(i * 26 + 14, 0); g.lineTo(i * 26 - 6, 22); g.lineTo(i * 26 - 20, 22); g.fill(); g.beginPath(); g.moveTo(i * 26, 138); g.lineTo(i * 26 + 14, 138); g.lineTo(i * 26 - 6, 160); g.lineTo(i * 26 - 20, 160); g.fill(); }
+    g.font = '900 44px "Barlow Condensed", Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('BUILDING', 128, 62); g.fillText('SITE', 128, 104);
+  });
+  const ax = x + 2.2, az = z + 5.2, sm = new THREE.MeshStandardMaterial({ map: signTex, roughness: .7 });
+  prop([[beam(-.34, 0, -.25, -.34, .95, -.03, .04), 0x2a2b30], [beam(.34, 0, -.25, .34, .95, -.03, .04), 0x2a2b30], [beam(-.34, 0, .25, -.34, .95, .03, .04), 0x2a2b30], [beam(.34, 0, .25, .34, .95, .03, .04), 0x2a2b30]], ax, az, .2, pmat(.5));
+  const face = mesh(new THREE.PlaneGeometry(.7, .44), sm, 0, 0, 0, true); face.position.set(ax + Math.sin(.2) * .16, .62, az + Math.cos(.2) * .16); face.rotation.set(-.24, .2, 0, 'YXZ');
+  sbox(.36, .48, .2, ax, .48, az, .2);
+}
+{ // the cook's grill in the park, with three burgers on it
+  const { x, z } = GRILL, D = 0x2c2e33, L = [[bx(.9, .26, .5, 0, .72, 0), D], [bx(.94, .04, .54, 0, .6, 0), 0x3a3d42], [bx(.36, .03, .4, .66, .78, 0), 0x8a8f96], [bx(.92, .06, .06, 0, .88, .25), D], [bx(.92, .06, .06, 0, .88, -.25), D]];
+  for (const [lx, lz] of [[-.4, -.2], [.4, -.2], [-.4, .2], [.4, .2]]) L.push([bx(.05, .6, .05, lx, .3, lz), 0x3a3d42]);
+  for (let i = 0; i < 9; i++) L.push([bx(.86, .012, .012, 0, .86, -.21 + i * .0525), 0xb6bcc4]);
+  L.push([cyl(.09, .02, -.62, .8, 0, 0, 0, 12), 0xd63a2e], [cyl(.06, .02, -.62, .83, .14, 0, 0, 12), 0xf2c94c]);
+  prop(L, x, z, 0, pmat(.45, .35), sbox(.47, .43, .27, x, .43, z));
+  GRILL.coal = mesh(new THREE.PlaneGeometry(.84, .44), new THREE.MeshStandardMaterial({ color: 0x2a1408, emissive: 0xff5a12, emissiveIntensity: .2, roughness: 1 }), x, .845, z, false); GRILL.coal.rotation.x = -Math.PI / 2;
+  const pg = new THREE.CylinderGeometry(.06, .06, .024, 14), pm = new THREE.MeshStandardMaterial({ color: 0x6b3a1e, roughness: .8 });
+  for (const lx of [-.25, 0, .25]) { const m = mesh(pg, pm, x + lx, .877, z - .03, false); GRILL.pat.push({ m, x: x + lx, z: z - .03, t: 1 }); }
+}
+{ // a stack of parcels by the door for the courier
+  const { x, z } = PARCELS, C = 0xc8975a, T = 0xe9d8a8, L = [];
+  for (const [lx, ly, lz, w, h, d, r] of [[0, .15, 0, .5, .3, .4, 0], [-.05, .41, .02, .4, .22, .34, .2], [.42, .12, -.05, .34, .24, .3, -.3], [.02, .6, 0, .3, .16, .26, -.15]]) L.push([bx(w, h, d, lx, ly, lz, 0, r), C], [bx(w * .18, h + .005, d + .005, lx, ly, lz, 0, r), T]);
+  prop(L, x, z, 0, pmat(.85), sbox(.4, .34, .25, x + .15, .34, z));
+}
+// one tool for each job, held in the right hand (the clipboard in the left), and the parcel carried in both
+const TOOLG = {
+  hammer: bake([[cyl(.016, .3, 0, .09, 0, 0, 0, 10), 0x9a6a3a], [bx(.036, .042, .13, 0, .245, .025), 0x3a3d42], [bx(.03, .036, .04, 0, .245, -.06), 0x2b2c30]]),
+  spatula: bake([[cyl(.012, .22, 0, .07, 0, 0, 0, 8), 0x1f2024], [bx(.02, .01, .05, 0, .18, .02, .5), 0xb6bcc4], [bx(.09, .005, .1, 0, .2, .08, .2), 0xc9ced6]]),
+  clipboard: bake([[bx(.012, .3, .22, 0, .1, .05), 0x8a5a32], [bx(.014, .27, .19, 0, .095, .05), 0xf4f2ec], [bx(.018, .02, .07, 0, .25, .05), 0xb6bcc4], [bx(.016, .006, .14, 0, .04, .05), 0x9aa1a8], [bx(.016, .006, .14, 0, .07, .05), 0x9aa1a8], [bx(.016, .006, .1, 0, .1, .03), 0x9aa1a8]]),
+  parcel: bake([[bx(.38, .26, .3, 0, 0, 0), 0xc8975a], [bx(.07, .265, .305, 0, 0, 0), 0xe9d8a8], [bx(.385, .03, .1, 0, .12, 0), 0xe9d8a8]]),
+};
+TOOLG.hammer.scale(1.25, 1.25, 1.25);
+const TOOLM = pmat(.55, .15);
+const HAND_PL = new THREE.Vector3(.005, -.175, .016);
+function handPoseL(d, outP, outQ) {
+  const b = d.parts.foreL; outQ.set(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w);
+  outP.copy(HAND_PL).applyQuaternion(outQ).add(b.position); outQ.multiply(HAND_Q); return outP;
+}
+// where each job happens. Spots face the way the person works (yaw 0 faces +z)
+const toward = (x, z, tx, tz, h = 1) => ({ x, z, yaw: Math.atan2(tx - x, tz - z), h });
+const PICKUP = { x: PARCELS.x, z: PARCELS.z - .8, yaw: 0, pickup: true };
+const JOBS = {
+  worker: { title: 'Builder', act: 'hammer', tool: 'hammer', stay: [10, 18], shift: [50, 80], brk: [20, 35],
+    spots: [{ x: WORKSITE.x - .8, z: WORKSITE.z - 1.7 + .78, yaw: Math.PI, h: .75 }, { x: WORKSITE.x - 1.9, z: WORKSITE.z - 1.7 + .78, yaw: Math.PI, h: 1.2 }, { x: WORKSITE.x + 4.6, z: WORKSITE.z + 2 + .8, yaw: Math.PI, h: .8 }] },
+  chef: { title: 'Cook', act: 'cook', tool: 'spatula', stay: [40, 60], shift: [100, 160], brk: [15, 25], food: true, spots: [{ x: GRILL.x, z: GRILL.z - .72, yaw: 0, h: .9 }] },
+  scientist: { title: 'Scientist', act: 'write', tool: 'clipboard', stay: [12, 20], near: true, shift: [50, 80], brk: [20, 35],
+    spots: [toward(9, -9.2, LP.x, LP.z), toward(32.6, -8.2, TARGET.x, TARGET.z), toward(-10, -23.4, BAG.x, BAG.z), toward(-31, 7.2, SEESAW.x, SEESAW.z), toward(-13.4, -6, TP.x, TP.z), toward(-20.4, -43.5, FAN.x, FAN.z)] },
+  police: { title: 'Police officer', act: 'watch', stay: [2, 4], shift: [70, 110], brk: [15, 25], patrol: true,
+    spots: [[-12, 8], [14, 3], [30, -14], [16, -30], [-6, -36], [-14, -46], [-38, -46], [-40, -12]].map(([x, z]) => ({ x, z, yaw: null })) },
+  delivery: { title: 'Courier', act: 'parcel', stay: [1.3, 1.6], shift: [60, 100], brk: [15, 25], courier: true,
+    spots: [PICKUP, toward(44.2, 3.4, 46, 6), toward(-31.5, 17.6, -31.5, 19.5), toward(WORKSITE.x + 2.6, WORKSITE.z + 3.5, WORKSITE.x + 2.6, WORKSITE.z + 2.7), toward(-6.5, 13.6, -8, 15.5), toward(21, 23.9, 22, 26)] },
+  hoodie: { title: 'Student' }, varsity: { title: 'Athlete' }, ninja: { title: 'Ninja' },
+};
+// the grill's counter, where people wait for a burger, and the seats you eat at (the picnic table and the cafe table)
+const COUNTER = { x: GRILL.x, z: GRILL.z + .82, yaw: Math.PI };
+for (const S of SEATS) { if (Math.hypot(S.x + 40, S.z - 20) < 1.5) S.eat = { tx: -40, tz: 20, y: .79 }; else if (Math.hypot(S.x + 31.5, S.z - 19.5) < 1.4) S.eat = { tx: -31.5, tz: 19.5, y: .755 }; }
+const PLATEG = bake([[cyl(.13, .012, 0, .006, 0, 0, 0, 20), 0xf4f2ec], [cyl(.06, .03, 0, .03, 0, 0, 0, 14), 0xd89a4a], [cyl(.062, .014, 0, .052, 0, 0, 0, 14), 0x6b3a1e], [cyl(.064, .006, 0, .062, 0, 0, 0, 14), 0x6fb83a], [cyl(.058, .028, 0, .078, 0, 0, 0, 14, .03), 0xe0a85a]]);
+const LEFT = []; // parcels set down at drop points, cleared after a while
+const JOB_LINES = {
+  worker: { work: ['Almost done with this wall.', 'Measure twice, cut once.', 'Hard work, this.', 'One more brick...'], back: ['Back to the wall.', 'Right, back to work.'] },
+  chef: { work: ['Burgers, fresh off the grill!', 'Who wants lunch?', 'Smells good, right?', 'Hot and tasty!'], serve: ['Order up!', 'Here you go!', 'Enjoy!', 'One burger, coming up!'], back: ['Grill time!', 'Back to the grill.'] },
+  scientist: { work: ['Fascinating...', 'Hmm, the numbers check out.', 'Noting that down.', 'Interesting results.', 'Most curious...'], back: ['Back to the lab work.', 'Now, where was I?'] },
+  police: { work: ['All quiet here.', 'Keeping the yard safe.', 'Nothing to see here.'], cop: ['Police! Break it up!', 'Hey! Stop right there!', "What's going on here?!", 'Police! Freeze!'], copWarn: ['Calm down!', 'Easy now!', "Don't make me call backup!", 'Hands where I can see them!'], copDone: ['Move along.', 'All clear.', 'Stay out of trouble.'], back: ['Back on patrol.'] },
+  delivery: { work: ['Busy day!', 'So many parcels...'], pickup: ['Next parcel!', 'Another one.', 'Got it!'], deliver: ['Delivery!', 'Parcel for you!', 'Signed, sealed, delivered!', 'Special delivery!'], back: ['Back on the road!'] },
+  any: { hungry: ["I'm starving!", 'Lunch time!', 'My tummy is rumbling.', 'Time for a bite.'], order: ['One burger, please!', "What's cooking?", "I'll have the usual."], thanks: ['Thanks!', 'Yum, thank you!', 'Smells great!'],
+    ate: ['Mmm, that was good!', 'So full!', 'Delicious!'], tired: ['*yawn* I need a rest.', 'So tired...', 'Time for a nap.'], rested: ['Ah, much better.', 'Feeling fresh!', 'What a nice nap.'], brk: ['Break time!', 'Time for a breather.'] },
+};
+Object.assign(sfx, {
+  hammer(p) { const k = near(p); noise(.05, 'bandpass', 2600, 1700, .5 * k, 3); tone(1650, .07, .05 * k, 'triangle', 1250); },
+  sizzle(p) { noise(1.1, 'highpass', 4200, 5600, .06 * near(p), .6); },
+  scribble(p) { noise(.12, 'bandpass', 3800, 3000, .05 * near(p), 2); },
+  parcel(p) { noise(.09, 'lowpass', 600, 160, .45 * near(p)); },
+});
+const Jobs = {
+  init(d) {
+    const def = JOBS[d.look.role], sleepy = d.persona.name === 'Sleepy';
+    d.need = { food: rand(5, 45), energy: sleepy ? rand(28, 55) : rand(50, 100) };
+    d.job = def && def.spots ? { def, spot: null, at: 0, shiftEnd: 0, brkEnd: simT + rand(6, 18), carry: false, pi: (Math.random() * def.spots.length) | 0, i: 0 } : null;
+  },
+  title: d => d.player ? '' : (JOBS[d.look.role] || {}).title || '',
+  // the cook, if they're at the grill right now
+  cook() { const S = JOBS.chef.spots[0]; for (const o of dummies) if (o.job && o.job.def.food && o.mind && o.mind.mode === 'job' && o.state === 'up' && !o.dead && Math.hypot(o.parts.pelvis.position.x - S.x, o.parts.pelvis.position.z - S.z) < 2.5) return o; return null; },
+  taken(S, d) { const o = S.by; return o && o !== d && !o.dead && o.job && o.job.spot === S && o.mind && o.mind.mode === 'job'; },
+  pick(d) {
+    const J = d.job, sp = J.def.spots;
+    if (J.def.courier) { if (!J.carry) return PICKUP; const drops = sp.filter(s => s !== PICKUP && s !== J.last); return drops[(Math.random() * drops.length) | 0]; }
+    if (J.def.patrol) { J.pi = (J.pi + 1) % sp.length; return sp[J.pi]; }
+    const free = sp.filter(s => s !== J.spot && !Jobs.taken(s, d)); if (!free.length) return sp[0];
+    if (J.def.near) { const p = d.parts.pelvis.position; free.sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)); return free[(Math.random() * Math.min(2, free.length)) | 0]; }
+    return free[(Math.random() * free.length) | 0];
+  },
+  toWork(d) {
+    const M = d.mind, J = d.job, pel = d.parts.pelvis.position;
+    if (!J.spot || Jobs.taken(J.spot, d)) J.spot = Jobs.pick(d);
+    M.mode = 'job'; M.atSpot = false; M.working = false; M.t = 60; M.stuckT = 0; M.lastX = pel.x; M.lastZ = pel.z; return true;
+  },
+  stop(d, brk) {
+    const M = d.mind, J = d.job; M.mode = 'idle'; M.t = rand(.5, 1.5); M.working = false; M.atSpot = false;
+    if (J) { J.began = false; if (J.spot && J.spot.by === d) J.spot.by = null; if (!J.def.courier) J.spot = null; if (brk) { J.shiftEnd = 0; J.brkEnd = simT + rand(...J.def.brk); say(d, 'brk', true); } }
+  },
+  // a free moment: eat if hungry, sit down if tired, go to work if it's time
+  next(d) {
+    const M = d.mind, N = d.need, J = d.job;
+    if (!N || d.armGone || d.noLegs || dropped(d) || d.sore || d.legShot.L || d.legShot.R) return false;
+    if (N.food > 70 && Jobs.goEat(d)) return true;
+    if (N.energy < 25 && Jobs.goRest(d)) return true;
+    if (J) {
+      if (simT < J.shiftEnd) return Jobs.toWork(d);
+      if (simT > J.brkEnd) { J.shiftEnd = simT + rand(...J.def.shift); if (J.brkEnd > 30) say(d, 'back', true); return Jobs.toWork(d); }
+    }
+    return false;
+  },
+  reserved: (S, d) => S.res && S.res !== d && !S.res.dead && S.res.mind && S.res.mind.seat === S && (S.res.mind.mode === 'seat' || S.res.mind.mode === 'food' || S.res.state === 'sit'),
+  seatFor(d, eat) {
+    const p = d.parts.pelvis.position; let best = null, bd = 1e9;
+    for (const S of SEATS) {
+      if (S.sync) S.sync(); if (!!S.eat !== eat || !seatFree(S) || Jobs.reserved(S, d)) continue;
+      // (at the sturdy picnic table if there's room, the cafe table's loose chairs after that)
+      const q = Math.hypot(S.x - p.x, S.z - p.z) + (S.eat && S.eat.y < .78 ? 10 : 0); if (q < bd && q < 90) { bd = q; best = S; }
+    }
+    return best;
+  },
+  goEat(d) {
+    const M = d.mind, S = Jobs.seatFor(d, true); if (!S) return false;
+    const C = Jobs.cook(), pel = d.parts.pelvis.position;
+    if (d.job && d.job.spot && d.job.spot.by === d) d.job.spot.by = null;
+    M.purpose = 'eat'; M.seat = S; S.res = d; M.stuckT = 0; M.lastX = pel.x; M.lastZ = pel.z; M.atCounter = false; M.waitT = 0; M.noCookT = 0; M.ordered = M.served = false;
+    // (time enough to walk there across the yard)
+    const far = Math.hypot(S.x - pel.x, S.z - pel.z);
+    if (C && C !== d) { M.mode = 'food'; M.t = 60; } else { M.mode = 'seat'; M.t = 25 + far * 1.2; }
+    say(d, 'hungry', true); return true;
+  },
+  goRest(d) {
+    const M = d.mind, S = Jobs.seatFor(d, false); if (!S) return false;
+    const pel = d.parts.pelvis.position;
+    if (d.job && d.job.spot && d.job.spot.by === d) d.job.spot.by = null;
+    M.purpose = 'rest'; M.seat = S; S.res = d; M.mode = 'seat'; M.t = 25 + Math.hypot(S.x - pel.x, S.z - pel.z) * 1.2; M.stuckT = 0; M.lastX = pel.x; M.lastZ = pel.z;
+    say(d, 'tired', true); return true;
+  },
+  // every step: hunger goes up, energy goes down (faster when running about), and anything left over is cleared
+  tick(d, dt) {
+    const N = d.need, M = d.mind; if (!N) return;
+    const busy = M.mode === 'fight' || M.mode === 'flee' || M.mode === 'respond' ? 2.5 : M.mode === 'job' && M.working ? 1.4 : 1;
+    if (!(M.purpose === 'eat' && d.state === 'sit')) N.food = Math.min(100, N.food + dt * .4);
+    if (d.state !== 'sit') N.energy = Math.max(0, N.energy - dt * .25 * (d.persona.name === 'Sleepy' ? 1.7 : 1) * busy);
+    if (M.purpose && d.state !== 'sit' && M.mode !== 'seat' && M.mode !== 'food') { M.purpose = null; }
+    if (M.mode !== 'job' && M.working) M.working = false;
+    const J = d.job;
+    if (J && J.carry && !d.active) { J.carry = false; Jobs.leaveParcel(d, true); }
+  },
+  // sitting down to eat or rest: the plate empties, or they nod off until they're rested
+  sitting(d, dt) {
+    const M = d.mind, N = d.need; if (!N) return;
+    if (M.purpose === 'eat') { N.food = Math.max(0, N.food - dt * 8); if (N.food < 2 && M.t > .1) M.t = .05; }
+    else if (M.purpose === 'rest') {
+      N.energy = Math.min(100, N.energy + dt * 4.5); if (N.energy > 97 && M.t > .1) M.t = .05;
+      const p = d.parts.pelvis.position; Mind.glance(d, p.x + Math.sin(d.yaw) * .6, p.y - .7, p.z + Math.cos(d.yaw) * .6, .3);
+    } else N.energy = Math.min(100, N.energy + dt * 1.2);
+  },
+  rose(d, done) {
+    const M = d.mind;
+    if (done && M.purpose === 'eat') { say(d, 'ate', true); M.happyT = simT + 3.5; d.express('happy', 2.5); }
+    else if (done && M.purpose === 'rest') { say(d, 'rested', true); M.happyT = simT + 2; }
+    if (M.seat && M.seat.res === d) M.seat.res = null;
+    M.purpose = null;
+  },
+  crouch(d) { const M = d.mind, J = d.job; return M.mode === 'job' && M.working && J ? (J.def.courier ? .5 : J.spot && J.spot.h < .8 ? .18 : 0) : 0; },
+  stuck(d, dt) {
+    const M = d.mind, pel = d.parts.pelvis.position;
+    if ((M.stuckT += dt) > 3) { M.stuckT = 0; const moved = Math.hypot(pel.x - M.lastX, pel.z - M.lastZ); M.lastX = pel.x; M.lastZ = pel.z; return moved < .45; }
+    return false;
+  },
+  work(d, dt, walk) {
+    const M = d.mind, J = d.job, N = d.need, pel = d.parts.pelvis.position;
+    if (!J) { M.mode = 'idle'; M.t = 1; return; }
+    M.t = 60;
+    if ((simT > J.shiftEnd && !J.carry) || N.food > 88 || N.energy < 12) return Jobs.stop(d, true);
+    if (!J.spot || Jobs.taken(J.spot, d)) { J.spot = Jobs.pick(d); M.atSpot = false; }
+    const S = J.spot; S.by = d;
+    const dx = S.x - pel.x, dz = S.z - pel.z, dist = Math.hypot(dx, dz);
+    if (!M.atSpot) {
+      M.working = false;
+      if (dist < .5) { M.atSpot = true; J.at = rand(...J.def.stay); if (!J.began) { J.began = true; J.shiftEnd = Math.max(J.shiftEnd, simT + rand(...J.def.shift)); } }
+      else {
+        // stuck on the way (or the spot is out of reach): try the next one
+        if (Jobs.stuck(d, dt)) { if (++J.i > 2) { J.i = 0; J.spot = Jobs.pick(d); } }
+        Mind.steer(d, dx, dz, dt); d.want.speed = dist < 1.4 ? walk * .6 : walk * (J.def.patrol ? .9 : dist > 12 ? 1.3 : 1.05);
+        if (J.def.patrol && M.lookT <= 0 && Math.random() < dt * .5) { const a = d.yaw + rand(-1, 1); Mind.glance(d, pel.x + Math.sin(a) * 8, 1.2, pel.z + Math.cos(a) * 8, rand(.8, 1.6)); }
+        return;
+      }
+    }
+    if (dist > 1.1) { M.atSpot = false; return; } // pushed off the spot: walk back to it
+    J.i = 0; d.want.speed = 0;
+    const yaw = S.yaw ?? d.yaw; d.faceTo = yaw;
+    const facing = Math.abs(wrapA(yaw - d.yaw)) < .45;
+    M.working = facing && !J.def.patrol;
+    if (facing) J.at -= dt;
+    if (J.def.patrol) { if (M.lookT <= 0) { const a = d.yaw + rand(-1.6, 1.6); Mind.glance(d, pel.x + Math.sin(a) * 9, rand(.8, 1.6), pel.z + Math.cos(a) * 9, rand(.7, 1.3)); } }
+    else if (M.lookT <= 0) Mind.glance(d, S.x + Math.sin(yaw) * .7, S.h || 1, S.z + Math.cos(yaw) * .7, rand(.6, 1.4));
+    if (M.working && Math.random() < dt / 24) say(d, 'work');
+    if (J.at <= 0) {
+      if (J.def.courier) {
+        if (S.pickup) { J.carry = true; sfx.parcel(pel); say(d, 'pickup'); }
+        else { J.carry = false; J.last = S; Jobs.leaveParcel(d); say(d, 'deliver', true); }
+      }
+      M.atSpot = false; M.working = false; if (S.by === d) S.by = null; J.spot = Jobs.pick(d);
+    }
+  },
+  // hungry: queue at the grill for a burger, then sit down at a table with it
+  food(d, dt, walk) {
+    const M = d.mind, pel = d.parts.pelvis.position, S = M.seat, C = Jobs.cook();
+    if (!S || !seatFree(S)) { M.mode = 'idle'; M.t = rand(.5, 1.5); return; }
+    // (the cook stepped away: wait a moment, then just go and sit down)
+    if (!C && !M.served) { if ((M.noCookT += dt) > 4) { M.mode = 'seat'; M.t = 40; return; } } else M.noCookT = 0;
+    const dx = COUNTER.x - pel.x, dz = COUNTER.z - pel.z, dist = Math.hypot(dx, dz);
+    if (!M.atCounter) {
+      if (dist > .75) { if (Jobs.stuck(d, dt)) { M.mode = 'seat'; M.t = 40; return; } Mind.steer(d, dx, dz, dt); d.want.speed = dist < 1.6 ? walk * .6 : walk * 1.1; return; }
+      M.atCounter = true; M.waitT = 0;
+    }
+    d.want.speed = 0; d.faceTo = COUNTER.yaw; M.waitT += dt;
+    if (C) { const h = C.parts.head.position; Mind.glance(d, h.x, h.y, h.z, .4); }
+    if (M.waitT > .5 && !M.ordered) { M.ordered = true; say(d, 'order', true); }
+    if (M.waitT > 2.4 && !M.served && C) { M.served = true; C.sayT = 0; say(C, 'serve', true); if (C.an) C.an.flipNow = true; }
+    if (M.waitT > 3.8) { say(d, 'thanks', true); M.mode = 'seat'; M.t = 40; M.atCounter = false; M.happyT = simT + 2.5; M.stuckT = 0; M.lastX = pel.x; M.lastZ = pel.z; }
+  },
+  // the police come running to trouble instead of running from it
+  hear(d, x, z, kind, dist) {
+    const M = d.mind;
+    if (/^(shot|boom|bang|scream|fight|ko)$/.test(kind)) M.alertT = simT + 2.5; else M.huhT = simT + 2.2;
+    const J = d.job;
+    if (!J || !J.def.patrol || dropped(d) || d.armGone || d.noLegs || d.sore || M.mode === 'fight' || dist > 45 || !/^(shot|boom|bang|scream|fight|ko)$/.test(kind)) return false;
+    if (d.state === 'sit') standUp(d);
+    if (M.mode !== 'respond') { d.sayT = 0; say(d, 'cop', true); d.express('angry', 1.5); }
+    if (J.spot && J.spot.by === d) J.spot.by = null;
+    M.mode = 'respond'; M.goal = [x, z]; M.t = 12; M.atSpot = false; M.working = false; M.alertT = simT + 3;
+    return true;
+  },
+  respond(d, dt) {
+    const M = d.mind, pel = d.parts.pelvis.position, pl = player, fight = pl && !pl.dead && !pl.inCar && pl.fightT > 0;
+    if (M.t <= 0 || dropped(d)) { say(d, 'copDone', true); M.mode = 'idle'; M.t = rand(1, 2); return; }
+    const q = fight ? pl.parts.pelvis.position : null, gx = q ? q.x : M.goal[0], gz = q ? q.z : M.goal[1], dx = gx - pel.x, dz = gz - pel.z, dist = Math.hypot(dx, dz);
+    if (fight) M.t = Math.max(M.t, 5);
+    if (dist > 4.5) { Mind.steer(d, dx, dz, dt); d.want.speed = 3.3 * d.persona.speed; }
+    else { d.want.speed = 0; d.faceTo = Math.atan2(dx, dz); if (Math.random() < dt * .3) say(d, 'copWarn'); }
+    M.alertT = Math.max(M.alertT || 0, simT + .5);
+    if (pl && Math.hypot(pl.parts.pelvis.position.x - pel.x, pl.parts.pelvis.position.z - pel.z) < 20) { const h = pl.parts.head.position; Mind.glance(d, h.x, h.y, h.z, .4); }
+    else Mind.glance(d, gx, 1, gz, .4);
+  },
+  leaveParcel(d, fell) {
+    const p = d.parts.pelvis.position, f = fell ? 0 : .55, m = mesh(TOOLG.parcel, TOOLM, p.x + Math.sin(d.yaw) * f, .13, p.z + Math.cos(d.yaw) * f);
+    m.rotation.y = d.yaw + rand(-.4, .4); LEFT.push({ m, t: simT + 45 }); sfx.parcel(m.position);
+    while (LEFT.length > 6) LEFT.shift().m.removeFromParent();
+  },
+  gone(d) { for (const k of ['toolM', 'boxM', 'icon', 'plateM']) if (d[k]) d[k].removeFromParent(); if (d.job && d.job.spot && d.job.spot.by === d) d.job.spot.by = null; },
+  reset() { for (const l of LEFT.splice(0)) l.m.removeFromParent(); for (const S of SEATS) S.res = null; for (const J of Object.values(JOBS)) if (J.spots) for (const s of J.spots) s.by = null; },
+  // what they're doing, as a word for the scanner and an icon for over their head
+  mood(d) {
+    const M = d.mind; if (!M || d.player) return ['', null];
+    if (d.deceased || d.dead) return ['', null];
+    if (d.ko) return ['Out cold', null];
+    if (M.mode === 'fight') return ['Angry', 'angry'];
+    if (d.state === 'crawl' || dropped(d)) return ['Hurt', null];
+    if (!d.active) return ['Knocked down', null];
+    if (M.mode === 'respond') return ['Alert', 'alert'];
+    if (simT < (M.alertT || 0)) return ['Alert', 'alert'];
+    if (M.mode === 'flee' || M.mode === 'dodge') return ['Scared', null];
+    if (M.mode === 'film') return ['Filming', null];
+    if (d.sore) return ['Hurt', null];
+    if (M.mode === 'go' || simT < (M.huhT || 0)) return ['Confused', 'huh'];
+    if (d.state === 'sit') {
+      if (M.purpose === 'eat') return ['Eating', 'food'];
+      if (M.purpose === 'rest' || d.persona.name === 'Sleepy') return ['Resting', 'zzz'];
+    }
+    if (M.mode === 'food' || (M.mode === 'seat' && M.purpose === 'eat')) return ['Hungry', 'food'];
+    if (M.mode === 'seat' && M.purpose === 'rest') return ['Tired', 'zzz'];
+    if (simT < (M.happyT || 0)) return ['Happy', 'heart'];
+    if (M.mode === 'job' && d.job) { const J = d.job; if (J.def.patrol) return ['On patrol', null]; if (M.working && J.def.food) return ['Cooking', 'food']; return ['Working', M.working || J.carry ? 'gear' : null]; }
+    if (d.state === 'sit') return ['Sitting', null];
+    if (M.mode === 'chat') return ['Chatting', null];
+    return ['Idle', null];
+  },
+  scanFx(d) {
+    if (!d.mind || d.player) return [];
+    const [m] = Jobs.mood(d), N = d.need, out = m && !d.ko ? [[m, '', 'What they are doing right now']] : [];
+    if (N && !d.deceased) { if (N.food > 60) out.push(['Hungry', '', 'They will get something to eat soon']); if (N.energy < 30) out.push(['Tired', '', 'They need a sit down soon']); }
+    return out;
+  },
+};
+// the arms at work: swinging a hammer, flipping burgers, writing on a clipboard, carrying a parcel
+const JA = { hDa: -.95, hDz: .12, hDy: .1, hDf: -.2, hUa: -2.05, hUz: .25, hUy: .25, hUf: -1.75, cA: -.62, cZ: .15, cY: .15, cF: -1.05, cFf: -1.65, wLa: -.4, wLz: -.42, wLy: -.35, wLf: -1.3, wRa: -.62, wRz: .45, wRy: .35, wRf: -1.45, kA: -1.05, kF: -.9 };
+const hammerCurve = u => u < .62 ? smooth(u / .62) : u < .73 ? 1 - smooth((u - .62) / .11) : 0;
+function jobArms(d, A, Q, dt) {
+  if (d.player || !d.mind) return;
+  const M = d.mind, J = d.job, act = M.mode === 'job' && M.working && J ? J.def.act : null, carry = !!(J && (J.carry || act === 'parcel')), free = 1 - A.hold;
+  A.jw = (A.jw || 0) + ((act && act !== 'parcel' && act !== 'watch' ? 1 : 0) - (A.jw || 0)) * Math.min(1, dt * 5);
+  A.cw = (A.cw || 0) + ((carry ? 1 : 0) - (A.cw || 0)) * Math.min(1, dt * 6);
+  if (act && act !== 'parcel' && act !== 'watch') A.ja = act;
+  if (free < .01) return;
+  const aR = PIDX.armR, fR = PIDX.foreR, aL = PIDX.armL, fL = PIDX.foreL;
+  const set = (a, f, rx, rz, ry, fx, k) => { _aqa.copy(Q[2]).multiply(aq(rx, rz, ry, _aqb)); nlerpQ(Q[a], _aqa, k, Q[a]); _aqa.multiply(aq(fx, 0, 0, _aqb)); nlerpQ(Q[f], _aqa, k, Q[f]); };
+  if (A.cw > .01) { const k = A.cw * free; set(aL, fL, JA.kA, .03, 0, JA.kF, k); set(aR, fR, JA.kA, -.03, 0, JA.kF, k); }
+  if (A.jw < .01) return;
+  const k = A.jw * free;
+  A.jt = (A.jt || 0) + dt;
+  if (A.ja === 'hammer') {
+    const P = .95, u0 = ((A.jt - dt) % P) / P, u = (A.jt % P) / P, up = hammerCurve(u);
+    set(aR, fR, JA.hDa + (JA.hUa - JA.hDa) * up, JA.hDz + (JA.hUz - JA.hDz) * up, JA.hDy + (JA.hUy - JA.hDy) * up, JA.hDf + (JA.hUf - JA.hDf) * up, k);
+    if (k > .8 && u0 < .73 && u >= .73) A.strike = true;
+  } else if (A.ja === 'cook') {
+    if (A.flipNow || (A.flipT = (A.flipT ?? 2) - dt) <= 0) { A.flipNow = false; A.flipT = rand(2.2, 3.8); A.flip = .35; }
+    const fl = A.flip > 0 ? Math.sin(Math.PI * (1 - A.flip / .35)) : 0; if (A.flip > 0 && (A.flip -= dt) <= 0) A.flipped = true;
+    set(aR, fR, JA.cA - .25 * fl, JA.cZ, JA.cY, JA.cF + (JA.cFf - JA.cF) * fl, k);
+  } else if (A.ja === 'write') {
+    set(aL, fL, JA.wLa, JA.wLz, JA.wLy, JA.wLf, k);
+    set(aR, fR, JA.wRa, JA.wRz, JA.wRy, JA.wRf + Math.sin(A.jt * 11) * .06 * (Math.sin(A.jt * 1.3) > -.3 ? 1 : 0), k);
+  }
+}
+// tools in hand, the parcel in the arms, plates on the tables, the grill cooking, and the icons over everyone's heads
+const ICON_K = ['alert', 'huh', 'zzz', 'gear', 'food', 'heart', 'angry'];
+const ICON = (() => {
+  const C = { alert: '#ffc21a', huh: '#3aa0ff', zzz: '#8a72f0', gear: '#5f7f9e', food: '#ff8a2a', heart: '#ff5fa2', angry: '#e0443a' };
+  const draw = k => ctex(128, 140, g => {
+    g.lineJoin = 'round'; g.lineCap = 'round';
+    // a round badge with a little point underneath, in the style of the KO! sign
+    g.beginPath(); g.arc(64, 60, 50, 0, Math.PI * 2); g.moveTo(50, 104); g.lineTo(64, 128); g.lineTo(78, 104); g.closePath(); g.fillStyle = '#17191e'; g.fill();
+    g.beginPath(); g.arc(64, 60, 43, 0, Math.PI * 2); g.moveTo(55, 100); g.lineTo(64, 116); g.lineTo(73, 100); g.closePath(); g.fillStyle = C[k]; g.fill();
+    g.fillStyle = '#fff'; g.strokeStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const txt = (s, size, y = 64, col = '#fff') => { g.font = `900 ${size}px "Barlow Condensed", Impact, sans-serif`; g.lineWidth = 8; g.strokeStyle = '#17191e'; g.strokeText(s, 64, y); g.fillStyle = col; g.fillText(s, 64, y); };
+    if (k === 'alert') txt('!', 80, 66, '#17191e');
+    else if (k === 'huh') txt('?', 76, 64);
+    else if (k === 'zzz') { g.font = '900 40px "Barlow Condensed", Impact, sans-serif'; g.fillStyle = '#fff'; g.fillText('Z', 46, 74); g.font = '900 32px "Barlow Condensed", Impact, sans-serif'; g.fillText('z', 68, 58); g.font = '900 24px "Barlow Condensed", Impact, sans-serif'; g.fillText('z', 86, 42); }
+    else if (k === 'gear') {
+      g.beginPath(); for (let i = 0; i < 16; i++) { const a0 = i / 16 * Math.PI * 2, r = i % 2 ? 22 : 31; g.lineTo(64 + Math.cos(a0 - .12) * r, 60 + Math.sin(a0 - .12) * r); g.lineTo(64 + Math.cos(a0 + .12) * r, 60 + Math.sin(a0 + .12) * r); } g.closePath(); g.fill();
+      g.beginPath(); g.arc(64, 60, 10, 0, Math.PI * 2); g.fillStyle = C.gear; g.fill();
+    } else if (k === 'food') {
+      g.lineWidth = 6; g.beginPath(); for (const fx of [40, 48, 56]) { g.moveTo(fx, 34); g.lineTo(fx, 52); } g.moveTo(40, 52); g.quadraticCurveTo(48, 62, 56, 52); g.moveTo(48, 58); g.lineTo(48, 88); g.stroke();
+      g.beginPath(); g.moveTo(80, 32); g.quadraticCurveTo(94, 44, 86, 64); g.lineTo(80, 64); g.closePath(); g.fill(); g.lineWidth = 7; g.beginPath(); g.moveTo(81, 64); g.lineTo(81, 88); g.stroke();
+    } else if (k === 'heart') { g.beginPath(); g.moveTo(64, 88); g.bezierCurveTo(28, 66, 34, 34, 54, 36); g.bezierCurveTo(60, 37, 63, 42, 64, 46); g.bezierCurveTo(65, 42, 68, 37, 74, 36); g.bezierCurveTo(94, 34, 100, 66, 64, 88); g.fill(); }
+    else if (k === 'angry') { g.lineWidth = 8; for (const [cx, cy, a] of [[50, 46, 0], [78, 46, 1], [50, 74, 3], [78, 74, 2]]) { g.beginPath(); g.arc(cx + (a === 1 || a === 2 ? 14 : -14), cy + (a > 1 ? 14 : -14), 14, a * Math.PI / 2, a * Math.PI / 2 + Math.PI / 2); g.stroke(); } }
+  });
+  const mat = Object.fromEntries(ICON_K.map(k => [k, new THREE.SpriteMaterial({ map: draw(k), depthWrite: false, transparent: true, toneMapped: false })]));
+  const s = new THREE.Sprite(mat.alert); s.visible = false; scene.add(s); // kept hidden: the warm-up sends it to the graphics card
+  return { mat };
+})();
+const _jv = new THREE.Vector3(), _jq = new THREE.Quaternion(), _jv2 = new THREE.Vector3(), _jq2 = new THREE.Quaternion();
+function jobVisuals(dt, t) {
+  let cooking = 0;
+  for (const d of dummies) {
+    if (d.player || !d.mind) continue;
+    const M = d.mind, J = d.job, A = d.an, up = d.active && d.state === 'up' && !d.dead && !d.far;
+    // the tool in hand while they work
+    const tk = up && A && A.jw > .3 && J && J.def.tool && !(J.def.tool === 'clipboard' ? d.lost.foreL || d.lost.armL : d.lost.foreR || d.lost.armR) ? J.def.tool : null;
+    if (tk) {
+      if (!d.toolM) d.toolM = mesh(TOOLG[tk], TOOLM, 0, 0, 0, true);
+      if (d.toolK !== tk) { d.toolM.geometry = TOOLG[tk]; d.toolK = tk; }
+      d.toolM.visible = true; (tk === 'clipboard' ? handPoseL : handPose)(d, d.toolM.position, d.toolM.quaternion);
+      if (tk === 'hammer' && A.strike) { A.strike = false; _jv.set(0, .245, .09).applyQuaternion(d.toolM.quaternion).add(d.toolM.position); sfx.hammer(_jv); emit(_jv, { color: 0xc9a77c, life: .4, size: .12, grow: 1.4, vy: .6, op: .55 }); if (Math.random() < .35) emit(_jv, { color: 0xffe2a0, add: true, star: true, life: .1, size: .14 }); }
+      if (tk === 'clipboard' && Math.random() < dt * .5) sfx.scribble(d.toolM.position);
+      if (tk === 'spatula') cooking = 1;
+    } else if (d.toolM) d.toolM.visible = false;
+    if (A) A.strike = false;
+    // the parcel, between their hands
+    const box = up && J && J.carry && A && A.cw > .4;
+    if (box) {
+      if (!d.boxM) d.boxM = mesh(TOOLG.parcel, TOOLM, 0, 0, 0, true);
+      handPose(d, _jv, _jq); handPoseL(d, _jv2, _jq2); d.boxM.position.copy(_jv).add(_jv2).multiplyScalar(.5); d.boxM.position.y += .06;
+      d.boxM.rotation.set(0, d.yaw, 0); d.boxM.visible = true;
+    } else if (d.boxM) d.boxM.visible = false;
+    // a burger on the table in front of them while they eat
+    const S = d.seat, plate = d.state === 'sit' && M.purpose === 'eat' && S && S.eat;
+    if (plate) {
+      if (!d.plateM) d.plateM = mesh(PLATEG, TOOLM, 0, 0, 0, true);
+      const vx = S.eat.tx - S.x, vz = S.eat.tz - S.z, l = Math.hypot(vx, vz) || 1, fx = Math.sin(S.yaw), fz = Math.cos(S.yaw), k = S.eat.y > .78 ? .42 : Math.max(.1, l - .26);
+      d.plateM.position.set(S.x + (S.eat.y > .78 ? fx : vx / l) * k, S.eat.y, S.z + (S.eat.y > .78 ? fz : vz / l) * k);
+      const eaten = 1 - clamp(d.need.food / 70, 0, 1); d.plateM.scale.set(1, Math.max(.15, 1 - eaten * .85), 1); d.plateM.visible = true;
+    } else if (d.plateM) d.plateM.visible = false;
+    // flip a burger when the cook flicks the spatula
+    if (A && A.flipped) { A.flipped = false; const P = GRILL.pat[(Math.random() * 3) | 0]; if (P.t >= 1) P.t = 0; }
+    // the icon over their head
+    const [, ik] = Jobs.mood(d);
+    const show = state.icons && ik && !d.far && !d.ko && !d.dead && !d.deceased && !(d.bubble && d.bubbleT > 0) && !(d.recS && d.recS.visible) && !d.lost.head;
+    if (!show) { if (d.icon) d.icon.visible = false; d.iconK = null; continue; }
+    if (!d.icon) { d.icon = new THREE.Sprite(ICON.mat[ik]); d.icon.renderOrder = 3; scene.add(d.icon); }
+    if (d.iconK !== ik) { d.icon.material = ICON.mat[ik]; d.iconK = ik; d.iconT = 0; }
+    d.iconT += dt; const u = Math.min(1, d.iconT / .32), pop = u < 1 ? Math.sin(u * Math.PI * .5) * (1 + .35 * Math.sin(u * Math.PI)) : 1;
+    const h = d.parts.head.position, bob = Math.sin(t * 2.6 + d.id) * .03 + (ik === 'zzz' ? Math.sin(t * 1.4 + d.id) * .03 : 0);
+    const far = 1 + clamp((camera.position.distanceTo(h) - 4) / 26, 0, 1) * .8;
+    d.icon.position.set(h.x, h.y + .36 + .22 * far + bob, h.z); d.icon.scale.set(.46 * pop * far, .5 * pop * far, 1); d.icon.visible = true;
+  }
+  ICON.mat.gear.rotation = t * 1.2; ICON.mat.zzz.rotation = Math.sin(t * 1.4) * .12; ICON.mat.alert.rotation = Math.sin(t * 9) * .06;
+  // the grill: coals glow while the cook is at it, burgers hop when flipped, smoke rises and it sizzles
+  GRILL.on += (cooking - GRILL.on) * Math.min(1, dt * 1.5);
+  GRILL.coal.material.emissiveIntensity = .2 + GRILL.on * (.9 + .25 * Math.sin(t * 7) + .15 * Math.sin(t * 13.3));
+  for (const P of GRILL.pat) {
+    if (P.t < 1) P.t = Math.min(1, P.t + dt / .55);
+    const u = P.t; P.m.position.y = .877 + Math.sin(u * Math.PI) * .2; P.m.rotation.x = u < 1 ? u * Math.PI : 0;
+  }
+  if (GRILL.on > .3 && (GRILL.smokeT -= dt) <= 0) { GRILL.smokeT = rand(.12, .25); emit(V3.set(GRILL.x + rand(-.35, .35), .95, GRILL.z + rand(-.15, .1)), { color: 0xd8d4cc, life: rand(1.4, 2.2), size: rand(.18, .3), grow: 2.6, vy: rand(.5, .8), vx: rand(-.1, .1), drag: .4, op: .35 * GRILL.on }); }
+  if (GRILL.on > .5 && (GRILL.sizT -= dt) <= 0) { GRILL.sizT = rand(1.5, 2.6); sfx.sizzle(V3.set(GRILL.x, .9, GRILL.z)); }
+  for (let i = LEFT.length - 1; i >= 0; i--) if (simT > LEFT[i].t) { LEFT[i].m.removeFromParent(); LEFT.splice(i, 1); }
+}
 // pick up whatever is within reach in front of someone: a loose prop or another person
 function reachAhead(d) {
   const c = d.parts.chest.position, fx = Math.sin(d.yaw), fz = Math.cos(d.yaw);
@@ -5736,7 +6173,7 @@ const TOOLS = [
   { id: 'sword', name: 'Sword', tip: 'A longsword in both hands. Tap or hold Attack to swing; Spin cuts everyone round you', need: 0, i: '<path d="M20.5 3.5l-.6 3.9-9.6 9.6-3.3-3.3 9.6-9.6z"/><path d="M5.2 12.3l6.5 6.5M8.4 15.6l-3.9 3.9"/><circle cx="3.7" cy="20.3" r="1.3"/>' },
 ];
 const TOOL_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '='];
-const state = { kos: store.get('kos', 0), all: store.get('all', false), tool: 'grab', run: false, gore: store.get('gore', true) };
+const state = { kos: store.get('kos', 0), all: store.get('all', false), tool: 'grab', run: false, gore: store.get('gore', true), icons: store.get('icons', true) };
 const unlocked = t => state.all || state.kos >= t.need;
 const seen = new Set(TOOLS.filter(unlocked).map(t => t.id));
 const icon = p => `<svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true">${p}</svg>`;
@@ -5806,13 +6243,13 @@ function renderScan() {
     scParts.forEach(s => s.setAttribute('fill', 'rgba(255,255,255,.18)')); return;
   }
   const st = d.deceased ? 'Dead' : d.ko ? 'Out cold' : d.grabbed ? 'Being carried' : d.state === 'sit' ? 'Sitting' : d.state === 'down' || d.state === 'flop' ? 'On the ground' : d.state === 'getup' ? 'Getting up' : d.state === 'crawl' ? 'Crawling' : d.state === 'stumble' ? 'Stumbling' : d.speed > 4.6 ? 'Running' : d.speed > .4 ? 'Walking' : 'Standing';
-  $('#scWho').textContent = `${d.player ? 'You' : `#${d.id} · ${d.persona.name}`} · ${st}`;
+  $('#scWho').textContent = `${d.player ? 'You' : `#${d.id} · ${d.persona.name}${Jobs.title(d) ? ' ' + Jobs.title(d).toLowerCase() : ''}`} · ${st}`;
   const hp = d.deceased ? 0 : d.avg();
   setBar('Hp', hp, hpCol(hp)); setBar('St', d.deceased ? 0 : d.stamina, d.stamina > 35 ? '#4fb3ff' : '#ff8a2a'); setBar('Ba', d.active ? d.balance : 0, d.balance > 60 ? '#b48cff' : '#ff8a2a');
   $('#scHeart').textContent = d.deceased ? 'Heart stopped' : `Heart rate ${Math.round(d.bpm)} bpm`;
   for (const el of scParts) { const n = el.dataset.p, c = d.cond[n]; el.setAttribute('fill', hpCol(c)); el.firstChild.textContent = d.lost[n] ? `${PART_LABEL[n]}: lost` : `${PART_LABEL[n]}: ${hpTxt(c, n)} ${Math.round(c)}%`; }
-  const fx = d.effects();
-  $('#scFx').innerHTML = fx.length ? fx.map(([t, w, why]) => `<span title="${why}">${t}${w ? ' · ' + w : ''}</span>`).join('') : '<span class="ok">Feeling fine</span>';
+  const fx = d.effects(), chip = ([t, w, why]) => `<span title="${why}">${t}${w ? ' · ' + w : ''}</span>`;
+  $('#scFx').innerHTML = Jobs.scanFx(d).map(chip).join('') + (fx.length ? fx.map(chip).join('') : '<span class="ok">Feeling fine</span>');
   const inj = PART_NAMES.filter(n => d.cond[n] <= 70).sort((a, b) => d.cond[a] - d.cond[b]), more = inj.length - 5;
   $('#scList').innerHTML = inj.length ? inj.slice(0, more > 0 ? 4 : 5).map(n => { const c = d.cond[n], t = d.healIn(n); const lab = PART_LABEL[n];
     return `<li><i style="background:${hpCol(c)}"></i><span>${lab[0].toUpperCase() + lab.slice(1)} · ${d.lost[n] ? 'Lost' : hpTxt(c, n)}</span><b>${d.deceased ? 'with Revive' : d.ko ? 'after waking' : t < 1 ? 'nearly fine' : `fine in ${Math.ceil(t)} s`}</b></li>`; }).join('') + (more > 0 ? `<li class="none">+${more + 1} more bruised parts</li>` : '') : '<li class="none">No injuries.</li>';
@@ -6618,12 +7055,15 @@ function resetYard() {
   for (const r of rockets.splice(0)) scene.remove(r.obj);
   for (const b of balloons.slice()) popBalloon(b, true);
   for (const d of dummies.slice()) d.remove();
-  clearWeaponMess(); clearGore(); buildCrates(); resetLoose(); resetCritters(); spawnStart(); toast('Yard reset', 'small');
+  clearWeaponMess(); clearGore(); buildCrates(); resetLoose(); resetCritters(); Jobs.reset(); spawnStart(); toast('Yard reset', 'small');
 }
+function setIcons(on) { state.icons = on; store.set('icons', on); $('#iconLbl').textContent = on ? 'On' : 'Off'; $('#bIcons').setAttribute('aria-pressed', on); }
+setIcons(state.icons);
 $('#labMenu').addEventListener('click', e => {
   const b = e.target.closest('button[data-ev]'); if (!b) return; const id = b.dataset.ev; initAudio();
   if (id === 'sound') return setMute(!muted);
   if (id === 'gore') { setGore(!state.gore); toast(state.gore ? 'Blood and gore on' : 'Blood and gore off', 'small'); return; }
+  if (id === 'icons') { setIcons(!state.icons); toast(state.icons ? 'Head icons on' : 'Head icons off', 'small'); return; }
   if (id === 'full') return toggleFull();
   openMenu(null);
   if (id === 'reset') resetYard();
@@ -7532,7 +7972,7 @@ const STEP = 1 / 60, chainUp = new THREE.Vector3(0, 1, 0);
 let last = performance.now(), acc = 0, failed = false, scanT = 0;
 const flopBtn = $('#bFlop');
 function visuals(dt, t) {
-  stepParticles(dt); weaponVisuals(dt); phones(t); carVisuals(dt, t); critterVisuals(dt, t); refreshDrive();
+  stepParticles(dt); weaponVisuals(dt); phones(t); jobVisuals(dt, t); carVisuals(dt, t); critterVisuals(dt, t); refreshDrive();
   for (let i = flashes.length - 1; i >= 0; i--) { const f = flashes[i]; f.t += dt; const k = f.t / .45; if (k >= 1) { scene.remove(f.m); f.m.material.dispose(); flashes.splice(i, 1); continue; } f.m.scale.setScalar(f.R * (.2 + k * .75)); f.m.material.opacity = .9 * (1 - k); }
   boomLight.intensity *= Math.exp(-dt * 9);
   FAN.blades.rotation.z -= dt * 14 * FAN.p;

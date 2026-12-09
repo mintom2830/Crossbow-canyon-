@@ -97,6 +97,18 @@ The people's 3D models are in `flop-lab/models/`, so serve the `flop-lab` folder
   - They wander, chat with each other, sit on benches and greet you.
   - They dodge things thrown at them, run from bombs, react to loud noises, and avoid the yard's dangerous machines.
   - Short speech bubbles show what they say.
+- Everyone has **something to do**, and needs that come and go:
+  - The builder hammers away at a brick wall going up on the building site south of the plaza, and at a plank on the sawhorse.
+  - The cook grills burgers at the grill in the park: the coals glow, smoke rises, it sizzles, and the burgers hop over when flipped.
+  - The scientist goes round the test machines (the launch pad, the target, the punching bag, the seesaw, the trampoline and the fan) with a clipboard, taking notes.
+  - The courier carries parcels from the pile by the door to drop points round the yard and sets them down there.
+  - The police officer walks a patrol round the plaza. A fight, a gunshot, a scream or a bang brings them running instead of sending them away: they shout, come close, keep an eye on you until it's over and then say "Move along."
+  - The student, the athlete and the ninja have the day off: they wander, chat and sit about.
+  - Workers work a shift, take a break, then go back to it. Each one holds their tool while they work.
+  - People get hungry. They walk to the grill, wait at the counter, order, get a burger from the cook and eat it at the picnic table (or the café table if it's full), with the plate on the table in front of them. No cook at the grill means they bring their own.
+  - People get tired, faster when they run about (the sleepy one fastest), and nap on a bench with their head nodding until they're rested.
+- An **icon over each head** shows what they're up to: ! alert (a loud noise, or the police on their way), ? confused (something to look into, or dizzy), Zzz resting, a gear working, a fork and knife eating or cooking, a heart happy and an anger mark fighting. The icons pop in, bob and grow a little with distance so you can read them across the yard. They hide while the person talks or films. Head icons in the Lab menu turns them off.
+- The scanner names each person's job and shows their mood, and whether they're hungry or tired.
 - You can **punch** people. With empty hands (the Grab tool), walk up to someone and the Use button (E) turns into **Punch**, with a fist on it.
   - Each tap throws a jab with one hand, then the other, and your hands come up in a guard for a moment after. A punch lands on the head, chest or stomach, hurts, and rocks them back.
   - Once a fight starts you go into first person with your gloved fists up in front of you, and you go back to the view from behind a few seconds after it ends.
@@ -154,7 +166,8 @@ The people's 3D models are in `flop-lab/models/`, so serve the `flop-lab` folder
   - a 12 m steel tower with stairs and a long slide, a 20 m stone tower, and a brick wall with a door that swings open and eases shut
   - a boxing ring with bouncy ropes, parked vehicles, and sports cars you can drive
   - a launch pad, a trampoline, a giant fan, a crate stack, a wrecking ball, a spinning sweeper arm and a train
-- A park with trees, rocks, a picnic table, a café table and chairs, barrels, balls and a push cart.
+- A park with trees, rocks, a picnic table, a café table and chairs, a grill, barrels, balls and a push cart.
+- A building site at the south edge of the plaza: a brick wall going up, a sawhorse with a plank, a pallet of bricks, a toolbox, cones and a sign. A pile of parcels by the door.
 - A physics test track:
   - ice, concrete and rubber ramps, each with its own friction
   - real steps, and a lift that rides up to a high deck
