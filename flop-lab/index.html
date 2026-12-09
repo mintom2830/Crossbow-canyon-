@@ -349,14 +349,14 @@ body.driving #right,body.driving #left,body.driving #joy,body.driving #slotBox,b
       <li>In a fist fight you go into first person with your fists up. Keep tapping Punch for a jab, cross, hook and uppercut, look at the face or lower to pick head or body, and hold Block to cover up</li>
       <li>Kick (K) to hit the head, body or legs, whichever you look at; three leg kicks sweep someone over. Takedown (the Crouch button in a fight, or Ctrl) puts them on the ground with you on top: punch down at them, then Get up</li>
       <li>Fall goes limp, Push shoves whoever is in front of you, View switches between first person and the view from behind</li>
-      <li>Drag to look around, pinch or scroll to zoom</li>
+      <li>Drag to look around, pinch or scroll to zoom. Every button works while another finger is on the stick, on Fire or dragging the view</li>
       <li>Tap the tool at the bottom to pick another, then tap a dummy. Knock dummies out to unlock bigger tools. The knife, sword, pistol and shotgun are free from the start</li>
       <li>With the knife or the sword, the Use button turns into Attack: tap it to swing, hold it to keep swinging. Each blade has its own skill (B): the sword's Spin whirls the blade round you, the knife's Dash darts you forward through everyone in your way. Every weapon glows with its own aura: cyan pistol, orange shotgun, violet knife, gold sword</li>
       <li>Picking up the knife or the sword takes you into first person with the blade in your right hand and your left hand up. Attack sweeps it across the view; whoever you hit flashes white and the damage pops up over them</li>
       <li>Picking up the pistol or the shotgun takes you into first person with the gun in your hands, and the buttons come down to a big Fire, Aim, Crouch, Run and Jump. Fire shoots at the crosshair: hold it to keep firing, and drag on it to turn. Tap Aim to raise the sights and again to lower them. The gun reloads by itself when it's empty. With a blade the big button is Attack</li>
       <li>Shoot or cut someone and they drop on the spot. After a few seconds they get up, press a hand to where it hit and stagger away slowly. A bullet through the heart kills them on the spot when blood and gore is on</li>
       <li>With blood and gore on, a blade cuts people apart piece by piece: an arm or leg comes off, and you can cut that piece again at the elbow, knee or ankle. Keep cutting the body and it comes apart in half (the sword does it in two blows)</li>
-      <li>Walk up to a car and tap Drive (E) to get in. Gas and Brake are the pedals at the lower right (Brake backs you up once you've stopped), the arrows at the lower left steer, and the handbrake slides the back round. Crashes dent the car and knock panels off; Respawn gives you a fixed car where you are</li>
+      <li>Walk up to a car and tap Drive (E) to get in. Gas and Brake are the pedals at the lower right (Brake backs you up once you've stopped), the arrows at the lower left steer, and the handbrake slides the back round. Drag the screen to look around the car, even while you hold Gas and steer. Crashes dent the car, smash its lamps and knock panels off; Respawn gives you a fixed car where you are</li>
       <li>Dogs, cats and pigeons live in the yard and the town. Dogs come over and follow you, cats keep their distance, and pigeons fly off when you get close. With empty hands, Use turns into Pet next to a dog or a cat</li>
       <li>Climb the tower and take the slide, hop in the boxing ring, or stand in front of the giant fan. Follow the path south of the plaza into town, with streets of tall buildings</li>
       <li class="desk-only">E use · G grab and throw · Ctrl crouch · F push · X fall · C view · V scan · R revive · H reload · in a car: W gas, S brake, A and D steer, Space handbrake, H horn, C view, R respawn, E get out · right mouse button aim (or block in a fist fight) · B block · 1–9, 0, - tools · T tools · L lab</li>
@@ -5666,7 +5666,9 @@ function applyTool(hit, rdir, tapped) {
 }
 const ptrs = new Map(); let gest = null;
 // dragging turns the view (more slowly down the sights)
-function lookBy(dx, dy) { const k = 1 - .45 * smooth(VM.ads); cam.yaw -= dx * .0065 * k; cam.pitch = clamp(cam.pitch + dy * .005 * k, fp ? -1.2 : .05, 1.35); }
+function lookBy(dx, dy) {
+  if (DRIVE.car) { DRIVE.lyaw = wrapA(DRIVE.lyaw - dx * .0065); DRIVE.lpitch = clamp(DRIVE.lpitch + dy * .005, -.3, .9); DRIVE.lookT = 0; return; }
+  const k = 1 - .45 * smooth(VM.ads); cam.yaw -= dx * .0065 * k; cam.pitch = clamp(cam.pitch + dy * .005 * k, fp ? -1.2 : .05, 1.35); }
 canvas.addEventListener('pointerdown', e => {
   initAudio(); hideHint(); closeMenus();
   canvas.setPointerCapture(e.pointerId);
@@ -5752,8 +5754,26 @@ function pickTool(id) {
   if (!unlocked(t)) { toast(`${t.name} unlocks at ${t.need} KOs`, 'small'); return false; }
   const was = state.tool; state.tool = id; renderTools(); showTip(); refreshUse(); gunView(was, id); return true;
 }
+// a game button acts the moment a finger lands on it. A phone only sends a click for a tap while no other finger is on the
+// screen, so with clicks alone nothing answered while a thumb held the stick, Fire or the view. Mouse and keyboard still click.
+const PRESS = { el: null, id: null, armed: false, t: -1e9 };
+function touchPress(e, el) {
+  if (e.pointerType !== 'touch' && e.pointerType !== 'pen') return false;
+  PRESS.el = el; PRESS.id = e.pointerId; PRESS.armed = true; PRESS.t = performance.now(); el.__pressT = PRESS.t; return true;
+}
+function onPress(el, fn) {
+  el.addEventListener('pointerdown', e => { if (touchPress(e, el)) fn(e); });
+  el.addEventListener('click', e => { if (performance.now() - (el.__pressT ?? -1e9) < 3000) { el.__pressT = -1e9; return; } fn(e); });
+}
+// when that finger lifts, the click the phone sends lands on whatever is under it by then (a menu that has just opened, say),
+// so it is dropped; a new finger coming down means the next click is a real one
+addEventListener('pointerdown', e => { if (PRESS.armed && e.pointerId !== PRESS.id) PRESS.armed = false; }, true);
+addEventListener('click', e => {
+  if (!PRESS.armed) return; PRESS.armed = false;
+  if (performance.now() - PRESS.t < 2000 && PRESS.el && !PRESS.el.contains(e.target)) { e.stopPropagation(); e.preventDefault(); }
+}, true);
 $('#toolGrid').addEventListener('click', e => { const b = e.target.closest('.tool'); if (b) { initAudio(); if (pickTool(b.dataset.t)) openMenu(null); } });
-$('#slot').addEventListener('click', () => { initAudio(); hideHint(); openMenu('tools'); });
+onPress($('#slot'), () => { initAudio(); hideHint(); openMenu('tools'); });
 function updateKO() {
   const nx = TOOLS.find(t => !unlocked(t));
   if (!nx) { $('#uName').textContent = 'Every tool unlocked'; $('#uNum').textContent = `${state.kos} KOs`; $('#meter').style.width = '100%'; return; }
@@ -6625,42 +6645,42 @@ function toggleFull() {
 if (fsReq && (document.fullscreenEnabled || document.webkitFullscreenEnabled)) $('#bFull').hidden = false;
 document.addEventListener('fullscreenchange', showFull); document.addEventListener('webkitfullscreenchange', showFull); addEventListener('resize', showFull);
 document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => openMenu(null)));
-$('#bTools').addEventListener('click', () => { initAudio(); hideHint(); openMenu('tools'); });
-$('#bLab').addEventListener('click', () => { initAudio(); hideHint(); openMenu('lab'); });
-$('#bScan').addEventListener('click', () => { hideHint(); toggleScan(); });
+onPress($('#bTools'), () => { initAudio(); hideHint(); openMenu('tools'); });
+onPress($('#bLab'), () => { initAudio(); hideHint(); openMenu('lab'); });
+onPress($('#bScan'), () => { hideHint(); toggleScan(); });
 $('#scX').addEventListener('click', () => toggleScan(false));
-$('#bRev').addEventListener('click', () => { initAudio(); hideHint(); reviveAll(); });
-$('#bFlop').addEventListener('click', () => { initAudio(); hideHint(); toggleFlop(); });
+onPress($('#bRev'), () => { initAudio(); hideHint(); reviveAll(); });
+onPress($('#bFlop'), () => { initAudio(); hideHint(); toggleFlop(); });
 $('#bPush').addEventListener('pointerdown', e => { e.preventDefault(); initAudio(); hideHint(); push(); });
-$('#bView').addEventListener('click', () => { hideHint(); setView(!fp); });
-$('#bRun').addEventListener('click', () => { initAudio(); hideHint(); setRun(!state.run); });
-$('#bCrouch').addEventListener('click', () => { initAudio(); hideHint(); if (fistMode()) takedown(); else setCrouch(!state.crouch); });
+onPress($('#bView'), () => { hideHint(); setView(!fp); });
+onPress($('#bRun'), () => { initAudio(); hideHint(); setRun(!state.run); });
+onPress($('#bCrouch'), () => { initAudio(); hideHint(); if (fistMode()) takedown(); else setCrouch(!state.crouch); });
 // with the sword the button is pressed, not clicked: it swings at once, and keeps swinging while it is held
 // the sword swings as soon as Attack goes down and keeps swinging while it is held; the click that comes when it is let go is skipped
 // a gun fires the same way, and a thumb held on Fire can slide about to aim while it keeps firing
 let atkHold = false, atkUp = -1e9, atkPt = null;
 function atkDown(e) {
-  refreshUse(); if (!bladeUse() && !gunUse() && !fistUse()) return;
+  refreshUse(); if (!bladeUse() && !gunUse() && !fistUse()) return false;
   atkHold = true; if (gunUse()) { atkPt = { id: e.pointerId, x: e.clientX, y: e.clientY }; try { e.currentTarget.setPointerCapture(e.pointerId); } catch (er) {} }
-  doUse();
+  doUse(); return true;
 }
 function atkMove(e) { if (!atkHold || !atkPt || e.pointerId !== atkPt.id) return; const dx = e.clientX - atkPt.x, dy = e.clientY - atkPt.y; atkPt.x = e.clientX; atkPt.y = e.clientY; lookBy(dx, dy); }
 function atkEnd() { if (atkHold) atkUp = performance.now(); atkHold = false; atkPt = null; }
 for (const b of [$('#bUse')]) {
-  b.addEventListener('pointerdown', e => { initAudio(); hideHint(); atkDown(e); }); b.addEventListener('pointermove', atkMove);
+  b.addEventListener('pointerdown', e => { initAudio(); hideHint(); if (!atkDown(e) && touchPress(e, b)) doUse(); }); b.addEventListener('pointermove', atkMove);
   for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, atkEnd);
 }
 // (the click that follows that press is not a second swing)
-$('#bUse').addEventListener('click', () => { if (performance.now() - atkUp < 600) { atkUp = -1e9; return; } doUse(); });
-$('#bSkill').addEventListener('click', () => { hideHint(); useSkill(); });
-$('#bAim').addEventListener('click', () => { initAudio(); hideHint(); setAim(!VM.aim); });
+$('#bUse').addEventListener('click', () => { if (performance.now() - atkUp < 600) { atkUp = -1e9; return; } const b = $('#bUse'); if (performance.now() - (b.__pressT ?? -1e9) < 3000) { b.__pressT = -1e9; return; } doUse(); });
+onPress($('#bSkill'), () => { hideHint(); useSkill(); });
+onPress($('#bAim'), () => { initAudio(); hideHint(); setAim(!VM.aim); });
 { const B = $('#bKick'), up = () => { FV.kickBtn = false; };
   B.addEventListener('pointerdown', e => { initAudio(); hideHint(); FV.kickBtn = true; try { B.setPointerCapture(e.pointerId); } catch (er) {} kickPerson(); });
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) B.addEventListener(ev, up); }
 { const B = $('#bBlock'), up = () => { FV.btn = false; };
   B.addEventListener('pointerdown', e => { initAudio(); hideHint(); FV.btn = true; try { B.setPointerCapture(e.pointerId); } catch (er) {} });
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) B.addEventListener(ev, up); }
-$('#bGrab').addEventListener('click', () => { initAudio(); hideHint(); grabOrThrow(); });
+onPress($('#bGrab'), () => { initAudio(); hideHint(); grabOrThrow(); });
 function setMute(m) { muted = m; store.set('muted', m); if (master) master.gain.value = m ? 0 : .7; $('#sndLbl').textContent = m ? 'Off' : 'On'; $('#bSnd').setAttribute('aria-pressed', !m); }
 setMute(muted);
 addEventListener('keydown', e => {
@@ -7032,7 +7052,7 @@ function petAnimal(a) {
 }
 
 // ---- cars
-const CARS = [], CARBITS = [], DRIVE = { car: null, view: 0, camYaw: 0, gas: false, brake: false, left: false, right: false, hand: false, shake: 0, told: false, eng: null };
+const CARS = [], CARBITS = [], DRIVE = { car: null, view: 0, camYaw: 0, gas: false, brake: false, left: false, right: false, hand: false, shake: 0, told: false, eng: null, lyaw: 0, lpitch: 0, lookT: 9 };
 const CAR = { s: 2.3, lift: .55, wheelR: .368, wheelX: .82, wheelZ: 1.27, wheelY: .368, rest: .3, stiff: 40, mass: 650, power: 3400, vmax: 50, brake: 26, gripF: 1.4, gripB: 1.5, gripHand: .62 };
 const CAR_HOME = [[-9, 17, Math.PI / 2], [11, 21, -Math.PI / 2], [-40, -104, Math.PI], [40, -110, Math.PI], [-120, -140, 0], [0, 26, Math.PI / 2]];
 // the panels a crash can knock off, by where they are on the car (car coordinates: front +z, its left +x, ground y = 0)
@@ -7073,7 +7093,13 @@ function carKit(g) {
   const body = sub(lists[lists.length - 1]);
   // the dark inside: cabin, engine bay and boot, seen where a panel has come off
   const inside = mergeGeos([new THREE.BoxGeometry(1.56, .72, 2.1).translate(0, .72, -.25), new THREE.BoxGeometry(1.46, .4, 1.12).translate(0, .55, 1.38), new THREE.BoxGeometry(1.46, .4, .78).translate(0, .6, -1.62)]);
-  return { mat, body, wheels, panels, inside, insideMat: new THREE.MeshStandardMaterial({ color: 0x141518, roughness: .9 }) };
+  // glossy paint with a clear coat, so the sky and the town shine in it and the dark windows read as glass
+  const paint = new THREE.MeshPhysicalMaterial({ map: mat.map, color: mat.color, normalMap: mat.normalMap || null, roughness: .3, metalness: .22, clearcoat: 1, clearcoatRoughness: .06, envMapIntensity: 1.15 });
+  if (mat.normalMap) paint.normalScale.copy(mat.normalScale);
+  mat.roughness = .5; mat.metalness = .3;
+  const K = { mat: paint, wheelMat: mat, body, wheels, panels, inside, insideMat: new THREE.MeshStandardMaterial({ color: 0x141518, roughness: .9 }) };
+  K.det = carDetailKit(K);
+  return K;
 }
 function mergeGeos(list) {
   const pos = [], nrm = [], ix = []; let o = 0;
@@ -7082,12 +7108,145 @@ function mergeGeos(list) {
 }
 const carGround = new CANNON.Material('car');
 world.addContactMaterial(new CANNON.ContactMaterial(carGround, groundMat, { friction: .45, restitution: .05 }));
+
+// ---- car detail: glossy paint and glass, lamps that work, number plates, exhaust breath and backfires, tyre smoke ----
+// The lamps are strips laid over the model's painted ones: rays find the surface at a few points along each, at load time.
+// Points are on the car's left half (x > 0), mirrored for the right; dz is the way the ray goes (+1: from behind)
+const LAMP_DEF = [
+  { kind: 'head', pts: [[.84, .805], [.74, .795], [.64, .776], [.57, .762]], hh: [.03, .028, .022, .016], dz: -1 },
+  { kind: 'indF', pts: [[.895, .792], [.855, .802]], hh: [.022, .024], dz: -1 },
+  { kind: 'tail', pts: [[.78, .905], [.66, .905], [.54, .9], [.45, .896]], hh: [.026, .028, .026, .022], dz: 1 },
+  { kind: 'rev', pts: [[.43, .895], [.35, .89]], hh: [.02, .018], dz: 1 },
+  { kind: 'indR', pts: [[.85, .9], [.795, .904]], hh: [.022, .024], dz: 1 },
+  { kind: 'chmsl', pts: [[.16, 1.24], [0, 1.243], [-.16, 1.24]], hh: [.011, .012, .011], dz: 1, one: true },
+];
+// lens colours and how solid they are: off (a tint over the painted lamp under it), on, and (tail, third brake light) braking
+const LAMP_COL = {
+  head: [[.85, .9, .95, .16], [1, .97, .9, 1]], indF: [[.95, .58, .12, .22], [1, .62, .12, 1]], indR: [[.95, .58, .12, .22], [1, .62, .12, 1]],
+  tail: [[.6, .05, .04, .35], [.78, .07, .05, 1], [1, .13, .09, 1]], rev: [[1, 1, 1, .1], [1, 1, .97, 1]], chmsl: [[.4, .04, .04, .3], [.4, .04, .04, .3], [1, .12, .08, 1]],
+};
+const LAMP_BROKEN = [.05, .05, .06, .85], BRAKE_GLOW = [1, .38, .3];
+// glow size and strength when lit (braking for tail and third light)
+const LAMP_GLOW = { head: [.75, .55], indF: [.45, .8], indR: [.45, .8], tail: [.34, .28, .78, 1], rev: [.42, .55], chmsl: [.2, 0, .22, .8] };
+const LAMP_MAT = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+const PLATE_GEO = new THREE.PlaneGeometry(.46, .104), GLOW = particleLayer(true);
+function carDetailKit(K) {
+  const meshes = [new THREE.Mesh(K.body, K.mat), ...K.panels.map(q => { const m = new THREE.Mesh(q.geo, K.mat); m.position.copy(q.c); return m; })];
+  meshes.forEach(m => m.updateMatrixWorld(true));
+  const RC = new THREE.Raycaster(), o = new THREE.Vector3(), d = new THREE.Vector3();
+  const hit = (x, y, dz) => {
+    RC.set(o.set(x, y, -dz * 6), d.set(0, 0, dz)); const h = RC.intersectObjects(meshes, false)[0]; if (!h) return null;
+    const n = h.face.normal.clone(); if (n.z * dz > 0) n.negate(); return { p: h.point.clone(), n, host: meshes.indexOf(h.object) - 1 };
+  };
+  const lamps = [], Y = new THREE.Vector3(0, 1, 0), up = new THREE.Vector3();
+  for (const L of LAMP_DEF) for (const sd of L.one ? [1] : [1, -1]) {
+    const P = [], N = [], H = [], HH = [];
+    L.pts.forEach(([x, y], i) => { const h = hit(x * sd, y, L.dz); if (h) { P.push(h.p); N.push(h.n); H.push(h.host); HH.push(L.hh[i]); } });
+    if (P.length < 2) continue;
+    // a strip over the surface, a hair proud of it
+    const pos = [];
+    P.forEach((p, i) => { const n = N[i]; up.copy(Y).addScaledVector(n, -n.y).normalize(); const b = p.clone().addScaledVector(n, .006);
+      pos.push(...b.clone().addScaledVector(up, HH[i]).toArray(), ...b.clone().addScaledVector(up, -HH[i]).toArray()); });
+    const idx = []; for (let i = 0; i < P.length - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    const c = P.reduce((a, p) => a.add(p), new THREE.Vector3()).multiplyScalar(1 / P.length), n = N.reduce((a, q) => a.add(q), new THREE.Vector3()).normalize();
+    lamps.push({ kind: L.kind, side: sd, host: H[Math.floor(H.length / 2)], pos, idx, c, n, nv: P.length * 2 });
+  }
+  const plates = [[.585, 1], [.52, -1]].map(([y, dz]) => hit(0, y, dz)).filter(Boolean);
+  const exh = [1, -1].map(sd => hit(.585 * sd, .35, 1)).filter(Boolean);
+  return { lamps, plates, exh };
+}
+// a plate for each car: a white plate, a blue band, letters and numbers (made up, like the town)
+const PLATE_TXT = ['FLP 284', 'KX 31 AB', 'LAB 707', 'DZ 4512', 'RAG 019', 'TOY 88 T', 'MKL 360', 'YRD 221'];
+function plateTex(txt) {
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 58; const x = cv.getContext('2d');
+  x.fillStyle = '#f2f0e8'; x.fillRect(0, 0, 256, 58); x.strokeStyle = '#26272b'; x.lineWidth = 3; x.strokeRect(2.5, 2.5, 251, 53);
+  x.fillStyle = '#2b56b6'; x.fillRect(5, 5, 26, 48); x.fillStyle = '#fff'; x.font = '700 15px Barlow, system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('FL', 18, 41);
+  x.fillStyle = '#ffd34a'; for (let i = 0; i < 8; i++) { const a = i / 8 * 6.28; x.beginPath(); x.arc(18 + Math.cos(a) * 7, 18 + Math.sin(a) * 7, 1.4, 0, 6.3); x.fill(); }
+  x.fillStyle = '#17181b'; x.font = '700 40px Barlow, system-ui, sans-serif'; x.fillText(txt, 144, 31);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+const _lb = new THREE.Vector3(), _lx = new THREE.Vector3(), _ly = new THREE.Vector3(), _plm = new THREE.Matrix4();
+function addCarDetail(c, K) {
+  const D = K.det; c.lamps = []; if (!D) return;
+  const byHost = new Map(); for (const L of D.lamps) { if (!byHost.has(L.host)) byHost.set(L.host, []); byHost.get(L.host).push(L); }
+  for (const [h, list] of byHost) {
+    const off = h >= 0 ? K.panels[h].c : _zero3, pos = [], col = [], idx = []; let o = 0;
+    const g = new THREE.BufferGeometry();
+    for (const L of list) {
+      for (let i = 0; i < L.pos.length; i += 3) pos.push(L.pos[i] - off.x, L.pos[i + 1] - off.y, L.pos[i + 2] - off.z);
+      for (const i of L.idx) idx.push(i + o);
+      for (let i = 0; i < L.nv; i++) col.push(0, 0, 0, 0);
+      c.lamps.push({ L, host: h, start: o, g, at: L.c.clone().sub(off), st: -1, broken: false }); o += L.nv;
+    }
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); g.setIndex(idx);
+    const m = new THREE.Mesh(g, LAMP_MAT); m.renderOrder = 2; (h >= 0 ? c.panels[h].m : c.vis).add(m);
+    for (const lp of c.lamps) if (lp.g === g) lp.obj = m;
+  }
+  const pm = new THREE.MeshStandardMaterial({ map: plateTex(PLATE_TXT[CARS.length % PLATE_TXT.length]), roughness: .45, metalness: .15, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  for (const P of D.plates) {
+    const host = P.host >= 0 ? c.panels[P.host].m : c.vis, off = P.host >= 0 ? K.panels[P.host].c : _zero3, m = new THREE.Mesh(PLATE_GEO, pm);
+    // upright, facing out of the bumper
+    _lx.crossVectors(_ly.set(0, 1, 0), P.n).normalize(); _ly.crossVectors(P.n, _lx); _plm.makeBasis(_lx, _ly, P.n); m.quaternion.setFromRotationMatrix(_plm);
+    m.position.copy(P.p).sub(off).addScaledVector(P.n, .012); host.add(m);
+  }
+}
+// what each lamp should show now: 0 off, 1 on, 2 braking; and the glow it gives off
+function lampState(c, lp, t) {
+  if (lp.broken || (lp.host >= 0 && c.panels[lp.host].off)) return -2;
+  const k = lp.L.kind, occ = !!c.by && !c.dead;
+  if (k === 'head') return occ ? 1 : 0;
+  if (k === 'tail') return occ ? (c.brakeOn ? 2 : 1) : 0;
+  if (k === 'chmsl') return occ && c.brakeOn ? 2 : 0;
+  if (k === 'rev') return occ && c.revOn ? 1 : 0;
+  return (c.dead || c.flashT > 0) && t % .8 < .42 ? 1 : 0;
+}
+const _gp = new THREE.Vector3(), _lgn = new THREE.Vector3(), _gc = new THREE.Vector3(), _lgq = new THREE.Quaternion();
+function carLamps(c, dt, t) {
+  if (!c.lamps || !c.group.visible) return;
+  if (c.flashT > 0) c.flashT -= dt;
+  const camD = camera.position.distanceTo(c.group.position);
+  for (const lp of c.lamps) {
+    const st = lampState(c, lp, t);
+    if (st !== lp.st) {
+      lp.st = st; const C = st === -2 ? LAMP_BROKEN : LAMP_COL[lp.L.kind][Math.max(0, st)], A = lp.g.attributes.color;
+      for (let i = 0; i < lp.L.nv; i++) A.setXYZW(lp.start + i, C[0], C[1], C[2], C[3]);
+      A.needsUpdate = true;
+    }
+    if (st <= 0 || camD > 90) continue;
+    const G = LAMP_GLOW[lp.L.kind], size = st === 2 ? G[2] : G[0], str = st === 2 ? G[3] : G[1]; if (!str || GLOW.n >= PMAX) continue;
+    // lit lamps glow toward whoever looks at them
+    lp.obj.getWorldQuaternion(_lgq); _lgn.copy(lp.L.n).applyQuaternion(_lgq); lp.obj.localToWorld(_gp.copy(lp.at)); _gc.copy(camera.position).sub(_gp).normalize();
+    const f = _lgn.dot(_gc); if (f <= .05) continue;
+    _gp.addScaledVector(_lgn, .1); const C = st === 2 ? BRAKE_GLOW : LAMP_COL[lp.L.kind][st], j = GLOW.n++, a = str * Math.pow(f, .4);
+    GLOW.pos.array.set([_gp.x, _gp.y, _gp.z], j * 3); GLOW.col.array.set([C[0], C[1], C[2], a], j * 4); GLOW.sz.array.set([size * (1 + camD * .004), 0, 0], j * 3);
+  }
+}
+function glowDone() { GLOW.g.instanceCount = GLOW.n; if (GLOW.n) GLOW.pos.needsUpdate = GLOW.col.needsUpdate = GLOW.sz.needsUpdate = true; }
+// exhaust: a breath at idle, a cloud pulling away hard, and now and then a bang and a flame when you lift off at speed
+const _xb = new THREE.Vector3(), _xp = new THREE.Vector3();
+function carExhaust(c, dt) {
+  const D = CARK.kit && CARK.kit.det; if (!D || c !== DRIVE.car || c.dead) return;
+  const sp = DRIVE.speed || 0; _xb.set(0, 0, -1).applyQuaternion(c.group.quaternion);
+  if ((c.exhT = (c.exhT ?? 0) - dt) <= 0) {
+    const hard = c.gasOn && sp < 14; c.exhT = (hard ? .045 : c.gasOn ? .11 : .4) * rand(.8, 1.25);
+    for (const e of D.exh) {
+      c.vis.localToWorld(_xp.copy(e.p)); _xp.addScaledVector(_xb, .06);
+      emit(_xp, { color: hard ? 0xb9bcc0 : 0xd6d8db, life: rand(.5, .9) * (hard ? 1.4 : 1), size: hard ? rand(.2, .32) : rand(.1, .16), grow: 2.4, vx: _xb.x * 1.3 + rand(-.2, .2), vy: rand(.1, .45), vz: _xb.z * 1.3 + rand(-.2, .2), drag: 2.2, op: hard ? .3 : .14 });
+    }
+  }
+  if (c.wasGas && !c.gasOn && sp > 14 && Math.random() < .5) {
+    for (const e of D.exh) { c.vis.localToWorld(_xp.copy(e.p)); _xp.addScaledVector(_xb, .1);
+      for (let i = 0; i < 4; i++) emit(_xp, { color: i ? 0xffa23c : 0xfff0b0, add: true, star: i === 0, life: rand(.08, .16), size: rand(.22, .36), grow: 1, vx: _xb.x * 4 + rand(-.6, .6), vy: rand(-.2, .5), vz: _xb.z * 4 + rand(-.6, .6), drag: 6 }); }
+    noise(.07, 'lowpass', 1100, 180, .55 * near(_xp), 1); tone(70, .06, .18, 'square', 40);
+  }
+  c.wasGas = c.gasOn;
+}
 function addCar(x, z, yaw) {
   const K = CARK.kit; if (!K) return null;
   const group = new THREE.Group(), vis = new THREE.Group(); group.add(vis); vis.position.y = -CAR.lift; scene.add(group);
   const bodyGeo = K.body.clone(), bodyM = new THREE.Mesh(bodyGeo, K.mat); bodyM.castShadow = true; bodyM.receiveShadow = true; vis.add(bodyM);
   const inside = new THREE.Mesh(K.inside, K.insideMat); vis.add(inside);
-  const wheels = K.wheels.map(w => { const m = new THREE.Mesh(w.geo, K.mat); m.position.copy(w.c); m.rotation.order = 'YXZ'; m.castShadow = true; vis.add(m); return m; });
+  const wheels = K.wheels.map(w => { const m = new THREE.Mesh(w.geo, K.wheelMat); m.position.copy(w.c); m.rotation.order = 'YXZ'; m.castShadow = true; vis.add(m); return m; });
   const panels = K.panels.map(q => { const g = q.geo.clone(), m = new THREE.Mesh(g, K.mat); m.position.copy(q.c); m.castShadow = true; vis.add(m); return { q, m, g, hp: q.hp, off: false, b: null }; });
   for (const g of [bodyGeo, ...panels.map(p => p.g)]) { g.userData.orig = g.attributes.position.array.slice(); g.userData.nrm = g.attributes.normal.array.slice(); }
   const body = new CANNON.Body({ mass: CAR.mass, material: carGround, linearDamping: .02, angularDamping: .25 });
@@ -7107,7 +7266,7 @@ function addCar(x, z, yaw) {
   body.allowSleep = true; body.sleepSpeedLimit = .15; body.sleepTimeLimit = 1.5;
   const upd = veh.updateVehicle.bind(veh); veh.updateVehicle = dt => { if (body.sleepState !== CANNON.Body.SLEEPING) upd(dt); };
   const c = { group, vis, bodyM, bodyGeo, wheels, panels, body, veh, steer: 0, spin: [0, 0, 0, 0], dmg: 0, dead: false, by: null, home: [x, z, yaw], dents: [], smokeT: 0, skidT: 0, hitT: 0, slip: 0 };
-  body.userData = { car: c }; link(group, body); pickables.push(bodyM);
+  body.userData = { car: c }; link(group, body); pickables.push(bodyM); addCarDetail(c, K);
   body.addEventListener('collide', e => carHit(c, e));
   CARS.push(c); return c;
 }
@@ -7140,6 +7299,11 @@ function crash(c, h) {
   const p = V3.set(h.p[0], h.p[1], h.p[2]);
   sfx.thud(Math.min(30, h.v * 2), p); noise(.25 + Math.min(.4, h.v * .02), 'bandpass', 1500, 300, Math.min(.9, .2 + h.v * .05) * near(p), 1.1);
   if (big) noise(.5, 'highpass', 3000, 6000, .25 * near(p));
+  if (h.v > 6.5 && c.lamps) for (const L of c.lamps) {
+    if (L.broken || L.L.c.distanceTo(lp) > .5) continue; L.broken = true; const C = LAMP_COL[L.L.kind][1];
+    L.obj.localToWorld(_gp.copy(L.at)); noise(.18, 'highpass', 4500, 7000, .3 * near(_gp));
+    for (let i = 0; i < 7; i++) emit(_gp, { color: new THREE.Color(C[0], C[1], C[2]).getHex(), star: i % 2 === 0, add: i % 2 === 0, life: rand(.5, 1), size: rand(.04, .08), vx: rand(-2, 2), vy: rand(.5, 3), vz: rand(-2, 2), grav: 12, drag: .8 });
+  }
   for (let i = 0; i < Math.min(14, 3 + h.v); i++) emit(p, { color: i % 3 ? 0xcfd3d6 : 0xffd27a, add: i % 3 === 0, star: i % 3 === 0, life: rand(.25, .6), size: rand(.08, .2), vx: rand(-4, 4), vy: rand(1, 5), vz: rand(-4, 4), grav: 12, drag: 1 });
   if (c === DRIVE.car) { DRIVE.shake = Math.min(1.2, DRIVE.shake + h.v * .05); if (h.v > 7) ouch(); }
   alertAll(p, 22, 'smack');
@@ -7190,13 +7354,13 @@ function fixCar(c, x, z, yaw) {
   for (const B of CARBITS.slice()) if (B.c === c) dropBit(B);
   for (const pn of c.panels) { if (pn.off) { pn.m.removeFromParent(); c.vis.add(pn.m); pn.m.position.copy(pn.q.c); pn.m.quaternion.identity(); pn.off = false; } pn.hp = pn.q.hp; }
   for (const g of [c.bodyGeo, ...c.panels.map(p => p.g)]) { g.attributes.position.array.set(g.userData.orig); g.attributes.normal.array.set(g.userData.nrm); g.attributes.position.needsUpdate = g.attributes.normal.needsUpdate = true; g.computeBoundingSphere(); }
-  c.dmg = 0; c.dead = false; c.queue = [];
+  c.dmg = 0; c.dead = false; c.queue = []; if (c.lamps) for (const L of c.lamps) { L.broken = false; L.st = -9; }
   const b = c.body; b.wakeUp(); b.position.set(x, CAR.lift + .5, z); b.quaternion.setFromEuler(0, yaw, 0); b.velocity.set(0, 0, 0); b.angularVelocity.set(0, 0, 0);
   b.previousPosition && b.previousPosition.copy(b.position); if (b.ip) { b.ip.p.copy(b.position); b.ip.q.copy(b.quaternion); }
 }
 function respawnCar() {
   const c = DRIVE.car; if (!c) return; const p = c.body.position, s = freeSpot(p.x, p.z, 2.4) || [c.home[0], c.home[1]];
-  fixCar(c, s[0], s[1], carYaw(c)); DRIVE.camYaw = carYaw(c); sfx.ding();
+  fixCar(c, s[0], s[1], carYaw(c)); DRIVE.camYaw = carYaw(c); DRIVE.lyaw = DRIVE.lpitch = 0; sfx.ding();
 }
 // the nearest car you could get into
 function carNear() {
@@ -7213,9 +7377,9 @@ function enterCar(c) {
   player.carQ = player.list.map(b => b.quaternion.clone()); player.carYaw0 = carYaw(c); player.yawIn = player.yaw; player.carA = 0;
   for (const b of player.list) { b.carMask = b.collisionFilterMask; b.collisionFilterMask = 0; b.velocity.set(0, 0, 0); b.angularVelocity.set(0, 0, 0); }
   if (player.model) player.model.visible = false;
-  DRIVE.camYaw = carYaw(c); DRIVE.view = store.get('carView', 0); DRIVE.shake = 0;
+  DRIVE.camYaw = carYaw(c); DRIVE.view = store.get('carView', 0); DRIVE.shake = 0; DRIVE.lyaw = DRIVE.lpitch = 0; DRIVE.lookT = 9;
   document.body.classList.add('driving'); $('#drive').hidden = false;
-  tone(140, .08, .12, 'square', 90); engine(true);
+  tone(140, .08, .12, 'square', 90); engine(true); c.flashT = 1.6; tone(1800, .05, .05, 'square', 1800, .02); tone(1800, .05, .05, 'square', 1800, .22);
   if (!DRIVE.told) { DRIVE.told = true; toast(matchMedia('(pointer: coarse)').matches ? 'Gas to go, Brake to slow down or back up, the arrows to steer' : 'W to go, S to brake or back up, A and D to steer, Space for the handbrake', 'small'); }
 }
 function exitCar() {
@@ -7259,8 +7423,9 @@ function tickCars(dt) {
       if (br) { if (vF > 1.2) brk = CAR.brake; else eng = -pw * .5 * (1 - clamp(-vF / 13, 0, 1)); }
       if (!gas && !br) brk = 1.6;
       DRIVE.gear = vF < -.5 && br ? 'R' : 'D'; DRIVE.speed = Math.abs(vF);
+      c.brakeOn = !!((br && vF > -.5) || (gas && vF < -1.5) || hand); c.revOn = DRIVE.gear === 'R'; c.gasOn = eng > 0;
       b.wakeUp();
-    } else { brk = 9; }
+    } else { brk = 9; c.brakeOn = c.revOn = c.gasOn = false; }
     c.steer += (steer - c.steer) * Math.min(1, dt * (steer ? 5 : 7));
     V.setSteeringValue(c.steer, 0); V.setSteeringValue(c.steer, 1);
     for (let i = 0; i < 4; i++) V.setBrake(brk, i);
@@ -7275,6 +7440,7 @@ function tickCars(dt) {
 }
 // drawn each frame: wheels turned and spun, crashes dented in, smoke from a hurt engine, the speedo
 function carVisuals(dt, t) {
+  GLOW.n = 0;
   for (const c of CARS) {
     if (c.queue && c.queue.length) { const q = c.queue.splice(0); q.sort((a, b) => b.v - a.v); crash(c, q[0]); for (const h of q.slice(1, 3)) if (Math.hypot(h.lp[0] - q[0].lp[0], h.lp[1] - q[0].lp[1], h.lp[2] - q[0].lp[2]) > .8) dent(c, _dp3.fromArray(h.lp), _dn3.fromArray(h.ln), h.v); }
     const V = c.veh;
@@ -7289,8 +7455,11 @@ function carVisuals(dt, t) {
       emit(V3, { color: c.dead ? 0x2a2b2e : k > .5 ? 0x5d5f63 : 0xb8babd, life: rand(1, 1.8), size: rand(.3, .55) + k * .3, grow: 1.7, vx: rand(-.4, .4), vy: rand(1.4, 2.4), vz: rand(-.4, .4), drag: .8, op: .4 + k * .2 });
     }
     // tyres squeal when they slide
-    if (c.slip >= 2 && c.body.velocity.length() > 5 && (c.skidT -= dt) <= 0) { c.skidT = .14; const p = c.body.position; noise(.18, 'bandpass', 2100, 1700, .12 * near(p), 6); if (Math.random() < .5) emit(V3.set(p.x, .15, p.z), { color: 0xd6d6d6, life: rand(.6, 1.1), size: rand(.5, .8), grow: 1.5, vy: rand(.2, .6), op: .4 }); }
+    if (c.slip >= 2 && c.body.velocity.length() > 5 && (c.skidT -= dt) <= 0) { c.skidT = .14; const p = c.body.position; noise(.18, 'bandpass', 2100, 1700, .12 * near(p), 6); }
+    if (c.slip && c.body.velocity.length() > 4 && (c.tsT = (c.tsT ?? 0) - dt) <= 0) { c.tsT = .06; for (const w of V.wheelInfos) if (w.sliding && w.isInContact) { const q = w.raycastResult.hitPointWorld; emit(V3.set(q.x + rand(-.1, .1), q.y + .12, q.z + rand(-.1, .1)), { color: 0xe4e4e2, life: rand(.8, 1.5), size: rand(.45, .8), grow: 2.2, vx: rand(-.4, .4), vy: rand(.3, .8), vz: rand(-.4, .4), drag: 1.6, op: .32 }); } }
+    carLamps(c, dt, t); carExhaust(c, dt);
   }
+  glowDone();
   if (DRIVE.car) {
     const c = DRIVE.car, kmh = Math.round((DRIVE.speed || 0) * 3.6), el = $('#dSpd');
     if (el.textContent !== String(kmh)) { el.textContent = kmh; $('#dArc').style.strokeDashoffset = 188.5 * (1 - Math.min(1, kmh / 160)); }
@@ -7313,15 +7482,19 @@ function carCamera(dt) {
   DRIVE.camYaw += wrapA(yaw - DRIVE.camYaw) * Math.min(1, dt * (2.2 + sp * .08));
   const fov = Math.min(84, 66 + sp * .35); if (Math.abs(camera.fov - fov) > .05) { camera.fov = fov; camera.updateProjectionMatrix(); }
   DRIVE.shake = Math.max(0, DRIVE.shake - dt * 2.5); const sh = DRIVE.shake * .18;
+  // a drag turns the view around the car (lookBy); once you're moving and have let go a moment, it swings back behind
+  DRIVE.lookT += dt;
+  if (!ptrs.size && sp > 3 && DRIVE.lookT > 1.4) { const k = Math.min(1, dt * 2.4); DRIVE.lyaw -= DRIVE.lyaw * k; DRIVE.lpitch -= DRIVE.lpitch * k; }
   if (DRIVE.view === 2) {
-    g.updateMatrixWorld(); g.localToWorld(camera.position.set(0, 1.2 - CAR.lift, 1.2)); g.getWorldQuaternion(_ccq); camera.quaternion.copy(_ccq).multiply(_ccq.setFromAxisAngle(_ccv.set(0, 1, 0), Math.PI)).multiply(_ccq.setFromAxisAngle(_ccv.set(1, 0, 0), -.07));
+    g.updateMatrixWorld(); g.localToWorld(camera.position.set(0, 1.2 - CAR.lift, 1.2)); g.getWorldQuaternion(_ccq); camera.quaternion.copy(_ccq).multiply(_ccq.setFromAxisAngle(_ccv.set(0, 1, 0), Math.PI + DRIVE.lyaw)).multiply(_ccq.setFromAxisAngle(_ccv.set(1, 0, 0), -.07 - DRIVE.lpitch));
     camera.position.x += rand(-sh, sh); camera.position.y += rand(-sh, sh); return;
   }
-  const V = CARCAM[DRIVE.view] || CARCAM[0], p = g.position, fx = Math.sin(DRIVE.camYaw), fz = Math.cos(DRIVE.camYaw);
+  const V = CARCAM[DRIVE.view] || CARCAM[0], p = g.position, a = DRIVE.camYaw + DRIVE.lyaw, fx = Math.sin(a), fz = Math.cos(a);
+  const R = Math.hypot(V.d, V.h), el = clamp(Math.atan2(V.h, V.d) + DRIVE.lpitch, .03, 1.25), hd = R * Math.cos(el), hh = R * Math.sin(el);
   // pulled in when a wall is between the camera and the car
-  camA.set(p.x, p.y + 1, p.z); camB.set(p.x - fx * V.d, p.y + V.h, p.z - fz * V.d); camR.reset(); world.raycastClosest(camA, camB, CAMO, camR);
-  const d = camR.hasHit ? Math.max(1.6, camR.distance - .3) : V.d;
-  camera.position.set(p.x - fx * d + rand(-sh, sh), Math.max(.5, p.y + V.h * (d / V.d) + rand(-sh, sh)), p.z - fz * d + rand(-sh, sh));
+  camA.set(p.x, p.y + 1, p.z); camB.set(p.x - fx * hd, p.y + hh, p.z - fz * hd); camR.reset(); world.raycastClosest(camA, camB, CAMO, camR);
+  const q = camR.hasHit ? Math.min(1, Math.max(1.6, camR.distance - .3) / Math.hypot(hd, hh - 1)) : 1;
+  camera.position.set(p.x - fx * hd * q + rand(-sh, sh), Math.max(.5, p.y + 1 + (hh - 1) * q + rand(-sh, sh)), p.z - fz * hd * q + rand(-sh, sh));
   camera.lookAt(p.x + fx * 2, p.y + V.look, p.z + fz * 2);
   focus.set(p.x, p.y, p.z);
 }
@@ -7347,9 +7520,9 @@ function resetCritters() {
     el.addEventListener('pointerdown', e => { e.preventDefault(); initAudio(); try { el.setPointerCapture(e.pointerId); } catch (_) {} on(true); });
     for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(ev, () => on(false)); };
   hold('#dGas', 'gas'); hold('#dBrake', 'brake'); hold('#dL', 'left'); hold('#dR', 'right'); hold('#dHand', 'hand');
-  $('#dOut').addEventListener('click', exitCar); $('#dRe').addEventListener('click', respawnCar); $('#dHorn').addEventListener('click', carHorn);
-  $('#dView').addEventListener('click', () => { DRIVE.view = (DRIVE.view + 1) % 3; store.set('carView', DRIVE.view); });
-  $('#bDrive').addEventListener('click', () => { hideHint(); enterCar(carNear()); });
+  onPress($('#dOut'), exitCar); onPress($('#dRe'), respawnCar); onPress($('#dHorn'), carHorn);
+  onPress($('#dView'), () => { DRIVE.view = (DRIVE.view + 1) % 3; store.set('carView', DRIVE.view); });
+  onPress($('#bDrive'), () => { hideHint(); enterCar(carNear()); });
 }
 
 function spawnStart() { player = new Dummy(0, 0, 0, Math.PI + cam.yaw, true); select(null); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + .3; spawnDummy(Math.cos(a) * 5.5, 0, Math.sin(a) * 5.5, a + rand(-.8, .8)); } }

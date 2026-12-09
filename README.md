@@ -10,6 +10,7 @@ The people's 3D models are in `flop-lab/models/`, so serve the `flop-lab` folder
 ### Playing
 
 - You play as the kid in the blue hoodie, blue cap and backpack. Move with WASD or the on-screen stick on phones. Drag to look around, and pinch or scroll to zoom.
+  - Every button answers the moment a finger lands on it, so you can tap Run, Jump, Crouch, Aim or any other button while one thumb is on the stick, on Fire or dragging the view. (A phone only sends a normal tap while no other finger is on the screen, which is why buttons used to ignore you while you walked or shot.)
 - The buttons on the right:
   - **Use** changes with what's around you. It says Sit next to a free bench or chair, Stand while sitting, Drop while carrying, Open or Close by the door, Punch by the punching bag, and Punch with empty hands when someone is right in front of you. Otherwise it uses your current tool on whoever or whatever is in front of you.
   - **Grab** picks up whatever is in front of you (a barrel, chair, ball, rock or another person) and becomes **Throw** while you carry it. Heavy crates are too heavy to lift; push them instead.
@@ -126,9 +127,18 @@ The people's 3D models are in `flop-lab/models/`, so serve the `flop-lab` folder
   - The yard's buttons give way to the car's: **◀ ▶** arrows to steer at the lower left, **Gas** and **Brake** pedals and a **Handbrake** at the lower right, a speedometer (km/h, the gear and how damaged the car is) at the top right, and **Get out**, **Respawn**, **View** and **Horn** at the top left. On a computer: W gas, S brake, A and D steer, Space handbrake, H horn, C view, R respawn, E get out.
   - It's a rear-wheel-drive sports car on real suspension: about 4.5 seconds to 100 km/h and a top speed near 140 km/h. Steering gets gentler the faster you go, and it grips about as hard as a real car, so it slides before it rolls. Traction control eases off the power when the back starts to slide, so Gas in a bend doesn't spin you round. Brake hard and it stops; keep holding Brake once stopped and it backs up. The handbrake locks the back wheels so the back slides round, for skids and spins.
   - The camera follows from behind and swings round after the car. View switches between far behind, close behind and a bonnet view, and the camera pulls in when a wall gets in the way. It shakes when you crash.
+  - Drag anywhere on the screen to look around the car, up and down too, even while you hold Gas and a steering arrow. Standing still, the view stays where you leave it; once you're driving and have let go for a moment, it swings back behind. In the bonnet view a drag turns your head.
   - Crashes do damage: the bodywork dents in where it was hit, more the harder the hit, and panels come off: the bumpers, bonnet, boot lid and doors. They lie where they fell and you can pick them up. A hurt engine smokes, grey then black, gets weaker, and dies when the damage reaches 100%. **Respawn** gives you a fixed car, back on its wheels, where you are.
   - Hit someone and they go flying. People jump out of the way of a car coming at them, and stop picking fights with you while you're in one.
-  - Five cars are parked around the yard and the town. They're Meshy-made models (`flop-lab/models/car.glb`); the wheels, bumpers, bonnet, boot and doors are cut out of the model when the game loads.
+  - The cars have glossy paint under a clear coat, so the sky and the town shine in it and the dark windows read as glass. The lamps work:
+    - headlights come on when someone gets in, and the tail lights with them;
+    - the brake lights and a third brake light on the rear glass glow bright red when you brake;
+    - white reversing lights come on when you back up;
+    - the indicators flash twice with a chirp when you get in, and the hazard lights blink on a wrecked car.
+    - A hard knock near a lamp smashes it, with a scatter of its glass; Respawn mends it. Lamps on a bumper or the boot lid fly off with it.
+  - Each car has made-up number plates front and back (FLP 284 and so on), which go with the bumper if it comes off.
+  - The exhausts breathe a little at idle and puff a cloud when you pull away hard; lift off the gas at speed and they bang and spit a flame. Sliding tyres smoke from the wheels that slide.
+  - Five cars are parked around the yard and the town. They're Meshy-made models (`flop-lab/models/car.glb`); the wheels, bumpers, bonnet, boot and doors are cut out of the model when the game loads, and rays find the painted lamps, plates and exhausts on the model so the working ones sit right over them.
 - **Animals** live in the yard and the town: five dogs, five cats and four flocks of pigeons, Meshy-made models (`dog.glb`, `cat.glb`, `pigeon.glb`) that the game moves by hand: legs that trot, a head that turns to look at you, a tail that wags.
   - Dogs wander, sit, sniff about, come over to you and follow you around for a while, bark at fights and at the horn, and chase cats.
   - Cats sit, wander and keep their distance: they slink off from anyone who comes running and hiss at dogs.
@@ -165,4 +175,5 @@ The people's 3D models are in `flop-lab/models/`, so serve the `flop-lab` folder
 - People, grass and trees are drawn in shared batches, and particles are recycled and drawn together. Each gun is drawn in about fifteen pieces instead of fifty.
 - While the welcome card is up, everything that only appears later (the guns, their aura, the muzzle flash, blood, the cast) is drawn once out of sight, so nothing freezes the game the first time it shows up.
 - The buttons don't blur the game behind them, which made phones stutter.
+- Animals far enough away to be only a few pixels across (dogs past 110 m, cats past 95 m, pigeons past 70 m) aren't drawn. Lamp glows on every car are drawn together in one batch.
 - Phones use a smaller shadow map. On slow devices the resolution steps down to keep the frame rate up, then sharpens again when there's time to spare.
