@@ -1740,15 +1740,19 @@ function onPartHit(e) {
   }
   if (v > 4 && o.mass === 0 && !low && !d.far && Math.random() < .6) { const c = e.contact, y = c.bi.position.y + c.ri.y; if (y < .6) dust(c.bi.position.x + c.ri.x, y - .05, c.bi.position.z + c.ri.z, Math.min(6, 2 + (v - 4) | 0), .28, .9); }
   const dm = low ? 9.5 : 6.5;
+  // (a part of someone on their feet that the walk or a work pose pushes into something fixed, a bench, a table, a wall or
+  // the ground, isn't hit by anything: only when the whole body comes in that fast is it a real knock, like a jump down
+  // from a height)
+  const pv = d.parts.pelvis.velocity, posed = d.active && d.state === 'up' && o.type === CANNON.Body.STATIC && Math.hypot(pv.x, pv.y, pv.z) < v * .5;
   // (going down after a shot or a cut doesn't hurt them any more on top of it)
-  if (v > dm && !(simT - (d.dropT ?? -99) < 1.8)) {
+  if (v > dm && !posed && !(simT - (d.dropT ?? -99) < 1.8)) {
     d.hurt(part, (v - dm) * 5.5);
     const c = e.contact; fxPow(c.bi.position.x + c.ri.x, c.bi.position.y + c.ri.y, c.bi.position.z + c.ri.z, v);
     sfx.thud(v, b.position);
   }
 }
 // what is underfoot: a ray straight down that only sees the world, never people
-const rayRes = new CANNON.RaycastResult(), rayA = new CANNON.Vec3(), rayB = new CANNON.Vec3(), RAYO = { collisionFilterMask: 1, skipBackfaces: true };
+const rayRes = new CANNON.RaycastResult(), rayA = new CANNON.Vec3(), rayB = new CANNON.Vec3(), RAYO = { collisionFilterMask: 1 | 16, skipBackfaces: true };
 function groundY(x, y, z) { rayA.set(x, y + .2, z); rayB.set(x, y - 2.6, z); rayRes.reset(); world.raycastClosest(rayA, rayB, RAYO, rayRes); return rayRes.hasHit ? rayRes.hitPointWorld.y : -99; }
 const HIP = { L: new CANNON.Vec3(.095, -.055, 0), R: new CANNON.Vec3(-.095, -.055, 0) };
 // ---- moving like a game character: while someone is on their feet and in control, their body plays a proper walk or run
@@ -1966,7 +1970,7 @@ class Dummy {
   setState(st) {
     if (st === 'getup' && this.noLegs && !this.player) st = 'crawl';
     const prev = this.state; if (prev === st) return;
-    this.state = st; this.stateT = 0;
+    this.state = st; this.stateT = 0; Jobs.legs(this, prev, st);
     if (st !== 'up' && this.animOn) this.animStop();
     const P = this.parts, pel = P.pelvis.position;
     if (st === 'getup') {
@@ -2774,9 +2778,9 @@ function bubbles(dt) {
 // tell everyone nearby that something happened here
 function alertAll(p, r, kind) { animalsHear(p, r, kind); for (const d of dummies) { if (d.player || !d.mind) continue; const q = d.parts.pelvis.position; if ((q.x - p.x) ** 2 + (q.z - p.z) ** 2 < r * r) d.hear(p.x, p.y, p.z, kind); } }
 // is there scenery in the way at knee or chest height?
-const avA = new CANNON.Vec3(), avB = new CANNON.Vec3(), avR = new CANNON.RaycastResult(), AVO = { collisionFilterMask: 1, skipBackfaces: true };
+const avA = new CANNON.Vec3(), avB = new CANNON.Vec3(), avR = new CANNON.RaycastResult(), AVO = { collisionFilterMask: 1 | 16, skipBackfaces: true };
 function blocked(x, y, z, dx, dz, dist) {
-  for (const h of [.4, 1.1]) { avA.set(x, y + h, z); avB.set(x + dx * dist, y + h, z + dz * dist); avR.reset(); world.raycastClosest(avA, avB, AVO, avR); if (avR.hasHit) return true; }
+  for (const h of [.4, .46, .76, 1.1]) { avA.set(x, y + h, z); avB.set(x + dx * dist, y + h, z + dz * dist); avR.reset(); world.raycastClosest(avA, avB, AVO, avR); if (avR.hasHit) return true; }
   return false;
 }
 // places a sensible person keeps clear of: the sweeper, the wrecking ball's swing, the fan's blast and the railway
@@ -2833,6 +2837,8 @@ const Mind = {
   steer(d, dx, dz, dt) {
     const M = d.mind, pel = d.parts.pelvis.position;
     let l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+    // (walking to a spot, look ahead only as far as the spot: a seat's bench just past it isn't in the way)
+    const reach = /^(seat|job|food|walk|go|chat)$/.test(M.mode) ? Math.min(1.6, Math.max(.5, l + .3)) : 1.6;
     for (const o of dummies) {
       if (o === d) continue; const q = o.parts.pelvis.position, ox = pel.x - q.x, oz = pel.z - q.z, r = Math.hypot(ox, oz);
       if (r < 1.3 && r > .01) { const k = (1.3 - r) * 1.5 / r; dx += ox * k; dz += oz * k; }
@@ -2841,8 +2847,8 @@ const Mind = {
     l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
     if ((M.probe -= dt) <= 0) {
       M.probe = .3; M.detour = 0;
-      if (blocked(pel.x, d.gy, pel.z, dx, dz, 1.6)) {
-        for (const a of [.6, -.6, 1.2, -1.2, 1.9, -1.9, 2.6, -2.6]) { const c = Math.cos(a), s = Math.sin(a); if (!blocked(pel.x, d.gy, pel.z, dx * c + dz * s, dz * c - dx * s, 1.6)) { M.detour = a; break; } }
+      if (blocked(pel.x, d.gy, pel.z, dx, dz, reach)) {
+        for (const a of [.6, -.6, 1.2, -1.2, 1.9, -1.9, 2.6, -2.6]) { const c = Math.cos(a), s = Math.sin(a); if (!blocked(pel.x, d.gy, pel.z, dx * c + dz * s, dz * c - dx * s, reach)) { M.detour = a; break; } }
         if (!M.detour) M.t = Math.min(M.t, .2);
       }
     }
@@ -3112,6 +3118,13 @@ Object.assign(sfx, {
   scribble(p) { noise(.12, 'bandpass', 3800, 3000, .05 * near(p), 2); },
   parcel(p) { noise(.09, 'lowpass', 600, 160, .45 * near(p)); },
 });
+// the picnic table with its benches, and the cafe table: their own collision group, so the legs of someone sitting there can
+// pass through them (everything else still bumps into them, and people's ground and way-ahead checks still see them)
+const TABLE_G = 16;
+for (const b of world.bodies) {
+  if (b.type !== CANNON.Body.STATIC || b.shapes.some(s => s.type === CANNON.Shape.types.PLANE)) continue;
+  const p = b.position; if ((Math.abs(p.x + 40) < 1.25 && Math.abs(p.z - 20) < .95 && p.y > .2 && p.y < .9) || Math.hypot(p.x + 31.5, p.z - 19.5) < .3) b.collisionFilterGroup = TABLE_G;
+}
 const Jobs = {
   init(d) {
     const def = JOBS[d.look.role], sleepy = d.persona.name === 'Sleepy';
@@ -3180,6 +3193,7 @@ const Jobs = {
   },
   // every step: hunger goes up, energy goes down (faster when running about), and anything left over is cleared
   tick(d, dt) {
+    if (d.legsThru && d.state === 'up' && simT - d.legsUpT > 1.2) Jobs.legs(d, 'up', 'walk');
     const N = d.need, M = d.mind; if (!N) return;
     const busy = M.mode === 'fight' || M.mode === 'flee' || M.mode === 'respond' ? 2.5 : M.mode === 'job' && M.working ? 1.4 : 1;
     if (!(M.purpose === 'eat' && d.state === 'sit')) N.food = Math.min(100, N.food + dt * .4);
@@ -3204,6 +3218,15 @@ const Jobs = {
     else if (done && M.purpose === 'rest') { say(d, 'rested', true); M.happyT = simT + 2; }
     if (M.seat && M.seat.res === d) M.seat.res = null;
     M.purpose = null;
+  },
+  // sitting at a table, the legs go in under it: they pass through the bench and the table (never the ground) while
+  // the person sits there and gets up again, so swinging them in and out never jams them in the wood
+  legs(d, prev, st) {
+    // (and for a moment after they're up, while they step back clear of the bench)
+    const thru = st === 'sit' ? !!(d.seat && d.seat.eat) : st === 'getup' || st === 'up' ? (prev === 'sit' || prev === 'getup') && !!d.legsThru : false;
+    if (thru && st === 'up') d.legsUpT = simT;
+    if (thru === !!d.legsThru) return; d.legsThru = thru;
+    for (const n of ['thighL', 'thighR', 'shinL', 'shinR', 'footL', 'footR']) { const b = d.parts[n]; if (!b || b.lost) continue; if (thru) { b.legMask0 = b.collisionFilterMask; b.collisionFilterMask &= ~TABLE_G; } else b.collisionFilterMask = b.legMask0 ?? -1; }
   },
   crouch(d) { const M = d.mind, J = d.job; return M.mode === 'job' && M.working && J ? (J.def.courier ? .5 : J.spot && J.spot.h < .8 ? .18 : 0) : 0; },
   stuck(d, dt) {
@@ -4724,7 +4747,7 @@ function tickDash(dt) {
   wpn.dashP = { x: c.x, z: c.z };
   if (wpn.dashT <= 0) { const k = wpn.dashWall ? 0 : .25; player.v.x *= k; player.v.z *= k; wpn.dashP = null; wpn.dashWall = false; wpn.cd = Math.max(wpn.cd, .15); }
 }
-const dsA = new CANNON.Vec3(), dsB = new CANNON.Vec3(), dsR = new CANNON.RaycastResult(), DSO = { collisionFilterMask: 1, skipBackfaces: true };
+const dsA = new CANNON.Vec3(), dsB = new CANNON.Vec3(), dsR = new CANNON.RaycastResult(), DSO = { collisionFilterMask: 1 | 16, skipBackfaces: true };
 const spinSegG = new THREE.RingGeometry(.8, 2.3, 3, 1, Math.PI / 2 - .15, .3).rotateX(Math.PI / 2);
 function startSpin() {
   initAudio();
@@ -5996,7 +6019,7 @@ function moveCam(dt) {
 }
 const eye = new THREE.Vector3();
 let fp = store.get('fp', false);
-const camA = new CANNON.Vec3(), camB = new CANNON.Vec3(), camR = new CANNON.RaycastResult(), CAMO = { collisionFilterMask: 1, skipBackfaces: false }, camLook = new THREE.Vector3(), camTo = new THREE.Vector3();
+const camA = new CANNON.Vec3(), camB = new CANNON.Vec3(), camR = new CANNON.RaycastResult(), CAMO = { collisionFilterMask: 1 | 16, skipBackfaces: false }, camLook = new THREE.Vector3(), camTo = new THREE.Vector3();
 let camBlend = 0, camNear = 8;
 function placeCamera(dt) {
   if (DRIVE.car) { carCamera(dt); return; }
@@ -7259,7 +7282,7 @@ function spawnAnimals() {
   }
 }
 // somewhere near (x, z) with nothing standing there
-const fsA = new CANNON.Vec3(), fsB = new CANNON.Vec3(), fsR = new CANNON.RaycastResult(), FSO = { collisionFilterMask: 1, skipBackfaces: false };
+const fsA = new CANNON.Vec3(), fsB = new CANNON.Vec3(), fsR = new CANNON.RaycastResult(), FSO = { collisionFilterMask: 1 | 16, skipBackfaces: false };
 function clearAt(x, z, r) {
   for (const b of world.bodies) {
     if (b === groundBody || b.type !== CANNON.Body.STATIC) continue;
@@ -7336,7 +7359,7 @@ function flyTick(a, dt) {
   b.previousPosition.copy(b.position); b.interpolatedPosition && b.interpolatedPosition.copy(b.position);
   if (k >= 1) { a.fly = null; b.velocity.set(0, 0, 0); world.addBody(b); a.mode = 'idle'; a.t = rand(1, 3); a.hx = b.position.x; a.hz = b.position.z; }
 }
-const anA = new CANNON.Vec3(), anB = new CANNON.Vec3(), anR = new CANNON.RaycastResult(), ANO = { collisionFilterMask: 1, skipBackfaces: true };
+const anA = new CANNON.Vec3(), anB = new CANNON.Vec3(), anR = new CANNON.RaycastResult(), ANO = { collisionFilterMask: 1 | 16, skipBackfaces: true };
 function animalBlocked(a, dx, dz, d) {
   const p = a.body.position; anA.set(p.x, p.y + .05, p.z); anB.set(p.x + dx * d, p.y + .05, p.z + dz * d); anR.reset(); world.raycastClosest(anA, anB, ANO, anR); return anR.hasHit;
 }
