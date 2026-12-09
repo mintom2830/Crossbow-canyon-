@@ -36,7 +36,7 @@ button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
 .meter{height:6px;background:rgba(255,255,255,.16);border-radius:3px;margin-top:5px;overflow:hidden}
 .meter i{display:block;height:100%;width:0;background:#3fcf6b;transition:width .4s}
 #left{position:absolute;left:var(--sl);top:calc(var(--st) + 66px * var(--k));display:grid;grid-template-columns:repeat(2,var(--rb));gap:var(--gap)}
-.rb{width:var(--rb);height:var(--rb);border-radius:50%;border:2px solid rgba(255,255,255,.26);background:rgba(23,25,30,.5);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0;font:700 max(10.5px,calc(13px * var(--k)))/1 Barlow,sans-serif;text-shadow:0 1px 2px rgba(0,0,0,.6);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);touch-action:none}
+.rb{width:var(--rb);height:var(--rb);border-radius:50%;border:2px solid rgba(255,255,255,.26);background:rgba(23,25,30,.62);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0;font:700 max(10.5px,calc(13px * var(--k)))/1 Barlow,sans-serif;text-shadow:0 1px 2px rgba(0,0,0,.6);touch-action:none}
 .rb .ic{width:calc(24px * var(--k));height:calc(24px * var(--k))}
 .rb[aria-pressed=true]{background:var(--y);border-color:var(--y);color:var(--char);text-shadow:none}
 .tile{width:var(--rb);height:var(--rb);border-radius:12px;border:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0;font:700 max(10.5px,calc(13px * var(--k)))/1 Barlow,sans-serif;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
@@ -56,6 +56,9 @@ button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
 /* a weapon in hand: the buttons come down to a big Fire (a gun) or Attack (a blade) button, Crouch, Run and Jump,
    with a blade's skill beside them; Fire has a bullet on it, Attack a fist */
 #right.cmb{grid-template-areas:". use use" "skill use use" "crouch run jump"}
+#bAim{grid-area:skill;transition:background .18s,border-color .18s,color .18s,transform .12s}
+#bAim[aria-pressed=true]{background:rgba(255,206,58,.92);border-color:#ffe08a;color:var(--char);text-shadow:none}
+#bAim:active{transform:scale(.93)}
 #right.cmb #bFlop,#right.cmb #bPush,#right.cmb #bView,#right.cmb #bGrab{display:none}
 #right.cmb #bUse{width:calc(var(--rb) * 1.75);height:calc(var(--rb) * 1.75);transform:none;font-size:max(12px,calc(15px * var(--k)))}
 #right.cmb #bUse .ic{width:calc(38px * var(--k));height:calc(38px * var(--k))}
@@ -191,12 +194,15 @@ ul.bld span{grid-column:1/-1;opacity:.8}
 #load.err .lbar{display:none}
 @keyframes slide{from{transform:translateX(-20%)}to{transform:translateX(170%)}}
 [hidden]{display:none!important}
+/* nothing over the moving game blurs what is behind it: redrawing that blur every frame made phones stutter */
+#unlock,.tile,#jump,#slot,.panel,.pop{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+#jump{background:rgba(23,25,30,.56)}
 @media (pointer:coarse){.tool .k{display:none}}
 @media (orientation:portrait) and (max-width:600px){
   #right{grid-template-columns:var(--rb) var(--jb);grid-template-rows:var(--rb) var(--rb) var(--rb) var(--jb);grid-template-areas:"use fall" "grab push" "crouch view" "run jump";gap:var(--gap) 12px}
   #bSkill{grid-area:auto;position:absolute;top:0;right:calc(100% + 12px)}
   #right.cmb{grid-template-rows:calc(var(--rb) * 1.8) var(--rb) var(--jb);grid-template-areas:"use use" "crouch skill" "run jump"}
-  #right.cmb #bSkill{grid-area:skill;position:relative;top:auto;right:auto}
+  #right.cmb #bSkill,#right.cmb #bAim{grid-area:skill;position:relative;top:auto;right:auto}
   .pop{right:var(--sr);width:auto;max-height:calc(100% - var(--st) - 66px * var(--k) - var(--sb) - 3 * var(--rb) - var(--jb) - 3 * var(--gap) - 16px)}
   .sc{grid-template-columns:44px minmax(0,1fr);gap:9px}.sc svg{width:44px}
   #scan.wide{width:auto;left:var(--sl);z-index:3}.ana{grid-template-columns:110px minmax(0,1fr);gap:10px}#anaFig{width:110px}
@@ -264,6 +270,7 @@ ul.bld span{grid-column:1/-1;opacity:.8}
     <button class="rb" id="bPush" title="Push whoever is in front of you (F)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><path d="M3 12h10M9 7.5l4.5 4.5L9 16.5M18 4.5v15"/></svg><span>Push</span></button>
     <button class="rb" id="bView" aria-pressed="false" title="First person view (C)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>View</span></button>
     <button class="rb" id="bUse" title="Use (E)"><span class="uic"></span><span class="ulb">Use</span></button>
+    <button class="rb" id="bAim" hidden aria-pressed="false" title="Aim down the sights (or hold the right mouse button)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="7.3"/><path d="M12 1.8v5.6M12 16.6v5.6M1.8 12h5.6M16.6 12h5.6"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg><span>Aim</span></button>
     <button class="rb" id="bSkill" hidden title="Spin attack (B)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><path d="M19.5 12.5a7.5 7.5 0 1 1-2.2-5.8"/><path d="M19.6 3.6v3.8h-3.8"/><path d="M15.5 8.5l-6 6M8 13l3 3M7.3 16.7l-1.6 1.6"/></svg><span>Spin</span><i class="cdr"></i><b class="cdn"></b></button>
     <button class="rb" id="bGrab" title="Pick up what is in front of you, then throw it (G)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><path d="M8 12V6.5a1.5 1.5 0 0 1 3 0V11M11 10.5V5a1.5 1.5 0 0 1 3 0v5.5M14 10.5V6.5a1.5 1.5 0 0 1 3 0V14c0 4-2.5 7-6 7-2.6 0-4.2-1.2-5.6-3.5L3.8 14.6a1.5 1.5 0 0 1 2.4-1.8L8 15"/></svg><span class="glb">Grab</span></button>
     <button class="rb" id="bCrouch" aria-pressed="false" title="Crouch (hold Ctrl)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><circle cx="13" cy="5" r="2"/><path d="M12.5 8.5l-3 4.5 4 2.5-1 5.5M9.5 13l-3.5 1.5M12.5 8.5l3.5 3 3-1M13.5 15.5h4"/></svg><span>Crouch</span></button>
@@ -284,7 +291,7 @@ ul.bld span{grid-column:1/-1;opacity:.8}
       <li>Drag to look around, pinch or scroll to zoom</li>
       <li>Tap the tool at the bottom to pick another, then tap a dummy. Knock dummies out to unlock bigger tools. The knife, sword, pistol and shotgun are free from the start</li>
       <li>With the knife or the sword, the Use button turns into Attack: tap it to swing, hold it to keep swinging. Each blade has its own skill (B): the sword's Spin whirls the blade round you, the knife's Dash darts you forward through everyone in your way</li>
-      <li>Picking up the pistol or the shotgun takes you into first person with the gun in your hands, and the buttons come down to a big Fire, Crouch, Run and Jump. Fire shoots at the crosshair: hold it to keep firing, and drag on it to turn. The gun reloads by itself when it's empty. With a blade the big button is Attack</li>
+      <li>Picking up the pistol or the shotgun takes you into first person with the gun in your hands, and the buttons come down to a big Fire, Aim, Crouch, Run and Jump. Fire shoots at the crosshair: hold it to keep firing, and drag on it to turn. Tap Aim to raise the sights and again to lower them. The gun reloads by itself when it's empty. With a blade the big button is Attack</li>
       <li>Shoot someone and they press a hand to where it hit and can only go slowly for a while. A bullet through the heart kills them on the spot when blood and gore is on</li>
       <li>With blood and gore on, a blade cuts people apart piece by piece: an arm or leg comes off, and you can cut that piece again at the elbow, knee or ankle. Keep cutting the body and it comes apart in half (the sword does it in two blows)</li>
       <li>Climb the tower and take the slide, hop in the boxing ring, or stand in front of the giant fan</li>
@@ -3016,7 +3023,7 @@ async function loadModels() {
       MODELS[r] = kitFrom(g); for (const d of dummies) if (d.look.role === r) dress(d);
     }).catch(e => console.warn('model for ' + r + ' not loaded; using the drawn one', e))));
   } catch (e) { console.warn('models not available; using the drawn cast', e); }
-  window.__modelsDone = true;
+  window.__modelsDone = true; warmUp(); // the cast's own shaders and pictures, ready before they come into view
 }
 // faces: blinking, the mood of the person's personality, and quick expressions when something happens
 function faceTick(d, dt, t) {
@@ -3331,13 +3338,35 @@ function buildGun(id, g, M, P = {}) {
     for (const x of [-.0177, .0177]) { const l = add(new THREE.BoxGeometry(.0008, .0034, .33), M.glowS, x, .036, -.235); l.rotation.x = -.055; add(new THREE.BoxGeometry(.0008, .0026, .16), M.glowS, x, -.05, -.33).rotation.x = .39; }
     P.muzzle = new THREE.Vector3(0, .07, .715); P.port = new THREE.Vector3(-.026, .061, .086);
   }
-  // the aura round everything but the smallest bits and the glowing lines themselves
-  const A = (M.worldAura ? AURA_W : AURA)[id]; P.aura = [];
+  // each moving piece of the gun (the frame, the slide, the magazine, the pump) is drawn as one mesh per material, and
+  // one aura shell round everything on it but the smallest bits and the glowing lines themselves: the same look in about
+  // fifteen draws instead of fifty
+  const A = (M.worldAura ? AURA_W : AURA)[id], groups = new Map(); P.aura = [];
   for (const m of made) {
-    if (m.material.isMeshBasicMaterial) continue; const gm = m.geometry; if (!gm.boundingSphere) gm.computeBoundingSphere(); if (gm.boundingSphere.radius < .007) continue;
-    const a = new THREE.Mesh(gm, A); a.position.copy(m.position); a.quaternion.copy(m.quaternion); a.scale.copy(m.scale); a.renderOrder = 5; m.parent.add(a); P.aura.push(a);
+    if (!groups.has(m.parent)) groups.set(m.parent, { mats: new Map(), aura: [] }); const G = groups.get(m.parent);
+    if (!G.mats.has(m.material)) G.mats.set(m.material, []); G.mats.get(m.material).push(m);
+    if (m.material.isMeshBasicMaterial) continue; const gm = m.geometry; if (!gm.boundingSphere) gm.computeBoundingSphere(); if (gm.boundingSphere.radius >= .007) G.aura.push(m);
+  }
+  for (const [par, G] of groups) {
+    if (G.aura.length) { const a = new THREE.Mesh(mergeParts(G.aura), A); a.renderOrder = 5; par.add(a); P.aura.push(a); }
+    for (const [mat, list] of G.mats) { const mm = new THREE.Mesh(mergeParts(list), mat); mm.castShadow = true; par.add(mm); for (const m of list) m.removeFromParent(); }
   }
   return P;
+}
+// several meshes on one parent made into one geometry, each in its place
+function mergeParts(list) {
+  const parts = []; let n = 0;
+  for (const m of list) {
+    m.updateMatrix(); const g = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()).applyMatrix4(m.matrix);
+    if (!g.attributes.normal) g.computeVertexNormals();
+    if (m.matrix.determinant() < 0) { const p = g.attributes.position.array, q = g.attributes.normal.array;
+      for (let i = 0; i < p.length; i += 9) for (let k = 0; k < 3; k++) { let t = p[i + 3 + k]; p[i + 3 + k] = p[i + 6 + k]; p[i + 6 + k] = t; t = q[i + 3 + k]; q[i + 3 + k] = q[i + 6 + k]; q[i + 6 + k] = t; } }
+    parts.push(g); n += g.attributes.position.count;
+  }
+  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3); let o = 0;
+  for (const g of parts) { pos.set(g.attributes.position.array, o); nor.set(g.attributes.normal.array, o); o += g.attributes.position.array.length; g.dispose(); }
+  const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); out.computeBoundingSphere();
+  return out;
 }
 function weaponModel(id) {
   const g = new THREE.Group(), add = (geo, mat, x, y, z, rx = 0) => { const m = mesh(geo, mat, x, y, z, true, g); m.rotation.x = rx; return m; };
@@ -3989,6 +4018,9 @@ function weaponVisuals(dt) {
   // a weapon picked: just the big Fire or Attack button, Crouch, Run and Jump (and a blade's skill)
   const cm = !!WPN[state.tool];
   if (cm !== wpn.cmb) { wpn.cmb = cm; $('#right').classList.toggle('cmb', cm); }
+  // and with a gun, Aim beside it, lit while the sights are up
+  const ak = id && isGun(id) ? (VM.aim ? 'on' : 'off') : '';
+  if (ak !== wpn.aimShown) { wpn.aimShown = ak; const A = $('#bAim'); A.hidden = !ak; A.setAttribute('aria-pressed', ak === 'on'); }
 }
 
 // ================= a gun in your hands, the way a shooter game shows it: in first person the gun you hold is drawn big at
@@ -4680,13 +4712,14 @@ function moveCam(dt) {
   pin.speed = usingKeys ? (keys.ShiftLeft || keys.ShiftRight || state.run ? 5.6 : 3.4) : m * (state.run ? 5.6 : 3.6);
   if (VM.on) pin.speed *= 1 - .35 * smooth(VM.ads);
   pin.crouch = !!(keys.ControlLeft || keys.ControlRight || state.crouch);
-  if (player) { const p = player.parts.pelvis.position; focus.lerp(V3.set(p.x, Math.max(1, p.y) + .25, p.z), 1 - Math.exp(-8 * dt)); }
 }
 const eye = new THREE.Vector3();
 let fp = store.get('fp', false);
 const camA = new CANNON.Vec3(), camB = new CANNON.Vec3(), camR = new CANNON.RaycastResult(), CAMO = { collisionFilterMask: 1, skipBackfaces: false }, camLook = new THREE.Vector3(), camTo = new THREE.Vector3();
 let camBlend = 0, camNear = 8;
 function placeCamera(dt) {
+  // the view follows the player smoothly, from where they are drawn this frame
+  if (player) { const p = player.parts.pelvis.position; focus.lerp(V3.set(p.x, Math.max(1, p.y) + .25, p.z), 1 - Math.exp(-8 * dt)); }
   if (cam.pitchGoal != null) { cam.pitch += (cam.pitchGoal - cam.pitch) * Math.min(1, dt * 9); if (Math.abs(cam.pitchGoal - cam.pitch) < .005) cam.pitchGoal = null; }
   camBlend += ((fp && player ? 1 : 0) - camBlend) * Math.min(1, dt * 6.5); if (Math.abs((fp ? 1 : 0) - camBlend) < .002) camBlend = fp && player ? 1 : 0;
   // at least about 64 degrees across where the screen allows, never under 55 up and down, and not so tall it bends
@@ -5448,6 +5481,7 @@ for (const b of [$('#bUse')]) {
 // (the click that follows that press is not a second swing)
 $('#bUse').addEventListener('click', () => { if (performance.now() - atkUp < 600) { atkUp = -1e9; return; } doUse(); });
 $('#bSkill').addEventListener('click', () => { hideHint(); useSkill(); });
+$('#bAim').addEventListener('click', () => { initAudio(); hideHint(); setAim(!VM.aim); });
 $('#bGrab').addEventListener('click', () => { initAudio(); hideHint(); grabOrThrow(); });
 function setMute(m) { muted = m; store.set('muted', m); if (master) master.gain.value = m ? 0 : .7; $('#sndLbl').textContent = m ? 'Off' : 'On'; $('#bSnd').setAttribute('aria-pressed', !m); }
 setMute(muted);
@@ -5529,6 +5563,54 @@ function adaptRes(rawDt) {
   else if (avg < 1 / 56 && prNow < PR_MAX) { if ((frCalm += 1) >= 4) { prNow = Math.min(PR_MAX, prNow + .1); renderer.setPixelRatio(prNow); frCalm = 0; } }
   else frCalm = 0;
 }
+// ---- smooth motion between physics steps. The world steps exactly 60 times a second, but a screen draws 60, 90, 120 or
+// 144 times a second and never quite in time with the steps, so some frames got no step and the next got two: people,
+// props and the camera moved in small jerks. Now every frame draws each moving body between its last two steps, by how
+// far the clock has gone past the last one. Only the drawing sees this: the physics goes on from where it really is.
+let ipSeq = 0, ipOn = true;
+const IPB = [];
+function ipSave() {
+  ipSeq++;
+  for (const b of world.bodies) {
+    if (b.type === CANNON.Body.STATIC) continue;
+    const ip = b.ip || (b.ip = { p: new CANNON.Vec3(), q: new CANNON.Quaternion(), cp: new CANNON.Vec3(), cq: new CANNON.Quaternion(), s: 0 });
+    ip.p.copy(b.position); ip.q.copy(b.quaternion); ip.s = ipSeq;
+  }
+}
+function ipApply(a) {
+  IPB.length = 0; if (!ipOn || a >= 1) return;
+  for (const b of world.bodies) {
+    const ip = b.ip; if (!ip || ip.s !== ipSeq) continue;
+    const P = b.position, Q = b.quaternion, dx = P.x - ip.p.x, dy = P.y - ip.p.y, dz = P.z - ip.p.z;
+    // standing still, or moved somewhere new all at once (placed, respawned): drawn where it is
+    if (dx * dx + dy * dy + dz * dz > 2.25 || (dx === 0 && dy === 0 && dz === 0 && Q.x === ip.q.x && Q.y === ip.q.y && Q.z === ip.q.z)) continue;
+    ip.cp.copy(P); ip.cq.copy(Q);
+    P.x = ip.p.x + dx * a; P.y = ip.p.y + dy * a; P.z = ip.p.z + dz * a; ip.q.slerp(ip.cq, a, Q);
+    IPB.push(b);
+  }
+}
+function ipRestore() { for (const b of IPB) { b.position.copy(b.ip.cp); b.quaternion.copy(b.ip.cq); } IPB.length = 0; }
+// ---- the first time something is drawn, the graphics card has to build its shader, which froze the game for a moment
+// (about a tenth of a second on picking up a gun, longer on a phone). Everything that only shows up later (the guns in
+// first person and in the hand, their aura and sparks, the muzzle flash, tracers, blood) is built now, while the welcome
+// card is up: all of it is drawn once, shadows too, and the proper picture is drawn straight over it before the screen
+// shows either.
+function warmUp() {
+  try {
+    vmSparks(); const shown = [], culled = [];
+    // (things out of view too: their shapes go to the graphics card now, not when you first turn to face them)
+    for (const root of [scene, VM.scene]) root.traverse(o => { if (!o.visible) { o.visible = true; shown.push(o); } if (o.frustumCulled) { o.frustumCulled = false; culled.push(o); } });
+    try {
+      renderer.compile(scene, camera); renderer.compile(VM.scene, VM.cam);
+      // pictures on things out of view are sent to the graphics card now as well
+      const tex = new Set(); for (const root of [scene, VM.scene]) root.traverse(o => { for (const m of o.material ? [].concat(o.material) : []) for (const k in m) if (m[k] && m[k].isTexture) tex.add(m[k]); });
+      for (const t of tex) renderer.initTexture(t);
+      renderer.render(scene, camera); renderer.autoClear = false; renderer.clearDepth(); renderer.render(VM.scene, VM.cam);
+    }
+    finally { renderer.autoClear = true; for (const o of shown) o.visible = false; for (const o of culled) o.frustumCulled = true; }
+    renderView();
+  } catch (e) { console.warn('warm-up skipped', e); }
+}
 function frame(t) {
   requestAnimationFrame(frame);
   if (failed) return;
@@ -5537,13 +5619,16 @@ function frame(t) {
     moveCam(dt);
     if (grab) updateGrab();
     acc += dt; let n = 0;
-    while (acc >= STEP && n < 3) { preStep(STEP); world.step(STEP); postStep(STEP); acc -= STEP; n++; }
+    while (acc >= STEP && n < 3) { ipSave(); preStep(STEP); world.step(STEP); postStep(STEP); acc -= STEP; n++; }
     if (n === 3) acc = 0;
-    for (const l of links) { l.obj.position.copy(l.body.position); l.obj.quaternion.copy(l.body.quaternion); }
-    visuals(dt, t / 1000);
-    drawPeople(); goreVisuals();
-    placeCamera(dt);
-    renderView();
+    ipApply(acc / STEP);
+    try {
+      for (const l of links) { l.obj.position.copy(l.body.position); l.obj.quaternion.copy(l.body.quaternion); }
+      visuals(dt, t / 1000);
+      drawPeople(); goreVisuals();
+      placeCamera(dt);
+      renderView();
+    } finally { ipRestore(); }
   } catch (err) { failed = true; console.error(err); toast('Something broke. Reload to keep playing.', 'small'); }
 }
 // bodies built with a shape keep the bounding box of where they were made; refresh them so ground rays can find the fixed scenery
@@ -5555,7 +5640,7 @@ for (const b of world.bodies) b.aabbNeedsUpdate = true;
   for (const m of people) if (!done.has(m)) { done.add(m); groundAO(m, .3); }
 }
 renderTools(); updateKO(); spawnStart(); resize(); setView(fp); showTip(); loadModels(); setScanTab(anaTab);
-placeCamera(0); renderView();
+placeCamera(0); renderView(); warmUp();
 window.__flopReady = true; $('#load').remove();
 requestAnimationFrame(t => { last = t; frame(t); });
 }
