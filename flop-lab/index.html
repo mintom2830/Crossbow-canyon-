@@ -6719,6 +6719,8 @@ function plainGeo(g) {
 // ---- animals. Each part is a pivot and a weight over the model's own coordinates (front +z, up +y, the animal's left +x)
 const side = (s, x) => ramp(x * s, 0, .06);
 const leg4 = (s, z0, z1, top, bot) => (x, y, z) => side(s, x) * ramp(y, top, bot) * Math.min(ramp(z, z0 - .06, z0 + .02), ramp(z, z1 + .06, z1 - .02));
+// past this far an animal is a few pixels across, so it is not drawn at all
+const SEE2 = { dog: 110 * 110, cat: 95 * 95, pigeon: 70 * 70 };
 const ASPEC = {
   dog: { scale: .43, bodyY: 0, r: .2, mass: 16, walk: 1.25, trot: 3.2, run: 6.8, stride: 2.6, quad: true,
     parts: {
@@ -6972,7 +6974,7 @@ function tickAnimals(dt) {
 function critterVisuals(dt, t) {
   for (const a of ANIMALS) {
     const b = a.body, p = b.position, S = a.S, B = a.B, K = a.K, m = a.m, hv = a.fly ? 6 : Math.hypot(b.velocity.x, b.velocity.z);
-    const far = camera.position.distanceToSquared(p) > 3600; m.visible = camera.position.distanceToSquared(p) < 160000; if (!m.visible) continue;
+    const d2 = camera.position.distanceToSquared(p), far = d2 > 3600; m.visible = d2 < SEE2[a.kind]; if (!m.visible) continue;
     m.position.set(p.x, p.y - S.r, p.z); m.rotation.set(0, a.yaw, 0);
     if (a.mode === 'tumble') { a.roll += a.rollV * dt; m.rotation.z = a.roll; m.position.y += S.r * .6; }
     else if (a.roll) { a.roll = 0; }
