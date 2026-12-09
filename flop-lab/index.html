@@ -290,7 +290,7 @@ ul.bld span{grid-column:1/-1;opacity:.8}
       <li>Fall goes limp, Push shoves whoever is in front of you, View switches between first person and the view from behind</li>
       <li>Drag to look around, pinch or scroll to zoom</li>
       <li>Tap the tool at the bottom to pick another, then tap a dummy. Knock dummies out to unlock bigger tools. The knife, sword, pistol and shotgun are free from the start</li>
-      <li>With the knife or the sword, the Use button turns into Attack: tap it to swing, hold it to keep swinging. Each blade has its own skill (B): the sword's Spin whirls the blade round you, the knife's Dash darts you forward through everyone in your way</li>
+      <li>With the knife or the sword, the Use button turns into Attack: tap it to swing, hold it to keep swinging. Each blade has its own skill (B): the sword's Spin whirls the blade round you, the knife's Dash darts you forward through everyone in your way. Every weapon glows with its own aura: cyan pistol, orange shotgun, violet knife, gold sword</li>
       <li>Picking up the pistol or the shotgun takes you into first person with the gun in your hands, and the buttons come down to a big Fire, Aim, Crouch, Run and Jump. Fire shoots at the crosshair: hold it to keep firing, and drag on it to turn. Tap Aim to raise the sights and again to lower them. The gun reloads by itself when it's empty. With a blade the big button is Attack</li>
       <li>Shoot someone and they press a hand to where it hit and can only go slowly for a while. A bullet through the heart kills them on the spot when blood and gore is on</li>
       <li>With blood and gore on, a blade cuts people apart piece by piece: an arm or leg comes off, and you can cut that piece again at the elbow, knee or ankle. Keep cutting the body and it comes apart in half (the sword does it in two blows)</li>
@@ -3240,7 +3240,8 @@ function gunMats(T) {
     wood: S(0x1c1d22, .45, .3), woodD: S(0x111216, .6, .2), rubber: S(0x101113, .95), bead: G(0xffb070),
     dot: G(0x8ff4ff), brass: S(0xc9a24a, .3, .85), hull: S(0xb3261e, .55, 0), glowP: G(0x3fe0ff), glowS: G(0xff7424), ...T };
 }
-const AURA_C = { pistol: 0x3fd8ff, shotgun: 0xff6a18 };
+// each weapon's own colour: cyan pistol, orange shotgun, violet knife, gold sword
+const AURA_C = { pistol: 0x3fd8ff, shotgun: 0xff6a18, knife: 0xb36bff, sword: 0xffc23a };
 // the inside of a shell a little bigger than the gun: the gun hides all of it but a rim round its outline, a halo that
 // licks upward like flame
 function auraMat(c, w) {
@@ -3264,7 +3265,7 @@ function auraMat(c, w) {
   });
 }
 // in first person the gun is near, so a thin halo; in the hand from behind it is small, so a wider one
-const AURA = { pistol: auraMat(AURA_C.pistol, .0052), shotgun: auraMat(AURA_C.shotgun, .006) }, AURA_W = { pistol: auraMat(AURA_C.pistol, .009), shotgun: auraMat(AURA_C.shotgun, .01) };
+const AURA = { pistol: auraMat(AURA_C.pistol, .0052), shotgun: auraMat(AURA_C.shotgun, .006) }, AURA_W = { pistol: auraMat(AURA_C.pistol, .009), shotgun: auraMat(AURA_C.shotgun, .01), knife: auraMat(AURA_C.knife, .011), sword: auraMat(AURA_C.sword, .014) };
 function buildGun(id, g, M, P = {}) {
   const made = [];
   const add = (geo, mat, x, y, z, rx = 0, par = g) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.x = rx; m.castShadow = true; par.add(m); made.push(m); return m; };
@@ -3341,17 +3342,24 @@ function buildGun(id, g, M, P = {}) {
   // each moving piece of the gun (the frame, the slide, the magazine, the pump) is drawn as one mesh per material, and
   // one aura shell round everything on it but the smallest bits and the glowing lines themselves: the same look in about
   // fifteen draws instead of fifty
-  const A = (M.worldAura ? AURA_W : AURA)[id], groups = new Map(); P.aura = [];
+  P.aura = packParts(made, (M.worldAura ? AURA_W : AURA)[id]);
+  return P;
+}
+// a weapon's parts packed by the piece they sit on and their material, plus one aura shell (material A) round each piece;
+// gives back the aura meshes
+function packParts(made, A) {
+  const groups = new Map(), aura = [];
   for (const m of made) {
     if (!groups.has(m.parent)) groups.set(m.parent, { mats: new Map(), aura: [] }); const G = groups.get(m.parent);
     if (!G.mats.has(m.material)) G.mats.set(m.material, []); G.mats.get(m.material).push(m);
-    if (m.material.isMeshBasicMaterial) continue; const gm = m.geometry; if (!gm.boundingSphere) gm.computeBoundingSphere(); if (gm.boundingSphere.radius >= .007) G.aura.push(m);
+    const gm = m.geometry; if (m.material.isMeshBasicMaterial || gm.type === 'PlaneGeometry') continue;
+    if (!gm.boundingSphere) gm.computeBoundingSphere(); if (gm.boundingSphere.radius >= .007) G.aura.push(m);
   }
   for (const [par, G] of groups) {
-    if (G.aura.length) { const a = new THREE.Mesh(mergeParts(G.aura), A); a.renderOrder = 5; par.add(a); P.aura.push(a); }
-    for (const [mat, list] of G.mats) { const mm = new THREE.Mesh(mergeParts(list), mat); mm.castShadow = true; par.add(mm); for (const m of list) m.removeFromParent(); }
+    if (G.aura.length) { const a = new THREE.Mesh(mergeParts(G.aura), A); a.renderOrder = 5; par.add(a); aura.push(a); }
+    for (const [mat, list] of G.mats) { const mm = new THREE.Mesh(mergeParts(list), mat); mm.castShadow = list[0].castShadow; mm.receiveShadow = list[0].receiveShadow; par.add(mm); for (const m of list) m.removeFromParent(); }
   }
-  return P;
+  return aura;
 }
 // several meshes on one parent made into one geometry, each in its place
 function mergeParts(list) {
@@ -3369,7 +3377,7 @@ function mergeParts(list) {
   return out;
 }
 function weaponModel(id) {
-  const g = new THREE.Group(), add = (geo, mat, x, y, z, rx = 0) => { const m = mesh(geo, mat, x, y, z, true, g); m.rotation.x = rx; return m; };
+  const g = new THREE.Group(), made = [], add = (geo, mat, x, y, z, rx = 0) => { const m = mesh(geo, mat, x, y, z, true, g); m.rotation.x = rx; made.push(m); return m; };
   if (id === 'sword') {
     // a two-handed longsword: a long straight blade with a fuller down the middle, a guard whose arms curve up toward the
     // blade, a grip long enough for both hands wound in leather, and a round pommel. The grip's top (under the guard) is
@@ -3398,6 +3406,7 @@ function weaponModel(id) {
     const bl = new THREE.ExtrudeGeometry(s, { depth: .004, bevelEnabled: false }).translate(0, 0, -.002).rotateY(-Math.PI / 2);
     add(bl, WM.blade, 0, .066, 0);
   } else g.userData.P = buildGun(id, g, WMG);
+  if (AURA_W[id] && !g.userData.P) g.userData.P = { aura: packParts(made, AURA_W[id]) };
   g.visible = false; scene.add(g); return g;
 }
 const GUNS = Object.fromEntries(Object.keys(WPN).map(id => [id, weaponModel(id)]));
@@ -3675,7 +3684,9 @@ function gunSpread(W) {
 // ---- the knife and the sword: the hit lands a moment into the swing, on whatever is closest in front
 const arcG = new THREE.RingGeometry(.5, .78, 24, 1, Math.PI / 2 - .9, 1.8).rotateX(Math.PI / 2);
 const swArcG = new THREE.RingGeometry(.8, 2.05, 32, 1, Math.PI / 2 - 1.2, 2.4).rotateX(Math.PI / 2);
-const arcMat = o => new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: o, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
+const arcMat = (o, c = 0xffffff) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
+// the streak a swing leaves is tinted with the blade's aura
+const ARC_C = { knife: 0xdcc0ff, sword: 0xffe2a2 };
 function slash(id = 'knife') {
   const W = WPN[id], c = player.parts.chest.position;
   wpn.cd = W.cd; wpn.swing = 1; wpn.swingT = W.swingT; wpn.swid = id; wpn.side = -wpn.side; wpn.hitAt = simT + W.hitAt;
@@ -3685,11 +3696,11 @@ function slash(id = 'knife') {
     // someone you tapped just out of reach: you step into the swing
     const T = wpn.meleeAt, fx = Math.sin(wpn.aimYaw), fz = Math.cos(wpn.aimYaw);
     if (T && player.state === 'up') { const along = (T.position.x - c.x) * fx + (T.position.z - c.z) * fz; if (along > 1.35 && along < W.reach + 1.2) { const k = Math.min(3.2, (along - 1.2) * 3.4); player.v.x += fx * k; player.v.z += fz * k; } }
-    const m = new THREE.Mesh(swArcG, arcMat(.3)); m.position.set(c.x, c.y - .02, c.z); m.rotation.set(0, wpn.aimYaw, wpn.side * -.62, 'YXZ'); m.visible = false; scene.add(m); tracers.push({ m, t: -.12, life: .2 });
+    const m = new THREE.Mesh(swArcG, arcMat(.32, ARC_C.sword)); m.position.set(c.x, c.y - .02, c.z); m.rotation.set(0, wpn.aimYaw, wpn.side * -.62, 'YXZ'); m.visible = false; scene.add(m); tracers.push({ m, t: -.12, life: .2 });
     return;
   }
   sfx.swish(c);
-  const m = new THREE.Mesh(arcG, arcMat(.35));
+  const m = new THREE.Mesh(arcG, arcMat(.36, ARC_C.knife));
   m.position.set(c.x, c.y + .05, c.z); m.rotation.set(0, wpn.aimYaw, wpn.side * .35, 'YXZ'); scene.add(m); tracers.push({ m, t: 0, life: .16 });
 }
 function slashHit(id = 'knife') {
@@ -3856,7 +3867,7 @@ function tickDash(dt) {
   }
   // a streak along the way
   if (wpn.dashP) { const dx = c.x - wpn.dashP.x, dz = c.z - wpn.dashP.z, l = Math.hypot(dx, dz);
-    if (l > .02) { const m = new THREE.Mesh(dashG, arcMat(.28)); m.position.set((c.x + wpn.dashP.x) / 2 + fx * .45, c.y - .12, (c.z + wpn.dashP.z) / 2 + fz * .45); m.rotation.y = wpn.dashYaw; m.scale.set(1, 1, l + .15); scene.add(m); tracers.push({ m, t: 0, life: .26 }); }
+    if (l > .02) { const m = new THREE.Mesh(dashG, arcMat(.3, ARC_C.knife)); m.position.set((c.x + wpn.dashP.x) / 2 + fx * .45, c.y - .12, (c.z + wpn.dashP.z) / 2 + fz * .45); m.rotation.y = wpn.dashYaw; m.scale.set(1, 1, l + .15); scene.add(m); tracers.push({ m, t: 0, life: .26 }); }
     // stopped by a wall or a crowd: it ends there
     if (l < KDASH.v * dt * .3) { if (++wpn.dashSlow > 3) wpn.dashT = 0; } else wpn.dashSlow = 0;
   }
@@ -3918,7 +3929,7 @@ function tickSpin(dt) {
   }
   wpn.spinB = B;
   // a streak where the blade goes
-  if (t > .04 && t < .97) { const m = new THREE.Mesh(spinSegG, arcMat(.32)); m.position.set(c.x, by, c.z); m.rotation.y = B; m.scale.setScalar(SPIN.reach / 2.35); scene.add(m); tracers.push({ m, t: 0, life: .24 }); }
+  if (t > .04 && t < .97) { const m = new THREE.Mesh(spinSegG, arcMat(.34, ARC_C.sword)); m.position.set(c.x, by, c.z); m.rotation.y = B; m.scale.setScalar(SPIN.reach / 2.35); scene.add(m); tracers.push({ m, t: 0, life: .24 }); }
   if (wpn.spinT <= 0) { wpn.spinB = null; wpn.cd = Math.max(wpn.cd, .15); }
 }
 function flashAtk() { const b = $('#bUse'); b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 140); }
@@ -3986,7 +3997,7 @@ function auraPoint(P, out) {
 }
 function auraTick(dt) {
   const t = performance.now() / 1000, fl = VM.on ? Math.min(.7, VM.rec * 1.1 + Math.max(0, VM.flashT) * 5) : 0;
-  for (const k in AURA) { const u = AURA[k].uniforms, w = AURA_W[k].uniforms; u.uT.value = w.uT.value = t; w.uI.value = .9 + .15 * Math.sin(t * 3.1); u.uI.value = w.uI.value + fl; }
+  for (const k in AURA_W) { const w = AURA_W[k].uniforms; w.uT.value = t; w.uI.value = .9 + .15 * Math.sin(t * 3.1 + k.length); if (AURA[k]) { const u = AURA[k].uniforms; u.uT.value = t; u.uI.value = w.uI.value + fl; } }
   // first person: sparks off the gun in your hands
   const P = VM.on && VM.P[VM.id]; vmSparks();
   if (P && P.aura.length && VM.eq > .3) { VM.spark = (VM.spark || 0) + dt * (14 + fl * 60); while (VM.spark > 1) { VM.spark--; const sp = VM_SP.find(s => s.t >= s.life); if (!sp) break;
@@ -3997,8 +4008,10 @@ function weaponVisuals(dt) {
   const id = heldWpn();
   auraTick(dt);
   for (const k in GUNS) { const g = GUNS[k], on = k === id && !(isGun(k) && (VM.ok || VM.on)); if (g.visible !== on) g.visible = on; if (on) { if (BL[k]) bladePlace(g, k); else handPose(player, g.position, g.quaternion); } }
-  if (id && isGun(id) && GUNS[id].visible && GUNS[id].userData.P) { const g = GUNS[id], P = g.userData.P; g.updateMatrixWorld(true); wpn.spark = (wpn.spark || 0) + dt * 9;
-    while (wpn.spark > 1) { wpn.spark--; auraPoint(P, _spv); emit(_spv, { color: AURA_C[id], add: true, star: true, life: rand(.35, .7), size: rand(.025, .05), vx: rand(-.15, .15), vy: rand(.25, .6), vz: rand(-.15, .15), drag: 1.5 }); } }
+  if (id && GUNS[id].visible && GUNS[id].userData.P && GUNS[id].userData.P.aura.length) { const g = GUNS[id], P = g.userData.P; g.updateMatrixWorld(true); wpn.spark = (wpn.spark || 0) + dt * (BL[id] && wpn.swing > 0 ? 34 : BL[id] ? 11 : 9);
+    // smaller and slower the nearer they are to the eye, so up close in first person they stay fine specks
+    while (wpn.spark > 1) { wpn.spark--; auraPoint(P, _spv); const k = clamp(camera.position.distanceTo(_spv) / 2.4, .1, 1);
+      emit(_spv, { color: AURA_C[id], add: true, star: true, life: rand(.35, .7), size: rand(.022, .042) * k, vx: rand(-.15, .15) * k, vy: rand(.25, .6) * (.3 + .7 * k), vz: rand(-.15, .15) * k, drag: 1.5, op: .85 }); } }
   for (let i = tracers.length - 1; i >= 0; i--) {
     const t = tracers[i], L = t.life || .07; t.t += dt;
     if (t.t >= L) { t.m.removeFromParent(); t.m.material.dispose(); tracers.splice(i, 1); }
