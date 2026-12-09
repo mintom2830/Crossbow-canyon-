@@ -91,11 +91,20 @@ The people's 3D models are in `flop-lab/models/`, so serve the `flop-lab` folder
   - Each tap throws a jab with one hand, then the other, and your hands come up in a guard for a moment after. A punch lands on the head, chest or stomach, hurts, and rocks them back.
   - Once a fight starts you go into first person with your gloved fists up in front of you, and you go back to the view from behind a few seconds after it ends.
     - Punches chain into a combo if you keep tapping: jab, cross, hook, then an uppercut that snaps the head back. Hold Punch (or E) to keep throwing.
-    - Where you look picks the target: look at the face for a head shot, lower for the body. A small Head or Body label next to the crosshair shows which.
+    - Where you look picks the target: look at the face for a head shot, lower for the body, and at the hips or lower for the legs. A small Head, Body or Legs label next to the crosshair shows which.
     - Hold **Block** (or B, or the right mouse button) to bring both gloves up in front of your face. Punches that land on your guard do very little.
     - They block some of your punches too, more often when they're angry and least against hooks and uppercuts. Their punches knock your view about.
-    - The buttons come down to a big Punch, Block, Crouch, Run and Jump, as with a weapon.
-  - Most people fight back. They get angry, say so, put their hands up and come after you, throwing a punch about every second while you're in reach. Their punches hurt you and rock you back, but don't knock you over.
+    - **Kick** (the Kick button, or K) reaches a step further than a punch, and you see your leg come up. Where you look picks the kick:
+      - A head kick hits hardest and often knocks them down.
+      - A body kick knocks them back a long way and sometimes knocks them over.
+      - A leg kick hurts the thigh; three in a row, or one on a badly hurt leg, sweeps them off their feet. Enough of them and they limp.
+      - Hold Kick to keep kicking. They can block head and body kicks, but not leg kicks.
+    - **Takedown** (the Crouch button turns into it in a fight, or Ctrl) shoots you in at their waist from up to about 2.5 m away and puts them on the ground, with you on top:
+      - It works best on someone who is hurt or limping, and worst on someone angry or with their guard up. When it fails they stuff it and push you back.
+      - On top you kneel over them, look down, and Punch rains blows on the head or body you're looking at. They stay down while you're there.
+      - The button reads **Get up**; press it to stand. You also get up after about 6 seconds, or once they're knocked out.
+    - The buttons come down to a big Punch, Kick, Block, Takedown, Run and Jump.
+  - Most people fight back. They get angry, say so, put their hands up and come after you, throwing a punch about every second while you're in reach, and now and then a kick from a step away. Their punches and kicks hurt you and rock you back, but don't knock you over.
   - The timid ones, and anyone already badly hurt or missing an arm or leg, run away instead.
   - A fight ends when one of you is knocked out (they say something smug if it's you), when you get more than about 13 m away, or after about 14 seconds without being hit. Fists only knock people out, even with blood and gore on.
   - Everyone within about 18 m stops what they're doing and films you. Each takes out a phone, holds it up with its camera and light toward you, and a blinking REC shows over their head. They keep a few metres back: the curious come closest, the timid stay furthest away.

@@ -56,7 +56,8 @@ button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
 #bSkill.ready{box-shadow:0 0 0 2px rgba(255,181,71,.45),0 0 14px rgba(255,160,40,.5)}#bSkill.go{background:#ffb547;color:var(--char)}
 /* a weapon in hand: the buttons come down to a big Fire (a gun) or Attack (a blade) button, Crouch, Run and Jump,
    with a blade's skill beside them; Fire has a bullet on it, Attack a fist */
-#right.cmb{grid-template-areas:". use use" "skill use use" "crouch run jump"}
+#right.cmb{grid-template-areas:"kick use use" "skill use use" "crouch run jump"}
+#bKick{grid-area:kick;touch-action:none}
 #bBlock{grid-area:skill;transition:background .12s,border-color .12s,color .12s,transform .1s;touch-action:none}
 #bBlock[aria-pressed=true]{background:rgba(82,160,255,.92);border-color:#bcdcff;color:#fff;transform:scale(.94)}
 #fistTgt{position:fixed;left:50%;top:50%;transform:translate(12px,-50%);pointer-events:none;font:800 13px/1 'Barlow Condensed',sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.8);opacity:0;transition:opacity .12s}
@@ -208,6 +209,7 @@ ul.bld span{grid-column:1/-1;opacity:.8}
   #bSkill{grid-area:auto;position:absolute;top:0;right:calc(100% + 12px)}
   #right.cmb{grid-template-rows:calc(var(--rb) * 1.8) var(--rb) var(--jb);grid-template-areas:"use use" "crouch skill" "run jump"}
   #right.cmb #bSkill,#right.cmb #bAim,#right.cmb #bBlock{grid-area:skill;position:relative;top:auto;right:auto}
+  #right.cmb.fist{grid-template-rows:calc(var(--rb) * 1.8) var(--rb) var(--rb) var(--jb);grid-template-areas:"use use" "kick skill" "crouch ." "run jump"}
   .pop{right:var(--sr);width:auto;max-height:calc(100% - var(--st) - 66px * var(--k) - var(--sb) - 3 * var(--rb) - var(--jb) - 3 * var(--gap) - 16px)}
   .sc{grid-template-columns:44px minmax(0,1fr);gap:9px}.sc svg{width:44px}
   #scan.wide{width:auto;left:var(--sl);z-index:3}.ana{grid-template-columns:110px minmax(0,1fr);gap:10px}#anaFig{width:110px}
@@ -276,6 +278,7 @@ ul.bld span{grid-column:1/-1;opacity:.8}
     <button class="rb" id="bView" aria-pressed="false" title="First person view (C)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>View</span></button>
     <button class="rb" id="bUse" title="Use (E)"><span class="uic"></span><span class="ulb">Use</span></button>
     <button class="rb" id="bAim" hidden aria-pressed="false" title="Aim down the sights (or hold the right mouse button)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="7.3"/><path d="M12 1.8v5.6M12 16.6v5.6M1.8 12h5.6M16.6 12h5.6"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg><span>Aim</span></button>
+    <button class="rb" id="bKick" hidden title="Kick: tap it, or hold it to keep kicking (K)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><circle cx="8" cy="4.5" r="2"/><path d="M8.5 7.5l-1 5.5 2.5 7.5M7.5 13l-3 6M8.5 7.5l3.5 3 3.5-1.5M9.5 12.5l6 1.5 5-2.5"/></svg><span>Kick</span></button>
     <button class="rb" id="bBlock" hidden aria-pressed="false" title="Block: hold it (or hold the right mouse button, or B)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><path d="M12 2.6l7.4 2.9v6.1c0 4.5-3.1 8.2-7.4 9.9-4.3-1.7-7.4-5.4-7.4-9.9V5.5z"/><path d="M8.6 11.4l2.4 2.4 4.4-4.6"/></svg><span>Block</span></button>
     <button class="rb" id="bSkill" hidden title="Spin attack (B)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><path d="M19.5 12.5a7.5 7.5 0 1 1-2.2-5.8"/><path d="M19.6 3.6v3.8h-3.8"/><path d="M15.5 8.5l-6 6M8 13l3 3M7.3 16.7l-1.6 1.6"/></svg><span>Spin</span><i class="cdr"></i><b class="cdn"></b></button>
     <button class="rb" id="bGrab" title="Pick up what is in front of you, then throw it (G)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><path d="M8 12V6.5a1.5 1.5 0 0 1 3 0V11M11 10.5V5a1.5 1.5 0 0 1 3 0v5.5M14 10.5V6.5a1.5 1.5 0 0 1 3 0V14c0 4-2.5 7-6 7-2.6 0-4.2-1.2-5.6-3.5L3.8 14.6a1.5 1.5 0 0 1 2.4-1.8L8 15"/></svg><span class="glb">Grab</span></button>
@@ -295,6 +298,7 @@ ul.bld span{grid-column:1/-1;opacity:.8}
       <li>Grab picks up what is in front of you and throws it. Use sits on benches, opens the door, punches the bag, or uses your tool on what is ahead</li>
       <li>With empty hands, walk up to someone and Use turns into Punch. Most people punch you back; timid ones run. Everyone nearby gets out their phone and films you</li>
       <li>In a fist fight you go into first person with your fists up. Keep tapping Punch for a jab, cross, hook and uppercut, look at the face or lower to pick head or body, and hold Block to cover up</li>
+      <li>Kick (K) to hit the head, body or legs, whichever you look at; three leg kicks sweep someone over. Takedown (the Crouch button in a fight, or Ctrl) puts them on the ground with you on top: punch down at them, then Get up</li>
       <li>Fall goes limp, Push shoves whoever is in front of you, View switches between first person and the view from behind</li>
       <li>Drag to look around, pinch or scroll to zoom</li>
       <li>Tap the tool at the bottom to pick another, then tap a dummy. Knock dummies out to unlock bigger tools. The knife, sword, pistol and shotgun are free from the start</li>
@@ -2086,7 +2090,7 @@ class Dummy {
       if (this.ko && !this.player) this.gone = true; else { if (this.player) this.revive(); this.teleport(this.player ? 2 : 6); }
       return;
     }
-    this.stateT += dt; this.hurtT += dt; this.pushT = Math.max(0, this.pushT - dt); this.punchT = Math.max(0, this.punchT - dt); this.fightT = Math.max(0, this.fightT - dt); this.landT = Math.max(0, this.landT - dt);
+    this.stateT += dt; this.hurtT += dt; this.pushT = Math.max(0, this.pushT - dt); this.punchT = Math.max(0, this.punchT - dt); this.kickT = Math.max(0, (this.kickT || 0) - dt); this.fightT = Math.max(0, this.fightT - dt); this.landT = Math.max(0, this.landT - dt);
     for (const n in this.flinch) if (this.flinch[n] > 0) this.flinch[n] -= dt;
     // injuries ease off after a quiet spell
     if (this.hurtT > 5 && !this.ko) { const r = 2.2 * (this.state === 'sit' ? 2.5 : 1) * dt; for (const n of PART_NAMES) if (this.cond[n] < 100 && !this.lost[n]) this.cond[n] = Math.min(100, this.cond[n] + r * (this.legShot[n.slice(-1)] && LEGPART.test(n) ? .5 : 1)); }
@@ -2132,6 +2136,9 @@ class Dummy {
     const m = pin.m > .08;
     this.want.speed = m ? pin.speed : 0;
     if (m) { const l = Math.hypot(pin.x, pin.z) || 1; this.want.x = pin.x / l; this.want.z = pin.z / l; }
+    // on top of someone you took down: kneel at their side, facing them
+    if (FT.top) { const T = FT.top, b = T.d.parts.belly.position, c = this.parts.pelvis.position, sx = b.x + T.px - c.x, sz = b.z + T.pz - c.z, l = Math.hypot(sx, sz), q = T.d.parts.chest.position;
+      this.want.speed = l > .15 ? Math.min(2.2, l * 3) : 0; if (l > .01) { this.want.x = sx / l; this.want.z = sz / l; } this.faceTo = Math.atan2(q.x - c.x, q.z - c.z); }
     if (simT - pin.jumpAt < .2) { if (this.state === 'sit') { pin.jumpAt = -1; standUp(this); } else this.wantJump = true; }
     this.crouch += ((pin.crouch ? 1 : 0) - this.crouch) * Math.min(1, dt * 7);
     const h = this.parts.head.position; this._la = this._la || new THREE.Vector3();
@@ -2164,6 +2171,8 @@ class Dummy {
     if (stum) { const k = Math.min(1, dt * 8); this.v.x += (pv.x - this.v.x) * k; this.v.z += (pv.z - this.v.z) * k; this.v.x *= 1 - dt * 2.2; this.v.z *= 1 - dt * 2.2; }
     else { const ac = (this.player ? 16 : this.hurry ? 15 : 7) * dt * (this.ice ? .13 : 1); this.v.x += clamp(this.want.x * spd - this.v.x, -ac, ac); this.v.z += clamp(this.want.z * spd - this.v.z, -ac, ac); }
     if (this.player && wpn.dashT > 0 && !stum) { this.v.x = wpn.dashX * KDASH.v; this.v.z = wpn.dashZ * KDASH.v; }
+    // shooting in for a takedown: low and fast at them
+    if (this.player && FT.lungeT > 0 && !stum) { this.yaw = FT.yaw; this.v.x = FT.x * 6.2; this.v.z = FT.z * 6.2; }
     const planar = this.speed;
     // ---- ground, jumping and landing
     const gy = this.gy, fy = Math.min(P.footL.position.y, P.footR.position.y);
@@ -2264,6 +2273,7 @@ class Dummy {
     }
     if (this.player) weaponArms(A, Q, dt);
     fistArms(this, A, Q, dt);
+    kickLeg(this, A, Q, dt);
     let hy = 0, hp = -.04 - (this.persona.slouch || 0);
     if (this.lookAt) { const h = P.head.position, L = this.lookAt, vx = L.x - h.x, vy = L.y - h.y, vz = L.z - h.z, lx = vx * cy - vz * sy, lz = vx * sy + vz * cy;
       hy = clamp(Math.atan2(lx, lz), -1.1, 1.1); hp = clamp(Math.atan2(vy, Math.hypot(lx, lz)), -.6, .5); }
@@ -2659,6 +2669,8 @@ const BRAWL = {
   'Show-off': { punched: ['Oh, you want a fight?!', 'Big mistake!'], fight: ['Watch this!', 'Square up!'], won: ['Too easy!', 'Who wants next?'], ran: ['Yeah, run!', 'Scared, huh?'], film: ['Get my good side!', 'This is going viral!', 'Everybody, look!'], filmed: ['A million views, easy!', 'Posted. I look great.'] },
 };
 for (const [k, v] of Object.entries(BRAWL)) if (LINES[k]) Object.assign(LINES[k], v);
+// a takedown they stuffed, and one that put them on their back
+for (const k in LINES) { const L = LINES[k]; L.sprawl = L.sprawl || ['Nope!', 'Nice try!', 'Not today!', 'Ha! No.']; L.taken = L.taken || ['Oof!', 'Get off me!', 'Hey! Off!', 'Ugh!']; }
 const bubbleBox = document.createElement('div'); bubbleBox.id = 'bubbles'; $('#c').after(bubbleBox);
 function say(d, kind, force) {
   if (!d || d.player || d.dead || d.ko || (!force && simT < (d.sayT || 0))) return;
@@ -2807,10 +2819,15 @@ const Mind = {
         else { d.want.speed = 0; d.faceTo = Math.atan2(dx, dz); }
         M.swingT -= dt;
         const facing = Math.abs(wrapA(Math.atan2(dx, dz) - d.yaw)) < .55;
-        if (dist < 1.2 && M.swingT <= 0 && facing && pl.active && pl.state !== 'sit') {
-          const two = Math.random() < .35 && !M.two; M.two = two; M.swingT = two ? rand(.32, .42) : rand(.85, 1.4);
-          throwPunch(d, pl, Math.random() < .22 ? 'hook' : 'jab');
-          if (Math.random() < .25) say(d, 'fight');
+        if (M.swingT <= 0 && facing && pl.active && pl.state !== 'sit') {
+          // each time they're ready, they decide: a kick from a step away (about one time in four), or punches up close
+          if (M.kr == null) M.kr = Math.random() < .25 && !d.lost.thighR && !d.lost.shinR && !d.legsOut;
+          if (M.kr && dist < 1.75) { M.kr = null; M.two = false; M.swingT = rand(1.2, 1.7); throwKick(d, pl, 'body'); if (Math.random() < .3) say(d, 'fight'); }
+          else if (!M.kr && dist < 1.2) {
+            M.kr = null; const two = Math.random() < .35 && !M.two; M.two = two; M.swingT = two ? rand(.32, .42) : rand(.85, 1.4);
+            throwPunch(d, pl, Math.random() < .22 ? 'hook' : 'jab');
+            if (Math.random() < .25) say(d, 'fight');
+          }
         }
         break;
       }
@@ -4333,7 +4350,15 @@ function weaponVisuals(dt) {
   // and in a fist fight, Block there instead, lit while it is held
   const bk = fistMode() ? (FV.block ? 'on' : 'off') : '';
   if (bk !== wpn.blkShown) { wpn.blkShown = bk; const B = $('#bBlock'); B.hidden = !bk; B.setAttribute('aria-pressed', bk === 'on'); }
+  // and Kick, with Crouch turned into Takedown (or Get up, while you're on top of someone)
+  const fm = fistMode(), tk = fm ? (FT.top ? 'up' : 'td') : '';
+  if (tk !== wpn.tdShown) {
+    wpn.tdShown = tk; $('#bKick').hidden = !fm; $('#right').classList.toggle('fist', fm);
+    const C = $('#bCrouch'); C.querySelector('span').textContent = tk === 'up' ? 'Get up' : tk ? 'Takedown' : 'Crouch'; C.querySelector('svg').innerHTML = tk ? TD_IC : CROUCH_IC;
+    C.title = tk === 'up' ? 'Get up off them (Ctrl)' : tk ? 'Takedown: shoot in and take them down (Ctrl)' : 'Crouch (hold Ctrl)'; if (tk) C.setAttribute('aria-pressed', 'false'); else C.setAttribute('aria-pressed', !!state.crouch);
+  }
 }
+const CROUCH_IC = $('#bCrouch svg').innerHTML, TD_IC = '<circle cx="6" cy="8" r="2"/><path d="M8 10l4.5 1.5 5-1.5M10 11l-1 4.5-4 2.5M12.5 11.5l2 4.5h4.5M15 6.5l3 1.5"/>';
 
 // ================= a gun in your hands, the way a shooter game shows it: in first person the gun you hold is drawn big at
 // the lower right, in both gloved hands, on its own over the yard so it never pokes into a wall you stand against. It sways
@@ -4523,7 +4548,7 @@ function vmFrame(dt) {
 // ================= fists in first person, in a fight: both gloved fists up in a guard at the bottom of the screen, like
 // a fighting game. Punch throws them out into the middle of the view (a jab, a cross, a hook from the side, an uppercut
 // from below), Block brings both up in front of your face, and a punch that lands on you knocks them about.
-const FV = { on: false, eq: 0, was: false, autoFP: false, block: false, btn: false, rmb: false, blk: 0, act: null, jolt: 0, joltS: 1, stop: 0, bob: 0, bobA: 0, sw: new THREE.Vector2(), lyaw: 0, lpit: 0, br: 0, F: {}, S: {}, noteT: 0 };
+const FV = { kick: null, kickBtn: false, tdW: 0, on: false, eq: 0, was: false, autoFP: false, block: false, btn: false, rmb: false, blk: 0, act: null, jolt: 0, joltS: 1, stop: 0, bob: 0, bobA: 0, sw: new THREE.Vector2(), lyaw: 0, lpit: 0, br: 0, F: {}, S: {}, noteT: 0 };
 const FVM = { glove: new THREE.MeshStandardMaterial({ color: 0x1d1f24, roughness: .5, metalness: .05 }), pad: new THREE.MeshStandardMaterial({ color: 0xb3262d, roughness: .45 }),
   wrap: new THREE.MeshStandardMaterial({ color: 0xece8df, roughness: .85 }) };
 // one fist, knuckles forward (-z), the back of the hand up, the thumb on the inside (t: +1 the left hand, -1 the right)
@@ -4547,6 +4572,8 @@ const FPOSE = {
   jab: { L: [-.035, -.035, -.6, .6, -.38, .3] }, cross: { R: [.03, -.035, -.62, .6, .4, -.3] },
   hook: { L: [.01, -.035, -.5, .15, -1.0, 1.45], via: [-.28, -.04, -.46, .2, -.7, 1.45] },
   upper: { R: [.02, -.025, -.5, 1.0, .1, -1.2], via: [.08, -.26, -.42, .5, .2, -1.2] },
+  gnp: { L: [-.04, -.07, -.55, .75, -.15, .6], R: [.05, -.07, -.55, .75, .15, -.6] },
+  shoot: { L: [-.17, -.2, -.42, .55, .45, .9], R: [.17, -.2, -.42, .55, -.45, -.9] },
 };
 const FELB = { L: new THREE.Vector3(-.3, -.5, -.02), R: new THREE.Vector3(.32, -.52, -.02) };
 const _fp = new Array(6), _fw = new THREE.Vector3(), _fd = new THREE.Vector3();
@@ -4564,9 +4591,9 @@ function fistFrame(dt) {
   for (const s of 'LR') FV.F[s].visible = FV.S[s].visible = FV.on;
   // what a punch would land on, next to the crosshair
   if (FV.noteT > 0) { FV.noteT -= dt; if (FV.noteT <= 0) fistNoteEl.classList.remove('on'); }
-  else if (FV.on) { const d = punchTarget(), t = d ? (aimPart(d) === 'head' ? 'Head' : 'Body') : ''; if (fistNoteEl.textContent !== t || fistNoteEl.classList.contains('blk')) { fistNoteEl.textContent = t; fistNoteEl.classList.remove('blk'); } fistNoteEl.classList.toggle('on', !!t); }
+  else if (FV.on) { const d = FT.top ? null : punchTarget() || kickTarget(), z = d && aimZone(d), t = d ? (z === 'head' ? 'Head' : z === 'leg' ? 'Legs' : 'Body') : ''; if (fistNoteEl.textContent !== t || fistNoteEl.classList.contains('blk')) { fistNoteEl.textContent = t; fistNoteEl.classList.remove('blk'); } fistNoteEl.classList.toggle('on', !!t); }
   else if (fistNoteEl.classList.contains('on')) fistNoteEl.classList.remove('on');
-  if (!FV.on) { FV.blk = 0; return; }
+  if (!FV.on) { FV.blk = 0; FK.g.visible = false; return; }
   const asp = camera.aspect, fov = 54 + clamp((1.3 - asp) * 26, 0, 22);
   if (Math.abs(VM.cam.fov - fov) > .01 || VM.cam.aspect !== asp) { VM.cam.fov = fov; VM.cam.aspect = asp; VM.cam.updateProjectionMatrix(); }
   const cv = camera.view; if (cv && cv.enabled) VM.cam.setViewOffset(cv.fullWidth, cv.fullHeight, cv.offsetX, cv.offsetY, cv.width, cv.height); else if (VM.cam.view && VM.cam.view.enabled) VM.cam.clearViewOffset();
@@ -4577,13 +4604,15 @@ function fistFrame(dt) {
   FV.blk += ((FV.block ? 1 : 0) - FV.blk) * Math.min(1, dt * 16); FV.jolt *= Math.exp(-dt * 7);
   const A = FV.act, P = A && PUNCHES[A.kind];
   if (A) { if (FV.stop > 0) FV.stop -= dt; else A.t += dt; if (A.t >= P.t) FV.act = null; }
+  FV.tdW += ((FT.lungeT > 0 ? 1 : 0) - FV.tdW) * Math.min(1, dt * 14);
   const e = smooth(FV.eq), k = clamp(asp / 1.75, .55, 1), far = 1 + (1 - k) * 1.2, bl = smooth(FV.blk);
   for (const s of 'LR') {
     const G = FPOSE.guard[s], B = FPOSE.block[s], sx = s === 'L' ? -1 : 1;
     for (let i = 0; i < 6; i++) _fp[i] = G[i] + (B[i] - G[i]) * bl;
     // the punch: out fast to where it lands, held a moment, then back to the guard
-    if (A && P.hand === s) {
-      const Q = FPOSE[A.kind], T = Q[s], V = Q.via, u = A.t / P.t, out = P.hit / P.t;
+    if (FV.tdW > .01) { const T = FPOSE.shoot[s], w = smooth(FV.tdW); for (let i = 0; i < 6; i++) _fp[i] += (T[i] - _fp[i]) * w; }
+    if (A && (A.hand || P.hand) === s) {
+      const Q = FPOSE[A.kind], T = Q[s], V = Q.via && Q.via.length ? Q.via : null, u = A.t / P.t, out = P.hit / P.t;
       const w = u < out ? 1 - Math.pow(1 - u / out, 2.2) : u < out + .14 ? 1 : 1 - smooth((u - out - .14) / (1 - out - .14));
       for (let i = 0; i < 6; i++) _fp[i] = V ? (1 - w) * (1 - w) * _fp[i] + 2 * (1 - w) * w * V[i] + w * w * T[i] : _fp[i] + (T[i] - _fp[i]) * w;
     }
@@ -4598,9 +4627,57 @@ function fistFrame(dt) {
     // the forearm, from the wrist down to an elbow below the screen
     const S = FV.S[s]; F.localToWorld(_fw.set(0, 0, .058)); S.position.copy(_fw); _fd.copy(FELB[s]).multiplyScalar(far).sub(_fw).normalize(); S.quaternion.setFromUnitVectors(UP3, _fd);
   }
+  kickFrame(dt, e, k, far);
   // lit by the sun from wherever it is as you turn, as the gun is
   vmSun.position.copy(SUN).normalize().applyQuaternion(_vq.copy(camera.quaternion).invert()).multiplyScalar(5); vmSun.intensity = 2.4 * VM.lit; vmFill.intensity = .55 + .2 * VM.lit; vmFlash.intensity = 0;
   VM.scene.updateMatrixWorld();
+}
+// your leg in first person: it comes up from below the screen to the crosshair, straight for a body kick, swinging in from
+// the right for a kick to the head or the leg. Hip, knee and foot are worked out each frame (the knee from the hip and foot)
+const FK = (() => {
+  const g = new THREE.Group(), pants = new THREE.MeshStandardMaterial({ color: 0x2b3f8e, roughness: .85 }), shoeM = new THREE.MeshStandardMaterial({ color: 0x1d1e22, roughness: .55 }), soleM = new THREE.MeshStandardMaterial({ color: 0x0f1012, roughness: .8 });
+  const seg = r => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r * .92, r, 1, 16, 1, true), pants); g.add(m); return m; };
+  const th = seg(.095), sh = seg(.07), knee = new THREE.Mesh(new THREE.SphereGeometry(.085, 16, 10), pants); g.add(knee);
+  const shoe = new THREE.Group(); g.add(shoe);
+  const sb = new THREE.Mesh(rbox(.115, .095, .29, .04), shoeM); sb.position.set(0, .01, -.07); shoe.add(sb);
+  const so = new THREE.Mesh(rbox(.12, .03, .3, .012), soleM); so.position.set(0, -.045, -.07); shoe.add(so);
+  const ank = new THREE.Mesh(new THREE.CylinderGeometry(.068, .072, .1, 14), pants); ank.position.y = .06; shoe.add(ank);
+  g.visible = false; VM.scene.add(g);
+  return { g, th, sh, knee, shoe, pants, shoeM, col: false, hip: new THREE.Vector3(), foot: new THREE.Vector3(), kn: new THREE.Vector3(), a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), m: new THREE.Matrix4() };
+})();
+// the path for each height: the foot starts below the screen, goes through "via", ends at "to"; "pole" is where the knee points
+const KV = {
+  body: { via: [.1, -.5, -.42], to: [.0, -.13, -.92], pole: [0, .35, -1], toes: 1 },
+  head: { via: [.85, -.12, -.55], to: [-.05, -.03, -.95], pole: [-1, .3, -.35], toes: 0 },
+  leg: { via: [.8, -.42, -.5], to: [-.04, -.2, -.88], pole: [-1, .1, -.35], toes: 0 },
+  hip: [.2, -.68, .02], rest: [.22, -1.3, -.2], th: .62, sh: .62,
+};
+function kickFrame(dt, e, k, far) {
+  const K = FV.kick;
+  if (K) { if (FV.stop > 0) { if (!FV.act) FV.stop -= dt; } else K.t += dt; if (K.t >= KICKS[K.zone].t) FV.kick = null; }
+  if (!FV.kick || !FV.on) { FK.g.visible = false; return; }
+  if (!FK.col && player) { FK.col = true; const C = player.cols; if (C.pants) FK.pants.color.copy(C.pants); if (C.shoe) FK.shoeM.color.copy(C.shoe); }
+  const Z = KV[K.zone], P = KICKS[K.zone], u = K.t / P.t, out = P.hit / P.t;
+  const w = u < out ? 1 - Math.pow(1 - u / out, 2) : u < out + .14 ? 1 : 1 - smooth((u - out - .14) / (1 - out - .14));
+  // the foot along the curve rest -> via -> to
+  const r = KV.rest, v = Z.via, t = Z.to, f = FK.foot, H = FK.hip;
+  for (let i = 0; i < 3; i++) f.setComponent(i, (1 - w) * (1 - w) * r[i] + 2 * (1 - w) * w * v[i] + w * w * t[i]);
+  f.x *= k; f.multiplyScalar(far); f.y -= .04 * FV.jolt;
+  H.set(KV.hip[0] * k, KV.hip[1], KV.hip[2]).multiplyScalar(far);
+  // the knee: two bones of fixed length from the hip to the foot, bent toward the pole
+  const L1 = KV.th * far, L2 = KV.sh * far, dir = FK.a.copy(f).sub(H); let dl = dir.length();
+  if (dl > L1 + L2 - .002) { dir.multiplyScalar((L1 + L2 - .002) / dl); f.copy(H).add(dir); dl = L1 + L2 - .002; }
+  dir.normalize(); const along = (L1 * L1 - L2 * L2 + dl * dl) / (2 * dl), hh = Math.sqrt(Math.max(0, L1 * L1 - along * along));
+  const pole = FK.b.set(Z.pole[0], Z.pole[1], Z.pole[2]); pole.addScaledVector(dir, -pole.dot(dir)).normalize();
+  FK.kn.copy(H).addScaledVector(dir, along).addScaledVector(pole, hh);
+  const lay = (m, a, b) => { const d = FK.c.copy(b).sub(a), l = d.length(); m.position.copy(a).addScaledVector(d, .5); m.scale.set(1, l, 1); m.quaternion.setFromUnitVectors(UP3, d.divideScalar(l)); };
+  lay(FK.th, H, FK.kn); lay(FK.sh, FK.kn, f); FK.knee.position.copy(FK.kn);
+  // the shoe: for a straight kick the sole faces where it lands and the toes point up; swinging in, the toes follow the shin
+  const sd = FK.c.copy(f).sub(FK.kn).normalize(), Y = FK.a, Zs = FK.b;
+  if (Z.toes) { Y.copy(sd).negate(); Zs.set(0, -1, 0).addScaledVector(Y, -(-Y.y)).normalize(); }
+  else { Zs.copy(sd).negate(); Y.set(-1, 0, 0).addScaledVector(Zs, Zs.x).normalize(); }
+  const X = _fw.crossVectors(Y, Zs).normalize(); FK.m.makeBasis(X, Y, Zs); FK.shoe.quaternion.setFromRotationMatrix(FK.m); FK.shoe.position.copy(f);
+  FK.g.visible = e > .5;
 }
 // the yard, then the gun in your hands (or your fists) drawn over it
 function renderView() {
@@ -5105,7 +5182,7 @@ function moveCam(dt) {
   pin.x = cy * mx + sy * mz; pin.z = -sy * mx + cy * mz; pin.m = m;
   pin.speed = usingKeys ? (keys.ShiftLeft || keys.ShiftRight || state.run ? 5.6 : 3.4) : m * (state.run ? 5.6 : 3.6);
   if (VM.on) pin.speed *= 1 - .35 * smooth(VM.ads);
-  pin.crouch = !!(keys.ControlLeft || keys.ControlRight || state.crouch);
+  pin.crouch = !!(((keys.ControlLeft || keys.ControlRight) && !fistMode()) || state.crouch || FT.lungeT > 0 || FT.top);
 }
 const eye = new THREE.Vector3();
 let fp = store.get('fp', false);
@@ -5776,11 +5853,15 @@ const PUNCHES = {
   cross: { hand: 'R', t: .42, hit: .11, dmg: [11, 14], push: 2.2, k: 1 },
   hook: { hand: 'L', t: .5, hit: .15, dmg: [12, 15], push: 2.6, k: 1.15 },
   upper: { hand: 'R', t: .52, hit: .16, dmg: [13, 17], push: 2.3, k: 1.2, lift: 2.6 },
+  // from on top of someone: short punches down, one hand then the other
+  gnp: { t: .34, hit: .1, dmg: [7, 10], push: .4, k: .9 },
 }, COMBO = ['jab', 'cross', 'hook', 'upper'];
 // in a fist fight: your hands are empty and you've punched someone or someone is after you
 const fistMode = () => !!player && state.tool === 'grab' && !heldWpn() && player.fightT > 0 && !player.ko && player.state !== 'sit';
 function punchPerson() {
-  if (!player || !player.active || player.state === 'sit' || player.hold || simT < (player.punchCd || 0) || FV.block) return;
+  if (!player || !player.active || player.state === 'sit' || player.hold || simT < (player.punchCd || 0) || FT.lungeT > 0) return;
+  if (FT.top) { player.punchCd = simT + PUNCHES.gnp.t * .75; player.fightT = Math.max(player.fightT, 6); throwPunch(player, FT.top.d, 'gnp'); return; }
+  if (FV.block) return;
   const d = punchTarget(); if (!d && !fistMode()) return;
   const k = simT - (player.lastPunch || -9) < .8 ? ((player.combo || 0) + 1) % COMBO.length : 0, kind = COMBO[k], P = PUNCHES[kind];
   player.combo = k; player.lastPunch = simT; player.punchCd = simT + P.t * .72; player.fightT = Math.max(player.fightT, 6); player.yaw = punchYaw();
@@ -5798,8 +5879,8 @@ const _apD = new THREE.Vector3();
 const fistHits = [];
 function throwPunch(by, d, kind = 'jab') {
   const P = PUNCHES[kind];
-  by.punchT = PUNCH_T; by.punchHand = by.player ? P.hand : by.punchHand === 'R' ? 'L' : 'R'; by.punchKind = kind;
-  if (by.player) FV.act = { kind, t: 0 };
+  by.punchT = PUNCH_T; by.punchHand = by.player && P.hand ? P.hand : by.punchHand === 'R' ? 'L' : 'R'; by.punchKind = kind;
+  if (by.player) { FV.act = { kind, t: 0, hand: by.punchHand }; FV.kick = null; }
   sfx.swish(by.parts.chest.position); fistHits.push({ by, d, t: P.hit, kind });
 }
 function landPunch(by, d, kind = 'jab') {
@@ -5808,8 +5889,8 @@ function landPunch(by, d, kind = 'jab') {
   if (!d || by.dead || !by.active || d.dead) return;
   const c = by.parts.chest.position, fx = Math.sin(by.yaw), fz = Math.cos(by.yaw), q = d.parts.chest.position;
   const dx = q.x - c.x, dz = q.z - c.z, along = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx);
-  if (along < 0 || along > 1.5 || side > .75 || Math.abs(q.y - c.y) > 1) return;
-  const P = PUNCHES[kind] || PUNCHES.jab, part = kind === 'upper' ? 'head' : by.player ? aimPart(d) : Math.random() < .5 ? 'head' : Math.random() < .6 ? 'chest' : 'belly', b = d.parts[part], k = part === 'head' ? 1.5 : 1.15;
+  if (kind === 'gnp' ? Math.hypot(dx, dz) > 1.9 : along < 0 || along > 1.5 || side > .75 || Math.abs(q.y - c.y) > 1) return;
+  const P = PUNCHES[kind] || PUNCHES.jab, part = kind === 'gnp' ? rayPart(d) : kind === 'upper' ? 'head' : by.player ? aimPart(d) : Math.random() < .5 ? 'head' : Math.random() < .6 ? 'chest' : 'belly', b = d.parts[part], k = part === 'head' ? 1.5 : 1.15;
   if (d.lost[part]) return;
   // a guard up and facing the punch takes most of it
   const dyaw = d.player && camBlend > .5 ? cam.yaw + Math.PI : d.yaw, facing = Math.cos(wrapA(dyaw - Math.atan2(-fx, -fz))) > .35;
@@ -5842,7 +5923,8 @@ function landPunch(by, d, kind = 'jab') {
     if (dmg > 0) d.hurt(part, dmg);
     if (!d.ko && d.cond[part] < 12) d.knockout();
     if (d.active) d.shove(fx, fz, P.push);
-    b.velocity.x += fx * (1.4 + P.push * .55); b.velocity.z += fz * (1.4 + P.push * .55); b.velocity.y += .4 + (P.lift || 0);
+    if (kind === 'gnp') b.velocity.y -= 1.6;
+    else { b.velocity.x += fx * (1.4 + P.push * .55); b.velocity.z += fz * (1.4 + P.push * .55); b.velocity.y += .4 + (P.lift || 0); }
     if (!d.ko) { d.express('hurt', 1.2); if (d.mind) Mind.provoke(d); }
     shake(.06 * P.k);
     if (by.player) { FV.stop = .06; hitMark(d.ko); fistNote(d.ko ? 'Knockout' : part === 'head' ? 'Head' : 'Body'); }
@@ -5852,8 +5934,205 @@ function landPunch(by, d, kind = 'jab') {
   emit(V3, { color: 0xfff1b8, add: true, star: true, life: .14, size: clamp(camera.position.distanceTo(V3) * .14, .1, .34), drag: 0 });
   alertAll(c, 18, 'fight');
 }
+
+// ================= kicks and takedowns
+// a kick: where you look picks the height, a roundhouse to the head, a straight kick to the body, or a low kick to the thigh.
+// Slower than a punch, they reach further and hit harder: a head kick often drops them, a body kick drives them back, and
+// three leg kicks in a row (or one on a leg that's had enough) take the leg out from under them
+const KICKS = {
+  head: { t: .66, hit: .25, dmg: [15, 20], push: 3, k: 1.45 },
+  body: { t: .58, hit: .21, dmg: [12, 16], push: 4.6, k: 1.25 },
+  leg: { t: .5, hit: .19, dmg: [11, 14], push: 1.1, k: 1 },
+};
+function kickTarget() {
+  const c = player.parts.chest.position, yaw = punchYaw(), fx = Math.sin(yaw), fz = Math.cos(yaw);
+  let best = null, bs = 1e9;
+  for (const d of dummies) {
+    if (d === player || d.dead || d.ko || d.deceased || !d.mind || d.lost.chest) continue;
+    const q = d.parts.chest.position, dx = q.x - c.x, dy = q.y - c.y, dz = q.z - c.z, along = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx);
+    if (along < .15 || along > 1.95 || side > .7 || Math.abs(dy) > .8) continue;
+    const sc = along + side * 1.5; if (sc < bs) { bs = sc; best = d; }
+  }
+  return best;
+}
+// how high a kick goes: in first person by where you look on them (or, with no one there, how far up or down you look)
+function aimZone(d) {
+  if (camBlend < .5) { const r = Math.random(); return r < .3 ? 'head' : r < .75 ? 'body' : 'leg'; }
+  if (!d) return cam.pitch < -.06 ? 'head' : cam.pitch > .32 ? 'leg' : 'body';
+  camera.getWorldDirection(_apD); const h = d.parts.head.position, c = d.parts.chest.position, pv = d.parts.pelvis.position, o = camera.position;
+  const t = (pv.x - o.x) * _apD.x + (pv.y - o.y) * _apD.y + (pv.z - o.z) * _apD.z, y = o.y + _apD.y * Math.max(.2, t);
+  // the hips and anything below them count as the legs, so a low kick only needs a look at their shorts
+  return y > (h.y + c.y) / 2 ? 'head' : y > pv.y + .04 && cam.pitch < .55 ? 'body' : 'leg';
+}
+// the part nearest the crosshair: punching down at someone on the ground
+function rayPart(d) {
+  if (camBlend < .5) return Math.random() < .55 ? 'head' : 'chest';
+  camera.getWorldDirection(_apD); const o = camera.position; let best = 'chest', bd = 1e9;
+  for (const n of ['head', 'chest', 'belly']) { const q = d.parts[n].position, vx = q.x - o.x, vy = q.y - o.y, vz = q.z - o.z, t = vx * _apD.x + vy * _apD.y + vz * _apD.z, dd = vx * vx + vy * vy + vz * vz - t * t; if (dd < bd) { bd = dd; best = n; } }
+  return best;
+}
+function kickPerson() {
+  if (!player || !player.active || player.state === 'sit' || player.hold || FT.top || FT.lungeT > 0 || simT < (player.punchCd || 0) || FV.block) return;
+  if (player.lost.thighR || player.lost.shinR || player.legsOut) return;
+  const d = kickTarget(); if (!d && !fistMode()) return;
+  const zone = aimZone(d), K = KICKS[zone];
+  player.punchCd = simT + K.t * .85; player.combo = -1; player.lastPunch = -9; player.fightT = Math.max(player.fightT, 6); player.yaw = punchYaw();
+  throwKick(player, d, zone);
+}
+function throwKick(by, d, zone) {
+  const K = KICKS[zone]; by.kickT = by.kickDur = K.t; by.kickZone = zone;
+  if (by.player) { FV.kick = { zone, t: 0 }; FV.act = null; }
+  sfx.swish(by.parts.pelvis.position); fistHits.push({ by, d, t: K.hit, kick: zone });
+}
+function landKick(by, d, zone) {
+  if (!d && by.player) d = kickTarget();
+  if (!d || by.dead || !by.active || d.dead) return;
+  const c = by.parts.chest.position, fx = Math.sin(by.yaw), fz = Math.cos(by.yaw), q = d.parts.chest.position;
+  const dx = q.x - c.x, dz = q.z - c.z, along = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx);
+  if (along < 0 || along > 2.05 || side > .8 || Math.abs(q.y - c.y) > 1) return;
+  const K = KICKS[zone], lead = d.kickLeg || (d.kickLeg = Math.random() < .5 ? 'L' : 'R');
+  const part = zone === 'head' ? 'head' : zone === 'leg' ? 'thigh' + lead : by.player && camBlend > .5 ? (aimPart(d) === 'belly' ? 'belly' : 'chest') : Math.random() < .5 ? 'chest' : 'belly';
+  if (d.lost[part]) return;
+  const b = d.parts[part];
+  if (d.player) {
+    // kicked: a guard takes some of it, but it still shoves you back
+    const dyaw = camBlend > .5 ? cam.yaw + Math.PI : d.yaw, facing = Math.cos(wrapA(dyaw - Math.atan2(-fx, -fz))) > .35, blk = FV.block && facing && zone !== 'leg';
+    d.hurt(part, blk ? rand(1, 2) : rand(5, 8) * K.k);
+    for (const n of ['head', 'chest', 'belly', 'pelvis']) { const v = d.parts[n].velocity, w = n === 'pelvis' ? .6 : 1; v.x += fx * (blk ? 1.6 : 2.6) * w; v.z += fz * (blk ? 1.6 : 2.6) * w; }
+    d.balance -= blk ? 6 : 16; FV.jolt = blk ? .6 : 1.2; FV.joltS = rand(-1, 1); shake(blk ? .06 : .2);
+    if (blk) fistNote('Blocked', true); else { ouch(); d.flinch[part] = .35; if (camBlend > .5) cam.pitch = clamp(cam.pitch - .05, -1.2, 1.35); }
+    d.fightT = Math.max(d.fightT, 6);
+  } else {
+    // they check or cover some kicks to the body and head (a low kick is hard to stop)
+    const facing = Math.cos(wrapA(d.yaw - Math.atan2(-fx, -fz))) > .35;
+    const blk = d.fighting && facing && d.state === 'up' && zone !== 'leg' && Math.random() < (d.persona.angry ? .25 : .15) * (zone === 'head' ? .7 : 1);
+    if (blk) {
+      d.hurt(part, rand(2, 4)); if (d.active) d.shove(fx, fz, 1.6); d.blockT = .4;
+      sfx.thump(b.position); shake(.04); if (by.player) { fistNote('Blocked', true); FV.stop = .05; }
+      if (d.mind) Mind.provoke(d); alertAll(c, 18, 'fight'); return;
+    }
+    // kicks knock people out and down, they don't kill
+    const kk = part === 'head' ? 1.5 : 1.15, dmg = Math.min(rand(K.dmg[0], K.dmg[1]), Math.max(0, (d.cond[part] - 5) / kk));
+    if (dmg > 0) d.hurt(part, dmg);
+    if (!d.ko && (part === 'head' || part === 'chest') && d.cond[part] < 12) d.knockout();
+    let down = false;
+    if (!d.ko) {
+      if (zone === 'head') down = Math.random() < .45;
+      else if (zone === 'body') down = Math.random() < .2 || d.balance < 30;
+      else { d.legKicks = (simT - (d.legKickT || -9) < 8 ? d.legKicks || 0 : 0) + 1; d.legKickT = simT; down = d.legKicks >= 3 || d.cond[part] < 25; if (down) d.legKicks = 0; }
+    }
+    if (d.active) d.shove(fx, fz, K.push);
+    b.velocity.x += fx * (1.6 + K.push * .5); b.velocity.z += fz * (1.6 + K.push * .5); b.velocity.y += zone === 'head' ? 1.6 : .4;
+    d.balance -= zone === 'body' ? 30 : 15;
+    if (down) {
+      d.fall(zone === 'leg' ? 1.3 : 1.8);
+      // a low kick takes the legs out sideways, a high one snaps the head back
+      if (zone === 'leg') for (const n of ['thigh' + lead, 'shin' + lead, 'foot' + lead]) { const v = d.parts[n].velocity; v.x += fz * 2.2 * (lead === 'L' ? 1 : -1); v.z -= fx * 2.2 * (lead === 'L' ? 1 : -1); v.y += 1; }
+    }
+    if (!d.ko) { d.express('hurt', 1.4); if (d.mind) Mind.provoke(d); }
+    shake(.09 * K.k);
+    if (by.player) { FV.stop = .07; hitMark(d.ko); fistNote(d.ko ? 'Knockout' : down ? 'Knockdown' : zone === 'head' ? 'Head kick' : zone === 'leg' ? 'Leg kick' : 'Body kick'); }
+  }
+  V3.set(b.position.x - fx * .12, b.position.y, b.position.z - fz * .12); sfx.smack(V3); sfx.thump(V3);
+  emit(V3, { color: 0xfff1b8, add: true, star: true, life: .16, size: clamp(camera.position.distanceTo(V3) * .16, .12, .4), drag: 0 });
+  alertAll(c, 18, 'fight');
+}
+// the kick on a person's body: the right knee comes up, the leg snaps out at the height of the kick and comes back
+function kickLeg(d, A, Q, dt) {
+  if (!(d.kickT > 0) || (d.player && FV.on) || d.lost.thighR || d.lost.shinR) return;
+  const u = 1 - d.kickT / (d.kickDur || .6), hit = KICKS[d.kickZone || 'body'].hit / (d.kickDur || .6);
+  const w = u < hit ? smooth(u / hit) : u < hit + .15 ? 1 : 1 - smooth((u - hit - .15) / (1 - hit - .15));
+  const ext = u < hit * .5 ? 0 : u < hit ? (u - hit * .5) / (hit * .5) : u < hit + .15 ? 1 : 1 - smooth((u - hit - .15) / (1 - hit - .15));
+  const up = d.kickZone === 'head' ? KL.head : d.kickZone === 'leg' ? KL.leg : KL.body, k = w * (1 - A.hold);
+  if (k < .01) return;
+  _aqa.copy(Q[0]).multiply(aq(up, 0, KL.out, _aqb)); nlerpQ(Q[PIDX.thighR], _aqa, k, Q[PIDX.thighR]);
+  _aqa.multiply(aq(KL.knee * (1 - ext), 0, 0, _aqb)); nlerpQ(Q[PIDX.shinR], _aqa, k, Q[PIDX.shinR]);
+  _aqa.multiply(aq(KL.foot, 0, 0, _aqb)); nlerpQ(Q[PIDX.footR], _aqa, k, Q[PIDX.footR]);
+  // leaning back over the standing leg
+  aq(KL.lean * k, 0, 0, _qh); turnParts(Q, UPPER_I, _qh);
+}
+// the angles: how far the thigh comes up for each height, out to the side, the knee chambered, the foot, the lean back
+const KL = { head: -1.75, body: -1.4, leg: -.85, out: -.25, knee: 1.7, foot: -.3, lean: -.18 };
+// a takedown: shoot in low at someone close; unless they sprawl and stuff it, they go down on their back and you kneel at
+// their side, where Punch throws short punches down at them. Takedown again (Get up) to stand, or they get up after a while
+const FT = { lungeT: 0, x: 0, z: 1, yaw: 0, d: null, top: null, cd: 0 };
+function tdTarget() {
+  const c = player.parts.chest.position, yaw = punchYaw(), fx = Math.sin(yaw), fz = Math.cos(yaw);
+  let best = null, bs = 1e9;
+  for (const d of dummies) {
+    if (d === player || d.dead || d.ko || d.deceased || !d.mind || !d.active || d.state === 'sit' || d.lost.chest) continue;
+    const q = d.parts.chest.position, dx = q.x - c.x, dy = q.y - c.y, dz = q.z - c.z, along = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx);
+    if (along < .1 || along > 2.6 || side > .8 || Math.abs(dy) > .8) continue;
+    const sc = along + side * 1.5; if (sc < bs) { bs = sc; best = d; }
+  }
+  return best;
+}
+function takedown() {
+  if (!player) return;
+  if (FT.top) { endTop(); return; }
+  if (!player.active || player.state === 'sit' || player.hold || FT.lungeT > 0 || simT < FT.cd || player.legsOut) return;
+  const d = tdTarget(), c = player.parts.chest.position, yaw = d ? Math.atan2(d.parts.chest.position.x - c.x, d.parts.chest.position.z - c.z) : punchYaw();
+  Object.assign(FT, { lungeT: .32, yaw, x: Math.sin(yaw), z: Math.cos(yaw), d, cd: simT + 1.1 });
+  player.fightT = Math.max(player.fightT, 6); player.yaw = yaw; FV.act = null; FV.kick = null;
+  sfx.dash(c); alertAll(c, 18, 'fight');
+}
+function tdResolve() {
+  const d = FT.d; FT.d = null; FT.lungeT = 0;
+  if (!d || !d.active || d.dead || d.ko) { fistNote('Missed'); return; }
+  const c = player.parts.chest.position, q = d.parts.chest.position, fx = FT.x, fz = FT.z;
+  if (Math.hypot(q.x - c.x, q.z - c.z) > 1.4) { fistNote('Missed'); return; }
+  // the hurt, the limping and the worn out go down more easily; an angry one with their guard up is harder to take down
+  const chance = clamp(.72 + (d.limping ? .15 : 0) + (d.avg() < 55 ? .1 : 0) - (d.persona.angry ? .08 : 0) - (d.blockT > 0 ? .2 : 0), .35, .95);
+  if (Math.random() > chance) {
+    // sprawled on: they shove you off and you stumble back
+    say(d, 'sprawl', true); player.addVel(-fx * 2.4, .3, -fz * 2.4); player.balance -= 20;
+    FV.jolt = 1; FV.joltS = rand(-1, 1); shake(.12); sfx.thump(q); d.blockT = .4; fistNote('Stuffed', true);
+    if (d.mind) Mind.provoke(d); FT.cd = simT + 1.4; return;
+  }
+  // down they go: shoulders driven back, legs swept up toward you
+  d.hurt('chest', rand(5, 8)); d.hurt('belly', rand(3, 5)); d.balance = 0; d.fall(2.5);
+  for (const n of PART_NAMES) {
+    if (d.lost[n]) continue;
+    const v = d.parts[n].velocity, legs = n.startsWith('thigh') || n.startsWith('shin') || n.startsWith('foot'), top = !legs && n !== 'pelvis';
+    v.x += fx * (top ? 3.2 : legs ? -1.4 : 1); v.z += fz * (top ? 3.2 : legs ? -1.4 : 1); v.y += legs ? 1.2 : .2;
+  }
+  say(d, 'taken', true); d.express('hurt', 2); sfx.thump(q); sfx.smack(q); shake(.22); fistNote('Takedown');
+  if (d.mind) Mind.provoke(d);
+  // you kneel at their side: to your right of the line you came in on
+  FT.top = { d, t: 0, px: fz * .62, pz: -fx * .62 };
+  alertAll(c, 18, 'fight');
+}
+function endTop() {
+  const T = FT.top; FT.top = null; FT.cd = simT + .5;
+  if (player) player.faceTo = null;
+  if (T && T.d && T.d.state === 'down') T.d.downT = Math.min(T.d.downT, .5);
+}
+function tickTakedown(dt) {
+  if (FT.lungeT > 0) {
+    FT.lungeT = Math.max(0, FT.lungeT - dt);
+    const d = FT.d;
+    if (!player || !player.active) { FT.lungeT = 0; FT.d = null; }
+    else if (!d) { if (FT.lungeT <= 0) fistNote('Missed'); }
+    else { const c = player.parts.chest.position, q = d.parts.chest.position; if (Math.hypot(q.x - c.x, q.z - c.z) < .95 || FT.lungeT <= 0) tdResolve(); }
+  }
+  const T = FT.top; if (!T) return;
+  const d = T.d; T.t += dt;
+  if (d.ko) T.koT = (T.koT || 0) + dt;
+  if (!player || !player.active || !dummies.includes(d) || d.dead || d.deceased || T.t > 6 || T.koT > 1.2 || (d.state !== 'down' && d.state !== 'ko')) { endTop(); return; }
+  // they stay down while you're on them
+  if (d.state === 'down') d.downT = Math.max(d.downT, .5);
+  player.fightT = Math.max(player.fightT, 4);
+  // in first person you look down at them as you get on top
+  if (T.t < .5 && camBlend > .5) {
+    const q = d.parts.chest.position, o = camera.position, dx = q.x - o.x, dz = q.z - o.z, k = Math.min(1, dt * 9);
+    cam.yaw += wrapA(Math.atan2(dx, dz) + Math.PI - cam.yaw) * k; cam.pitch += (clamp(Math.atan2(o.y - q.y, Math.hypot(dx, dz)), .2, 1.1) - cam.pitch) * k;
+  }
+}
 function tickFight(dt) {
-  for (let i = fistHits.length - 1; i >= 0; i--) { const h = fistHits[i]; if ((h.t -= dt) > 0) continue; fistHits.splice(i, 1); landPunch(h.by, h.d, h.kind); }
+  for (let i = fistHits.length - 1; i >= 0; i--) { const h = fistHits[i]; if ((h.t -= dt) > 0) continue; fistHits.splice(i, 1); if (h.kick) landKick(h.by, h.d, h.kick); else landPunch(h.by, h.d, h.kind); }
+  tickTakedown(dt);
+  // hold Kick (or K) to keep kicking
+  if (fistMode() && (FV.kickBtn || keys.KeyK) && !FV.block && player.active && !FT.top && FT.lungeT <= 0 && simT >= (player.punchCd || 0)) kickPerson();
   // hold Punch (or E) to keep punching through the combo
   if (fistMode() && (atkHold || keys.KeyE) && !FV.block && player.active && simT >= (player.punchCd || 0)) punchPerson();
   for (const d of dummies) if (d.blockT > 0) d.blockT -= dt;
@@ -5968,7 +6247,7 @@ $('#bFlop').addEventListener('click', () => { initAudio(); hideHint(); toggleFlo
 $('#bPush').addEventListener('pointerdown', e => { e.preventDefault(); initAudio(); hideHint(); push(); });
 $('#bView').addEventListener('click', () => { hideHint(); setView(!fp); });
 $('#bRun').addEventListener('click', () => { initAudio(); hideHint(); setRun(!state.run); });
-$('#bCrouch').addEventListener('click', () => { initAudio(); hideHint(); setCrouch(!state.crouch); });
+$('#bCrouch').addEventListener('click', () => { initAudio(); hideHint(); if (fistMode()) takedown(); else setCrouch(!state.crouch); });
 // with the sword the button is pressed, not clicked: it swings at once, and keeps swinging while it is held
 // the sword swings as soon as Attack goes down and keeps swinging while it is held; the click that comes when it is let go is skipped
 // a gun fires the same way, and a thumb held on Fire can slide about to aim while it keeps firing
@@ -5988,6 +6267,9 @@ for (const b of [$('#bUse')]) {
 $('#bUse').addEventListener('click', () => { if (performance.now() - atkUp < 600) { atkUp = -1e9; return; } doUse(); });
 $('#bSkill').addEventListener('click', () => { hideHint(); useSkill(); });
 $('#bAim').addEventListener('click', () => { initAudio(); hideHint(); setAim(!VM.aim); });
+{ const B = $('#bKick'), up = () => { FV.kickBtn = false; };
+  B.addEventListener('pointerdown', e => { initAudio(); hideHint(); FV.kickBtn = true; try { B.setPointerCapture(e.pointerId); } catch (er) {} kickPerson(); });
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) B.addEventListener(ev, up); }
 { const B = $('#bBlock'), up = () => { FV.btn = false; };
   B.addEventListener('pointerdown', e => { initAudio(); hideHint(); FV.btn = true; try { B.setPointerCapture(e.pointerId); } catch (er) {} });
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) B.addEventListener(ev, up); }
@@ -5995,12 +6277,12 @@ $('#bGrab').addEventListener('click', () => { initAudio(); hideHint(); grabOrThr
 function setMute(m) { muted = m; store.set('muted', m); if (master) master.gain.value = m ? 0 : .7; $('#sndLbl').textContent = m ? 'Off' : 'On'; $('#bSnd').setAttribute('aria-pressed', !m); }
 setMute(muted);
 addEventListener('keydown', e => {
-  if (e.code.startsWith('Control')) { keys[e.code] = true; return; }
+  if (e.code.startsWith('Control')) { keys[e.code] = true; if (!e.repeat && fistMode()) takedown(); return; }
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   keys[e.code] = true; initAudio(); hideHint();
   const ki = TOOL_KEYS.indexOf(e.key); if (ki >= 0 && TOOLS[ki]) pickTool(TOOLS[ki].id);
   if (e.code === 'KeyV') toggleScan(); if (e.code === 'KeyR') reviveAll(); if (e.code === 'KeyL') openMenu('lab'); if (e.code === 'KeyE' && !e.repeat) doUse(); if (e.code === 'KeyG' && !e.repeat) grabOrThrow(); if (e.code === 'KeyT') openMenu('tools');
-  if (e.code === 'Space' && !e.repeat) pin.jumpAt = simT; if (e.code === 'KeyX' && !e.repeat) toggleFlop(); if (e.code === 'KeyC' && !e.repeat) setView(!fp); if (e.code === 'KeyF' && !e.repeat) push(); if (e.code === 'KeyB' && !e.repeat) useSkill(); if (e.code === 'KeyH' && !e.repeat) gunReload();
+  if (e.code === 'Space' && !e.repeat) pin.jumpAt = simT; if (e.code === 'KeyX' && !e.repeat) toggleFlop(); if (e.code === 'KeyC' && !e.repeat) setView(!fp); if (e.code === 'KeyF' && !e.repeat) push(); if (e.code === 'KeyB' && !e.repeat) useSkill(); if (e.code === 'KeyK' && !e.repeat) kickPerson(); if (e.code === 'KeyH' && !e.repeat) gunReload();
   if (e.code === 'Escape') { openMenu(null); toggleScan(false); }
   if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
 });
