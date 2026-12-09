@@ -3502,12 +3502,13 @@ function fistArms(d, A, Q, dt) {
   for (const [a, f, sx, s] of FIST_ARMS) {
     const g = A.fg * free;
     if (g > .01) { _aqa.copy(Q[2]).multiply(aq(FA.gA, sx * FA.gZ, sx * FA.gY, _aqb)); nlerpQ(Q[a], _aqa, g, Q[a]); _aqa.multiply(aq(FA.gF, 0, sx * FA.gFY, _aqb)); nlerpQ(Q[f], _aqa, g, Q[f]); }
-    if (pk > .01 && d.punchHand === s) { const k = pk * free; _aqa.copy(Q[2]).multiply(aq(FA.jA, sx * FA.jZ, 0, _aqb)); nlerpQ(Q[a], _aqa, k, Q[a]); _aqa.multiply(aq(FA.jF, 0, sx * FA.jFY, _aqb)); nlerpQ(Q[f], _aqa, k, Q[f]); }
+    // (in first person the jab comes up a little higher and further in, so you see your fist go out)
+    if (pk > .01 && d.punchHand === s) { const k = pk * free, up = d.player ? smooth(camBlend) : 0; _aqa.copy(Q[2]).multiply(aq(FA.jA - FA.jFP * up, sx * (FA.jZ - FA.jFZ * up), 0, _aqb)); nlerpQ(Q[a], _aqa, k, Q[a]); _aqa.multiply(aq(FA.jF, 0, sx * FA.jFY, _aqb)); nlerpQ(Q[f], _aqa, k, Q[f]); }
   }
   if (d.phoneW > .01) { const k = smooth(d.phoneW) * free, a = PIDX.armR, f = PIDX.foreR; _aqa.copy(Q[2]).multiply(aq(FA.pA, -FA.pZ, FA.pY, _aqb)); nlerpQ(Q[a], _aqa, k, Q[a]); _aqa.multiply(aq(FA.pF, 0, FA.pFY, _aqb)); nlerpQ(Q[f], _aqa, k, Q[f]); }
 }
 // the angles: guard (upper arm forward, in; elbow bent so the fists sit by the chin), jab (straight out), phone (hand up in front of the face)
-const FA = { gA: -.75, gZ: -.3, gY: -.28, gF: -1.85, gFY: 3, jA: -1.5, jZ: -.14, jF: -.08, jFY: 0, pA: -1, pZ: -.5, pY: .6, pF: -1.05, pFY: 0, ph: .025, pk: 1.35 };
+const FA = { gA: -.75, gZ: -.3, gY: -.28, gF: -1.85, gFY: 3, jA: -1.5, jZ: -.14, jF: -.08, jFY: 0, jFP: .3, jFZ: .3, pA: -1, pZ: -.5, pY: .6, pF: -1.05, pFY: 0, ph: .025, pk: 1.35 };
 // ---- phones: one each, made the first time someone films. The screen faces them; the camera and its light face you
 const PHONE = (() => {
   const atlas = ctex(384, 256, g => {
@@ -5561,7 +5562,9 @@ function landPunch(by, d) {
     if (!d.ko) { d.express('hurt', 1.2); if (d.mind) Mind.provoke(d); }
     shake(.06);
   }
-  sfx.smack(b.position); fxPow(b.position.x - fx * .12, b.position.y, b.position.z - fz * .12, 3);
+  // a small flash where it lands (smaller when it's right in front of your eyes)
+  V3.set(b.position.x - fx * .12, b.position.y, b.position.z - fz * .12); sfx.smack(V3);
+  emit(V3, { color: 0xfff1b8, add: true, star: true, life: .14, size: clamp(camera.position.distanceTo(V3) * .14, .1, .34), drag: 0 });
   alertAll(c, 18, 'fight');
 }
 function tickFight(dt) {
