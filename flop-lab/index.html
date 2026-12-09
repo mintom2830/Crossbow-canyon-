@@ -61,7 +61,9 @@ button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
 #bBlock{grid-area:skill;transition:background .12s,border-color .12s,color .12s,transform .1s;touch-action:none}
 #bBlock[aria-pressed=true]{background:rgba(82,160,255,.92);border-color:#bcdcff;color:#fff;transform:scale(.94)}
 #fistTgt{position:fixed;left:50%;top:50%;transform:translate(12px,-50%);pointer-events:none;font:800 13px/1 'Barlow Condensed',sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.8);opacity:0;transition:opacity .12s}
-#fistTgt.on{opacity:.95}#fistTgt.blk{color:#9fd0ff}
+#fistTgt.on{opacity:.95}
+.dmgN{position:fixed;left:0;top:0;pointer-events:none;font:900 italic clamp(26px,6.4vh,58px)/1 'Barlow Condensed',sans-serif;color:#fff;-webkit-text-stroke:3px #16171b;paint-order:stroke fill;text-shadow:0 3px 0 rgba(0,0,0,.3);will-change:transform,opacity;z-index:4;opacity:0}
+.dmgN.kill{color:#ffd54a}#fistTgt.blk{color:#9fd0ff}
 #bAim{grid-area:skill;transition:background .18s,border-color .18s,color .18s,transform .12s}
 #bAim[aria-pressed=true]{background:rgba(255,206,58,.92);border-color:#ffe08a;color:var(--char);text-shadow:none}
 #bAim:active{transform:scale(.93)}
@@ -303,6 +305,7 @@ ul.bld span{grid-column:1/-1;opacity:.8}
       <li>Drag to look around, pinch or scroll to zoom</li>
       <li>Tap the tool at the bottom to pick another, then tap a dummy. Knock dummies out to unlock bigger tools. The knife, sword, pistol and shotgun are free from the start</li>
       <li>With the knife or the sword, the Use button turns into Attack: tap it to swing, hold it to keep swinging. Each blade has its own skill (B): the sword's Spin whirls the blade round you, the knife's Dash darts you forward through everyone in your way. Every weapon glows with its own aura: cyan pistol, orange shotgun, violet knife, gold sword</li>
+      <li>Picking up the knife or the sword takes you into first person with the blade in your right hand and your left hand up. Attack sweeps it across the view; whoever you hit flashes white and the damage pops up over them</li>
       <li>Picking up the pistol or the shotgun takes you into first person with the gun in your hands, and the buttons come down to a big Fire, Aim, Crouch, Run and Jump. Fire shoots at the crosshair: hold it to keep firing, and drag on it to turn. Tap Aim to raise the sights and again to lower them. The gun reloads by itself when it's empty. With a blade the big button is Attack</li>
       <li>Shoot someone and they press a hand to where it hit and can only go slowly for a while. A bullet through the heart kills them on the spot when blood and gore is on</li>
       <li>With blood and gore on, a blade cuts people apart piece by piece: an arm or leg comes off, and you can cut that piece again at the elbow, knee or ankle. Keep cutting the body and it comes apart in half (the sword does it in two blows)</li>
@@ -3637,12 +3640,21 @@ function weaponModel(id) {
     add(new THREE.CylinderGeometry(.0105, .0125, .013, 10), WM.steel, 0, -.236, 0);
     add(new THREE.CylinderGeometry(.012, .016, .012, 10), WM.steel, 0, -.199, 0);
   } else if (id === 'knife') {
-    // held in the fist like a hammer, the blade comes out of the thumb side
-    add(new THREE.CylinderGeometry(.016, .015, .115, 10), WM.grip, 0, 0, 0);
-    add(new THREE.BoxGeometry(.012, .012, .06), WM.gun, 0, .062, 0);
-    const s = new THREE.Shape(); s.moveTo(-.013, 0); s.lineTo(.014, 0); s.lineTo(.014, .1); s.quadraticCurveTo(.012, .14, -.007, .172); s.lineTo(-.013, .125); s.lineTo(-.013, 0);
-    const bl = new THREE.ExtrudeGeometry(s, { depth: .004, bevelEnabled: false }).translate(0, 0, -.002).rotateY(-Math.PI / 2);
-    add(bl, WM.blade, 0, .066, 0);
+    // a combat knife, held in the fist like a hammer with the blade out of the thumb side: a ridged grip a little oval in
+    // section, a round pommel, a short guard, and a clip-pointed blade with a saw back and a groove down each face. The
+    // edge is the model's +z; in the blade's outline x runs across it (+x the edge) and y along it
+    const gp = [new THREE.Vector2(.0005, -.06)];
+    for (let y = -.056; y < .046; y += .017) gp.push(new THREE.Vector2(.0158, y), new THREE.Vector2(.0142, y + .0085));
+    gp.push(new THREE.Vector2(.0152, .05), new THREE.Vector2(.0005, .053));
+    add(new THREE.LatheGeometry(gp, 14).scale(1, 1, 1.22), WM.grip, 0, 0, 0);
+    add(new THREE.CylinderGeometry(.0175, .02, .013, 14).scale(1, 1, 1.2), WM.gun, 0, -.065, 0);
+    add(new THREE.BoxGeometry(.017, .012, .078), WM.gun, 0, .058, .004);
+    const s = new THREE.Shape(); s.moveTo(.006, 0); s.lineTo(.016, .012); s.lineTo(.016, .118); s.quadraticCurveTo(.015, .176, -.004, .202); s.lineTo(-.014, .142); s.lineTo(-.014, .098);
+    for (let y = .098; y > .03; y -= .0095) { s.lineTo(-.0188, y - .0042); s.lineTo(-.014, y - .0095); }
+    s.lineTo(-.014, 0); s.lineTo(.006, 0);
+    const bl = new THREE.ExtrudeGeometry(s, { depth: .0026, bevelEnabled: true, bevelThickness: .0011, bevelSize: .0014, bevelSegments: 1, curveSegments: 6 }).translate(0, 0, -.0013).rotateY(-Math.PI / 2);
+    add(bl, WM.blade, 0, .064, 0);
+    for (const x of [.0027, -.0027]) { const f = add(new THREE.PlaneGeometry(.004, .072).rotateY(x > 0 ? Math.PI / 2 : -Math.PI / 2), WM.fuller, x, .064 + .074, -.004); }
   } else g.userData.P = buildGun(id, g, WMG);
   if (AURA_W[id] && !g.userData.P) g.userData.P = { aura: packParts(made, AURA_W[id]) };
   g.visible = false; scene.add(g); return g;
@@ -3650,7 +3662,7 @@ function weaponModel(id) {
 const GUNS = Object.fromEntries(Object.keys(WPN).map(id => [id, weaponModel(id)]));
 // where the right hand holds it: in the forearm's frame, the fist is past the wrist and the forearm points down
 const HAND_P = new THREE.Vector3(-.005, -.175, .016), HAND_Q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2);
-const MUZZLE = { knife: new THREE.Vector3(0, .2, 0), sword: new THREE.Vector3(0, .9, 0), pistol: new THREE.Vector3(0, .062, .16), shotgun: new THREE.Vector3(0, .07, .71) };
+const MUZZLE = { knife: new THREE.Vector3(0, .26, 0), sword: new THREE.Vector3(0, .9, 0), pistol: new THREE.Vector3(0, .062, .16), shotgun: new THREE.Vector3(0, .07, .71) };
 const _wq = new THREE.Quaternion(), _wv = new THREE.Vector3(), _wv2 = new THREE.Vector3();
 function handPose(d, outP, outQ) {
   const b = d.parts.foreR; outQ.set(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w);
@@ -3736,7 +3748,7 @@ function phones(t) {
   }
 }
 function weaponArms(A, Q, dt) {
-  const id = heldWpn(), up = id && !(isGun(id) && (VM.ok || VM.on)); A.wp = (A.wp || 0) + ((up ? 1 : 0) - (A.wp || 0)) * Math.min(1, dt * 10); if (id) A.wid = id;
+  const id = heldWpn(), up = id && !(isGun(id) && (VM.ok || VM.on)) && !(BL[id] && (BV.ok || BV.on)); A.wp = (A.wp || 0) + ((up ? 1 : 0) - (A.wp || 0)) * Math.min(1, dt * 10); if (id) A.wid = id;
   if (A.wp < .01 || !A.wid) return;
   const w = A.wp, lift = smooth(camBlend) * .32, p = wpn.pitch + wpn.kick + lift, set = (i, rx, ry, k = w) => nlerpQ(Q[i], yxz(rx, ry, _wq), k, Q[i]);
   if (A.wid === 'pistol') {
@@ -4003,16 +4015,19 @@ const ARC_C = { knife: 0xdcc0ff, sword: 0xffe2a2 };
 function slash(id = 'knife') {
   const W = WPN[id], c = player.parts.chest.position;
   wpn.cd = W.cd; wpn.swing = 1; wpn.swingT = W.swingT; wpn.swid = id; wpn.side = -wpn.side; wpn.hitAt = simT + W.hitAt;
+  bvSlash(id);
   if (id === 'sword') {
     // the swoosh and the streak come as the blade comes down, not as it is drawn back
     wpn.swishAt = simT + .13;
     // someone you tapped just out of reach: you step into the swing
     const T = wpn.meleeAt, fx = Math.sin(wpn.aimYaw), fz = Math.cos(wpn.aimYaw);
     if (T && player.state === 'up') { const along = (T.position.x - c.x) * fx + (T.position.z - c.z) * fz; if (along > 1.35 && along < W.reach + 1.2) { const k = Math.min(3.2, (along - 1.2) * 3.4); player.v.x += fx * k; player.v.z += fz * k; } }
+    if (BV.on) return;
     const m = new THREE.Mesh(swArcG, arcMat(.32, ARC_C.sword)); m.position.set(c.x, c.y - .02, c.z); m.rotation.set(0, wpn.aimYaw, wpn.side * -.62, 'YXZ'); m.visible = false; scene.add(m); tracers.push({ m, t: -.12, life: .2 });
     return;
   }
   sfx.swish(c);
+  if (BV.on) return;
   const m = new THREE.Mesh(arcG, arcMat(.36, ARC_C.knife));
   m.position.set(c.x, c.y + .05, c.z); m.rotation.set(0, wpn.aimYaw, wpn.side * .35, 'YXZ'); scene.add(m); tracers.push({ m, t: 0, life: .16 });
 }
@@ -4069,6 +4084,7 @@ function bladeOn(d, b, dir, ac, W) {
   const p = new THREE.Vector3(b.position.x, b.position.y, b.position.z), part = b.userData.part, red = goreOn(d), fx = dir.x, fz = dir.z; let at = p;
   const was = d.cond[part];
   impulse(b, dir, W.imp, p); d.hurt(part, W.dmg * (red && !/chest|belly|pelvis/.test(part) ? 1.4 : 1), 'blade');
+  const dealt = Math.round(was - (d.lost[part] ? 0 : d.cond[part]));
   // a sharp blade through an arm, a leg or the neck takes it straight off
   const off = red && CUTS[part] && !d.lost[part] && !(part === 'head' && d.popped.head);
   // the body itself cuts through once it has taken enough: a sword's blow on a torso already cut, or any blade on one cut to nothing
@@ -4095,6 +4111,9 @@ function bladeOn(d, b, dir, ac, W) {
   if (d.mind) d.mind.pushed = simT;
   fxHit(p, dir, red); if (red) bloodSpray(d, p, new THREE.Vector3(ac.x, 0, ac.z), 6);
   sfx.thump(p); sfx.smack(p);
+  // what it did, over where it landed, and the person flashes white; in first person the blade jars on them for a moment
+  if (dealt >= 1) dmgPop(p, dealt, d.deceased || !!off || !!through);
+  hitFlash(d); bvHit();
 }
 
 // ---- the sword's skill, Spin: the body whirls round once with the blade held out level, and everyone it passes through
@@ -4309,18 +4328,21 @@ function auraPoint(P, out) {
   return a.localToWorld(out.fromBufferAttribute(pa, i));
 }
 function auraTick(dt) {
-  const t = performance.now() / 1000, fl = VM.on ? Math.min(.7, VM.rec * 1.1 + Math.max(0, VM.flashT) * 5) : 0;
+  const t = performance.now() / 1000, fl = VM.on ? Math.min(.7, VM.rec * 1.1 + Math.max(0, VM.flashT) * 5) : BV.on ? .5 * BV.glow : 0;
   for (const k in AURA_W) { const w = AURA_W[k].uniforms; w.uT.value = t; w.uI.value = .9 + .15 * Math.sin(t * 3.1 + k.length); if (AURA[k]) { const u = AURA[k].uniforms; u.uT.value = t; u.uI.value = w.uI.value + fl; } }
   // first person: sparks off the gun in your hands
   const P = VM.on && VM.P[VM.id]; vmSparks();
   if (P && P.aura.length && VM.eq > .3) { VM.spark = (VM.spark || 0) + dt * (14 + fl * 60); while (VM.spark > 1) { VM.spark--; const sp = VM_SP.find(s => s.t >= s.life); if (!sp) break;
     VM.g[VM.id].updateMatrixWorld(true); auraPoint(P, sp.position); sp.v.set((Math.random() - .5) * .03, .03 + Math.random() * .06, (Math.random() - .5) * .03); sp.t = 0; sp.life = .45 + Math.random() * .55; sp.s0 = .004 + Math.random() * .006; sp.material.color.setHex(AURA_C[VM.id]); sp.visible = true; } }
-  for (const sp of VM_SP) { if (sp.t >= sp.life) { sp.visible = false; continue; } sp.t += dt; const k = sp.t / sp.life; sp.position.addScaledVector(sp.v, dt); sp.scale.setScalar(sp.s0 * (1 - k * .6)); sp.material.opacity = Math.sin(Math.PI * Math.min(1, k)) * .95; if (!VM.on) sp.t = sp.life; }
+  const B = BV.on && BV.P[BV.id];
+  if (B && BV.eq > .3) { BV.spark = (BV.spark || 0) + dt * (12 + BV.glow * 50); while (BV.spark > 1) { BV.spark--; const sp = VM_SP.find(s => s.t >= s.life); if (!sp) break;
+    BV.g[BV.id].updateMatrixWorld(true); auraPoint(B, sp.position); sp.v.set((Math.random() - .5) * .03, .03 + Math.random() * .06, (Math.random() - .5) * .03); sp.t = 0; sp.life = .4 + Math.random() * .5; sp.s0 = .003 + Math.random() * .005; sp.material.color.setHex(AURA_C[BV.id]); sp.visible = true; } }
+  for (const sp of VM_SP) { if (sp.t >= sp.life) { sp.visible = false; continue; } sp.t += dt; const k = sp.t / sp.life; sp.position.addScaledVector(sp.v, dt); sp.scale.setScalar(sp.s0 * (1 - k * .6)); sp.material.opacity = Math.sin(Math.PI * Math.min(1, k)) * .95; if (!VM.on && !BV.on) sp.t = sp.life; }
 }
 function weaponVisuals(dt) {
   const id = heldWpn();
   auraTick(dt);
-  for (const k in GUNS) { const g = GUNS[k], on = k === id && !(isGun(k) && (VM.ok || VM.on)); if (g.visible !== on) g.visible = on; if (on) { if (BL[k]) bladePlace(g, k); else handPose(player, g.position, g.quaternion); } }
+  for (const k in GUNS) { const g = GUNS[k], on = k === id && !(isGun(k) && (VM.ok || VM.on)) && !(BL[k] && (BV.ok || BV.on)); if (g.visible !== on) g.visible = on; if (on) { if (BL[k]) bladePlace(g, k); else handPose(player, g.position, g.quaternion); } }
   if (id && GUNS[id].visible && GUNS[id].userData.P && GUNS[id].userData.P.aura.length) { const g = GUNS[id], P = g.userData.P; g.updateMatrixWorld(true); wpn.spark = (wpn.spark || 0) + dt * (BL[id] && wpn.swing > 0 ? 34 : BL[id] ? 11 : 9);
     // smaller and slower the nearer they are to the eye, so up close in first person they stay fine specks
     while (wpn.spark > 1) { wpn.spark--; auraPoint(P, _spv); const k = clamp(camera.position.distanceTo(_spv) / 2.4, .1, 1);
@@ -4682,7 +4704,7 @@ function kickFrame(dt, e, k, far) {
 // the yard, then the gun in your hands (or your fists) drawn over it
 function renderView() {
   renderer.render(scene, camera);
-  if (VM.on || FV.on) { renderer.autoClear = false; renderer.clearDepth(); renderer.render(VM.scene, VM.cam); renderer.autoClear = true; }
+  if (VM.on || FV.on || BV.on) { renderer.autoClear = false; renderer.clearDepth(); renderer.render(VM.scene, VM.cam); renderer.autoClear = true; }
 }
 // aim down the sights (the Aim button or the right mouse button); it takes you into first person, and back out after if
 // that is where you were
@@ -4695,10 +4717,213 @@ function setAim(on) {
 }
 function gunReload() { const id = heldWpn(); if (!id || !isGun(id)) return; if (wpn.ammo[id] >= WPN[id].mag) return toast('Full', 'small'); startReload(id); }
 // picking a gun takes you into first person, and putting it down takes you back if it was the gun that took you there
+// ================= the knife and the sword in first person: your own right hand round the grip at the lower right with
+// the blade reaching in toward the middle of the view, and your left hand up at the lower left. It sways as you look round,
+// bobs as you walk and pumps as you run; a slash sweeps the blade across the view with a streak behind it and jars for a
+// moment on whoever it meets, who flashes white as the damage pops up over them.
+const BV = { on: false, ok: false, eq: 0, id: null, sw: new THREE.Vector2(), lyaw: 0, lpit: 0, bob: 0, bobA: 0, run: 0, br: 0, jolt: 0, joltS: 1, stop: 0, glow: 0, cut: null, col: false, g: {}, P: {} };
+const BVM = { hand: new THREE.MeshStandardMaterial({ color: 0xe0ac85, roughness: .62 }), fore: new THREE.MeshStandardMaterial({ color: 0xe0ac85, roughness: .7 }), nail: new THREE.MeshStandardMaterial({ color: 0xf1cdb4, roughness: .45 }) };
+// the right fist round a grip along +y (the edge side +z): the back of the hand to its right (-x), the fingers under the
+// edge side and up the left, the thumb over the back of the blade
+function bvRight() {
+  const H = new THREE.Group(), add = (geo, x, y, z) => { const m = new THREE.Mesh(geo, BVM.hand); m.position.set(x, y, z); H.add(m); return m; };
+  add(rbox(.03, .088, .064, .013), -.03, -.003, .006);
+  for (const [y, r] of [[.03, .0098], [.0105, .0097], [-.009, .0092], [-.0275, .0084]]) { vmCap(H, [-.027, y, .03], [.004, y, .036], r, BVM.hand); vmCap(H, [.004, y, .036], [.023, y, .016], r * .96, BVM.hand); vmCap(H, [.023, y, .016], [.021, y, -.002], r * .9, BVM.hand); }
+  vmCap(H, [-.035, .028, -.01], [-.018, .044, -.027], .0105, BVM.hand); vmCap(H, [-.018, .044, -.027], [.006, .047, -.025], .0094, BVM.hand);
+  add(new THREE.SphereGeometry(.0068, 8, 6), .0075, .0475, -.0255).material = BVM.nail;
+  H.userData.wrist = new THREE.Vector3(-.028, -.054, .012); return bvMerge(H);
+}
+// the left hand open in a guard: the palm toward +x, the fingers up along +y, slightly bent, the thumb toward -z
+function bvLeft() {
+  const H = new THREE.Group(); const pm = new THREE.Mesh(rbox(.028, .082, .078, .013), BVM.hand); H.add(pm);
+  for (const [z, l] of [[-.027, .046], [-.009, .052], [.009, .05], [.027, .042]]) { vmCap(H, [.002, .038, z], [.008, .038 + l * .55, z], .0088, BVM.hand); vmCap(H, [.008, .038 + l * .55, z], [.018, .038 + l, z], .0082, BVM.hand); }
+  vmCap(H, [.006, -.012, -.036], [.02, .018, -.054], .0102, BVM.hand); vmCap(H, [.02, .018, -.054], [.03, .038, -.058], .0094, BVM.hand);
+  H.userData.wrist = new THREE.Vector3(-.002, -.046, 0); return bvMerge(H);
+}
+// the pieces of a hand of one colour drawn as one
+function bvMerge(H) {
+  const list = H.children.filter(m => m.isMesh && m.material === BVM.hand); if (list.length < 2) return H;
+  const one = new THREE.Mesh(mergeParts(list), BVM.hand); for (const m of list) { m.removeFromParent(); m.geometry.dispose(); } H.add(one); return H;
+}
+// a forearm, laid each frame from the wrist toward an elbow below the screen
+function bvFore() { const S = new THREE.Mesh(new THREE.CylinderGeometry(.031, .042, .56, 16).translate(0, .28, 0), BVM.fore); S.visible = false; VM.scene.add(S); return S; }
+BV.R = bvRight(); BV.L = bvLeft(); BV.SR = bvFore(); BV.SL = bvFore(); BV.R.visible = BV.L.visible = false; VM.scene.add(BV.R, BV.L);
+// each blade, as it is in your hand from behind, with a thinner glow for up close
+for (const id of ['knife', 'sword']) {
+  const src = GUNS[id], ud = src.userData; src.userData = {}; const g = src.clone(); src.userData = ud; g.userData = {}; g.visible = false; AURA[id] = auraMat(AURA_C[id], id === 'sword' ? .0055 : .0042);
+  const aura = []; g.traverse(m => { if (m.isMesh && m.material === AURA_W[id]) { m.material = AURA[id]; aura.push(m); } if (m.isMesh) m.castShadow = false; });
+  BV.R.add(g); BV.g[id] = g; BV.P[id] = { aura };
+}
+// poses: the right hand's place, the way the blade points (d) and the way its edge faces (e); the left hand's place, the way
+// its fingers point (f) and its palm faces (n). Each cut goes from its wind-up (a) through m to b, forehand (right to
+// left) or backhand; the sword's come down across from over a shoulder
+const BPOSE = {
+  knife: { rest: { p: [.15, -.16, -.33], d: [-.5, .16, -.85], e: [0, -.95, -.25] }, run: { p: [.16, -.205, -.3], d: [-.3, .14, -.94], e: [0, -1, -.1] },
+    dash: { p: [.09, -.12, -.47], d: [-.26, .06, -.97], e: [0, -1, -.05] },
+    f: [{ p: [.25, -.08, -.31], d: [.2, .28, -.94], e: [-.95, -.2, -.2] }, { p: [.04, -.12, -.45], d: [-.4, .08, -.91], e: [-.9, -.4, .3] }, { p: [-.17, -.19, -.38], d: [-.86, -.1, -.5], e: [-.4, -.5, .75] }],
+    b: [{ p: [-.06, -.08, -.37], d: [-.8, .25, -.55], e: [.55, -.3, -.75] }, { p: [.08, -.13, -.45], d: [-.15, .1, -.98], e: [.95, -.3, -.05] }, { p: [.26, -.2, -.33], d: [.45, -.12, -.88], e: [.85, -.35, .4] }],
+    T: [.2, .48, .6], lrest: { p: [-.19, -.172, -.36], f: [.35, .7, -.62], n: [.9, .1, .4] }, lrun: { p: [-.21, -.26, -.31], f: [.15, .55, -.82], n: [.95, .2, .2] } },
+  sword: { rest: { p: [.21, -.2, -.38], d: [-.35, .62, -.7], e: [-.85, -.45, .1] }, run: { p: [.22, -.25, -.33], d: [-.2, .5, -.84], e: [-.9, -.3, .1] },
+    spin: { p: [-.04, -.17, -.43], d: [-.95, .04, -.3], e: [.3, 0, -.95] },
+    f: [{ p: [.3, .02, -.3], d: [.3, .86, .4], e: [-.55, .15, -.8] }, { p: [.05, -.12, -.48], d: [-.2, .25, -.95], e: [-.7, -.7, -.05] }, { p: [-.22, -.31, -.42], d: [-.75, -.45, -.48], e: [-.25, -.85, .45] }],
+    b: [{ p: [-.16, .0, -.33], d: [-.36, .86, .35], e: [.55, .15, -.8] }, { p: [.04, -.13, -.48], d: [.2, .25, -.95], e: [.7, -.7, -.05] }, { p: [.3, -.32, -.37], d: [.72, -.5, -.48], e: [.25, -.85, .45] }],
+    T: [.27, .56, .66], lrest: { p: [-.19, -.172, -.36], f: [.35, .7, -.62], n: [.9, .1, .4] }, lrun: { p: [-.21, -.26, -.31], f: [.15, .55, -.82], n: [.95, .2, .2] } },
+};
+const _bm = new THREE.Matrix4(), _bx = new THREE.Vector3(), _by = new THREE.Vector3(), _bz = new THREE.Vector3();
+function bvQ(d, e, out) {
+  _by.set(...d).normalize(); _bz.set(...e); _bz.addScaledVector(_by, -_bz.dot(_by)).normalize(); _bx.crossVectors(_by, _bz);
+  return out.setFromRotationMatrix(_bm.makeBasis(_bx, _by, _bz));
+}
+function bvQL(f, n, out) {
+  _by.set(...f).normalize(); _bx.set(...n); _bx.addScaledVector(_by, -_bx.dot(_by)).normalize(); _bz.crossVectors(_bx, _by);
+  return out.setFromRotationMatrix(_bm.makeBasis(_bx, _by, _bz));
+}
+for (const id in BPOSE) { const B = BPOSE[id]; for (const k of ['rest', 'run', 'dash', 'spin']) if (B[k]) B[k].q = bvQ(B[k].d, B[k].e, new THREE.Quaternion());
+  for (const s of 'fb') for (const k of B[s]) k.q = bvQ(k.d, k.e, new THREE.Quaternion());
+  for (const k of ['lrest', 'lrun']) B[k].q = bvQL(B[k].f, B[k].n, new THREE.Quaternion()); }
+// the blade's base and tip in the hand's frame, for the streak
+const BTIP = { knife: [new THREE.Vector3(0, .11, 0), new THREE.Vector3(0, .262, 0)], sword: [new THREE.Vector3(0, .5, 0), new THREE.Vector3(0, .975, 0)] };
+const BELB = { R: new THREE.Vector3(.34, -.54, .04), L: new THREE.Vector3(-.36, -.55, .04) };
+function bvSlash(id) { BV.cut = { id, t: 0, side: wpn.side, T: WPN[id].swingT, last: -1 }; }
+function bvHit() { if (!BV.on) return; BV.jolt = 1; BV.joltS = BV.cut ? BV.cut.side : 1; if (BV.cut) BV.stop = Math.max(BV.stop, .055); shake(BV.id === 'sword' ? .03 : .018); }
+// the cut at u (0 to 1) from the pose it starts from (p0, q0)
+const _bvp = new THREE.Vector3(), _bvq = new THREE.Quaternion(), _bq2 = new THREE.Quaternion(), _bv = new THREE.Vector3(), _bv2 = new THREE.Vector3();
+function bvCutPose(B, side, u, p0, q0, outP, outQ) {
+  const K = B[side > 0 ? 'f' : 'b'], [tw, ts, th] = B.T, [A, M, Z] = K;
+  if (u < tw) { const k = smooth(u / tw); outP.copy(p0).lerp(_bv.set(...A.p), k); outQ.copy(q0).slerp(A.q, k); }
+  else if (u < ts) {
+    // fast through the middle: in like a whip, out with the follow-through
+    const x = (u - tw) / (ts - tw), k = x < .5 ? 2 * x * x : 1 - 2 * (1 - x) * (1 - x);
+    _bv.set(...A.p); _bv2.set(...M.p); outP.set(...Z.p);
+    outP.multiplyScalar(k * k).addScaledVector(_bv2, 2 * k * (1 - k)).addScaledVector(_bv, (1 - k) * (1 - k));
+    _bvq.copy(A.q).slerp(M.q, k); _bq2.copy(M.q).slerp(Z.q, k); outQ.copy(_bvq).slerp(_bq2, k);
+  } else if (u < th) { outP.set(...Z.p); outQ.copy(Z.q); }
+  else { const k = smooth((u - th) / (1 - th)); outP.set(...Z.p).lerp(p0, k); outQ.copy(Z.q).slerp(q0, k); }
+}
+// the streak behind the blade: a ribbon from its base to its tip through where it was over the last few hundredths of a second
+const BTR = (() => {
+  const N = 24, pos = new Float32Array(N * 2 * 3), col = new Float32Array(N * 2 * 3), idx = [];
+  for (let i = 0; i < N - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setIndex(idx);
+  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+  m.frustumCulled = false; m.visible = false; m.renderOrder = 6; VM.scene.add(m);
+  return { m, geo, pos, col, N, S: [], life: .1, c: new THREE.Color() };
+})();
+const _trW = new THREE.Color(0xffffff);
+function bvTrail(dt) {
+  const T = BTR; for (const s of T.S) s.age += dt; while (T.S.length && T.S[T.S.length - 1].age > T.life) T.S.pop();
+  if (T.S.length < 2 || !BV.on) { T.m.visible = false; if (!BV.on) T.S.length = 0; return; }
+  T.c.setHex(AURA_C[BV.id] || 0xffffff).lerp(_trW, .3); const n = Math.min(T.N, T.S.length);
+  for (let i = 0; i < n; i++) {
+    const s = T.S[i], f = Math.max(0, 1 - s.age / T.life) * (1 - i / n), o = i * 6;
+    T.pos[o] = s.b.x; T.pos[o + 1] = s.b.y; T.pos[o + 2] = s.b.z; T.pos[o + 3] = s.t.x; T.pos[o + 4] = s.t.y; T.pos[o + 5] = s.t.z;
+    const fb = f * .04, ft = f * (BV.id === 'sword' ? .4 : .55); T.col[o] = T.c.r * fb; T.col[o + 1] = T.c.g * fb; T.col[o + 2] = T.c.b * fb; T.col[o + 3] = T.c.r * ft; T.col[o + 4] = T.c.g * ft; T.col[o + 5] = T.c.b * ft;
+  }
+  T.geo.attributes.position.needsUpdate = T.geo.attributes.color.needsUpdate = true; T.geo.setDrawRange(0, (n - 1) * 6); T.m.visible = true;
+}
+function bvColours() { if (BV.col || !player) return; BV.col = true; const C = player.cols; BVM.hand.color.copy(C.hand || C.skin); BVM.fore.color.copy(C.fore || C.skin); BVM.nail.color.copy(C.hand || C.skin).lerp(new THREE.Color(0xffffff), .3); }
+const _bo = new THREE.Quaternion(), _bve = new THREE.Euler(), _bw = new THREE.Vector3(), _bd = new THREE.Vector3(), _bp0 = new THREE.Vector3(), _bq0 = new THREE.Quaternion(), _bt = new THREE.Vector3();
+function bvFrame(dt) {
+  const id = heldWpn(), bl = id && BL[id] ? id : null;
+  BV.ok = !!(bl && player && fp && camBlend > .85 && player.active && player.state !== 'sit' && !player.hold);
+  if (BV.id && (BV.id !== bl || !BV.ok)) { BV.eq = Math.max(0, BV.eq - dt * 8); if (BV.eq <= 0) { BV.id = null; BV.cut = null; } }
+  else if (BV.ok) { if (!BV.id) { BV.id = bl; BV.eq = 0; BV.lyaw = cam.yaw; BV.lpit = cam.pitch; BV.cut = null; bvColours(); } BV.eq = Math.min(1, BV.eq + dt * 3.4); }
+  BV.on = !!BV.id && BV.eq > 0 && !VM.on && !FV.on;
+  BV.R.visible = BV.L.visible = BV.SR.visible = BV.SL.visible = BV.on; for (const k in BV.g) BV.g[k].visible = BV.on && k === BV.id;
+  if (!BV.on) { BV.glow = 0; bvTrail(dt); return; }
+  const B = BPOSE[BV.id], asp = camera.aspect, fov = 54 + clamp((1.3 - asp) * 26, 0, 22);
+  if (Math.abs(VM.cam.fov - fov) > .01 || VM.cam.aspect !== asp) { VM.cam.fov = fov; VM.cam.aspect = asp; VM.cam.updateProjectionMatrix(); }
+  const cv = camera.view; if (cv && cv.enabled) VM.cam.setViewOffset(cv.fullWidth, cv.fullHeight, cv.offsetX, cv.offsetY, cv.width, cv.height); else if (VM.cam.view && VM.cam.view.enabled) VM.cam.clearViewOffset();
+  // sway as you look round, bob with your steps, pump as you run
+  const dy = wrapA(cam.yaw - BV.lyaw), dp = cam.pitch - BV.lpit; BV.lyaw = cam.yaw; BV.lpit = cam.pitch;
+  BV.sw.x += clamp(dy, -.25, .25) * .55; BV.sw.y += clamp(dp, -.25, .25) * .55; BV.sw.multiplyScalar(Math.exp(-dt * 9));
+  const sp = Math.hypot(player.v.x, player.v.z), running = sp > 4.4 && !player.air, amp = Math.min(1, sp / 3.6) * (player.air ? .2 : 1);
+  BV.bobA += (amp - BV.bobA) * Math.min(1, dt * 6); BV.bob += dt * (5.5 + sp * 1.5); BV.br += dt * 2.6;
+  BV.run += ((running && !BV.cut && !(wpn.spinT > 0) && !(wpn.dashT > 0) ? 1 : 0) - BV.run) * Math.min(1, dt * 8);
+  BV.jolt *= Math.exp(-dt * 11);
+  const r = smooth(BV.run), e = smooth(BV.eq), k = clamp(asp / 1.75, .5, 1), far = 1 + (1 - k) * 1.3;
+  // the hold it starts from: at rest or lowered for running
+  _bp0.set(...B.rest.p).lerp(_bv.set(...B.run.p), r); _bq0.copy(B.rest.q).slerp(B.run.q, r);
+  _bp0.y += Math.sin(BV.bob) * .028 * r; _bp0.z += Math.cos(BV.bob) * .03 * r;
+  // a cut, Spin (the blade out level to the left as you whirl) or Dash (thrust out ahead)
+  const C = BV.cut; let u = -1;
+  if (C) { if (BV.stop > 0) BV.stop -= dt; else C.t += dt; u = C.t / C.T; if (u >= 1 || C.id !== BV.id) { BV.cut = null; u = -1; } }
+  const P = _bvp.copy(_bp0), Q = _bq0.clone();
+  if (u >= 0) bvCutPose(B, C.side, u, _bp0, _bq0, P, Q);
+  if (wpn.spinT > 0 && B.spin) { const t = 1 - wpn.spinT / SPIN.T, w = smooth(Math.min(1, t / .12)) * smooth(Math.min(1, (1 - t) / .15)); P.lerp(_bv.set(...B.spin.p), w); Q.slerp(B.spin.q, w); }
+  if (wpn.dashT > 0 && B.dash) { const t = 1 - wpn.dashT / KDASH.T, w = smooth(Math.min(1, t / .2)) * smooth(Math.min(1, (1 - t) / .3 + .25)); P.lerp(_bv.set(...B.dash.p), w); Q.slerp(B.dash.q, w); }
+  const striking = u >= 0 && u > B.T[0] - .03 && u < B.T[2] || wpn.spinT > 0 || wpn.dashT > 0;
+  BV.glow += ((striking ? 1 : 0) - BV.glow) * Math.min(1, dt * (striking ? 20 : 6));
+  // breathing, bob, sway, the jar of a hit, and up from below the screen as it comes out
+  const bk = BV.bobA * (1 - .7 * r), breath = Math.sin(BV.br) * .004;
+  const ox = Math.sin(BV.bob) * .008 * bk + BV.sw.x * .1 - .012 * BV.jolt * BV.joltS, oy = breath - Math.abs(Math.cos(BV.bob)) * .01 * bk + BV.sw.y * .1 - .3 * (1 - e) + .01 * BV.jolt, oz = .02 * BV.jolt;
+  _bve.set(BV.sw.y * .25 + .7 * (1 - e) - .12 * BV.jolt, BV.sw.x * .25, BV.sw.x * .45 + .1 * BV.jolt * BV.joltS, 'YXZ'); _bo.setFromEuler(_bve);
+  const place = (p, q, obj) => { obj.position.set((p.x * k + ox) * far, (p.y + oy) * far, (p.z + oz) * far); obj.quaternion.copy(_bo).multiply(q); };
+  place(P, Q, BV.R); BV.R.updateMatrixWorld(true);
+  // the streak: the blade's line now and between the last frame and this one, so a fast cut still draws a smooth arc
+  if (striking) {
+    const tb = BTIP[BV.id], steps = u >= 0 && C && C.last >= 0 ? 3 : 1;
+    for (let j = 1; j <= steps; j++) {
+      const uj = steps > 1 ? C.last + (u - C.last) * j / steps : u, o = { b: new THREE.Vector3(), t: new THREE.Vector3(), age: dt * (1 - j / steps) };
+      if (steps > 1 && j < steps) { const pp = new THREE.Vector3(), qq = new THREE.Quaternion(); bvCutPose(B, C.side, uj, _bp0, _bq0, pp, qq); const tmp = BTR.tmp || (BTR.tmp = new THREE.Object3D()); place(pp, qq, tmp); tmp.updateMatrixWorld(true); tmp.localToWorld(o.b.copy(tb[0])); tmp.localToWorld(o.t.copy(tb[1])); }
+      else { BV.R.localToWorld(o.b.copy(tb[0])); BV.R.localToWorld(o.t.copy(tb[1])); }
+      BTR.S.unshift(o); if (BTR.S.length > BTR.N) BTR.S.pop();
+    }
+  }
+  if (C && u >= 0) C.last = u;
+  bvTrail(dt);
+  // the left hand: up in its guard, swinging against the right as you run, and drawn back a little as you cut
+  const LP = _bt.set(...B.lrest.p).lerp(_bv.set(...B.lrun.p), r), LQ = B.lrest.q.clone().slerp(B.lrun.q, r);
+  LP.y -= Math.sin(BV.bob) * .03 * r; LP.z -= Math.cos(BV.bob) * .03 * r;
+  if (u >= 0) { const w = Math.sin(Math.PI * clamp(u / B.T[2], 0, 1)); LP.x -= .03 * w; LP.y -= .04 * w; LP.z += .04 * w; }
+  if (wpn.spinT > 0) LP.y -= .06;
+  place(LP, LQ, BV.L); BV.L.updateMatrixWorld(true);
+  // the forearms, from each wrist down to an elbow below the screen
+  // the elbow follows the hand part of the way, so a thrust or a wide cut straightens the arm rather than swinging it about
+  for (const [H, S, E, at, rest, f] of [[BV.R, BV.SR, BELB.R, P, B.rest.p, .55], [BV.L, BV.SL, BELB.L, LP, B.lrest.p, .4]]) {
+    H.localToWorld(_bw.copy(H.userData.wrist)); S.position.copy(_bw);
+    _bd.set(E.x + (at.x - rest[0]) * f, E.y + (at.y - rest[1]) * f, E.z + (at.z - rest[2]) * f).multiplyScalar(far).sub(_bw).normalize(); S.quaternion.setFromUnitVectors(UP3, _bd);
+  }
+  // lit by the sun from wherever it is as you turn, as the gun is
+  vmSun.position.copy(SUN).normalize().applyQuaternion(_vq.copy(camera.quaternion).invert()).multiplyScalar(5);
+  vmA.set(camera.position.x, camera.position.y, camera.position.z); vmB.set(vmA.x + SUN.x, vmA.y + SUN.y, vmA.z + SUN.z); vmRC.reset(); world.raycastClosest(vmA, vmB, CAMO, vmRC);
+  VM.lit += ((vmRC.hasHit ? .25 : 1) - VM.lit) * Math.min(1, dt * 5); vmSun.intensity = 2.4 * VM.lit; vmFill.intensity = .55 + .2 * VM.lit; vmFlash.intensity = 0;
+  VM.scene.updateMatrixWorld();
+}
+// ---- the damage a blade did, popping up over where it landed and rising away; gold when it killed or took a part off
+const DMG = [], _dmv = new THREE.Vector3();
+function dmgPop(p, n, big) {
+  let o = DMG.find(x => x.t >= x.life); if (!o) { if (DMG.length > 10) o = DMG[0]; else { const el = document.createElement('div'); el.className = 'dmgN'; document.body.append(el); o = { el, p: new THREE.Vector3(), t: 1, life: 0 }; DMG.push(o); } }
+  o.p.set(p.x, p.y + .16, p.z); o.t = 0; o.life = .95; o.rot = rand(-9, 9); o.dx = rand(-14, 14); o.el.textContent = String(n); o.el.classList.toggle('kill', !!big); o.el.style.opacity = '0';
+}
+// a quick white flash over the person a blade lands on
+const FLASHED = new Set();
+function hitFlash(d) {
+  const m = d.model; if (!m || Array.isArray(m.material)) return;
+  if (!d.flashM) { d.flashBase = m.material; d.flashM = m.material.clone(); d.flashM.emissive = new THREE.Color(0xffffff); d.flashM.emissiveMap = null; }
+  if (m.material !== d.flashBase && m.material !== d.flashM) return;
+  m.material = d.flashM; d.flashT = .15; FLASHED.add(d);
+}
+function dmgTick(dt) {
+  for (const o of DMG) {
+    if (o.t >= o.life) continue; o.t += dt; if (o.t >= o.life) { o.el.style.opacity = '0'; continue; }
+    _dmv.copy(o.p); _dmv.y += o.t * .35; _dmv.project(camera);
+    if (_dmv.z > 1 || Math.abs(_dmv.x) > 1.2 || Math.abs(_dmv.y) > 1.2) { o.el.style.opacity = '0'; continue; }
+    const t = o.t, sc = t < .07 ? .5 + t / .07 * .95 : t < .17 ? 1.45 - (t - .07) / .1 * .45 : 1, a = t > .62 ? 1 - (t - .62) / (o.life - .62) : 1;
+    const x = (_dmv.x + 1) / 2 * innerWidth + o.dx * Math.min(1, t * 4), y = (1 - _dmv.y) / 2 * innerHeight - t * 34;
+    o.el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%) rotate(${o.rot.toFixed(1)}deg) scale(${sc.toFixed(3)})`; o.el.style.opacity = a.toFixed(3);
+  }
+  for (const d of FLASHED) {
+    d.flashT -= dt; const m = d.model;
+    if (!m || d.flashT <= 0) { if (m && m.material === d.flashM) m.material = d.flashBase; FLASHED.delete(d); continue; }
+    d.flashM.emissiveIntensity = 1.6 * Math.min(1, d.flashT / .15 * 1.4);
+  }
+}
 function gunView(was, id) {
-  const g = isGun(id), wg = isGun(was);
+  const g = !!WPN[id], wg = !!WPN[was];
+  if (isGun(was) && !isGun(id)) { VM.aim = false; VM.aimFP = false; }
   if (g && !wg && !fp) { setView(true, true); VM.autoFP = true; }
-  else if (!g && wg) { VM.aim = false; VM.aimFP = false; if (VM.autoFP) { VM.autoFP = false; if (fp) setView(false, true); } }
+  else if (!g && wg && VM.autoFP) { VM.autoFP = false; if (fp) setView(false, true); }
 }
 // the hit marker: a quick cross on the crosshair when a shot lands on someone, red when it put them down
 const hitEl = $('#hitmk');
@@ -5208,14 +5433,17 @@ function placeCamera(dt) {
   if (close > 0) { camTo.y += close * .5; camLook.x -= ox * close * 2.6; camLook.z -= oz * close * 2.6; camLook.y += close * .15; }
   if (e > 0 && player) {
     const h = player.parts.head.position, cp = Math.cos(cam.pitch);
-    eye.lerp(V3.set(h.x, h.y + .06, h.z), 1 - Math.exp(-22 * dt));
+    // eased so the eye doesn't shake with each step, but led by how fast you move, so it keeps up instead of trailing
+    // behind your head (a run or a dash would leave it looking at your own back)
+    const ek = 1 - Math.exp(-22 * dt), lead = ek > 0 ? dt * (1 - ek) / ek : 0, pv = player.v || V3b.set(0, 0, 0);
+    eye.lerp(V3.set(h.x + pv.x * lead, h.y + .06, h.z + pv.z * lead), ek);
     const dx = -Math.sin(cam.yaw) * cp, dy = -Math.sin(cam.pitch), dz = -Math.cos(cam.yaw) * cp;
     V3.set(eye.x + dx * .14, Math.max(.25, eye.y), eye.z + dz * .14);
     camTo.lerp(V3, e); camLook.lerp(V3b.set(V3.x + dx, V3.y + dy, V3.z + dz), e);
   }
   camera.position.copy(camTo); camera.lookAt(camLook);
   xhEl.hidden = e < .9;
-  vmFrame(dt); fistFrame(dt);
+  vmFrame(dt); fistFrame(dt); bvFrame(dt); dmgTick(dt);
   // with a gun up the crosshair is four ticks that open out as the shots spread, and fades as the sights come up
   const xg = VM.on && !xhEl.hidden; if (xg !== xhEl.classList.contains('gun')) { xhEl.classList.toggle('gun', xg); xhEl.style.opacity = ''; }
   if (xg) {
