@@ -124,8 +124,8 @@ const rexBounce = f => Math.pow(bounceE(equipped().bounce, lvl('bounce') + f.bou
 const rexRoll = f => rollFactor(lvl('roll') + f.roll) / rollFactor(lvl('roll'));
 // The money shown at the top: it lags behind the bank while reward coins are flying into it (see showRewards).
 const moneyShow = { v: 0, hold: false };
-// Testing: everything in the shop costs $0. Set to false to bring back the real prices.
-const FREE_MODE = true;
+// Test mode: set to true to make everything in the shop cost $0 (it shows a FREE chip in the shop).
+const FREE_MODE = false;
 const thPrice = th => (FREE_MODE ? 0 : th.price);
 const upCost = u => (FREE_MODE ? 0 : Math.round(u.base * Math.pow(u.growth, lvl(u.id))));
 const heroPrice = h => (FREE_MODE ? 0 : h.price);
@@ -151,7 +151,9 @@ const equipped = () => THROWABLES.find(x => x.id === save.equipped) || THROWABLE
 
 const $ = id => document.getElementById(id);
 const numFmt = new Intl.NumberFormat(); // (made once: toLocaleString builds a new formatter on every call, and the counters call this every frame)
-const fmt = n => n >= 1e6 ? '$' + (n / 1e6).toFixed(2) + 'M' : n >= 1e4 ? '$' + (n / 1e3).toFixed(1) + 'K' : '$' + numFmt.format(Math.floor(n));
+// ($12K, not $12.0K; $1.5M, not $1.50M)
+const fmt = n => (n >= 1e6 ? '$' + (n / 1e6).toFixed(2) + 'M' : n >= 1e4 ? '$' + (n / 1e3).toFixed(1) + 'K' : '$' + numFmt.format(Math.floor(n)))
+  .replace(/\.0+([KM])$/, '$1').replace(/(\.\d)0M$/, '$1M');
 
 // =====================================================================
 // Physics constants (meters, seconds). Field runs along +Z, Y is up.

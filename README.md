@@ -437,9 +437,34 @@ Land hard and things **break**, up to 3 times per throw (all except the baseball
 - **Pocket rocket:** fins snap off, then the nose cone and nozzle blow off in little explosions.
 - **Tiny UFO:** lights pop out, then the glass dome shatters and the little alien falls out, then it gets dented.
 
-## Test mode (everything free)
-For now the shop is in **test mode**: every throwable and every upgrade costs $0, so you can try everything right away.
-To bring back the real prices, set `FREE_MODE = false` at the top of `src/main.js` and run `npm run build`.
+## Prices
+Everything in the shop costs money you earn by throwing (the test mode where everything was free is off; anything
+unlocked while it was on stays yours). A button you can't afford yet is greyed out, and so is a card's picture.
+
+| Throwables | Price |
+|---|---|
+| 🪨 Rock | free |
+| ⚾ Baseball | $150 |
+| 🏈 Football | $900 |
+| 🥏 Frisbee | $4,000 |
+| 🐔 Rubber Chicken | $15,000 |
+| 🚀 Pocket Rocket | $60,000 |
+| 🛸 Tiny UFO | $300,000 |
+
+| Heroes | Unlock | Lv 2 | Lv 10 | All 9 level-ups |
+|---|---|---|---|---|
+| 🧢 Sam | free (you start with Sam) | $150 | $10,464 | $25,198 |
+| 💪 Bruno | $2,500 | $250 | $17,439 | $41,994 |
+| 🌪️ Zip | $6,000 | $350 | $24,415 | $58,793 |
+| ⭐ Luna | $12,000 | $450 | $31,391 | $75,591 |
+| 🦘 Rex | $20,000 | $550 | $38,367 | $92,391 |
+
+Each hero level costs 1.7 times the one before. Upgrades start cheap and each level costs more than the last
+(Strength from $50, Rolling from $150, Bounce and Magnet from $200, Slow Meter from $250, Cash per Meter from $300,
+Luck from $400, Boost Pads from $500, Rocket Boost from $800, Aerodynamics from $120).
+
+To test with everything free again, set `FREE_MODE = true` at the top of `src/main.js` and run `npm run build`: every
+price becomes $0 and the shop shows a 🧪 FREE chip.
 
 ## Upgrades
 The shop has four tabs and uses as few words as it can: numbers, icons and bars do the talking.
@@ -496,7 +521,7 @@ Bruno 143 → 277 m, Zip 127 → 169 m in calm air (into a 6 m/s headwind 119 �
 tailwind), Luna 124 → 156 m (her power is money and luck, not distance) and Rex 151 → 323 m.
 
 Heroes add to your upgrades: an upgrade you bought works for every hero. Levelling up costs a little more each level
-(in test mode it is free). In the shop's **Heroes** tab the hero you pick flexes in 3D at the top, with their power,
+(see Prices above). In the shop's **Heroes** tab the hero you pick flexes in 3D at the top, with their power,
 level bar, their numbers now → next level, and their Level 5 and 10 powers; below are the five heroes as 3D pictures.
 Tap **Play as** to switch, and **Lv up** to level up. The pill under the wind on the field shows who you play as and
 their level (tap it to open the Heroes tab), and when you leave the shop with a new hero or a new level, they flex
