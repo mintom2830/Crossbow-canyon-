@@ -2545,7 +2545,10 @@ class Dummy {
     const h = this.parts.head.position; this._la = this._la || new THREE.Vector3();
     this.lookAt = this._la.set(h.x - Math.sin(cam.yaw) * 6, h.y + (fp ? -Math.sin(cam.pitch) * 6 : 0), h.z - Math.cos(cam.yaw) * 6);
   }
-  think(dt) { Mind.think(this, dt); }
+  think(dt) {
+    try { Mind.think(this, dt); }
+    catch (err) { if ((Mind.errs = (Mind.errs || 0) + 1) <= 3) console.error(err); const M = this.mind; M.mode = this.staff ? 'gas' : 'idle'; M.t = 0; if (this.gas) { this.gas.spot = null; this.gas.sub = null; } this.want.speed = 0; }
+  }
   hear(x, y, z, kind) { Mind.hear(this, x, y, z, kind); }
   locomote(dt) {
     const P = this.parts, pel = P.pelvis.position, pv = P.pelvis.velocity, stum = this.state === 'stumble';
@@ -8437,7 +8440,7 @@ const Gas = {
     const T = GAS_TASK[task];
     // the stock: fetch a box from the corner first
     if (task === 'stock' && !G.carry) { if (Gas.walkTo(d, -148.6, -125.55, walk, Math.PI)) { G.carry = true; sfx.parcel(pel); } return; }
-    if (!G.spot) { const sp = T.spots.filter(s => s !== G.last); G.spot = sp[(Math.random() * sp.length) | 0]; G.at = task === 'till' ? 30 : rand(9, 15); }
+    if (!G.spot) { const sp = T.spots.length > 1 ? T.spots.filter(s => s !== G.last) : T.spots; G.spot = sp[(Math.random() * sp.length) | 0]; G.at = task === 'till' ? 30 : rand(9, 15); }
     const [sx, sz, yaw] = G.spot;
     if (!Gas.walkTo(d, sx, sz, walk, yaw)) return;
     const facing = Math.abs(wrapA(yaw - d.yaw)) < .45; M.working = facing;
@@ -8705,7 +8708,7 @@ const Gas = {
     // the alarm: a bell and a red light flashing over the door
     if (simT < Gas.alarmT) {
       if ((Gas.bellT = (Gas.bellT || 0) - dt) <= 0) { Gas.bellT = .5; const p = V3.set(GAS.door.x, 3, GAS.shop.z1), k = near(p) * .7; tone(980, .22, .07 * k, 'square', 980); tone(740, .22, .07 * k, 'square', 740, .25); }
-      GAS.alarm.visible = true; GAS.alarm.material.color.setHex(Math.sin(t * 14) > 0 ? 0xff2a1a : 0x5a0d08);
+      GAS.alarm.visible = true; GAS.alarmMat.color.setHex(Math.sin(t * 14) > 0 ? 0xff2a1a : 0x5a0d08);
     } else if (GAS.alarm.visible) GAS.alarm.visible = false;
     // the cops lose you when you're far away and the time is up; or catch up with you
     if (player && player.wantedT && simT > player.wantedT) { player.wantedT = 0; player.loot = 0; toast('The police lost you', 'small'); }
@@ -8800,8 +8803,8 @@ const GAS_IC = {
 };
 // the till's cash drawer, and a red light over the shop door for the alarm
 GAS.drawer = mesh(new THREE.BoxGeometry(.36, .06, .3), pmat(.5), GAS.TILL.x, 1.07, GAS.COUNTER.z - .16, false);
-GAS.alarm = new THREE.Group(); scene.add(GAS.alarm); GAS.alarm.visible = false; GAS.alarm.material = new THREE.MeshBasicMaterial({ color: 0xff2a1a, toneMapped: false });
-for (const x of [GAS.shop.x0 + 1.1, GAS.shop.x1 - 1.1, GAS.door.x]) { const m = new THREE.Mesh(new THREE.SphereGeometry(.2, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), GAS.alarm.material); m.position.set(x, x === GAS.door.x ? 2.94 : 4.62, x === GAS.door.x ? GAS.shop.z1 + .14 : GAS.shop.z1 - .2); m.scale.set(1, 1.3, 1); GAS.alarm.add(m); }
+GAS.alarm = new THREE.Group(); scene.add(GAS.alarm); GAS.alarm.visible = false; GAS.alarmMat = new THREE.MeshBasicMaterial({ color: 0xff2a1a, toneMapped: false });
+for (const x of [GAS.shop.x0 + 1.1, GAS.shop.x1 - 1.1, GAS.door.x]) { const m = new THREE.Mesh(new THREE.SphereGeometry(.2, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), GAS.alarmMat); m.position.set(x, x === GAS.door.x ? 2.94 : 4.62, x === GAS.door.x ? GAS.shop.z1 + .14 : GAS.shop.z1 - .2); m.scale.set(1, 1.3, 1); GAS.alarm.add(m); }
 // ---- the attendant's arms at work: two hands on the broom, wiping a window, a box in both arms, typing at the till, and
 // hands up when someone points a weapon at them
 const GA = { swA: -.75, swZ: .25, swF: -.55, swL: -.85, wiA: -2.25, wiZ: .35, wiF: -1.2, spA: -.7, spF: -1.5, tyA: -.55, tyF: -1.1, huX: 0, huZ: 1.77, huY: 1.57, huF: -1.37, stA: -1.55, stF: -.35, puA: -.95, puF: -.6, caA: -1.05, caF: -.9 };
