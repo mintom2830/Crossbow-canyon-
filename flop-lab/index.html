@@ -8608,7 +8608,9 @@ const Gas = {
   },
   callCops() {
     for (const o of dummies) {
-      if (o.player || !o.mind || !o.job || !o.job.def.patrol || !Gas.able(o) || o.mind.mode === 'fight') continue;
+      if (o.player || !o.mind || !o.job || !o.job.def.patrol || o.mind.mode === 'fight') continue;
+      // (one sitting down to eat gets up for it too)
+      if (o.state === 'sit' ? (o.dead || o.ko || o.deceased || o.armGone || o.noLegs) : !Gas.able(o)) continue;
       if (o.state === 'sit') standUp(o); const M = o.mind; if (o.job.spot && o.job.spot.by === o) o.job.spot.by = null;
       M.mode = 'respond'; M.goal = [GAS.door.x, GAS.shop.z1 + 3]; M.t = 120; M.far = true; o.sayT = 0; say(o, 'cop', true); o.express('angry', 2);
     }
