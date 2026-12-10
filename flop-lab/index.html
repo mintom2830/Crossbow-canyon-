@@ -203,13 +203,14 @@ ul.bld span{grid-column:1/-1;opacity:.8}
 @keyframes slide{from{transform:translateX(-20%)}to{transform:translateX(170%)}}
 /* next to a car: a yellow Drive button over the middle of the bottom */
 #bDrive{position:absolute;left:50%;bottom:calc(var(--sb) + 74px * var(--k));transform:translateX(-50%);display:flex;align-items:center;gap:7px;height:calc(52px * var(--k));padding:0 calc(20px * var(--k)) 0 calc(14px * var(--k));border-radius:999px;border:2px solid var(--y);background:var(--y);color:var(--char);font:800 max(15px,calc(19px * var(--k)))/1 'Barlow Condensed',sans-serif;letter-spacing:.02em;box-shadow:0 4px 14px rgba(0,0,0,.3);touch-action:manipulation}
-#cash{position:absolute;top:calc(var(--st) + 54px * var(--k));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:7px;padding:5px 13px 5px 6px;border-radius:999px;background:rgba(23,25,30,.8);border:1px solid var(--line);color:var(--ink);font:800 max(17px,calc(21px * var(--k)))/1 'Barlow Condensed',sans-serif;pointer-events:none;white-space:nowrap}
+#cash{position:absolute;top:calc(var(--st) + 210px * var(--k));left:var(--sl);display:flex;align-items:center;gap:7px;padding:5px 13px 5px 6px;border-radius:999px;background:rgba(23,25,30,.8);border:1px solid var(--line);color:var(--ink);font:800 max(17px,calc(21px * var(--k)))/1 'Barlow Condensed',sans-serif;pointer-events:none;white-space:nowrap}
 #cash .cs{display:grid;place-items:center;width:1.25em;height:1.25em;border-radius:50%;background:#3fae49;color:#fff;font-size:.85em}
 #cash b{color:#9dff9f;font-weight:800}
 #wanted{padding:3px 8px;border-radius:999px;background:#e0443a;color:#fff;font:800 .78em/1 'Barlow Condensed',sans-serif;font-style:normal;letter-spacing:.04em;animation:wnt 1s steps(2) infinite}
 @keyframes wnt{50%{background:#2b5fd9}}
 #bRob,#bFill{position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:7px;height:calc(52px * var(--k));padding:0 calc(20px * var(--k)) 0 calc(14px * var(--k));border-radius:999px;font:800 max(15px,calc(19px * var(--k)))/1 'Barlow Condensed',sans-serif;letter-spacing:.02em;box-shadow:0 4px 14px rgba(0,0,0,.3);touch-action:manipulation}
-#bRob{bottom:calc(var(--sb) + 136px * var(--k));border:2px solid #e0443a;background:#e0443a;color:#fff}
+body.driving #cash{top:calc(var(--st) + 72px * var(--k))}
+#bRob{bottom:calc(var(--sb) + 166px * var(--k));border:2px solid #e0443a;background:#e0443a;color:#fff}
 #bFill{bottom:calc(var(--sb) + 150px * var(--k));border:2px solid #3fae49;background:#3fae49;color:#fff}
 #bRob .ic,#bFill .ic{width:calc(28px * var(--k));height:calc(28px * var(--k))}
 #bRob:active,#bFill:active{transform:translateX(-50%) scale(.94)}
@@ -230,6 +231,7 @@ ul.bld span{grid-column:1/-1;opacity:.8}
 #gmList small{font:600 12px/1 Barlow,sans-serif;opacity:.7}
 #gmList b{font:800 19px/1 'Barlow Condensed',sans-serif;color:var(--y);text-align:right}
 #gmList b small{display:block;color:var(--ink)}
+@media (orientation:portrait){#bFill{bottom:calc(var(--sb) + 200px * var(--k))}}
 #bDrive .ic{width:calc(28px * var(--k));height:calc(28px * var(--k))}
 #bDrive:active{transform:translateX(-50%) scale(.94)}
 body.nearCar #tip{opacity:0}
@@ -2486,7 +2488,7 @@ class Dummy {
     if (this.inCar) { rideCar(this); return; }
     const P = this.parts, pel = P.pelvis.position;
     if (pel.y < -25 || Math.abs(pel.x) > 1150 || Math.abs(pel.z) > 1150) {
-      if (this.ko && !this.player) this.gone = true; else { if (this.player) this.revive(); this.teleport(this.player ? 2 : 6); }
+      if (this.staff) { this.revive(); Gas.home(this, true); } else if (this.ko && !this.player) this.gone = true; else { if (this.player) this.revive(); this.teleport(this.player ? 2 : 6); }
       return;
     }
     this.stateT += dt; this.hurtT += dt; this.pushT = Math.max(0, this.pushT - dt); this.punchT = Math.max(0, this.punchT - dt); this.kickT = Math.max(0, (this.kickT || 0) - dt); this.fightT = Math.max(0, this.fightT - dt); this.landT = Math.max(0, this.landT - dt);
@@ -5472,7 +5474,7 @@ function fistFrame(dt) {
   const fm = fistMode();
   // a fight takes you into first person, and back out after if that's where you were
   if (fm && !FV.was) { if (!fp) { setView(true, true); FV.autoFP = true; } FV.lyaw = cam.yaw; FV.lpit = cam.pitch; }
-  else if (!fm && FV.was) { FV.act = null; if (FV.autoFP) { FV.autoFP = false; if (fp && !VM.on) setView(false, true); } }
+  else if (!fm && FV.was) { FV.act = null; if (FV.autoFP) { FV.autoFP = false; if (Gas.wasIn) Gas.autoFP = true; else if (fp && !VM.on) setView(false, true); } }
   FV.was = fm;
   const ok = fm && fp && camBlend > .85 && player.active && !player.hold;
   FV.block = ok && (FV.btn || FV.rmb || !!keys.KeyB);
@@ -5579,7 +5581,7 @@ function setAim(on) {
   const id = heldWpn(); if (on && (!id || !isGun(id) || !player || !player.active)) return;
   if (on && !fp) { setView(true, true); VM.aimFP = true; }
   VM.aim = on; if (on) setRun(false);
-  if (!on && VM.aimFP) { VM.aimFP = false; if (fp) setView(false, true); }
+  if (!on && VM.aimFP) { VM.aimFP = false; if (Gas.wasIn) Gas.autoFP = true; else if (fp) setView(false, true); }
   tone(on ? 700 : 520, .05, .05, 'triangle', on ? 900 : 420);
 }
 function gunReload() { const id = heldWpn(); if (!id || !isGun(id)) return; if (wpn.ammo[id] >= WPN[id].mag) return toast('Full', 'small'); startReload(id); }
@@ -5790,7 +5792,7 @@ function gunView(was, id) {
   const g = !!WPN[id], wg = !!WPN[was];
   if (isGun(was) && !isGun(id)) { VM.aim = false; VM.aimFP = false; }
   if (g && !wg && !fp) { setView(true, true); VM.autoFP = true; }
-  else if (!g && wg && VM.autoFP) { VM.autoFP = false; if (fp) setView(false, true); }
+  else if (!g && wg && VM.autoFP) { VM.autoFP = false; if (Gas.wasIn) Gas.autoFP = true; else if (fp) setView(false, true); }
 }
 // the hit marker: a quick cross on the crosshair when a shot lands on someone, red when it put them down
 const hitEl = $('#hitmk');
@@ -6975,7 +6977,7 @@ function openMenu(id) {
 function closeMenus() { if (menu) openMenu(null); }
 function setView(on, auto) {
   // (switched for you by picking up a gun or aiming: not kept for next time)
-  fp = on; if (!auto) { store.set('fp', fp); VM.autoFP = VM.aimFP = false; } if (!on) VM.aim = false;
+  fp = on; if (!auto) { store.set('fp', fp); VM.autoFP = VM.aimFP = false; Gas.autoFP = false; } if (!on) VM.aim = false;
   if (player && camBlend < .05) eye.copy(player.parts.head.position);
   // the camera glides between views rather than jumping
   cam.pitchGoal = fp ? .12 : Math.max(clamp(cam.pitch, .05, 1.35), .28);
@@ -8539,7 +8541,7 @@ const Gas = {
     if (Gas.menu) Gas.menuState();
   },
   stopPump(why) {
-    const U = Gas.pumping; if (!U) return; Gas.pumping = null; U.P.busy = false; Gas.fillAsk = null; if (Gas.hose) Gas.hose.visible = false;
+    const U = Gas.pumping; if (!U) return; Gas.pumping = null; U.P.busy = false; Gas.fillAsk = null; if (Gas.hose) Gas.hose.visible = false; if (Gas.nozM) Gas.nozM.visible = false;
     if (U.by && !U.by.player) { say(U.by, 'filled', true); U.by.express('happy', 1.5); }
     const msg = `${U.gal.toFixed(2)} gal of ${U.g.name}: ${Gas.money(U.cost)}`;
     toast(why ? `${why}. ${msg}` : msg, 'small'); tone(880, .08, .1, 'sine', 1100);
@@ -8671,6 +8673,17 @@ const Gas = {
   // ---- every frame: the door, the pump screens and hose, the till drawer, the alarm, the HUD, the attendant's things in hand
   visuals(dt, t) {
     Gas.tickDoor(dt); Gas.tickPump(dt);
+    // inside the shop the camera from behind ends up pressed against your back: go to first person on the way in,
+    // and back out on the way out (unless you picked a view in there yourself)
+    { const pp = player && !DRIVE.car && player.parts.pelvis.position, inS = !!pp && Gas.inShop(pp.x, pp.z);
+      if (inS && !Gas.wasIn) { if (!fp) { setView(true, true); Gas.autoFP = true; } }
+      else if (!inS && Gas.wasIn && Gas.autoFP) { Gas.autoFP = false; if (fp && !VM.autoFP && !VM.aimFP && !FV.autoFP) setView(false, true); }
+      if (inS && Gas.autoFP && !fp) Gas.autoFP = false;
+      Gas.wasIn = inS; }
+    // a dead or removed attendant: after a minute, with you well away, someone new takes the shift
+    { const S = Gas.staff, T = GAS_TASK.till.spots[0], pp = player && player.parts.pelvis.position;
+      if (S && !S.deceased && !S.gone) Gas.lostT = 0;
+      else if (pp && (Gas.lostT = (Gas.lostT || 0) + dt) > 60 && Math.hypot(pp.x - T[0], pp.z - T[1]) > 40) { Gas.lostT = 0; if (S && !S.gone) S.remove(); Gas.spawn(); } }
     for (const c of CARS) if (c.fuel == null) c.fuel = rand(.3, .7);
     // a customer who walked off, a car that left: close the menu
     const M = Gas.menu;
@@ -8766,8 +8779,8 @@ const Gas = {
       handPose(p, E.m.position, E.m.quaternion); E.m.visible = !p.inCar && p.active; if (E.t <= 0) { E.m.removeFromParent(); E.m.geometry.dispose(); E.m.material.dispose(); p.eat = null; } }
   },
   // after a Revive: back to the station if they ended up far away
-  home(d) {
-    const T = GAS_TASK.till.spots[0], p = d.parts.pelvis.position; if (Math.hypot(p.x - T[0], p.z - T[1]) < 40 && p.y < 30) return;
+  home(d, force) {
+    const T = GAS_TASK.till.spots[0], p = d.parts.pelvis.position; if (!force && Math.hypot(p.x - T[0], p.z - T[1]) < 40 && p.y < 30 && p.y > -5) return;
     let minY = 1e9; for (const b of d.list) minY = Math.min(minY, b.position.y); const dx = T[0] - p.x, dz = T[1] - p.z;
     for (const b of d.list) { b.position.x += dx; b.position.y += 1.2 - minY; b.position.z += dz; b.velocity.set(0, 0, 0); b.angularVelocity.set(0, 0, 0); }
   },
@@ -8778,6 +8791,7 @@ const Gas = {
     for (const k of ['gR', 'gL', 'gBox']) if (Gas.staff && Gas.staff[k]) Gas.staff[k].removeFromParent();
   },
 };
+{ const gone = Jobs.gone; Jobs.gone = d => { gone(d); for (const k of ['gR', 'gL', 'gBox']) if (d[k]) d[k].removeFromParent(); if (d.eat && d.eat.m) d.eat.m.removeFromParent(); if (d === Gas.staff) Gas.staff = null; }; }
 const _gsfl = new CANNON.Vec3(), _gsfw = new CANNON.Vec3(), _gsv = new THREE.Vector3(), _gsv2 = new THREE.Vector3(), _gsq = new THREE.Quaternion(), _gsq2 = new THREE.Quaternion(), dt60 = 1 / 60;
 const GAS_EL = { cash: $('#cash'), cashN: $('#cashN'), wanted: $('#wanted'), rob: $('#bRob'), fill: $('#bFill') };
 const GAS_IC = {
