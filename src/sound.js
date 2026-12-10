@@ -73,6 +73,8 @@ export function createSound() {
   const banks = new Map();    // rendered variations of a sound, reused (with new pitch) once there are enough
   let rnd = null;             // the renderer (a worker thread when possible)
   let noise = null;           // two seconds of white noise, shared by every quick filtered burst
+  let held = false;           // an ad is playing: silent (the context paused) until it's over
+  let muted = false;          // the game portal's own mute button: everything plays, at no volume
 
   function ensure() {
     if (ctx) return ctx;
@@ -80,7 +82,7 @@ export function createSound() {
     ctx = new AC();
     comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -10; comp.knee.value = 10; comp.ratio.value = 4; comp.attack.value = 0.003; comp.release.value = 0.2;
-    bus = ctx.createGain(); bus.gain.value = 0.95;
+    bus = ctx.createGain(); bus.gain.value = muted ? 0 : 0.95;
     bus.connect(comp).connect(ctx.destination);
     // the reverb, its low end trimmed so it never muddies the thumps
     const conv = ctx.createConvolver();
@@ -88,7 +90,7 @@ export function createSound() {
     verbIn = ctx.createGain(); const ret = ctx.createGain(); ret.gain.value = 0.7;
     verbIn.connect(pre).connect(conv).connect(ret).connect(comp);
     // a browser may start it paused until the player touches something
-    const wake = () => { if (ctx.state === 'suspended') ctx.resume().catch(() => {}); };
+    const wake = () => { if (!held && ctx.state === 'suspended') ctx.resume().catch(() => {}); };
     for (const ev of ['pointerdown', 'keydown', 'touchend']) window.addEventListener(ev, wake, { passive: true });
     // switching to another app or tab: go quiet (the game is paused then anyway), and pick up again on return
     document.addEventListener('visibilitychange', () => {
@@ -215,6 +217,15 @@ export function createSound() {
     idle,
     stats: () => ({ voices, banks: banks.size, warm: rnd ? rnd.waiting : 0, threaded: rnd ? rnd.threaded : false, ctx: ctx ? ctx.state : 'none' }),
     tap: node => { if (comp) comp.connect(node); }, // for testing: hear (record) the final mix
+    // an ad playing: go silent until it's over (and don't wake up on a tap meanwhile)
+    hold: on => {
+      held = !!on;
+      if (!ctx) return;
+      if (held) { if (ctx.state === 'running') ctx.suspend().catch(() => {}); } else if (!document.hidden) ctx.resume().catch(() => {});
+    },
+    // the portal's mute setting: fade everything out (or back in)
+    mute: on => { muted = !!on; if (bus) bus.gain.setTargetAtTime(muted ? 0 : 0.95, ctx.currentTime, 0.03); },
+    get muted() { return muted; },
 
     // footsteps on a surface; kind: step, plant (the stride landing), drag (the toe scraping), shuffle
     step: safe((surf, s = 0.5, kind = 'step', at = null) => {

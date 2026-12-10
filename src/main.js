@@ -16,6 +16,8 @@ import { createShopView } from './shopview.js';
 import { HIP_Y, THIGH, SHIN, TAU, THROW_END, T_LIFT, T_PLANT, T_LAYBACK, T_REL_MAX, createRig, throwTracks } from './rig.js';
 import { createThrowFx } from './throwfx.js';
 import { createSound } from './sound.js';
+import { platform } from './platform.js';
+import { loadSave, createSaver, saveWhere } from './store.js';
 import { createRecorder, planReplay, shotSpeed, shotCamera, F_TOUCH, F_WATER, F_VIS, F_THRUST } from './replay.js';
 
 // =====================================================================
@@ -87,9 +89,14 @@ const meterSlow = l => 0.15 * l;                               // how much slowe
 // =====================================================================
 // Save
 // =====================================================================
-const SAVE_KEY = 'tossTycoonSave_v1';
-let save = { money: 0, best: 0, owned: ['rock'], equipped: 'rock', up: {}, area: 0, heroes: { sam: 1 }, hero: 'sam' };
-try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && typeof s === 'object') save = Object.assign(save, s); } catch (e) { /* fresh save */ }
+// Saved automatically (store.js): money, items, upgrades, heroes, records, areas and discoveries, a moment
+// after every change and whenever the page is hidden or closed; on CrazyGames to the player's account too.
+// rec: the records. throws, earned (all-time money), bigPay (biggest single throw), combo (best bounce combo),
+// jackpots, bestJack (biggest jackpot), perfect (PERFECT throws), smashed, rings (boost rings flown through),
+// finds (pickups), play (seconds played), byItem / byHero (best distance with each), since (first played).
+const REC_NUM = ['throws', 'earned', 'bigPay', 'combo', 'jackpots', 'bestJack', 'perfect', 'smashed', 'rings', 'finds', 'play', 'since'];
+let save = { money: 0, best: 0, owned: ['rock'], equipped: 'rock', up: {}, area: 0, heroes: { sam: 1 }, hero: 'sam', rec: {} };
+const loadedFrom = (() => { const L = loadSave(); if (L) Object.assign(save, L.data); return L ? L.from : 'new'; })();
 // Repair anything odd in the save (hand-edited, from an older version, or half-written) so it can't break the game.
 {
   const num = (v, max = Infinity) => (typeof v === 'number' && isFinite(v) && v > 0 ? Math.min(max, Math.floor(v)) : 0);
@@ -108,10 +115,20 @@ try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && typeof s ==
   for (const h of HEROES) if (num(hs[h.id])) save.heroes[h.id] = num(hs[h.id], HERO_MAX);
   if (!save.heroes.sam) save.heroes.sam = 1;
   if (!save.heroes[save.hero]) save.hero = 'sam';
+  // records (older saves had none: they start counting now, with your best throw kept)
+  const obj_ = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+  const r = obj_(save.rec), best = (m, ids) => { const o = {}; for (const id of ids) if (num(m[id])) o[id] = num(m[id]); return o; };
+  save.rec = {};
+  for (const k of REC_NUM) save.rec[k] = num(r[k]);
+  save.rec.byItem = best(obj_(r.byItem), THROWABLES.map(t => t.id));
+  save.rec.byHero = best(obj_(r.byHero), HEROES.map(h => h.id));
+  if (!save.rec.since) save.rec.since = Date.now();
+  delete save.v; delete save.t; // (written fresh with every save)
 }
 // Areas only count as discovered if your best throw actually reaches them (they moved once).
 save.area = Math.min(save.area || 0, biomeIndexAt(save.best || 0));
-const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* storage unavailable */ } };
+const saver = createSaver(() => save, ok => savedBlip(ok));
+const persist = () => saver.soon();
 const lvl = id => save.up[id] || 0;
 // The hero you play as, their level, and what they bring (heroes.js).
 const curHero = () => heroById(save.hero);
@@ -124,6 +141,19 @@ const rexBounce = f => Math.pow(bounceE(equipped().bounce, lvl('bounce') + f.bou
 const rexRoll = f => rollFactor(lvl('roll') + f.roll) / rollFactor(lvl('roll'));
 // The money shown at the top: it lags behind the bank while reward coins are flying into it (see showRewards).
 const moneyShow = { v: 0, hold: false };
+let adWait = false, lastEarn = 0; // (an ad being asked for; the last throw's money, for "Double it!")
+// A small "Saved" sign under the Shop button after the game saves (not more than every few seconds).
+let blipT = 0;
+function savedBlip(ok) {
+  const el = $('saved');
+  if (!ok || !el || $('shop').style.display === 'block' || document.hidden || performance.now() < blipT) return;
+  blipT = performance.now() + 4000;
+  // (under the Shop button's usual spot: during a throw the top bar slides away, the sign stays)
+  const sb = $('shopBtn'), hud = $('hud').getBoundingClientRect();
+  el.style.top = Math.max(8, hud.top + sb.offsetTop + sb.offsetHeight + 6) + 'px';
+  el.style.right = Math.max(8, innerWidth - (hud.left + sb.offsetLeft + sb.offsetWidth)) + 'px';
+  el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
+}
 // Test mode: set to true to make everything in the shop cost $0 (it shows a FREE chip in the shop).
 const FREE_MODE = false;
 const thPrice = th => (FREE_MODE ? 0 : th.price);
@@ -180,6 +210,10 @@ const shadowAll = (g, receive = true) => { g.traverse(o => { if (o.isMesh) { o.c
 
 // ---------- Sound: every effect synthesised (synth.js), played through one bus with an outdoor reverb (sound.js) ----------
 const snd = createSound();
+// The game portal (platform.js, CrazyGames): its own mute button, and holding still and quiet while an ad plays.
+let adHold = false;
+platform.onMute(m => snd.mute(m));
+platform.onPause(on => { adHold = on; snd.hold(on); document.body.classList.toggle('adPlaying', on); });
 snd.setListener(camera);
 
 // ---------- The living world (terrain, plants, rivers, sky, weather, props) ----------
@@ -1989,6 +2023,7 @@ function updateHud() {
 
 function newRound(calm) {
   calm = calm === true; // (also called as a click handler)
+  lastEarn = 0;
   stopReplay(true); rec.stop();
   phase = 'angle'; meterT = 0; power = 0;
   document.body.classList.remove('throwing');
@@ -2201,7 +2236,7 @@ function release() {
     events.timeTrain(THREE.MathUtils.clamp((events.crossing.z - body.pos.z) / vz + 0.2, 0.8, 14));
   }
   obj.newUp = UPGRADES.filter(u => lvl(u.id) > ((save.lastLv || {})[u.id] || 0)).map(u => u.id); // bought since the last throw
-  save.lastLv = { ...save.up };
+  save.lastLv = { ...save.up }; persist();
   releaseSpin(obj);
   syncObjMesh(1);
   phase = 'flying';
@@ -2238,7 +2273,7 @@ $('hint').addEventListener('animationend', e => { if (e.animationName === 'tap')
 // the meter panel and the button rise into place at the start of each round
 function riseBottom() { const b = $('bottom'); b.classList.remove('enter'); void b.offsetWidth; b.classList.add('enter'); }
 function input() {
-  if ($('shop').style.display === 'block') return;
+  if ($('shop').style.display === 'block' || adHold) return;
   if (phase === 'angle' || phase === 'power') pressHint();
   if (flex.t >= 0) { endFlex(); return; }
   if (rp.active) { stopReplay(); return; }
@@ -2257,11 +2292,11 @@ window.addEventListener('keydown', e => {
   if (e.code !== 'Space' && e.code !== 'Enter') return;
   e.preventDefault();
   if (e.repeat) return; // (holding the key down: one press, not a stream of them)
-  if ($('shop').style.display === 'block') return;
+  if ($('shop').style.display === 'block' || adHold) return;
   if (rp.active) stopReplay();
   else if (jpShow.active) jackpotTap();
   else if (cine.active) endCinematic();
-  else if (phase === 'done') newRound(); else input();
+  else if (phase === 'done') nextThrow(); else input();
 });
 
 // =====================================================================
@@ -2746,7 +2781,15 @@ function finish() {
   save.money += earned; // banked right away; the jackpot show is just for fun
   const newBest = meters > save.best;
   if (newBest) save.best = meters;
+  const R = save.rec, th = obj.th.id;
+  R.throws++; R.earned += earned; R.bigPay = Math.max(R.bigPay, earned); R.combo = Math.max(R.combo, obj.maxCombo || 0);
+  if (jackpot) { R.jackpots++; R.bestJack = Math.max(R.bestJack, jackMult); }
+  if (obj.timing === 'perfect') R.perfect++;
+  R.smashed += obj.smashed || 0; R.rings += obj.rings || 0;
+  R.finds += Object.values(obj.finds || {}).reduce((a, n) => a + n, 0);
+  R.byItem[th] = Math.max(R.byItem[th] || 0, meters); R.byHero[save.hero] = Math.max(R.byHero[save.hero] || 0, meters);
   persist();
+  if (newBest || jackMult >= 10) platform.happytime();
   orbitA = Math.atan2(camera.position.x - obj.pos.x, camera.position.z - obj.pos.z); orbitW = 0; orbitDir = 1; orbitFlip = 0;
   setCamStage('stop');
   const res = { meters, base, distCash: Math.floor(meters * mult), jackMult, earned, newBest, bonus: obj.bonus, smashed: obj.smashed,
@@ -2881,6 +2924,9 @@ function showResult(r) {
   $('rBest').textContent = r.newBest ? '🏆 NEW BEST!' : 'Best: ' + save.best + ' m';
   $('result').style.display = 'block';
   $('replayBtn').style.display = rec.ready ? '' : 'none';
+  lastEarn = r.earned;
+  $('adBtn').style.display = platform.canReward && r.earned > 0 ? '' : 'none';
+  $('adBtn').innerHTML = `📺 Double it! <b>+${fmt(r.earned)}</b>`;
   $('result').classList.add('compact'); // the distance and the money float over the object instead
   showRewards(r);
   if (r.newBest) {
@@ -3252,7 +3298,7 @@ function checkArea(z) {
   if (i <= (save.area || 0)) return;
   save.area = i;
   const b = world.BIOMES[i], bonus = AREA_BONUS[i];
-  save.money += bonus; persist();
+  save.money += bonus; persist(); platform.happytime();
   showBanner(`${b.icon} NEW AREA: ${b.name.toUpperCase()}!`, `Discovered at ${b.start} m · +${fmt(bonus)} bonus`, 3000);
   [523, 659, 784, 1046, 1318].forEach((f, k) => setTimeout(() => beep(f, 0.2, 'triangle', 0.05), k * 90));
   updateHud();
@@ -3716,6 +3762,19 @@ function renderShop() {
     return `<div class="atile${n ? '' : ' locked'}"><div class="ai">${n ? D.icon : '❔'}</div><div class="an">${n ? D.name : '???'}</div>
       <div class="ad">${n ? D.note : 'Somewhere down the field'}</div>${n ? `<div class="ok">✓ Found${n > 1 ? ' ×' + n : ''}</div>` : ''}</div>`;
   }).join('');
+  // ---- Records ----
+  const R = save.rec, mm = m => (m ? m.toLocaleString() + ' m' : '–'), nn = n => (n ? n.toLocaleString() : '–');
+  const tiles = [['📏', 'Best throw', mm(save.best)], ['💰', 'Biggest payout', R.bigPay ? fmt(R.bigPay) : '–'], ['🎯', 'Throws', nn(R.throws)],
+    ['💵', 'Money earned', R.earned ? fmt(R.earned) : '–'], ['🔥', 'Best combo', R.combo >= 2 ? R.combo + ' bounces' : '–'],
+    ['🎰', 'Jackpots', R.jackpots ? R.jackpots + ' · best x' + R.bestJack : '–'], ['⭐', 'PERFECT throws', nn(R.perfect)],
+    ['💥', 'Things smashed', nn(R.smashed)], ['⚡', 'Boost rings', nn(R.rings)], ['⏱️', 'Time played', playTime(R.play)]];
+  const bests = (list, name, m) => list.map(x => `<span class="rb">${name(x)} <b>${mm(m[x.id] || 0)}</b></span>`).join('');
+  $('records').innerHTML = `<div class="rgrid">${tiles.map(([i, k, v]) => `<div class="rec"><span class="ri">${i}</span><span class="rk">${k}</span><b>${v}</b></div>`).join('')}</div>`
+    + `<div class="rbest"><span class="rh">Best with each item</span>${bests(THROWABLES.filter(t => save.owned.includes(t.id)), t => t.name, R.byItem)}</div>`
+    + `<div class="rbest"><span class="rh">Best with each hero</span>${bests(HEROES.filter(h => heroLv(h.id)), h => h.icon + ' ' + h.name, R.byHero)}</div>`;
+  const where = saveWhere();
+  $('saveNote').innerHTML = where === 'memory' ? '⚠️ This browser isn\'t keeping saves here: progress lasts until you close the page'
+    : `💾 Progress saves automatically${where === 'account' ? ' to your CrazyGames account' : ' on this device'}`;
   flashUp = '';
 }
 let perkNote = '', flashUp = '';
@@ -3780,11 +3839,16 @@ $('shop').addEventListener('click', e => {
   } else return;
   persist(); renderShop(); updateHud(); heroFlash = '';
 });
+function playTime(sec) {
+  const m = Math.floor(sec / 60), h = Math.floor(m / 60);
+  return h ? `${h} h ${m % 60} min` : m ? `${m} min` : sec >= 1 ? '< 1 min' : '–';
+}
 function bumpMoney() { const m = $('shopMoney'); m.classList.remove('bump'); void m.offsetWidth; m.classList.add('bump'); }
 $('shopBtn').addEventListener('click', e => {
   e.stopPropagation();
-  if (phase === 'flying' || phase === 'throwing') return;
+  if (phase === 'flying' || phase === 'throwing' || adWait || adHold) return;
   shopPick = null; heroPick = null; heroNote = ''; shopHero = save.hero + ':' + heroLv(); renderShop(); $('shop').style.display = 'block';
+  platform.gameplayStop(); // (in a menu)
 });
 let shopHero = '';
 // The hero pill opens the shop on the Heroes tab.
@@ -3796,6 +3860,7 @@ $('plusBtn').addEventListener('pointerdown', e => e.stopPropagation());
 $('closeShopX').addEventListener('click', () => $('closeShop').click());
 $('closeShop').addEventListener('click', () => {
   $('shop').style.display = 'none';
+  platform.gameplayStart();
   shopView.stop(); openUp = '';
   perkNote = '';
   newRound();
@@ -3805,7 +3870,31 @@ $('closeShop').addEventListener('click', () => {
   else if (target > shownMuscle + 1e-4) startFlex(shownMuscle, target);
   else if (target < shownMuscle - 1e-4) { shownMuscle = target; applyMuscles(target); }
 });
-$('again').addEventListener('click', newRound);
+$('again').addEventListener('click', nextThrow);
+// Between two throws, now and then (on CrazyGames only, at most once in 3 minutes): a short break ad first.
+function nextThrow() {
+  if (adWait) return;
+  if (!platform.on) { newRound(); return; }
+  adWait = true;
+  platform.midgame().then(() => { adWait = false; if (phase === 'done' && $('shop').style.display !== 'block') newRound(); });
+}
+// After a throw, on CrazyGames: watch an ad to double that throw's money (once per throw).
+$('adBtn').addEventListener('click', () => {
+  const amt = lastEarn;
+  if (!amt || adWait) return;
+  adWait = true; $('adBtn').disabled = true;
+  platform.rewarded().then(ok => {
+    adWait = false; $('adBtn').disabled = false;
+    if (!ok) { toast('📺 No ad right now, try again later'); return; }
+    if (lastEarn !== amt) return; // (a new throw started meanwhile)
+    lastEarn = 0; $('adBtn').style.display = 'none';
+    save.money += amt; save.rec.earned += amt; save.rec.bigPay = Math.max(save.rec.bigPay, amt * 2); persist();
+    toast(`📺 Doubled! <b>+${fmt(amt)}</b>`);
+    [988, 1175, 1568].forEach((f, i) => setTimeout(() => beep(f, 0.12, 'triangle', 0.05), i * 80));
+    if (!moneyShow.hold) moneyShow.v = save.money;
+    updateHud();
+  });
+});
 $('replayBtn').addEventListener('click', () => startReplay());
 $('boostBtn').addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); rocketBoost(); });
 $('result').addEventListener('pointerdown', e => e.stopPropagation());
@@ -3819,8 +3908,7 @@ $('reset').addEventListener('click', e => {
     setTimeout(() => { if (performance.now() > resetArm) { el.textContent = 'Reset progress'; el.style.color = '#777'; } }, 4100);
     return;
   }
-  save = { money: 0, best: 0, owned: ['rock'], equipped: 'rock', up: {}, area: 0 };
-  try { localStorage.removeItem(SAVE_KEY); } catch (err) { /* storage unavailable */ }
+  saver.wipe(); // every copy: this browser's, the backup and (on CrazyGames) the account's
   location.reload();
 });
 
@@ -3849,9 +3937,10 @@ resize();
 const debug = { timeScale: 1, cam: null, poseT: null, paused: false };
 let last = performance.now(), simTime = 0;
 function loop(now) {
-  if (debug.paused) { last = now; post.render(scene, camera, { bw: world.bw, mood: world.mood, sunDir: world.skySun, sunCol: world.sunCol }); requestAnimationFrame(loop); return; } // (tests: only __toss.step moves time)
+  if (debug.paused || adHold) { last = now; post.render(scene, camera, { bw: world.bw, mood: world.mood, sunDir: world.skySun, sunCol: world.sunCol }); requestAnimationFrame(loop); return; } // (tests: only __toss.step moves time)
   post.watch(Math.min(0.25, (now - last) / 1000));
   const real = Math.min(0.05, (now - last) / 1000); last = now;
+  if (!document.hidden) save.rec.play += real; // (time played, for the records)
   let dt = real * debug.timeScale;
   if (rp.active) dt = replayStep(dt); // (a replay runs at its own pace: slow motion, fast-forward)
   else {
@@ -3867,6 +3956,7 @@ function loop(now) {
 world.prime(0);
 newRound();
 $('loading').style.display = 'none';
+platform.loadingStop(); platform.gameplayStart();
 requestAnimationFrame(loop);
 
 // Small hook for automated testing / debugging from the console.
@@ -3885,6 +3975,7 @@ window.__toss = {
     shots: rp.plan ? rp.plan.shots.map(s => ({ kind: s.kind, a: +s.a.toFixed(2), b: +s.b.toFixed(2), base: +s.base.toFixed(2), jump: !!s.jump, cap: s.cap })) : [], total: rp.plan ? +rp.plan.total.toFixed(2) : 0 }),
   camStage: () => ({ stage: camDir.stage, t: +camDir.t.toFixed(2), low: +camDir.low.toFixed(2), fov: +camera.fov.toFixed(1), y: +(camera.position.y - groundOrWater(camera.position.x, camera.position.z)).toFixed(2), pull: +camPull.toFixed(2), lift: +camLift.toFixed(2), rise: +camRise.toFixed(2) }),
   set: (a, p) => { angle = a; power = p; }, startSwing, newRound, persist,
+  saveInfo: () => ({ from: loadedFrom, where: saveWhere(), writes: saver.writes, dirty: saver.dirty, adHold, muted: snd.muted }), saveNow: () => saver.now(), platform,
   get power() { return power; }, tap: () => input(), zones, chest: () => chests[0] || null, chests: () => chests, disc, discSlots: slotsIn, picks: () => coins, slowMo: () => slowMo.t >= 0, cine: () => cine.active,
   events, round, setNext: o => { nextRound = o; },
   get scene() { return scene; },

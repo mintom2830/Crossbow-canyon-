@@ -142,12 +142,12 @@ The spots are the same in every game, and which kind you find depends on the are
 no beehives in the snow), never the same kind twice in a row. The first spot, just down the field, is always the old
 cart. Each spot pays once, ever: the first time you find a kind, a banner shows **NEW DISCOVERY**; after that, a short
 message. The reward grows with distance and with **Luck**, and **Magnet** lets you find them from a little further away.
-The throw's rewards list what it found, and the shop's **Areas** tab keeps your collection (the kinds you haven't found
+The throw's rewards list what it found, and the shop's **Progress** tab keeps your collection (the kinds you haven't found
 yet show as ❔).
 
 ### Five areas
 Each area is 2000 m long. Throw far enough to **discover** each one. The first time you get there you earn a discovery bonus, and the shop's
-**Areas** list shows how close you are to the next one. Each area blends smoothly into the next.
+**Progress** tab shows how close you are to the next one. Each area blends smoothly into the next.
 
 | Area | Starts at | What's there | Bonus |
 |---|---|---|---|
@@ -466,6 +466,27 @@ Luck from $400, Boost Pads from $500, Rocket Boost from $800, Aerodynamics from 
 To test with everything free again, set `FREE_MODE = true` at the top of `src/main.js` and run `npm run build`: every
 price becomes $0 and the shop shows a 🧪 FREE chip.
 
+## Saving
+Everything saves by itself: money, things to throw, upgrades, heroes and their levels, the areas you've reached,
+your discoveries and your records. There's no save button.
+
+- The game saves a moment after anything changes (a throw, a purchase, a new area, a discovery), and right away
+  when you leave: switching apps, locking the phone or closing the tab. A small **✓ Saved** sign shows under the
+  Shop button after a throw.
+- It keeps a second copy (a backup), never more than half a minute older. If the main copy is ever damaged, the
+  backup loads instead. Each copy is stamped with when it was written, and the newest good one is used.
+- On CrazyGames it also saves to the player's CrazyGames account, so a signed-in player has their progress on any
+  device. Elsewhere it saves in the browser on that device.
+- If the browser won't keep anything (some private-browsing modes), the game still runs, and the bottom of the shop
+  says progress only lasts until the page is closed. Otherwise it says where progress is saved.
+- Saves from older versions of the game load fine; their records start counting from then (your best throw is kept).
+- **Reset progress** at the bottom of the shop (tap twice) erases every copy.
+
+### Records
+The shop's **🏆 Progress** tab shows your records: best throw, biggest payout from one throw, number of throws, all the
+money you've earned, best bounce combo, jackpots (and the biggest), PERFECT throws, things smashed, boost rings
+flown through and time played. Under them is your best distance with each thing you own and with each hero.
+
 ## Upgrades
 The shop has four tabs and uses as few words as it can: numbers, icons and bars do the talking.
 - **Items:** the thing you pick turns slowly in 3D at the top, with bars for its range, bounce, glide and cash, and the
@@ -473,7 +494,7 @@ The shop has four tabs and uses as few words as it can: numbers, icons and bars 
 - **Heroes:** the five heroes you can play as (see Heroes below).
 - **Upgrades:** each upgrade is a round badge whose ring fills up with its level, with its effect now → next level and
   its perks as stars. Tap a badge for its details.
-- **Areas:** how far you are from each area and its discovery bonus.
+- **Progress:** your records, how far you are from each area and its discovery bonus, and your discoveries.
 
 Ten upgrades in four groups. Each has levels, and most unlock **perks** (⭐) at milestone levels. Every level is a step
 you can feel: the first levels are the biggest jumps (one level of Strength, Aerodynamics, Bounce or Rolling adds
@@ -500,7 +521,7 @@ friction it saved once it rolls on, ⚡ a pad's launch, 🧲 the Magnet's reach 
 last throw get a **NEW** tag, so you can see them work straight away.
 
 **Treasure chests** sit on the ground near the lane with a beam of light above them: get your throw to them (rolling
-in works) and they burst open with gold. Progress saves automatically in your browser.
+in works) and they burst open with gold. Progress saves automatically (see Saving below).
 
 ## Heroes
 Five heroes to play as, each with their own look and a special power. Each one has **levels 1 to 10**: every level
@@ -676,6 +697,41 @@ together 12% of a phone screen instead of 26%. The words get a soft white glow s
 at night and in rain. Every label (Angle, Power with its tip, Skip) still fits, and tapping anywhere on the
 scene still does the same as tapping the button. Checked on 11 screen sizes.
 
+## Publishing on CrazyGames
+The game is ready for [CrazyGames](https://developer.crazygames.com) with their HTML5 SDK (v3), in the same single
+`index.html`. On CrazyGames (or its sister site 1001Juegos) the game loads the SDK by itself; anywhere else it doesn't
+load it at all and plays exactly as before. All of this is in `src/platform.js`.
+
+What it does there:
+- **Loading and play events:** `loadingStart` / `loadingStop` around the start, `gameplayStart` while you play and
+  `gameplayStop` in the shop and during ads.
+- **Happy time** when you beat your best throw, reach a new area or hit a x10 (or bigger) jackpot.
+- **Break ads (midgame)** only between throws, when you press **Throw again**: never in the first 2 minutes, and at
+  most one every 3 minutes.
+- **Rewarded ad:** after a throw, a **📺 Double it!** button pays that throw's money again if you watch an ad to the end
+  (once per throw). It only shows when ads can play (not with an ad blocker).
+- **No banner ads:** they would cover the game, which fills the whole screen.
+- **During any ad** the game stands still and is silent, and it ignores taps. It also follows CrazyGames' own mute
+  setting.
+- **Saving** goes to the player's account as well (see Saving).
+- If the SDK can't load, or never answers, the game still starts (within about 6 seconds at most) and plays
+  normally, just without ads.
+
+To upload: in the CrazyGames developer portal, submit `index.html` as an HTML5 game. It's one file of about 4.2 MB
+with nothing else to upload. It works on phones and desktop, upright or sideways, and needs no keyboard (Space or
+Enter also throw). Test it there with their QA tool. To try the SDK part elsewhere, add `?portal=crazygames` to the page
+address (or set `PORTAL` at the top of `src/platform.js`); `?portal=off` turns it off.
+
+Before a full launch, check on CrazyGames' side:
+- They want cover images (their portal lists the sizes) and a short description.
+- CrazyGames' documentation and SDK couldn't be reached while this was built (the build machine's network blocked
+  them), so the SDK calls follow their v3 API as published: `SDK.init`, `SDK.environment`,
+  `SDK.game.loadingStart/loadingStop/gameplayStart/gameplayStop/happytime`, `SDK.game.settings.muteAudio` with
+  `addSettingsChangeListener`, `SDK.ad.requestAd('midgame' | 'rewarded', { adStarted, adFinished, adError })`,
+  `SDK.ad.hasAdblock` and `SDK.data.getItem/setItem/removeItem`. Every call is guarded, so if one has changed, that
+  feature turns off instead of breaking the game. Their QA tool will show whether each one works.
+- The game uses the Fredoka and Gaegu fonts from Google Fonts. Without them it falls back to the system font.
+
 ## Development
 The game source is in `src/` (it uses [three.js](https://threejs.org)). `index.html` is generated from it:
 
@@ -706,7 +762,9 @@ npm run build   # bundles src/boot.js, src/main.js, the 3D models and three.js i
 | `post.js` | Post-processing: the multisampled HDR scene target, glow, sun rays, haze toward the sun, the thin coloured outlines, colour grade per area and mood, vignette, and the automatic quality levels |
 | `look.js` | The cartoon rim light, patched into three.js's built-in shaders, and the helper that keeps a material free of outlines (grass, leaves, coins) |
 | `noise.js`, `geo.js` | Noise functions and mesh-building helpers |
-| `boot.js` | Starting point: unpacks the 3D models, then starts the game |
+| `boot.js` | Starting point: unpacks the 3D models (and on CrazyGames starts its SDK alongside), then starts the game |
+| `store.js` | Saving: where the save lives (this browser, a backup copy, the CrazyGames account), saving soon after changes and right away on leaving, picking the newest good copy, reset |
+| `platform.js` | CrazyGames: loads its SDK only there, game events, break and rewarded ads (pausing and muting the game), its mute setting, saving to the account; does nothing anywhere else |
 | `heroes.js` | The five heroes: their looks, powers (numbers by level), Level 5 and 10 powers, prices |
 | `shopview.js` | The 3D pictures in the shop: a small renderer of its own draws each thing to throw once as a picture, and turns the chosen one on its own canvas |
 | `meshy.js` | Loads the Meshy-made 3D models (`assets/models/*.glb`) and hands them to the world: sizes, collision boxes, windmill sails, the waterfall's water spots. If they fail to load, the game uses its own simple models |
@@ -732,4 +790,6 @@ rendered), `__toss.snd.impact('snow', 0.8)` / `.woodBreak('barrel')` / `.coin()`
 `__toss.ambience.test('trill')` has a bird sing, `__toss.world.dustDevil(x, z)` starts a dust devil,
 `__toss.world.test` sets off reactions directly (smash, push, shakeTree, shatterRock, jiggle, crater), and
 `__toss.setNext({ events: ['tornado', 'treasure'], wind: [0, 5], time: 'dusk', golden: true })` followed by
-`__toss.newRound()` sets up the next round's events.
+`__toss.newRound()` sets up the next round's events. `__toss.saveInfo()` shows where the save came from and where it
+goes (and whether an ad is holding the game), `__toss.saveNow()` saves at once, and `__toss.platform` is the CrazyGames
+wrapper (`__toss.platform.env` is `'none'` off CrazyGames).
