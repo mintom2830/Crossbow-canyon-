@@ -9604,7 +9604,7 @@ AI.el = { mic: $('#bMic'), key: $('#bKey'), ls: $('#listen'), lsWho: $('#lsWho')
   const sh = P.shove; P.shove = function (fx, fz, power) { const r = sh.call(this, fx, fz, power); if (!this.player) AI.felt(this, 'shove', player && player.pushT > 0 && byYou(this)); return r; };
   const fa = P.fall; P.fall = function (t) { const was = this.state; const r = fa.call(this, t); if (!this.player && this.mind && was !== 'down' && this.state === 'down') { const fun = simT - (this.lastBounce ?? -99) < .05; AI.felt(this, fun ? 'bounce' : 'fall'); if (!fun && t >= 1.2) AI.accident(this); } return r; };
   const hu = P.hurt; P.hurt = function (part, dmg, how) { const r = hu.call(this, part, dmg, how); if (!this.player && dmg > 0) AI.felt(this, how === 'shot' ? 'shot' : how === 'blade' ? 'cut' : 'hurt', (how === 'shot' || how === 'blade') && player && !!heldWpn() && heldWpn() !== 'grab'); return r; };
-  const ko = P.knockout; P.knockout = function () { const was = this.ko; const r = ko.call(this); if (!this.player && !was) { AI.felt(this, 'ko', byYou(this)); AI.accident(this); } return r; };
+  const ko = P.knockout; P.knockout = function () { const was = this.ko; const r = ko.call(this); if (!this.player && !was) { if (this.ai && this.ai.order) AI.end(this); AI.felt(this, 'ko', byYou(this)); AI.accident(this); } return r; }; // knocked out: whatever they were asked to do is forgotten
   const pv = Mind.provoke; Mind.provoke = d => { AI.felt(d, 'punched', true); return pv(d); };
 }
 
@@ -9670,8 +9670,10 @@ const HUD = {
 };
 onPress(HUD.el.more, () => { initAudio(); hideHint(); HUD.toggle(); });
 // a button in the row did its thing: the row folds away again
-HUD.el.tray.addEventListener('click', e => { if (e.target.closest('button')) setTimeout(() => HUD.toggle(false), 150); });
-HUD.el.tray.addEventListener('pointerdown', e => { if (e.target.closest('#bPush')) setTimeout(() => HUD.toggle(false), 250); });
+// the row closes once a button in it is used: on the finger lifting (a phone sends no click while another finger is
+// down, on the stick say), or on a click from the keyboard
+HUD.el.tray.addEventListener('pointerup', e => { if (e.target.closest('button')) setTimeout(() => HUD.toggle(false), 150); });
+HUD.el.tray.addEventListener('click', e => { if (e.detail === 0 && e.target.closest('button')) setTimeout(() => HUD.toggle(false), 150); });
 HUD.place(false);
 function spawnStart() { player = new Dummy(0, 0, 0, Math.PI + cam.yaw, true); select(null); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + .3; spawnDummy(Math.cos(a) * 5.5, 0, Math.sin(a) * 5.5, a + rand(-.8, .8)); } Gas.spawn(); }
 
