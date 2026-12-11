@@ -4,7 +4,7 @@
 //   ant auth login        # or: export ANTHROPIC_API_KEY=...
 //   npm start             # then open http://localhost:8080
 //
-// The page asks GET /api/npc to see whether this server is there, then POSTs what a person knows (who they are, how
+// The server adds a marker to the page it serves, so the game knows to ask it. The game POSTs what a person knows (who they are, how
 // they feel, what's around them, what you said) to /api/npc. The server asks Claude, checks the answer against the
 // game's list of allowed actions and sends back only what passed. Nothing here is stored; the key is read by the SDK
 // from the environment (ANTHROPIC_API_KEY) or from an `ant auth login` profile.
@@ -121,6 +121,9 @@ createServer(async (req, res) => {
   if (rel.endsWith('/')) rel += 'index.html';
   const file = normalize(join(ROOT, rel));
   if (!file.startsWith(ROOT + sep) || file.startsWith(join(ROOT, 'server') + sep) || file.startsWith(join(ROOT, 'tools') + sep) || !TYPES[extname(file)]) return send(res, 404, { error: 'not found' });
+  // the game page, marked so it knows to ask this server
+  if (file === join(ROOT, 'index.html')) { const page = Buffer.from(html.replace('<head>', '<head>\n<meta name="npc-server" content="1">'));
+    res.writeHead(200, { ...HEAD, 'Content-Type': TYPES['.html'], 'Content-Length': page.length, 'Cache-Control': 'no-cache' }); return res.end(req.method === 'HEAD' ? undefined : page); }
   let st; try { st = statSync(file); } catch { return send(res, 404, { error: 'not found' }); }
   if (!st.isFile()) return send(res, 404, { error: 'not found' });
   res.writeHead(200, { ...HEAD, 'Content-Type': TYPES[extname(file)], 'Content-Length': st.size });

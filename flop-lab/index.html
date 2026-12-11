@@ -9592,7 +9592,7 @@ AI.el = { mic: $('#bMic'), key: $('#bKey'), ls: $('#listen'), lsWho: $('#lsWho')
     C.use('sample').then(s => { AI.sample = s; AI.status(); }).catch(() => {});
     C.use('dictation').then(x => { AI.dict = x; if (x) { x.onPartial(({ text }) => { AI.partial = text; AI.el.lsTxt.textContent = (AI.fin + ' ' + text).trim(); }); x.onFinal(({ text }) => { AI.fin = (AI.fin + ' ' + text).trim(); AI.partial = ''; AI.el.lsTxt.textContent = AI.fin; }); x.onState(({ state }) => { if (state === 'idle' && AI.listening) AI.micUp(); }); } }).catch(() => {});
     C.use('tts').then(x => { AI.tts = x; if (x) { x.onPosition(({ ms }) => { const d = AI.speaker; if (d && d.ai && d.ai.talk) d.ai.talk.ms = ms; }); x.onState(({ state }) => { if (state === 'idle') { const d = AI.speaker; if (d && d.ai && d.ai.talk && d.ai.talk.live) d.ai.talk.end = Math.min(d.ai.talk.end, performance.now() + 120); } }); } }).catch(() => {});
-  } else if (/^https?:$/.test(location.protocol)) fetch('api/npc').then(r => r.ok ? r.json() : null).then(j => { if (j && j.ok) { AI.server = true; AI.status(); } }).catch(() => {});
+  } else if (document.querySelector('meta[name="npc-server"]')) { AI.server = true; AI.status(); } // flop-lab/server marks the page it serves
   AI.status();
 }
 // what happens to people feeds their feelings and their memory of you
