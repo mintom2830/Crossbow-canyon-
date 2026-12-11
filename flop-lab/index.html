@@ -383,6 +383,9 @@ body.trayOpen #tip{visibility:hidden}
 /* the listening panel and the text bar keep clear of the cluster, and on a tall screen sit under the top-left row */
 #listen,#talkBar{width:min(520px,calc(100vw - 2 * (var(--sr) + var(--cw) + var(--gap))))}
 @media (orientation:portrait){#listen,#talkBar{top:calc(var(--lt) + var(--tb) + var(--gap));left:var(--sl);right:var(--sr);width:auto;transform:none}}
+/* pop-up messages: kept clear of the button cluster, long ones wrap */
+#toasts{left:var(--sl);right:var(--sr)}.toast{max-width:100%;text-align:center;line-height:1.05}
+@media (orientation:landscape){#toasts{left:calc(var(--sr) + var(--cw) + var(--gap));right:calc(var(--sr) + var(--cw) + var(--gap))}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","cannon-es":"https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
