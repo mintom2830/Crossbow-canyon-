@@ -232,6 +232,48 @@ body.driving #cash{top:calc(var(--st) + 72px * var(--k))}
 #gmList b{font:800 19px/1 'Barlow Condensed',sans-serif;color:var(--y);text-align:right}
 #gmList b small{display:block;color:var(--ink)}
 @media (orientation:portrait){#bFill{bottom:calc(var(--sb) + 200px * var(--k))}}
+#bMic{position:absolute;left:calc(var(--sl) + 8px + 33px * var(--k));bottom:calc(var(--sb) + 142px * var(--k));width:calc(58px * var(--k));height:calc(58px * var(--k));border-radius:50%;border:2px solid rgba(255,255,255,.5);background:rgba(23,25,30,.62);color:#fff;display:grid;place-items:center;padding:0;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:background .15s,box-shadow .15s,transform .15s}
+#bMic .ic{width:calc(28px * var(--k));height:calc(28px * var(--k))}
+#bMic.on{background:#e8364a;border-color:#ffd0d6;transform:scale(1.12);box-shadow:0 0 0 calc(6px * var(--k)) rgba(232,54,74,.35),0 0 calc(26px * var(--k)) calc(6px * var(--k)) rgba(255,90,110,.75);animation:micGlow 1.1s ease-in-out infinite}
+@keyframes micGlow{50%{box-shadow:0 0 0 calc(11px * var(--k)) rgba(232,54,74,.18),0 0 calc(36px * var(--k)) calc(10px * var(--k)) rgba(255,90,110,.55)}}
+#bKey{position:absolute;left:calc(var(--sl) + 8px + 101px * var(--k));bottom:calc(var(--sb) + 151px * var(--k));width:calc(40px * var(--k));height:calc(40px * var(--k));border-radius:50%;border:2px solid rgba(255,255,255,.3);background:rgba(23,25,30,.55);color:#fff;display:grid;place-items:center;padding:0}
+#bKey .ic{width:calc(21px * var(--k));height:calc(21px * var(--k))}
+body.driving #bMic,body.driving #bKey{display:none}
+#listen,#talkBar,#subs{position:absolute;left:50%;top:calc(var(--st) + 64px * var(--k));transform:translateX(-50%);width:min(520px,calc(100vw - 2 * var(--sl) - 4 * var(--rb) - 4 * var(--gap) - 16px))}
+#listen{display:flex;align-items:center;gap:12px;padding:10px 16px 10px 10px;border-radius:22px;background:rgba(23,25,30,.86);border:1px solid rgba(255,120,135,.5);color:#fff;box-shadow:0 0 24px rgba(232,54,74,.35)}
+#listen[hidden],#talkBar[hidden],#subs[hidden]{display:none}
+.lsMic{flex:none;width:46px;height:46px;border-radius:50%;background:#e8364a;display:grid;place-items:center;box-shadow:0 0 18px 4px rgba(255,90,110,.7);animation:micGlow 1.1s ease-in-out infinite}
+.lsMic .ic{width:24px;height:24px}
+.lsBody{flex:1;min-width:0}
+#lsWho{font:700 13px/1.2 Barlow,sans-serif;color:#ffb3bd;letter-spacing:.02em}
+#lsWaves{display:flex;align-items:center;gap:4px;height:26px;margin:3px 0 2px;--lv:.5}
+#lsWaves i{width:5px;border-radius:3px;background:linear-gradient(#fff,#ff8696);height:calc(26px * var(--lv));animation:wave .9s ease-in-out infinite;transform-origin:center}
+#lsWaves i:nth-child(2){animation-delay:-.75s}#lsWaves i:nth-child(3){animation-delay:-.6s}#lsWaves i:nth-child(4){animation-delay:-.45s}#lsWaves i:nth-child(5){animation-delay:-.3s}#lsWaves i:nth-child(6){animation-delay:-.15s}#lsWaves i:nth-child(7){animation-delay:-.5s}#lsWaves i:nth-child(8){animation-delay:-.35s}#lsWaves i:nth-child(9){animation-delay:-.2s}
+@keyframes wave{0%,100%{transform:scaleY(.25)}50%{transform:scaleY(1)}}
+#lsTxt{font:600 15px/1.3 Barlow,sans-serif;min-height:1.3em;overflow-wrap:anywhere}
+#lsTxt:empty::before{content:attr(data-ph);opacity:.55}
+#talkBar{padding:8px;border-radius:18px;z-index:3}
+.tbRow{display:flex;gap:6px;align-items:center}
+#tbIn{flex:1;min-width:0;height:42px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.08);color:var(--ink);font:600 16px Barlow,sans-serif;padding:0 12px;outline:none}
+#tbIn:focus{border-color:var(--y)}
+#tbSend,#tbX{flex:none;width:42px;height:42px;border-radius:12px;border:0;display:grid;place-items:center;padding:0;color:var(--char);background:var(--y)}
+#tbX{background:rgba(255,255,255,.12);color:var(--ink)}
+#tbSend .ic,#tbX .ic{width:20px;height:20px}
+.tbFoot{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-top:6px;font:600 12px/1.2 Barlow,sans-serif;color:rgba(244,245,247,.75)}
+#tbChip{padding:3px 8px;border-radius:999px;background:rgba(80,200,120,.2);color:#9be8b4}
+#tbChip.off{background:rgba(255,255,255,.1);color:rgba(244,245,247,.75)}
+#tbVoice{padding:3px 9px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--ink);font:inherit}
+#tbVoice[aria-pressed="false"]{opacity:.6}
+#subs{top:auto;bottom:calc(var(--sb) + 214px * var(--k));padding:7px 14px 8px;border-radius:14px;background:rgba(10,11,14,.74);color:#fff;font:600 max(14px,calc(16px * var(--k)))/1.3 Barlow,sans-serif;text-align:center;text-shadow:0 1px 2px #000;pointer-events:none;width:max-content;max-width:min(560px,calc(100vw - 2 * var(--sr) - 2 * var(--rb) - var(--jb) - 60px))}
+#subWho{color:var(--y);font-weight:800}
+#subs.you #subWho{color:#8fd3ff}
+.bub.ai{white-space:normal;max-width:240px;width:max-content;text-align:left}
+.bub.think{font-size:18px;letter-spacing:.12em;padding:2px 12px 8px;animation:think 1s ease-in-out infinite}
+@keyframes think{50%{opacity:.45}}
+@media (orientation:portrait){#subs{bottom:calc(var(--sb) + 2 * var(--rb) + 2 * var(--jb) + 3 * var(--gap) + 30px);max-width:calc(100vw - 2 * var(--sl) - 10px)}#listen,#talkBar{width:calc(100vw - 2 * var(--sl) - 2 * var(--rb) - 2 * var(--gap) - 8px);left:auto;right:var(--sr);transform:none}}
+body.talking #tip{visibility:hidden}
+body.talking #subs{display:none}
+@media (max-height:480px) and (orientation:landscape){#subs{bottom:auto;top:calc(var(--st) + 64px * var(--k));max-width:min(520px,calc(100vw - 2 * var(--sl) - 4 * var(--rb) - 4 * var(--gap) - 16px))}}
 #bDrive .ic{width:calc(28px * var(--k));height:calc(28px * var(--k))}
 #bDrive:active{transform:translateX(-50%) scale(.94)}
 body.nearCar #tip{opacity:0}
@@ -279,6 +321,68 @@ body.driving #bRob,body.driving #right,body.driving #left,body.driving #joy,body
 }
 @media (max-height:480px){.pop{width:min(300px,calc(100vw - 2 * var(--rb) - 2 * var(--jb) - 90px))}#scan.wide{width:min(420px,calc(100vw - 2 * var(--rb) - 2 * var(--jb) - 90px))}.ana{grid-template-columns:96px minmax(0,1fr);gap:10px}#anaFig{width:96px}#scTabs{margin-top:6px}#scTabs button{height:27px}.sc{grid-template-columns:44px minmax(0,1fr);gap:9px}.sc svg{width:44px}#scList{font-size:12.5px;gap:2px;margin-top:7px;padding-top:6px}#scFx{margin-top:5px}#scHeart{margin-top:5px}#scWho{font-size:13px;margin:4px 0 6px}#hint{padding:12px 16px}#hint h2{font-size:24px;margin-bottom:6px}#hint ul{font-size:14px;line-height:1.38;margin-bottom:10px}#hint button{height:42px}}
 @media (prefers-reduced-motion:reduce){.toast{animation-duration:1.2s}.lbar i{animation:none;width:100%}#tip{transition:none}}
+/* ---- tidy buttons: a few round ones around one big one (the mic on foot, Fire or Attack with a weapon),
+   and a More button for the rest ---- */
+:root{--big:calc(var(--rb) * 1.75);--c1:calc(var(--rb) * 1.14);--tb:calc(var(--rb) * .86);--lt:calc(var(--st) + 66px * var(--k));--cw:calc(var(--c1) + var(--big) + var(--gap) * 1.2)}
+@media (orientation:landscape){:root{--lt:var(--st)}}
+/* top left: Menu, Scan, Revive */
+#left{top:var(--lt);display:flex;gap:var(--gap)}
+#left .rb,#left .tile{width:var(--tb);height:var(--tb);border-radius:50%;border:2px solid rgba(255,255,255,.6);color:#fff;text-shadow:none;box-shadow:0 3px 10px rgba(0,0,0,.35),inset 0 2px 0 rgba(255,255,255,.28)}
+#left .ic{width:calc(25px * var(--k));height:calc(25px * var(--k))}
+#left span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+#bLab{background:radial-gradient(circle at 50% 28%,#a986ff,#6b3df0 58%,#4a22c4)}
+#bScan{order:1;background:radial-gradient(circle at 50% 28%,#4fe0cd,#13a091 58%,#0b6e65)}
+#bRev{order:2;background:radial-gradient(circle at 50% 28%,#ff86b4,#e8407c 58%,#b0204f)}
+#left .rb[aria-pressed=true],#left .tile[aria-expanded=true]{border-color:var(--y);color:#fff;box-shadow:0 0 0 3px rgba(255,194,26,.5),0 3px 10px rgba(0,0,0,.35)}
+.pop{left:var(--sl);top:calc(var(--lt) + var(--tb) + var(--gap));max-height:calc(100% - var(--lt) - var(--tb) - var(--gap) - var(--sb) - 10px)}
+#cash{top:calc(var(--lt) + var(--tb) + var(--gap) * 1.6)}
+/* bottom right: two columns above the big button, Jump to its left */
+#right{grid-template-columns:var(--c1) var(--big);grid-template-rows:var(--rb) var(--rb) var(--rb) var(--big);grid-template-areas:"use ." "grab key" "run more" "jump mic";gap:var(--gap) calc(var(--gap) * 1.2);place-items:center}
+#right.cmb,#right.cmb.fist{grid-template-columns:var(--c1) var(--big);grid-template-rows:var(--rb) var(--rb) var(--rb) var(--big);grid-template-areas:"skill kick" "crouch mic" "run more" "jump use"}
+#bUse{grid-area:use}#bGrab{grid-area:grab}#bKey{grid-area:key}#bRun{grid-area:run}#bMore{grid-area:more}#jump{grid-area:jump}#bMic{grid-area:mic}#bCrouch{grid-area:crouch}#bKick{grid-area:kick}
+#bSkill,#bAim,#bBlock{grid-area:skill;position:relative;top:auto;right:auto}
+#right:not(.cmb) #bUse.idle{visibility:hidden}
+:where(#right,#moreTray) .rb{background:radial-gradient(circle at 50% 26%,rgba(70,62,108,.82),rgba(22,20,38,.84) 70%);border:2px solid rgba(196,182,255,.46);box-shadow:0 3px 10px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.2)}
+#bMore[aria-expanded=true]{background:#f4f5f7;border-color:#fff;color:var(--char);text-shadow:none}
+#bMore{position:relative}#bMore.act::after{content:'';position:absolute;top:calc(4px * var(--k));right:calc(4px * var(--k));width:calc(11px * var(--k));height:calc(11px * var(--k));border-radius:50%;background:var(--y);box-shadow:0 0 0 2px rgba(22,20,38,.9)}
+#bKey{position:relative;left:auto;bottom:auto;width:var(--rb);height:var(--rb);border-color:rgba(176,140,255,.75)}
+#bKey .ic{width:calc(24px * var(--k));height:calc(24px * var(--k))}
+#jump{width:var(--c1);height:var(--c1);border-width:3px}
+#jump .ic{width:calc(36px * var(--k));height:calc(36px * var(--k))}
+/* the mic: big, with a glowing pink-to-red ring */
+#bMic{position:relative;left:auto;bottom:auto;width:var(--big);height:var(--big);border:calc(5px * var(--k)) solid transparent;background:radial-gradient(circle at 50% 32%,#53419a,#271b55 60%,#170f36) padding-box,linear-gradient(150deg,#ff5cab,#ff2d63 48%,#ff7a2f) border-box;box-shadow:0 0 0 calc(4px * var(--k)) rgba(255,64,128,.2),0 0 calc(24px * var(--k)) rgba(255,46,110,.55),0 5px 16px rgba(0,0,0,.38)}
+#bMic .ic{width:calc(42px * var(--k));height:calc(42px * var(--k))}
+#bMic:active{transform:scale(.95)}
+#bMic.on{transform:scale(1.05)}
+#right.cmb #bMic{width:var(--rb);height:var(--rb);border-width:calc(3px * var(--k));box-shadow:0 0 calc(12px * var(--k)) rgba(255,46,110,.45),0 3px 10px rgba(0,0,0,.32)}
+#right.cmb #bMic .ic{width:calc(25px * var(--k));height:calc(25px * var(--k))}
+/* Fire and Attack fill the big spot: no extra growing on top */
+#right.cmb #bUse.fire,#right.cmb #bUse.atk{transform:none}
+#right.cmb #bUse.fire:active,#right.cmb #bUse.atk:active{transform:scale(.94)}
+/* the row More opens: beside the cluster on a wide screen, above it on a tall one */
+#moreTray{position:absolute;right:calc(var(--sr) + var(--cw) + var(--gap));bottom:calc(var(--sb) + var(--big) + var(--gap) - 6px * var(--k));display:flex;flex-direction:row-reverse;gap:var(--gap);padding:calc(6px * var(--k));border-radius:999px;background:rgba(18,16,30,.6);border:1px solid rgba(255,255,255,.16);box-shadow:0 4px 14px rgba(0,0,0,.3);animation:trayIn .16s ease-out}
+#moreTray .rb{position:relative;grid-area:auto}
+@keyframes trayIn{from{opacity:0;transform:translateX(12px)}}
+@media (orientation:portrait){#moreTray{right:var(--sr);bottom:calc(var(--sb) + 3 * var(--rb) + var(--big) + 4 * var(--gap));animation-name:trayUp}}
+@keyframes trayUp{from{opacity:0;transform:translateY(10px)}}
+body.driving #moreTray,body.driving #bKey{display:none!important}
+/* things that were placed around the old, wider cluster */
+#tip{max-width:min(440px,calc(100vw - 2 * (var(--sr) + var(--cw) + 24px)))}
+#subs{max-width:min(560px,calc(100vw - 2 * (var(--sr) + var(--cw) + 20px)))}
+@media (orientation:portrait){
+  #subs{bottom:calc(var(--sb) + 3 * var(--rb) + var(--big) + 4 * var(--gap) + 14px);max-width:calc(100vw - 2 * var(--sl) - 10px)}
+  body.trayOpen #subs{bottom:calc(var(--sb) + 4 * var(--rb) + var(--big) + 6 * var(--gap) + 26px)}
+}
+@media (orientation:portrait) and (max-width:600px){
+  #tip{left:calc(var(--sl) + 3 * var(--tb) + 3 * var(--gap));top:var(--lt);max-width:none}
+  .pop{right:var(--sr);width:auto;max-height:calc(100% - var(--lt) - var(--tb) - 2 * var(--gap) - var(--sb) - 3 * var(--rb) - var(--big) - 4 * var(--gap) - 10px)}
+}
+body.trayOpen #tip{visibility:hidden}
+/* on a tall phone the tool slot sits halfway between the stick and the cluster */
+@media (orientation:portrait) and (max-width:600px){#slotBox{left:calc((var(--sl) + 8px + 124px * var(--k) + 100vw - var(--sr) - var(--cw)) / 2)}}
+/* the listening panel and the text bar keep clear of the cluster, and on a tall screen sit under the top-left row */
+#listen,#talkBar{width:min(520px,calc(100vw - 2 * (var(--sr) + var(--cw) + var(--gap))))}
+@media (orientation:portrait){#listen,#talkBar{top:calc(var(--lt) + var(--tb) + var(--gap));left:var(--sl);right:var(--sr);width:auto;transform:none}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","cannon-es":"https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
@@ -291,11 +395,11 @@ body.driving #bRob,body.driving #right,body.driving #left,body.driving #joy,body
     <div class="ut"><div class="ur"><b id="uName">Unlock: Cannon</b><span id="uNum">0 / 2</span></div><div class="meter"><i id="meter"></i></div></div>
   </div>
   <div id="left">
-    <button class="rb" id="bRev" title="Revive everyone (R)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6c0 .9-.2 1.8-.5 2.6"/><path d="M18.5 15v6M15.5 18h6"/></svg><span>Revive</span></button>
-    <button class="rb" id="bScan" aria-pressed="false" title="Body scan (V)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/><circle cx="12" cy="8" r="2"/><path d="M12 10v5M9 12h6M12 15l-2 3M12 15l2 3"/></svg><span>Scan</span></button>
-    <button class="tile" id="bTools" aria-expanded="false" title="Tools (T)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><path d="M14.7 4.2a4.6 4.6 0 0 0-4.4 6.2l-6 6a1.9 1.9 0 0 0 2.7 2.7l6-6a4.6 4.6 0 0 0 6.2-4.4l-2.6 1.1-2.4-.6-.6-2.4z"/></svg><span>Tools</span></button>
-    <button class="tile" id="bLab" aria-expanded="false" title="Lab (E)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><path d="M9 3h6M10 3v6.2L4.6 18.6A1.6 1.6 0 0 0 6 21h12a1.6 1.6 0 0 0 1.4-2.4L14 9.2V3M7.3 15h9.4"/></svg><span>Lab</span></button>
-  </div>
+    <button class="tile" id="bLab" aria-expanded="false" aria-label="Menu" title="Menu: sound, blood, reset, how to play"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><path d="M4.5 7h15M4.5 12h15M4.5 17h15"/></svg><span>Menu</span></button>
+    <button class="rb" id="bRev" aria-label="Revive everyone" title="Revive everyone (R)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6c0 .9-.2 1.8-.5 2.6"/><path d="M18.5 15v6M15.5 18h6"/></svg><span>Revive</span></button>
+    <button class="rb" id="bScan" aria-pressed="false" aria-label="Body scan" title="Body scan (V)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/><circle cx="12" cy="8" r="2"/><path d="M12 10v5M9 12h6M12 15l-2 3M12 15l2 3"/></svg><span>Scan</span></button>
+    <button class="tile" id="bTools" hidden aria-expanded="false" title="Tools (T)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><path d="M14.7 4.2a4.6 4.6 0 0 0-4.4 6.2l-6 6a1.9 1.9 0 0 0 2.7 2.7l6-6a4.6 4.6 0 0 0 6.2-4.4l-2.6 1.1-2.4-.6-.6-2.4z"/></svg><span>Tools</span></button>
+      </div>
   <div id="toasts"></div>
   <div id="xhair" hidden><i></i><i></i><i></i><i></i><b></b></div>
   <div id="hitmk" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
@@ -324,7 +428,7 @@ body.driving #bRob,body.driving #right,body.driving #left,body.driving #joy,body
     <div id="toolGrid"></div>
   </div>
   <div id="labMenu" class="panel pop" hidden>
-    <div class="ph"><h2>Lab</h2><button data-close>Close</button></div>
+    <div class="ph"><h2>Menu</h2><button data-close>Close</button></div>
     <div class="lb">
       <button data-ev="reset">Reset the yard</button>
       <button data-ev="unlock">Unlock every tool</button>
@@ -347,8 +451,12 @@ body.driving #bRob,body.driving #right,body.driving #left,body.driving #joy,body
     <button class="rb" id="bGrab" title="Pick up what is in front of you, then throw it (G)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><path d="M8 12V6.5a1.5 1.5 0 0 1 3 0V11M11 10.5V5a1.5 1.5 0 0 1 3 0v5.5M14 10.5V6.5a1.5 1.5 0 0 1 3 0V14c0 4-2.5 7-6 7-2.6 0-4.2-1.2-5.6-3.5L3.8 14.6a1.5 1.5 0 0 1 2.4-1.8L8 15"/></svg><span class="glb">Grab</span></button>
     <button class="rb" id="bCrouch" aria-pressed="false" title="Crouch (hold Ctrl)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><circle cx="13" cy="5" r="2"/><path d="M12.5 8.5l-3 4.5 4 2.5-1 5.5M9.5 13l-3.5 1.5M12.5 8.5l3.5 3 3-1M13.5 15.5h4"/></svg><span>Crouch</span></button>
     <button class="rb" id="bRun" aria-pressed="false" title="Run (hold Shift)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><circle cx="14.5" cy="4.5" r="2"/><path d="M7.5 21l3.2-5.2 3 2.2v3.5M5.5 11.5l3.2-3h4.3l2.4 4 3.1 1M11 8.5l-1.2 6.4"/></svg><span>Run</span></button>
+  <button id="bMic" aria-pressed="false" aria-label="Hold to talk" title="Hold to talk to the person you're facing (hold M)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg></button>
+    <button class="rb" id="bKey" aria-label="Type to talk" title="Type something to say (Enter)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><path d="M5 5.5h14a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-7.5l-4.5 3.5v-3.5H5a2 2 0 0 1-2-2V7.5a2 2 0 0 1 2-2z"/><path d="M8.3 11.3h.01M12 11.3h.01M15.7 11.3h.01" stroke-width="2.8"/></svg><span>Type</span></button>
+    <button class="rb" id="bMore" aria-expanded="false" aria-controls="moreTray" title="More buttons"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><path d="M6 12h.01M12 12h.01M18 12h.01" stroke-width="3.4"/></svg><span>More</span></button>
     <button id="jump" aria-label="Jump" title="Jump (Space)"><svg viewBox="0 0 24 24" class="ic" stroke-width="3" aria-hidden="true"><path d="M12 20V6M5.5 12.5L12 6l6.5 6.5"/></svg></button>
   </div>
+  <div id="moreTray" hidden role="group" aria-label="More buttons"></div>
   <div id="joy" hidden><i id="knob"></i></div>
   <div id="tip"></div>
   <div id="slotBox"><button id="slot" title="Change tool (T)"></button></div>
@@ -360,6 +468,15 @@ body.driving #bRob,body.driving #right,body.driving #left,body.driving #joy,body
     <p id="gmNote"></p>
     <div id="gmList"></div>
   </div>
+  <div id="listen" hidden role="status" aria-live="polite">
+    <div class="lsMic"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></div>
+    <div class="lsBody"><div id="lsWho"></div><div id="lsWaves" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div id="lsTxt"></div></div>
+  </div>
+  <div id="talkBar" class="panel" hidden role="dialog" aria-label="Say something">
+    <div class="tbRow"><input id="tbIn" type="text" maxlength="300" autocomplete="off" enterkeyhint="send" aria-label="What you say"><button id="tbSend" aria-label="Send" title="Send (Enter)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><path d="M4 12l16-8-6 16-2.5-6.5z"/></svg></button><button id="tbX" aria-label="Close" title="Close (Esc)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="tbFoot"><span id="tbChip"></span><button id="tbVoice" aria-pressed="true"></button><span id="tbNote"></span></div>
+  </div>
+  <div id="subs" hidden aria-live="polite"><b id="subWho"></b><span id="subTxt"></span></div>
   <button id="bDrive" hidden title="Get in and drive (E)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><path d="M3.5 15.5v-3.2l2.2-4.6h12.6l2.2 4.6v3.2zM3.5 15.5V18h2.8v-2.5M17.7 15.5V18h2.8v-2.5M3.5 12.3h17M7 13.9h1.5M15.5 13.9H17M8 7.7l1-2.4h6l1 2.4"/></svg><span>Drive</span></button>
   <div id="drive" hidden>
     <div id="dTop">
@@ -379,14 +496,15 @@ body.driving #bRob,body.driving #right,body.driving #left,body.driving #joy,body
   <div id="hint" class="panel" hidden>
     <h2>Welcome to the yard</h2>
     <ul>
-      <li>You're the dummy in the red suit and hard hat</li>
+      <li>You're the kid in the blue hoodie, blue cap and backpack</li>
+      <li class="coarse-only">The buttons: Menu at the top left (sound, blood and gore, reset, full screen and this help), with Scan and Revive beside it. On the right: Grab and Type, Run and More, Jump and the big mic. More opens a row with View, Fall, Push and Crouch. Tap the tool at the bottom to change tools</li>
       <li class="coarse-only">Move with the stick. Tap Run to sprint and the arrow to jump</li>
       <li class="desk-only">WASD to move, Shift to run, Space to jump</li>
       <li>Grab picks up what is in front of you and throws it. Use sits on benches, opens the door, punches the bag, or uses your tool on what is ahead</li>
       <li>With empty hands, walk up to someone and Use turns into Punch. Most people punch you back; timid ones run. Everyone nearby gets out their phone and films you</li>
       <li>In a fist fight you go into first person with your fists up. Keep tapping Punch for a jab, cross, hook and uppercut, look at the face or lower to pick head or body, and hold Block to cover up</li>
       <li>Kick (K) to hit the head, body or legs, whichever you look at; three leg kicks sweep someone over. Takedown (the Crouch button in a fight, or Ctrl) puts them on the ground with you on top: punch down at them, then Get up</li>
-      <li>Fall goes limp, Push shoves whoever is in front of you, View switches between first person and the view from behind</li>
+      <li>Fall goes limp, Push shoves whoever is in front of you, View switches between first person and the view from behind<span class="coarse-only"> (all three are in the More row)</span></li>
       <li>Drag to look around, pinch or scroll to zoom. Every button works while another finger is on the stick, on Fire or dragging the view</li>
       <li>Tap the tool at the bottom to pick another, then tap a dummy. Knock dummies out to unlock bigger tools. The knife, sword, pistol and shotgun are free from the start</li>
       <li>With the knife or the sword, the Use button turns into Attack: tap it to swing, hold it to keep swinging. Each blade has its own skill (B): the sword's Spin whirls the blade round you, the knife's Dash darts you forward through everyone in your way. Every weapon glows with its own aura: cyan pistol, orange shotgun, violet knife, gold sword</li>
@@ -396,10 +514,11 @@ body.driving #bRob,body.driving #right,body.driving #left,body.driving #joy,body
       <li>With blood and gore on, a blade cuts people apart piece by piece: an arm or leg comes off, and you can cut that piece again at the elbow, knee or ankle. Keep cutting the body and it comes apart in half (the sword does it in two blows)</li>
       <li>Walk up to a car and tap Drive (E) to get in. Gas and Brake are the pedals at the lower right (Brake backs you up once you've stopped), the arrows at the lower left steer, and the handbrake slides the back round. Drag the screen to look around the car, even while you hold Gas and steer. Crashes dent the car, smash its lamps and knock panels off; Respawn gives you a fixed car where you are</li>
       <li>The gas station is on the first street into town, to the west. Park beside a pump and tap Fill up (G) for the attendant to fill your car, or get out and use Pump gas yourself. Cars burn gas as you drive and stop when the tank is empty. Open the shop door, and at the counter Buy food that heals you. Walk in with a weapon and tap Rob (Q): the cashier hands over the till, the alarm goes off and the police come after you</li>
+      <li>Talk to anyone: hold the mic button (or M) and speak, or tap Type, the chat bubble (or Enter), and type. The person you face, or the one you name, answers in their own voice. Everyone has a name, a personality, feelings and a memory of you, and does what you ask if they want to: follow me, come here, sit down, run away, jump on the trampoline, pick up that box, push that, are you hurt?, help Maya, fight me</li>
       <li>Everyone has something to do. The builder hammers away at the brick wall on the building site south of the plaza, the cook grills burgers in the park, the scientist goes round the test machines with a clipboard, the courier carries parcels from the pile by the door, and the police officer walks the yard and comes running when there's a fight or a gunshot. People get hungry and queue at the grill for a burger, then eat it at the picnic table or the cafe table, and nap on a bench when they're tired. The icon over a head shows what they're up to: ! alert, ? confused, Zzz resting, a gear working, a fork and knife eating or cooking, a heart happy and an anger mark fighting. The scanner names their job and mood, and Head icons in the Lab menu turns the icons off.</li>
       <li>Dogs, cats and pigeons live in the yard and the town. Dogs come over and follow you, cats keep their distance, and pigeons fly off when you get close. With empty hands, Use turns into Pet next to a dog or a cat</li>
       <li>Climb the tower and take the slide, hop in the boxing ring, or stand in front of the giant fan. Follow the path south of the plaza into town, with streets of tall buildings</li>
-      <li class="desk-only">E use · G grab and throw · Ctrl crouch · F push · X fall · C view · V scan · R revive · H reload · in a car: W gas, S brake, A and D steer, Space handbrake, H horn, C view, R respawn, E get out · right mouse button aim (or block in a fist fight) · B block · 1–9, 0, - tools · T tools · L lab</li>
+      <li class="desk-only">E use · G grab and throw · Ctrl crouch · F push · X fall · C view · V scan · R revive · H reload · in a car: W gas, S brake, A and D steer, Space handbrake, H horn, C view, R respawn, E get out · right mouse button aim (or block in a fist fight) · B block · 1–9, 0, - tools · T tools · L menu</li>
     </ul>
     <button id="hintGo">Start testing</button>
   </div>
@@ -3090,6 +3209,7 @@ function say(d, kind, force) {
   d.sayT = simT + rand(3.5, 6); d.face.talk = Math.min(1.6, .35 + text.length * .045);
   let b = d.bubble; if (!b) { b = d.bubble = document.createElement('div'); b.className = 'bub'; bubbleBox.append(b); }
   b.textContent = text; b.classList.add('on'); d.bubbleT = 2.8;
+  AI.heard(d, text, kind);
 }
 function bubbles(dt) {
   for (const d of dummies) {
@@ -3154,8 +3274,8 @@ const Mind = {
       const q = player.parts.head.position, dx = q.x - pel.x, dz = q.z - pel.z, dist = Math.hypot(dx, dz);
       if (dist < 7) {
         Mind.glance(d, q.x, q.y, q.z, .5);
-        if (dist < 3.5 && simT - M.greet > 30 && M.mode !== 'fight' && M.mode !== 'film') { M.greet = simT; say(d, 'hi'); if (P.social > .5) d.express('happy', 1.6); if (M.mode === 'idle') d.faceTo = Math.atan2(dx, dz); }
-        if (P.timid > .5 && dist < 2.2) Mind.flee(d, q.x, q.z, 3);
+        if (dist < 3.5 && simT - M.greet > 30 && M.mode !== 'fight' && M.mode !== 'film' && M.mode !== 'ai') { M.greet = simT; say(d, 'hi'); if (P.social > .5) d.express('happy', 1.6); if (M.mode === 'idle') d.faceTo = Math.atan2(dx, dz); }
+        if (P.timid > .5 && dist < 2.2 && M.mode !== 'ai' && !(d.ai && d.ai.mem.trust > .2)) Mind.flee(d, q.x, q.z, 3);
       }
     }
   },
@@ -3169,7 +3289,7 @@ const Mind = {
       if (o === d) continue; const q = o.parts.pelvis.position, ox = pel.x - q.x, oz = pel.z - q.z, r = Math.hypot(ox, oz);
       if (r < 1.3 && r > .01) { const k = (1.3 - r) * 1.5 / r; dx += ox * k; dz += oz * k; }
     }
-    const hz = M.mode !== 'go' && hazardAway(pel.x, pel.z, 1.5); if (hz) { dx += hz[0] * hz[2] * 1.2; dz += hz[1] * hz[2] * 1.2; }
+    const hz = M.mode !== 'go' && !M.noHaz && hazardAway(pel.x, pel.z, 1.5); if (hz) { dx += hz[0] * hz[2] * 1.2; dz += hz[1] * hz[2] * 1.2; }
     l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
     if ((M.probe -= dt) <= 0) {
       M.probe = .3; M.detour = 0;
@@ -3214,7 +3334,7 @@ const Mind = {
       else if (M.mode !== 'flee' && M.mode !== 'dodge') { M.mode = 'idle'; M.t = 5; }
     }
     const walk = 1.35 * P.speed;
-    d.crouch += ((M.mode === 'dodge' ? .65 : M.mode === 'fight' ? .14 : Jobs.crouch(d)) - d.crouch) * Math.min(1, dt * 8);
+    d.crouch += ((M.mode === 'dodge' ? .65 : M.mode === 'fight' ? .14 : M.mode === 'ai' ? AI.crouch(d) : Jobs.crouch(d)) - d.crouch) * Math.min(1, dt * 8);
     switch (M.mode) {
       case 'flee': {
         const dx = pel.x - M.from[0], dz = pel.z - M.from[1];
@@ -3260,6 +3380,7 @@ const Mind = {
         if (Math.random() < dt * .07) say(d, 'film');
         break;
       }
+      case 'ai': AI.think(d, dt, walk); break;
       case 'job': Jobs.work(d, dt, walk); break;
       case 'gas': Gas.think(d, dt, walk); break;
       case 'food': Jobs.food(d, dt, walk); break;
@@ -3302,6 +3423,7 @@ const Mind = {
         if (Math.random() < dt * .04) say(d, 'idle');
         if (M.t <= 0) {
           if (Jobs.next(d)) break;
+          if (AI.idle(d)) break;
           // sometimes strike up a chat with someone standing nearby, otherwise wander somewhere new
           const mate = Math.random() < P.social * .6 && dummies.find(o => o !== d && !o.player && o.mind && o.state === 'up' && o.mind.mode === 'idle' && o.parts.pelvis.position.distanceTo(pel) < 4.5);
           if (mate) { M.mode = mate.mind.mode = 'chat'; M.mate = mate; mate.mind.mate = d; M.t = mate.mind.t = rand(6, 10); M.talker = true; mate.mind.talker = false; break; }
@@ -3712,9 +3834,9 @@ function jobArms(d, A, Q, dt) {
   }
 }
 // tools in hand, the parcel in the arms, plates on the tables, the grill cooking, and the icons over everyone's heads
-const ICON_K = ['alert', 'huh', 'zzz', 'gear', 'food', 'heart', 'angry'];
+const ICON_K = ['alert', 'huh', 'zzz', 'gear', 'food', 'heart', 'angry', 'sad', 'scared'];
 const ICON = (() => {
-  const C = { alert: '#ffc21a', huh: '#3aa0ff', zzz: '#8a72f0', gear: '#5f7f9e', food: '#ff8a2a', heart: '#ff5fa2', angry: '#e0443a' };
+  const C = { alert: '#ffc21a', huh: '#3aa0ff', zzz: '#8a72f0', gear: '#5f7f9e', food: '#ff8a2a', heart: '#ff5fa2', angry: '#e0443a', sad: '#4a7fd6', scared: '#9b6bd6' };
   const draw = k => ctex(128, 140, g => {
     g.lineJoin = 'round'; g.lineCap = 'round';
     // a round badge with a little point underneath, in the style of the KO! sign
@@ -3722,7 +3844,9 @@ const ICON = (() => {
     g.beginPath(); g.arc(64, 60, 43, 0, Math.PI * 2); g.moveTo(55, 100); g.lineTo(64, 116); g.lineTo(73, 100); g.closePath(); g.fillStyle = C[k]; g.fill();
     g.fillStyle = '#fff'; g.strokeStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
     const txt = (s, size, y = 64, col = '#fff') => { g.font = `900 ${size}px "Barlow Condensed", Impact, sans-serif`; g.lineWidth = 8; g.strokeStyle = '#17191e'; g.strokeText(s, 64, y); g.fillStyle = col; g.fillText(s, 64, y); };
-    if (k === 'alert') txt('!', 80, 66, '#17191e');
+    if (k === 'sad') { g.beginPath(); g.moveTo(64, 26); g.bezierCurveTo(70, 44, 86, 58, 86, 72); g.arc(64, 72, 22, 0, Math.PI); g.bezierCurveTo(42, 58, 58, 44, 64, 26); g.fill(); }
+    else if (k === 'scared') txt('!!', 70, 66);
+    else if (k === 'alert') txt('!', 80, 66, '#17191e');
     else if (k === 'huh') txt('?', 76, 64);
     else if (k === 'zzz') { g.font = '900 40px "Barlow Condensed", Impact, sans-serif'; g.fillStyle = '#fff'; g.fillText('Z', 46, 74); g.font = '900 32px "Barlow Condensed", Impact, sans-serif'; g.fillText('z', 68, 58); g.font = '900 24px "Barlow Condensed", Impact, sans-serif'; g.fillText('z', 86, 42); }
     else if (k === 'gear') {
@@ -3945,6 +4069,8 @@ const anim = (out, x, y, z, rx, ry, rz, sx, sy, sz) => out.compose(AP.set(x, y, 
   piece(cap(.012, .046, 'x'), PMAT.hair, LR((s, x) => ({ p: 'head', c: 'brow', face: true, anim: (d, o) => anim(o, .07 * x, .09 + d.face.brow * .016 - d.face.angry * .008, .166, -.3, 0, x * (d.face.angry * .38 - d.face.worry * .32), 1, 1, 1) })), false);
   piece(new THREE.TorusGeometry(.033, .0075, 6, 16, Math.PI), PMAT.mouth, [{ p: 'head', c: 'lip', face: true, show: lacks('mask'), anim: (d, o) => { const sm = d.face.smile, y = Math.abs(sm) < .12 ? (sm < 0 ? -.12 : .12) : sm; return anim(o, 0, -.09 + y * .006, .163, -.2, 0, 0, 1 - d.face.open * .3, -y * .9, 1); } }], false);
   piece(sph(1, 12, 8), PMAT.dark, [{ p: 'head', c: 'dark', face: true, show: d => d.face.open > .06 && !d.look.f.has('mask'), anim: (d, o) => anim(o, 0, -.097, .157, 0, 0, 0, .026, .036 * d.face.open, .014) }], false);
+  piece(sph(1, 12, 8), PMAT.dark, [{ p: 'head', c: 'dark', face: true, mf: true, show: d => d.face.open > .06 && !!MFACE(d), anim: (d, o) => { const f = MFACE(d); return anim(o, 0, f.my, f.mz, -.12, 0, 0, .021, .03 * d.face.open, .009); } }], false);
+  piece(cap(.0075, .034, 'x'), PMAT.hair, LR((s, x) => ({ p: 'head', c: 'brow', face: true, mf: true, show: d => { const F = d.face, f = MFACE(d); return !!f && f.brow && (F.angry > .3 || F.worry > .3); }, anim: (d, o) => { const f = MFACE(d), F = d.face; return anim(o, f.bx * x, f.by + F.brow * .005 - F.angry * .006, f.bz, -.25, 0, x * (F.angry * .42 - F.worry * .36), 1.15, 1.1, 1); } })), false);
   // hats and headgear
   piece(mergeG([at(new THREE.SphereGeometry(.208, 30, 12, 0, Math.PI * 2, 0, Math.PI / 2), L4(0, .04, 0, 0, 0, 0, 1.04, .92, 1.07)), at(new THREE.CylinderGeometry(.222, .228, .018, 34), L4(0, .04, .014, 0, 0, 0, 1.04, 1, 1.12)), at(new THREE.TorusGeometry(.19, .015, 6, 26, Math.PI), L4(0, .04, 0, 0, Math.PI / 2, 0, 1.07, .95, 1.04))]),
     PMAT.hard, [{ p: 'head', m: L4(0, 0, 0, -.14, 0, 0), c: 'hat', head: true, show: has('hardhat') }]);
@@ -4071,7 +4197,7 @@ function drawPeople() {
     if (mod) poseModel(d, hideHead);
     for (const P of PIECES) for (let e = 0; e < P.k; e++) {
       const E = P.ents[e];
-      if ((mod && (E.c !== 'band' || E.head)) || (E.show && !E.show(d)) || (E.face && d.far) || (hideHead && (E.head || E.face))) continue;
+      if ((mod ? !E.mf && (E.c !== 'band' || E.head) : E.mf) || (E.show && !E.show(d)) || (E.face && d.far) || (hideHead && (E.head || E.face))) continue;
       if (E.anim) { E.anim(d, _lm); _wm.multiplyMatrices(PM4[E.p], _lm); } else _wm.multiplyMatrices(PM4[E.p], E.m);
       const i = P.n++; P.im.setMatrixAt(i, _wm); P.im.setColorAt(i, d.cols[E.c] || WHITE);
     }
@@ -4156,14 +4282,17 @@ function faceTick(d, dt, t) {
       case 'angry': angry = 1; smile = -.75; worry = 0; brow = 0; break;
       case 'scared': worry = 1; brow = .7; open = .45; smile = -.45; angry = 0; break;
       case 'dizzy': lid = .55; smile = -.25; open = .2; worry = .3; break;
+      case 'sad': worry = .85; brow = .45; smile = -.65; lid = .35; angry = 0; open = 0; break;
+      case 'confused': brow = .7; worry = .35; angry = .2; smile = -.15; open = .1; lid = .1; break;
     }
   }
   if (st === 'ko') { lid = 1; open = .3; smile = 0; angry = 0; worry = 0; brow = 0; }
-  if (F.talk > 0) { F.talk -= dt; open = Math.max(open, .25 + .25 * Math.sin(t * 17)); }
+  if (F.lip != null) { F.talk = 0; open = Math.max(open * .3, F.lip); }
+  else if (F.talk > 0) { F.talk -= dt; open = Math.max(open, .25 + .25 * Math.sin(t * 17)); }
   if (F.blink > 0) lid = 1;
   const k = Math.min(1, dt * 10);
   F.lid += (lid - F.lid) * Math.min(1, dt * 30); F.brow += (brow - F.brow) * k; F.angry += (angry - F.angry) * k; F.worry += (worry - F.worry) * k;
-  F.smile += (smile - F.smile) * k; F.open += (open - F.open) * Math.min(1, dt * 14);
+  F.smile += (smile - F.smile) * k; F.open += (open - F.open) * Math.min(1, dt * (F.lip != null ? 26 : 14));
   // pupils turn toward whatever the head is looking at
   let lx = 0, ly = 0;
   if (d.lookAt && st !== 'ko') {
@@ -5237,7 +5366,7 @@ function weaponVisuals(dt) {
   if (txt !== wpn.shown) { wpn.shown = txt; const a = $('#ammo'); if (a) { a.textContent = txt; a.classList.toggle('rl', txt === '…'); a.classList.toggle('lo', !!id && !WPN[id].melee && txt !== '…' && wpn.ammo[id] <= WPN[id].mag / 4); } }
   // a weapon picked: just the big Fire or Attack button, Crouch, Run and Jump (and a blade's skill)
   const cm = !!WPN[state.tool] || fistMode();
-  if (cm !== wpn.cmb) { wpn.cmb = cm; $('#right').classList.toggle('cmb', cm); }
+  if (cm !== wpn.cmb) { wpn.cmb = cm; $('#right').classList.toggle('cmb', cm); HUD.place(cm); }
   // and with a gun, Aim beside it, lit while the sights are up
   const ak = id && isGun(id) ? (VM.aim ? 'on' : 'off') : '';
   if (ak !== wpn.aimShown) { wpn.aimShown = ak; const A = $('#bAim'); A.hidden = !ak; A.setAttribute('aria-pressed', ak === 'on'); }
@@ -6598,7 +6727,7 @@ function renderScan() {
     scParts.forEach(s => s.setAttribute('fill', 'rgba(255,255,255,.18)')); return;
   }
   const st = d.deceased ? 'Dead' : d.ko ? 'Out cold' : d.grabbed ? 'Being carried' : d.state === 'sit' ? 'Sitting' : d.state === 'down' || d.state === 'flop' ? 'On the ground' : d.state === 'getup' ? 'Getting up' : d.state === 'crawl' ? 'Crawling' : d.state === 'stumble' ? 'Stumbling' : d.speed > 4.6 ? 'Running' : d.speed > .4 ? 'Walking' : 'Standing';
-  $('#scWho').textContent = `${d.player ? 'You' : `#${d.id} · ${d.persona.name}${Jobs.title(d) ? ' ' + Jobs.title(d).toLowerCase() : ''}`} · ${st}`;
+  $('#scWho').textContent = `${d.player ? 'You' : `${AI.of(d).name} · ${d.persona.name}${Jobs.title(d) ? ' ' + Jobs.title(d).toLowerCase() : ''}`} · ${st}`;
   const hp = d.deceased ? 0 : d.avg();
   setBar('Hp', hp, hpCol(hp)); setBar('St', d.deceased ? 0 : d.stamina, d.stamina > 35 ? '#4fb3ff' : '#ff8a2a'); setBar('Ba', d.active ? d.balance : 0, d.balance > 60 ? '#b48cff' : '#ff8a2a');
   $('#scHeart').textContent = d.deceased ? 'Heart stopped' : `Heart rate ${Math.round(d.bpm)} bpm`;
@@ -7411,7 +7540,7 @@ function resetYard() {
   for (const r of rockets.splice(0)) scene.remove(r.obj);
   for (const b of balloons.slice()) popBalloon(b, true);
   for (const d of dummies.slice()) d.remove();
-  Gas.reset(); clearWeaponMess(); clearGore(); buildCrates(); resetLoose(); resetCritters(); Jobs.reset(); spawnStart(); toast('Yard reset', 'small');
+  AI.reset(); HUD.toggle(false); Gas.reset(); clearWeaponMess(); clearGore(); buildCrates(); resetLoose(); resetCritters(); Jobs.reset(); spawnStart(); toast('Yard reset', 'small');
 }
 function setIcons(on) { state.icons = on; store.set('icons', on); $('#iconLbl').textContent = on ? 'On' : 'Off'; $('#bIcons').setAttribute('aria-pressed', on); }
 setIcons(state.icons);
@@ -7480,6 +7609,7 @@ onPress($('#bGrab'), () => { initAudio(); hideHint(); grabOrThrow(); });
 function setMute(m) { muted = m; store.set('muted', m); if (master) master.gain.value = m ? 0 : .7; $('#sndLbl').textContent = m ? 'Off' : 'On'; $('#bSnd').setAttribute('aria-pressed', !m); }
 setMute(muted);
 addEventListener('keydown', e => {
+  if (e.target && e.target.closest && e.target.closest('input,textarea')) return;
   if (e.code.startsWith('Control')) { keys[e.code] = true; if (!e.repeat && fistMode()) takedown(); return; }
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   keys[e.code] = true; initAudio(); hideHint();
@@ -7489,13 +7619,15 @@ addEventListener('keydown', e => {
   }
   if (e.code === 'KeyE' && !e.repeat && player && !player.hold) { const c = carNear(), g = Gas.useCtx(); if (c && !g) { enterCar(c); return; } }
   if (e.code === 'KeyQ' && !e.repeat) Gas.rob();
+  if (e.code === 'KeyM' && !e.repeat) { AI.micDown(); return; }
+  if ((e.code === 'Enter' || e.code === 'NumpadEnter') && !e.repeat) { e.preventDefault(); AI.openBar(); return; }
   const ki = TOOL_KEYS.indexOf(e.key); if (ki >= 0 && TOOLS[ki]) pickTool(TOOLS[ki].id);
   if (e.code === 'KeyV') toggleScan(); if (e.code === 'KeyR') reviveAll(); if (e.code === 'KeyL') openMenu('lab'); if (e.code === 'KeyE' && !e.repeat) doUse(); if (e.code === 'KeyG' && !e.repeat) grabOrThrow(); if (e.code === 'KeyT') openMenu('tools');
   if (e.code === 'Space' && !e.repeat) pin.jumpAt = simT; if (e.code === 'KeyX' && !e.repeat) toggleFlop(); if (e.code === 'KeyC' && !e.repeat) setView(!fp); if (e.code === 'KeyF' && !e.repeat) push(); if (e.code === 'KeyB' && !e.repeat) useSkill(); if (e.code === 'KeyK' && !e.repeat) kickPerson(); if (e.code === 'KeyH' && !e.repeat) gunReload();
   if (e.code === 'Escape') { openMenu(null); toggleScan(false); Gas.closeMenu(); }
   if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
 });
-addEventListener('keyup', e => { keys[e.code] = false; });
+addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'KeyM') AI.micUp(); });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 const hintEl = $('#hint');
 function hideHint() { if (!hintEl.hidden) { hintEl.hidden = true; store.set('seen5', true); } }
@@ -8840,6 +8972,704 @@ $('#gmList').addEventListener('pointerdown', e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return; e.preventDefault(); initAudio();
   if (b.dataset.stop) Gas.stopPump(); else if (b.dataset.g != null) Gas.pickGrade(+b.dataset.g); else if (b.dataset.i != null) Gas.buy(GAS_FOOD[+b.dataset.i]);
 });
+// <npc-brain> what a person is told before they answer you, and the check on what comes back. Kept free of the rest of
+// the game: flop-lab/server/npc-ai.mjs reads this block out of this file, so both ask the same way and check the same way.
+const NPC_ACTIONS = {
+  none: 'just talk', follow: 'follow the player around', come: 'walk over to the player', stay: 'stop and stay where you are',
+  sit: 'sit down on the nearest seat', flee: 'run away from the player', trampoline: 'go and bounce on the trampoline',
+  pickup: 'pick up a thing (target: a thing id)', bring: 'pick up a thing and bring it to the player (target: a thing id)',
+  drop: 'put down what you are holding', throw: 'throw what you are holding', push: 'go and push a thing (target: a thing id)',
+  help: 'go and help a hurt or knocked-down person (target: a person id)', fight: 'start a fist fight with the player',
+  jump: 'jump on the spot', goto: 'walk to a place (target: a place id)', show_wound: 'hold the part of you that hurts',
+};
+const NPC_EMOTIONS = ['happy', 'sad', 'angry', 'fear', 'surprise', 'confused', 'pain'];
+// the things a target must be for each action
+const NPC_NEEDS = { pickup: 'thing', bring: 'thing', push: 'thing', help: 'person', goto: 'place' };
+const npcClip = (s, n) => String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f<>`]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+function npcPrompt(c) {
+  const me = c.me, mem = c.mem, pl = c.player, L = [];
+  const feel = NPC_EMOTIONS.map(k => [k, +(c.feel[k] || 0)]).filter(e => e[1] >= .1).map(e => `${e[0]} ${e[1].toFixed(1)}`).join(', ') || 'calm';
+  L.push(`You are ${me.name}, a person in "Flop Lab", a goofy physics sandbox park: a yard full of test machines, a small town and a gas station. The player, another person in the park, is talking to you out loud.`);
+  L.push(`About you: ${me.title ? me.title + '; ' : ''}${me.bio}. Personality: ${me.persona}, ${me.personaText}.`);
+  L.push(`Right now: ${me.state}${me.doing ? ', ' + me.doing : ''}. Health: ${me.health}.${me.holding ? ` You are holding a ${me.holding}.` : ''} Feelings (0 to 1): ${feel}.`);
+  L.push(`The player is ${pl.dist} m from you${pl.weapon ? `, holding a ${pl.weapon}` : ''}${pl.state ? `, ${pl.state}` : ''}. Their name: ${mem.playerName || 'you have not been told'}. Your trust in them: ${(+mem.trust || 0).toFixed(1)} (from -1, you hate them, to 1, best friends).`);
+  if (mem.notes.length) L.push('What you remember about the player:\n' + mem.notes.map(n => '- ' + n).join('\n'));
+  L.push('People near you (id = who): ' + (c.people.map(p => `${p.id} = ${p.name} the ${p.role}, ${p.dist} m away, ${p.state}`).join('; ') || 'nobody'));
+  L.push('Things near you (id = what): ' + (c.things.map(t => `${t.id} = a ${t.kind}, ${t.dist} m from you${t.focus ? ', the one the player is looking at' : ''}`).join('; ') || 'nothing'));
+  L.push('Places (ids): ' + c.places.join(', ') + '.');
+  if (c.hist.length) L.push('The conversation so far:\n' + c.hist.map(h => `${h.who === 'player' ? 'Player' : me.name}: ${h.text}`).join('\n'));
+  L.push(`The player now says to you: "${c.said}"`);
+  L.push(`Answer in character as ${me.name}, with only one JSON object, like
+{"say": "Sure, lead the way!", "emotion": "happy", "action": "follow", "target": null, "remember": null, "player_name": null, "trust": 0.1}
+- say: what you say out loud: one or two short spoken sentences in your own voice. No stage directions, no emoji, no quotes around it.
+- emotion: how you feel now: one of ${NPC_EMOTIONS.join(', ')}, neutral.
+- action: what you physically do now: one of ${Object.entries(NPC_ACTIONS).map(([k, v]) => `${k} (${v})`).join(', ')}.
+- target: the id the action is about, from the lists above only; otherwise null.
+- remember: one short fact about the player worth remembering next time, or null.
+- player_name: the player's name if they have just told you it, else null.
+- trust: how much this changes your trust in the player, from -0.3 to 0.3.
+Do what the player asks when it makes sense for who you are and how you feel. You may refuse (say so, action none): when you are scared or angry with them, badly hurt, or it can't be done. "That" or "it" is the thing the player is looking at. If you are hurt, say where. A family game: grumpy or scared is fine, cruel is not.`);
+  return L.join('\n');
+}
+// what came back, made safe: anything not on the lists is dropped, and an action whose target isn't nearby does nothing
+function npcCheck(raw, c) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const out = { say: npcClip(raw.say, 260).replace(/^\s*[\w .'-]{1,24}:\s+/, '').replace(/\*[^*]{0,60}\*/g, '').replace(/^["']|["']$/g, '').trim(), emotion: 'neutral', action: 'none', target: null, remember: null, player_name: null, trust: 0, rejected: null };
+  if (!out.say) out.say = '...';
+  const em = npcClip(raw.emotion, 12).toLowerCase(); if (NPC_EMOTIONS.includes(em)) out.emotion = em;
+  const act = npcClip(raw.action, 16).toLowerCase(), tgt = raw.target == null ? null : npcClip(raw.target, 32);
+  if (!Object.prototype.hasOwnProperty.call(NPC_ACTIONS, act)) { if (act && act !== 'null') out.rejected = 'action ' + act; }
+  else {
+    const need = NPC_NEEDS[act], ok = !need || (need === 'thing' ? c.things.some(t => t.id === tgt) : need === 'person' ? c.people.some(p => p.id === tgt) : c.places.includes(tgt));
+    if (ok) { out.action = act; out.target = need ? tgt : null; }
+    else {
+      // no target named: "that" is what the player is looking at
+      const f = need === 'thing' && !tgt && c.things.find(t => t.focus);
+      if (f) { out.action = act; out.target = f.id; } else out.rejected = `${act} ${tgt || '(no target)'}`;
+    }
+  }
+  const r = npcClip(raw.remember, 120); if (r && r !== 'null') out.remember = r;
+  const n = npcClip(raw.player_name, 24); if (/^[A-Za-z][A-Za-z '-]{0,19}$/.test(n) && n.toLowerCase() !== 'null') out.player_name = n;
+  const t = +raw.trust; if (isFinite(t)) out.trust = Math.max(-.3, Math.min(.3, t));
+  return out;
+}
+// what the page may send to be asked: sizes capped and every field the shape the prompt expects (the server runs this too)
+function npcContext(c) {
+  c = c && typeof c === 'object' ? c : {}; const me = c.me || {}, mem = c.mem || {}, pl = c.player || {}, n = v => Math.round(Math.max(0, Math.min(999, +v || 0)) * 10) / 10;
+  const list = (a, k) => (Array.isArray(a) ? a : []).slice(0, k);
+  return {
+    me: { name: npcClip(me.name, 24) || 'Someone', title: npcClip(me.title, 40), bio: npcClip(me.bio, 200), persona: npcClip(me.persona, 20), personaText: npcClip(me.personaText, 160), state: npcClip(me.state, 80) || 'standing', doing: npcClip(me.doing, 80), health: npcClip(me.health, 160) || 'fine', holding: npcClip(me.holding, 24) },
+    feel: Object.fromEntries(NPC_EMOTIONS.map(k => [k, Math.max(0, Math.min(1, +(c.feel || {})[k] || 0))])),
+    mem: { playerName: npcClip(mem.playerName, 24), trust: Math.max(-1, Math.min(1, +mem.trust || 0)), notes: list(mem.notes, 10).map(s => npcClip(s, 120)).filter(Boolean) },
+    player: { dist: n(pl.dist), weapon: npcClip(pl.weapon, 20), state: npcClip(pl.state, 40) },
+    people: list(c.people, 8).map(p => ({ id: npcClip(p.id, 12), name: npcClip(p.name, 24), role: npcClip(p.role, 30), dist: n(p.dist), state: npcClip(p.state, 40) })),
+    things: list(c.things, 10).map(t => ({ id: npcClip(t.id, 12), kind: npcClip(t.kind, 20), dist: n(t.dist), focus: !!t.focus })),
+    places: list(c.places, 16).map(s => npcClip(s, 24)).filter(Boolean),
+    hist: (Array.isArray(c.hist) ? c.hist : []).slice(-8).map(h => ({ who: h.who === 'player' ? 'player' : 'npc', text: npcClip(h.text, 260) })),
+    said: npcClip(c.said, 300),
+  };
+}
+// </npc-brain>
+// ================= talking with people. Hold the mic (or type) and the person you're facing, or the one you name, answers in
+// their own voice, with a name, a personality, feelings and a memory of you, and does what they agreed to.
+// The words come from Claude through the page's `sample` capability: the Claude platform makes that call on the viewer's own
+// account, so no key is ever in this page. Served by flop-lab/server/npc-ai.mjs instead, the page asks that server, which keeps
+// its key to itself. With neither, people still understand plain commands and answer from what they know (marked "offline").
+const AI_NAMES = ['Sam', 'Maya', 'Leo', 'Priya', 'Jonah', 'Rosa', 'Theo', 'Nia', 'Felix', 'Ivy', 'Marco', 'June', 'Omar', 'Lena', 'Ravi', 'Tess', 'Kai', 'Zara', 'Hugo', 'Mei', 'Arlo', 'Bea', 'Cruz', 'Dina'];
+const AI_BIO = {
+  worker: 'a builder on the building site by the climbing tower: fixes the scaffold and carries planks about',
+  chef: 'runs the grill in the yard, cooking burgers and hot dogs for everyone',
+  hoodie: 'a student who would rather nap on a bench or ride the seesaw than do homework',
+  varsity: 'a college athlete who loves showing off on the test machines',
+  police: "the yard's police officer: patrols, breaks up fights and chases robbers",
+  scientist: 'studies the test machines (launch pad, trampoline, fan, punching bag) with a clipboard',
+  delivery: 'a courier carrying parcels around the yard all day',
+  ninja: 'a ninja who practises moves all day but spooks easily',
+  attendant: 'works at the gas station: sweeps, pumps gas, runs the till, stocks the shelves and cleans the windows',
+};
+const AI_PERSONA = {
+  Cheerful: 'warm, upbeat and friendly, glad to help',
+  Grumpy: 'short-tempered and sarcastic, complains a lot and hates being bossed about, but has a soft side',
+  Nervous: 'anxious and jumpy, apologises a lot, avoids danger and fights',
+  Curious: 'inquisitive, asks questions back, loves working out how things work',
+  'Show-off': 'confident and boastful, loves an audience and a challenge',
+  Sleepy: 'slow and drowsy, yawns, would rather sit down',
+};
+// voices: one of the four Claude voices at a pace that suits the person (or the browser's own voices at a pitch, without them)
+const AI_VOICES = ['buttery', 'airy', 'glassy', 'rounded'];
+const AI_PACE = { Cheerful: 1.06, Grumpy: .92, Nervous: 1.2, Curious: 1, 'Show-off': 1.1, Sleepy: .82 };
+const AI_FUN = ['Whoo! That was awesome!', 'Ha! Did you see how high I went?', 'Again! No, wait, I feel dizzy.', 'Best. Trampoline. Ever.', 'Wheee! Okay, that was fun.'];
+const AI_EXPR = { happy: 'happy', sad: 'sad', angry: 'angry', fear: 'scared', surprise: 'surprised', confused: 'confused', pain: 'hurt' };
+const AI_RANGE = 15;
+const AI = {
+  sample: null, server: false, dict: null, sr: null, tts: null, brain: 'offline', off: null,
+  listening: false, fin: '', partial: '', to: null, busy: null, voiceOn: store.get('npcVoices', true),
+  speaker: null, nextBark: 0, mem: store.get('npcMem', {}), names: store.get('npcNames', {}), log: [],
+  // ---- who each person is
+  of(d) {
+    if (d.ai) return d.ai;
+    const role = d.look.role, used = new Set(dummies.filter(o => o.ai).map(o => o.ai.name));
+    let k = 0; while (AI.names[`${role}#${k}`] && used.has(AI.names[`${role}#${k}`])) k++;
+    let name = AI.names[`${role}#${k}`];
+    if (!name) { const free = AI_NAMES.filter(n => !used.has(n) && !Object.values(AI.names).includes(n)); name = free.length ? free[(d.id * 7 + k) % free.length] : AI_NAMES[d.id % AI_NAMES.length] + ' ' + (k + 2); AI.names[`${role}#${k}`] = name; store.set('npcNames', AI.names); }
+    const P = d.persona, ri = Math.max(0, CAST.indexOf(role)) + (role === 'attendant' ? 3 : 0);
+    return d.ai = {
+      name, voice: AI_VOICES[(ri + k) % 4], rate: clamp((AI_PACE[P.name] || 1) + (k % 2 ? .05 : 0), .7, 1.5), pitch: clamp(1 + ((d.id * 37) % 9 - 4) * .08, .6, 1.5),
+      emo: { happy: 0, sad: 0, angry: 0, fear: 0, surprise: 0, confused: 0, pain: 0 }, hist: [], order: null, greetT: -99, thinking: false,
+      mem: AI.mem[name] || (AI.mem[name] = { notes: [], trust: 0, met: 0, knowsName: false }),
+    };
+  },
+  save() { store.set('npcMem', AI.mem); },
+  note(d, text) {
+    const m = AI.of(d).mem; text = npcClip(text, 120); if (!text) return;
+    if (m.notes.some(n => n.toLowerCase() === text.toLowerCase())) return;
+    m.notes.push(text); if (m.notes.length > 10) m.notes.shift(); AI.save();
+  },
+  trust(d, dv) { const m = AI.of(d).mem; m.trust = clamp((m.trust || 0) + dv, -1, 1); AI.save(); },
+  // ---- feelings: nudged by what happens, fading back to calm, shown on the face when nothing else is
+  feel(d, k, v) { const e = AI.of(d).emo; e[k] = clamp(e[k] + v, 0, 1); },
+  felt(d, what, byYou) {
+    if (!d || d.player || !d.mind || d.deceased) return;
+    const P = d.persona, A = AI.of(d);
+    if (what === 'shove') { AI.feel(d, 'surprise', .5); if (byYou) { AI.feel(d, P.timid > .5 ? 'fear' : 'angry', .35 + (P.angry || 0) * .4); AI.trust(d, -.06); if (simT - (A.pushNote || -99) > 30) { A.pushNote = simT; AI.note(d, 'The player shoved me.'); } } }
+    else if (what === 'fall') { AI.feel(d, 'surprise', .4); AI.feel(d, 'pain', .2); }
+    else if (what === 'bounce') { AI.feel(d, 'happy', .3); AI.feel(d, 'surprise', .3); }
+    else if (what === 'punched') { AI.feel(d, P.timid > .6 ? 'fear' : 'angry', .55); AI.feel(d, 'pain', .25); AI.trust(d, -.12); if (simT - (A.punchNote || -99) > 30) { A.punchNote = simT; AI.note(d, 'The player punched me.'); } }
+    else if (what === 'shot' || what === 'cut') { AI.feel(d, 'pain', .6); AI.feel(d, 'fear', .6); AI.feel(d, 'sad', .3); if (byYou) { AI.trust(d, -.35); if (simT - (A.shotNote || -99) > 30) { A.shotNote = simT; AI.note(d, what === 'shot' ? 'The player shot me.' : 'The player cut me with a blade.'); } } }
+    else if (what === 'hurt') AI.feel(d, 'pain', .15);
+    else if (what === 'ko') { AI.feel(d, 'pain', .5); AI.feel(d, 'surprise', .5); if (byYou) { AI.trust(d, -.2); AI.note(d, 'The player knocked me out.'); } }
+    else if (what === 'helped') { AI.feel(d, 'happy', .6); AI.feel(d, 'fear', -.5); }
+    else if (what === 'fed') { AI.feel(d, 'happy', .4); }
+  },
+  tickFeel(d, dt) {
+    const e = d.ai.emo, base = clamp((100 - d.avg()) / 120, 0, .8);
+    for (const k in e) e[k] = Math.max(k === 'pain' ? base : 0, e[k] - dt * (k === 'surprise' ? .25 : k === 'pain' ? .03 : .04));
+    const F = d.face; if (F.exprT > 0 || d.ko || d.deceased) return;
+    let best = null, bv = .5; for (const k in e) if (e[k] > bv) { bv = e[k]; best = k; }
+    if (best) d.express(AI_EXPR[best], .6);
+  },
+  top(d) { const e = AI.of(d).emo; let best = 'neutral', bv = .25; for (const k in e) if (e[k] > bv) { bv = e[k]; best = k; } return best; },
+  // ---- what a person knows about the moment: the prompt's data
+  health(d) {
+    if (d.deceased) return 'dead';
+    const bad = PART_NAMES.filter(n => !d.lost[n] && d.cond[n] < 70).sort((a, b) => d.cond[a] - d.cond[b]).slice(0, 4).map(n => `${PART_LABEL[n]} ${d.cond[n] < 35 ? 'badly hurt' : 'sore'}`);
+    const lost = PART_NAMES.filter(n => d.lost[n]).map(n => `${PART_LABEL[n]} gone`);
+    const all = [...lost, ...bad]; if (d.bleeds && d.bleeds.length) all.push('bleeding'); if (d.sore) all.push(`holding a fresh wound on the ${PART_LABEL[d.sore.part] || d.sore.part}`);
+    return all.length ? all.join(', ') : 'fine, not hurt';
+  },
+  stateOf(d) {
+    if (d.deceased) return 'dead'; if (d.ko) return 'knocked out'; if (d.state === 'sit') return 'sitting down';
+    if (d.state === 'down' || d.state === 'flop') return 'lying on the ground'; if (d.state === 'getup') return 'getting up';
+    if (d.inCar) return 'in a car'; return d.avg() < 50 ? 'standing, badly hurt' : 'standing';
+  },
+  doing(d) {
+    const M = d.mind, O = d.ai && d.ai.order;
+    if (O && O.type !== 'listen' && O.type !== 'talk') return { follow: 'following the player', come: 'walking over to the player', trampoline: 'bouncing on the trampoline', pickup: 'picking something up', bring: 'bringing the player something', push: 'pushing something', help: 'helping someone', goto: 'walking somewhere', stay: 'staying put', squat: 'crouching down' }[O.type] || '';
+    return { job: Jobs.title(d) ? 'at work' : '', gas: 'at work', fight: 'in a fist fight with the player', film: 'filming the player on a phone', flee: 'running away', seat: 'going to sit down', chat: 'chatting with someone', food: 'getting food', respond: 'answering a call' }[M.mode] || '';
+  },
+  things(d) {
+    const p = d.parts.pelvis.position, q = player.parts.pelvis.position, fw = camera.getWorldDirection(_aiV), out = [];
+    for (const b of AI.bodies()) {
+      if (b.heldBy && b.heldBy !== d) continue;
+      const dd = Math.hypot(b.position.x - p.x, b.position.z - p.z), dp = Math.hypot(b.position.x - q.x, b.position.z - q.z);
+      if (dd > 16 && dp > 12) continue;
+      const cp = camera.position, vx = b.position.x - cp.x, vz = b.position.z - cp.z, vl = Math.hypot(vx, vz) || 1, fl = Math.hypot(fw.x, fw.z) || 1;
+      out.push({ b, kind: aiKind(b), dist: dd, ang: Math.acos(clamp((vx * fw.x + vz * fw.z) / (vl * fl), -1, 1)), dp });
+    }
+    out.sort((a, b) => a.ang * (1 + a.dp * .05) - b.ang * (1 + b.dp * .05));
+    const L = out.slice(0, 10); if (L[0] && L[0].ang < .35 && L[0].dp < 14) L[0].focus = true;
+    return L;
+  },
+  bodies() { if (!AI._bodies || AI._bodiesT < simT - 5) { AI._bodiesT = simT; AI._bodies = [...crates, ...loose.map(l => l.body)].filter(b => world.bodies.includes(b) && b.mass > 0 && b.mass <= 45 && b !== BAG.body); } return AI._bodies; },
+  places() { return Object.keys(AI_PLACES()); },
+  context(d, said) {
+    const A = AI.of(d), p = d.parts.pelvis.position, q = player.parts.pelvis.position, w = heldWpn && heldWpn();
+    const th = AI.things(d); A.thingIds = new Map(); th.forEach((t, i) => A.thingIds.set('t' + (i + 1), t.b));
+    const people = dummies.filter(o => o !== d && !o.player && o.mind).map(o => ({ o, dist: Math.hypot(o.parts.pelvis.position.x - p.x, o.parts.pelvis.position.z - p.z) })).filter(e => e.dist < 25).sort((a, b) => a.dist - b.dist).slice(0, 7);
+    A.peopleIds = new Map(people.map(e => ['p' + e.o.id, e.o]));
+    const youDown = player.ko || player.state === 'down' || player.state === 'flop' || player.avg() < 60;
+    if (youDown) A.peopleIds.set('p0', player);
+    return npcContext({
+      me: { name: A.name, title: Jobs.title(d), bio: AI_BIO[d.look.role] || 'spends the day in the park', persona: d.persona.name, personaText: AI_PERSONA[d.persona.name] || '', state: AI.stateOf(d), doing: AI.doing(d), health: AI.health(d), holding: d.hold ? (d.hold.d ? 'person' : aiKind(d.hold.body)) : '' },
+      feel: A.emo, mem: { playerName: A.mem.knowsName ? store.get('playerName', '') : '', trust: A.mem.trust, notes: A.mem.notes },
+      player: { dist: Math.hypot(q.x - p.x, q.z - p.z), weapon: w && w !== 'grab' ? w : '', state: player.ko ? 'knocked out' : player.state === 'down' ? 'lying on the ground' : AI.of(d).mem.met ? '' : 'you have never met them before' },
+      people: (youDown ? [{ id: 'p0', name: 'the player (who is talking to you)', role: 'person', dist: Math.hypot(q.x - p.x, q.z - p.z), state: `${AI.stateOf(player)}, ${AI.health(player) === 'fine, not hurt' ? 'not hurt' : 'hurt'}` }] : []).concat(people.map(e => ({ id: 'p' + e.o.id, name: AI.of(e.o).name, role: (Jobs.title(e.o) || e.o.look.role).toLowerCase(), dist: e.dist, state: `${AI.stateOf(e.o)}${e.o.deceased ? '' : ', ' + (AI.health(e.o) === 'fine, not hurt' ? 'not hurt' : 'hurt')}` }))),
+      things: th.map((t, i) => ({ id: 't' + (i + 1), kind: t.kind, dist: t.dist, focus: !!t.focus })),
+      places: AI.places(), hist: A.hist.slice(-8), said,
+    });
+  },
+  // ---- who you're talking to: someone you name, else the one you've picked or are facing
+  pick() {
+    if (!player) return null;
+    const q = player.parts.pelvis.position, fw = camera.getWorldDirection(_aiV); let best = null, bs = 1e9;
+    if (selected && selected !== player && selected.mind && !selected.deceased && selected.parts.pelvis.position.distanceTo(q) < AI_RANGE) return selected;
+    for (const d of dummies) {
+      if (d.player || !d.mind || d.deceased || d.inCar) continue;
+      const p = d.parts.pelvis.position, dist = Math.hypot(p.x - q.x, p.z - q.z); if (dist > AI_RANGE) continue;
+      const cp = camera.position, vx = p.x - cp.x, vz = p.z - cp.z, vl = Math.hypot(vx, vz) || 1, ang = Math.acos(clamp((vx * fw.x + vz * fw.z) / (vl * (Math.hypot(fw.x, fw.z) || 1)), -1, 1));
+      if (ang > 1.1 && dist > 3) continue;
+      const s = dist * (1 + ang * 2.5); if (s < bs) { bs = s; best = d; }
+    }
+    return best;
+  },
+  named(text) {
+    const t = text.toLowerCase().replace(/[^a-z', ]/g, ' ').replace(/\s+/g, ' ').trim(), q = player.parts.pelvis.position;
+    let best = null, bd = 30;
+    for (const d of dummies) {
+      if (d.player || !d.mind || d.deceased) continue; const n = AI.of(d).name.toLowerCase().replace(/[^a-z]/g, '');
+      if (!n || !(new RegExp(`^(?:(?:hey|hi|hello|yo|oi|ok|okay|excuse me),? )?${n}\\b`).test(t) || new RegExp(`, ?${n}$`).test(t))) continue;
+      const dist = d.parts.pelvis.position.distanceTo(q); if (dist < bd) { bd = dist; best = d; }
+    }
+    return best;
+  },
+  // ---- you said something
+  async send(text, d) {
+    text = npcClip(text, 300); if (!text || !player) return;
+    d = AI.named(text) || d || AI.pick();
+    AI.sub('You', text, 2.5 + text.length * .04);
+    if (!d) { toast("Nobody's close enough to hear you. Walk up to someone and face them", 'small'); return; }
+    const A = AI.of(d);
+    if (d.ko) { toast(`${A.name} is out cold`, 'small'); return; }
+    if (d.deceased) { toast(`${A.name} can't answer any more`, 'small'); return; }
+    if (d.parts.pelvis.position.distanceTo(player.parts.pelvis.position) > AI_RANGE + 15) { toast(`${A.name} is too far away to hear you`, 'small'); return; }
+    if (AI.busy) AI.busy.abort();
+    AI.order(d, 'listen', 30); A.thinking = true; AI.think3(d);
+    const ctx = AI.context(d, text), ctl = AI.busy = new AbortController();
+    let res = null, raw = null, via = AI.brain;
+    try {
+      if (AI.sample && !AI.off) raw = await AI.sample.json(npcPrompt(ctx), { modelTier: 'quick', cache: false, signal: ctl.signal });
+      else if (AI.server && !AI.off) { const r = await fetch('api/npc', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(ctx), signal: ctl.signal }); if (!r.ok) throw { code: r.status === 429 ? 'rate_limited' : 'upstream_error' }; raw = (await r.json()).reply; }
+      else via = 'offline';
+    } catch (e) {
+      if (e && (e.code === 'cancelled' || e.name === 'AbortError')) return;
+      if (e && /not_granted|sampling_disabled|not_declared|capability_disabled|capability_removed/.test(e.code)) { AI.off = e.code; AI.status(); toast('Claude is off for this game: people answer from what they know', 'small'); }
+      else if (e && e.code === 'rate_limited') toast('Lots of questions at once: give them a moment', 'small');
+      via = 'offline';
+    } finally { if (AI.busy === ctl) AI.busy = null; A.thinking = false; }
+    if (d.deceased || d.ko) return;
+    res = via === 'offline' ? AI.local(d, text, ctx) : npcCheck(raw, ctx);
+    if (!res) { res = AI.local(d, text, ctx); via = 'offline'; }
+    if (res.rejected) AI.log.push({ t: simT, who: A.name, rejected: res.rejected });
+    AI.log.push({ t: simT, who: A.name, said: text, via, res }); if (AI.log.length > 40) AI.log.shift();
+    AI.apply(d, text, res, via);
+  },
+  apply(d, said, res, via) {
+    const A = AI.of(d);
+    A.hist.push({ who: 'player', text: said }, { who: 'npc', text: res.say }); if (A.hist.length > 12) A.hist.splice(0, A.hist.length - 12);
+    if (!A.mem.met) { A.mem.met = 1; AI.save(); }
+    if (res.player_name) { store.set('playerName', res.player_name); A.mem.knowsName = true; AI.save(); }
+    if (res.remember) AI.note(d, res.remember);
+    if (res.trust) AI.trust(d, res.trust);
+    if (res.emotion !== 'neutral') { AI.feel(d, res.emotion, .55); d.express(AI_EXPR[res.emotion], 2.5); }
+    AI.speak(d, res.say, { sub: true, reply: true });
+    if (!AI.act(d, res.action, res.target)) AI.order(d, 'talk', 3 + res.say.length * .06);
+  },
+  // ---- what they do: checked again here against what can actually be done right now
+  act(d, action, target) {
+    const A = AI.of(d), M = d.mind, q = player.parts.pelvis.position;
+    if (d.ko || d.deceased || !d.active) return false;
+    if (action !== 'sit' && d.state === 'sit' && action !== 'none' && action !== 'show_wound') standUp(d);
+    switch (action) {
+      case 'follow': AI.order(d, 'follow', 120); return true;
+      case 'come': AI.order(d, 'come', 30); return true;
+      case 'stay': AI.order(d, 'stay', 25); return true;
+      case 'sit': { if (d.state === 'sit') return false; const S = nearSeat(d.parts.pelvis.position.x, d.parts.pelvis.position.z, 30, d); if (S) { AI.end(d); M.mode = 'seat'; M.seat = S; M.t = 40; M.stuckT = 0; return true; } AI.order(d, 'squat', 10); return true; }
+      case 'flee': AI.end(d); Mind.flee(d, q.x, q.z, 7); return true;
+      case 'fight': AI.end(d); if (d.armGone || d.noLegs) return false; M.mode = 'fight'; M.t = 14; M.swingT = rand(.6, 1); d.express('angry', 2.5); return true;
+      case 'jump': d.wantJump = true; AI.order(d, 'talk', 2.5); return true;
+      case 'trampoline': if (d.noLegs || d.avg() < 40) return false; AI.order(d, 'trampoline', 45, { b0: simT }); return true;
+      case 'pickup': case 'bring': case 'push': {
+        const b = A.thingIds && A.thingIds.get(target); if (!b || !world.bodies.includes(b)) return false;
+        const mine = d.hold && d.hold.body === b;
+        if (mine && action === 'pickup') { AI.order(d, 'stay', 20); A.carry = b; return true; }
+        if (mine && action === 'bring') { AI.order(d, 'bring', 30, { b, stage: 2 }); A.carry = b; return true; }
+        if (d.hold) { A.carry = null; letGo(d); }
+        AI.order(d, action, 30, { b }); return true;
+      }
+      case 'drop': case 'throw': if (!d.hold) return false; A.carry = null; letGo(d, action === 'throw'); AI.order(d, 'talk', 2); return true;
+      case 'help': { const o = A.peopleIds && A.peopleIds.get(target); if (!o || o === d) return false; AI.order(d, 'help', 30, { o }); return true; }
+      case 'goto': { const P = AI_PLACES()[target]; if (!P) return false; AI.order(d, 'goto', 40, { x: P.x, z: P.z }); return true; }
+      case 'show_wound': { const part = PART_NAMES.filter(n => !d.lost[n] && !LEGPART.test(n) && d.cond[n] < 90).sort((a, b) => d.cond[a] - d.cond[b])[0]; if (part) holdWound(d, part, d.parts[part].position, 'bump'); return false; }
+    }
+    return false;
+  },
+  order(d, type, t, extra) {
+    const A = AI.of(d), M = d.mind; if (d.player || !M) return;
+    if (M.mode === 'seat' && d.state !== 'sit') M.seat = null;
+    if (type !== 'listen' && type !== 'talk' && type !== 'stay' && d.state === 'sit') standUp(d);
+    if (d.state === 'sit') M.t = Math.max(M.t, t + 4);
+    A.order = Object.assign({ type, t, s: 0, stage: 0 }, extra || {}); M.mode = 'ai'; M.stuckT = 0; M.lastX = d.parts.pelvis.position.x; M.lastZ = d.parts.pelvis.position.z;
+  },
+  end(d) {
+    const A = d.ai, M = d.mind; if (A) { A.order = null; if (A.carry && d.hold && d.hold.body === A.carry) letGo(d); A.carry = null; }
+    if (M) M.noHaz = false;
+    if (M && M.mode === 'ai') { M.mode = 'idle'; M.t = rand(1.5, 3); d.want.speed = 0; }
+    if (d.staff && M && M.mode === 'idle') Gas.resume(d);
+  },
+  crouch(d) { const O = d.ai && d.ai.order; return O && ((O.type === 'help' && O.stage === 1) || O.type === 'squat') ? .62 : 0; },
+  think(d, dt, walk) {
+    const A = AI.of(d), O = A.order, M = d.mind, pel = d.parts.pelvis.position;
+    if (!O || !player) { AI.end(d); return; }
+    O.t -= dt; O.s += dt; if (O.t <= 0) { AI.end(d); return; }
+    const pl = player, q = pl.parts.pelvis.position, h = pl.parts.head.position;
+    const go = (x, z, near, run) => {
+      const dx = x - pel.x, dz = z - pel.z, dist = Math.hypot(dx, dz);
+      if (dist <= near) { d.want.speed = 0; return true; }
+      // stuck against something on the way: a hop, then give up after a while
+      if ((M.stuckT += dt) > 2.5) { M.stuckT = 0; if (Math.hypot(pel.x - M.lastX, pel.z - M.lastZ) < .4) { O.stuck = (O.stuck || 0) + 1; d.wantJump = true; } M.lastX = pel.x; M.lastZ = pel.z; }
+      if (d.hold) { M.probe = 1; M.detour = 0; } // (the feelers would only find the thing they're carrying)
+      Mind.steer(d, dx, dz, dt); d.want.speed = walk * (run ? (dist > 6 ? 2.3 : 1.3) : dist > 8 ? 1.4 : 1); return false;
+    };
+    const face = () => { d.faceTo = Math.atan2(q.x - pel.x, q.z - pel.z); Mind.glance(d, h.x, h.y, h.z, .4); };
+    if (O.stuck > 4) { AI.speak(d, "I can't get there.", { sub: true, reply: true }); AI.end(d); return; }
+    switch (O.type) {
+      case 'listen': case 'talk': case 'stay': d.want.speed = 0; if (pl.parts.pelvis.position.distanceTo(pel) < 25) face(); break;
+      case 'squat': d.want.speed = 0; face(); break;
+      case 'follow': {
+        if (pl.inCar) { d.want.speed = 0; face(); break; }
+        if (go(q.x - Math.sin(pl.yaw) * 1.6, q.z - Math.cos(pl.yaw) * 1.6, 1.4, Math.hypot(q.x - pel.x, q.z - pel.z) > 5)) face(); break;
+      }
+      case 'come': if (go(q.x, q.z, 1.7, Math.hypot(q.x - pel.x, q.z - pel.z) > 8)) { face(); O.type = 'talk'; O.t = 6; } break;
+      case 'goto': if (go(O.x, O.z, 2.4, Math.hypot(O.x - pel.x, O.z - pel.z) > 15)) AI.end(d); break;
+      case 'trampoline': {
+        M.noHaz = true; // (the trampoline is one of the places people normally keep clear of)
+        const dx = pel.x - TP.x, dz = pel.z - TP.z, r = Math.hypot(dx, dz);
+        if ((d.lastBounce ?? -99) > O.b0) { O.b0 = simT + 2; O.n = (O.n || 0) + 1; O.stage = 0; O.s = 0; AI.feel(d, 'happy', .5); AI.feel(d, 'surprise', -.4); }
+        if (O.n >= 1) { AI.speak(d, AI_FUN[Math.floor(Math.random() * AI_FUN.length)], { sub: true, reply: true }); d.express('happy', 2.5); O.type = 'talk'; O.t = 3; break; }
+        if (O.stage === 0) { if (go(TP.x + dx / (r || 1) * 3, TP.z + dz / (r || 1) * 3, .6, r > 10)) { O.stage = 1; O.s = 0; } }
+        else {
+          // run straight in and jump: the springs do the rest
+          d.want.x = -dx / (r || 1); d.want.z = -dz / (r || 1); d.faceTo = null; d.want.speed = walk * 1.6;
+          if (r < 2.7 && !d.air) d.wantJump = true;
+          if (O.s > 6) { O.stage = 0; O.stuck = (O.stuck || 0) + 1; }
+        }
+        break;
+      }
+      case 'pickup': case 'bring': case 'push': {
+        const b = O.b; if (!b || !world.bodies.includes(b) || (b.heldBy && b.heldBy !== d)) { AI.end(d); break; }
+        if (O.stage === 2 && !(d.hold && d.hold.body === b)) O.stage = 0; // dropped it on the way: back for it
+        if (O.stage === 0) {
+          if (go(b.position.x, b.position.z, O.type === 'push' ? 1.15 : 1.05, Math.hypot(b.position.x - pel.x, b.position.z - pel.z) > 8)) { d.faceTo = Math.atan2(b.position.x - pel.x, b.position.z - pel.z); if (Math.abs(wrapA(d.faceTo - d.yaw)) < .4) O.stage = 1; }
+        } else if (O.stage === 1) {
+          if (O.type === 'push') {
+            d.pushT = .4; const fx = Math.sin(d.yaw), fz = Math.cos(d.yaw), k = Math.min(1, 40 / b.mass);
+            b.velocity.x += fx * 7 * k; b.velocity.y += 1.5 * k; b.velocity.z += fz * 7 * k; b.wakeUp(); sfx.smack(b.position); O.type = 'talk'; O.t = 2.5; break;
+          }
+          if (!pickUp(d, b)) { AI.speak(d, b.mass > 45 ? "That's way too heavy." : "I can't lift that.", { sub: true, reply: true }); AI.end(d); break; }
+          A.carry = b; if (O.type === 'pickup') { O.type = 'stay'; O.t = 20; } else { O.stage = 2; }
+        } else if (go(q.x, q.z, 1.6, Math.hypot(q.x - pel.x, q.z - pel.z) > 8)) { face(); A.carry = null; letGo(d); O.type = 'talk'; O.t = 4; if (Math.random() < .8) AI.speak(d, 'Here you go.', { sub: true, reply: true }); }
+        break;
+      }
+      case 'help': {
+        const o = O.o; if (!o || o.dead || !o.mind && !o.player) { AI.end(d); break; }
+        const p = o.parts.pelvis.position;
+        if (O.stage === 0) { if (go(p.x, p.z, 1.05, Math.hypot(p.x - pel.x, p.z - pel.z) > 4)) { O.stage = 1; O.s = 0; d.faceTo = Math.atan2(p.x - pel.x, p.z - pel.z); } break; }
+        d.want.speed = 0; d.faceTo = Math.atan2(p.x - pel.x, p.z - pel.z); Mind.glance(d, p.x, p.y, p.z, .4);
+        if (O.stage === 1 && O.s > 1.8) {
+          O.stage = 2; const OA = o.player ? null : AI.of(o);
+          if (o.deceased) { AI.feel(d, 'sad', .8); d.express('sad', 4); AI.speak(d, "Oh no... they're gone.", { sub: true, reply: true }); }
+          else {
+            if (o.ko) o.wakeUp(); else if (o.state === 'down' || o.state === 'flop') o.setState('getup');
+            for (const n of PART_NAMES) if (!o.lost[n]) o.cond[n] = Math.min(100, o.cond[n] + 18);
+            if (o.bleeds) o.bleeds = o.bleeds.filter(b => b.w); o.stamina = Math.min(100, (o.stamina || 0) + 30);
+            if (OA) AI.felt(o, 'helped');
+            AI.speak(d, o.player ? 'Up you get. You okay?' : `There you go, ${OA.name}.`, { sub: true, reply: true }); d.express('happy', 2);
+          }
+          O.type = 'talk'; O.t = 3;
+        }
+        break;
+      }
+      default: AI.end(d);
+    }
+  },
+  // ---- on their own: people who remember you, people who use things, people who go to help
+  idle(d) {
+    if (!player || d.inCar) return false;
+    const A = AI.of(d), P = d.persona, pel = d.parts.pelvis.position, q = player.parts.pelvis.position, dist = Math.hypot(q.x - pel.x, q.z - pel.z);
+    if (dist < 8 && A.mem.trust < -.45 && !player.ko) {
+      if (P.timid > .4 || A.emo.fear > .4) { Mind.flee(d, q.x, q.z, 5); if (simT - A.greetT > 20) { A.greetT = simT; AI.speak(d, A.mem.knowsName ? `Stay away from me, ${store.get('playerName', '')}!` : 'Stay away from me!', { sub: true }); } return true; }
+      if (P.angry && Math.random() < .3) { d.mind.mode = 'fight'; d.mind.t = 12; d.mind.swingT = 1; AI.speak(d, 'You again? Come here!', { sub: true }); return true; }
+    }
+    if (dist < 5 && A.mem.met && simT - A.greetT > 120 && Math.random() < .5) {
+      A.greetT = simT; const n = A.mem.knowsName ? store.get('playerName', '') : '';
+      AI.speak(d, A.mem.trust > .3 ? `Hey${n ? ' ' + n : ''}! Good to see you.` : A.mem.trust < -.2 ? `Oh. It's you${n ? ', ' + n : ''}.` : `Hi${n ? ' ' + n : ''}.`, { sub: true });
+      Mind.glance(d, player.parts.head.position.x, player.parts.head.position.y, player.parts.head.position.z, 2.5); d.express(A.mem.trust < -.2 ? 'angry' : 'happy', 1.5);
+    }
+    // play: the show-offs and the curious go and bounce, or knock a ball about
+    if (Math.random() < (P.name === 'Show-off' ? .12 : (P.curious || 0) * .05) && d.avg() > 70 && !d.staff && !(d.job && d.job.def && d.job.def.patrol)) {
+      if (Math.random() < .55 && Math.hypot(TP.x - pel.x, TP.z - pel.z) < 45) { AI.order(d, 'trampoline', 35, { b0: simT }); return true; }
+      const b = AI.bodies().find(b => (aiKind(b) === 'ball' || aiKind(b) === 'cone') && !b.heldBy && Math.hypot(b.position.x - pel.x, b.position.z - pel.z) < 14);
+      if (b) { AI.order(d, 'push', 15, { b }); return true; }
+    }
+    return false;
+  },
+  // someone nearby went down hard: everyone near looks, and a kind one goes over to help
+  accident(v) {
+    if (!v || v.player || simT - (v.aiAcc || -99) < 20) return; v.aiAcc = simT;
+    const p = v.parts.pelvis.position; let helper = null;
+    for (const d of dummies) {
+      if (d === v || d.player || !d.mind || d.ko || d.deceased || !d.active || d.mind.mode === 'fight' || d.mind.mode === 'flee') continue;
+      const q = d.parts.pelvis.position; if (Math.hypot(q.x - p.x, q.z - p.z) > 10) continue;
+      Mind.glance(d, p.x, p.y, p.z, 2); AI.feel(d, 'surprise', .5); AI.feel(d, 'fear', .15);
+      if (!helper && (d.persona.name === 'Cheerful' || d.persona.name === 'Curious' || (d.job && d.job.def && d.job.def.patrol)) && (d.mind.mode === 'idle' || d.mind.mode === 'walk' || d.mind.mode === 'chat')) helper = d;
+    }
+    if (helper && Math.random() < .7) { AI.order(helper, 'help', 25, { o: v }); AI.speak(helper, `Whoa! ${AI.of(v).name}, are you okay?`, { sub: true }); }
+  },
+  // ---- the offline brain: plain commands understood without Claude, answered in character
+  local(d, text, ctx) {
+    const t = text.toLowerCase(), A = AI.of(d), P = d.persona.name, hurt = d.avg() < 60, scared = A.emo.fear > .5 || A.mem.trust < -.4;
+    const pick = a => a[Math.floor(Math.random() * a.length)], focus = ctx.things.find(x => x.focus) || ctx.things[0];
+    const yes = { Cheerful: ['Sure thing!', 'Happy to!', 'You got it!'], Grumpy: ['Fine. Whatever.', 'Ugh, okay.', "If I must."], Nervous: ['O-okay...', 'Um, sure, okay.', "If you say so..."], Curious: ['Ooh, alright!', 'Sure, why not?', 'Interesting. Okay!'], 'Show-off': ['Watch this!', 'Easy!', 'No problem, watch me.'], Sleepy: ['*yawn* okay...', 'Mm, fine.', 'Sure... slowly.'] }[P] || ['Okay.'];
+    const no = { Cheerful: ["Sorry, I'd rather not."], Grumpy: ['No way.', 'Not happening.'], Nervous: ["I-I can't, sorry!"], Curious: ["Hmm, I don't think so."], 'Show-off': ['Nah, beneath me.'], Sleepy: ['Too tired...'] }[P] || ['No.'];
+    const r = (say, action = 'none', target = null, emotion = 'neutral', extra = {}) => Object.assign({ say, emotion, action, target, remember: null, player_name: null, trust: 0, rejected: null }, extra);
+    const m = t.match(/\b(?:my name is|i'm called|call me|i am)\s+([a-z][a-z'-]{1,19})\b/);
+    if (m && !/^(hurt|ok|okay|fine|sorry|not|here|so|just|a|the|going|back)$/.test(m[1])) { const n = m[1][0].toUpperCase() + m[1].slice(1); return r(`Nice to meet you, ${n}. I'm ${A.name}.`, 'none', null, 'happy', { player_name: n, trust: .05 }); }
+    if (/\b(fight me|let'?s fight|come at me|put (your|'?em) (fists|hands) up|wanna fight)\b/.test(t)) return P === 'Nervous' || hurt ? r(pick(no), 'flee', null, 'fear') : r(P === 'Show-off' || P === 'Grumpy' ? "You asked for it!" : 'Alright, fists up!', 'fight', null, 'angry', { trust: -.05 });
+    if (/\b(run away|go away|get lost|leave me|scram|flee|run!|get out of here)\b/.test(t)) return r(P === 'Grumpy' ? 'Fine, I\'m going!' : 'Okay, okay, I\'m going!', 'flee', null, P === 'Grumpy' ? 'angry' : 'fear', { trust: -.05 });
+    if (/\b(are you (hurt|ok|okay|alright|injured)|you ok|you okay|does it hurt|how do you feel|how are you)\b/.test(t)) {
+      const hl = AI.health(d); return hurt ? r(`Not really... my ${hl.split(',')[0].replace(/ (badly hurt|sore|gone)$/, '')} hurts.`, 'show_wound', null, 'pain') : r(scared ? "I'm okay, just a bit shaken." : `I'm ${P === 'Grumpy' ? 'fine, no thanks to this place' : 'doing great, thanks'}!`, 'none', null, scared ? 'fear' : 'happy');
+    }
+    if (scared && !/sorry|friend|didn'?t mean/.test(t)) return r(pick(["Stay away from me!", "Why should I listen to you?", "Leave me alone!"]), 'none', null, 'fear');
+    if (/\b(sorry|apolog)/.test(t)) return r(A.mem.trust < 0 ? 'Hmph. Okay. Just don\'t do it again.' : 'No worries.', 'none', null, 'neutral', { trust: .15 });
+    if (/\bfollow( me)?\b|come with me|let'?s go\b|walk with me/.test(t)) return r(pick(yes), 'follow', null, 'happy', { trust: .02 });
+    if (/\bcome (here|over|to me|back)\b|over here\b|get over here/.test(t)) return r(pick(yes), 'come', null, 'neutral');
+    if (/\b(stop|stay|wait|halt|freeze|stand still)\b/.test(t)) return r(pick(['Okay, staying here.', 'Right here.', 'Stopped.']), 'stay');
+    if (/\b(sit|take a seat|have a seat)\b/.test(t)) return P === 'Show-off' && Math.random() < .3 ? r(pick(no)) : r(P === 'Sleepy' ? 'Finally, a rest.' : pick(yes), 'sit', null, 'happy');
+    if (/trampoline|bounce/.test(t)) return hurt ? r("I'm too hurt for that.", 'none', null, 'pain') : r(P === 'Show-off' ? 'Watch my moves!' : pick(yes), 'trampoline', null, 'happy');
+    if (/\bjump\b/.test(t)) return r(pick(yes), 'jump', null, 'happy');
+    if (/\b(drop|put (it|that) down|let (it )?go)\b/.test(t)) return r('Okay, putting it down.', 'drop');
+    if (/\bthrow\b/.test(t)) return r('Heads up!', 'throw', null, 'happy');
+    const thingRe = /\b(box|crate|ball|barrel|chair|cone|cart|rock|thing|that|it|this)\b/, kindOf = w => ({ crate: 'box' })[w] || w, findThing = () => { const w = (t.match(thingRe) || [])[1]; const k = w && kindOf(w); return (k && !/^(thing|that|it|this)$/.test(k) && ctx.things.find(x => x.kind === k && x.focus)) || (k && ctx.things.find(x => x.kind === k)) || focus; };
+    if (/\b(bring|fetch|give me)\b/.test(t)) { const th = findThing(); return th ? r(pick(yes), 'bring', th.id) : r("Bring what? I don't see it.", 'none', null, 'confused'); }
+    if (/\b(pick (it |that |this )?up|lift|grab|carry)\b/.test(t)) { const th = findThing(); return th ? r(pick(yes), 'pickup', th.id) : r("Pick up what?", 'none', null, 'confused'); }
+    if (/\b(push|shove|kick)\b/.test(t)) { const th = findThing(); return th ? r(pick(yes), 'push', th.id) : r('Push what?', 'none', null, 'confused'); }
+    if (/\bhelp\b/.test(t)) {
+      const who = ctx.people.find(p => t.includes(p.name.toLowerCase())) || ctx.people.find(p => /knocked out|lying|hurt/.test(p.state) && !/dead/.test(p.state));
+      return who ? r(`On it, I'll help ${who.name}.`, 'help', who.id, 'neutral') : r('Help who? Everyone looks fine.', 'none', null, 'confused');
+    }
+    const place = ctx.places.find(p => t.includes(p.replace(/_/g, ' '))); if (place && /\b(go|walk|run|head)\b/.test(t)) return r(pick(yes), 'goto', place);
+    if (/\b(what'?s|what is) your name|who are you\b/.test(t)) return r(`I'm ${A.name}${Jobs.title(d) ? ', the ' + Jobs.title(d).toLowerCase() : ''}.`, 'none', null, 'happy');
+    if (/\b(hi|hello|hey|yo|howdy|good (morning|afternoon|evening))\b/.test(t)) return r(A.mem.met ? `Hey${A.mem.knowsName ? ' ' + store.get('playerName', '') : ''}, you again!` : `Hi! I'm ${A.name}.`, 'none', null, 'happy');
+    if (/\b(thank|thanks|cheers)\b/.test(t)) return r('Any time!', 'none', null, 'happy', { trust: .05 });
+    if (/\b(you'?re|you are) (great|awesome|cool|nice|the best|amazing)\b|\bi like you\b/.test(t)) return r(P === 'Grumpy' ? 'Hmph. Thanks, I guess.' : 'Aw, thanks!', 'none', null, 'happy', { trust: .1 });
+    if (/\b(stupid|idiot|hate you|ugly|loser|dumb)\b/.test(t)) return r(P === 'Nervous' ? 'Oh... okay...' : 'Rude!', 'none', null, P === 'Nervous' ? 'sad' : 'angry', { trust: -.15 });
+    return r(pick({ Cheerful: ["Ha, I'm not sure what you mean, but I like your energy!"], Grumpy: ["What are you on about?"], Nervous: ["Um... sorry, what?"], Curious: ["Hmm, what do you mean by that?"], 'Show-off': ['Sure, whatever you say. Watch this, though!'], Sleepy: ['Huh? Sorry, I zoned out.'] }[P] || ['Hm?']), 'none', null, 'confused');
+  },
+  // ---- saying it: bubble, subtitles, voice and lips
+  speak(d, text, o = {}) {
+    if (!d || d.dead) return; const A = AI.of(d);
+    let b = d.bubble; if (!b) { b = d.bubble = document.createElement('div'); bubbleBox.append(b); }
+    b.className = 'bub ai on'; b.textContent = text; d.bubbleT = Math.max(2.8, 1.8 + text.length * .065); d.sayT = simT + d.bubbleT + 1;
+    if (o.sub !== false) AI.sub(A.name, text, d.bubbleT);
+    A.talk = { text, t0: performance.now(), ms: 0, live: false, cps: 13.5 * A.rate, end: performance.now() + text.length / (13.5 * A.rate) * 1000 + 300 };
+    if (!o.reply && AI.speaker && AI.speaker !== d && AI.speaker.ai && AI.speaker.ai.talk && performance.now() < AI.speaker.ai.talk.end) return;
+    AI.voice(d, text, !!o.reply);
+  },
+  voice(d, text, asked) {
+    const A = AI.of(d); if (!AI.voiceOn || muted || AI.listening) return;
+    AI.speaker = d;
+    if (AI.tts && asked) {
+      A.talk.live = true; A.talk.t0 = performance.now();
+      if (window.speechSynthesis) try { speechSynthesis.cancel(); } catch (e) {}
+      const T = A.talk; AI.tts.speak(text, { voice: A.voice, rate: A.rate }).then(() => { if (A.talk === T) T.end = performance.now(); }).catch(e => { if (A.talk === T) T.live = false; if (e && e.code === 'not_granted') { AI.tts = null; AI.status(); } });
+      return;
+    }
+    const S = window.speechSynthesis; if (!S || !window.SpeechSynthesisUtterance) return;
+    if (AI.tts && AI.speaker === d && !asked) try { AI.tts.stop(); } catch (e) {}
+    try {
+      S.cancel(); const u = new SpeechSynthesisUtterance(text), vs = S.getVoices().filter(v => /^en/i.test(v.lang));
+      if (vs.length) u.voice = vs[(d.id * 3) % vs.length]; u.pitch = A.pitch; u.rate = A.rate; u.volume = .9;
+      u.onboundary = e => { if (A.talk) { A.talk.ci = e.charIndex; A.talk.ciT = performance.now(); } };
+      u.onend = () => { if (A.talk) A.talk.end = performance.now(); };
+      A.talk.live = true; S.speak(u);
+    } catch (e) {}
+  },
+  hush() { if (AI.tts) try { AI.tts.stop(); } catch (e) {} if (window.speechSynthesis) try { speechSynthesis.cancel(); } catch (e) {} if (AI.speaker && AI.speaker.ai && AI.speaker.ai.talk) AI.speaker.ai.talk.end = performance.now(); },
+  // ambient lines (pushed, hurt, chatting) are voiced too, when you're close and nobody is mid-sentence
+  heard(d, text) {
+    if (!player || d.player || !AI.voiceOn || muted || AI.listening || simT < AI.nextBark) return;
+    const p = d.parts.pelvis.position, q = player.parts.pelvis.position; if (Math.hypot(p.x - q.x, p.z - q.z) > 9) return;
+    if (AI.speaker && AI.speaker.ai && AI.speaker.ai.talk && performance.now() < AI.speaker.ai.talk.end) return;
+    AI.nextBark = simT + 4; const A = AI.of(d); d.bubble.classList.add('ai');
+    A.talk = { text, t0: performance.now(), ms: 0, live: false, cps: 13.5 * A.rate, end: performance.now() + text.length / (13.5 * A.rate) * 1000 + 300 };
+    AI.voice(d, text, false);
+  },
+  sub(who, text, t) { const S = AI.el.subs; S.hidden = false; AI.el.subWho.textContent = who + ':'; AI.el.subTxt.textContent = ' ' + text; S.classList.toggle('you', who === 'You'); AI.subT = Math.max(1.5, t) + 1; },
+  // the dots while they think
+  think3(d) { let b = d.bubble; if (!b) { b = d.bubble = document.createElement('div'); bubbleBox.append(b); } b.className = 'bub ai think on'; b.textContent = '…'; d.bubbleT = 30; },
+  lips(d, now) {
+    const T = d.ai.talk, F = d.face; if (!T) { F.lip = null; return; }
+    if (now > T.end || d.ko || d.deceased) { d.ai.talk = null; F.lip = null; return; }
+    let i = T.ci != null ? T.ci + (now - T.ciT) / 1000 * T.cps : (T.live && AI.tts && AI.speaker === d && T.ms ? T.ms : now - T.t0) / 1000 * T.cps;
+    i = Math.floor(i); const c = (T.text[i] || ' ').toLowerCase();
+    const target = /[aeiouy]/.test(c) ? (/[ao]/.test(c) ? .85 : .6) : /[a-z]/.test(c) ? (/[mbp]/.test(c) ? .02 : .22) : .04;
+    F.lip = (F.lip == null ? 0 : F.lip) + (target - (F.lip || 0)) * .45;
+  },
+  frame(dt) {
+    if (!player) return; const now = performance.now(), q = player.parts.pelvis.position;
+    for (const d of dummies) {
+      if (d.player || !d.mind) continue; const A = AI.of(d);
+      if (!d.far) AI.tickFeel(d, dt);
+      if (A.talk || d.face.lip != null) AI.lips(d, now);
+      const O = A.order; if (O && d.mind.mode !== 'ai') A.order = null;
+      if ((O && (O.type === 'listen' || O.type === 'talk' || (A.talk && O.type !== 'follow'))) || (A.talk && Math.hypot(d.parts.pelvis.position.x - q.x, d.parts.pelvis.position.z - q.z) < 12)) { const h = player.parts.head.position; if (!O || O.type === 'listen' || O.type === 'talk' || O.type === 'stay') Mind.glance(d, h.x, h.y, h.z, .3); }
+    }
+    // gossip: two people chatting share your name
+    if ((AI.gossipT = (AI.gossipT || 0) - dt) <= 0) {
+      AI.gossipT = 2;
+      for (const d of dummies) { const o = d.mind && d.mind.mode === 'chat' && d.mind.mate; if (!o || !d.ai || !o.ai) continue; if (d.ai.mem.knowsName && !o.ai.mem.knowsName && Math.random() < .25) { o.ai.mem.knowsName = true; AI.save(); } }
+    }
+    if (AI.subT > 0 && (AI.subT -= dt) <= 0) AI.el.subs.hidden = true;
+    if (AI.listening) { AI.el.waves.style.setProperty('--lv', (.35 + Math.random() * .65).toFixed(2)); const d = AI.to; if (d && d.ai) { const h = player.parts.head.position; Mind.glance(d, h.x, h.y, h.z, .3); } }
+  },
+  // ---- listening
+  micDown() {
+    if (AI.listening || !player) return;
+    AI.hush(); AI.fin = ''; AI.partial = '';
+    const d = AI.to = AI.pick(); if (d && !d.ko && d.active) { AI.order(d, 'listen', 30); d.express('surprised', .6); }
+    const who = d ? AI.of(d).name : null;
+    AI.el.lsWho.textContent = who ? `Talking to ${who}` : 'Nobody close: face someone, or say a name';
+    AI.el.lsTxt.textContent = ''; AI.el.lsTxt.dataset.ph = 'Listening…';
+    if (AI.dict) {
+      AI.listening = true; AI.ui(true);
+      AI.dict.start().catch(e => { AI.listening = false; AI.ui(false); if (e && e.code === 'not_granted') { AI.dict = null; AI.status(); } AI.openBar("Voice isn't allowed here: type it instead"); });
+      return;
+    }
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (SR) {
+      try {
+        const r = AI.sr = new SR(); r.lang = navigator.language || 'en-US'; r.interimResults = true; r.continuous = true;
+        r.onresult = e => { let fin = '', part = ''; for (let i = 0; i < e.results.length; i++) (e.results[i].isFinal ? (fin += e.results[i][0].transcript + ' ') : (part += e.results[i][0].transcript)); AI.fin = fin.trim(); AI.partial = part; AI.el.lsTxt.textContent = (AI.fin + ' ' + part).trim(); };
+        r.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { AI.sr = null; AI.noSR = true; AI.listening = false; AI.ui(false); AI.openBar("Voice isn't allowed here: type it instead"); } };
+        r.onend = () => { if (AI.srDone) AI.srDone(); };
+        r.start(); AI.listening = true; AI.ui(true); return;
+      } catch (e) {}
+    }
+    AI.openBar("Voice input isn't available in this browser: type it instead");
+  },
+  async micUp(cancel) {
+    if (!AI.listening) return; AI.listening = false; AI.ui(false);
+    if (AI.dict) { try { await AI.dict.stop(); } catch (e) {} }
+    else if (AI.sr) { const r = AI.sr; await new Promise(res => { AI.srDone = res; try { r.stop(); } catch (e) { res(); } setTimeout(res, 1500); }); AI.srDone = null; }
+    const text = (AI.fin + ' ' + (AI.dict ? '' : AI.partial)).trim();
+    const d = AI.to; AI.to = null;
+    if (cancel) { if (d && d.ai && d.ai.order && d.ai.order.type === 'listen') AI.end(d); return; }
+    if (!text) { if (d && d.ai && d.ai.order && d.ai.order.type === 'listen') AI.end(d); toast("Didn't catch that. Hold the mic while you speak", 'small'); return; }
+    AI.send(text, d);
+  },
+  ui(on) { AI.el.mic.classList.toggle('on', on); AI.el.mic.setAttribute('aria-pressed', on); AI.el.ls.hidden = !on; AI.talking(); },
+  talking() { document.body.classList.toggle('talking', !AI.el.ls.hidden || !AI.el.bar.hidden); },
+  openBar(msg) {
+    const B = AI.el.bar; B.hidden = false; AI.talking(); AI.el.barNote.textContent = msg || ''; AI.status();
+    const d = AI.pick(); AI.el.inp.placeholder = d ? `Say something to ${AI.of(d).name}…` : 'Say something (face someone, or use their name)…';
+    setTimeout(() => AI.el.inp.focus(), 30);
+  },
+  closeBar() { AI.el.bar.hidden = true; AI.talking(); AI.el.inp.blur(); },
+  submit() { const v = AI.el.inp.value.trim(); if (!v) return; AI.el.inp.value = ''; AI.closeBar(); AI.send(v); },
+  status() {
+    const on = (AI.sample || AI.server) && !AI.off; AI.brain = on ? (AI.sample ? 'Claude' : 'server') : 'offline';
+    AI.el.chip.textContent = on ? 'Claude' : 'Offline replies'; AI.el.chip.classList.toggle('off', !on);
+    AI.el.chip.title = on ? 'People answer with Claude' : 'Claude is not available here: people understand simple commands';
+    AI.el.vo.setAttribute('aria-pressed', AI.voiceOn); AI.el.vo.textContent = AI.voiceOn ? 'Voices on' : 'Voices off';
+  },
+  reset() { for (const d of dummies) if (d.ai) { d.ai.order = null; d.ai.talk = null; d.face.lip = null; d.ai.hist = []; } AI.hush(); },
+};
+const _aiV = new THREE.Vector3();
+// what each loose thing is, for people to talk about it
+const _aiKinds = new Map();
+function aiKind(b) {
+  let k = _aiKinds.get(b); if (k) return k;
+  const S = b.shapes;
+  if (b.crate) k = 'box';
+  else if (crates.includes(b)) k = 'traffic cone';
+  else if (S.length === 1 && S[0] instanceof CANNON.Sphere) k = S[0].radius < .45 ? 'ball' : 'rock';
+  else if (S.some(s => s instanceof CANNON.Cylinder) && S.length <= 2) k = 'barrel';
+  else if (S.length >= 5 && b.mass <= 8) k = 'chair';
+  else if (S.length >= 5) k = 'cart';
+  else if (S.length === 1 && S[0] instanceof CANNON.Box && b.mass >= 25) k = 'plank';
+  else k = 'thing';
+  _aiKinds.set(b, k); return k;
+}
+function AI_PLACES() {
+  return AI._places || (AI._places = { trampoline: TP, grill: GRILL, seesaw: SEESAW, punching_bag: BAG, launch_pad: LP, target: TARGET, giant_fan: FAN, crate_stack: CR, climbing_tower: TOWER, building_site: WORKSITE, parcels: PARCELS, gas_station: { x: GAS.door.x, z: GAS.shop.z1 + 3 }, lift: LIFT, yard_middle: { x: 0, z: 0 } });
+}
+// ---- the page's parts
+AI.el = { mic: $('#bMic'), key: $('#bKey'), ls: $('#listen'), lsWho: $('#lsWho'), lsTxt: $('#lsTxt'), waves: $('#lsWaves'), bar: $('#talkBar'), inp: $('#tbIn'), barNote: $('#tbNote'), chip: $('#tbChip'), vo: $('#tbVoice'), subs: $('#subs'), subWho: $('#subWho'), subTxt: $('#subTxt') };
+{
+  const mic = AI.el.mic; let pid = null;
+  mic.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (pid != null) return; pid = e.pointerId; try { mic.setPointerCapture(pid); } catch (er) {} initAudio(); AI.micDown(); });
+  const up = e => { if (e.pointerId !== pid) return; pid = null; AI.micUp(e.type === 'pointercancel'); };
+  mic.addEventListener('pointerup', up); mic.addEventListener('pointercancel', up); mic.addEventListener('contextmenu', e => e.preventDefault());
+  onPress(AI.el.key, () => AI.el.bar.hidden ? AI.openBar() : AI.closeBar());
+  $('#tbSend').addEventListener('click', () => AI.submit());
+  $('#tbX').addEventListener('click', () => AI.closeBar());
+  AI.el.vo.addEventListener('click', () => { AI.voiceOn = !AI.voiceOn; store.set('npcVoices', AI.voiceOn); if (!AI.voiceOn) AI.hush(); AI.status(); });
+  AI.el.inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); AI.submit(); } else if (e.key === 'Escape') AI.closeBar(); });
+  AI.el.inp.addEventListener('keyup', e => e.stopPropagation());
+  // what this page may use: Claude for the words, the viewer's dictation and Claude's voices; or the game's own server
+  const C = window.claude;
+  if (C && C.use) {
+    C.use('sample').then(s => { AI.sample = s; AI.status(); }).catch(() => {});
+    C.use('dictation').then(x => { AI.dict = x; if (x) { x.onPartial(({ text }) => { AI.partial = text; AI.el.lsTxt.textContent = (AI.fin + ' ' + text).trim(); }); x.onFinal(({ text }) => { AI.fin = (AI.fin + ' ' + text).trim(); AI.partial = ''; AI.el.lsTxt.textContent = AI.fin; }); x.onState(({ state }) => { if (state === 'idle' && AI.listening) AI.micUp(); }); } }).catch(() => {});
+    C.use('tts').then(x => { AI.tts = x; if (x) { x.onPosition(({ ms }) => { const d = AI.speaker; if (d && d.ai && d.ai.talk) d.ai.talk.ms = ms; }); x.onState(({ state }) => { if (state === 'idle') { const d = AI.speaker; if (d && d.ai && d.ai.talk && d.ai.talk.live) d.ai.talk.end = Math.min(d.ai.talk.end, performance.now() + 120); } }); } }).catch(() => {});
+  } else if (/^https?:$/.test(location.protocol)) fetch('api/npc').then(r => r.ok ? r.json() : null).then(j => { if (j && j.ok) { AI.server = true; AI.status(); } }).catch(() => {});
+  AI.status();
+}
+// what happens to people feeds their feelings and their memory of you
+{
+  const P = Dummy.prototype, byYou = d => player && !player.dead && player.parts.pelvis.position.distanceTo(d.parts.pelvis.position) < 3.2;
+  const sh = P.shove; P.shove = function (fx, fz, power) { const r = sh.call(this, fx, fz, power); if (!this.player) AI.felt(this, 'shove', player && player.pushT > 0 && byYou(this)); return r; };
+  const fa = P.fall; P.fall = function (t) { const was = this.state; const r = fa.call(this, t); if (!this.player && this.mind && was !== 'down' && this.state === 'down') { const fun = simT - (this.lastBounce ?? -99) < .05; AI.felt(this, fun ? 'bounce' : 'fall'); if (!fun && t >= 1.2) AI.accident(this); } return r; };
+  const hu = P.hurt; P.hurt = function (part, dmg, how) { const r = hu.call(this, part, dmg, how); if (!this.player && dmg > 0) AI.felt(this, how === 'shot' ? 'shot' : how === 'blade' ? 'cut' : 'hurt', (how === 'shot' || how === 'blade') && player && !!heldWpn() && heldWpn() !== 'grab'); return r; };
+  const ko = P.knockout; P.knockout = function () { const was = this.ko; const r = ko.call(this); if (!this.player && !was) { AI.felt(this, 'ko', byYou(this)); AI.accident(this); } return r; };
+  const pv = Mind.provoke; Mind.provoke = d => { AI.felt(d, 'punched', true); return pv(d); };
+}
+
+// what they're up to and how they feel, over their heads and in the scanner
+{
+  const jm = Jobs.mood, jf = Jobs.scanFx;
+  const ORD = { follow: ['Following you', 'heart'], come: ['Coming over', null], stay: ['Waiting', null], listen: ['Listening to you', null], talk: ['Talking to you', null], trampoline: ['Off to bounce', 'heart'], pickup: ['Fetching something', 'gear'], bring: ['Bringing you something', 'gear'], push: ['Pushing something', 'gear'], help: ['Helping someone', 'heart'], goto: ['On the way', null], squat: ['Crouching', null] };
+  const EMO = { happy: ['Happy', 'heart'], sad: ['Sad', 'sad'], angry: ['Angry', 'angry'], fear: ['Scared', 'scared'], surprise: ['Surprised', 'alert'], confused: ['Confused', 'huh'], pain: ['In pain', 'sad'] };
+  Jobs.mood = function (d) {
+    const r = jm.call(Jobs, d), A = d.ai;
+    if (!A || d.player || d.ko || d.deceased || d.dead || !d.active) return r;
+    if (A.thinking) return ['Thinking', 'huh'];
+    if (A.order && d.mind.mode === 'ai' && ORD[A.order.type]) return ORD[A.order.type];
+    const e = AI.top(d); if (e !== 'neutral' && A.emo[e] > .55 && !/^(Angry|Alert|Serving you)$/.test(r[0])) return EMO[e];
+    return r;
+  };
+  Jobs.scanFx = function (d) {
+    const out = jf.call(Jobs, d), A = d.ai; if (!A || d.player || d.deceased) return out;
+    const e = AI.top(d); if (e !== 'neutral' && !out.some(o => o[0] === EMO[e][0])) out.push([EMO[e][0], '', 'How they feel right now']);
+    const t = A.mem.trust; out.push([t > .45 ? 'Likes you a lot' : t > .15 ? 'Likes you' : t < -.45 ? "Can't stand you" : t < -.15 ? "Doesn't trust you" : A.mem.met ? 'Knows you' : 'Never met you', '', 'What they think of you']);
+    if (A.mem.notes.length) out.push([`Remembers ${A.mem.notes.length} thing${A.mem.notes.length > 1 ? 's' : ''} about you`, '', 'Their memory of you']);
+    return out;
+  };
+}
+// the made faces are painted on: where each one's mouth and brows are (heights measured on each model against a ruler;
+// how far forward, from the head's own shape), so a mouth can open over the painted one and brows can tilt with the mood
+const MF_ROLE = { worker: [-.138, .007], chef: [-.144, -.027], hoodie: [-.155, null], varsity: [-.142, -.02], police: [-.154, -.018], scientist: [-.143, -.002], attendant: [-.169, -.041] };
+function MFACE(d) {
+  const K = d.model && d.model.userData.kit; if (!K) return null;
+  if (K.face !== undefined) return K.face;
+  try {
+    const [my, by] = MF_ROLE[d.look.role] || [-.145, -.02], g = K.geo, P = g.attributes.position, SI = g.attributes.skinIndex, SW = g.attributes.skinWeight, hi = K.idx.head, inv = K.inv[hi], v = new THREE.Vector3();
+    let mz = -9, bz = -9;
+    for (let i = 0; i < P.count; i++) {
+      let best = -1, bw = 0; for (let k = 0; k < 4; k++) { const w = SW.getComponent(i, k); if (w > bw) { bw = w; best = SI.getComponent(i, k); } }
+      if (best !== hi) continue;
+      v.fromBufferAttribute(P, i).applyMatrix4(inv);
+      if (Math.abs(v.x) < .03 && Math.abs(v.y - my) < .015) mz = Math.max(mz, v.z);
+      if (by != null && Math.abs(Math.abs(v.x) - .062) < .02 && Math.abs(v.y - by) < .012) bz = Math.max(bz, v.z);
+    }
+    const H = 1.1; // (the head's matrix carries the drawn head's size: undo it)
+    K.face = mz > .03 ? { my: my / H, mz: (mz + .005) / H, by: (by ?? 0) / H, bx: .062 / H, bz: (bz + .005) / H, brow: by != null && bz > .03 } : null;
+  } catch (e) { K.face = null; }
+  return K.face;
+}
+// ---- the tidy buttons: which ones wait in the row that More opens, and opening and closing it
+// On foot that row holds Crouch, Push, Fall and View; with a weapon in hand Crouch is back beside Run (it does takedowns in a
+// fist fight), the mic shrinks to a small button, and the row holds Type and View.
+const HUD = {
+  open: false, t: 0, el: { right: $('#right'), tray: $('#moreTray'), more: $('#bMore'), jump: $('#jump') },
+  place(cmb) {
+    const E = HUD.el, into = cmb ? ['bKey', 'bView'] : ['bCrouch', 'bPush', 'bFlop', 'bView'];
+    for (const id of ['bCrouch', 'bPush', 'bFlop', 'bView', 'bKey']) { const b = $('#' + id); if (!into.includes(id) && b.parentElement !== E.right) E.right.insertBefore(b, E.jump); }
+    for (const id of into) E.tray.appendChild($('#' + id));
+    HUD.mark();
+  },
+  toggle(on = !HUD.open) {
+    HUD.open = on; HUD.el.tray.hidden = !on; HUD.el.more.setAttribute('aria-expanded', on); document.body.classList.toggle('trayOpen', on); HUD.mark();
+  },
+  // a yellow dot on More while something in the row is switched on (crouching, first person, lying flopped)
+  mark() { HUD.el.more.classList.toggle('act', !HUD.open && !!HUD.el.tray.querySelector('[aria-pressed="true"]')); },
+  frame(dt) { if ((HUD.t -= dt) < 0) { HUD.t = .25; HUD.mark(); } }
+};
+onPress(HUD.el.more, () => { initAudio(); hideHint(); HUD.toggle(); });
+// a button in the row did its thing: the row folds away again
+HUD.el.tray.addEventListener('click', e => { if (e.target.closest('button')) setTimeout(() => HUD.toggle(false), 150); });
+HUD.el.tray.addEventListener('pointerdown', e => { if (e.target.closest('#bPush')) setTimeout(() => HUD.toggle(false), 250); });
+HUD.place(false);
 function spawnStart() { player = new Dummy(0, 0, 0, Math.PI + cam.yaw, true); select(null); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + .3; spawnDummy(Math.cos(a) * 5.5, 0, Math.sin(a) * 5.5, a + rand(-.8, .8)); } Gas.spawn(); }
 
 // ================= loop
@@ -8847,7 +9677,7 @@ const STEP = 1 / 60, chainUp = new THREE.Vector3(0, 1, 0);
 let last = performance.now(), acc = 0, failed = false, scanT = 0;
 const flopBtn = $('#bFlop');
 function visuals(dt, t) {
-  stepParticles(dt); weaponVisuals(dt); phones(t); jobVisuals(dt, t); Gas.visuals(dt, t); carVisuals(dt, t); critterVisuals(dt, t); refreshDrive();
+  stepParticles(dt); weaponVisuals(dt); phones(t); jobVisuals(dt, t); Gas.visuals(dt, t); AI.frame(dt, t); HUD.frame(dt); carVisuals(dt, t); critterVisuals(dt, t); refreshDrive();
   for (let i = flashes.length - 1; i >= 0; i--) { const f = flashes[i]; f.t += dt; const k = f.t / .45; if (k >= 1) { scene.remove(f.m); f.m.material.dispose(); flashes.splice(i, 1); continue; } f.m.scale.setScalar(f.R * (.2 + k * .75)); f.m.material.opacity = .9 * (1 - k); }
   boomLight.intensity *= Math.exp(-dt * 9);
   FAN.blades.rotation.z -= dt * 14 * FAN.p;

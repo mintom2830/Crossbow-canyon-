@@ -1,0 +1,9 @@
+{
+  "name": "flop-lab-server",
+  "private": true,
+  "type": "module",
+  "description": "Serves Flop Lab and answers its people with Claude, keeping the API key on the server",
+  "scripts": { "start": "node npc-ai.mjs" },
+  "engines": { "node": ">=18" },
+  "dependencies": { "@anthropic-ai/sdk": "^1.20.0" }
+}

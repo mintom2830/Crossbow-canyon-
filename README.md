@@ -11,14 +11,16 @@ The people's 3D models are in `flop-lab/models/`, so serve the `flop-lab` folder
 
 - You play as the kid in the blue hoodie, blue cap and backpack. Move with WASD or the on-screen stick on phones. Drag to look around, and pinch or scroll to zoom.
   - Every button answers the moment a finger lands on it, so you can tap Run, Jump, Crouch, Aim or any other button while one thumb is on the stick, on Fire or dragging the view. (A phone only sends a normal tap while no other finger is on the screen, which is why buttons used to ignore you while you walked or shot.)
-- The buttons on the right:
+- The buttons on the right sit in a tidy cluster: Grab and Type, Run and More, and Jump beside the big glowing mic. **More** opens a row with View, Fall, Push and Crouch (it shows a yellow dot when one of those is switched on, such as Crouch). Use appears above Grab when there's something to use.
   - **Use** changes with what's around you. It says Sit next to a free bench or chair, Stand while sitting, Drop while carrying, Open or Close by the door, Punch by the punching bag, and Punch with empty hands when someone is right in front of you. Otherwise it uses your current tool on whoever or whatever is in front of you.
   - **Grab** picks up whatever is in front of you (a barrel, chair, ball, rock or another person) and becomes **Throw** while you carry it. Heavy crates are too heavy to lift; push them instead.
-  - **Push** shoves whoever is in front of you, and **Fall** makes you go limp.
-  - **View** blends smoothly between first person and the camera behind you. The camera pulls in when a wall gets in the way.
-  - **Crouch**, **Run**, and the big arrow to jump.
-- The buttons on the left are Revive (stand everyone back up, whole again), Scan (the body scanner), Tools (pick a tool) and Lab (reset the yard, unlock every tool, sound on or off, blood and gore on or off, full screen, how to play).
-- The game fills the screen on any phone, tablet or computer. The buttons, stick and bars scale with the screen: smaller on phones (about three quarters of their size on a phone held sideways), as before on tablets and laptops, a little larger on big monitors. On a tall, narrow screen the camera keeps a wider view across. **Full screen** in the Lab menu hides the browser's bars where the browser and the page's frame allow it; iPhones don't, so it isn't offered there.
+  - **Push** shoves whoever is in front of you, and **Fall** makes you go limp (both in the More row).
+  - **View** (in the More row) blends smoothly between first person and the camera behind you. The camera pulls in when a wall gets in the way.
+  - **Crouch** (in the More row), **Run**, and the arrow to jump.
+  - The big **mic** is for talking to people (hold it and speak), and **Type** (the chat bubble) lets you type instead. See [Talking to people](#talking-to-people).
+  - With a gun or a blade the cluster changes to a big Fire or Attack, Aim (or the blade's skill), Kick in a fist fight, Crouch, Run, Jump and a small mic; More then holds View and Type.
+- At the top left are three round buttons: **Menu** (reset the yard, unlock every tool, sound on or off, blood and gore on or off, full screen, how to play), **Scan** (the body scanner) and **Revive** (stand everyone back up, whole again). To change tools, tap the tool at the bottom of the screen (or press T).
+- The game fills the screen on any phone, tablet or computer. The buttons, stick and bars scale with the screen: smaller on phones (about three quarters of their size on a phone held sideways), as before on tablets and laptops, a little larger on big monitors. On a tall, narrow screen the camera keeps a wider view across. **Full screen** in the Menu hides the browser's bars where the browser and the page's frame allow it; iPhones don't, so it isn't offered there.
 - The tool you're holding sits at the bottom of the screen; tap it to pick another: Grab, Smack, Spawn, Cannon, Anvil, Bomb, Rocket, Balloon, Knife, Pistol, Shotgun, Sword. Tap a person or a prop to use it there, or press Use to use it on what's ahead.
 - Knock people out (KO) to unlock the bigger tools. The bar at the top shows the next tool and how many KOs it needs. Your KO count is saved in the browser.
 - Four weapons are free from the start: **Knife**, **Pistol**, **Shotgun** and **Sword**. You hold the one you pick in your hand, in third and first person.
@@ -57,7 +59,7 @@ The people's 3D models are in `flop-lab/models/`, so serve the `flop-lab` folder
 - Each blade has its own **skill**: the round orange button next to Attack, or B. The button shows the skill of the blade in your hand; after using it, it darkens and counts down the seconds until it is ready again. Each blade keeps its own count, so using one doesn't hold up the other.
   - **Sword: Spin.** You turn a full circle with the blade out at waist height and cut everyone around you, up to a little over 2 m away, who all fall down. Someone already lying on the ground is under the blade. Ready again after 5 seconds.
   - **Knife: Dash.** You dart about 4 m forward in a third of a second with the knife thrust out ahead, at whoever is standing in front of you (in first person, straight where you look), and slash everyone you pass: each is cut where the blade meets them (with gore on, an arm, a leg or the head can come off) and thrown aside, and about half of them fall. You go through people rather than crash into them, and stop short of a wall. Ready again after 4 seconds.
-- **Blood and gore** (on by default; switch it off in the Lab menu). It is cartoon-style: the blood is green, with no bones or insides.
+- **Blood and gore** (on by default; switch it off in the Menu). It is cartoon-style: the blood is green, with no bones or insides.
   - Other people can die for good: when the head, chest or stomach has nothing left, when the whole body is badly hurt, or when they bleed out. A dead person stays down, their heart stops on the scanner, and the KO still counts.
   - The knife takes off any arm, forearm, leg, foot or the head it hits in one slash, with everything further out (an arm takes the forearm with it). Tap the part you want. Someone lying down or crawling can be cut too.
   - People come apart piece by piece. A piece that is already off can be cut again at its next joint: a cut-off arm at the elbow; a leg at the knee, then the shin at the ankle. Each new piece gets green caps on both ends and can be grabbed and thrown on its own.
@@ -107,7 +109,7 @@ The people's 3D models are in `flop-lab/models/`, so serve the `flop-lab` folder
   - Workers work a shift, take a break, then go back to it. Each one holds their tool while they work.
   - People get hungry. They walk to the grill, wait at the counter, order, get a burger from the cook and eat it at the picnic table (or the café table if it's full), with the plate on the table in front of them. No cook at the grill means they bring their own.
   - People get tired, faster when they run about (the sleepy one fastest), and nap on a bench with their head nodding until they're rested.
-- An **icon over each head** shows what they're up to: ! alert (a loud noise, or the police on their way), ? confused (something to look into, or dizzy), Zzz resting, a gear working, a fork and knife eating or cooking, a heart happy and an anger mark fighting. The icons pop in, bob and grow a little with distance so you can read them across the yard. They hide while the person talks or films. Head icons in the Lab menu turns them off.
+- An **icon over each head** shows what they're up to: ! alert (a loud noise, or the police on their way), ? confused (something to look into, or dizzy), Zzz resting, a gear working, a fork and knife eating or cooking, a heart happy and an anger mark fighting. The icons pop in, bob and grow a little with distance so you can read them across the yard. They hide while the person talks or films. Head icons in the Menu turns them off.
 - The scanner names each person's job and shows their mood, and whether they're hungry or tired.
 - You can **punch** people. With empty hands (the Grab tool), walk up to someone and the Use button (E) turns into **Punch**, with a fist on it.
   - Each tap throws a jab with one hand, then the other, and your hands come up in a guard for a moment after. A punch lands on the head, chest or stomach, hurts, and rocks them back.
@@ -166,6 +168,36 @@ The people's 3D models are in `flop-lab/models/`, so serve the `flop-lab` folder
   - With empty hands, Use turns into **Pet** next to a dog or a cat: a dog sits and wags and follows you for longer; a cat purrs (unless you came running at it).
 - The body scanner shows a simple body diagram with each part's condition, plus stamina, balance and heart rate. It also lists the effects of injuries: a limp from a hurt leg, dizziness after a knock to the head, a weak arm, and being winded. Injuries heal over time, and faster while sitting. Nothing is graphic.
 - The scanner's tabs go inside whoever is scanned: Bones (31 named bones, front and back), Joints (cartilage, ligaments, tendons, fascia, joint capsules, synovial membrane and fluid, menisci, bursae, discs, periosteum, marrow), Muscles (37, front and back), Organs (32, grouped by body system), Nerves, Fat and soft tissue, Skin (its three layers, glands, follicles and cells), Layers (the trunk from the organs out to the clothes) and Build (which parts of a realistic 3D human this game really simulates). Tap a name or the picture to see what it does and how that part of this person is doing right now. Each structure takes the colour of the part it sits in, the heart beats at the person's heart rate, the lungs move with their breathing, and the skin shows their own skin tone and hair colour. The people in the yard look the same as always; none of this is drawn on them. Reproductive organs are left out: this is an all-ages slapstick game.
+
+### Talking to people
+
+- **Hold the mic** (or hold M) and speak, then let go to send. While it listens, the mic glows and sound waves move with your voice, and what it hears shows on screen as you speak. Tap **Type** (the chat bubble, or press Enter) to type instead.
+- The person you're facing answers, or the one you name ("Nia, come here"). They turn to look at you, their mouth moves with the words, their face shows how they feel, and what they say shows as a subtitle. Each person has their own voice; **Voices on/off** in the typing bar turns the speech off and keeps the subtitles.
+- Everyone has a **name, a personality, feelings and a memory of you**. They remember your name if you tell them, what you've told them, and how much they trust you, and this is kept in the browser between visits. People who chat with each other pass your name on.
+- They **do what you ask** if they want to, using the same bodies and physics as everything else: follow me, come here, stay, sit down, run away, jump on the trampoline, jump, pick up that box, bring it to me, drop it, throw it, push that, go to a place (the trampoline, the tower, the gas station and more), are you hurt? (they hold where it hurts), help someone who's down, and fight me. "That" means whatever you're looking at. They can say no: when they're scared or angry with you, badly hurt, or it can't be done.
+- **Feelings:** happiness, sadness, anger, fear, surprise, confusion and pain rise and fade. Pushing, hitting or knocking someone over makes them angry or scared depending on who they are, and they say so; they get surprised and look when someone nearby falls, and a kind one goes over to help. Show-offs and curious people go and bounce on the trampoline or kick a ball about on their own, and people greet you when you come back.
+- **Where the answers come from:**
+  - In the published version, people answer with Claude. What you say, and what that person can see and remembers, is sent to Claude, and the answer comes back as words, a feeling and one action. The microphone is only on while you hold the mic.
+  - Without Claude (opening the file another way, or if Claude is switched off), people still understand plain commands like the ones above and answer in character. The bar shows **Offline replies** then, and the browser's own speech recognition and voices are used where it has them.
+  - Only someone near you is asked, and only when you speak to them; everyone further away keeps to their own simple routines, so the game stays quick on phones.
+- **Every answer is checked** before anyone moves: the action must be on the game's list, and what it's about must be a person, thing or place that's really nearby. Anything else is dropped and they just talk. What they say is shown as plain text.
+
+#### Running it with your own server
+
+`flop-lab/server/npc-ai.mjs` serves the game and answers its people with Claude, so the API key stays on the server and never reaches the browser.
+
+```
+cd flop-lab/server
+npm install
+ant auth login        # or: export ANTHROPIC_API_KEY=...
+npm start             # then open http://localhost:8080
+```
+
+- It reads the key from the environment (or the `ant auth login` sign-in) and nowhere else.
+- It uses the same prompt, action list and checks as the page, read from `index.html` itself, and checks every answer again before sending it back.
+- It takes only small JSON requests from its own page (16 KB at most), answers 20 questions a minute from each address and 8 at a time, and serves only the game's own files.
+- It asks Claude Opus 5.5 (`NPC_MODEL` changes it) at low effort, for quick answers. If Claude declines an answer, the API retries it on a fallback model in the same call (the `server-side-fallback` beta), and if that fails too the person answers offline.
+- `PORT`, `HOST`, `NPC_PER_MIN` and `NPC_BUSY_MAX` change the port, the address it listens on (only this computer by default), and the limits.
 
 ### The yard
 
