@@ -10,6 +10,18 @@ The people's 3D models are in `flop-lab/models/`, so serve the `flop-lab` folder
 ### Playing
 
 - You play as the kid in the blue hoodie, blue cap and backpack. Move with WASD or the on-screen stick on phones. Drag to look around, and pinch or scroll to zoom.
+  - Moving is quick and direct, like a classic block-building game hero:
+    - You jog at 5 m/s and sprint at about 7.2 m/s with Run (or Shift).
+    - You reach full speed and stop in about a tenth of a second, and turn to face a new way in about a sixth of a second.
+    - Only sprinting uses stamina; jogging never tires you.
+  - **Jumping:**
+    - The jump goes about 1.3 m up and lasts about 0.6 s, with no stamina cost.
+    - You steer in the air almost as well as on the ground.
+    - You can still jump for a moment after running off an edge, and a jump pressed just before landing still happens.
+    - A fall hurts or knocks you down from the same height as before.
+  - **In a fist fight** your footwork stays at the old careful pace.
+  - **The camera** keeps right up with you instead of trailing behind, and rises gently with a jump.
+  - **Trees:** leaves and trunks between the camera and you thin out so they never hide you, and leaves right in front of the camera vanish.
   - Every button answers the moment a finger lands on it, so you can tap Run, Jump, Crouch, Aim or any other button while one thumb is on the stick, on Fire or dragging the view. (A phone only sends a normal tap while no other finger is on the screen, which is why buttons used to ignore you while you walked or shot.)
 - The buttons on the right sit in a tidy cluster: Grab and Type, Run and More, and Jump beside the big glowing mic. **More** opens a row with View, Fall, Push and Crouch (it shows a yellow dot when one of those is switched on, such as Crouch). Use appears above Grab when there's something to use.
   - **Use** changes with what's around you. It says Sit next to a free bench or chair, Stand while sitting, Drop while carrying, Open or Close by the door, Punch by the punching bag, and Punch with empty hands when someone is right in front of you. Otherwise it uses your current tool on whoever or whatever is in front of you.
@@ -247,7 +259,7 @@ npm start             # then open http://localhost:8080
   - a 12 m steel tower with stairs and a long slide, a 20 m stone tower, and a brick wall with a door that swings open and eases shut
   - a boxing ring with bouncy ropes, parked vehicles, and sports cars you can drive
   - a launch pad, a trampoline, a giant fan, a crate stack, a wrecking ball, a spinning sweeper arm and a train
-- A park with trees, rocks, a picnic table, a café table and chairs, a grill, barrels, balls and a push cart.
+- A park with trees, rocks, a picnic table, a café table and chairs, a grill, barrels, balls and a push cart. Its lawn sits on a raised dirt edge with grass hanging over it, and its big rocks are mossy boulders.
 - A building site at the south edge of the plaza: a brick wall going up, a sawhorse with a plank, a pallet of bricks, a toolbox, cones and a sign. A pile of parcels by the door.
 - A physics test track:
   - ice, concrete and rubber ramps, each with its own friction
@@ -266,7 +278,14 @@ npm start             # then open http://localhost:8080
 
 - Natural sunlight with soft shadows that don't flicker, plus soft light from the sky.
 - Things darken where they meet the ground, and there are contact shadows under feet and props.
-- Rounded trees that sway in the wind, swaying grass, drifting clouds, and dust from running feet and falls.
+- Rounded trees that sway in the wind, drifting clouds, and dust from running feet and falls.
+- **Cartoon grass**, built from the two grass models in `flop-lab/models/grass_kit.glb`:
+  - The ground is bright painted lime with soft light and dark patches.
+  - Chunky curved tufts grow in clumps across the fields and the park, with white daisies and small grey pebbles.
+  - The grass sways in the wind and bends away from people and cars walking or driving through it.
+  - It grows only on open grass: not on the plaza, the paths, the town or under buildings.
+  - It's drawn only around the camera: full tufts up close, simpler ones further out, out to 48 m on a computer and 34 m on a phone, fading out at the edge.
+  - Keeping it up to date takes about 0.02 to 0.05 ms a frame.
 - Physics runs at a fixed 60 steps a second. Every frame draws each moving thing between its last two steps, so people, props and the camera glide evenly on any screen (60, 90, 120 or 144 Hz) instead of moving in small jerks.
 - People, grass and trees are drawn in shared batches, and particles are recycled and drawn together. Each gun is drawn in about fifteen pieces instead of fifty.
 - While the welcome card is up, everything that only appears later (the guns, their aura, the muzzle flash, blood, the cast) is drawn once out of sight, so nothing freezes the game the first time it shows up.

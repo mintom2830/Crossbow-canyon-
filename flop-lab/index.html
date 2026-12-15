@@ -504,8 +504,8 @@ body.trayOpen #tip{visibility:hidden}
     <ul>
       <li>You're the kid in the blue hoodie, blue cap and backpack</li>
       <li class="coarse-only">The buttons: Menu at the top left (sound, blood and gore, reset, full screen and this help), then Weapons (pick a weapon or tool), Scan and Revive. On the right: Grab and Type, Run and More, Jump and the big mic. More opens a row with View, Fall, Push and Crouch. The tool at the bottom also changes tools</li>
-      <li class="coarse-only">Move with the stick. Tap Run to sprint and the arrow to jump</li>
-      <li class="desk-only">WASD to move, Shift to run, Space to jump</li>
+      <li class="coarse-only">Move with the stick. You start and stop at once and turn on the spot. Tap Run to sprint (only sprinting tires you) and the arrow to jump: a high jump you can steer in the air, and you can still jump just after running off an edge</li>
+      <li class="desk-only">WASD to move, Shift to sprint (only sprinting tires you), Space to jump. You start and stop at once, turn on the spot and can steer in the air</li>
       <li>Grab picks up what is in front of you and throws it. Use sits on benches, opens the door, punches the bag, or uses your tool on what is ahead</li>
       <li>With empty hands, walk up to someone and Use turns into Punch. Most people punch you back; timid ones run. Everyone nearby gets out their phone and films you</li>
       <li>In a fist fight you go into first person with your fists up. Keep tapping Punch for a jab, cross, hook and uppercut, look at the face or lower to pick head or body, and hold Block to cover up</li>
@@ -601,10 +601,35 @@ function ctex(w, h, draw, rep) {
   if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); }
   return t;
 }
-const grassTex = ctex(256, 256, (g, w, h) => {
-  g.fillStyle = '#62953f'; g.fillRect(0, 0, w, h);
-  for (let i = 0; i < 4200; i++) { g.fillStyle = `hsl(${rand(82, 108)},${rand(34, 52)}%,${rand(26, 46)}%)`; g.fillRect(Math.random() * w, Math.random() * h, rand(1, 2.2), rand(2, 6)); }
+// the lawn is painted like the grass tiles: bright lime, soft lighter and darker patches, a few dabs of blade, nothing sharp
+const grassTex = ctex(512, 512, (g, w, h) => {
+  g.fillStyle = '#86c22c'; g.fillRect(0, 0, w, h);
+  const wrap = (x, y, r, f) => { for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) if (x + ox > -r && x + ox < w + r && y + oy > -r && y + oy < h + r) f(x + ox, y + oy); };
+  for (let i = 0; i < 46; i++) {
+    const lite = Math.random() < .5, r = rand(40, 130), a = lite ? rand(.16, .34) : rand(.14, .3), c = lite ? '178,222,70' : '76,140,22';
+    wrap(Math.random() * w, Math.random() * h, r, (x, y) => { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(${c},${a})`); gr.addColorStop(1, `rgba(${c},0)`); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); });
+  }
+  for (let i = 0; i < 900; i++) {
+    const lite = Math.random() < .55, rx = rand(1.5, 4), ry = rand(4, 9), rot = rand(-.5, .5);
+    g.fillStyle = lite ? `rgba(196,232,96,${rand(.1, .25)})` : `rgba(70,128,20,${rand(.1, .25)})`;
+    wrap(Math.random() * w, Math.random() * h, 10, (x, y) => { g.beginPath(); g.ellipse(x, y, rx, ry, rot, 0, 6.283); g.fill(); });
+  }
 }, [330, 330]);
+// the lawn's paint is laid by world position, sampled twice at different turns and sizes and shaded by a slow noise, so it never shows a repeat
+function paintedGround(mat, size = 14) {
+  mat.onBeforeCompile = sh => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGW;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvGW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 vGW;
+      float gH(vec2 i) { return fract(sin(dot(i, vec2(127.1, 311.7))) * 43758.5453); }
+      float gN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(gH(i), gH(i + vec2(1, 0)), f.x), mix(gH(i + vec2(0, 1)), gH(i + vec2(1, 1)), f.x), f.y); }`)
+      .replace('#include <map_fragment>', `vec2 gu = vGW.xz / ${size.toFixed(1)};
+        vec3 g1 = texture2D(map, gu).rgb, g2 = texture2D(map, mat2(.8, -.6, .6, .8) * gu * .37 + .31).rgb;
+        float gm = gN(vGW.xz * .035) * .6 + gN(vGW.xz * .11) * .4;
+        diffuseColor.rgb *= mix(g1, g2, .45) * mix(.86, 1.12, gm);`);
+  };
+  return mat;
+}
 const concTex = ctex(1024, 1024, (g, w) => {
   const n = 8, t = w / n;
   g.fillStyle = '#c6c6c1'; g.fillRect(0, 0, w, w);
@@ -799,7 +824,7 @@ const pmat = (rough = .65, metal = 0, map = null) => { const k = rough + '|' + m
 const groundBody = new CANNON.Body({ mass: 0, shape: new CANNON.Plane(), material: groundMat });
 groundBody.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
 world.addBody(groundBody);
-const ground = mesh(new THREE.PlaneGeometry(2400, 2400, 60, 60), new THREE.MeshStandardMaterial({ map: grassTex, roughness: 1 }), 0, 0, 0, false);
+const ground = mesh(new THREE.PlaneGeometry(2400, 2400, 60, 60), paintedGround(new THREE.MeshStandardMaterial({ map: grassTex, roughness: 1 })), 0, 0, 0, false);
 ground.rotation.x = -Math.PI / 2; ground.userData.body = groundBody; pickables.push(ground);
 const decal = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 };
 // one prop: its shapes in local space (front is +z), placed at x,z and turned by ry; body is one of its colliders, so tools can aim at it
@@ -822,9 +847,31 @@ plaza.rotation.x = -Math.PI / 2; plaza.userData.body = groundBody; pickables.pus
 }
 // wind: leaves and tree tops sway a little, the higher up the more
 const windT = { value: 0 };
+const leafSee = { value: new THREE.Vector4(0, -999, 0, 0) };
+// a material that thins out (in a fine dither) where it stands between the camera and the player, and right at the lens
+function seeSh(sh) {
+  sh.uniforms.uSee = leafSee;
+  sh.vertexShader = 'varying vec3 vSeeW;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+    vec4 swp = vec4(transformed, 1.);
+    #ifdef USE_INSTANCING
+      swp = instanceMatrix * swp;
+    #endif
+    vSeeW = (modelMatrix * swp).xyz;`);
+  sh.fragmentShader = 'uniform vec4 uSee;\nvarying vec3 vSeeW;\n' + sh.fragmentShader.replace('void main() {', `void main() {
+    {
+      vec3 sc = cameraPosition, sd = uSee.xyz - sc; float sl = dot(sd, sd), cut = 0.;
+      float near = length(vSeeW - sc); cut = 1. - smoothstep(1.2, 2.4, near);
+      if (uSee.w > .5 && sl > .01) {
+        float st = clamp(dot(vSeeW - sc, sd) / sl, 0., 1.), sr = mix(.9, 1.7, st), dd = length(vSeeW - sc - sd * st);
+        if (st < .96) cut = max(cut, (1. - smoothstep(sr * .55, sr, dd)) * .85);
+      }
+      float dith = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715))));
+      if (cut > dith) discard;
+    }`);
+}
 function windy(mat, base, span, amp) {
   mat.onBeforeCompile = sh => {
-    sh.uniforms.uWind = windT;
+    seeSh(sh); sh.uniforms.uWind = windT;
     sh.vertexShader = 'uniform float uWind;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       vec4 wo = vec4(0., 0., 0., 1.);
       #ifdef USE_INSTANCING
@@ -865,7 +912,7 @@ function leafBall(r, detail = 2, seed = 1) {
   const coneG = new THREE.ConeGeometry(2.1, 6.2, 14, 3), ballG = leafBall(2.5, 2, 3), trunkG = new THREE.CylinderGeometry(.22, .34, 1.8, 8);
   const N = 170, cones = new THREE.InstancedMesh(coneG, windy(new THREE.MeshStandardMaterial({ color: 0x2f6a37, roughness: .88 }), -1.5, 4.6, .16), N);
   const balls = new THREE.InstancedMesh(ballG, windy(new THREE.MeshStandardMaterial({ color: 0x4f8c37, roughness: .88 }), -2.5, 5, .14), N);
-  const trunks = new THREE.InstancedMesh(trunkG, new THREE.MeshStandardMaterial({ color: 0x6b4a2f, roughness: 1 }), N * 2);
+  const trunks = new THREE.InstancedMesh(trunkG, Object.assign(new THREE.MeshStandardMaterial({ color: 0x6b4a2f, roughness: 1 }), { onBeforeCompile: seeSh, customProgramCacheKey: () => 'see' }), N * 2);
   const o = new THREE.Object3D(); let ci = 0, bi = 0, ti = 0;
   while (ti < N * 2) {
     const a = Math.random() * Math.PI * 2, r = rand(62, 440), x = Math.cos(a) * r, z = Math.sin(a) * r;
@@ -1659,9 +1706,9 @@ const leafMat = windy(new THREE.MeshStandardMaterial({ vertexColors: true, rough
 { // the park: a lawn with trees, rocks, a picnic table, a cafe table and chairs, barrels, balls and a push cart
   const { x0, x1, z0, z1 } = PARK, w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
   const lt = grassTex.clone(); lt.needsUpdate = true; lt.repeat.set(w / 6, d / 6);
-  const lawn = mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshStandardMaterial({ map: lt, roughness: 1, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }), cx, .02, cz, false);
+  const lawn = mesh(new THREE.PlaneGeometry(w, d), paintedGround(new THREE.MeshStandardMaterial({ map: lt, roughness: 1, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 })), cx, .02, cz, false); PARK.lawn = lawn;
   lawn.rotation.x = -Math.PI / 2; lawn.userData.body = groundBody; pickables.push(lawn);
-  prop([[bx(w + .3, .1, .15, cx, .05, z0), 0x9c9a92], [bx(w + .3, .1, .15, cx, .05, z1), 0x9c9a92], [bx(.15, .1, d, x0, .05, cz), 0x9c9a92], [bx(.15, .1, d, x1, .05, cz), 0x9c9a92]], 0, 0, 0, pmat(.9)).castShadow = false;
+  prop([[bx(w + .3, .1, .15, cx, .05, z0), 0x7b4520], [bx(w + .3, .1, .15, cx, .05, z1), 0x7b4520], [bx(.15, .1, d, x0, .05, cz), 0x7b4520], [bx(.15, .1, d, x1, .05, cz), 0x7b4520]], 0, 0, 0, pmat(.95)).castShadow = false;
   // trees, each with a trunk you bump into
   const trees = [[-47, 14.5, 1.1], [-33, 26, 1.25], [-48.5, 25.5, .95], [-29.5, 13.5, .9]];
   for (const [x, z, s] of trees) {
@@ -1673,7 +1720,7 @@ const leafMat = windy(new THREE.MeshStandardMaterial({ vertexColors: true, rough
   // rocks: big ones to climb on, small loose ones to roll about
   [[-49.3, 19, 1.25, 1.2, .8, 1, 1], [-37, 27.3, .95, 1.3, .7, .9, 2], [-44.5, 12.4, .7, 1, .75, 1.2, 3]].forEach(([x, z, r, sx, sy, sz, seed]) => {
     const b = new CANNON.Body({ mass: 0, material: stoneMat, shape: new CANNON.Sphere(r * Math.min(sx, sz) * .98) }); b.position.set(x, r * sy * .45 - r * Math.min(sx, sz) * .98 + r * sy * .1, z); world.addBody(b);
-    const m = mesh(rockGeo(r, sx, sy, sz, seed), rockMat, x, r * sy * .45, z); m.userData.body = b; pickables.push(m);
+    const m = mesh(rockGeo(r, sx, sy, sz, seed), rockMat, x, r * sy * .45, z); m.userData.body = b; pickables.push(m); (PARK.rocks || (PARK.rocks = [])).push(m);
     b.position.y = m.position.y + r * sy * .9 - r * Math.min(sx, sz) * .98;
   });
   [[-35, 13.5, .32, 4], [-34.2, 14.3, .26, 5], [-29.2, 24, .36, 6]].forEach(([x, z, r, seed]) => {
@@ -1729,8 +1776,189 @@ const leafMat = windy(new THREE.MeshStandardMaterial({ vertexColors: true, rough
     o.position.set(x, .02, z); o.rotation.set(0, rand(0, 6.28), 0); o.scale.setScalar(rand(.7, 1.2)); o.updateMatrix(); grass.setMatrixAt(n, o.matrix);
     grass.setColorAt(n, tint.setRGB(rand(.82, 1.04), rand(.88, 1.08), rand(.75, 1))); n++;
   }
-  grass.count = n; grass.receiveShadow = true; grass.castShadow = false; scene.add(grass);
+  grass.count = n; grass.receiveShadow = true; grass.castShadow = false; scene.add(grass); PARK.blades = grass;
 }
+// ================= cartoon grass, in the look of the two grass tiles: a bright painted lawn, chunky tufts of curved blades,
+// daisies and pebbles, and blades drooping over the lawn's edge. The tufts, flowers, pebbles and edge blades are the tiles' own
+// pieces (models/grass_kit.glb); they are scattered around the camera, a full tuft close by and a light one further off.
+const Grass = (() => {
+  const G = { kit: null, cell: 8, R: coarse ? 34 : 48, near: coarse ? 12 : 16, per: coarse ? 4.6 : 3.2, mask: null, built: false };
+  // ---- which ground is open lawn: a picture of the map from straight above with the ground itself left out; wherever anything
+  // else shows (the plaza, roads, buildings, the track, tables, trees), no grass grows
+  const MX = 0, MZ = -150, MS = 700, MN = 1400, MM = MS / MN;
+  function makeMask() {
+    const rt = new THREE.WebGLRenderTarget(MN, MN), cam = new THREE.OrthographicCamera(-MS / 2, MS / 2, MS / 2, -MS / 2, 1, 900);
+    cam.up.set(0, 0, -1); cam.position.set(MX, 600, MZ); cam.lookAt(MX, 0, MZ); cam.updateMatrixWorld();
+    const hidden = [];
+    scene.traverse(o => {
+      if (!o.visible) return;
+      const skip = o === ground || o === sky || o === PARK.lawn || o === plaza || clouds.includes(o) || o.isSprite || o.isPoints || o.isLine || o.isInstancedMesh || o.isSkinnedMesh || o.isLight
+        || (o.isMesh && o.material && !Array.isArray(o.material) && (o.material === leafMat || o.material.transparent && o.material.opacity < .9));
+      if (skip) { hidden.push(o); o.visible = false; }
+    });
+    const over = scene.overrideMaterial, bg = scene.background, fog = scene.fog, sm = renderer.shadowMap.autoUpdate;
+    scene.overrideMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }); scene.background = null; scene.fog = null; renderer.shadowMap.autoUpdate = false;
+    const cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha();
+    renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 1); renderer.clear(); renderer.render(scene, cam); renderer.setRenderTarget(null);
+    renderer.setClearColor(cc, ca); scene.overrideMaterial.dispose(); scene.overrideMaterial = over; scene.background = bg; scene.fog = fog; renderer.shadowMap.autoUpdate = sm;
+    for (const o of hidden) o.visible = true;
+    const px = new Uint8Array(MN * MN * 4); renderer.readRenderTargetPixels(rt, 0, 0, MN, MN, px); rt.dispose();
+    // blocked cells, grown by one cell so tufts keep clear of edges; row 0 of the picture is its bottom edge, the +z side
+    const m = new Uint8Array(MN * MN);
+    for (let r = 0; r < MN; r++) for (let c = 0; c < MN; c++) if (px[(r * MN + c) * 4] > 60) for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) { const rr = r + dr, cc2 = c + dc; if (rr >= 0 && rr < MN && cc2 >= 0 && cc2 < MN) m[rr * MN + cc2] = 1; }
+    G.mask = m;
+  }
+  const open = (x, z) => {
+    if (x > PLAZA.x0 - .3 && x < PLAZA.x1 + .3 && z > PLAZA.z0 - .3 && z < PLAZA.z1 + .3 && !(x > PARK.x0 + .25 && x < PARK.x1 - .25 && z > PARK.z0 + .25 && z < PARK.z1 - .25)) return false;
+    const c = Math.floor((x - (MX - MS / 2)) / MM), r = Math.floor(((MZ + MS / 2) - z) / MM);
+    if (c < 0 || r < 0 || c >= MN || r >= MN) return !(x > CITY.x0 - 4 && x < CITY.x1 + 4 && z > CITY.z0 - 4 && z < CITY.z1 + 4);
+    return !G.mask[r * MN + c];
+  };
+  G.open = (x, z) => !!G.mask && open(x, z);
+  // ---- a little value noise, so tufts gather in clumps and daisies grow in patches
+  const h2 = (i, j) => { let h = (i * 374761393 + j * 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+  const vn = (x, z) => { const i = Math.floor(x), j = Math.floor(z), fx = x - i, fz = z - j, u = fx * fx * (3 - 2 * fx), v = fz * fz * (3 - 2 * fz);
+    return (h2(i, j) * (1 - u) + h2(i + 1, j) * u) * (1 - v) + (h2(i, j + 1) * (1 - u) + h2(i + 1, j + 1) * u) * v; };
+  // ---- the scattered pieces of one cell, made once and kept while the cell is near
+  const cells = new Map();
+  function cellItems(ci, cj) {
+    const key = ci + ',' + cj; let L = cells.get(key); if (L) return L;
+    L = []; let s = (h2(ci * 7 + 3, cj * 13 + 5) * 4294967296) >>> 0 || 1; const rnd = () => ((s = Math.imul(s ^ (s >>> 15), 2246822507) + 0x6b43a9b5 | 0) >>> 0) / 4294967296;
+    const x0 = ci * G.cell, z0 = cj * G.cell, dens = coarse ? .62 : 1;
+    // tufts grow in clumps of three to eight, with bare lawn between and a few loners
+    const tuft = (x, z, big) => { if (open(x, z)) L.push({ t: 0, v: Math.floor(rnd() * 8), x, z, a: rnd() * 6.283, s: (.26 + rnd() * .16) * big }); };
+    const nc = Math.floor((.6 + vn(x0 * .045 + 9, z0 * .045) * 3.4) * dens + rnd() * .8);
+    for (let c = 0; c < nc; c++) {
+      const cx = x0 + rnd() * G.cell, cz = z0 + rnd() * G.cell, m = 3 + Math.floor(rnd() * 6), r = .45 + rnd() * 1.1;
+      tuft(cx, cz, 1.35);
+      for (let k = 1; k < m; k++) { const a = rnd() * 6.283, d = (.3 + .7 * Math.sqrt(rnd())) * r; tuft(cx + Math.cos(a) * d, cz + Math.sin(a) * d, 1.15 - d / r * .35); }
+    }
+    for (let k = 0, m = Math.floor((1 + rnd() * 3) * dens); k < m; k++) tuft(x0 + rnd() * G.cell, z0 + rnd() * G.cell, .9);
+    // daisies in patches, pebbles here and there
+    if (vn(x0 * .05 + 40, z0 * .05) > .55) for (let k = 0, m = 2 + Math.floor(rnd() * 5); k < m; k++) { const x = x0 + rnd() * G.cell, z = z0 + rnd() * G.cell; if (open(x, z)) L.push({ t: 1, v: 0, x, z, a: rnd() * 6.283, s: .13 + rnd() * .07 }); }
+    if (rnd() < .45) { const x = x0 + rnd() * G.cell, z = z0 + rnd() * G.cell; if (open(x, z)) L.push({ t: 2, v: Math.floor(rnd() * 8), x, z, a: rnd() * 6.283, s: .12 + rnd() * .2 }); }
+    cells.set(key, L); return L;
+  }
+  // ---- the material: the tiles' painted colours, swaying in the wind, bending away from people and fading out at the far edge
+  const U = { uTime: { value: 0 }, uCam: { value: new THREE.Vector3() }, uR: { value: G.R }, uPush: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -99, 0, 0)) } };
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .82, side: THREE.DoubleSide, emissive: 0x2c3a08, emissiveIntensity: .55 });
+  mat.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = 'uniform float uTime; uniform vec3 uCam; uniform float uR; uniform vec4 uPush[6]; uniform float uSway;\n' + sh.vertexShader.replace('#include <project_vertex>', `
+      vec4 mvPosition = vec4(transformed, 1.0);
+      #ifdef USE_INSTANCING
+        vec4 gO = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0); float gS = length(instanceMatrix[1].xyz);
+        mvPosition = instanceMatrix * mvPosition;
+        float gh = max(position.y, 0.0) * gS * uSway;
+        mvPosition.x += (sin(uTime * 1.7 + gO.x * .4 + gO.z * .3) * .5 + sin(uTime * 3.3 + gO.x * .9 - gO.z * .5) * .2) * gh * gh * 1.1;
+        mvPosition.z += cos(uTime * 1.3 + gO.z * .37 + gO.x * .2) * gh * gh * .7;
+        for (int i = 0; i < 6; i++) { vec2 d = gO.xz - uPush[i].xz; float l = length(d), k = (1.0 - smoothstep(uPush[i].w * .35, uPush[i].w, l)) * step(abs(gO.y - uPush[i].y), 2.0);
+          mvPosition.xz += d / max(l, .05) * k * gh * 1.6; mvPosition.y -= k * gh * .45; }
+        mvPosition.xyz = gO.xyz + (mvPosition.xyz - gO.xyz) * (1.0 - smoothstep(uR - 7.0, uR, distance(gO.xz, uCam.xz)));
+      #endif
+      mvPosition = modelViewMatrix * mvPosition;
+      gl_Position = projectionMatrix * mvPosition;`);
+    sh.uniforms.uSway = { value: 1 };
+    // both faces lit like the front, as with the lawn's own blades
+    sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replaceAll('normal *= faceDirection;', ''));
+  };
+  const rockMat2 = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9 });
+  const meshes = { tuft: [], lo: [], daisy: null, rock: [] }; G.meshes = meshes;
+  function inst(geo, m, cap) { const im = new THREE.InstancedMesh(geo, m, cap); im.count = 0; im.frustumCulled = false; im.receiveShadow = true; im.castShadow = false; im.matrixAutoUpdate = false; scene.add(im); return im; }
+  // the kit's packed (quantized) geometry, unpacked to plain numbers and moved to where its node puts it
+  function plain(src, M) {
+    const g = new THREE.BufferGeometry();
+    for (const k of ['position', 'normal', 'color']) { const a = src.attributes[k]; if (!a) continue; const n = a.count, f = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) { f[i * 3] = a.getX(i); f[i * 3 + 1] = a.getY(i); f[i * 3 + 2] = a.getZ(i); } g.setAttribute(k, new THREE.BufferAttribute(f, 3)); }
+    if (src.index) g.setIndex(Array.from(src.index.array));
+    g.applyMatrix4(M); return g;
+  }
+  // one geometry from many, every one unindexed
+  function join(L) { // one indexed geometry from many
+    const n = L.reduce((s, g) => s + g.attributes.position.count, 0), out = new THREE.BufferGeometry(), idx = []; let base = 0;
+    for (const k of ['position', 'normal', 'color']) { const f = new Float32Array(n * 3); let o = 0; for (const g of L) { f.set(g.attributes[k].array, o); o += g.attributes[k].array.length; } out.setAttribute(k, new THREE.BufferAttribute(f, 3)); }
+    for (const g of L) { const c = g.attributes.position.count; if (g.index) for (const i of g.index.array) idx.push(i + base); else for (let i = 0; i < c; i++) idx.push(i + base); base += c; }
+    out.setIndex(idx); out.computeBoundingSphere(); return out;
+  }
+  G.setKit = function (g) {
+    const byName = {}; g.scene.updateMatrixWorld(true); g.scene.traverse(o => { if (o.isMesh) byName[o.name] = plain(o.geometry, o.matrixWorld); });
+    if (!byName.tuft0) return;
+    G.kit = byName;
+    const area = Math.PI * G.R * G.R, total = area / G.per * 1.25, nearN = Math.PI * G.near * G.near / G.per * 1.6;
+    for (let v = 0; v < 8; v++) { meshes.tuft.push(inst(byName['tuft' + v], mat, Math.ceil(nearN / 8 * 1.8) + 20)); meshes.lo.push(inst(byName['tuft' + v + 'lo'], mat, Math.ceil(total / 8 * 1.6) + 20)); }
+    meshes.daisy = inst(byName.daisy, mat, Math.ceil(area / 6));
+    for (let v = 0; v < 8 && byName['rock' + v]; v++) meshes.rock.push(inst(byName['rock' + v], rockMat2, Math.ceil(area / 64 / 4) + 10));
+    makeMask(); edges(); G.built = true; G.last = null;
+    if (PARK.blades) PARK.blades.visible = false;
+    // the park's big rocks wear the tiles' mossy boulder
+    if (byName.boulder && PARK.rocks) { byName.boulder.computeBoundingBox(); const bh = byName.boulder.boundingBox.max.y; for (const r of PARK.rocks) { const bb = new THREE.Box3().setFromObject(r), w = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z), b = new THREE.Mesh(byName.boulder, rockMat2);
+      b.scale.set(w * 1.02, (bb.max.y - bb.min.y) * 1.05 / bh, w * 1.02); b.position.set((bb.min.x + bb.max.x) / 2, bb.min.y - .02, (bb.min.z + bb.max.z) / 2); b.rotation.y = r.id; b.castShadow = b.receiveShadow = true; b.userData.body = r.userData.body; pickables.push(b); scene.add(b); r.visible = false; } }
+  };
+  // ---- the park lawn's edge, like the grass tiles' edge: the lawn runs over the top of its dirt kerb and hangs down the
+  // kerb's outer face in rounded tongues, bright on top and darker at the tips
+  function edges() {
+    const pos = [], col = [], nor = [], idx = [], cTop = new THREE.Color(0x86c42e), cMid = new THREE.Color(0x72b52a), cTip = new THREE.Color(0x3f861c);
+    let sd = 11; const rnd = () => ((sd = Math.imul(sd ^ (sd >>> 15), 2246822507) + 0x6b43a9b5 | 0) >>> 0) / 4294967296;
+    const H = .104, O = .088, cc = new THREE.Color();
+    const vert = (x, y, z, c, nx, ny, nz) => { pos.push(x, y, z); col.push(c.r, c.g, c.b); const l = Math.hypot(nx, ny, nz); nor.push(nx / l, ny / l, nz / l); return pos.length / 3 - 1; };
+    const run = (ax, az, bx, bz, nx, nz) => { // along the kerb from a to b; (nx, nz) points away from the lawn
+      const len = Math.hypot(bx - ax, bz - az), tx = (bx - ax) / len, tz = (bz - az) / len;
+      const at = (u, out, y) => [ax + tx * u + nx * out, y, az + tz * u + nz * out];
+      // the cap over the kerb's top
+      const q = [at(-.09, -.1, H), at(len + .09, -.1, H), at(len + .09, O, H), at(-.09, O, H)].map(p => vert(...p, cTop, 0, 1, 0));
+      idx.push(q[0], q[1], q[2], q[0], q[2], q[3]);
+      // tongues hanging down the face, overlapping a little
+      for (let u = -.05; u < len + .05;) {
+        const w = .1 + rnd() * .13, L = .035 + rnd() * .06, r = w / 2, c = u + r, seg = 8, ring = [];
+        const pt = (su, d) => { const k = d / L; cc.copy(cTop).lerp(cMid, Math.min(1, k * 1.6)).lerp(cTip, Math.max(0, k - .55) * 1.8); return vert(...at(su, O + d * .22, H - d), cc, nx, .45, nz); };
+        ring.push(pt(u, 0));
+        for (let k = 0; k <= seg; k++) { const a = Math.PI * k / seg, d = Math.max(0, L - r) + Math.sin(a) * Math.min(r, L); ring.push(pt(c - Math.cos(a) * r, d)); }
+        ring.push(pt(u + w, 0));
+        const mid = pt(c, L * .45);
+        for (let k = 0; k < ring.length - 1; k++) idx.push(mid, ring[k], ring[k + 1]);
+        idx.push(mid, ring[ring.length - 1], ring[0]);
+        u += w * (.72 + rnd() * .15);
+      }
+    };
+    const { x0, x1, z0, z1 } = PARK;
+    run(x0, z0, x1, z0, 0, -1); run(x0, z1, x1, z1, 0, 1); run(x0, z0, x0, z1, -1, 0); run(x1, z0, x1, z1, 1, 0);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeBoundingSphere();
+    const m = new THREE.Mesh(g, mat); m.receiveShadow = true; scene.add(m); G.edge = m;
+  }
+  // ---- each frame: who bends the grass; every metre or so the camera moves, which pieces are near and which far
+  const Mtx = new Float32Array(16);
+  function put(im, it, k) { const c = Math.cos(it.a) * it.s, sn = Math.sin(it.a) * it.s, e = im.instanceMatrix.array, o = im.count * 16;
+    e[o] = c; e[o + 1] = 0; e[o + 2] = -sn; e[o + 3] = 0; e[o + 4] = 0; e[o + 5] = it.s * (k || 1); e[o + 6] = 0; e[o + 7] = 0; e[o + 8] = sn; e[o + 9] = 0; e[o + 10] = c; e[o + 11] = 0; e[o + 12] = it.x; e[o + 13] = it.y || 0; e[o + 14] = it.z; e[o + 15] = 1; im.count++; }
+  function rebuild(cx, cz) {
+    for (const im of [...meshes.tuft, ...meshes.lo, meshes.daisy, ...meshes.rock]) im.count = 0;
+    const R = G.R, n2 = G.near * G.near, R2 = R * R, ci0 = Math.floor((cx - R) / G.cell), ci1 = Math.floor((cx + R) / G.cell), cj0 = Math.floor((cz - R) / G.cell), cj1 = Math.floor((cz + R) / G.cell);
+    for (let i = ci0; i <= ci1; i++) for (let j = cj0; j <= cj1; j++) {
+      for (const it of cellItems(i, j)) {
+        const d2 = (it.x - cx) ** 2 + (it.z - cz) ** 2; if (d2 > R2) continue;
+        if (it.t === 0) { const im = d2 < n2 ? meshes.tuft[it.v] : meshes.lo[it.v]; if (im.count < im.instanceMatrix.count) put(im, it); }
+        else if (it.t === 1) { if (d2 < R2 * .5 && meshes.daisy.count < meshes.daisy.instanceMatrix.count) put(meshes.daisy, it); }
+        else { const im = meshes.rock[it.v % meshes.rock.length]; if (im && d2 < R2 * .6 && im.count < im.instanceMatrix.count) { it.y = -it.s * .18; put(im, it); } }
+      }
+    }
+    for (const im of [...meshes.tuft, ...meshes.lo, meshes.daisy, ...meshes.rock]) { im.instanceMatrix.needsUpdate = true; im.visible = im.count > 0; }
+    if (cells.size > 900) for (const k of cells.keys()) { const [i, j] = k.split(',').map(Number); if (Math.abs(i * G.cell - cx) > R * 2.5 || Math.abs(j * G.cell - cz) > R * 2.5) cells.delete(k); }
+  }
+  G.tick = function (dt, t) {
+    if (!G.built) return;
+    U.uTime.value = t; const c = camera.position; U.uCam.value.copy(c);
+    if (!G.last || (G.last.x - c.x) ** 2 + (G.last.z - c.z) ** 2 > 1.2) { G.last = { x: c.x, z: c.z }; rebuild(c.x, c.z); }
+    // the player and the nearest few others push the blades aside
+    const P = U.uPush.value; let k = 0; const near = [];
+    for (const d of dummies) { if (d.dorm || d.gone) continue; const p = d.parts.pelvis.position, dd = (p.x - c.x) ** 2 + (p.z - c.z) ** 2; if (dd < 900) near.push([dd, p.x, p.y - .9, p.z, .75]); }
+    for (const car of (typeof CARS !== 'undefined' ? CARS : [])) { const p = car.body.position, dd = (p.x - c.x) ** 2 + (p.z - c.z) ** 2; if (dd < 900) near.push([dd, p.x, p.y - .5, p.z, 2.2]); }
+    near.sort((a, b) => a[0] - b[0]);
+    for (; k < 6; k++) { const n = near[k]; if (n) P[k].set(n[1], n[2], n[3], n[4]); else P[k].set(0, -99, 0, 0); }
+  };
+  G.stats = () => ({ tufts: meshes.tuft.reduce((s, m) => s + m.count, 0), lo: meshes.lo.reduce((s, m) => s + m.count, 0), daisies: meshes.daisy ? meshes.daisy.count : 0, rocks: meshes.rock.reduce((s, m) => s + m.count, 0), cells: cells.size, edge: G.edge ? G.edge.geometry.attributes.position.count : 0,
+    verts: meshes.tuft.reduce((s, m) => s + m.count * m.geometry.attributes.position.count, 0) + meshes.lo.reduce((s, m) => s + m.count * m.geometry.attributes.position.count, 0) });
+  return G;
+})();
+
 // the test track: three ramps (ice, concrete, rubber) up to a deck, real stairs down the back, and a lift to a high platform
 const LIFT = { x: 46, z: 12, t: 0, body: null, lo: .1, hi: 3 };
 {
@@ -2809,16 +3037,17 @@ function bumpPeople(a, b) {
   const key = a.id < b.id ? a.id * 1000 + b.id : b.id * 1000 + a.id;
   if (simT - (BUMPS.get(key) ?? -9) < .9) return;
   const pa = a.parts.pelvis.position, pb = b.parts.pelvis.position, dx = pb.x - pa.x, dz = pb.z - pa.z, l = Math.hypot(dx, dz) || 1, nx = dx / l, nz = dz / l;
-  const va = a.v.x * nx + a.v.z * nz, vb = -(b.v.x * nx + b.v.z * nz), close = va + vb;
+  const va = a.v.x * nx + a.v.z * nz, vb = -(b.v.x * nx + b.v.z * nz); let close = va + vb;
   if (close < 1.6) return;
   BUMPS.set(key, simT); if (BUMPS.size > 200) BUMPS.clear();
-  const you = a.player || b.player;
+  const you = a.player || b.player; if (you) close = Math.min(close, 5.6);
   for (const [d, own, fx, fz] of [[a, va, -nx, -nz], [b, vb, nx, nz]]) {
     if (d.player) { d.v.x *= .8; d.v.z *= .8; continue; }
     const struck = you ? 1 : 1 - clamp(own / close, 0, 1); // how much of it came from the other one (all of it, against you)
     d.shove(fx, fz, close * (.32 + .2 * struck));
     if (close > 3.4 && d.state !== 'down' && Math.random() < clamp((close - 3.4) / 2.4 + struck * .2, 0, .9) / d.sturdy) d.fall(rand(.7, 1.2));
     if (d.mind) d.mind.pushed = simT;
+    if (you) d.bumpT = simT;
   }
   sfx.thud(Math.min(9, close + 2), a.parts.chest.position);
 }
@@ -2843,6 +3072,8 @@ function onPartHit(e) {
     }
     hv = od ? (os > 8 ? Math.max(v, os) : 0) : o.mass === 0 ? v : Math.max(v, os * Math.min(1, o.mass / 8));
   }
+  const wallStop = d.player && d.active && d.state === 'up' && o.type === CANNON.Body.STATIC && v < 18;
+  if (wallStop) hv = Math.min(hv, 3.9);
   const soft = d.player ? 4 : 2.2, down = d.player ? 9 : 6.5;
   if (hv > soft && !(low && (hv < 7 || o.mass === 0))) {
     d.flinch[part] = .3;
@@ -2858,8 +3089,8 @@ function onPartHit(e) {
   // from a height)
   const pv = d.parts.pelvis.velocity, posed = d.active && d.state === 'up' && o.type === CANNON.Body.STATIC && Math.hypot(pv.x, pv.y, pv.z) < v * .5;
   // (going down after a shot or a cut doesn't hurt them any more on top of it)
-  if (v > dm && !posed && !(simT - (d.dropT ?? -99) < 1.8)) {
-    d.hurt(part, (v - dm) * 5.5);
+  if (v > dm && !posed && !wallStop && !(simT - (d.dropT ?? -99) < 1.8)) {
+    d.hurt(part, (v - dm) * 5.5 * (simT - (d.bumpT ?? -99) < 1.6 ? .3 : 1));
     const c = e.contact; fxPow(c.bi.position.x + c.ri.x, c.bi.position.y + c.ri.y, c.bi.position.z + c.ri.z, v);
     sfx.thud(v, b.position);
   }
@@ -3319,7 +3550,7 @@ class Dummy {
     else if (st === 'sit') this.sitPose(dt);
     else if (st === 'crawl') this.crawl(dt);
     else this.limp(dt);
-    const run = this.state === 'up' && this.speed > 4.6;
+    const run = this.state === 'up' && this.speed > (this.player ? 6.4 : 4.6);
     this.stamina = clamp(this.stamina + (run ? -10 : (this.state === 'up' || this.state === 'sit' ? 14 : 6) * (this.winded ? .45 : 1)) * dt, 0, 100);
   }
   // the player's stick, buttons and camera become what the body wants to do
@@ -3357,13 +3588,13 @@ class Dummy {
     else if (this.player && wpn.dashT > 0 && !stum) this.yaw = wpn.dashYaw;
     else if (this.player && wpn.aimT > 0 && !stum && heldWpn()) { const a = wrapA(wpn.aimYaw - this.yaw), tr = 16 * dt; this.yaw += clamp(a, -tr, tr); }
     else if (spd > .05) {
-      const a = wrapA(Math.atan2(this.want.x, this.want.z) - this.yaw), tr = (this.player ? 10 : this.hurry ? 9 : 4) * dt;
+      const a = wrapA(Math.atan2(this.want.x, this.want.z) - this.yaw), tr = (this.player ? PJ.turn : this.hurry ? 9 : 4) * dt;
       this.yaw += clamp(a, -tr, tr); if (Math.abs(a) > 1.3 && !this.player && !this.hurry) spd *= .2;
     }
     else if (this.faceTo != null && !stum) { const a = wrapA(this.faceTo - this.yaw), tr = (this.fighting ? 8 : this.filming ? 4.5 : 2.6) * dt; this.yaw += clamp(a, -tr, tr); }
     const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
     if (stum) { const k = Math.min(1, dt * 8); this.v.x += (pv.x - this.v.x) * k; this.v.z += (pv.z - this.v.z) * k; this.v.x *= 1 - dt * 2.2; this.v.z *= 1 - dt * 2.2; }
-    else { const ac = (this.player ? 16 : this.hurry ? 15 : 7) * dt * (this.ice ? .13 : 1); this.v.x += clamp(this.want.x * spd - this.v.x, -ac, ac); this.v.z += clamp(this.want.z * spd - this.v.z, -ac, ac); }
+    else { const ac = (this.player ? PJ.acc * (this.ice ? .05 : 1) : (this.hurry ? 15 : 7) * (this.ice ? .13 : 1)) * dt; this.v.x += clamp(this.want.x * spd - this.v.x, -ac, ac); this.v.z += clamp(this.want.z * spd - this.v.z, -ac, ac); }
     if (this.player && wpn.dashT > 0 && !stum) { this.v.x = wpn.dashX * KDASH.v; this.v.z = wpn.dashZ * KDASH.v; }
     // shooting in for a takedown: low and fast at them
     if (this.player && FT.lungeT > 0 && !stum) { this.yaw = FT.yaw; this.v.x = FT.x * 6.2; this.v.z = FT.z * 6.2; }
@@ -3371,12 +3602,16 @@ class Dummy {
     // ---- ground, jumping and landing
     const gy = this.gy, fy = Math.min(P.footL.position.y, P.footR.position.y);
     const grounded = gy > -90 && fy - gy < .22 && pel.y - gy < 1.3;
+    if (grounded && !this.air) this.groundT = simT;
     if (grounded && this.ground === SLIDE.body) { this.fall(1.4); this.addVel(SLIDE.dx * 2.5, 0, SLIDE.dz * 2.5); return; }
     this.jumpCD -= dt;
     if (this.wantJump) {
       this.wantJump = false;
-      if (grounded && !this.air && this.jumpCD <= 0 && this.stamina > 6 && !stum) {
-        this.air = true; this.airT = 0; this.jumpCD = .5; this.stamina -= 9; this.addVel(this.v.x * .1, 3.25, this.v.z * .1);
+      const can = this.player ? (grounded || simT - (this.groundT || -9) < PJ.coyote) && !this.air && this.jumpCD <= 0 && !stum : grounded && !this.air && this.jumpCD <= 0 && this.stamina > 6 && !stum;
+      if (can) {
+        this.air = true; this.airT = 0;
+        if (this.player) { this.jumpCD = .22; this.groundT = -9; this.addVel(0, PJ.v - pv.y, 0); }
+        else { this.jumpCD = .5; this.stamina -= 9; this.addVel(this.v.x * .1, 3.25, this.v.z * .1); }
         if (this.player) { pin.jumpAt = -1; sfx.jump(pel); }
       }
     }
@@ -3432,7 +3667,7 @@ class Dummy {
     this.breath += dt * (1.5 + (100 - this.stamina) * .03 + planar * .25);
     // ---- pace: a walk up to 1.6 m/s, a run from 4.4, a jog between; the clip runs exactly as fast as the feet have to move
     const spd = planar, W = CLIPS.walk, RN = CLIPS.run;
-    A.m += (clamp(spd / .8, 0, 1) - A.m) * Math.min(1, dt * 7); A.b += (clamp((spd - 1.6) / 2.8, 0, 1) - A.b) * Math.min(1, dt * 5);
+    const kq = this.player ? 2.2 : 1; A.m += (clamp(spd / .8, 0, 1) - A.m) * Math.min(1, dt * 7 * kq); A.b += (clamp((spd - 1.6) / 2.8, 0, 1) - A.b) * Math.min(1, dt * 5 * kq);
     let rate = spd > .05 ? spd / (W.stride + (RN.stride - W.stride) * A.b) : 0;
     // a sore leg: its step is hurried and the hips dip on it
     // a shot leg: hardly any weight on it, a quick stiff step and a hop on the good one
@@ -3444,7 +3679,7 @@ class Dummy {
     clipAt(W, A.ph, _cq[0], _co[0]); clipAt(RN, A.ph, _cq[1], _co[1]);
     for (let p = 0; p < NPART; p++) { nlerpQ(_cq[0][p], _cq[1][p], A.b, Q[p]); nlerpQ(IDLE[p], Q[p], A.m, Q[p]); }
     const off = _co[0].lerp(_co[1], A.b).multiplyScalar(A.m);
-    A.air += ((this.air ? 1 : 0) - A.air) * Math.min(1, dt * 9);
+    A.air += ((this.air ? 1 : 0) - A.air) * Math.min(1, dt * (this.player ? 16 : 9));
     if (A.air > .01) for (let p = 0; p < NPART; p++) nlerpQ(Q[p], AIR[p], A.air, Q[p]);
     const lean = this.crouch * .38 + (this.persona.slouch || 0) + (this.hold ? -.06 : 0) + (hob ? .07 : 0) + (this.sore ? soreKind(this.sore.part).lean * (A.so || 0) : 0) + Math.sin(this.breath) * .012, roll = (this.dizzy ? Math.sin(this.breath * .6) * .09 : 0) + (hob ? (bad === 'L' ? 1 : -1) * .1 * A.m : 0);
     if (lean || roll) { aq(lean, roll, 0, _qh); turnParts(Q, UPPER_I, _qh); aq(lean * .5, roll * .5, 0, _qh); Q[1].premultiply(_qh); }
@@ -3478,11 +3713,11 @@ class Dummy {
     _qh.setFromAxisAngle(UP3, this.yaw); for (let p = 0; p < NPART; p++) Q[p].premultiply(_qh);
     const ox = off.x * cy + off.z * sy, oz = -off.x * sy + off.z * cy;
     let vx = this.v.x, vz = this.v.z;
-    if (this.air) { const f = this.player ? Math.min(1, 1.6 * dt) : 0; vx = pv.x + (this.v.x - pv.x) * f; vz = pv.z + (this.v.z - pv.z) * f; }
+    if (this.air) { const f = this.player ? Math.min(1, PJ.air * dt) : 0; vx = pv.x + (this.v.x - pv.x) * f; vz = pv.z + (this.v.z - pv.z) * f; }
     const gy = this.gy > -90 ? this.gy : pel.y - .97;
     A.rg = A.rg == null || this.air ? gy : A.rg + (gy - A.rg) * Math.min(1, dt * 14);
     const lq = limp >= 0 ? (A.ph - limp + 1) % 1 : 0, low = this.crouch * .33 + this.landT * .5 + (1 - A.m) * .012 + (limp >= 0 ? (lq < .5 ? (hob ? .075 : .035) * Math.sin(Math.PI * 2 * lq) : hob ? -.03 * Math.sin(Math.PI * 2 * (lq - .5)) : 0) * A.m : 0);
-    X[0].set(pel.x - A.sway.x + vx * dt + ox, this.air ? pel.y + (pv.y - g * dt) * dt : A.rg + .97 + off.y - low - A.drop, pel.z - A.sway.z + vz * dt + oz);
+    X[0].set(pel.x - A.sway.x + vx * dt + ox, this.air ? pel.y + (pv.y - (this.player ? PJ.g : g) * dt) * dt : A.rg + .97 + off.y - low - A.drop, pel.z - A.sway.z + vz * dt + oz);
     A.sway.set(ox, 0, oz);
     poseFK(Q, X);
     // ---- feet on the ground: each ankle keeps the clip's lift above whatever is under it, the hips sink if a leg can't reach
@@ -3608,6 +3843,7 @@ class Dummy {
     }
   }
   land(vy) {
+    if (this.player) vy /= Math.sqrt(PJ.g / -world.gravity.y);
     this.air = false; this.landT = Math.min(.25, .08 + -vy * .025); this.plantFeet();
     if (vy < -4.5 && !this.far) { const p = this.parts.pelvis.position; dust(p.x, this.gy, p.z, Math.min(8, 3 + (-vy - 4.5) | 0), .3, 1.1); }
     if (vy < -8) { this.balance -= (-vy - 8) * 16 / this.sturdy; if (this.player) sfx.thud(-vy, this.parts.pelvis.position); }
@@ -4937,7 +5173,7 @@ async function loadModels() {
     const src = r => new URL(typeof where[r] === 'string' ? where[r] : r + '.glb', base).href;
     await Promise.all([...['hero', ...CAST, 'attendant', ...LAB_ROLES].map(r => loader.loadAsync(src(r)).then(g => {
       MODELS[r] = kitFrom(g); for (const d of dummies) if (d.look.role === r) dress(d);
-    }).catch(e => console.warn('model for ' + r + ' not loaded; using the drawn one', e))), loadCritters(loader, src)]);
+    }).catch(e => console.warn('model for ' + r + ' not loaded; using the drawn one', e))), loadCritters(loader, src), loader.loadAsync(src('grass_kit')).then(g => Grass.setKit(g)).catch(e => console.warn('grass kit not loaded', e))]);
   } catch (e) { console.warn('models not available; using the drawn cast', e); }
   window.__modelsDone = true; warmUp(); // the cast's own shaders and pictures, ready before they come into view
 }
@@ -7144,6 +7380,8 @@ function shake(a) { cam.shake = Math.min(1.4, cam.shake + a); }
 const keys = {};
 const joy = { x: 0, y: 0, id: null };
 const pin = { x: 0, z: 0, m: 0, speed: 0, jumpAt: -1, crouch: false };
+// the player's feel: speeds, how fast they get there, the turn, and the jump (its speed up and the pull back down)
+const PJ = { walk: 5, run: 7.2, acc: 55, turn: 20, v: 8.6, g: 28, air: 14, coyote: .13 };
 function moveCam(dt) {
   if (DRIVE.car) { pin.x = pin.z = pin.m = pin.speed = 0; pin.crouch = false; return; }
   let kx = 0, kz = 0;
@@ -7153,8 +7391,9 @@ function moveCam(dt) {
   const usingKeys = kx || kz, mx = usingKeys ? kx : joy.x, mz = usingKeys ? kz : joy.y;
   const sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw), m = Math.min(1, Math.hypot(mx, mz));
   pin.x = cy * mx + sy * mz; pin.z = -sy * mx + cy * mz; pin.m = m;
-  pin.speed = usingKeys ? (keys.ShiftLeft || keys.ShiftRight || state.run ? 5.6 : 3.4) : m * (state.run ? 5.6 : 3.6);
+  pin.speed = usingKeys ? (keys.ShiftLeft || keys.ShiftRight || state.run ? PJ.run : PJ.walk) : m * (state.run ? PJ.run : PJ.walk);
   if (VM.on) pin.speed *= 1 - .35 * smooth(VM.ads);
+  if (player && player.fightT > 0 && fistMode()) pin.speed = Math.min(pin.speed, 3.8);
   pin.crouch = !!(((keys.ControlLeft || keys.ControlRight) && !fistMode()) || state.crouch || FT.lungeT > 0 || FT.top);
 }
 const eye = new THREE.Vector3();
@@ -7164,7 +7403,9 @@ let camBlend = 0, camNear = 8;
 function placeCamera(dt) {
   if (DRIVE.car) { carCamera(dt); return; }
   // the view follows the player smoothly, from where they are drawn this frame
-  if (player) { const p = player.parts.pelvis.position; focus.lerp(V3.set(p.x, Math.max(1, p.y) + .25, p.z), 1 - Math.exp(-8 * dt)); }
+  if (player) { const p = player.parts.pelvis.position, pv = player.v, k = 1 - Math.exp(-26 * dt), lead = k > 0 ? dt * (1 - k) / k : 0;
+    leafSee.value.set(p.x, p.y + .35, p.z, fp ? 0 : 1);
+    focus.x += (p.x + (pv ? pv.x * lead : 0) - focus.x) * k; focus.z += (p.z + (pv ? pv.z * lead : 0) - focus.z) * k; focus.y += (Math.max(1, p.y) + .25 - focus.y) * (1 - Math.exp(-11 * dt)); }
   if (cam.pitchGoal != null) { cam.pitch += (cam.pitchGoal - cam.pitch) * Math.min(1, dt * 9); if (Math.abs(cam.pitchGoal - cam.pitch) < .005) cam.pitchGoal = null; }
   camBlend += ((fp && player ? 1 : 0) - camBlend) * Math.min(1, dt * 6.5); if (Math.abs((fp ? 1 : 0) - camBlend) < .002) camBlend = fp && player ? 1 : 0;
   // at least about 64 degrees across where the screen allows, never under 55 up and down, and not so tall it bends
@@ -11482,7 +11723,7 @@ function visuals(dt, t) {
   WB.chain.position.copy(V3).addScaledVector(V3b, .5); WB.chain.scale.set(1, V3b.length(), 1); WB.chain.quaternion.setFromUnitVectors(chainUp, V3b.normalize());
   { const bp = BAG.body.position; V3.set(BAG.x, BAG.top - .1, BAG.z); BAG.body.quaternion.vmult(cv[4].set(0, .55, 0), cv[4]); V3b.set(bp.x + cv[4].x, bp.y + cv[4].y, bp.z + cv[4].z).sub(V3);
     BAG.chain.position.copy(V3).addScaledVector(V3b, .5); BAG.chain.scale.set(1, V3b.length(), 1); BAG.chain.quaternion.setFromUnitVectors(chainUp, V3b.normalize()); }
-  grassTime.value = t; windT.value = t; updateBlobs(dt);
+  grassTime.value = t; windT.value = t; updateBlobs(dt); Grass.tick(dt, t);
   for (const c of clouds) { c.position.x += dt * 1.6; if (c.position.x > 700) c.position.x -= 1400; }
   for (const d of dummies) if (d.ko) { const h = d.parts.head.position; d.koSprite.position.set(h.x, h.y + .7 + Math.sin(t * 4 + d.id) * .07, h.z); }
   if (selected) { const p = selected.parts.pelvis.position; ring.visible = true; ring.position.set(p.x, .035, p.z); ring.material.opacity = .6 + .3 * Math.sin(t * 5); } else ring.visible = false;
