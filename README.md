@@ -224,6 +224,51 @@ The first building on the left as you walk into town from the plaza is a two-sto
   - You can talk to every one of them with the mic or by typing, like anyone else. They know the lab's rooms and machines: ask one to go to the break room, or to use the healing pod, and they go and do it.
 - **Speed:** only the scientists on a floor you can see move in the physics. The rest rest out of sight while their day goes on, and come back by the stairs or the lift when their next job is near you, so the lab stays quick on phones.
 
+### The World Cup stadium
+
+Two miles south of the town, at the end of its own road, stands a World Cup stadium about as big as the whole town. It's built from two concept pictures. Drive down the road, or open the Menu and tap **Go to the stadium** (**Back to town** brings you home). Three cars wait in its car parks with full tanks for the drive back.
+
+- **Outside:**
+  - A glowing purple and blue bowl with a WORLD CUP sign, banners and big screens on its front.
+  - On the roof, a giant football sits in a golden ring, with searchlights sweeping the sky round it.
+  - Floodlights, flags and palm trees, and a plaza with a golden cup on a pedestal and two giant balls.
+  - About 220 fans in team colours walk about the plaza.
+- **Inside:**
+  - A full-size pitch, 105 by 68 m, with goals and nets, dugouts, scrolling ad boards and four floodlight towers.
+  - A big screen shows the score and the clock.
+  - The stands are packed. The crowd is painted onto the stands as one moving picture: it cheers and does Mexican waves, and roars and chants when a goal goes in.
+- **The match:**
+  - Solaria (red) play Nordvik (white), eleven a side in a 4-4-2, with keepers and a referee.
+  - The 90 minutes take six real minutes, with half time and full time. Then a new match kicks off.
+  - The players pass, dribble, tackle and shoot, and the keepers save and hold the ball. A ball over the line becomes a throw-in, a corner or a goal kick.
+  - A goal brings GOAL! on the big screen, a roar and a whistle, and the host calls it.
+  - Matches usually end with one to four goals.
+  - Walk out through the players' tunnel and **Kick** (or Use) any ball at your feet the way you're looking.
+- **Ten rooms under the north stand,** all walkable:
+  - **Locker Room, Training Area, Press Room, Players' Tunnel, Medical Center:** off the corridor on the pitch side. **Get treated** in the Medical Center heals you fully.
+  - **VIP Lounge:** a bar, sofas and a screen.
+  - **Fan Shop:** at the till, **Buy** a match ball ($25), an air horn ($6), a scarf ($12) or a little gold cup ($18).
+  - **Hall of Trophies, Broadcast Studio:** the hall opens onto the concourse.
+  - **Control Room:** start the **light show** at its console.
+  - **Food Court:** on the concourse, **Buy food** at the hot dog, pizza and drinks kiosks. Food heals you and drinks give you energy.
+  - Inside the rooms the view goes to first person and comes back when you walk out.
+- **The people:** the players, keepers and referee are full characters, 23 of them. 14 staff work there:
+  - Coach Rosa Medina (Solaria) and Coach Gunnar Ask (Nordvik) on the touchline
+  - Mia Laurent, the match host
+  - Sam Okafor and Jules Hart, commentating from the studio
+  - Officers Kim, Brandt and Diaz on security
+  - Tess Moreno in the control room
+  - Omar Haddad at the food court
+  - Dr. Lena Park, the stadium medic
+  - Ray Castillo and Ivy Brooks behind the TV cameras
+  - Pete Nolan at the fan shop
+  - They're made from twelve Meshy models (`fc_*.glb`). Each has a name, a personality and a voice. You can talk to any of them with the mic or by typing.
+- **Speed:**
+  - Players more than 20 m from you move without full physics.
+  - The players rest when you aren't watching the pitch.
+  - Staff wake only when you come near their post.
+  - The town's people rest while you're at the stadium and wake exactly where they stood when you come back.
+
 ### Talking to people
 
 - **Hold the mic** (or hold M) and speak, then let go to send. While it listens, the mic glows and sound waves move with your voice, and what it hears shows on screen as you speak. Tap **Type** (the chat bubble, or press Enter) to type instead.
@@ -272,6 +317,7 @@ npm start             # then open http://localhost:8080
   - you can walk the streets and run into the walls; anything thrown hard enough can land on a roof
   - a gas station on the first street in, to the west, with pumps, a shop and an attendant
   - a research lab, the first building on the left as you come into town, with ten scientists at work inside
+- A World Cup stadium two miles south of the town, down its own road, with a live match (see below).
 - The world is three times as wide as before: trees spread much further out, the hills sit far back in the haze, you can see about twice as far, and the railway runs a long way in both directions.
 - Loose props have real weight, friction and bounce. Balls bounce, barrels thud, and chairs slide further on ice than on rubber.
 

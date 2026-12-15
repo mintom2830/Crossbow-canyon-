@@ -217,6 +217,9 @@ body.driving #cash{top:calc(var(--st) + 72px * var(--k))}
 #gasMenu{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(380px,calc(100vw - 28px));max-height:calc(100% - 40px);overflow:auto;padding:12px 12px 10px;color:var(--ink);z-index:5;background:rgba(22,24,29,.97)}
 #gasMenu .gmTop{display:flex;align-items:center;gap:10px}
 #gasMenu h2{flex:1;margin:0;font:800 22px/1 'Barlow Condensed',sans-serif;color:var(--y)}
+#stadMenu{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(380px,calc(100vw - 28px));max-height:calc(100% - 40px);overflow:auto;padding:12px 12px 10px;color:var(--ink);z-index:5;background:rgba(22,24,29,.97)}
+#stadMenu .gmTop{display:flex;align-items:center;gap:10px}
+#stadMenu h2{flex:1;margin:0;font:800 22px/1 'Barlow Condensed',sans-serif;color:var(--y)}
 #gmCash{font:800 19px/1 'Barlow Condensed',sans-serif;color:#9dff9f}
 #gmClose{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.08);color:var(--ink);display:grid;place-items:center}
 #gmClose .ic{width:18px;height:18px}
@@ -436,6 +439,7 @@ body.trayOpen #tip{visibility:hidden}
   <div id="labMenu" class="panel pop" hidden>
     <div class="ph"><h2>Menu</h2><button data-close>Close</button></div>
     <div class="lb">
+      <button data-ev="stadium" id="bStad">Go to the stadium <b>⚽</b></button>
       <button data-ev="reset">Reset the yard</button>
       <button data-ev="unlock">Unlock every tool</button>
       <button data-ev="sound" id="bSnd">Sound <b id="sndLbl">On</b></button>
@@ -473,6 +477,11 @@ body.trayOpen #tip{visibility:hidden}
     <div class="gmTop"><h2 id="gmHead">Gas station shop</h2><span id="gmCash">$60.00</span><button id="gmClose" aria-label="Close" title="Close (Esc)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <p id="gmNote"></p>
     <div id="gmList"></div>
+  </div>
+  <div id="stadMenu" class="panel pop" hidden role="dialog" aria-labelledby="smHead">
+    <div class="smTop"><h2 id="smHead">Fan shop</h2><span id="smCash"></span><button id="smClose" aria-label="Close" title="Close (Esc)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <p id="smNote"></p>
+    <div id="smList"></div>
   </div>
   <div id="listen" hidden role="status" aria-live="polite">
     <div class="lsMic"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></div>
@@ -521,6 +530,7 @@ body.trayOpen #tip{visibility:hidden}
       <li>Walk up to a car and tap Drive (E) to get in. Gas and Brake are the pedals at the lower right (Brake backs you up once you've stopped), the arrows at the lower left steer, and the handbrake slides the back round. Drag the screen to look around the car, even while you hold Gas and steer. Crashes dent the car, smash its lamps and knock panels off; Respawn gives you a fixed car where you are</li>
       <li>The gas station is on the first street into town, to the west. Park beside a pump and tap Fill up (G) for the attendant to fill your car, or get out and use Pump gas yourself. Cars burn gas as you drive and stop when the tank is empty. Open the shop door, and at the counter Buy food that heals you. Walk in with a weapon and tap Rob (Q): the cashier hands over the till, the alarm goes off and the police come after you</li>
       <li>The research lab is the first building on the left as you walk into town. Walk through the sliding doors and into every room, and take the stairs or the lift upstairs. Next to a machine, Use works it: the healing pod, the DNA scanner, the chemical mixer (it might blow up), the gravity ring, the robot, the creature's feeder, the alarm, the coffee and snack machines. Pull the hidden lever in the storeroom to ride down to the secret lab. Ten scientists work there, and you can talk to every one of them</li>
+      <li>The World Cup stadium is two miles south of town, at the end of its own road: drive there, or open the Menu and tap Go to the stadium (Back to town brings you home). Solaria play Nordvik all day, 90 minutes in six. Walk out through the players' tunnel and Kick the ball yourself. Under the north stand are ten rooms to walk into: buy a ball or an air horn in the fan shop and food at the food court, get patched up in the medical center, and start the light show at the control room's console</li>
       <li>Talk to anyone: hold the mic button (or M) and speak, or tap Type, the chat bubble (or Enter), and type. The person you face, or the one you name, answers in their own voice. Everyone has a name, a personality, feelings and a memory of you, and does what you ask if they want to: follow me, come here, sit down, run away, jump on the trampoline, pick up that box, push that, are you hurt?, help Maya, fight me</li>
       <li>Everyone has something to do. The builder hammers away at the brick wall on the building site south of the plaza, the cook grills burgers in the park, the scientist goes round the test machines with a clipboard, the courier carries parcels from the pile by the door, and the police officer walks the yard and comes running when there's a fight or a gunshot. People get hungry and queue at the grill for a burger, then eat it at the picnic table or the cafe table, and nap on a bench when they're tired. The icon over a head shows what they're up to: ! alert, ? confused, Zzz resting, a gear working, a fork and knife eating or cooking, a heart happy and an anger mark fighting. The scanner names their job and mood, and Head icons in the Lab menu turns the icons off.</li>
       <li>Dogs, cats and pigeons live in the yard and the town. Dogs come over and follow you, cats keep their distance, and pigeons fly off when you get close. With empty hands, Use turns into Pet next to a dog or a cat</li>
@@ -900,12 +910,37 @@ function leafBall(r, detail = 2, seed = 1) {
   for (let i = 0; i < p.count; i++) { const a = acc.get(key(i)), l = Math.hypot(a[0], a[1], a[2]) || 1; nr.setXYZ(i, a[0] / l, a[1] / l, a[2] / l); }
   return g;
 }
+// the World Cup stadium's place: two miles (3.2 km) south of the town's south edge, at the end of the avenue at x = 40.
+// The complex round it is as big as the town. A, B: half the length and width of the stands' front edge round the pitch; RC its
+// corners' radius; OUT how far the outside wall is from that edge.
+const STAD = {
+  X: 40, Z: -3800, A: 60.5, B: 41, RC: 20, OUT: 49.5, CX: 207, CZ: 167,
+  RD: { x: 40, z0: -417, hw: 7 }, BALL_Y: 55, BALL_Z: 84,
+  signZ: [-432, -2020], adZ: [[-900, 1], [-1500, -1], [-2500, 1], [-3150, -1]],
+};
+STAD.road1 = STAD.Z + STAD.CZ;
+STAD.inWorld = (x, z) => (Math.abs(x) < 1150 && Math.abs(z) < 1150) || (Math.abs(x - STAD.X) < 1450 && z < -1100 && z > -4850);
+STAD.near = (x, z, m = 0) => Math.abs(x - STAD.X) < STAD.CX + m && Math.abs(z - STAD.Z) < STAD.CZ + m;
+STAD.onRoad = (x, z, m = 0) => Math.abs(x - STAD.RD.x) < STAD.RD.hw + 3.2 + m && z < STAD.RD.z0 + 1 && z > STAD.road1 - 2;
+STAD.noGrass = (x, z) => STAD.near(x, z, 2) || STAD.onRoad(x, z, 2);
+// a golden cup with two handles on a two-tier base, drawn on a sign or a screen (x, y its middle, h its height)
+STAD.drawCup = (g, x, y, h) => {
+  const s = h / 100; g.save(); g.translate(x, y - h / 2); g.scale(s, s);
+  const gr = g.createLinearGradient(-30, 0, 30, 0); gr.addColorStop(0, '#a8741a'); gr.addColorStop(.45, '#ffe08a'); gr.addColorStop(.6, '#f5c242'); gr.addColorStop(1, '#9c6a12');
+  g.fillStyle = gr; g.strokeStyle = '#7a5210'; g.lineWidth = 1.5;
+  g.beginPath(); g.moveTo(-26, 4); g.quadraticCurveTo(-27, 38, -6, 50); g.lineTo(-5, 62); g.quadraticCurveTo(-14, 66, -16, 74); g.lineTo(16, 74); g.quadraticCurveTo(14, 66, 5, 62); g.lineTo(6, 50); g.quadraticCurveTo(27, 38, 26, 4); g.closePath(); g.fill(); g.stroke();
+  g.lineWidth = 5; g.strokeStyle = gr; for (const k of [-1, 1]) { g.beginPath(); g.moveTo(k * 25, 10); g.bezierCurveTo(k * 44, 8, k * 42, 34, k * 18, 38); g.stroke(); }
+  g.fillStyle = '#2d6a3e'; g.fillRect(-20, 74, 40, 8); g.fillStyle = gr; g.fillRect(-24, 82, 48, 6); g.fillStyle = '#2d6a3e'; g.fillRect(-27, 88, 54, 8); g.fillStyle = gr; g.fillRect(-30, 96, 60, 4);
+  g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.ellipse(-12, 22, 4, 14, -.2, 0, 7); g.fill(); g.restore();
+};
+STAD.CARS = [[-120, 118, 0], [124, 126, Math.PI], [-16, 162.6, Math.PI / 2]];
 { // hills, trees, clouds
   const hillMats = [0x6e9c48, 0x5f8d3e, 0x7aa752].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 1 }));
   for (let i = 0; i < 18; i++) {
     // a ring of hills far out, clear of the railway line and further back behind the town
     const a = i / 18 * Math.PI * 2 + rand(-.12, .12); if (Math.abs(Math.sin(a)) < .3) continue;
     const r = rand(470, 640) + (Math.sin(a) < -.3 ? 160 : 0), s = rand(110, 190);
+    if (Math.sin(a) < 0 && Math.abs(Math.cos(a) * r - STAD.RD.x) < s + 14) continue; // (not across the stadium road)
     const h = mesh(new THREE.SphereGeometry(1, 28, 14), hillMats[i % 3], Math.cos(a) * r, -s * .08, Math.sin(a) * r, false);
     h.scale.set(s, s * rand(.28, .42), s * rand(.8, 1.2));
   }
@@ -918,6 +953,7 @@ function leafBall(r, detail = 2, seed = 1) {
     const a = Math.random() * Math.PI * 2, r = rand(62, 440), x = Math.cos(a) * r, z = Math.sin(a) * r;
     if (Math.abs(z - TRACK_Z) < 7 || (x > PLAZA.x0 - 6 && x < PLAZA.x1 + 6 && z > PLAZA.z0 - 6 && z < PLAZA.z1 + 6)) continue;
     if (x > CITY.x0 - 12 && x < CITY.x1 + 12 && z > CITY.z0 - 12 && z < PLAZA.z0 + 2) continue;
+    if (STAD.onRoad(x, z, 6)) continue;
     const s = rand(.8, 1.7), conifer = ci < N && (bi >= N || Math.random() < .55);
     o.position.set(x, .9 * s, z); o.scale.setScalar(s); o.rotation.set(0, Math.random() * 6, 0); o.updateMatrix(); trunks.setMatrixAt(ti++, o.matrix);
     o.position.y = (conifer ? 4.6 : 3.8) * s; o.updateMatrix();
@@ -1198,7 +1234,7 @@ const LAB = {
       g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(x + 31, y + 2, 2, 50);
     }
   }, [1, 1]);
-  const asphTex = ctex(256, 256, (g, w) => {
+  const asphTex = STAD.asph = ctex(256, 256, (g, w) => {
     g.fillStyle = '#7d7d7b'; g.fillRect(0, 0, w, w);
     for (let i = 0; i < 9000; i++) { g.fillStyle = `rgba(${Math.random() < .5 ? '20,20,20' : '255,255,255'},${rand(.04, .12)})`; g.fillRect(Math.random() * w, Math.random() * w, rand(1, 2.5), rand(1, 2.5)); }
   }, [1, 1]);
@@ -1809,6 +1845,7 @@ const Grass = (() => {
     G.mask = m;
   }
   const open = (x, z) => {
+    if (STAD.noGrass(x, z)) return false;
     if (x > PLAZA.x0 - .3 && x < PLAZA.x1 + .3 && z > PLAZA.z0 - .3 && z < PLAZA.z1 + .3 && !(x > PARK.x0 + .25 && x < PARK.x1 - .25 && z > PARK.z0 + .25 && z < PARK.z1 - .25)) return false;
     const c = Math.floor((x - (MX - MS / 2)) / MM), r = Math.floor(((MZ + MS / 2) - z) / MM);
     if (c < 0 || r < 0 || c >= MN || r >= MN) return !(x > CITY.x0 - 4 && x < CITY.x1 + 4 && z > CITY.z0 - 4 && z < CITY.z1 + 4);
@@ -2658,7 +2695,1107 @@ const SEESAW = { x: -31, z: 3 };
   for (const b of LAB.bodies) world.addBody(b);
   LAB.X = X; LAB.Z = Z;
 }
+// ================= the World Cup stadium, two miles south of town at the end of its own road.
+// Everything at the stadium is laid out in its own metres round the middle of the pitch: x east, z north (towards town), y up.
+// The stands are measured by d, how far out a point is from the front of the stands (a rounded rectangle round the pitch).
+// several geometries as one (indexed or not; normals, and uvs and colours where they all have them)
+const stadMerge = list => {
+  const G = list.map(g => g.index ? g.toNonIndexed() : g); for (const g of G) if (!g.attributes.normal) g.computeVertexNormals();
+  const has = k => G.every(g => g.attributes[k]), A = { position: 3, normal: 3 }; if (has('uv')) A.uv = 2; if (has('color')) A.color = 3;
+  let n = 0; for (const g of G) n += g.attributes.position.count;
+  const r = new THREE.BufferGeometry();
+  for (const k in A) { const w = A[k], arr = new Float32Array(n * w); let o = 0; for (const g of G) { const at = g.attributes[k]; for (let i = 0; i < at.count; i++) for (let j = 0; j < w; j++) arr[(o + i) * w + j] = at.getComponent(i, j); o += at.count; } r.setAttribute(k, new THREE.BufferAttribute(arr, w)); }
+  return r;
+};
+const Stad = { group: new THREE.Group(), inner: new THREE.Group(), bowl: [], on: false, d: 1e9, t: 0, excite: 0, cheer: 0, near: false, inside: false, sectors: [] };
+Stad.group.visible = false; scene.add(Stad.group); Stad.group.add(Stad.inner);
+{
+  const S = STAD, SX = S.X, SZ = S.Z, W = (x, z) => [SX + x, SZ + z];
+  // ---- the round of the stands: samples along the rounded rectangle, each with the way out (n) and its length so far (s)
+  const PER = S.PER = [];
+  {
+    const a = S.A - S.RC, b = S.B - S.RC, R = S.RC, push = (x, z, nx, nz, side) => PER.push({ x, z, nx, nz, side });
+    const line = (x0, z0, x1, z1, nx, nz, side, n) => { for (let i = 0; i < n; i++) { const t = i / n; push(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t, nx, nz, side); } };
+    const arc = (cx, cz, a0, a1, side, n) => { for (let i = 0; i < n; i++) { const t = a0 + (a1 - a0) * i / n; push(cx + Math.cos(t) * R, cz + Math.sin(t) * R, Math.cos(t), Math.sin(t), side); } };
+    // north side first, west to east (the town side), then round clockwise as seen from above
+    line(-a, S.B, a, S.B, 0, 1, 'N', 18); arc(a, b, Math.PI / 2, 0, 'NE', 10);
+    line(S.A, b, S.A, -b, 1, 0, 'E', 8); arc(a, -b, 0, -Math.PI / 2, 'SE', 10);
+    line(a, -S.B, -a, -S.B, 0, -1, 'S', 18); arc(-a, -b, -Math.PI / 2, -Math.PI, 'SW', 10);
+    line(-S.A, -b, -S.A, b, -1, 0, 'W', 8); arc(-a, b, Math.PI, Math.PI / 2, 'NW', 10);
+    let s = 0; PER.forEach((p, i) => { p.s = s; const q = PER[(i + 1) % PER.length]; s += Math.hypot(q.x - p.x, q.z - p.z); }); S.LEN = s;
+  }
+  // a point d out from the front of the stands, at sample i (with t between it and the next)
+  S.at = (i, d, t = 0) => { const p = PER[i % PER.length], q = PER[(i + 1) % PER.length]; const x = p.x + (q.x - p.x) * t, z = p.z + (q.z - p.z) * t, nx = p.nx + (q.nx - p.nx) * t, nz = p.nz + (q.nz - p.nz) * t, l = Math.hypot(nx, nz); return [x + nx / l * d, z + nz / l * d, nx / l, nz / l]; };
+  // how far out from the front of the stands a local point is (negative: on the pitch side)
+  S.dOf = (x, z) => { const a = S.A - S.RC, b = S.B - S.RC, qx = Math.abs(x) - a, qz = Math.abs(z) - b; return (qx > 0 && qz > 0 ? Math.hypot(qx, qz) : Math.max(qx, qz)) - S.RC; };
+  S.local = (x, z) => [x - SX, z - SZ];
+
+  // ---- the land past the town's edge: more grass out to the stadium and round it (the same painted grass, so no seam shows)
+  { const pg = new THREE.PlaneGeometry(3000, 3700, 30, 37), uv = pg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 3000 / 2400, uv.getY(i) * 3700 / 2400);
+    const g = mesh(pg, ground.material, SX, 0, -3050, false); g.rotation.x = -Math.PI / 2; g.userData.body = groundBody; pickables.push(g); }
+
+  // ---- the road: two lanes of asphalt with a dashed middle and white edges, pavements, street lamps and trees all the way down
+  const R0 = S.RD.z0, R1 = S.road1, RL = R0 - R1, RC = (R0 + R1) / 2, RX = S.RD.x, HW = S.RD.hw;
+  {
+    const strip = (w, x, y, col, map, rep) => { const g = new THREE.PlaneGeometry(w, RL); if (rep) { const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * rep[0], uv.getY(i) * rep[1]); }
+      const m = mesh(g, new THREE.MeshStandardMaterial({ color: col, map: map || null, roughness: .95, ...decal }), x, y, RC, false); m.rotation.x = -Math.PI / 2; m.userData.body = groundBody; pickables.push(m); return m; };
+    strip(HW * 2, RX, .018, 0x6b6e72, STAD.asph, [HW * 2 / 7, RL / 7]);
+    for (const s of [-1, 1]) { strip(3.2, RX + s * (HW + 1.6), .036, 0xd2cfc8, STAD.asph, [3.2 / 7, RL / 7]); strip(.16, RX + s * (HW - .45), .03, 0xf4f1e6); strip(.22, RX + s * (HW + .1), .06, 0x8d8a84); }
+    const dash = ctex(8, 64, (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = '#e8c33a'; g.fillRect(0, 0, w, h * 3.2 / 9); }, [1, RL / 9]);
+    const dm = strip(.24, RX, .03, 0xffffff, dash); dm.material.alphaTest = .5; dm.material.transparent = false;
+    // lamps either side, every 60 m, staggered; each one a pole, an arm out over the road and a lit head
+    const L = [[cyl(.1, 7.2, 0, 3.6, 0, 0, 0, 8, .14), 0x3a3d42], [bx(.12, .12, 1.9, 0, 7.1, .9), 0x3a3d42], [bx(.36, .16, .7, 0, 7.0, 1.7), 0x2b2d31], [bx(.28, .04, .56, 0, 6.91, 1.7), 0xfff4d6]];
+    const spots = []; for (let z = R0 - 20, k = 0; z > R1 + 10; z -= 30, k++) spots.push([RX + (k % 2 ? 1 : -1) * (HW + 1.1), z, k % 2 ? -Math.PI / 2 : Math.PI / 2]);
+    const lamp = new THREE.InstancedMesh(bake(L), pmat(.6), spots.length), o = new THREE.Object3D();
+    spots.forEach(([x, z, ry], i) => { o.position.set(x, 0, z); o.rotation.set(0, ry, 0); o.updateMatrix(); lamp.setMatrixAt(i, o.matrix); });
+    lamp.castShadow = true; scene.add(lamp);
+    // trees along both sides, set back from the road, thicker near the ends
+    const N = 260, coneG = new THREE.ConeGeometry(2.1, 6.2, 12, 2), ballG = leafBall(2.5, 2, 9), trunkG = new THREE.CylinderGeometry(.22, .34, 1.8, 7);
+    const cones = new THREE.InstancedMesh(coneG, windy(new THREE.MeshStandardMaterial({ color: 0x2f6a37, roughness: .88 }), -1.5, 4.6, .16), N);
+    const balls = new THREE.InstancedMesh(ballG, windy(new THREE.MeshStandardMaterial({ color: 0x4f8c37, roughness: .88 }), -2.5, 5, .14), N);
+    const trunks = new THREE.InstancedMesh(trunkG, new THREE.MeshStandardMaterial({ color: 0x6b4a2f, roughness: 1 }), N * 2);
+    let ci = 0, bi = 0, ti = 0, seed = 7; const rr = () => ((seed = Math.imul(seed ^ (seed >>> 15), 2246822507) + 0x6b43a9b5 | 0) >>> 0) / 4294967296;
+    while (ti < N * 2) {
+      const side = rr() < .5 ? -1 : 1, z = R0 - 30 - rr() * (RL - 60), x = RX + side * (16 + Math.pow(rr(), 1.6) * 70);
+      if (Math.abs(z - S.signZ[1]) < 22 && side > 0 && Math.abs(x - RX) < 30) continue;
+      const s = .8 + rr() * .9, conifer = ci < N && (bi >= N || rr() < .5);
+      o.position.set(x, .9 * s, z); o.scale.setScalar(s); o.rotation.set(0, rr() * 6, 0); o.updateMatrix(); trunks.setMatrixAt(ti++, o.matrix);
+      o.position.y = (conifer ? 4.6 : 3.8) * s; o.updateMatrix(); if (conifer) cones.setMatrixAt(ci++, o.matrix); else balls.setMatrixAt(bi++, o.matrix);
+    }
+    cones.count = ci; balls.count = bi;
+    for (const im of [cones, balls, trunks]) { im.castShadow = true; im.receiveShadow = true; scene.add(im); }
+  }
+  // ---- signs: a green gantry over the road leaving town, a roadside sign half way, a welcome arch where the road meets the plaza,
+  // and billboards for the match along the way
+  {
+    const sign = (w, h, draw) => { const t = ctex(Math.round(w * 64), Math.round(h * 64), draw); t.anisotropy = 4; return new THREE.MeshStandardMaterial({ map: t, roughness: .6 }); };
+    const fnt = (wt, px) => `${wt} ${px}px "Barlow Condensed", Impact, sans-serif`;
+    const arrowDown = (g, x, y, s) => { g.beginPath(); g.moveTo(x - s * .22, y - s * .5); g.lineTo(x + s * .22, y - s * .5); g.lineTo(x + s * .22, y + s * .05); g.lineTo(x + s * .5, y + s * .05); g.lineTo(x, y + s * .55); g.lineTo(x - s * .5, y + s * .05); g.lineTo(x - s * .22, y + s * .05); g.closePath(); g.fill(); };
+    const green = (lines, km) => (g, w, h) => { g.fillStyle = '#1f6f45'; g.fillRect(0, 0, w, h); g.strokeStyle = '#f4f4ee'; g.lineWidth = 8; g.strokeRect(10, 10, w - 20, h - 20);
+      g.fillStyle = '#f4f4ee'; g.textAlign = 'left'; g.textBaseline = 'middle'; lines.forEach((s, i) => { g.font = fnt(800, i ? 70 : 96); g.fillText(s, 150, h * (lines.length > 1 ? .34 + i * .36 : .5)); });
+      arrowDown(g, 80, h / 2, 110); g.textAlign = 'right'; g.font = fnt(800, 90); g.fillText(km, w - 40, h / 2); };
+    const posts = (x0, x1, z, H) => { const P = []; for (const x of [x0, x1]) { P.push([cyl(.16, H, x, H / 2, z, 0, 0, 10), 0x6d737a]); sbox(.17, H / 2, .17, x, H / 2, z, 0, stoneMat); } return P; };
+    // the gantry leaving town
+    { const z = S.signZ[0], P = posts(RX - HW - 1.4, RX + HW + 1.4, z, 8.4); P.push([bx(HW * 2 + 3.2, .24, .24, RX, 7.2, z), 0x6d737a], [bx(HW * 2 + 3.2, .24, .24, RX, 8.3, z), 0x6d737a]);
+      mesh(bake(P), pmat(.5, .4), 0, 0, 0, true);
+      const m = mesh(new THREE.PlaneGeometry(11, 3.4), sign(11, 3.4, green(['WORLD CUP STADIUM', 'Solaria vs Nordvik, live all day'], '3.2 km')), RX, 7.75, z + .14, true); m.rotation.y = 0; }
+    // half way
+    { const z = S.signZ[1], x = RX + HW + 5, P = posts(x - 2.2, x + 2.2, z, 5.2); mesh(bake(P), pmat(.5, .4), 0, 0, 0, true);
+      mesh(new THREE.PlaneGeometry(6, 2.2), sign(6, 2.2, green(['STADIUM'], '1.6 km')), x, 4.2, z + .2, true); }
+    // the billboards
+    const ad = sign(16, 6, (g, w, h) => {
+      const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#2b0f5c'); gr.addColorStop(1, '#5a1fa0'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+      g.fillStyle = 'rgba(255,215,90,.15)'; for (let k = 0; k < 14; k++) { g.beginPath(); g.moveTo(w * .22, h * .5); g.arc(w * .22, h * .5, h, k * .45, k * .45 + .2); g.fill(); }
+      S.drawCup(g, w * .2, h * .52, h * .78); g.textAlign = 'left'; g.textBaseline = 'middle';
+      g.fillStyle = '#ffd75a'; g.font = fnt(900, 150); g.fillText('WORLD CUP', w * .38, h * .3);
+      g.fillStyle = '#fff'; g.font = fnt(800, 92); g.fillText('SOLARIA  vs  NORDVIK', w * .38, h * .58); g.font = fnt(600, 62); g.fillStyle = '#e4d4ff'; g.fillText('Kick-off every few minutes · 3 km ahead', w * .38, h * .8);
+    });
+    for (const [z, side] of S.adZ) { const x = RX + side * (HW + 12), P = posts(x - 5, x + 5, z, 9); P.push([bx(16.4, 6.4, .3, x, 9 + 3.0, z - side * .02), 0x2a2c33]); mesh(bake(P), pmat(.5, .4), 0, 0, 0, true);
+      const m = mesh(new THREE.PlaneGeometry(16, 6), ad, x, 12, z + .17, true); m.rotation.y = 0; const m2 = mesh(new THREE.PlaneGeometry(16, 6), ad, x, 12, z - .17, true); m2.rotation.y = Math.PI; }
+    S.adMat = ad;
+  }
+  // ---- hills round the stadium (not across the road), and clouds over it
+  {
+    const hillMats = [0x6e9c48, 0x5f8d3e, 0x7aa752].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 1 })); let seed = 3; const rr = (a, b) => a + (b - a) * (((seed = Math.imul(seed ^ (seed >>> 15), 2246822507) + 0x6b43a9b5 | 0) >>> 0) / 4294967296);
+    for (let i = 0; i < 16; i++) {
+      const a = i / 16 * Math.PI * 2 + rr(-.1, .1); if (Math.sin(a) > .55) continue; // nothing on the town side, where the road comes in
+      const r = rr(520, 680), s = rr(120, 200), h = mesh(new THREE.SphereGeometry(1, 28, 14), hillMats[i % 3], SX + Math.cos(a) * r, -s * .08, SZ + Math.sin(a) * r, false);
+      h.scale.set(s, s * rr(.28, .42), s * rr(.8, 1.2));
+    }
+    // and along the road, well back from it, so the drive isn't flat all the way
+    for (let i = 0; i < 10; i++) { const z = R0 - 300 - i * 290, side = i % 2 ? 1 : -1, s = rr(90, 160), h = mesh(new THREE.SphereGeometry(1, 24, 12), hillMats[i % 3], RX + side * rr(260, 420), -s * .1, z, false); h.scale.set(s, s * rr(.22, .34), s * rr(.9, 1.4)); }
+    const cg = new THREE.IcosahedronGeometry(1, 2), cm = clouds[0] ? clouds[0].children[0].material : new THREE.MeshStandardMaterial({ color: 0xffffff });
+    for (let i = 0; i < 12; i++) { const g = new THREE.Group(), a = rr(0, 6.28), r = rr(150, 600); g.position.set(SX + Math.cos(a) * r, rr(185, 245), SZ + Math.sin(a) * r);
+      for (let k = 0; k < 6; k++) { const m = new THREE.Mesh(cg, cm); m.position.set(rr(-17, 17), rr(-2.5, 3.5), rr(-7, 7)); m.scale.setScalar(rr(7, 14)); m.scale.y *= .65; g.add(m); }
+      scene.add(g); Stad.clouds = (Stad.clouds || []).concat(g); }
+  }
+
+  // ---- the beacon: the giant ball in its golden ring on top of the stadium, and searchlights over it. It is drawn without fog
+  // and, when you are far off, pulled in closer and made smaller in step, so it shows on the skyline from town.
+  {
+    const B = Stad.beacon = new THREE.Group(); scene.add(B); B.position.set(SX, 0, SZ);
+    // the ball: an icosphere whose faces near the twelve corners of an icosahedron are black, like the classic ball
+    const ballGeo = (r, det) => { const g0 = new THREE.IcosahedronGeometry(r, det), g = g0.index ? g0.toNonIndexed() : g0, ico = new THREE.IcosahedronGeometry(1, 0), P = ico.attributes.position, C = [];
+      for (let i = 0; i < P.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(P, i).normalize(); if (!C.some(c => c.distanceTo(v) < 1e-3)) C.push(v); }
+      const p = g.attributes.position, col = new Float32Array(p.count * 3), v = new THREE.Vector3();
+      for (let f = 0; f < p.count; f += 3) { v.set(0, 0, 0); for (let k = 0; k < 3; k++) v.x += p.getX(f + k), v.y += p.getY(f + k), v.z += p.getZ(f + k); v.normalize();
+        let m = 9; for (const c of C) m = Math.min(m, c.distanceTo(v)); const blk = m < .29, seam = !blk && m < .315; const k = blk ? .08 : seam ? .55 : .96;
+        for (let j = 0; j < 3; j++) { col[(f + j) * 3] = k; col[(f + j) * 3 + 1] = k; col[(f + j) * 3 + 2] = k * (blk ? 1 : 1.01); } }
+      g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals(); return g; };
+    S.ballGeo = ballGeo;
+    const ballM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .35, fog: false }), goldM = new THREE.MeshStandardMaterial({ color: 0xf2c14e, roughness: .28, metalness: .85, emissive: 0x6a4a10, emissiveIntensity: .35, fog: false });
+    const BX = 0, BY = S.BALL_Y, BZ = S.BALL_Z;
+    const ball = new THREE.Mesh(ballGeo(9, 3), ballM); ball.position.set(BX, BY, BZ); B.add(ball); Stad.bigBall = ball;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(14, .9, 10, 72), goldM); ring.position.copy(ball.position); ring.rotation.set(Math.PI / 2 - .32, 0, .18); B.add(ring); Stad.ring = ring;
+    const ring2 = new THREE.Mesh(new THREE.TorusGeometry(15.4, .32, 8, 72), goldM); ring2.position.copy(ball.position); ring2.rotation.copy(ring.rotation); B.add(ring2);
+    // little lights round the ring
+    { const im = new THREE.InstancedMesh(new THREE.SphereGeometry(.34, 8, 6), new THREE.MeshBasicMaterial({ color: 0xfff2b0, fog: false, toneMapped: false }), 40), o = new THREE.Object3D();
+      for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2; o.position.set(Math.cos(a) * 14, Math.sin(a) * 14, .9); o.updateMatrix(); im.setMatrixAt(i, o.matrix); } ring.add(im); }
+    // the stadium's outline for the far view (the real one is hidden past the fog)
+    const far = Stad.far = new THREE.Group(); B.add(far);
+    { const sil = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 48, 1), new THREE.MeshStandardMaterial({ color: 0x4a3a78, roughness: .8, fog: false }));
+      sil.scale.set(S.A + S.OUT, 30, S.B + S.OUT); sil.position.y = 15; far.add(sil);
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 48, 1, true), new THREE.MeshBasicMaterial({ color: 0xc78bff, fog: false, toneMapped: false })); band.scale.set(S.A + S.OUT + .3, 2.2, S.B + S.OUT + .3); band.position.y = 24; far.add(band);
+      const roof = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 48, 1), new THREE.MeshStandardMaterial({ color: 0xe9ecf2, roughness: .6, fog: false })); roof.scale.set(S.A + S.OUT + 2, 3, S.B + S.OUT + 2); roof.position.y = 33; far.add(roof); }
+    // searchlights from the four corners of the roof, slowly sweeping
+    const beamG = new THREE.CylinderGeometry(7, .6, 300, 18, 1, true).translate(0, 150, 0);
+    { const c = new Float32Array(beamG.attributes.position.count * 3), p = beamG.attributes.position; for (let i = 0; i < p.count; i++) { const k = 1 - p.getY(i) / 300; c[i * 3] = c[i * 3 + 1] = c[i * 3 + 2] = k * k; } beamG.setAttribute('color', new THREE.BufferAttribute(c, 3)); }
+    const beamM = new THREE.MeshBasicMaterial({ color: 0xfff0c8, vertexColors: true, transparent: true, opacity: .32, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+    Stad.beams = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sz], i) => { const m = new THREE.Mesh(beamG, beamM); m.position.set(sx * (S.A + S.OUT - 8), 36, sz * (S.B + S.OUT - 8)); m.userData.k = i; m.renderOrder = 3; B.add(m); return m; });
+    Stad.beaconMats = [[ballM, 0xffffff], [goldM, 0xf2c14e], ...far.children.map(m => [m.material, m.material.color.getHex()])];
+  }
+}
+// ---- the bowl: the pitch, two tiers of stands round it, a walkway between them and another along the top, the roof,
+// the outside wall with its gates, and the giant screens. Built in twelve slices round the stands, so the camera and the
+// sun's shadow only draw the slices they can see.
+{
+  const S = STAD, SX = S.X, SZ = S.Z, G = Stad.group, PER = S.PER, NP = PER.length;
+  G.position.set(SX, 0, SZ);
+  // the steps of the stands. Lower tier: 24 rows; between the tiers a walkway; upper tier: 22 rows, steeper; then the top walkway
+  const LO = { d0: .6, run: .86, rise: .45, y0: 1.45, n: 24 }, UP = { d0: 24.6, run: .92, rise: .56, y0: 13.5, n: 22 };
+  const rows = [];
+  for (let i = 0; i < LO.n; i++) rows.push({ d0: LO.d0 + i * LO.run, d1: LO.d0 + (i + 1) * LO.run, y: LO.y0 + i * LO.rise, tier: 0, i });
+  for (let j = 0; j < UP.n; j++) rows.push({ d0: UP.d0 + j * UP.run, d1: UP.d0 + (j + 1) * UP.run, y: UP.y0 + (j + 1) * UP.rise, tier: 1, i: j });
+  const L2 = { d0: LO.d0 + LO.n * LO.run, d1: 24.2, y: 12.25 }, TOPW = { d0: UP.d0 + UP.n * UP.run, d1: 47, y: 26.3 }, FAC = { d0: 47.5, d1: S.OUT, h: 31 };
+  const ROOF = { d0: 13, d1: 51.5, y0: 33.2, y1: 35.8 }, CON = { d: 34, h: 4.6 };
+  S.rows = rows; S.L2 = L2; S.TOPW = TOPW; S.LO = LO; S.UP = UP; S.CON = CON; S.FAC = FAC; S.ROOF = ROOF;
+  // where the stands slope runs, as a smooth line through the middle of each step (the walking surface)
+  S.loY = d => LO.y0 + (d - (LO.d0 + LO.run / 2)) * LO.rise / LO.run;
+  S.upY = d => UP.y0 + UP.rise + (d - (UP.d0 + UP.run / 2)) * UP.rise / UP.run;
+  // the tunnels (players' to the north, fans' to the south) cut through the front rows; the aisles are stairs up from the pitch
+  const TUN = S.TUN = { hw: 4.5, top: 3.4 };
+  const isTun = (k, d) => { const p = PER[k], q = PER[(k + 1) % NP]; return (p.side === 'N' || p.side === 'S') && Math.abs((p.x + q.x) / 2) < TUN.hw && d < 5.0; };
+  const sideIdx = {}; PER.forEach((p, i) => (sideIdx[p.side] = sideIdx[p.side] || []).push(i));
+  const AISLE = S.AISLE = new Set(); for (const k in sideIdx) { const L = sideIdx[k]; let m = L[Math.floor(L.length / 2)]; if (k === 'N' || k === 'S') m = L[Math.floor(L.length / 2) - 4]; AISLE.add(m); if (k === 'N' || k === 'S') AISLE.add(L[Math.floor(L.length / 2) + 3]); }
+  const GATE = S.GATE = new Set(); for (const k of ['N', 'S', 'E', 'W']) { const L = sideIdx[k], m = L.length / 2; for (let i = m - (k === 'N' ? 2 : 1); i < m + (k === 'N' ? 2 : 1); i++) GATE.add(L[i]); }
+  S.sideIdx = sideIdx; S.isTun = isTun;
+  const P = (k, d, t = 0) => S.at(k, d, t);
+  // ---- triangles straight into arrays: a quad facing the way 'want' points
+  const acc = () => ({ p: [], n: [], c: [], u: [], a: [] });
+  const _c = new THREE.Color();
+  function quad(A, a, b, c, d, col, want, uv, at) {
+    let ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2];
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+    let o = [a, b, c, a, c, d], ou = [0, 1, 2, 0, 2, 3];
+    if (want && nx * want[0] + ny * want[1] + nz * want[2] < 0) { o = [a, c, b, a, d, c]; ou = [0, 2, 1, 0, 3, 2]; nx = -nx; ny = -ny; nz = -nz; }
+    _c.set(col);
+    for (let k = 0; k < 6; k++) { const v = o[k]; A.p.push(v[0], v[1], v[2]); A.n.push(nx, ny, nz); A.c.push(_c.r, _c.g, _c.b); if (uv) A.u.push(uv[ou[k] * 2], uv[ou[k] * 2 + 1]); if (at) A.a.push(...at); }
+  }
+  function geo(A, attrs) {
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(A.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(A.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(A.c, 3));
+    if (A.u.length) g.setAttribute('uv', new THREE.Float32BufferAttribute(A.u, 2)); if (attrs) for (const [n, s] of attrs) g.setAttribute(n, new THREE.Float32BufferAttribute(A.a, s));
+    g.computeBoundingSphere(); return g;
+  }
+  S.quad = quad; S.acc = acc; S.geo = geo;
+  // a band between d0 and d1 at sample k: its four corners at height y (flat), or y0 to y1 (a sloped or upright face)
+  const V = (k, d, y, t = 0) => { const p = P(k, d, t); return [p[0], y, p[1]]; };
+  const up = [0, 1, 0], inward = k => { const p = PER[k]; return [-p.nx, 0, -p.nz]; }, outward = k => { const p = PER[k]; return [p.nx, 0, p.nz]; };
+  const flat = (A, k, d0, d1, y, col, want = up) => quad(A, V(k, d0, y), V(k + 1, d0, y), V(k + 1, d1, y), V(k, d1, y), col, want);
+  const face = (A, k, d, y0, y1, col, want) => quad(A, V(k, d, y0), V(k + 1, d, y0), V(k + 1, d, y1), V(k, d, y1), col, want);
+  const ramp = (A, k, d0, y0, d1, y1, col, want) => quad(A, V(k, d0, y0), V(k + 1, d0, y0), V(k + 1, d1, y1), V(k, d1, y1), col, want);
+
+  // ---- the twelve slices
+  const NS = 12, sec = k => Math.floor(k * NS / NP);
+  const SL = Array.from({ length: NS }, () => ({ L: acc(), crowd: acc(), roof: acc(), glow: acc(), glass: acc() }));
+  const CONC = 0xc9ccd0, CONC2 = 0xb4b8bd, RISER = 0x9da3aa, WALKC = 0xd8dadc, WHITE = 0xf2f4f7, STEEL = 0x8e969f, PURP = 0x5a2f9a, VIO = 0x8a4fe0;
+  const SEATC = [0x2a56b8, 0xc8302a, 0x2a56b8, 0xf0f0ee]; // seat-back colours drawn in the crowd's picture, by slice
+  for (let k = 0; k < NP; k++) {
+    const T = SL[sec(k)], A = T.L, inw = inward(k), outw = outward(k), aisle = AISLE.has(k);
+    // the front wall facing the pitch, painted with a purple band
+    if (!isTun(k, 0)) { face(A, k, 0, 0, LO.y0, CONC2, inw); face(A, k, 0, LO.y0 - .35, LO.y0 - .05, PURP, inw); flat(A, k, 0, LO.d0, LO.y0, CONC); }
+    let prevY = LO.y0;
+    for (const r of rows) {
+      if (r.tier === 1 && r.i === 0) prevY = UP.y0;
+      if (isTun(k, r.d0)) { prevY = r.y; continue; }
+      const sh = (r.tier ? .94 : 1) * (r.i % 2 ? 1 : .97), tc = new THREE.Color(CONC).multiplyScalar(sh).getHex();
+      flat(A, k, r.d0, r.d1, r.y, tc); face(A, k, r.d0, prevY, r.y, RISER, inw);
+      // the aisle: a yellow edge on each step
+      if (aisle) { const a = V(k, r.d0, r.y + .005, .45), b = V(k, r.d0, r.y + .005, .55), c = V(k, r.d1, r.y + .005, .55), d = V(k, r.d1, r.y + .005, .45); quad(A, a, b, c, d, 0xf2c230, up); }
+      // the crowd: a band standing on the back of each step with the painted fans on it (but not in the aisles)
+      if (!(r.tier === 0 && r.i < 3)) {
+        const d = r.d1 - .12, h = 1.18, segs = aisle ? [[0, .42], [.58, 1]] : [[0, 1]];
+        for (const [t0, t1] of segs) {
+          const a = V(k, d, r.y, t0), b = V(k, d, r.y, t1), c = V(k, d - .06, r.y + h, t1), e = V(k, d - .06, r.y + h, t0);
+          const s0 = (PER[k].s + (PER[(k + 1) % NP].s - PER[k].s || 4) * t0) * (1 + r.d0 / 60), s1 = (PER[k].s + (PER[(k + 1) % NP].s - PER[k].s || 4) * t1) * (1 + r.d0 / 60);
+          quad(T.crowd, a, b, c, e, SEATC[sec(k) % 4], inw, [s0 * 2, 0, s1 * 2, 0, s1 * 2, 1, s0 * 2, 1], [r.i + r.tier * 40, PER[k].s + (PER[(k + 1) % NP].s - PER[k].s || 4) * (t0 + t1) / 2]);
+        }
+      }
+      prevY = r.y;
+    }
+    // the walkway between the tiers, its rail, and the upper tier's front wall with its purple band
+    flat(A, k, L2.d0, L2.d1, L2.y, WALKC); face(A, k, L2.d0, rows[LO.n - 1].y, L2.y, RISER, inw);
+    face(A, k, L2.d1, L2.y, UP.y0, CONC2, inw); face(A, k, L2.d1, UP.y0 - .4, UP.y0 - .1, VIO, inw); flat(A, k, L2.d1, UP.d0, UP.y0, CONC);
+    // VIP boxes' glass in the north stand, under the upper tier's front
+    // the top walkway, the parapet behind it, and the back of the stands
+    flat(A, k, TOPW.d0, TOPW.d1, TOPW.y, WALKC); face(A, k, TOPW.d0, rows[rows.length - 1].y, TOPW.y, RISER, inw);
+    face(A, k, TOPW.d1, TOPW.y, TOPW.y + 1.3, CONC2, inw); flat(A, k, TOPW.d1, FAC.d0, TOPW.y + 1.3, CONC); face(A, k, FAC.d0, TOPW.y + 1.3, FAC.h, CONC2, inw);
+    // ---- the outside wall: a stone base with the gates in it, glass above with fins and glowing bands, a white crown
+    const gate = GATE.has(k);
+    face(A, k, FAC.d1, gate ? CON.h : 0, CON.h + .4, 0x8f95a0, outw); face(A, k, FAC.d1, CON.h + .4, CON.h + .9, 0xd8c08a, outw);
+    if (gate) { flat(A, k, FAC.d0, FAC.d1, CON.h, 0x6a707a, [0, -1, 0]); }
+    face(T.glass, k, FAC.d1 + .05, CON.h + .9, FAC.h - 1.4, 0xffffff, outw);
+    face(A, k, FAC.d1, FAC.h - 1.4, FAC.h, WHITE, outw); flat(A, k, FAC.d0, FAC.d1 + .3, FAC.h, WHITE);
+    for (const y of [12, 20.5]) face(T.glow, k, FAC.d1 + .12, y, y + .5, y < 15 ? 0xb06bff : 0x58d6ff, outw);
+    // a fin at each joint of the wall
+    { const a = V(k, FAC.d1, CON.h + .9), b = V(k, FAC.d1 + .9, CON.h + .9), c = V(k, FAC.d1 + .9, FAC.h - 1.4), d = V(k, FAC.d1, FAC.h - 1.4); quad(A, a, b, c, d, WHITE, [-PER[k].nz, 0, PER[k].nx]); quad(A, a, b, c, d, WHITE, [PER[k].nz, 0, -PER[k].nx]);
+      quad(A, V(k, FAC.d1 + .9, CON.h + .9, -.01), V(k, FAC.d1 + .9, CON.h + .9, .01), V(k, FAC.d1 + .9, FAC.h - 1.4, .01), V(k, FAC.d1 + .9, FAC.h - 1.4, -.01), WHITE, outw); }
+    // ---- the concourse behind the stands at ground level: its inner wall and ceiling (the north side holds the rooms instead)
+    if (PER[k].side !== 'N') { if (!(PER[k].side === 'S' && isTun(k, 0))) face(A, k, CON.d, 0, CON.h, 0xe2ddd2, outw); flat(A, k, CON.d, FAC.d0, CON.h, 0xf4f4f0, [0, -1, 0]); face(A, k, FAC.d0, 0, CON.h, 0xd9d4c9, inw); }
+    // ---- the roof: white on top, a deep fascia at its front edge with a glowing band, lights underneath, and ribs
+    const R = T.roof, rf = d => ROOF.y0 + (d - ROOF.d0) / (ROOF.d1 - ROOF.d0) * (ROOF.y1 - ROOF.y0);
+    ramp(R, k, ROOF.d0, ROOF.y0, ROOF.d1, ROOF.y1, 0xf3f5f8, up); ramp(R, k, ROOF.d0, ROOF.y0 - .7, FAC.d1, rf(FAC.d1) - .7, 0xc4cad2, [0, -1, 0]);
+    face(R, k, ROOF.d0, ROOF.y0 - 1.6, ROOF.y0, 0xe9ecf1, inw); flat(R, k, ROOF.d0, ROOF.d0 + .5, ROOF.y0 - 1.6, 0x3a3f48, [0, -1, 0]);
+    face(R, k, ROOF.d1, ROOF.y1 - 1.2, ROOF.y1, 0xd5dae1, outw);
+    face(T.glow, k, ROOF.d0 - .02, ROOF.y0 - 1.15, ROOF.y0 - .55, 0xa45bff, inw);
+    flat(T.glow, k, ROOF.d0 + .6, ROOF.d0 + 1.3, ROOF.y0 - 1.62, 0xfff8e4, [0, -1, 0]);
+    if (k % 2 === 0) { const a = V(k, ROOF.d0 + .5, ROOF.y0 + .02), b = V(k, ROOF.d1, ROOF.y1 + .02), w = .35, n = PER[k], tx = -n.nz * w, tz = n.nx * w;
+      quad(R, [a[0] - tx, a[1] + 1.4, a[2] - tz], [a[0] + tx, a[1] + 1.4, a[2] + tz], [b[0] + tx, b[1] + 3.2, b[2] + tz], [b[0] - tx, b[1] + 3.2, b[2] - tz], 0xdfe3e9, up);
+      quad(R, [a[0] - tx, a[1], a[2] - tz], [a[0] - tx, a[1] + 1.4, a[2] - tz], [b[0] - tx, b[1] + 3.2, b[2] - tz], [b[0] - tx, b[1], b[2] - tz], 0xcfd4db, [-tx, 0, -tz]);
+      quad(R, [a[0] + tx, a[1], a[2] + tz], [a[0] + tx, a[1] + 1.4, a[2] + tz], [b[0] + tx, b[1] + 3.2, b[2] + tz], [b[0] + tx, b[1], b[2] + tz], 0xcfd4db, [tx, 0, tz]); }
+  }
+  // ---- the materials: concrete and roof take the sun; the crowd's band is a picture that moves; glows and glass are flat
+  const vc = pmat(.85), roofM = pmat(.55, .05), glowM = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+  const glassM = new THREE.MeshStandardMaterial({ color: 0x6b4fd0, roughness: .12, metalness: .65, emissive: 0x2a1460, emissiveIntensity: .55, transparent: true, opacity: .9 });
+  // the painted crowd: eight people to a tile, four kinds of row, sitting or on their feet with their arms up
+  const crowdTex = ctex(512, 1024, (g, w, h) => {
+    g.clearRect(0, 0, w, h); let seed = 11; const r = () => ((seed = Math.imul(seed ^ (seed >>> 15), 2246822507) + 0x6b43a9b5 | 0) >>> 0) / 4294967296;
+    const shirts = ['#d8352c', '#f4f2ee', '#2b56c0', '#f2c230', '#2f9d4a', '#d8352c', '#f4f2ee', '#1f2f6e', '#e86a1f', '#8a4fe0'], skins = ['#f1c29c', '#e0a87e', '#c58b62', '#9c6a46', '#7a4e32', '#f6d2b4'], hairs = ['#1d1a18', '#3a2516', '#6b4224', '#b8862c', '#1d1a18', '#8a8a8a'];
+    for (let v = 0; v < 8; v++) for (let i = 0; i < 8; i++) {
+      const x0 = i * 64, y0 = v * 128, up = v >= 4, sh = shirts[Math.floor(r() * shirts.length)], sk = skins[Math.floor(r() * skins.length)], hr = hairs[Math.floor(r() * hairs.length)];
+      // the seat back behind them
+      g.fillStyle = ['#2a56b8', '#c8302a', '#2a56b8', '#e9e9e6'][v % 4]; g.fillRect(x0 + 6, y0 + 74, 52, 54);
+      const lift = up ? 4 : 0, bw = 34 + r() * 8, cx = x0 + 32 + (r() - .5) * 6;
+      // body, arms, head, hair; a scarf or a flag for some
+      g.fillStyle = sh; g.beginPath(); g.roundRect(cx - bw / 2, y0 + 58 - lift, bw, 70, 12); g.fill();
+      g.fillStyle = sk; g.beginPath(); g.arc(cx, y0 + 44 - lift, 13, 0, 7); g.fill();
+      g.fillStyle = hr; g.beginPath(); g.arc(cx, y0 + 39 - lift, 13.5, Math.PI * 1.05, Math.PI * 1.95); g.fill();
+      if (r() < .3) { g.fillStyle = r() < .5 ? '#f2c230' : '#ffffff'; g.fillRect(cx - bw / 2, y0 + 60 - lift, bw, 7); }
+      if (up) { g.strokeStyle = sh; g.lineWidth = 9; g.lineCap = 'round'; const sp = 8 + r() * 6; for (const s of [-1, 1]) { g.beginPath(); g.moveTo(cx + s * (bw / 2 - 4), y0 + 66); g.lineTo(cx + s * (bw / 2 + sp), y0 + 22); g.stroke(); g.fillStyle = sk; g.beginPath(); g.arc(cx + s * (bw / 2 + sp), y0 + 18, 5, 0, 7); g.fill(); } }
+      else { g.fillStyle = sh; g.fillRect(cx - bw / 2 - 5, y0 + 64, 8, 40); g.fillRect(cx + bw / 2 - 3, y0 + 64, 8, 40); }
+    }
+  });
+  crowdTex.wrapS = THREE.RepeatWrapping; crowdTex.anisotropy = 2;
+  const crowdM = Stad.crowdM = new THREE.ShaderMaterial({
+    uniforms: { map: { value: crowdTex }, t: { value: 0 }, ex: { value: .2 }, wave: { value: -999 }, tint: { value: new THREE.Color(1, 1, 1) }, fogColor: { value: scene.fog.color }, fogNear: { value: scene.fog.near }, fogFar: { value: scene.fog.far } },
+    vertexShader: `attribute vec2 aRow; varying vec2 vUv; varying vec2 vRow; varying float vFogDepth;
+      void main() { vUv = uv; vRow = aRow; vec4 mvPosition = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mvPosition; vFogDepth = -mvPosition.z; }`,
+    fragmentShader: `uniform sampler2D map; uniform float t, ex, wave; uniform vec3 tint, fogColor; uniform float fogNear, fogFar; varying vec2 vUv; varying vec2 vRow; varying float vFogDepth;
+      float h(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
+      void main() {
+        float seat = floor(vUv.x), id = seat + vRow.x * 517.0, ph = h(id) * 6.2832, sp = 7.0 + h(id + 3.1) * 5.0;
+        float w = exp(-pow((vRow.y - wave) / 9.0, 2.0)), keen = step(1.0 - ex * 1.1, h(id + 9.7));
+        float jump = (max(0.0, sin(t * sp + ph)) * .22 * keen + w * .2) + sin(t * 1.7 + ph) * .015;
+        float kind = floor(h(id + 1.3) * 3.999), standing = max(keen * step(.35, ex), step(.4, w));
+        float v = (vUv.y - jump) * .125; if (v < 0.0 || vUv.y - jump > 1.0) discard;
+        vec4 c = texture2D(map, vec2((mod(seat, 8.0) + fract(vUv.x)) / 8.0, 1.0 - (kind + standing * 4.0) * .125 - (1.0 - (vUv.y - jump)) * .125 + .0005));
+        if (c.a < .5) discard;
+        vec3 col = c.rgb * tint; float f = smoothstep(fogNear, fogFar, vFogDepth);
+        gl_FragColor = vec4(mix(col, fogColor, f), 1.0);
+        #include <colorspace_fragment>
+      }`,
+  });
+  // ---- the meshes, slice by slice
+  Stad.sectors = SL.map((T, i) => {
+    const g = new THREE.Group(); G.add(g);
+    const m = new THREE.Mesh(geo(T.L), vc); m.castShadow = true; m.receiveShadow = true; g.add(m); m.userData.body = groundBody; pickables.push(m);
+    const r = new THREE.Mesh(geo(T.roof), roofM); r.castShadow = true; r.receiveShadow = true; g.add(r);
+    const cr = new THREE.Mesh(geo(T.crowd, [['aRow', 2]]), crowdM); g.add(cr);
+    const gl = new THREE.Mesh(geo(T.glow), glowM); g.add(gl);
+    const gs = new THREE.Mesh(geo(T.glass), glassM); g.add(gs);
+    return { g, m, r, cr, gl, gs };
+  });
+  // ---- the colliders: one still body per side of the stands, holding every slope, wall and walkway on that side
+  const SB = {}, body = side => SB[side] || (SB[side] = (() => { const L = sideIdx[side], p = PER[L[Math.floor(L.length / 2)]], b = new CANNON.Body({ mass: 0, material: stoneMat }); b.position.set(SX + p.x + p.nx * 24, 0, SZ + p.z + p.nz * 24); world.addBody(b); return b; })());
+  S.bodies = SB;
+  const _s = (side, ax, ay, az, bx2, by, bz, hw, hh, top = true) => {
+    const s = span(SX + ax, ay, SZ + az, SX + bx2, by, SZ + bz), b = body(side), k = top ? hh : 0;
+    b.addShape(new CANNON.Box(new CANNON.Vec3(hw, hh, s.len / 2)), new CANNON.Vec3(s.c.x - s.up.x * k - b.position.x, s.c.y - s.up.y * k, s.c.z - s.up.z * k - b.position.z), new CANNON.Quaternion(s.q.x, s.q.y, s.q.z, s.q.w));
+    b.aabbNeedsUpdate = true;
+  };
+  S.shape = _s;
+  // a sloped or flat band from d0 (height y0) to d1 (height y1) along a run of samples [k0, k1): its top is the walking surface
+  const band = (side, k0, k1, d0, y0, d1, y1, hh = .25) => {
+    const pa = PER[k0], pb = PER[k1 % NP], mx = (pa.x + pb.x) / 2, mz = (pa.z + pb.z) / 2;
+    // straight runs: one box across the whole run; corners: one box per sample, wide enough to meet its neighbours at the back
+    const nx = (pa.nx + pb.nx) / 2, nz = (pa.nz + pb.nz) / 2, l = Math.hypot(nx, nz), ux = nx / l, uz = nz / l;
+    const halfLen = Math.hypot(pb.x - pa.x, pb.z - pa.z) / 2, curved = Math.abs(pa.nx - pb.nx) + Math.abs(pa.nz - pb.nz) > 1e-3;
+    const hw = curved ? halfLen * (S.RC + d1) / S.RC + .1 : halfLen + .05;
+    _s(side, mx + ux * d0, y0, mz + uz * d0, mx + ux * d1, y1, mz + uz * d1, hw, hh);
+  };
+  const wall = (side, k0, k1, d, y0, y1, th = .4) => { const a = P(k0, d), b = P(k1, d); _s(side, a[0], y1, a[1], b[0], y1, b[1], th / 2, (y1 - y0) / 2); };
+  for (const side in sideIdx) {
+    const L = sideIdx[side], straight = side.length === 1, runs = straight ? [[L[0], L[L.length - 1] + 1]] : L.map(k => [k, k + 1]);
+    for (const [k0, k1] of runs) {
+      // (on the north and south the tunnel's front rows are cut away: the slope there starts behind the tunnel's roof)
+      if ((side === 'N' || side === 'S')) {
+        const mid = L.filter(k => isTun(k, 0)), a = mid[0], b = mid[mid.length - 1] + 1;
+        band(side, k0, a, LO.d0, S.loY(LO.d0), L2.d0, S.loY(L2.d0)); band(side, b, k1, LO.d0, S.loY(LO.d0), L2.d0, S.loY(L2.d0));
+        band(side, a, b, 5.0, S.loY(5.0), L2.d0, S.loY(L2.d0));
+        // the tunnel's roof over the cut, a flat ledge at the cut's front
+        band(side, a, b, -2.2, TUN.top, 5.0, TUN.top, .2);
+        for (const [x0, x1] of [[k0, a], [b, k1]]) { for (let k = x0; k < x1; k++) if (!AISLE.has(k)) wall(side, k, k + 1, LO.d0 / 2, 0, LO.y0, LO.d0); }
+      } else {
+        band(side, k0, k1, LO.d0, S.loY(LO.d0), L2.d0, S.loY(L2.d0));
+        for (let k = k0; k < k1; k++) if (!AISLE.has(k)) wall(side, k, k + 1, LO.d0 / 2, 0, LO.y0, LO.d0);
+      }
+      band(side, k0, k1, L2.d0, L2.y, L2.d1, L2.y, .3);
+      band(side, k0, k1, UP.d0, S.upY(UP.d0), TOPW.d0, S.upY(TOPW.d0));
+      band(side, k0, k1, TOPW.d0, TOPW.y, TOPW.d1, TOPW.y, .3);
+      for (let k = k0; k < k1; k++) {
+        if (!AISLE.has(k)) wall(side, k, k + 1, (L2.d1 + UP.d0) / 2, L2.y, UP.y0, UP.d0 - L2.d1);
+        wall(side, k, k + 1, TOPW.d1 + .25, TOPW.y, TOPW.y + 1.3, .5);
+        // the outside wall, solid but for the gates (which are open to the height of the concourse)
+        if (GATE.has(k)) wall(side, k, k + 1, (FAC.d0 + FAC.d1) / 2, CON.h, FAC.h, FAC.d1 - FAC.d0); else wall(side, k, k + 1, (FAC.d0 + FAC.d1) / 2, 0, FAC.h, FAC.d1 - FAC.d0);
+        if (side !== 'N' && !(side === 'S' && isTun(k, 0))) wall(side, k, k + 1, CON.d - .2, 0, CON.h, .4);
+      }
+      // the aisles: stairs from the pitch side up over the front wall, and from the walkway up over the upper tier's wall
+      for (let k = k0; k < k1; k++) if (AISLE.has(k)) {
+        const a = P(k, 0, .5); const n = PER[k];
+        _s(side, a[0] - n.nx * 3.0, 0, a[1] - n.nz * 3.0, a[0] + n.nx * 1.2, S.loY(1.2), a[1] + n.nz * 1.2, 1.0, .25);
+        _s(side, a[0] + n.nx * (L2.d0 + .3), L2.y, a[1] + n.nz * (L2.d0 + .3), a[0] + n.nx * (UP.d0 + 1.0), S.upY(UP.d0 + 1.0), a[1] + n.nz * (UP.d0 + 1.0), 1.0, .25);
+      }
+    }
+  }
+  // the aisle stairs, drawn: steps up from the pitch side over the front wall, and from the walkway up to the upper tier
+  { const A = acc();
+    for (const k of AISLE) {
+      const n = PER[k], st = (x0, y0, x1, y1, N) => { for (let i = 0; i < N; i++) { const da = x0 + (x1 - x0) * i / N, db = x0 + (x1 - x0) * (i + 1) / N, y = y0 + (y1 - y0) * (i + 1) / N, ya = y0 + (y1 - y0) * i / N;
+        quad(A, V(k, da, y, .4), V(k, da, y, .6), V(k, db, y, .6), V(k, db, y, .4), i % 2 ? 0xd2d5d9 : 0xc6cacf, up); quad(A, V(k, da, ya, .4), V(k, da, ya, .6), V(k, da, y, .6), V(k, da, y, .4), 0xf2c230, inward(k));
+        for (const t of [.4, .6]) quad(A, V(k, da, 0, t), V(k, db, 0, t), V(k, db, y, t), V(k, da, y, t), 0xb8bdc3, t < .5 ? [n.nz, 0, -n.nx] : [-n.nz, 0, n.nx]); } };
+      st(-3.0, 0, 1.2, S.loY(1.2), 6); st(L2.d0 + .3, L2.y, UP.d0 + 1.0, S.upY(UP.d0 + 1.0), 4);
+    }
+    const m = new THREE.Mesh(geo(A), vc); m.castShadow = true; m.receiveShadow = true; G.add(m); }
+
+  // ---- the pitch: mown stripes and the markings, painted once
+  {
+    const W = S.A * 2, H = S.B * 2, PX = 2048, PY = Math.round(PX * H / W), k = PX / W;
+    const tex = ctex(PX, PY, (g, w, h) => {
+      g.fillStyle = '#3f8f3a'; g.fillRect(0, 0, w, h);
+      const x0 = (W / 2 - 52.5) * k, y0 = (H / 2 - 34) * k, pw = 105 * k, ph = 68 * k;
+      for (let i = 0; i < 20; i++) { g.fillStyle = i % 2 ? '#3a8a35' : '#47a043'; g.fillRect(x0 + i * pw / 20, y0, pw / 20 + 1, ph); }
+      g.fillStyle = 'rgba(255,255,255,.03)'; for (let i = 0; i < 12000; i++) g.fillRect(Math.random() * w, Math.random() * h, 2, 2);
+      g.strokeStyle = '#f4f6f0'; g.lineWidth = Math.max(2, .12 * k); const X = m => x0 + m * k, Y = m => y0 + m * k;
+      g.strokeRect(X(0), Y(0), pw, ph); g.beginPath(); g.moveTo(X(52.5), Y(0)); g.lineTo(X(52.5), Y(68)); g.stroke();
+      g.beginPath(); g.arc(X(52.5), Y(34), 9.15 * k, 0, 7); g.stroke();
+      for (const [x, s] of [[0, 1], [105, -1]]) {
+        g.strokeRect(Math.min(X(x), X(x + s * 16.5)), Y(34 - 20.16), 16.5 * k, 40.32 * k); g.strokeRect(Math.min(X(x), X(x + s * 5.5)), Y(34 - 9.16), 5.5 * k, 18.32 * k);
+        g.beginPath(); const a = Math.acos(5.5 / 9.15); g.arc(X(x + s * 11), Y(34), 9.15 * k, s > 0 ? -a : Math.PI - a, s > 0 ? a : Math.PI + a); g.stroke();
+        g.fillStyle = '#f4f6f0'; g.beginPath(); g.arc(X(x + s * 11), Y(34), .2 * k, 0, 7); g.fill();
+      }
+      g.fillStyle = '#f4f6f0'; g.beginPath(); g.arc(X(52.5), Y(34), .25 * k, 0, 7); g.fill();
+      for (const [x, y, a0] of [[0, 0, 0], [105, 0, Math.PI / 2], [105, 68, Math.PI], [0, 68, -Math.PI / 2]]) { g.beginPath(); g.arc(X(x), Y(y), k, a0, a0 + Math.PI / 2); g.stroke(); }
+    });
+    tex.anisotropy = 8;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshStandardMaterial({ map: tex, roughness: .92, ...decal })); m.rotation.x = -Math.PI / 2; m.position.y = .025; m.receiveShadow = true; G.add(m);
+    m.userData.body = groundBody; pickables.push(m); Stad.pitchMesh = m;
+    // the ring between the pitch and the stands: a darker band of grass, and the advertising boards on it
+    const A = acc(), B = acc(), BD = -2.4, BH = .92;
+    for (let k = 0; k < NP; k++) {
+      if (isTun(k, -3) || AISLE.has(k)) continue;
+      const s0 = PER[k].s, s1 = PER[(k + 1) % NP].s || S.LEN;
+      quad(B, V(k, BD, .02), V(k + 1, BD, .02), V(k + 1, BD, BH), V(k, BD, BH), 0xffffff, inward(k), [s0 / 12, 0, s1 / 12, 0, s1 / 12, 1, s0 / 12, 1]);
+      face(A, k, BD + .12, 0, BH, 0x1e2026, outward(k)); flat(A, k, BD, BD + .12, BH, 0x2a2c33);
+      wall(PER[k].side, k, k + 1, BD + .06, 0, BH, .14);
+    }
+    const am = new THREE.Mesh(geo(A), vc); G.add(am);
+    const boardTex = ctex(1024, 64, (g, w, h) => {
+      const ads = [['WORLD CUP', '#2a0f5c', '#ffd75a'], ['SOLARIA', '#c8302a', '#ffffff'], ['NORDVIK', '#f4f4f0', '#1f2f6e'], ['GOAL!', '#0d1b3a', '#5fe0ff'], ['FAIR PLAY', '#1f6f45', '#ffffff'], ['KICK OFF', '#e86a1f', '#ffffff'], ['FLOP LAB', '#111216', '#f2c230'], ['WORLD CUP', '#5a1fa0', '#ffffff']];
+      ads.forEach(([s, bg, fg], i) => { g.fillStyle = bg; g.fillRect(i * 128, 0, 128, 64); g.fillStyle = fg; g.font = '800 34px "Barlow Condensed", Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, i * 128 + 64, 34); });
+    });
+    boardTex.wrapS = THREE.RepeatWrapping; Stad.boardTex = boardTex;
+    const bm = new THREE.Mesh(geo(B), new THREE.MeshBasicMaterial({ map: boardTex, toneMapped: false })); G.add(bm);
+  }
+  // ---- the goals: posts and bar, a net behind; the ball bounces off the frame and dies in the net
+  {
+    const L = [], NET = [], post = .06, GW = 3.66, GH = 2.44, GD = 2.0;
+    for (const s of [-1, 1]) {
+      const x = s * 52.5;
+      for (const z of [-GW, GW]) { L.push([cyl(post, GH, x, GH / 2, z, 0, 0, 12), 0xffffff]); sbox(post, GH / 2, post, SX + x, GH / 2, SZ + z, 0, metalMat); }
+      L.push([cyl(post, GW * 2 + post * 2, x, GH, 0, Math.PI / 2, 0, 12), 0xffffff]); sbox(post, post, GW + post, SX + x, GH, SZ, 0, metalMat);
+      for (const z of [-GW, GW]) L.push([beam(x, GH, z, x + s * GD * .5, GH * .9, z, .04), 0xe6e6e6], [beam(x + s * GD * .5, GH * .9, z, x + s * GD, 0, z, .04), 0xe6e6e6], [beam(x, .02, z, x + s * GD, .02, z, .04), 0xe6e6e6]);
+      L.push([beam(x + s * GD * .5, GH * .9, -GW, x + s * GD * .5, GH * .9, GW, .04), 0xe6e6e6], [beam(x + s * GD, .02, -GW, x + s * GD, .02, GW, .04), 0xe6e6e6]);
+      // the net: back, roof and sides
+      const bk = s * GD, cx = x + bk;
+      NET.push(place(new THREE.PlaneGeometry(GW * 2, Math.hypot(GH * .9, GD * .5)), x + s * GD * .75, GH * .45, 0, 1, 1, 1, 0, Math.PI / 2, 0).rotateZ(0));
+      { const g = new THREE.PlaneGeometry(GD * .5, GW * 2); g.rotateX(-Math.PI / 2); g.rotateZ(-s * Math.atan2(GH * .1, GD * .5)); g.translate(x + s * GD * .25, GH * .95, 0); NET.push(g); }
+      for (const z of [-GW, GW]) { const sh = new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(0, GH), new THREE.Vector2(s * GD * .5, GH * .9), new THREE.Vector2(s * GD, 0)]); const g = new THREE.ShapeGeometry(sh); g.translate(x, 0, z); NET.push(g); }
+      // the net catches the ball: soft boxes behind the line (back, roof, sides)
+      const netMat = S.netMat = S.netMat || new CANNON.Material('net');
+      sbox(.05, GH / 2, GW, SX + x + s * (GD * .8), GH / 2, SZ, 0, netMat); sbox(GD / 2, .05, GW, SX + x + s * GD / 2, GH + .02, SZ, 0, netMat);
+      for (const z of [-GW - .08, GW + .08]) sbox(GD / 2, GH / 2, .05, SX + x + s * GD / 2, GH / 2, SZ + z, 0, netMat);
+      S.goalX = 52.5; S.goalW = GW; S.goalH = GH;
+    }
+    const m = mesh(bake(L), pmat(.3, .2), 0, 0, 0, true, G);
+    const netTex = ctex(64, 64, (g, w) => { g.clearRect(0, 0, w, w); g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 2; for (let i = 0; i <= w; i += 16) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, w); g.moveTo(0, i); g.lineTo(w, i); g.stroke(); } }, [1, 1]);
+    const merged = NET.map(g => { const ng = g.index ? g.toNonIndexed() : g; const p = ng.attributes.position, uv = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { uv[i * 2] = (p.getX(i) + p.getZ(i)) / .18; uv[i * 2 + 1] = p.getY(i) / .18 + p.getX(i) / .18; } ng.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return ng; });
+    const nm = new THREE.Mesh(stadMerge(merged), new THREE.MeshBasicMaterial({ map: netTex, transparent: true, alphaTest: .4, side: THREE.DoubleSide, color: 0xf0f0f0 })); G.add(nm);
+    // corner flags
+    const F = []; for (const [x, z] of [[-52.5, -34], [52.5, -34], [52.5, 34], [-52.5, 34]]) F.push([cyl(.025, 1.6, x, .8, z, 0, 0, 6), 0xf2c230], [bx(.02, .3, .4, x, 1.42, z + .2 * Math.sign(z)), 0xe0352a]);
+    mesh(bake(F), pmat(.5), 0, 0, 0, true, G);
+  }
+  // ---- the dugouts either side of the players' tunnel, with their benches
+  {
+    const L = [], GL = [];
+    for (const s of [-1, 1]) {
+      const x = s * 15, z = S.B - 3.6;
+      L.push([bx(9, .12, 2.4, x, 2.2, z + .2), 0x23262d], [bx(9, 2.2, .12, x, 1.1, z + 1.35), 0x2b2e35], [bx(8.6, .45, .55, x, .23, z + .9), 0x3a3f48], [bx(8.6, .5, .1, x, .7, z + 1.15), s < 0 ? 0xc8302a : 0x2b56c0]);
+      for (const e of [-1, 1]) GL.push([bx(.06, 2.1, 2.3, x + e * 4.5, 1.1, z + .2), 0xffffff]);
+      GL.push([bx(9, .06, 2.3, x, 2.3, z + .2), 0xffffff]);
+      sbox(4.5, 1.15, .1, SX + x, 1.15, SZ + z + 1.35, 0, stoneMat); for (const e of [-1, 1]) sbox(.05, 1.1, 1.2, SX + x + e * 4.5, 1.1, SZ + z + .2, 0, stoneMat); sbox(4.3, .23, .28, SX + x, .23, SZ + z + .9, 0, stoneMat);
+      for (let i = 0; i < 8; i++) { const S2 = seatAt({ x: SX + x - 3.7 + i * 1.06, z: SZ + z + .82, ry: Math.PI }, 0, .45, 0); S2.stad = true; }
+    }
+    mesh(bake(L), pmat(.5, .1), 0, 0, 0, true, G);
+    const gm = mesh(bake(GL), new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: .3, roughness: .1 }), 0, 0, 0, false, G); gm.renderOrder = 2;
+  }
+  // ---- the tunnels' mouths: walls, a roof, and a covered walkway reaching out onto the grass for the players
+  {
+    const L = [], CL = [];
+    for (const side of ['N', 'S']) {
+      const sg = side === 'N' ? 1 : -1, z0 = sg * S.B, h = TUN.hw, end = side === 'N' ? 8 : CON.d;
+      for (const x of [-h, h]) { L.push([bx(.4, TUN.top, end + 2.2, x + Math.sign(x) * .2, TUN.top / 2, z0 + sg * (end - 2.2) / 2), 0xd9dcdf]); sbox(.2, TUN.top / 2, (end + 2.2) / 2, SX + x + Math.sign(x) * .2, TUN.top / 2, SZ + z0 + sg * (end - 2.2) / 2, 0, stoneMat); }
+      L.push([bx(h * 2 + .8, .2, end + 2.2, 0, TUN.top + .1, z0 + sg * (end - 2.2) / 2), 0xc4c8cd], [bx(h * 2 + .8, .5, .3, 0, TUN.top - .25, z0 - sg * 2.2), 0x5a2f9a]);
+      CL.push([bx(h * 2, .06, end + 2, 0, TUN.top - .05, z0 + sg * (end - 2) / 2), 0xfff6e0]);
+      // the covered walkway (players only) on the north
+      if (side === 'N') { for (let i = 0; i < 5; i++) { const zz = z0 - 2.2 - i * 1.2; L.push([new THREE.TorusGeometry(2.6, .07, 6, 20, Math.PI).translate(0, .1, zz), 0xd9dcdf]); } L.push([new THREE.CylinderGeometry(2.6, 2.6, 5, 20, 1, true, -Math.PI / 2, Math.PI).rotateX(Math.PI / 2).translate(0, .1, z0 - 4.6), 0x5a2f9a]); }
+    }
+    mesh(bake(L), pmat(.6), 0, 0, 0, true, G); mesh(bake(CL), new THREE.MeshBasicMaterial({ vertexColors: true }), 0, 0, 0, false, G);
+  }
+  // ---- the big screens at both ends, over the top walkway, and their frames; the score, the clock and the action go on them
+  {
+    const sc = Stad.screen = { c: document.createElement('canvas') }; sc.c.width = 1024; sc.c.height = 448; sc.tex = new THREE.CanvasTexture(sc.c); sc.tex.colorSpace = THREE.SRGBColorSpace;
+    const F = [];
+    for (const s of [-1, 1]) {
+      const x = s * (S.A + TOPW.d0 - 1), m = new THREE.Mesh(new THREE.PlaneGeometry(24, 10.5), new THREE.MeshBasicMaterial({ map: sc.tex, toneMapped: false })); m.position.set(x - s * .32, TOPW.y + 7.5, 0); m.rotation.y = -s * Math.PI / 2; G.add(m);
+      F.push([bx(.5, 11.5, 25, x, TOPW.y + 7.5, 0), 0x1c1e24]); for (const z of [-8, 8]) F.push([bx(.5, 2.4, .5, x, TOPW.y + 1.2, z), 0x30333a]);
+    }
+    mesh(bake(F), pmat(.5, .3), 0, 0, 0, true, G);
+  }
+  // ---- floodlight towers outside the four corners, and their lamp banks (and the lights under the roof's edge)
+  {
+    const L = [], LAMP = [];
+    for (const side of ['NE', 'SE', 'SW', 'NW']) {
+      const L2i = sideIdx[side], k = L2i[Math.floor(L2i.length / 2)], p = P(k, 63), nx = PER[k].nx, nz = PER[k].nz, H = 58;
+      L.push([cyl(.9, H, p[0], H / 2, p[1], 0, 0, 10, 1.6), 0xd9dde2], [cyl(1.8, .8, p[0], .4, p[1], 0, 0, 12), 0x8f95a0]);
+      for (let y = 6; y < H - 4; y += 7) L.push([new THREE.TorusGeometry(1.25 - y / H * .4, .08, 6, 14).rotateX(Math.PI / 2).translate(p[0], y, p[1]), 0xb7bec6]);
+      const hx = p[0] - nx * .8, hz = p[1] - nz * .8, yaw = Math.atan2(-nx, -nz);
+      L.push([place(new THREE.BoxGeometry(10, 6, .6), hx, H + 2.5, hz, 1, 1, 1, -.3, yaw, 0), 0x2a2d33]);
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) { const g = new THREE.CircleGeometry(.75, 12); place(g, 0, 0, 0, 1, 1, 1, 0, 0, 0); g.translate(-3.6 + i * 2.4, -1.8 + j * 1.8, .33); g.rotateX(-.3); g.rotateY(yaw); g.translate(hx, H + 2.5, hz); LAMP.push([g, 0xfffbe8]); }
+      sbox(1.3, H / 2, 1.3, SX + p[0], H / 2, SZ + p[1], 0, stoneMat);
+    }
+    const m = mesh(bake(L), pmat(.5, .3), 0, 0, 0, true, G);
+    mesh(bake(LAMP), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), 0, 0, 0, false, G);
+  }
+}
+// ---- outside the bowl: the plaza on the town side with the trophy statue, the turnstiles, kiosks, palms and flags, the car
+// parks either side, the WORLD CUP sign and banners on the wall, the roof flags; inside under the north stand, the ten rooms
+// along a corridor, the concourse with the food court, and the players' way out to the tunnel.
+{
+  const S = STAD, SX = S.X, SZ = S.Z, G = Stad.group, IN = Stad.inner, X = x => SX + x, Z = z => SZ + z;
+  // a material that glows a little with its own colour: rooms under the stands stay lit wherever the sun is
+  const litMat = (rough = .7, metal = 0, k = .4, map = null) => { const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rough, metalness: metal, map });
+    m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * ' + k.toFixed(2) + ';'); };
+    m.customProgramCacheKey = () => 'lit' + k; return m; };
+  Stad.litMat = litMat;
+  // a football: light, bouncy, rolls a long way on grass; kicked by people (and by you) with a push, not by their feet
+  const ballMat = Stad.ballMat = new CANNON.Material('ball'); world.addContactMaterial(new CANNON.ContactMaterial(ballMat, groundMat, { friction: .4, restitution: .62 }));
+  world.addContactMaterial(new CANNON.ContactMaterial(ballMat, stoneMat, { friction: .3, restitution: .55 }));
+  const ballG = S.ballGeo(.11, 2), ballMt = pmat(.4);
+  Stad.makeBall = (x, y, z) => { const b = new CANNON.Body({ mass: .43, material: ballMat, shape: new CANNON.Sphere(.11), linearDamping: .12, angularDamping: .4 }); b.position.set(x, y, z);
+    const m = mesh(ballG, ballMt); world.addBody(b); link(m, b); pickables.push(m); b.aabbNeedsUpdate = true; b.sleepSpeedLimit = .08; b.sleepTimeLimit = .6; b.sleep(); b.isBall = true; b.ballMesh = m;
+    loose.push({ body: b, p: b.position.clone(), q: b.quaternion.clone() }); return b; };
+  const fnt = (wt, px) => `${wt} ${px}px "Barlow Condensed", Impact, sans-serif`;
+  // ---- one picture holds every sign and poster in the stadium: 4 across, 16 down, each cell 512 x 128
+  const atlas = document.createElement('canvas'); atlas.width = 2048; atlas.height = 2048; const ag = atlas.getContext('2d');
+  const cells = {}; let ci = 0;
+  // (tall cells go in the last column of the bottom rows, out of the way of the rest)
+  const cell = (k, draw, w = 1, h = 1) => { let x, y; if (h > 1) { x = 3 * 512; y = 2048 - 128 * h; } else { const c = ci % 4; if (c + w > 4) { ci += 4 - c; return cell(k, draw, w, h); } x = c * 512; y = Math.floor(ci / 4) * 128; ci += w; }
+    ag.save(); ag.translate(x, y); ag.beginPath(); ag.rect(0, 0, 512 * w, 128 * h); ag.clip(); draw(ag, 512 * w, 128 * h); ag.restore(); cells[k] = [x, y, 512 * w, 128 * h]; };
+  const plate = (txt, bg = '#2a0f5c', fg = '#ffd75a', sub) => (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, bg); gr.addColorStop(1, '#14072e'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    g.strokeStyle = fg; g.lineWidth = 5; g.strokeRect(6, 6, w - 12, h - 12); g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = fnt(800, sub ? 62 : 74); g.fillText(txt, w / 2, sub ? h * .42 : h * .54);
+    if (sub) { g.font = fnt(600, 30); g.globalAlpha = .85; g.fillText(sub, w / 2, h * .8); g.globalAlpha = 1; } };
+  for (const [k, t, s] of [['locker', 'LOCKER ROOM', 'Players only'], ['medical', 'MEDICAL CENTER', 'Treatment & first aid'], ['training', 'TRAINING AREA', 'Warm up here'], ['press', 'PRESS ROOM', 'Interviews'],
+    ['lobby', "PLAYERS' TUNNEL", 'To the pitch'], ['vip', 'VIP LOUNGE', 'Members & guests'], ['shop', 'FAN SHOP', 'Shirts · scarves · balls'], ['hall', 'HALL OF TROPHIES', 'The champions'], ['studio', 'BROADCAST STUDIO', 'On air'],
+    ['control', 'CONTROL ROOM', 'Staff only'], ['food', 'FOOD COURT', 'Hot dogs · pizza · drinks']]) cell(k, plate(t, '#2a0f5c', '#ffd75a', s));
+  cell('onair', (g, w, h) => { g.fillStyle = '#1a0606'; g.fillRect(0, 0, w, h); g.fillStyle = '#ff3b30'; g.beginPath(); g.roundRect(20, 18, w - 40, h - 36, 20); g.fill(); g.fillStyle = '#fff'; g.font = fnt(900, 76); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('ON AIR', w / 2, h / 2 + 3); });
+  cell('hotdog', plate('HOT DOGS', '#7a1a10', '#ffd75a')); cell('pizza', plate('PIZZA', '#1f5a2a', '#ffffff')); cell('drinks', plate('DRINKS', '#0f3a6e', '#9fe3ff'));
+  cell('sol', (g, w, h) => { g.fillStyle = '#c8302a'; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.font = fnt(900, 86); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('SOLARIA', w / 2, h / 2 + 4); });
+  cell('nor', (g, w, h) => { g.fillStyle = '#f4f4f0'; g.fillRect(0, 0, w, h); g.fillStyle = '#1f2f6e'; g.fillRect(0, h * .42, w, h * .16); g.font = fnt(900, 86); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('NORDVIK', w / 2, h / 2 + 4); });
+  cell('walkout', (g, w, h) => { g.fillStyle = '#0d0a1e'; g.fillRect(0, 0, w, h); g.fillStyle = '#ffd75a'; g.font = fnt(900, 60); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('PLAY  WITH  PRIDE', w / 2, h / 2 + 3); });
+  // two-cell-wide pictures: the press backdrop, the WORLD CUP sign, the facade screens
+  cell('backdrop', (g, w, h) => { g.fillStyle = '#20104a'; g.fillRect(0, 0, w, h); for (let i = 0; i < 6; i++) for (let j = 0; j < 2; j++) { const x = 85 + i * 170, y = 34 + j * 62; g.fillStyle = (i + j) % 2 ? '#ffd75a' : '#ffffff'; g.font = fnt(800, 30); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText((i + j) % 2 ? 'WORLD CUP' : 'SOLARIA · NORDVIK', x, y); } }, 2);
+  cell('wcsign', (g, w, h) => {
+    g.clearRect(0, 0, w, h); g.textAlign = 'center'; g.textBaseline = 'middle';
+    // laurels either side: leaves on two arcs
+    for (const s of [-1, 1]) for (let i = 0; i < 9; i++) { const a = Math.PI / 2 + s * (.35 + i * .17), x = w / 2 + s * 360 + Math.cos(a) * 40 * s, y = h * .55 - Math.sin(a) * 40; g.save(); g.translate(w / 2 + s * (250 + i * 13), h * .9 - i * 11); g.rotate(-s * (.5 + i * .12)); g.fillStyle = '#ffd75a'; g.beginPath(); g.ellipse(0, 0, 14, 6, 0, 0, 7); g.fill(); g.restore(); }
+    const gr = g.createLinearGradient(0, 10, 0, h - 10); gr.addColorStop(0, '#fff6c8'); gr.addColorStop(.5, '#ffd75a'); gr.addColorStop(1, '#c8902a');
+    g.font = fnt(900, 112); g.lineWidth = 10; g.strokeStyle = '#3a1670'; g.strokeText('WORLD CUP', w / 2, h / 2 + 6); g.fillStyle = gr; g.fillText('WORLD CUP', w / 2, h / 2 + 6);
+  }, 2);
+  cell('screenA', (g, w, h) => { const gr = g.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, '#3a0f6e'); gr.addColorStop(1, '#0f2a6e'); g.fillStyle = gr; g.fillRect(0, 0, w, h); S.drawCup(g, 110, h * .56, h * .92); g.fillStyle = '#ffd75a'; g.font = fnt(900, 64); g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText('CHAMPIONS', 200, h * .36); g.fillStyle = '#fff'; g.font = fnt(700, 40); g.fillText('Solaria  vs  Nordvik', 200, h * .72); }, 2);
+  cell('screenB', (g, w, h) => { g.fillStyle = '#0b0b16'; g.fillRect(0, 0, w, h); g.fillStyle = '#c8302a'; g.fillRect(0, 0, w / 2, h); g.fillStyle = '#f4f4f0'; g.fillRect(w / 2, 0, w / 2, h); g.fillStyle = '#1f2f6e'; g.fillRect(w / 2, h * .42, w / 2, h * .16);
+    g.font = fnt(900, 70); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText('SOLARIA', w / 4, h / 2); g.fillStyle = '#1f2f6e'; g.fillText('NORDVIK', w * .75, h / 2 - 2); g.fillStyle = '#ffd75a'; g.beginPath(); g.arc(w / 2, h / 2, 46, 0, 7); g.fill(); g.fillStyle = '#2a0f5c'; g.font = fnt(900, 46); g.fillText('VS', w / 2, h / 2 + 2); }, 2);
+  // banner: purple, a golden cup, two lines (tall: two cells high, one wide)
+  cell('banner', (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#5a1fa0'); gr.addColorStop(1, '#2a0f5c'); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.strokeStyle = '#ffd75a'; g.lineWidth = 8; g.strokeRect(14, 14, w - 28, h - 28);
+    S.drawCup(g, w / 2, h * .42, h * .56); g.fillStyle = '#ffd75a'; g.font = fnt(900, 54); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('WORLD CUP', w / 2, h * .84); }, 1, 2);
+  const atlasTex = new THREE.CanvasTexture(atlas); atlasTex.colorSpace = THREE.SRGBColorSpace; atlasTex.anisotropy = 4;
+  Stad.atlas = { tex: atlasTex, cells };
+  const quv = (g, k) => { const [x, y, w, h] = cells[k], uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (x + uv.getX(i) * w) / 2048, 1 - (y + (1 - uv.getY(i)) * h) / 2048); return g; };
+  const SIGNS = [], SIGNX = [];
+  // a sign: cell k on a plane w x h at (x, y, z), turned ry, inside (rooms) or out
+  const sign = (k, x, y, z, ry, w, h, out) => (out ? SIGNX : SIGNS).push(place(quv(new THREE.PlaneGeometry(w, h), k), x, y, z, 1, 1, 1, 0, ry, 0));
+
+  // ================= outside
+  const EX = [], EXM = [], GLX = [], GOLD = [];
+  // ---- the ground: tiles round the bowl and over the plaza, asphalt for the drop-off and the car parks
+  {
+    const tile = ctex(256, 256, (g, w, h) => { g.fillStyle = '#d9d4ca'; g.fillRect(0, 0, w, h); g.strokeStyle = '#b9b3a7'; g.lineWidth = 3; for (let i = 0; i <= 4; i++) { g.beginPath(); g.moveTo(i * 64, 0); g.lineTo(i * 64, h); g.moveTo(0, i * 64); g.lineTo(w, i * 64); g.stroke(); }
+      g.fillStyle = '#c9c2b6'; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) if ((i + j) % 3 === 0) g.fillRect(i * 64 + 3, j * 64 + 3, 58, 58); }, [1, 1]);
+    tile.wrapS = tile.wrapT = THREE.RepeatWrapping;
+    const flat = (x0, z0, x1, z1, y, mat, rep) => { const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0); if (rep) { const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (x0 + uv.getX(i) * (x1 - x0)) / rep, (z0 + uv.getY(i) * (z1 - z0)) / rep); }
+      const m = mesh(g, mat, (x0 + x1) / 2, y, (z0 + z1) / 2, false, G); m.rotation.x = -Math.PI / 2; m.userData.body = groundBody; pickables.push(m); return m; };
+    // (the rounded tile area round the bowl: a ring out to d 72, plus the plaza north to the drop-off)
+    { const sh = new THREE.Shape(), a = S.A - S.RC, b = S.B - S.RC, R = S.RC + 72; sh.moveTo(-a, -(b + R)); sh.lineTo(a, -(b + R)); sh.absarc(a, -b, R, -Math.PI / 2, 0); sh.lineTo(a + R, b); sh.absarc(a, b, R, 0, Math.PI / 2);
+      sh.lineTo(-a, b + R); sh.absarc(-a, b, R, Math.PI / 2, Math.PI); sh.lineTo(-(a + R), -b); sh.absarc(-a, -b, R, Math.PI, Math.PI * 1.5);
+      const g = new THREE.ShapeGeometry(sh, 24); g.rotateX(-Math.PI / 2); const uv = new Float32Array(g.attributes.position.count * 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) { uv[i * 2] = p.getX(i) / 4; uv[i * 2 + 1] = p.getZ(i) / 4; } g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      const m = mesh(g, new THREE.MeshStandardMaterial({ map: tile, roughness: .9, ...decal }), 0, .02, 0, false, G); m.receiveShadow = true; m.userData.body = groundBody; pickables.push(m); }
+    const tileM = new THREE.MeshStandardMaterial({ map: tile, roughness: .9, ...decal, polygonOffsetFactor: -3 });
+    flat(-46, 112, 46, 158, .022, tileM, 4);
+    // the drop-off loop and the road's last stretch, then two car parks
+    const asM = new THREE.MeshStandardMaterial({ color: 0x6b6e72, map: STAD.asph, roughness: .95, ...decal, polygonOffsetFactor: -4 });
+    flat(-160, 158, 160, 167.5, .03, asM, 7); flat(-S.RD.hw, 158, S.RD.hw, 167.5, .031, asM, 7);
+    const park = ctex(512, 512, (g, w, h) => { g.fillStyle = '#5f6266'; g.fillRect(0, 0, w, h); g.strokeStyle = '#f2f0e6'; g.lineWidth = 6; for (let i = 0; i <= 8; i++) { g.beginPath(); g.moveTo(i * 64, 0); g.lineTo(i * 64, 150); g.moveTo(i * 64, h - 150); g.lineTo(i * 64, h); g.stroke(); } }, [1, 1]);
+    park.wrapS = park.wrapT = THREE.RepeatWrapping;
+    const pM = new THREE.MeshStandardMaterial({ map: park, roughness: .95, ...decal, polygonOffsetFactor: -4 });
+    for (const s of [-1, 1]) flat(s > 0 ? 112 : -172, 70, s > 0 ? 172 : -112, 158, .03, pM, 20.5);
+  }
+  // ---- the trophy statue in the middle of the plaza: a golden cup on a two-tier base, lit from below
+  const cupGeo = (s) => {
+    const pts = [[0, 0], [.42, 0], [.42, .08], [.3, .1], [.22, .2], [.14, .32], [.12, .5], [.16, .62], [.3, .74], [.44, .9], [.52, 1.1], [.54, 1.26], [.5, 1.34], [.46, 1.3], [.0, 1.3]].map(([x, y]) => new THREE.Vector2(x * s, y * s));
+    const g = new THREE.LatheGeometry(pts, 28); const L = [[g, 0xf2c14e]];
+    for (const k of [-1, 1]) L.push([new THREE.TorusGeometry(.22 * s, .045 * s, 8, 18, Math.PI * 1.15).rotateZ(k > 0 ? -1.0 : Math.PI - .15).translate(k * .5 * s, 1.0 * s, 0), 0xf2c14e]);
+    L.push([cyl(.5 * s, .14 * s, 0, -.07 * s, 0, 0, 0, 28), 0x1f6f45], [cyl(.56 * s, .1 * s, 0, -.19 * s, 0, 0, 0, 28), 0xf2c14e]);
+    return L;
+  };
+  Stad.cupGeo = cupGeo;
+  {
+    const x = 0, z = 128, L = [[cyl(5.5, .6, x, .3, z, 0, 0, 40), 0xcfc8bc], [cyl(4.2, 1.2, x, 1.2, z, 0, 0, 36), 0xe9e4da], [cyl(3.0, 2.6, x, 3.1, z, 0, 0, 32), 0x2a0f5c]];
+    EX.push(...L); for (const [g, c] of cupGeo(4.2)) GOLD.push([g.translate(x, 4.6 + .8, z), c]);
+    GLX.push([new THREE.TorusGeometry(3.05, .08, 6, 48).rotateX(Math.PI / 2).translate(x, 4.35, z), 0xffd75a], [new THREE.TorusGeometry(4.25, .06, 6, 48).rotateX(Math.PI / 2).translate(x, 1.82, z), 0xb06bff]);
+    sbox(4, 2.2, 4, X(x), 2.2, Z(z), 0, stoneMat); sbox(1.1, 3.0, 1.1, X(x), 7.4, Z(z), 0, metalMat);
+    // lights round the base pointing up at it
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; GLX.push([cyl(.22, .12, x + Math.cos(a) * 4.8, .66, z + Math.sin(a) * 4.8, 0, 0, 10), 0xfff4c8]); }
+    sign('hall', x, 3.2, z + 3.02, 0, 3.6, .9, true); sign('hall', x, 3.2, z - 3.02, Math.PI, 3.6, .9, true);
+  }
+  // ---- two giant balls on pedestals either side of the plaza, by the entrance
+  for (const s of [-1, 1]) { const x = s * 24, z = 102; EX.push([bx(3.2, 2.4, 3.2, x, 1.2, z), 0x2a0f5c], [bx(3.6, .3, 3.6, x, 2.55, z), 0xf2c14e]); GLX.push([bx(3.25, .12, 3.25, x, 1.8, z), 0xb06bff]);
+    const m = mesh(S.ballGeo(1.8, 2), pmat(.35), x, 2.7 + 1.8, z, true, G); m.userData.body = groundBody; pickables.push(m); sbox(1.6, 1.25, 1.6, X(x), 1.25, Z(z), 0, stoneMat);
+    const b = new CANNON.Body({ mass: 0, material: stoneMat, shape: new CANNON.Sphere(1.8) }); b.position.set(X(x), 4.5, Z(z)); world.addBody(b); }
+  // ---- turnstiles in front of the main entrance: posts with a three-armed gate between each pair
+  for (let i = 0; i <= 8; i++) {
+    const x = -8 + i * 2, z = 95; EXM.push([bx(.28, 1.05, 1.4, x, .52, z), 0x9aa3ad], [bx(.3, .05, 1.45, x, 1.06, z), 0x30333a]);
+    GLX.push([bx(.06, .12, .2, x + .15, .9, z + .5), i % 2 ? 0x3fe06a : 0xff4b3e]);
+    if (i < 8) for (let k = 0; k < 3; k++) { const a = k * 2.094; EXM.push([beam(x + .14, .86, z, x + .14 + Math.cos(a) * .55 * .7, .86 + Math.sin(a) * .55 * .5, z + Math.cos(a) * .2, .04), 0xd2d6db]); }
+    sbox(.14, .52, .7, X(x), .52, Z(z), 0, metalMat);
+  }
+  // ---- planters with shrubs, bollards along the drop-off, lamps, palms
+  {
+    const shrub = leafBall(.9, 1, 4); const SH = [];
+    for (const [x, z] of [[-36, 98], [36, 98], [-36, 118], [36, 118], [-36, 138], [36, 138], [-14, 150], [14, 150], [-58, 94], [58, 94]]) {
+      EX.push([bx(3.2, .7, 1.6, x, .35, z), 0x8f95a0], [bx(3.3, .08, 1.7, x, .72, z), 0xd9d4ca]); sbox(1.6, .35, .8, X(x), .35, Z(z), 0, stoneMat);
+      for (const dx of [-.9, 0, .9]) SH.push([shrub.clone().scale(1, .8, 1).translate(x + dx, 1.25, z), dx ? 0x3f8a3a : 0x2f7a3a]);
+    }
+    mesh(bake(SH), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9 }), 0, 0, 0, true, G);
+    for (let i = 0; i < 25; i++) { const x = -48 + i * 4; if (Math.abs(x) < 9) continue; EXM.push([cyl(.13, .9, x, .45, 157, 0, 0, 10), 0x3a3d42], [cyl(.135, .1, x, .78, 157, 0, 0, 10), 0xf2c230]); sbox(.13, .45, .13, X(x), .45, Z(157), 0, metalMat); }
+    // lamps: tall poles with a double head, round the plaza and the bowl
+    const lamp = (x, z) => { EXM.push([cyl(.12, 8, x, 4, z, 0, 0, 8, .16), 0x2e3136], [bx(2.2, .12, .14, x, 7.9, z), 0x2e3136]); for (const s of [-1, 1]) { EXM.push([bx(.5, .18, .4, x + s * 1.05, 7.75, z), 0x2e3136]); GLX.push([bx(.42, .04, .32, x + s * 1.05, 7.65, z), 0xfff4d6]); } sbox(.15, 4, .15, X(x), 4, Z(z), 0, metalMat); };
+    for (const z of [100, 120, 140]) for (const s of [-1, 1]) lamp(s * 42, z);
+    for (let k = 0; k < S.PER.length; k += 8) { const p = S.at(k, 66); if (p[1] > 85 && Math.abs(p[0]) < 50) continue; lamp(p[0], p[1]); }
+    // palms: a curved trunk of rings and a crown of drooping fronds
+    const palmG = (() => { const L = [], segs = 9, lean = .9; for (let i = 0; i < segs; i++) { const t = i / segs, y = t * 7.2, x = Math.sin(t * 1.2) * lean; L.push([cyl(.26 - t * .08, .82, x, y + .41, 0, 0, 0, 8, .3 - t * .08), i % 2 ? 0x8a6a46 : 0x7a5a3a]); }
+      for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a); const g = new THREE.PlaneGeometry(.7, 3.2, 1, 6); const p = g.attributes.position;
+        for (let i = 0; i < p.count; i++) { const v = (p.getY(i) + 1.6) / 3.2, w = p.getX(i) * (1 - v * .7); p.setXYZ(i, w, -v * v * 1.4, v * 3.0); }
+        g.rotateY(a); g.translate(Math.sin(1.2) * lean, 7.4, 0); L.push([g, k % 2 ? 0x3d8f3a : 0x2f7a33]); }
+      L.push([new THREE.SphereGeometry(.35, 8, 6).translate(Math.sin(1.2) * lean, 7.3, 0), 0x6b4a2f]); return bake(L); })();
+    const spots = [];
+    for (const z of [96, 108, 120, 132, 144]) for (const s of [-1, 1]) spots.push([s * 49, z, (z / 12) % 6.28]);
+    for (let k = 4; k < S.PER.length; k += 6) { const p = S.at(k, 58); if (p[1] > 85 && Math.abs(p[0]) < 50) continue; spots.push([p[0], p[1], k]); }
+    const palms = new THREE.InstancedMesh(palmG, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85, side: THREE.DoubleSide }), spots.length), o = new THREE.Object3D();
+    spots.forEach(([x, z, r], i) => { o.position.set(x, 0, z); o.rotation.set(0, r, 0); o.scale.setScalar(.95 + (i % 3) * .08); o.updateMatrix(); palms.setMatrixAt(i, o.matrix); sbox(.3, 3, .3, X(x), 3, Z(z), 0, woodMat); });
+    palms.castShadow = true; palms.receiveShadow = true; G.add(palms); Stad.palms = palms;
+  }
+  // ---- kiosks on the plaza: a hut with a striped awning and a counter
+  for (const [x, z, k, col] of [[-30, 132, 'hotdog', 0xc8302a], [30, 132, 'drinks', 0x2b56c0]]) {
+    EX.push([bx(4, 2.6, 2.6, x, 1.3, z), 0xf2efe8], [bx(4.2, .1, 2.8, x, 2.65, z), 0x30333a], [bx(4, .9, .3, x, 1.05, z + 1.45), 0xd9d4ca]);
+    for (let i = 0; i < 6; i++) EX.push([place(new THREE.BoxGeometry(.7, .06, 1.6), x - 1.75 + i * .7, 2.75, z + 1.9, 1, 1, 1, -.35, 0, 0), i % 2 ? 0xf4f4f0 : col]);
+    sign(k, x, 3.35, z + 1.32, 0, 3.0, .75, true); sbox(2, 1.3, 1.45, X(x), 1.3, Z(z + .15), 0, woodMat);
+    Stad.kiosks = (Stad.kiosks || []).concat({ x, z: z + 2.3, k });
+  }
+  // ---- flags on poles along the plaza: the two teams and the cup
+  { const F = []; Stad.flags = F; Stad.flagT = { value: 0 };
+    const flagM = new THREE.MeshStandardMaterial({ map: atlasTex, roughness: .7, side: THREE.DoubleSide });
+    flagM.onBeforeCompile = sh => { sh.uniforms.t = Stad.flagT; sh.vertexShader = 'uniform float t;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  float fw = clamp(position.x / 2.6, 0.0, 1.0); transformed.z += sin(t * 5.0 + position.x * 2.2 + float(gl_InstanceID) * 1.7) * .22 * fw;'); };
+    flagM.customProgramCacheKey = () => 'flagwave';
+    const N = 16, kinds = ['sol', 'nor', 'sol', 'nor'], spots = [];
+    for (let i = 0; i < 8; i++) for (const s of [-1, 1]) spots.push([s * 44, 94 + i * 8]);
+    // separate meshes per kind (each a cell of the atlas)
+    const byK = {}; spots.forEach(([x, z], i) => { const k = kinds[i % 4]; (byK[k] = byK[k] || []).push([x, z]); EXM.push([cyl(.07, 9, x, 4.5, z, 0, 0, 8), 0xd9dde2], [new THREE.SphereGeometry(.13, 8, 6).translate(x, 9.05, z), 0xf2c14e]); });
+    const o = new THREE.Object3D();
+    for (const k in byK) { const g = quv(new THREE.PlaneGeometry(2.6, .9, 8, 1), k); g.translate(1.3, 0, 0); const im = new THREE.InstancedMesh(g, flagM, byK[k].length); byK[k].forEach(([x, z], i) => { o.position.set(x, 8.4, z); o.rotation.set(0, x < 0 ? 0 : Math.PI, 0); o.updateMatrix(); im.setMatrixAt(i, o.matrix); }); G.add(im); F.push(im); }
+    // flags all round the roof's outer edge
+    const R = []; for (let k = 0; k < S.PER.length; k += 3) { const p = S.at(k, S.ROOF.d1 - .5); R.push([p[0], p[1], Math.atan2(p[2], p[3])]); EXM.push([cyl(.06, 5, p[0], S.ROOF.y1 + 2.5, p[1], 0, 0, 6), 0xe9ecf1]); }
+    for (const [k, list] of [['sol', R.filter((_, i) => i % 2 === 0)], ['nor', R.filter((_, i) => i % 2 === 1)]]) { const g = quv(new THREE.PlaneGeometry(2.2, .76, 8, 1), k); g.translate(1.1, 0, 0); const im = new THREE.InstancedMesh(g, flagM, list.length);
+      list.forEach(([x, z, a], i) => { o.position.set(x, S.ROOF.y1 + 4.5, z); o.rotation.set(0, a + Math.PI / 2, 0); o.updateMatrix(); im.setMatrixAt(i, o.matrix); }); G.add(im); F.push(im); }
+  }
+  // ---- on the bowl's outside wall over the main entrance: the WORLD CUP sign with its laurels, banners and two screens
+  {
+    const zf = S.B + S.FAC.d1 + .35;
+    sign('wcsign', 0, 26, zf + .2, 0, 30, 3.75, true);
+    GLX.push([bx(32, .3, .3, 0, 23.8, zf + .1), 0xffd75a], [bx(32, .3, .3, 0, 28.2, zf + .1), 0xffd75a]);
+    for (const x of [-21, -14, 14, 21]) sign('banner', x, 14, zf + .25, 0, 5, 10, true);
+    for (const x of [-21, -14, 14, 21]) EXM.push([bx(5.6, .25, .25, x, 19.1, zf + .15), 0xf2c14e]);
+    // screens left and right of the sign, framed
+    for (const [x, k] of [[-33, 'screenA'], [33, 'screenB']]) { EX.push([bx(12.6, 3.8, .4, x, 21, zf - .05), 0x1c1e24]); Stad.facadeScr = (Stad.facadeScr || []).concat({ x, k }); }
+    // a canopy over the entrance on two golden columns
+    EX.push([bx(24, .5, 6, 0, 6.2, zf + 2.6), 0xf3f5f8]); GLX.push([bx(23.6, .12, 5.6, 0, 5.92, zf + 2.6), 0xfff4d6]);
+    for (const x of [-10.5, 10.5]) { GOLD.push([cyl(.38, 6, x, 3, zf + 5, 0, 0, 16), 0xf2c14e]); sbox(.38, 3, .38, X(x), 3, Z(zf + 5), 0, metalMat); }
+    sign('hall', 0, 5.2, zf + 5.62, 0, 6, 1.5, true);
+    // banners on the other three sides, at each of their gates
+    for (const side of ['E', 'S', 'W']) { const L = S.sideIdx[side], k = L[Math.floor(L.length / 2)], p = S.at(k, S.FAC.d1 + .3), a = Math.atan2(p[2], p[3]);
+      for (const off of [-9, 9]) { const q = [p[0] - p[3] * off, p[1] + p[2] * off]; SIGNX.push(place(quv(new THREE.PlaneGeometry(5, 10), 'banner'), q[0], 14, q[1], 1, 1, 1, 0, a, 0)); }
+      SIGNX.push(place(quv(new THREE.PlaneGeometry(16, 2), 'wcsign'), p[0], 8, p[1], 1, 1, 1, 0, a, 0)); }
+  }
+  // ---- the ball's stand on the roof: a cone of golden struts from the roof up into the ring
+  { const by = S.BALL_Y, bz = S.BALL_Z, y0 = S.ROOF.y1 + .3; for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; GOLD.push([beam(Math.cos(a) * 7, y0, bz + Math.sin(a) * 4, Math.cos(a) * 2.2, by - 8.2, bz + Math.sin(a) * 1.4, .7), 0xf2c14e]); }
+    EX.push([cyl(8, 1.2, 0, y0 + .5, bz, 0, 0, 32), 0xe9ecf1]); GLX.push([new THREE.TorusGeometry(8.05, .14, 6, 48).rotateX(Math.PI / 2).translate(0, y0 + .6, bz), 0xb06bff]); }
+  const ex = mesh(bake(EX), pmat(.7), 0, 0, 0, true, G); ex.userData.body = groundBody; pickables.push(ex);
+  mesh(bake(EXM), pmat(.4, .5), 0, 0, 0, true, G);
+  const goldM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .25, metalness: .9, emissive: 0x5a3c08, emissiveIntensity: .5 });
+  mesh(bake(GOLD), goldM, 0, 0, 0, true, G); Stad.goldM = goldM;
+  mesh(bake(GLX), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), 0, 0, 0, false, G);
+  const sgx = mesh(stadMerge(SIGNX), new THREE.MeshStandardMaterial({ map: atlasTex, roughness: .5, emissive: 0xffffff, emissiveMap: atlasTex, emissiveIntensity: .55, transparent: true, alphaTest: .05, side: THREE.DoubleSide }), 0, 0, 0, false, G);
+  // the facade screens: their own canvases, so they can show the match too
+  for (const F of Stad.facadeScr) { const c = document.createElement('canvas'); c.width = 512; c.height = 144; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(12, 3.37), new THREE.MeshBasicMaterial({ map: t, toneMapped: false })); m.position.set(F.x, 21, S.B + S.FAC.d1 + .35 + .17); G.add(m); F.c = c; F.t = t; }
+
+  // ================= inside, under the north stand: ten rooms along a corridor
+  const I = [], IM = [], IGL = [], GLASS = [], FLOOR = [], IGOLD = [], H = 4.5, WALL = 0xe9e4da;
+  const R = S.ROOMS = {
+    training: { x0: -40, x1: -23, z0: 49, z1: 60.5, door: [-32.5, 60.5], floor: 0x2f7a55, name: 'Training Area' },
+    press: { x0: -23, x1: -10, z0: 49, z1: 60.5, door: [-16.5, 60.5], floor: 0x23305e, name: 'Press Room' },
+    lobby: { x0: -10, x1: 10, z0: 49, z1: 60.5, door: [0, 60.5], floor: 0x1c1a2e, name: "Players' Tunnel" },
+    locker: { x0: 10, x1: 24, z0: 49, z1: 60.5, door: [17, 60.5], floor: 0x4a5866, name: 'Locker Room' },
+    medical: { x0: 24, x1: 40, z0: 49, z1: 60.5, door: [32, 60.5], floor: 0xe8eef2, name: 'Medical Center' },
+    vip: { x0: -40, x1: -26, z0: 64.5, z1: 75, door: [-33, 64.5], floor: 0x4b2378, name: 'VIP Lounge' },
+    shop: { x0: -23, x1: -10, z0: 64.5, z1: 75, door: [-16.5, 64.5], door2: [-16.5, 75], floor: 0xc49a6c, name: 'Fan Shop' },
+    hall: { x0: -10, x1: 10, z0: 64.5, z1: 75, door: [0, 64.5], floor: 0x2a2433, name: 'Hall of Trophies' },
+    studio: { x0: 10, x1: 23, z0: 64.5, z1: 75, door: [16.5, 64.5], floor: 0x1e2230, name: 'Broadcast Studio' },
+    control: { x0: 26, x1: 40, z0: 64.5, z1: 75, door: [33, 64.5], floor: 0x2c3036, name: 'Control Room' },
+    food: { x0: -40.5, x1: -24, z0: 75, z1: 88.5, floor: 0xd9d4ca, name: 'Food Court', open: true },
+  };
+  S.CORR = { x0: -40, x1: 40, z0: 60.5, z1: 64.5 };
+  S.inRooms = (x, z) => x > -42 && x < 42 && z > 48.8 && z < 75.2;
+  S.roomAt = (x, z) => { for (const k in R) { const r = R[k]; if (x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1) return k; } return S.inRooms(x, z) ? 'corridor' : null; };
+  // a wall along x (at z) or along z (at x), with gaps [a, b] for doors; a lintel over each gap
+  const wseg = (ax, x0, z0, x1, z1, col, th = .22) => { const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, lx = Math.abs(x1 - x0), lz = Math.abs(z1 - z0); if (lx + lz < .05) return;
+    I.push([bx(ax === 'x' ? lx : th, H, ax === 'x' ? th : lz, cx, H / 2, cz), col]); sbox(ax === 'x' ? lx / 2 : th / 2, H / 2, ax === 'x' ? th / 2 : lz / 2, X(cx), H / 2, Z(cz), 0, stoneMat); };
+  const wallX = (z, x0, x1, gaps = [], col = WALL) => { let a = x0; for (const [g0, g1] of gaps.slice().sort((p, q) => p[0] - q[0])) { wseg('x', a, z, g0, z, col); I.push([bx(g1 - g0, H - 2.5, .22, (g0 + g1) / 2, 2.5 + (H - 2.5) / 2, z), col]); a = g1; } wseg('x', a, z, x1, z, col); };
+  const wallZ = (x, z0, z1, gaps = [], col = WALL) => { let a = z0; for (const [g0, g1] of gaps.slice().sort((p, q) => p[0] - q[0])) { wseg('z', x, a, x, g0, col); I.push([bx(.22, H - 2.5, g1 - g0, x, 2.5 + (H - 2.5) / 2, (g0 + g1) / 2), col]); a = g1; } wseg('z', x, a, x, z1, col); };
+  const dw = 1.8; // door width
+  // the front wall (towards the pitch): open only into the tunnel
+  wallX(49, -40.5, 40.5, [[-S.TUN.hw, S.TUN.hw]], 0xd9d4ca);
+  // the corridor's walls, doors into each room
+  wallX(60.5, -40.5, 40.5, ['training', 'press', 'lobby', 'locker', 'medical'].map(k => [R[k].door[0] - (k === 'lobby' ? 2.5 : dw / 2), R[k].door[0] + (k === 'lobby' ? 2.5 : dw / 2)]));
+  wallX(64.5, -40.5, 40.5, [...['vip', 'shop', 'hall', 'studio', 'control'].map(k => [R[k].door[0] - (k === 'hall' ? 2 : dw / 2), R[k].door[0] + (k === 'hall' ? 2 : dw / 2)]), [-26, -23], [23, 26]]);
+  // the back wall onto the concourse: open across the hall, at the shop's second door and at the two passages
+  wallX(75, -40.5, 40.5, [[-7.5, 7.5], [-17.5, -15.5], [-26, -23], [23, 26]], 0xd9d4ca);
+  // the ends and the walls between rooms
+  wallZ(-40.5, 49, 75); wallZ(40.5, 49, 75);
+  for (const x of [-23, -10, 10, 24]) wallZ(x, 49, 60.5);
+  for (const x of [-26, -23, -10, 10, 23, 26]) wallZ(x, 64.5, 75);
+  // floors (each room its colour, on a fine grid texture), ceilings with strip lights
+  const gridT = ctex(128, 128, (g, w, h) => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(0,0,0,.12)'; g.lineWidth = 2; g.strokeRect(0, 0, w, h); g.fillStyle = 'rgba(0,0,0,.04)'; for (let i = 0; i < 200; i++) g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }, [1, 1]);
+  gridT.wrapS = gridT.wrapT = THREE.RepeatWrapping;
+  const fl = (x0, z0, x1, z1, col, rep = 1.5, y = .035) => { const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0); g.rotateX(-Math.PI / 2); g.translate((x0 + x1) / 2, y, (z0 + z1) / 2);
+    const uv = g.attributes.uv, p = g.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, p.getX(i) / rep, p.getZ(i) / rep);
+    const c = new THREE.Color(col), cc = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) cc.set([c.r, c.g, c.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(cc, 3)); FLOOR.push(g); };
+  for (const k in R) { const r = R[k]; fl(r.x0, r.z0, r.x1, r.z1, r.floor, k === 'vip' || k === 'press' ? 3 : 1.5); }
+  fl(-40.5, 60.5, 40.5, 64.5, 0xcfd2d6); fl(-26, 64.5, -23, 75, 0xcfd2d6); fl(23, 64.5, 26, 75, 0xcfd2d6); fl(-24, 75, 40.5, 88.5, 0xd9d4ca, 2);
+  // (the ceiling over all the rooms, the corridor and the concourse on this side)
+  const CEIL = [];
+  CEIL.push([bx(81, .2, 26.2, 0, H + .1, 62), 0xf4f4f0], [bx(81, .2, 13.5, 0, S.CON.h + .1, 81.75), 0xf4f4f0]);
+  for (let x = -38; x <= 38; x += 4) { IGL.push([bx(2.6, .04, .3, x, H - .03, 62.5), 0xfff8e4]); for (const z of [52, 56, 68, 72]) if (Math.abs(x) > 1) IGL.push([bx(.3, .04, 2.2, x, H - .03, z), 0xfff8e4]); IGL.push([bx(2.6, .04, .3, x, S.CON.h - .03, 80), 0xfff8e4], [bx(2.6, .04, .3, x, S.CON.h - .03, 85), 0xfff8e4]); }
+  // signs over every door, on the corridor side
+  for (const k in R) { const r = R[k]; if (!r.door) continue; const zs = r.door[1] + (r.door[1] < 62 ? .13 : -.13); sign(k, r.door[0], 3.35, zs, r.door[1] < 62 ? 0 : Math.PI, 2.6, .65); }
+  sign('shop', R.shop.door2[0], 3.35, 75.13, 0, 2.6, .65); sign('hall', 0, 3.6, 75.13, 0, 4.4, 1.1); sign('food', -33.5, 3.75, 80, 0, 3.6, .9); sign('food', -33.5, 3.75, 80, Math.PI, 3.6, .9); IM.push([bx(.04, .5, .04, -35, 4.3, 80), 0x30333a], [bx(.04, .5, .04, -32, 4.3, 80), 0x30333a]);
+  // ---- furniture, room by room (S2 for seats: a place, its offset and the way it faces)
+  const seat = (x, y, z, yaw, k) => { const s = seatAt({ x: X(x), z: Z(z), ry: 0 }, 0, y, 0); s.yaw = yaw; s.lab = 'stad'; s.room = k; return s; };
+  Stad.seats = [];
+  const bench = (x0, x1, z, yaw, k, col = 0xb9875a, y = .45) => { const L = Math.abs(x1 - x0); I.push([bx(L, .08, .45, (x0 + x1) / 2, y, z), col]); for (let x = Math.min(x0, x1) + .3; x < Math.max(x0, x1); x += Math.max(1, (L - .6) / Math.round(L / 1.4))) I.push([bx(.06, y, .38, x, y / 2, z), 0x30333a]);
+    sbox(L / 2, y / 2, .22, X((x0 + x1) / 2), y / 2, Z(z), 0, woodMat); for (let x = Math.min(x0, x1) + .45; x <= Math.max(x0, x1) - .4; x += .9) Stad.seats.push(seat(x, y + .03, z, yaw, k)); };
+  const sofa = (x, z, w, yaw, k, col) => { const c = Math.cos(yaw), s = Math.sin(yaw); I.push([place(new THREE.BoxGeometry(w, .45, .9), x, .23, z, 1, 1, 1, 0, yaw, 0), col], [place(new THREE.BoxGeometry(w, .5, .22), x - s * .4, .6, z - c * .4, 1, 1, 1, 0, yaw, 0), col]);
+    sbox(w / 2, .3, .45, X(x), .3, Z(z), yaw, woodMat); for (let t = -w / 2 + .45; t <= w / 2 - .4; t += .85) Stad.seats.push(seat(x + c * t, .48, z - s * t, yaw, k)); };
+  const box = (x, y, z, w, h, d, col, solid = true, list = I) => { list.push([bx(w, h, d, x, y + h / 2, z), col]); if (solid) sbox(w / 2, h / 2, d / 2, X(x), y + h / 2, Z(z), 0, woodMat); };
+  const screen = (x, y, z, ry, w, h) => { const g = new THREE.PlaneGeometry(w, h); place(g, x, y, z, 1, 1, 1, 0, ry, 0); Stad.roomScr = (Stad.roomScr || []); Stad.roomScr.push(g); };
+
+  // Locker Room: benches round three walls, lockers above them, a tactics board, kit bags
+  { const r = R.locker;
+    bench(10.6, 23.4, 49.8, 0, 'locker'); for (let x = 10.6; x < 23.4; x += .92) { I.push([bx(.88, 2.1, .45, x + .44, 1.95, 49.35), (Math.round(x * 1.1) % 2) ? 0xc8302a : 0xb02a26]); IM.push([bx(.06, .3, .03, x + .66, 2.0, 49.6), 0xd9dde2]); }
+    I.push([bx(.45, .08, 9, 23.3, .45, 54.8), 0xb9875a]); sbox(.22, .23, 4.5, X(23.3), .23, Z(54.8), 0, woodMat); for (let z = 51; z < 59; z += .9) Stad.seats.push(seat(23.3, .48, z, -Math.PI / 2, 'locker'));
+    for (let z = 50.6; z < 59.5; z += .92) I.push([bx(.45, 2.1, .88, 23.75, 1.95, z + .44), 0xc8302a]);
+    I.push([bx(5, 1.8, .08, 14, 2.4, 60.35), 0xf6f6f2], [bx(5.2, .08, .1, 14, 1.46, 60.32), 0x8e969f]); // tactics board
+    IGL.push([bx(.36, .36, .02, 12.6, 2.5, 60.29), 0x2b56c0], [bx(.36, .36, .02, 15.4, 2.5, 60.29), 0xc8302a]);
+    box(16.5, 0, 54.5, 2.2, .75, 1.1, 0x2a2c33); IM.push([cyl(.5, .25, 16.5, .88, 54.5, 0, 0, 20), 0x4b4f57]); // a massage table and a bin of balls
+    for (const [x, z, c] of [[12, 51.2, 0x23262d], [13.3, 51.3, 0xc8302a], [19, 51.2, 0x23262d], [21.4, 51.3, 0x2b56c0]]) I.push([cyl(.22, .7, x, .9, z, 0, Math.PI / 2, 10), c]);
+    // shirts on pegs, numbers on the back
+    for (let i = 0; i < 12; i++) { const x = 11.1 + i * 1.02; I.push([bx(.62, .7, .04, x, 3.35, 49.17), i % 2 ? 0xf4f4f0 : 0xc8302a]); }
+  }
+  // Medical Center: two treatment beds with screens, cabinets, a big red cross, a scale
+  { for (const x of [28, 33.5]) { I.push([bx(2.1, .12, .95, x, .78, 51.4), 0xf4f6f8], [bx(2.1, .14, .9, x, .92, 51.4), 0xb8e0ff], [bx(.6, .12, .75, x - .7, 1.05, 51.4), 0xffffff]); IM.push([bx(1.9, .7, .06, x, .4, 51.0), 0xb9c0c8], [bx(.08, .8, .08, x - .95, .4, 51.85), 0xb9c0c8], [bx(.08, .8, .08, x + .95, .4, 51.85), 0xb9c0c8]);
+      sbox(1.05, .48, .48, X(x), .48, Z(51.4), 0, woodMat); Stad.seats.push(seat(x, .99, 51.4, Math.PI, 'medical'));
+      IM.push([cyl(.03, 1.9, x + 1.25, .95, 50.6, 0, 0, 8), 0xb9c0c8]); I.push([bx(.7, .45, .08, x + 1.25, 1.9, 50.55), 0x1a1d22]); screen(x + 1.25, 1.9, 50.6, 0, .6, .36); }
+    for (let i = 0; i < 4; i++) { I.push([bx(1.1, 1.9, .5, 37.6 - i * 1.15 + .55 - 1.1, .95, 60.0), 0xf4f6f8]); IGL.push([bx(.9, .05, .02, 37.6 - i * 1.15 + .55 - 1.1, 1.75, 59.74), 0x9fe3ff]); }
+    sbox(2.3, .95, .25, X(35.85), .95, Z(60), 0, woodMat);
+    I.push([bx(.02, 1.7, 1.7, 40.37, 2.6, 55), 0xffffff]); IGL.push([bx(.03, .42, 1.4, 40.345, 2.6, 55), 0xff3b30], [bx(.03, 1.4, .42, 40.345, 2.6, 55), 0xff3b30]);
+  }
+  // Training Area: green rubber floor, two treadmills, a weight rack, cones, a small practice goal and balls
+  { for (const x of [-38, -35.6]) { I.push([bx(.9, .2, 2.2, x, .1, 50.8), 0x23262d]); IGL.push([bx(.7, .02, 1.9, x, .21, 50.8), 0x3a3d44]); IM.push([beam(x - .4, .2, 51.8, x - .4, 1.35, 51.95, .06), 0x8e969f], [beam(x + .4, .2, 51.8, x + .4, 1.35, 51.95, .06), 0x8e969f]); I.push([bx(.9, .35, .12, x, 1.4, 52.0), 0x23262d]); IGL.push([bx(.5, .2, .02, x, 1.45, 51.93), 0x3fe06a]); box(x, 0, 50.8, .9, .2, 2.2, 0x23262d, true, []); }
+    Stad.treadmills = [[-38, 50.6], [-35.6, 50.6]];
+    I.push([bx(3.4, .1, .5, -29, 1.6, 49.5), 0x30333a]); for (let i = 0; i < 6; i++) IM.push([cyl(.12 + (i % 3) * .03, .5, -30.4 + i * .55, 1.75, 49.5, Math.PI / 2, 0, 12), 0x3a3d44]); box(-29, 0, 49.5, 3.4, 1.6, .5, 0x30333a);
+    for (let i = 0; i < 8; i++) I.push([cyl(.13, .32, -36 + (i % 4) * 1.6, .16, 56 + Math.floor(i / 4) * 1.6, 0, 0, 10, .02), 0xff7a1a]);
+    // the practice goal on the end wall (the ball counts in it)
+    { const gx = -39.8, gz = 55; IM.push([cyl(.05, 1.6, gx + .1, .8, gz - 1.6, 0, 0, 8), 0xffffff], [cyl(.05, 1.6, gx + .1, .8, gz + 1.6, 0, 0, 8), 0xffffff], [cyl(.05, 3.3, gx + .1, 1.6, gz, Math.PI / 2, 0, 8), 0xffffff]); I.push([bx(.04, 1.6, 3.2, gx - .3, .8, gz), 0xe8e8e8]); Stad.practice = { x: gx, z: gz }; }
+    for (const [x, z] of [[-26, 51], [-27, 51]]) I.push([bx(1.6, .05, 1.0, x, .03, z + 4), 0x1f5a3a]);
+  }
+  // Press Room: a stage with a long table and three microphones, the backdrop, rows of chairs, two cameras on tripods
+  { I.push([bx(12.6, .35, 3.0, -16.5, .175, 50.7), 0x1f1b3a]); sbox(6.3, .175, 1.5, X(-16.5), .175, Z(50.7), 0, woodMat);
+    I.push([bx(5.2, .08, .9, -16.5, 1.12, 51.2), 0xf4f4f0], [bx(5.2, .74, .06, -16.5, .72, 51.62), 0x2a0f5c]); sbox(2.6, .4, .45, X(-16.5), .75, Z(51.2), 0, woodMat);
+    for (const dx of [-1.6, 0, 1.6]) { IM.push([cyl(.012, .3, -16.5 + dx, 1.3, 51.4, -.4, 0, 6), 0x1a1a1a], [new THREE.SphereGeometry(.04, 8, 6).translate(-16.5 + dx, 1.45, 51.47), 0x1a1a1a]); Stad.seats.push(seat(-16.5 + dx, .8, 50.6, 0, 'press')); I.push([bx(.5, .06, .5, -16.5 + dx, .78, 50.6), 0x30333a], [bx(.5, .55, .06, -16.5 + dx, 1.08, 50.35), 0x30333a]); }
+    SIGNS.push(place(quv(new THREE.PlaneGeometry(12.4, 3.1), 'backdrop'), -16.5, 2.5, 49.13, 1, 1, 1, 0, 0, 0));
+    for (let rI = 0; rI < 4; rI++) for (let c = 0; c < 8; c++) { const x = -21.2 + c * 1.1 + (c > 3 ? .8 : 0), z = 54.2 + rI * 1.3; I.push([bx(.5, .06, .48, x, .46, z), 0x2b56c0], [bx(.5, .5, .06, x, .72, z + .24), 0x2b56c0], [bx(.04, .46, .04, x, .23, z), 0x30333a]); Stad.seats.push(seat(x, .48, z, Math.PI, 'press')); }
+    for (const x of [-21.5, -11.5]) { IM.push([cyl(.02, 1.5, x, .75, 59.4, .2, 0, 6), 0x1a1a1a], [cyl(.02, 1.5, x, .75, 59.4, -.2, .2, 6), 0x1a1a1a], [cyl(.02, 1.5, x, .75, 59.4, -.1, -.2, 6), 0x1a1a1a]); I.push([bx(.4, .35, .7, x, 1.6, 59.4), 0x23262d]); IM.push([cyl(.11, .2, x, 1.6, 58.95, Math.PI / 2, 0, 12), 0x111111]); }
+  }
+  // Players' lobby: crests on the side walls, a glowing line down the middle to the tunnel, benches, the slogan
+  { SIGNS.push(place(quv(new THREE.PlaneGeometry(5, 1.25), 'sol'), -9.87, 2.6, 55, 1, 1, 1, 0, Math.PI / 2, 0), place(quv(new THREE.PlaneGeometry(5, 1.25), 'nor'), 9.87, 2.6, 55, 1, 1, 1, 0, -Math.PI / 2, 0));
+    SIGNS.push(place(quv(new THREE.PlaneGeometry(9, 2.25), 'walkout'), 0, 3.3, 60.37, 1, 1, 1, 0, Math.PI, 0));
+    IGL.push([bx(.25, .02, 11, 0, .045, 54.8), 0xb06bff]); for (const s of [-1, 1]) IGL.push([bx(.06, .02, 11, s * 4.4, .045, 54.8), 0xffd75a]);
+    I.push([bx(.45, .08, 6, -9.4, .45, 55), 0x5a2f9a]); sbox(.22, .23, 3, X(-9.4), .23, Z(55), 0, woodMat); for (let z = 52.6; z < 57.6; z += .95) Stad.seats.push(seat(-9.4, .48, z, Math.PI / 2, 'lobby'));
+    I.push([bx(.45, .08, 6, 9.4, .45, 55), 0x5a2f9a]); sbox(.22, .23, 3, X(9.4), .23, Z(55), 0, woodMat); for (let z = 52.6; z < 57.6; z += .95) Stad.seats.push(seat(9.4, .48, z, -Math.PI / 2, 'lobby'));
+  }
+  // VIP Lounge: purple carpet, sofas round a low table, a bar with stools, a big screen
+  { sofa(-37.4, 68.5, 2.6, Math.PI / 2, 'vip', 0x5a2f9a); sofa(-34.2, 71.8, 2.6, Math.PI, 'vip', 0x5a2f9a); sofa(-31, 68.5, 2.6, -Math.PI / 2, 'vip', 0x5a2f9a);
+    box(-34.2, 0, 68.5, 1.8, .38, 1.0, 0x23262d); IGOLD.push([bx(1.84, .04, 1.04, -34.2, .4, 68.5), 0xf2c14e]);
+    // (the bar runs along the east wall, clear of the door)
+    I.push([bx(.7, 1.05, 5.5, -27.3, .52, 70.5), 0x2a2c33]); IGOLD.push([bx(.8, .06, 5.6, -27.3, 1.07, 70.5), 0xf2c14e]); sbox(.35, .52, 2.75, X(-27.3), .52, Z(70.5), 0, woodMat);
+    for (let i = 0; i < 5; i++) { const z = 68.1 + i * 1.2; IM.push([cyl(.04, .7, -28.2, .35, z, 0, 0, 8), 0xd9dde2]); I.push([cyl(.22, .08, -28.2, .74, z, 0, 0, 14), 0xc8302a]); Stad.seats.push(seat(-28.2, .76, z, Math.PI / 2, 'vip')); }
+    for (let i = 0; i < 9; i++) IGL.push([cyl(.05, .22, -27.2, 1.21, 68.3 + i * .55, 0, 0, 8), [0x6bff8a, 0xffd75a, 0xff6b6b, 0x9fe3ff][i % 4]]);
+    I.push([bx(.1, 2.3, 4.2, -39.8 + .4, 2.5, 69.8), 0x111216]); screen(-39.24, 2.5, 69.8, Math.PI / 2, 4, 2.2);
+    for (let i = 0; i < 3; i++) IGOLD.push([bx(.06, 4.3, .06, -26.15, 2.25, 66 + i * 4), 0xf2c14e]);
+  }
+  // Fan Shop: shelves of shirts and scarves, a pyramid of balls, the counter and till
+  { for (let i = 0; i < 4; i++) { const z = 66.8 + i * 2.1; I.push([bx(.5, 1.8, 1.6, -22.5, .9, z), 0xe9e4da]); for (let j = 0; j < 4; j++) I.push([bx(.06, .7, .5, -22.22, 1.0 + (j % 2) * .85, z - .4 + Math.floor(j / 2) * .8), j % 2 ? 0xf4f4f0 : 0xc8302a]); sbox(.25, .9, .8, X(-22.5), .9, Z(z), 0, woodMat); }
+    for (let i = 0; i < 3; i++) { const z = 67 + i * 2.6; I.push([bx(1.4, 1.1, .7, -18, .55, z), 0xd9c2a0]); for (let j = 0; j < 6; j++) I.push([bx(.2, .05, .5, -18.5 + j * .2, 1.13, z), [0xc8302a, 0xffffff, 0x1f2f6e, 0xffd75a][j % 4]]); sbox(.7, .55, .35, X(-18), .55, Z(z), 0, woodMat); }
+    { const L = []; for (let y = 0; y < 3; y++) for (let a = 0; a < 3 - y; a++) for (let b = 0; b < 3 - y; b++) L.push([S.ballGeo(.12, 1).clone().translate(-14.2 + a * .25 + y * .125, 1.0 + .12 + y * .2, 66.2 + b * .25 + y * .125), 0xffffff]); I.push([bx(1, .95, 1, -14, .48, 66.45), 0x2a0f5c]); sbox(.5, .48, .5, X(-14), .48, Z(66.45), 0, woodMat); IN.add(mesh(bake(L), pmat(.4), 0, 0, 0, false, IN)); }
+    I.push([bx(3, 1.0, .7, -12.5, .5, 72.4), 0x2a0f5c]); IGOLD.push([bx(3.1, .06, .8, -12.5, 1.03, 72.4), 0xf2c14e]); sbox(1.5, .5, .35, X(-12.5), .5, Z(72.4), 0, woodMat);
+    I.push([bx(.45, .3, .35, -12, 1.2, 72.4), 0x1a1d22]); IGL.push([bx(.3, .18, .02, -12, 1.26, 72.22), 0x3fe06a]);
+    SIGNS.push(place(quv(new THREE.PlaneGeometry(3.6, .9), 'shop'), -16.5, 3.3, 74.85, 1, 1, 1, 0, Math.PI, 0));
+    Stad.till = { x: -12.5, z: 71.6 }; Stad.clerkAt = [-12.5, 73.3, Math.PI];
+  }
+  // Hall of Trophies: the champions' cup in the middle on a lit plinth, glass cases along both walls, team photos
+  { I.push([cyl(1.4, 1.1, 0, .55, 69.8, 0, 0, 28), 0x1c1a2e]); IGL.push([new THREE.TorusGeometry(1.42, .04, 6, 40).rotateX(Math.PI / 2).translate(0, 1.05, 69.8), 0xffd75a]); sbox(1.3, .55, 1.3, X(0), .55, Z(69.8), 0, stoneMat);
+    for (const [g, c] of cupGeo(1.1)) IGOLD.push([g.translate(0, 1.1 + .24, 69.8), c]);
+    for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const x = s * 8.9, z = 66.5 + i * 3; I.push([bx(1.1, 1.0, 1.1, x, .5, z), 0x2a0f5c]); GLASS.push([bx(1.0, 1.2, 1.0, x, 1.6, z), 0xffffff]); sbox(.55, 1.1, .55, X(x), 1.1, Z(z), 0, stoneMat);
+      const k = (i + (s > 0 ? 3 : 0)) % 3; if (k === 0) for (const [g, c] of cupGeo(.32)) IGOLD.push([g.translate(x, 1.14, z), c]); else if (k === 1) IGOLD.push([cyl(.22, .04, x, 1.4, z, Math.PI / 2, 0, 20), 0xf2c14e], [bx(.06, .5, .02, x, 1.7, z), 0x2b56c0]); else I.push([S.ballGeo(.14, 1).clone().translate(x, 1.18, z), 0xffffff]);
+      I.push([bx(.04, .9, 1.4, x + s * .9, 2.9, z), 0x2a2c33]); IGL.push([bx(.02, .7, 1.2, x + s * .87 - s * .02, 2.9, z), [0xc8302a, 0x2b56c0, 0x3a8a4a][i]]); }
+    for (const s of [-1, 1]) IGL.push([bx(.1, .04, 9.5, s * 5, H - .02, 69.8), 0xfff2cc]);
+  }
+  // Broadcast Studio: the presenters' desk, three studio cameras, a video wall, a lighting rig, ON AIR over the door
+  { I.push([place(new THREE.CylinderGeometry(2.6, 2.6, .95, 24, 1, false, -Math.PI / 2, Math.PI), 16.5, .48, 72.4, 1, 1, .5, 0, 0, 0), 0x2a0f5c]); IGOLD.push([place(new THREE.CylinderGeometry(2.65, 2.65, .06, 24, 1, false, -Math.PI / 2, Math.PI), 16.5, .97, 72.4, 1, 1, .52, 0, 0, 0), 0xf2c14e]);
+    sbox(2.6, .48, .7, X(16.5), .48, Z(72.6), 0, woodMat);
+    for (const dx of [-1.2, 1.2]) { Stad.seats.push(seat(16.5 + dx, .55, 73.6, Math.PI, 'studio')); I.push([bx(.55, .07, .55, 16.5 + dx, .52, 73.6), 0x1a1d22], [bx(.55, .7, .07, 16.5 + dx, .9, 73.88), 0x1a1d22]); }
+    I.push([bx(9, 3, .1, 16.5, 2.3, 74.75), 0x111216]); screen(16.5, 2.3, 74.69, Math.PI, 8.6, 2.8);
+    for (const [x, z] of [[13, 67.5], [16.5, 66.8], [20, 67.5]]) { IM.push([cyl(.05, 1.3, x, .65, z, 0, 0, 8), 0x30333a], [cyl(.4, .06, x, .03, z, 0, 0, 12), 0x30333a]); I.push([bx(.45, .45, .8, x, 1.5, z), 0x23262d]); IM.push([cyl(.14, .28, x, 1.5, z + .5, Math.PI / 2, 0, 12), 0x111111]); IGL.push([bx(.06, .04, .02, x + .15, 1.68, z - .41), 0xff3b30]); }
+    for (let x = 11; x <= 22; x += 2.2) IM.push([cyl(.16, .3, x, H - .4, 70, .6, 0, 10), 0x30333a]); IM.push([bx(11.5, .08, .08, 16.5, H - .2, 70), 0x30333a]);
+    SIGNS.push(place(quv(new THREE.PlaneGeometry(1.4, .35), 'onair'), 16.5, 2.75, 64.63, 1, 1, 1, 0, 0, 0)); sign('onair', 16.5, 2.75, 64.36, Math.PI, 1, .25);
+  }
+  // Control Room: two rows of desks with banks of screens, chairs, the main console with the light-show and replay buttons
+  { for (const z of [69, 72.4]) { I.push([bx(11, .08, 1.0, 33, .78, z), 0x2a2c33], [bx(11, .74, .08, 33, .39, z + .46), 0x1c1e24]); sbox(5.5, .06, .5, X(33), .78, Z(z), 0, woodMat); sbox(5.5, .37, .04, X(33), .37, Z(z + .46), 0, woodMat); // (room for knees under the top)
+      for (let i = 0; i < 6; i++) { const x = 28.4 + i * 1.85; I.push([bx(1.4, .82, .06, x, 1.35, z + .38), 0x111216]); screen(x, 1.35, z + .34, Math.PI, 1.28, .72); }
+      for (let i = 0; i < 4; i++) { const x = 29 + i * 2.7; Stad.seats.push(seat(x, .48, z - .85, 0, 'control')); I.push([bx(.55, .07, .55, x, .45, z - .85), 0x2b2e35], [bx(.55, .6, .07, x, .78, z - 1.12), 0x2b2e35], [cyl(.04, .4, x, .2, z - .85, 0, 0, 6), 0x2b2e35]); } }
+    I.push([bx(2.6, .95, .8, 28, .48, 66.4), 0x1c1e24]); sbox(1.3, .48, .4, X(28), .48, Z(66.4), 0, woodMat);
+    for (let i = 0; i < 8; i++) IGL.push([cyl(.07, .04, 27.1 + i * .26, .97, 66.3, 0, 0, 10), [0xff3b30, 0x3fe06a, 0xffd75a, 0x58d6ff][i % 4]]);
+    Stad.console = { x: 28, z: 67.4 };
+    I.push([bx(13.5, 2.6, .1, 33, 2.6, 74.85), 0x111216]); screen(33, 2.6, 74.79, Math.PI, 13.2, 2.4);
+  }
+  // Food Court on the concourse: three kiosks against the back wall, tables and stools in front
+  { for (const [x, k, col] of [[-38, 'hotdog', 0xc8302a], [-33.5, 'pizza', 0x2f8a4a], [-29, 'drinks', 0x2b56c0]]) {
+      I.push([bx(4.2, 1.05, .8, x, .52, 76.4), col], [bx(4.3, .06, .9, x, 1.08, 76.4), 0xf4f4f0], [bx(4.2, 2.4, .1, x, 2.4, 75.25), 0x2a2c33]); sbox(2.1, .52, .4, X(x), .52, Z(76.4), 0, woodMat);
+      SIGNS.push(place(quv(new THREE.PlaneGeometry(3.4, .85), k), x, 3.85, 75.32, 1, 1, 1, 0, 0, 0)); for (let i = 0; i < 5; i++) IGL.push([bx(.6, .4, .02, x - 1.6 + i * .8, 2.4, 75.32), [0xffd75a, 0xff9a3a, 0xffffff][i % 3]]);
+      Stad.foodKiosk = (Stad.foodKiosk || []).concat({ x, z: 77.6, k }); }
+    for (const [x, z] of [[-37, 82.5], [-32, 82.5], [-27, 82.5], [-34.5, 86.3], [-29.5, 86.3]]) { I.push([cyl(.55, .05, x, .74, z, 0, 0, 18), 0xf4f4f0]); IM.push([cyl(.05, .72, x, .36, z, 0, 0, 8), 0x3a3d42]); sbox(.4, .38, .4, X(x), .38, Z(z), 0, woodMat);
+      for (let a = 0; a < 4; a++) { const sx = x + Math.cos(a * 1.571) * .9, sz = z + Math.sin(a * 1.571) * .9; I.push([cyl(.2, .06, sx, .46, sz, 0, 0, 12), 0xc8302a]); IM.push([cyl(.03, .44, sx, .22, sz, 0, 0, 6), 0x3a3d42]); Stad.seats.push(seat(sx, .49, sz, Math.atan2(x - sx, z - sz), 'food')); } }
+  }
+  // ---- the inside meshes
+  const im = mesh(bake(I), litMat(.75, 0, .38), 0, 0, 0, true, IN); im.castShadow = false; im.userData.body = groundBody; pickables.push(im);
+  mesh(bake(IM), litMat(.35, .55, .25), 0, 0, 0, false, IN);
+  mesh(bake(CEIL), litMat(.9, 0, .5), 0, 0, 0, false, IN).castShadow = false;
+  mesh(bake(IGL), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), 0, 0, 0, false, IN);
+  { const g = stadMerge(FLOOR); const m = mesh(g, litMat(.8, 0, .32, gridT), 0, 0, 0, false, IN); m.material.polygonOffset = true; m.material.polygonOffsetFactor = -5; m.material.polygonOffsetUnits = -5; m.userData.body = groundBody; pickables.push(m); }
+  mesh(bake(IGOLD), Stad.goldM, 0, 0, 0, false, IN);
+  { const m = mesh(bake(GLASS), new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: .22, roughness: .05, metalness: .3, depthWrite: false }), 0, 0, 0, false, IN); m.renderOrder = 2; }
+  mesh(stadMerge(SIGNS), new THREE.MeshStandardMaterial({ map: atlasTex, roughness: .5, emissive: 0xffffff, emissiveMap: atlasTex, emissiveIntensity: .55, transparent: true, alphaTest: .05, side: THREE.DoubleSide }), 0, 0, 0, false, IN);
+  // the room screens all show the match: one canvas, drawn by the match each moment
+  if (Stad.roomScr) { const m = new THREE.Mesh(stadMerge(Stad.roomScr), new THREE.MeshBasicMaterial({ map: Stad.screen.tex, toneMapped: false })); IN.add(m); }
+  // the training balls, the practice goal's ball: loose and kickable
+  Stad.balls = [];
+  for (const [x, z] of [[-30, 56], [-28, 58], [-33, 57.5], [-25, 53]]) Stad.balls.push(Stad.makeBall(X(x), .12, Z(z)));
+}
+// ---- the stadium, once a frame: the ball on the skyline, what is drawn from where, the crowd, flags, screens and sound;
+// getting there and back; kicking a ball; the fan shop, the food court, the medical centre and the control room's console.
+{
+  const S = STAD, SX = S.X, SZ = S.Z, L = (p) => [p.x - SX, p.z - SZ];
+  Stad.cur = 0; Stad.waveS = -999; Stad.waveT = 30; Stad.showT = 0; Stad.sndT = 0; Stad.lblT = 0; Stad.scrT = 0; Stad.treatT = 0;
+  // where you are: at the stadium (anywhere round it, or on the last stretch of its road)
+  Stad.at = (p) => p && Math.abs(p.x - SX) < S.CX + 60 && p.z < S.Z + S.CZ + 260 && p.z > S.Z - S.CZ - 60;
+  // inside the bowl (the stands and the pitch), out on the plaza, in the rooms
+  // under the north stand: the rooms and the corridor behind them, where the camera from behind would sit in a wall
+  Stad.indoor = (p) => { if (!Stad.at(p) || p.y > 4.6) return false; const [x, z] = L(p); return S.inRooms(x, z); };
+  Stad.inBowl = (p) => { const [x, z] = L(p); return S.dOf(x, z) < S.FAC.d0; };
+  const _fog = new THREE.Color(), _c = new THREE.Color();
+  Stad.visuals = function (dt, t) {
+    const c = camera.position, dx = SX - c.x, dz = SZ - c.z, d = Math.hypot(dx, dz); Stad.d = d; Stad.t = t;
+    // the real stadium only within sight (past the fog it is drawn as an outline by the beacon instead)
+    const show = d < 760; Stad.group.visible = show; Stad.far.visible = !show;
+    if (show) { const [lx, lz] = L(c); Stad.inner.visible = lx > -60 && lx < 60 && lz > 30 && lz < 120 && c.y < 12; }
+    // the beacon: the ball in its ring over the stadium. Further than 1.3 km it is brought nearer and made smaller in step,
+    // so it sits where it should on the skyline (it has no fog of its own, so the haze is put on by hand)
+    const B = Stad.beacon, k = Math.min(1, 1300 / Math.max(1, d));
+    B.position.set(c.x + (SX - c.x) * k, c.y + (0 - c.y) * k, c.z + (SZ - c.z) * k); B.scale.setScalar(k);
+    const f = Math.min(.62, Math.max(0, (d - 700) / 4200)); _fog.copy(scene.fog.color);
+    for (const [m, hex] of Stad.beaconMats) m.color.setHex(hex).lerp(_fog, f);
+    Stad.bigBall.rotation.y += dt * .25; Stad.ring.rotation.z += dt * .05;
+    const hot = Stad.showT > 0 ? 1 : 0; Stad.showT = Math.max(0, Stad.showT - dt);
+    for (const m of Stad.beams) { const i = m.userData.k, sp = hot ? 2.4 : .3; m.rotation.set(Math.sin(t * sp + i * 1.7) * (.32 + hot * .2), 0, Math.cos(t * sp * .8 + i * 2.3) * (.32 + hot * .2)); }
+    if (!show) return;
+    // the crowd: the match decides how worked up they are; a Mexican wave now and then
+    const M = Stad.M, want = M ? M.excite : .25; Stad.excite += (Math.max(want, hot ? .9 : 0) - Stad.excite) * Math.min(1, dt * 2.5);
+    if ((Stad.waveT -= dt) < 0 && Stad.waveS < -100) { Stad.waveS = -10; Stad.waveT = rand(40, 80); }
+    if (Stad.waveS > -100) { Stad.waveS += dt * 42; if (Stad.waveS > S.LEN + 20) Stad.waveS = -999; }
+    const U = Stad.crowdM.uniforms; U.t.value = t; U.ex.value = Stad.excite; U.wave.value = Stad.waveS;
+    U.tint.value.setScalar(hot ? .85 + Math.max(0, Math.sin(t * 9)) * .35 : 1);
+    Stad.flagT.value = t; Stad.boardTex.offset.x = (Stad.boardTex.offset.x + dt * .035) % 1;
+    if ((Stad.scrT -= dt) < 0) { Stad.scrT = .25; Stad.drawScreens(t); }
+    // the people walking about on the plaza
+    if (Stad.walk) Stad.walk(dt, t, d);
+    // the crowd's noise while you're in the bowl or near it
+    if ((Stad.sndT -= dt) < 0) {
+      Stad.sndT = rand(.35, .6); const pp = player && player.parts.pelvis.position, near = pp ? Math.max(0, 1 - Math.max(0, S.dOf(...L(pp)) - 20) / 90) : 0;
+      if (near > .02 && !muted) noise(rand(.5, .9), 'bandpass', rand(380, 720), rand(500, 900), (.012 + .03 * Stad.excite) * near, .6);
+      if (near > .02 && M && M.on && Math.random() < .04 + Stad.excite * .1) Stad.chant(near);
+    }
+    // the menu's travel button says where it will take you
+    if ((Stad.lblT -= dt) < 0) { Stad.lblT = .5; const there = player && Stad.at(player.parts.pelvis.position), b = document.getElementById('bStad'); if (b && b.dataset.k !== String(there)) { b.dataset.k = String(there); b.firstChild.textContent = there ? 'Back to town ' : 'Go to the stadium '; } }
+  };
+  // claps in threes, a horn, a drum: the fans' songs
+  Stad.chant = function (v) {
+    const kind = Math.floor(Math.random() * 3);
+    if (kind === 0) [0, .32, .64, 1.1, 1.22, 1.34].forEach(s => setTimeout(() => noise(.06, 'highpass', 1800, 1200, .09 * v), s * 1000));
+    else if (kind === 1) { tone(233, .7, .035 * v, 'sawtooth', 236); tone(294, .7, .025 * v, 'sawtooth', 296, .05); }
+    else [0, .45, .9, 1.15, 1.4].forEach(s => setTimeout(() => tone(70, .14, .16 * v, 'sine', 48), s * 1000));
+  };
+  Stad.roar = function (big) {
+    const pp = player && player.parts.pelvis.position; if (!pp || muted) return; const near = Math.max(0, 1 - Math.max(0, S.dOf(...L(pp)) - 20) / 140); if (near < .02) return;
+    noise(big ? 3.2 : 1.4, 'bandpass', 700, big ? 1300 : 900, (big ? .3 : .12) * near, .5); noise(big ? 2.6 : 1, 'bandpass', 300, 500, (big ? .18 : .07) * near, .7);
+  };
+  // ---- the screens: the big ones over the ends (and the room screens, which show the same), and the ones on the front
+  const FNT = (wt, px) => `${wt} ${px}px "Barlow Condensed", Impact, sans-serif`;
+  Stad.drawScreens = function (t) {
+    const sc = Stad.screen, g = sc.c.getContext('2d'), w = sc.c.width, h = sc.c.height, M = Stad.M;
+    const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#16083a'); gr.addColorStop(1, '#2d0f63'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    if (Stad.showT > 0) {
+      for (let i = 0; i < 18; i++) { g.fillStyle = `hsl(${(t * 140 + i * 40) % 360},90%,60%)`; g.beginPath(); g.arc(w / 2 + Math.cos(t * 3 + i) * (120 + i * 12), h / 2 + Math.sin(t * 2.2 + i * 1.3) * 120, 18 + i, 0, 7); g.fill(); }
+      g.fillStyle = '#fff'; g.font = FNT(900, 130); g.fillText('LIGHT SHOW', w / 2, h / 2);
+    } else if (M && M.big && simT < M.bigT) {
+      const on = Math.floor(t * 4) % 2; g.fillStyle = on ? '#ffd75a' : '#ffffff'; g.font = FNT(900, 200); g.fillText(M.big, w / 2, h * .44);
+      g.font = FNT(800, 60); g.fillStyle = '#e4d4ff'; g.fillText(M.bigSub || '', w / 2, h * .8);
+    } else {
+      // the score: the two crests, the names, the score and the clock
+      const sc2 = M ? M.score : [0, 0];
+      for (const [x, col, edge, name] of [[w * .2, '#c8302a', '#ffffff', 'SOLARIA'], [w * .8, '#f4f4f0', '#1f2f6e', 'NORDVIK']]) {
+        g.fillStyle = col; g.strokeStyle = edge; g.lineWidth = 8; g.beginPath(); g.moveTo(x - 60, 70); g.lineTo(x + 60, 70); g.lineTo(x + 60, 150); g.quadraticCurveTo(x + 60, 200, x, 225); g.quadraticCurveTo(x - 60, 200, x - 60, 150); g.closePath(); g.fill(); g.stroke();
+        g.fillStyle = edge; g.font = FNT(900, 80); g.fillText(name[0], x, 150); g.fillStyle = '#fff'; g.font = FNT(800, 64); g.fillText(name, x, 290);
+      }
+      g.fillStyle = '#fff'; g.font = FNT(900, 190); g.fillText(`${sc2[0]} - ${sc2[1]}`, w / 2, 175);
+      g.fillStyle = '#ffd75a'; g.font = FNT(800, 70); g.fillText(M ? M.clockText() : "0'", w / 2, 300);
+      g.fillStyle = '#c9b8f0'; g.font = FNT(700, 44); g.fillText(M ? M.note() : 'WORLD CUP', w / 2, 380);
+    }
+    g.fillStyle = 'rgba(255,255,255,.06)'; for (let y = 0; y < h; y += 4) g.fillRect(0, y, w, 1);
+    sc.tex.needsUpdate = true;
+    // the facade screens: the score, the cup, and the next kick-off, in turn
+    if (Stad.facadeScr) for (const F of Stad.facadeScr) {
+      const c2 = F.c.getContext('2d'), W = F.c.width, H = F.c.height, ph = Math.floor(t / 4 + F.x) % 3;
+      const g2 = c2.createLinearGradient(0, 0, W, H); g2.addColorStop(0, '#2b0f5c'); g2.addColorStop(1, '#5a1fa0'); c2.fillStyle = g2; c2.fillRect(0, 0, W, H);
+      c2.textAlign = 'center'; c2.textBaseline = 'middle';
+      if (ph === 0) { const s2 = M ? M.score : [0, 0]; c2.fillStyle = '#fff'; c2.font = FNT(900, 64); c2.fillText(`SOL ${s2[0]} - ${s2[1]} NOR`, W / 2, H * .42); c2.fillStyle = '#ffd75a'; c2.font = FNT(700, 36); c2.fillText(M ? M.clockText() : '', W / 2, H * .8); }
+      else if (ph === 1) { S.drawCup(c2, W * .2, H * .52, H * .8); c2.fillStyle = '#ffd75a'; c2.font = FNT(900, 70); c2.fillText('WORLD CUP', W * .6, H * .5); }
+      else { c2.fillStyle = '#fff'; c2.font = FNT(800, 46); c2.fillText(M ? M.note() : 'WELCOME', W / 2, H * .5); }
+      F.t.needsUpdate = true;
+    }
+  };
+
+  // ---- getting there: the menu's button takes you to the plaza in front of the stadium, or back to the town's plaza
+  Stad.travel = function (to) {
+    if (!player || player.dead) return;
+    if (DRIVE.car) exitCar(); if (player.hold) letGo(player); if (player.seat) standUp(player);
+    const go = to === 'stadium', x = go ? SX : 1.5, z = go ? SZ + 146 : 4, yaw = Math.PI;
+    Lab.put(player, x, 0, z, yaw); player.setState('up'); cam.yaw = yaw - Math.PI;
+    ipSave && ipSave(); toast(go ? 'World Cup Stadium: the match is on inside' : 'Back in town', 'small');
+  };
+
+  // ---- a ball: any ball you're facing at your feet. The Kick button (or Use) sends it the way you look
+  Stad.balls2 = () => loose.filter(l => l.body.isBall).map(l => l.body);
+  Stad.footBall = function (by, reach = 1.5) {
+    const c = by.parts.pelvis.position, yaw = by.player ? punchYaw() : by.yaw, fx = Math.sin(yaw), fz = Math.cos(yaw); let best = null, bd = reach;
+    for (const b of Stad.balls2()) { const p = b.position, dx = p.x - c.x, dz = p.z - c.z; if (p.y > c.y + .2 || Math.abs(dx) > 3 || Math.abs(dz) > 3) continue;
+      const along = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx); if (along < -.35 || along > reach || side > .95) continue; const q = Math.hypot(dx, dz); if (q < bd) { bd = q; best = b; } }
+    return best;
+  };
+  Stad.kickBall = function (by, b, power = 1, aim) {
+    if (!by || by.inCar || !by.active || by.dead || by.state === 'sit') return false;
+    b = b || Stad.footBall(by); if (!b) return false;
+    const yaw = aim != null ? aim : by.player ? punchYaw() : by.yaw; let up = 3.2;
+    if (by.player && camBlend > .5) { up = Math.max(.6, Math.min(12, 3 + -cam.pitch * 18)); }
+    const v = 15 * power; b.wakeUp(); b.velocity.set(Math.sin(yaw) * v, up * Math.min(1, power + .2), Math.cos(yaw) * v); b.angularVelocity.set(rand(-8, 8), rand(-3, 3), rand(-8, 8));
+    by.kickT = by.kickDur = .42; by.kickZone = 'leg'; if (by.player && FV) { FV.kick = { zone: 'leg', t: 0 }; FV.act = null; }
+    tone(95, .09, .26 * near(b.position), 'sine', 52); noise(.05, 'lowpass', 1400, 300, .22 * near(b.position));
+    if (Stad.touched) Stad.touched(b, by);
+    return true;
+  };
+
+  // ---- the fan shop and the food court: one menu, two lists
+  const SHOP = [
+    { id: 'ball', ic: '⚽', name: 'Match ball', note: 'A ball to kick about', price: 25 },
+    { id: 'horn', ic: '📯', name: 'Air horn', note: 'Make some noise', price: 6 },
+    { id: 'scarf', ic: '🧣', name: 'Team scarf', note: 'Solaria or Nordvik', price: 12 },
+    { id: 'cup', ic: '🏆', name: 'Little gold cup', note: 'A souvenir', price: 18 },
+  ];
+  const FOOD = [
+    { id: 'hotdog', ic: '🌭', name: 'Stadium hot dog', heal: 20, price: 5 },
+    { id: 'pizza', ic: '🍕', name: 'Pizza slice', heal: 25, price: 6 },
+    { id: 'fries', ic: '🍟', name: 'Fries', heal: 15, price: 4 },
+    { id: 'drink', ic: '🥤', name: 'Cold drink', heal: 8, stam: 40, price: 3 },
+  ];
+  Stad.SHOP = SHOP; Stad.FOOD = FOOD; Stad.menu = null;
+  Stad.openMenu = function (kind) {
+    Stad.menu = { kind }; const el = document.getElementById('stadMenu'); el.hidden = false; Stad.menuDraw();
+  };
+  Stad.closeMenu = function () { Stad.menu = null; document.getElementById('stadMenu').hidden = true; };
+  Stad.menuDraw = function () {
+    const M = Stad.menu; if (!M) return; const food = M.kind === 'food', L2 = food ? FOOD : SHOP, staff = Stad.clerk && Stad.clerk(M.kind);
+    document.getElementById('smHead').textContent = food ? 'Food court' : 'Fan shop';
+    document.getElementById('smNote').textContent = staff ? (food ? 'Hungry? Everything is fresh!' : 'Get your match gear here!') : 'Nobody serving: help yourself';
+    document.getElementById('smCash').textContent = Gas.money(Gas.cash);
+    const list = document.getElementById('smList'); list.textContent = '';
+    L2.forEach((it, i) => {
+      const b = document.createElement('button'); b.dataset.i = i;
+      const a = document.createElement('span'); a.className = 'gi'; a.textContent = it.ic;
+      const n = document.createElement('span'); n.className = 'gn'; n.textContent = it.name; const sm = document.createElement('small'); sm.textContent = food ? `+${it.heal} health${it.stam ? ' · energy' : ''}` : it.note; n.appendChild(sm);
+      const p = document.createElement('b'); p.textContent = staff ? Gas.money(it.price) : 'Free';
+      b.append(a, n, p); list.appendChild(b);
+    });
+  };
+  Stad.buy = function (i) {
+    const M = Stad.menu; if (!M || !player) return; const food = M.kind === 'food', it = (food ? FOOD : SHOP)[i]; if (!it) return;
+    const staff = Stad.clerk && Stad.clerk(M.kind);
+    if (staff) { if (Gas.cash < it.price) { toast(`Not enough money: ${it.name} is ${Gas.money(it.price)}`, 'small'); return; } Gas.pay(it.price); tone(1320, .06, .08, 'square', 1320); tone(1760, .08, .08, 'square', 1760, .07); say(staff, 'sale', true); }
+    Stad.closeMenu();
+    if (food) { Gas.eat({ name: it.name, heal: it.heal, stam: it.stam || 0, ic: it.ic }); return; }
+    const p = player.parts.pelvis.position, a = player.yaw;
+    if (it.id === 'ball') { const b = Stad.makeBall(p.x + Math.sin(a) * .8, p.y + .3, p.z + Math.cos(a) * .8); b.wakeUp(); Stad.bought.push(b); toast('⚽ A new ball, at your feet: press Kick or Use by it', 'small'); }
+    else if (it.id === 'horn') { Stad.horns = (Stad.horns || 0) + 3; Stad.honk(); toast('📯 Air horn: three blasts. Use it again from the shop', 'small'); }
+    else if (it.id === 'scarf') { toast('🧣 You wave your scarf over your head', 'small'); Stad.roar(false); }
+    else toast('🏆 A little gold cup for the shelf at home', 'small');
+  };
+  Stad.bought = [];
+  Stad.honk = function () { if (!player) return; const p = player.parts.chest.position, v = near(p); for (let k = 0; k < 3; k++) { tone(466, .5, .07 * v, 'sawtooth', 470, k * .65); tone(587, .5, .05 * v, 'sawtooth', 590, k * .65); } alertAll(p, 25, 'horn'); };
+
+  // ---- the medical centre: lie on a bed, or just stand in the room, and the medic sees to you
+  Stad.treat = function (dt) {
+    const d = player; if (!d || d.dead) { Stad.treatT = 0; return; }
+    const [x, z] = L(d.parts.pelvis.position); if (S.roomAt(x, z) !== 'medical') { Stad.treatT = 0; toast('You left before the medic finished', 'small'); return; }
+    Stad.treatT -= dt; for (const n of PART_NAMES) if (!d.lost[n]) d.cond[n] = Math.min(100, d.cond[n] + dt * 30);
+    if (d.blood != null) d.blood = Math.min(100, d.blood + dt * 20); scanDirty = true;
+    if (Stad.treatT <= 0) { Stad.treatT = 0; if (d.bruise) for (const k in d.bruise) d.bruise[k] = 0; toast('➕ All patched up', 'small'); const m = Stad.staffBy && Stad.staffBy('medic'); if (m) say(m, 'done', true); }
+  };
+
+  // ---- the Use button at the stadium
+  const IC = {
+    ball: '<circle cx="12" cy="12" r="8"/><path d="M12 7.5l3.4 2.5-1.3 4h-4.2l-1.3-4zM12 4v3.5M15.4 10l3.9-1.2M14.1 14l2.4 3.4M9.9 14l-2.4 3.4M8.6 10l-3.9-1.2"/>',
+    cross: '<path d="M9.5 4h5v5.5H20v5h-5.5V20h-5v-5.5H4v-5h5.5z"/>',
+    star: '<path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/>',
+  };
+  Stad.IC = IC;
+  Stad.useCtx = function () {
+    if (!player || player.inCar || !Stad.at(player.parts.pelvis.position)) return null;
+    const p = player.parts.pelvis.position, [x, z] = L(p);
+    if (!player.hold && Stad.footBall(player, 1.3)) return { id: 'skick', label: 'Kick', ic: IC.ball, act: () => Stad.kickBall(player) };
+    const T = Stad.till; if (Math.abs(x - T.x) < 2.2 && z < T.z + .2 && z > T.z - 2.4) return { id: 'sshop', label: 'Buy', ic: GAS_IC.bag, act: () => Stad.openMenu('shop') };
+    for (const K of Stad.foodKiosk || []) if (Math.abs(x - K.x) < 1.8 && Math.abs(z - K.z - .6) < 1.4) return { id: 'sfood', label: 'Buy food', ic: GAS_IC.bag, act: () => Stad.openMenu('food') };
+    if (S.roomAt(x, z) === 'medical' && !Stad.treatT) { const hurt = PART_NAMES.some(n => !player.lost[n] && player.cond[n] < 99) || (player.blood != null && player.blood < 99); if (hurt) return { id: 'streat', label: 'Get treated', ic: IC.cross, act: () => { Stad.treatT = 3.5; toast('➕ The medic patches you up...', 'small'); } }; }
+    const C = Stad.console; if (Math.hypot(x - C.x, z - C.z) < 1.8) return { id: 'sshow', label: Stad.showT > 0 ? 'Stop the show' : 'Light show', ic: IC.star, act: () => { Stad.showT = Stad.showT > 0 ? 0 : 14; if (Stad.showT) { Stad.roar(true); toast('✨ Light show! The whole stadium goes wild', 'small'); } } };
+    return null;
+  };
+
+  // ---- people on the plaza: a few hundred fans walking to and fro between the gates, the kiosks and the car parks.
+  // One instanced figure (legs, body, arms, head, a scarf in team colours), moved here each frame only while you can see them.
+  {
+    const N = 220, P = [];
+    const leg = new THREE.CylinderGeometry(.07, .06, .8, 6).translate(0, .4, 0);
+    const parts = [
+      [leg.clone().translate(-.1, 0, 0), 0x2b3140], [leg.clone().translate(.1, 0, 0), 0x2b3140],
+      [new THREE.CapsuleGeometry(.19, .42, 3, 8).translate(0, 1.12, 0), 0xffffff], [new THREE.SphereGeometry(.13, 10, 8).translate(0, 1.62, 0), 0xe0b48e],
+      [new THREE.CylinderGeometry(.05, .05, .58, 5).translate(-.25, 1.12, 0), 0xffffff], [new THREE.CylinderGeometry(.05, .05, .58, 5).translate(.25, 1.12, 0), 0xffffff],
+    ];
+    // two meshes moved together: legs and head in their own colours, the shirt and arms in the instance's (team) colour
+    const skin = bake(parts.filter((_, i) => i < 2 || i === 3)), shirt = bake(parts.filter((_, i) => i === 2 || i >= 4).map(([g]) => [g, 0xffffff]));
+    const im = new THREE.InstancedMesh(skin, pmat(.8), N), im2 = new THREE.InstancedMesh(shirt, pmat(.8), N);
+    for (const m of [im, im2]) { m.castShadow = true; m.frustumCulled = false; Stad.group.add(m); } Stad.walkers = im;
+    const COL = [0xc8302a, 0xc8302a, 0xf4f4f0, 0xf4f4f0, 0x6b3fc0, 0xf2c230, 0x2b56c0], _o = new THREE.Object3D(), _col = new THREE.Color();
+    // their spots: the gates, the kiosks, the trophy, the car parks, the drop-off, the road's end
+    const SPOTS = [[0, 92], [-6, 92], [6, 92], [-30, 134], [30, 134], [0, 120], [-24, 106], [24, 106], [-38, 150], [38, 150], [-120, 110], [120, 110], [-140, 140], [140, 140], [0, 162], [-12, 150], [12, 150], [-40, 100], [40, 100]];
+    let seed = 11; const rr = () => ((seed = Math.imul(seed ^ (seed >>> 15), 2246822507) + 0x6b43a9b5 | 0) >>> 0) / 4294967296;
+    for (let i = 0; i < N; i++) {
+      const a = SPOTS[Math.floor(rr() * SPOTS.length)], p = { x: a[0] + (rr() - .5) * 10, z: a[1] + (rr() - .5) * 8, tx: 0, tz: 0, sp: .9 + rr() * .8, ph: rr() * 6.3, wait: rr() * 6, s: .9 + rr() * .2 };
+      P.push(p); _col.setHex(COL[Math.floor(rr() * COL.length)]); im2.setColorAt(i, _col);
+    }
+    const pick = p => { const a = SPOTS[Math.floor(Math.random() * SPOTS.length)]; p.tx = a[0] + (Math.random() - .5) * 10; p.tz = a[1] + (Math.random() - .5) * 8; };
+    P.forEach(pick);
+    // (not onto the trophy's plinth, the ball pedestals, the kiosks: round them)
+    const RND = [[0, 128, 4.2], [-24, 102, 2.6], [24, 102, 2.6], [-30, 132, 2.4], [30, 132, 2.4]];
+    Stad.walk = function (dt, t, d) {
+      if (d > 420) { im.visible = im2.visible = false; return; } im.visible = im2.visible = true;
+      const pp = player && player.parts.pelvis.position, [plx, plz] = pp ? L(pp) : [1e9, 1e9];
+      for (let i = 0; i < N; i++) {
+        const p = P[i]; let mv = 0;
+        if (p.wait > 0) p.wait -= dt;
+        else {
+          let dx = p.tx - p.x, dz = p.tz - p.z; const l = Math.hypot(dx, dz);
+          if (l < .5) { p.wait = rand(2, 9); pick(p); }
+          else {
+            dx /= l; dz /= l;
+            for (const [cx, cz, r] of RND) { const ox = p.x - cx, oz = p.z - cz, q = Math.hypot(ox, oz); if (q < r + .6 && q > .01) { dx += ox / q * .9; dz += oz / q * .9; } }
+            { const ox = p.x - plx, oz = p.z - plz, q = Math.hypot(ox, oz); if (q < 1.2 && q > .01) { dx += ox / q * 1.5; dz += oz / q * 1.5; } }
+            const m = Math.hypot(dx, dz) || 1; p.x += dx / m * p.sp * dt; p.z += dz / m * p.sp * dt; p.yaw = Math.atan2(dx, dz); mv = 1;
+          }
+        }
+        const ph = t * p.sp * 5.5 + p.ph; _o.position.set(p.x, mv ? Math.abs(Math.sin(ph)) * .05 : 0, p.z); _o.rotation.set(0, p.yaw || 0, mv ? Math.sin(ph) * .05 : 0); _o.scale.setScalar(p.s); _o.updateMatrix(); im.setMatrixAt(i, _o.matrix); im2.setMatrixAt(i, _o.matrix);
+      }
+      im.instanceMatrix.needsUpdate = true; im2.instanceMatrix.needsUpdate = true;
+    };
+    if (im2.instanceColor) im2.instanceColor.needsUpdate = true;
+  }
+}
 function stepEnv(dt) {
+  Stad.tick(dt); Stad.M.step(dt); if (Stad.treatT > 0) Stad.treat(dt);
   Lab.staffTick(dt); Lab.step(dt);
   LIFT.t += dt; const c = LIFT.t % 12, k = c < 3 ? 0 : c < 6 ? smooth((c - 3) / 3) : c < 9 ? 1 : 1 - smooth((c - 9) / 3);
   const lb = LIFT.body; lb.velocity.y = (LIFT.lo + (LIFT.hi - LIFT.lo) * k - lb.position.y) / dt;
@@ -3485,7 +4622,7 @@ class Dummy {
     for (const n of PART_NAMES) this.cond[n] = 100;
     this.ko = false; this.koSprite.visible = false; this.flopped = false; this.stamina = 100; this.balance = 100;
     if (!this.active) this.setState('getup');
-    const p = this.parts.pelvis.position; if (this.labStaff) Lab.home(this); else if (this.staff) Gas.home(this); else if (this.clone) {} else if (!this.player && (Math.hypot(p.x, p.z) > 70 || p.y > 30)) this.teleport();
+    const p = this.parts.pelvis.position; if (this.stadP || this.stadStaff) Stad.home(this); else if (this.labStaff) Lab.home(this); else if (this.staff) Gas.home(this); else if (this.clone) {} else if (!this.player && (Math.hypot(p.x, p.z) > 70 || p.y > 30)) this.teleport();
   }
   teleport(r0 = 6) {
     const a = rand(0, 6.28), r = rand(0, r0), p = this.parts.pelvis.position, dx = Math.cos(a) * r - p.x, dz = Math.sin(a) * r - p.z;
@@ -3508,8 +4645,8 @@ class Dummy {
   update(dt) {
     if (this.inCar) { rideCar(this); return; }
     const P = this.parts, pel = P.pelvis.position;
-    if (pel.y < -25 || Math.abs(pel.x) > 1150 || Math.abs(pel.z) > 1150) {
-      if (this.labStaff) { this.revive(); Lab.home(this, true); } else if (this.staff) { this.revive(); Gas.home(this, true); } else if (this.ko && !this.player) this.gone = true; else { if (this.player) this.revive(); this.teleport(this.player ? 2 : 6); }
+    if (pel.y < -25 || !STAD.inWorld(pel.x, pel.z)) {
+      if (this.stadP || this.stadStaff) { this.revive(); Stad.home(this); } else if (this.labStaff) { this.revive(); Lab.home(this, true); } else if (this.staff) { this.revive(); Gas.home(this, true); } else if (this.ko && !this.player) this.gone = true; else { if (this.player) this.revive(); this.teleport(this.player ? 2 : 6); }
       return;
     }
     this.stateT += dt; this.hurtT += dt; this.pushT = Math.max(0, this.pushT - dt); this.punchT = Math.max(0, this.punchT - dt); this.kickT = Math.max(0, (this.kickT || 0) - dt); this.fightT = Math.max(0, this.fightT - dt); this.landT = Math.max(0, this.landT - dt);
@@ -4111,7 +5248,7 @@ for (const k in LINES) { const L = LINES[k]; L.dropped = L.dropped || ['AAH!', '
 const bubbleBox = document.createElement('div'); bubbleBox.id = 'bubbles'; $('#c').after(bubbleBox);
 function say(d, kind, force) {
   if (!d || d.player || d.dead || d.ko || (!force && simT < (d.sayT || 0))) return;
-  const arr = (JOB_LINES[d.look.role] || {})[kind] || JOB_LINES.any[kind] || (LINES[d.persona.name] || {})[kind]; if (!arr) return;
+  const arr = (d.stadStaff && d.stadStaff.def.lines[kind]) || (JOB_LINES[d.look.role] || {})[kind] || JOB_LINES.any[kind] || (LINES[d.persona.name] || {})[kind]; if (!arr) return;
   const text = arr[Math.floor(Math.random() * arr.length)];
   d.sayT = simT + rand(3.5, 6); d.face.talk = Math.min(1.6, .35 + text.length * .045);
   let b = d.bubble; if (!b) { b = d.bubble = document.createElement('div'); b.className = 'bub'; bubbleBox.append(b); }
@@ -4182,7 +5319,7 @@ const Mind = {
       if (dist < 7) {
         Mind.glance(d, q.x, q.y, q.z, .5);
         if (dist < 3.5 && simT - M.greet > 30 && M.mode !== 'fight' && M.mode !== 'film' && M.mode !== 'ai') { M.greet = simT; say(d, 'hi'); if (P.social > .5) d.express('happy', 1.6); if (M.mode === 'idle') d.faceTo = Math.atan2(dx, dz); }
-        if (P.timid > .5 && dist < 2.2 && M.mode !== 'ai' && !d.labStaff && !(d.ai && d.ai.mem.trust > .2)) Mind.flee(d, q.x, q.z, 3);
+        if (P.timid > .5 && dist < 2.2 && M.mode !== 'ai' && !d.labStaff && !d.stadP && !d.stadStaff && !(d.ai && d.ai.mem.trust > .2)) Mind.flee(d, q.x, q.z, 3);
       }
     }
   },
@@ -4191,7 +5328,7 @@ const Mind = {
     const M = d.mind, pel = d.parts.pelvis.position;
     let l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
     // (walking to a spot, look ahead only as far as the spot: a seat's bench just past it isn't in the way)
-    const reach = /^(seat|job|food|walk|go|chat|gas|lab)$/.test(M.mode) ? Math.min(1.6, Math.max(.5, l + .3)) : 1.6;
+    const reach = /^(seat|job|food|walk|go|chat|gas|lab|stad)$/.test(M.mode) ? Math.min(1.6, Math.max(.5, l + .3)) : 1.6;
     for (const o of dummies) {
       if (o === d) continue; const q = o.parts.pelvis.position, ox = pel.x - q.x, oz = pel.z - q.z, r = Math.hypot(ox, oz);
       if (r < 1.3 && r > .01) { const k = (1.3 - r) * 1.5 / r; dx += ox * k; dz += oz * k; }
@@ -4291,6 +5428,7 @@ const Mind = {
       case 'job': Jobs.work(d, dt, walk); break;
       case 'gas': Gas.think(d, dt, walk); break;
       case 'lab': Lab.think(d, dt, walk); break;
+      case 'stad': Stad.think(d, dt, walk); break;
       case 'food': Jobs.food(d, dt, walk); break;
       case 'respond': Jobs.respond(d, dt); break;
       case 'dodge':
@@ -4489,7 +5627,7 @@ const Jobs = {
     d.need = { food: rand(5, 45), energy: sleepy ? rand(28, 55) : rand(50, 100) };
     d.job = def && def.spots ? { def, spot: null, at: 0, shiftEnd: 0, brkEnd: simT + rand(6, 18), carry: false, pi: (Math.random() * def.spots.length) | 0, i: 0 } : null;
   },
-  title: d => d.player ? '' : (JOBS[d.look.role] || {}).title || '',
+  title: d => d.player ? '' : (d.stadStaff || d.stadP) ? Stad.title(d) : (JOBS[d.look.role] || {}).title || '',
   // the cook, if they're at the grill right now
   cook() { const S = JOBS.chef.spots[0]; for (const o of dummies) if (o.job && o.job.def.food && o.mind && o.mind.mode === 'job' && o.state === 'up' && !o.dead && Math.hypot(o.parts.pelvis.position.x - S.x, o.parts.pelvis.position.z - S.z) < 2.5) return o; return null; },
   taken(S, d) { const o = S.by; return o && o !== d && !o.dead && o.job && o.job.spot === S && o.mind && o.mind.mode === 'job'; },
@@ -4512,6 +5650,7 @@ const Jobs = {
   },
   // a free moment: eat if hungry, sit down if tired, go to work if it's time
   next(d) {
+    if (d.stadP || d.stadStaff) return Stad.resume(d);
     if (d.labStaff) return Lab.resume(d);
     if (d.staff) return Gas.resume(d);
     const M = d.mind, N = d.need, J = d.job;
@@ -4559,7 +5698,7 @@ const Jobs = {
     if (!(M.purpose === 'eat' && d.state === 'sit')) N.food = Math.min(100, N.food + dt * .4);
     if (d.state !== 'sit') N.energy = Math.max(0, N.energy - dt * .25 * (d.persona.name === 'Sleepy' ? 1.7 : 1) * busy);
     if (M.purpose && d.state !== 'sit' && M.mode !== 'seat' && M.mode !== 'food') { M.purpose = null; }
-    if (M.mode !== 'job' && M.mode !== 'lab' && M.working) M.working = false;
+    if (M.mode !== 'job' && M.mode !== 'lab' && M.mode !== 'stad' && M.working) M.working = false;
     const J = d.job;
     if (J && J.carry && !d.active) { J.carry = false; Jobs.leaveParcel(d, true); }
   },
@@ -4719,7 +5858,7 @@ const JA = { hDa: -.95, hDz: .12, hDy: .1, hDf: -.2, hUa: -2.05, hUz: .25, hUy: 
 const hammerCurve = u => u < .62 ? smooth(u / .62) : u < .73 ? 1 - smooth((u - .62) / .11) : 0;
 function jobArms(d, A, Q, dt) {
   if (d.player || !d.mind) return;
-  const M = d.mind, J = d.job, act = (M.mode === 'job' || M.mode === 'lab') && M.working && J ? J.def.act : null, carry = !!(J && (J.carry || act === 'parcel')), free = 1 - A.hold;
+  const M = d.mind, J = d.job, act = (M.mode === 'job' || M.mode === 'lab' || M.mode === 'stad') && M.working && J ? J.def.act : null, carry = !!(J && (J.carry || act === 'parcel')), free = 1 - A.hold;
   A.jw = (A.jw || 0) + ((act && act !== 'parcel' && act !== 'watch' ? 1 : 0) - (A.jw || 0)) * Math.min(1, dt * 5);
   A.cw = (A.cw || 0) + ((carry ? 1 : 0) - (A.cw || 0)) * Math.min(1, dt * 6);
   if (act && act !== 'parcel' && act !== 'watch') A.ja = act;
@@ -4894,7 +6033,7 @@ function letGo(d, throwIt) {
   } else if (h.d) h.d.fall(1);
 }
 function spawnDummy(x, y, z, yaw = rand(0, 6.28)) {
-  const max = coarse ? 9 : 12, npcs = dummies.filter(d => !d.player && !d.staff && !d.labStaff);
+  const max = coarse ? 9 : 12, npcs = dummies.filter(d => !d.player && !d.staff && !d.labStaff && !d.stadP && !d.stadStaff);
   if (npcs.length >= max) { (npcs.find(d => d.ko) || npcs[0]).remove(); }
   return new Dummy(x, y, z, yaw);
 }
@@ -5171,7 +6310,7 @@ async function loadModels() {
     // models/index.json says where each role's file lives (next to it, or wherever the host keeps big files)
     let where = {}; try { const r = await fetch(new URL('index.json', base)); if (r.ok) where = await r.json(); } catch (e) {}
     const src = r => new URL(typeof where[r] === 'string' ? where[r] : r + '.glb', base).href;
-    await Promise.all([...['hero', ...CAST, 'attendant', ...LAB_ROLES].map(r => loader.loadAsync(src(r)).then(g => {
+    await Promise.all([...['hero', ...CAST, 'attendant', ...LAB_ROLES, ...STAD_ROLES].map(r => loader.loadAsync(src(r)).then(g => {
       MODELS[r] = kitFrom(g); for (const d of dummies) if (d.look.role === r) dress(d);
     }).catch(e => console.warn('model for ' + r + ' not loaded; using the drawn one', e))), loadCritters(loader, src), loader.loadAsync(src('grass_kit')).then(g => Grass.setKit(g)).catch(e => console.warn('grass kit not loaded', e))]);
   } catch (e) { console.warn('models not available; using the drawn cast', e); }
@@ -7338,6 +8477,7 @@ function preStep(dt) {
   if (Math.abs(wb.position.x - WB.x) < 1.5 && sp < 12.5 && sp > .5) wb.velocity.scale(1.012, wb.velocity);
 }
 function postStep(dt) {
+  Stad.ghostStep(dt);
   simT += dt;
   for (const b of train) if (b.position.x > 620) b.position.x -= 1300;
   const lx = train[0].position.x; if (lx > -80 && lx - TR_SPEED * dt <= -80) { sfx.horn(V3.set(lx, 2, TRACK_Z)); alertAll(V3, 60, 'horn'); }
@@ -8052,6 +9192,7 @@ function useContext() {
   if (player.state === 'sit') return { id: 'stand', label: 'Stand', ic: UI_IC.stand, act: () => standUp(player) };
   if (!player.active) return null;
   if (player.hold) return { id: 'drop', label: 'Drop', ic: UI_IC.drop, act: () => letGo(player) };
+  { const st = Stad.useCtx(); if (st) return st; }
   if (!fistMode()) { const l = Lab.useCtx(); if (l) return l; const g = Gas.useCtx(); if (g) return g; }
   if (state.tool === 'grab') { const d = punchTarget(); if (d || fistMode()) return { id: 'punchP', label: 'Punch', ic: UI_IC.punch, act: () => punchPerson() }; }
   const p = player.parts.pelvis.position;
@@ -8223,6 +9364,7 @@ function rayPart(d) {
 function kickPerson() {
   if (!player || !player.active || player.state === 'sit' || player.hold || FT.top || FT.lungeT > 0 || simT < (player.punchCd || 0) || FV.block) return;
   if (player.lost.thighR || player.lost.shinR || player.legsOut) return;
+  if (Stad.kickBall(player)) { player.punchCd = simT + .45; return; }
   const d = kickTarget(); if (!d && !fistMode()) return;
   const zone = aimZone(d), K = KICKS[zone];
   player.punchCd = simT + K.t * .85; player.combo = -1; player.lastPunch = -9; player.fightT = Math.max(player.fightT, 6); player.yaw = punchYaw();
@@ -8461,7 +9603,7 @@ function resetYard() {
   for (const r of rockets.splice(0)) scene.remove(r.obj);
   for (const b of balloons.slice()) popBalloon(b, true);
   for (const d of dummies.slice()) d.remove();
-  AI.reset(); HUD.toggle(false); Gas.reset(); clearWeaponMess(); clearGore(); buildCrates(); resetLoose(); Lab.reset(); resetCritters(); Jobs.reset(); spawnStart(); toast('Yard reset', 'small');
+  AI.reset(); HUD.toggle(false); Gas.reset(); clearWeaponMess(); clearGore(); buildCrates(); resetLoose(); Lab.reset(); Stad.reset(); resetCritters(); Jobs.reset(); spawnStart(); toast('Yard reset', 'small');
 }
 function setIcons(on) { state.icons = on; store.set('icons', on); $('#iconLbl').textContent = on ? 'On' : 'Off'; $('#bIcons').setAttribute('aria-pressed', on); }
 setIcons(state.icons);
@@ -8472,7 +9614,8 @@ $('#labMenu').addEventListener('click', e => {
   if (id === 'icons') { setIcons(!state.icons); toast(state.icons ? 'Head icons on' : 'Head icons off', 'small'); return; }
   if (id === 'full') return toggleFull();
   openMenu(null);
-  if (id === 'reset') resetYard();
+  if (id === 'stadium') Stad.travel(Stad.at(player && player.parts.pelvis.position) ? 'town' : 'stadium');
+  else if (id === 'reset') resetYard();
   else if (id === 'unlock') { state.all = true; store.set('all', true); checkUnlocks(); updateKO(); toast('Every tool unlocked', 'small'); }
   else if (id === 'help') hintEl.hidden = false;
 });
@@ -9120,7 +10263,8 @@ function addCar(x, z, yaw) {
   body.addEventListener('collide', e => carHit(c, e));
   CARS.push(c); return c;
 }
-function spawnCars() { for (const [x, z, yaw] of CAR_HOME.slice(0, 5)) { const p = freeSpot(x, z, 2.5); if (p) addCar(p[0], p[1], yaw); } }
+function spawnCars() { for (const [x, z, yaw] of CAR_HOME.slice(0, 5)) { const p = freeSpot(x, z, 2.5); if (p) addCar(p[0], p[1], yaw); }
+  for (const [x, z, yaw] of STAD.CARS) { const c = addCar(STAD.X + x, STAD.Z + z, yaw); if (c) c.fuel = 1; } }
 const carYaw = c => { const q = c.body.quaternion; return Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.y * q.y + q.x * q.x)); };
 const _cxa = new CANNON.Vec3(1, 0, 0), _crt = new CANNON.Vec3(), _cf = new CANNON.Vec3(), _cl = new CANNON.Vec3(), _cw = new CANNON.Vec3(), _cn = new CANNON.Vec3(), _crq = new CANNON.Quaternion();
 // a crash: how hard, and where on the car. Thrown people and little things barely count; a wall counts in full
@@ -9733,7 +10877,7 @@ const Gas = {
     Gas.tickDoor(dt); Gas.tickPump(dt);
     // inside the shop the camera from behind ends up pressed against your back: go to first person on the way in,
     // and back out on the way out (unless you picked a view in there yourself)
-    { const pp = player && !DRIVE.car && player.parts.pelvis.position, inS = !!pp && Gas.inShop(pp.x, pp.z);
+    { const pp = player && !DRIVE.car && player.parts.pelvis.position, inS = !!pp && (Gas.inShop(pp.x, pp.z) || Stad.indoor(pp));
       if (inS && !Gas.wasIn) { if (!fp) { setView(true, true); Gas.autoFP = true; } }
       else if (!inS && Gas.wasIn && Gas.autoFP) { Gas.autoFP = false; if (fp && !VM.autoFP && !VM.aimFP && !FV.autoFP) setView(false, true); }
       if (inS && Gas.autoFP && !fp) Gas.autoFP = false;
@@ -9911,7 +11055,7 @@ const npcClip = (s, n) => String(s == null ? '' : s).replace(/[\u0000-\u001f\u00
 function npcPrompt(c) {
   const me = c.me, mem = c.mem, pl = c.player, L = [];
   const feel = NPC_EMOTIONS.map(k => [k, +(c.feel[k] || 0)]).filter(e => e[1] >= .1).map(e => `${e[0]} ${e[1].toFixed(1)}`).join(', ') || 'calm';
-  L.push(`You are ${me.name}, a person in "Flop Lab", a goofy physics sandbox park: a yard full of test machines, a small town, a gas station and a research lab with ten scientists. The player, another person in the park, is talking to you out loud.`);
+  L.push(`You are ${me.name}, a person in "Flop Lab", a goofy physics sandbox park: a yard full of test machines, a small town, a gas station, a research lab with ten scientists, and two miles south down its own road a World Cup stadium where Solaria play Nordvik all day. The player, another person in the park, is talking to you out loud.`);
   L.push(`About you: ${me.title ? me.title + '; ' : ''}${me.bio}. Personality: ${me.persona}, ${me.personaText}.`);
   L.push(`Right now: ${me.state}${me.doing ? ', ' + me.doing : ''}. Health: ${me.health}.${me.holding ? ` You are holding a ${me.holding}.` : ''} Feelings (0 to 1): ${feel}.`);
   L.push(`The player is ${pl.dist} m from you${pl.weapon ? `, holding a ${pl.weapon}` : ''}${pl.state ? `, ${pl.state}` : ''}. Their name: ${mem.playerName || 'you have not been told'}. Your trust in them: ${(+mem.trust || 0).toFixed(1)} (from -1, you hate them, to 1, best friends).`);
@@ -10069,7 +11213,7 @@ const AI = {
   doing(d) {
     const M = d.mind, O = d.ai && d.ai.order;
     if (O && O.type !== 'listen' && O.type !== 'talk') return { follow: 'following the player', come: 'walking over to the player', trampoline: 'bouncing on the trampoline', pickup: 'picking something up', bring: 'bringing the player something', push: 'pushing something', help: 'helping someone', goto: 'walking somewhere', stay: 'staying put', squat: 'crouching down' }[O.type] || '';
-    return { job: Jobs.title(d) ? 'at work' : '', gas: 'at work', lab: d.labStaff ? Lab.doing(d) : 'at work', fight: 'in a fist fight with the player', film: 'filming the player on a phone', flee: 'running away', seat: 'going to sit down', chat: 'chatting with someone', food: 'getting food', respond: 'answering a call' }[M.mode] || '';
+    return { job: Jobs.title(d) ? 'at work' : '', gas: 'at work', lab: d.labStaff ? Lab.doing(d) : 'at work', stad: d.stadP ? (d.stadP.ref ? 'refereeing the match' : 'playing in the match') : 'at work', fight: 'in a fist fight with the player', film: 'filming the player on a phone', flee: 'running away', seat: 'going to sit down', chat: 'chatting with someone', food: 'getting food', respond: 'answering a call' }[M.mode] || '';
   },
   things(d) {
     const p = d.parts.pelvis.position, q = player.parts.pelvis.position, fw = camera.getWorldDirection(_aiV), out = [];
@@ -10094,7 +11238,7 @@ const AI = {
     const youDown = player.ko || player.state === 'down' || player.state === 'flop' || player.avg() < 60;
     if (youDown) A.peopleIds.set('p0', player);
     return npcContext({
-      me: { name: A.name, title: Jobs.title(d), bio: AI_BIO[d.look.role] || 'spends the day in the park', persona: d.persona.name, personaText: AI_PERSONA[d.persona.name] || '', state: AI.stateOf(d), doing: AI.doing(d), health: AI.health(d), holding: d.hold ? (d.hold.d ? 'person' : aiKind(d.hold.body)) : '' },
+      me: { name: A.name, title: Jobs.title(d), bio: (d.stadStaff ? d.stadStaff.def.bio : AI_BIO[d.look.role]) || 'spends the day in the park', persona: d.persona.name, personaText: AI_PERSONA[d.persona.name] || '', state: AI.stateOf(d), doing: AI.doing(d), health: AI.health(d), holding: d.hold ? (d.hold.d ? 'person' : aiKind(d.hold.body)) : '' },
       feel: A.emo, mem: { playerName: A.mem.knowsName ? store.get('playerName', '') : '', trust: A.mem.trust, notes: A.mem.notes },
       player: { dist: Math.hypot(q.x - p.x, q.z - p.z), weapon: w && w !== 'grab' ? w : '', state: player.ko ? 'knocked out' : player.state === 'down' ? 'lying on the ground' : AI.of(d).mem.met ? '' : 'you have never met them before' },
       people: (youDown ? [{ id: 'p0', name: 'the player (who is talking to you)', role: 'person', dist: Math.hypot(q.x - p.x, q.z - p.z), state: `${AI.stateOf(player)}, ${AI.health(player) === 'fine, not hurt' ? 'not hurt' : 'hurt'}` }] : []).concat(people.map(e => ({ id: 'p' + e.o.id, name: AI.of(e.o).name, role: (Jobs.title(e.o) || e.o.look.role).toLowerCase(), dist: e.dist, state: `${AI.stateOf(e.o)}${e.o.deceased ? '' : ', ' + (AI.health(e.o) === 'fine, not hurt' ? 'not hurt' : 'hurt')}` }))),
@@ -10131,6 +11275,7 @@ const AI = {
   async send(text, d) {
     text = npcClip(text, 300); if (!text || !player) return;
     d = AI.named(text) || d || AI.pick(); if (d && d.dorm && d.labStaff) Lab.wake(d);
+    if (d && d.dorm && (d.stadP || d.stadStaff)) d = null;
     AI.sub('You', text, 2.5 + text.length * .04);
     if (!d) { toast("Nobody's close enough to hear you. Walk up to someone and face them", 'small'); return; }
     const A = AI.of(d);
@@ -10212,6 +11357,7 @@ const AI = {
     if (M && M.mode === 'ai') { M.mode = 'idle'; M.t = rand(1.5, 3); d.want.speed = 0; }
     if (d.staff && M && M.mode === 'idle') Gas.resume(d);
     if (d.labStaff && M && M.mode === 'idle') Lab.resume(d);
+    if ((d.stadP || d.stadStaff) && M && M.mode === 'idle') Stad.resume(d);
   },
   crouch(d) { const O = d.ai && d.ai.order; return O && ((O.type === 'help' && O.stage === 1) || O.type === 'squat') ? .62 : 0; },
   think(d, dt, walk) {
@@ -11706,6 +12852,390 @@ Lab.aiMachine = function (d, use) {
     AI.order(h, 'help', 30, { o: v }); AI.speak(h, v.player ? 'Hold on, I\'m coming! Are you hurt?' : `${AI.of(v).name}! Are you okay?`, { sub: true });
   };
 }
+// ================= the people at the stadium: the match (Solaria in red against Nordvik in white, eleven a side, and a
+// referee) and the staff (coaches, the host, commentators, security, the medic, camera crews, shop and food staff).
+// They are made the first time you come near, and rest out of the physics whenever you can't see them: the match goes on
+// all the same, worked out on paper, and the screens in town and on the stadium show the score.
+const STAD_TEAMS = [
+  { name: 'Solaria', short: 'SOL', role: 'fc_red', col: 0xc8302a, players: [['Tomas Reyes', 1], ['Diego Marin', 3], ['Mateo Cruz', 4], ['Rafa Leon', 5], ['Iker Sol', 2], ['Andres Gil', 7], ['Paulo Ruiz', 6], ['Bruno Vale', 8], ['Nico Ferro', 10], ['Marco Duarte', 9], ['Leo Santos', 11]] },
+  { name: 'Nordvik', short: 'NOR', role: 'fc_white', col: 0xf4f4f0, players: [['Erik Holm', 1], ['Nils Strand', 3], ['Sven Dahl', 4], ['Olaf Lind', 5], ['Lars Berg', 2], ['Kai Nord', 7], ['Henrik Moe', 6], ['Jonas Vik', 8], ['Anders Fjell', 10], ['Magnus Eide', 9], ['Torben Lunde', 11]] },
+];
+// where each of the eleven stands, for the side attacking +x (x from their own goal line, z across): 4-4-2
+const STAD_FORM = [[-50, 0], [-36, -24], [-38, -8], [-38, 8], [-36, 24], [-16, -26], [-19, -9], [-19, 9], [-16, 26], [-4, -8], [-4, 8]];
+const STAD_STAFF = [
+  { k: 'coachS', role: 'fc_coach', name: 'Coach Rosa Medina', job: 'Solaria head coach', persona: 'Show-off', voice: 'rounded', rate: 1.02, pitch: .95, at: [-15, 35.2, Math.PI], act: null,
+    bio: "Solaria's head coach: shouts instructions from the touchline and believes her team will win the cup", lines: { hi: ['Not now, we are playing a World Cup!', 'Watch number nine, she is on fire today.'], work: ['Press! PRESS!', 'Keep the shape!', 'Pass it, pass it!', 'Yes! That is how we play!'] } },
+  { k: 'coachN', role: 'fc_coach', name: 'Coach Gunnar Ask', job: 'Nordvik head coach', persona: 'Grumpy', voice: 'buttery', rate: .94, pitch: .82, at: [15, 35.2, Math.PI], act: null,
+    bio: "Nordvik's head coach: calm, serious, and never happy with the referee", lines: { hi: ['We have a plan. Trust the plan.', 'Hm. Visitors on the touchline.'], work: ['Calm. Calm!', 'Referee! That was a foul!', 'Move up, move up!', 'Good. Again.'] } },
+  { k: 'host', role: 'fc_host', name: 'Mia Laurent', job: 'Match host', persona: 'Cheerful', voice: 'airy', rate: 1.08, pitch: 1.12, at: [-2, 36.6, Math.PI], act: null,
+    bio: 'the host and MC of the World Cup match, with a microphone, who welcomes the crowd and announces the goals', lines: { hi: ['Welcome to the World Cup!', 'Are you ready? Make some noise!'], work: ['What a match, folks!', 'Give it up for the players!', 'Louder! I can\'t hear you!'], goal: ['GOOOAL!', 'What a goal! Make some noise!', 'Unbelievable!'] } },
+  { k: 'comm1', role: 'fc_comm', name: 'Sam Okafor', job: 'Commentator', persona: 'Show-off', voice: 'buttery', rate: 1.12, pitch: .95, seat: [15.3, 73.6, Math.PI], act: 'type',
+    bio: 'the TV commentator in the broadcast studio who calls every pass of the match', lines: { hi: ['We are live! Keep it down, please.', 'Welcome to the studio!'], work: ['And he plays it wide...', 'What a save!', 'Unbelievable scenes here!', 'This match has everything!'] } },
+  { k: 'comm2', role: 'fc_comm', name: 'Jules Hart', job: 'Commentator', persona: 'Curious', voice: 'glassy', rate: 1.04, pitch: 1.08, seat: [17.7, 73.6, Math.PI], act: 'type',
+    bio: 'the expert summariser next to Sam in the broadcast studio, a former player', lines: { hi: ['Hi there! Big fan of the game?', 'Shh, we are on air.'], work: ['Tactically, very interesting.', 'He should have shot there.', 'Great movement off the ball.'] } },
+  { k: 'sec1', role: 'fc_security', name: 'Officer Kim', job: 'Gate security', persona: 'Curious', voice: 'rounded', rate: 1, pitch: .9, at: [-11, 96.5, 0], act: null,
+    bio: 'security at the main gates of the stadium, checking tickets and keeping the plaza safe', lines: { hi: ['Tickets, please. Just kidding! Go on in.', 'Enjoy the match!', 'No running on the plaza.'], work: ['All clear here.', 'Move along, please.'] } },
+  { k: 'sec2', role: 'fc_security', name: 'Officer Brandt', job: 'Gate security', persona: 'Grumpy', voice: 'buttery', rate: .95, pitch: .8, at: [11, 96.5, 0], act: null,
+    bio: 'a stern security guard at the main gates who has seen everything', lines: { hi: ['Bags open, please.', 'Hm. Go on.'], work: ['Nobody gets past me.', 'Eyes open.'] } },
+  { k: 'sec3', role: 'fc_security', name: 'Officer Diaz', job: 'Tunnel security', persona: 'Cheerful', voice: 'glassy', rate: 1.05, pitch: 1.05, at: [-6, 58.5, Math.PI], act: null,
+    bio: "guards the players' tunnel: nobody goes onto the pitch without a reason", lines: { hi: ["This is the players' tunnel! Okay, quick look.", 'Hey! Want to see the pitch? Go on then.'], work: ['Players only, really.', 'Big game today!'] } },
+  { k: 'ctrl', role: 'fc_staff', name: 'Tess Moreno', job: 'Control room operator', persona: 'Sleepy', voice: 'airy', rate: 1, pitch: 1.1, seat: [29, 68.15, 0], from: [-.65, 0], act: 'type',
+    bio: 'runs the lights, screens and replays from the control room', lines: { hi: ['Want to press the big button? The light show one.', 'Welcome to the control room!'], work: ['Replay on screen two.', 'Lights at full.', 'Camera three, stand by.'] } },
+  { k: 'food', role: 'fc_staff', name: 'Omar Haddad', job: 'Food court cook', persona: 'Cheerful', voice: 'rounded', rate: 1.08, pitch: .95, at: [-33.5, 75.6, 0], act: null,
+    bio: 'cooks hot dogs, pizza and fries at the food court on the concourse', lines: { hi: ['Hot dogs! Pizza! Get them hot!', 'Hungry? Come and get it!'], work: ['Order up!', 'Fresh fries!', 'Who wants a hot dog?'], sale: ['Enjoy!', 'There you go, hot and fresh!'] } },
+  { k: 'medic', role: 'fc_medic', name: 'Dr. Lena Park', job: 'Stadium medic', persona: 'Curious', voice: 'glassy', rate: 1, pitch: 1.05, at: [31, 55, Math.PI / 2], act: null,
+    bio: 'the doctor in the medical centre who patches up injured players and fans', lines: { hi: ['Hurt? Lie down on a bed, I will look at you.', 'Medical centre. How can I help?'], work: ['Bandages, check.', 'Quiet day so far.'], done: ['There. Good as new.', 'All patched up. Take it easy!'] } },
+  { k: 'cam1', role: 'fc_camera', name: 'Ray Castillo', job: 'TV camera operator', persona: 'Curious', voice: 'buttery', rate: 1.02, pitch: .9, at: [-36, -37.2, 0], act: null,
+    bio: 'films the match from the touchline with a big TV camera', lines: { hi: ['You are on camera! Wave!', 'Mind the cables.'], work: ['Got the shot.', 'Zooming in...'] } },
+  { k: 'cam2', role: 'fc_camera', name: 'Ivy Brooks', job: 'TV camera operator', persona: 'Cheerful', voice: 'airy', rate: 1.06, pitch: 1.14, at: [36, -37.2, 0], act: null,
+    bio: 'films the match from the other end of the touchline', lines: { hi: ['Say hi to the world!', 'Live on TV!'], work: ['What a shot!', 'Tracking the ball.'] } },
+  { k: 'shop', role: 'fc_shop', name: 'Pete Nolan', job: 'Fan shop seller', persona: 'Cheerful', voice: 'rounded', rate: 1.06, pitch: 1, at: [-12.5, 73.3, Math.PI], act: null,
+    bio: 'sells shirts, scarves and balls in the fan shop', lines: { hi: ['Scarves, shirts, balls! Get your gear!', 'Welcome to the fan shop!'], work: ['Best prices in the stadium!', 'The red scarves are selling fast.'], sale: ['Great choice!', 'Wear it with pride!'] } },
+];
+const STAD_ROLES = ['fc_red', 'fc_white', 'fc_keeper', 'fc_ref', 'fc_coach', 'fc_host', 'fc_comm', 'fc_security', 'fc_staff', 'fc_medic', 'fc_camera', 'fc_shop'];
+{
+  // what they look like before their models load (and what the scanner draws): kits and uniforms
+  const base = { persona: 'Cheerful', skin: 0xe9b086, hair: 0x1b1a1f, iris: 0x2a1c14, sole: 0xeeeeea, f: 'short_hair short cuffs sneakers' };
+  const LOOK = {
+    fc_red: { torso: 0xc8302a, top2: 0xffffff, sleeve: 0xc8302a, pants: 0xffffff, shoe: 0x111111, shoe2: 0xc8302a, persona: 'Show-off' },
+    fc_white: { torso: 0xf4f4f0, top2: 0x1f2f6e, sleeve: 0xf4f4f0, pants: 0x1f2f6e, shoe: 0x111111, shoe2: 0xf4f4f0, skin: 0xf2c8a4, hair: 0xe0c070 },
+    fc_keeper: { torso: 0x2fbf4a, top2: 0x111111, sleeve: 0x2fbf4a, pants: 0x111111, glove: 0xf2f2f2, shoe: 0x111111, shoe2: 0x2fbf4a },
+    fc_ref: { torso: 0x111216, top2: 0xf2c230, sleeve: 0x111216, pants: 0x111216, shoe: 0x111111, shoe2: 0x111111, persona: 'Grumpy' },
+    fc_coach: { torso: 0x24262c, top2: 0xc8302a, sleeve: 0x24262c, pants: 0x2b2d33, shoe: 0x1b1b1f, shoe2: 0x1b1b1f },
+    fc_host: { torso: 0x6b3fc0, top2: 0xf2c230, sleeve: 0x6b3fc0, pants: 0x1c1c21, shoe: 0x1b1b1f, shoe2: 0x1b1b1f, hair: 0x6a3d20 },
+    fc_comm: { torso: 0x2b3f8e, top2: 0xffffff, sleeve: 0x2b3f8e, pants: 0x2b2d33, shoe: 0x1b1b1f, shoe2: 0x1b1b1f },
+    fc_security: { torso: 0x1b1d22, top2: 0xf2c230, sleeve: 0x1b1d22, pants: 0x1b1d22, shoe: 0x1b1b1f, shoe2: 0x1b1b1f, persona: 'Grumpy' },
+    fc_staff: { torso: 0x6b3fc0, top2: 0xffffff, sleeve: 0x6b3fc0, pants: 0x2c335c, shoe: 0xf4f3ef, shoe2: 0xf4f3ef },
+    fc_medic: { torso: 0xf2f2ef, top2: 0xd63a2e, sleeve: 0xf2f2ef, pants: 0xf2f2ef, shoe: 0xf4f3ef, shoe2: 0xf4f3ef, persona: 'Curious' },
+    fc_camera: { torso: 0x3a3d42, top2: 0x111111, sleeve: 0x3a3d42, pants: 0x2b3140, shoe: 0x1b1b1f, shoe2: 0x1b1b1f },
+    fc_shop: { torso: 0xc8302a, top2: 0xf2c230, sleeve: 0xc8302a, pants: 0x2c335c, shoe: 0xf4f3ef, shoe2: 0xf4f3ef },
+  };
+  for (const r of STAD_ROLES) {
+    ROLES[r] = Object.assign({}, ROLES.varsity, base, LOOK[r]);
+    MF_ROLE[r] = MF_ROLE.attendant || MF_ROLE.varsity;
+    JOBS[r] = { title: r === 'fc_ref' ? 'Referee' : r === 'fc_keeper' ? 'Goalkeeper' : r === 'fc_red' || r === 'fc_white' ? 'Footballer' : 'Stadium staff' };
+    JOB_LINES[r] = { hi: ['Big match today!'], work: ['Come on!'] };
+  }
+  AI_BIO.fc_red = 'a Solaria footballer playing in the World Cup match right now, out on the pitch';
+  AI_BIO.fc_white = 'a Nordvik footballer playing in the World Cup match right now, out on the pitch';
+  AI_BIO.fc_keeper = 'a goalkeeper in the World Cup match, guarding the goal';
+  AI_BIO.fc_ref = 'the referee of the World Cup match: blows the whistle, keeps order and hears complaints all day';
+  const PLAY = { hi: ["Can't talk, I'm in a match!", 'Watch this!', 'Come on, cheer for us!'], work: ['Pass!', 'Man on!', 'Here, here!', 'Shoot!'], goal: ['GOAL!', 'Yes! Yes! YES!', 'For the fans!', 'Get in!'], sad: ['No!', 'How did that go in?', 'Come on, defence!'], miss: ['So close!', 'Ohh!', 'Next time!'] };
+  for (const r of ['fc_red', 'fc_white', 'fc_keeper']) JOB_LINES[r] = PLAY;
+  JOB_LINES.fc_keeper = Object.assign({}, PLAY, { save: ['Mine!', 'Not today!', 'Got it!'] });
+  JOB_LINES.fc_ref = { hi: ['Stand back, please.', 'I am the referee, not your friend.'], work: ['Play on!', 'Free kick!', 'Watch it, number six.'], goal: ['Goal given!'], hurt: ['Ow! That is a red card for you!'] };
+  for (const S of STAD_STAFF) S.r = S.role;
+}
+{
+  const S = STAD, SX = S.X, SZ = S.Z, GX = 52.5, HZ = 34, GW = 3.66;
+  const W = (x, z) => [SX + x, SZ + z], L = p => [p.x - SX, p.z - SZ];
+  const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+  // ---- the match's state. Time runs fifteen times fast: ninety minutes in six
+  const M = Stad.M = {
+    on: false, phase: 'kickoff', t: 0, clock: 0, half: 1, score: [0, 0], excite: .25, big: '', bigT: 0, bigSub: '', last: 0, kick: 0, P: [], ref: null, ball: null, hold: null, rs: null, dt: 0, think: 0, awake: false, made: false, log: [],
+    clockText() { const m = Math.min(90, Math.floor(M.clock / 60)); return M.phase === 'half' ? 'HALF TIME' : M.phase === 'full' ? 'FULL TIME' : `${m}'`; },
+    note() {
+      if (M.phase === 'full') return 'Next match soon'; if (M.phase === 'half') return 'Second half soon';
+      const g = M.log[M.log.length - 1]; return g ? `Last goal: ${g.name} ${g.min}'` : 'Solaria vs Nordvik · live';
+    },
+  };
+  // a player's spot: from their dummy when it walks, or kept here while it rests
+  const pos = P => { if (P.d && !P.d.dorm && !P.d.dead) { const p = P.d.parts.pelvis.position; P.x = p.x - SX; P.z = p.z - SZ; } return P; };
+  const able = P => P.d && !P.d.dead && !P.d.deceased && !P.d.ko && P.d.active !== false && dummies.includes(P.d) && (P.d.dorm || (P.d.mind && P.d.mind.mode === 'stad' && P.d.state === 'up'));
+  // ---- making them (the first time you come within 700 m)
+  const mk = (role, x, z, yaw) => { NEXT_ROLE.r = role; let d; try { d = new Dummy(SX + x, 0, SZ + z, yaw); } finally { NEXT_ROLE.r = null; } return d; };
+  M.make = function () {
+    M.P = []; M.made = true;
+    STAD_TEAMS.forEach((T, ti) => T.players.forEach(([name, num], i) => {
+      const [fx, fz] = STAD_FORM[i], sd = ti ? -1 : 1, x = fx * sd * (i ? .55 : 1), z = fz * sd, gk = i === 0;
+      const d = mk(gk ? 'fc_keeper' : T.role, x, z, sd > 0 ? Math.PI / 2 : -Math.PI / 2);
+      const P = { d, team: ti, i, gk, name, num, hx: fx, hz: fz, x, z, tx: x, tz: z, sp: 0, face: 0, cd: 0, held: 0 };
+      d.stadP = P; d.mind.mode = 'stad'; d.mind.t = 60; const A = AI.of(d); A.name = name; A.voice = AI_VOICES[(ti * 11 + i) % 4]; A.rate = .96 + (i % 4) * .04; A.pitch = .85 + ((i * 7) % 5) * .07;
+      M.P.push(P);
+    }));
+    const rd = mk('fc_ref', 0, -12, 0), R = { d: rd, ref: true, x: 0, z: -12, tx: 0, tz: -12, sp: 0, face: 0, name: 'Referee Dana Whitlock' };
+    rd.stadP = R; rd.mind.mode = 'stad'; rd.mind.t = 60; { const A = AI.of(rd); A.name = R.name; A.voice = 'rounded'; A.rate = 1; A.pitch = .9; } M.ref = R;
+    for (const P of [...M.P, R]) Stad.rest(P.d);
+    if (!M.ball) { M.ball = Stad.makeBall(SX, .12, SZ); M.ball.match = true; }
+    M.kickoff(0);
+  };
+  // ---- one of them swapped for a fresh one (after a bad injury, or if they're gone)
+  M.replace = function (P) {
+    if (P.d && dummies.includes(P.d) && !P.d.dead) return; const T = STAD_TEAMS[P.team || 0];
+    const d = mk(P.ref ? 'fc_ref' : P.gk ? 'fc_keeper' : T.role, P.x, P.z, 0); P.d = d; d.stadP = P; d.mind.mode = 'stad'; d.mind.t = 60;
+    const A = AI.of(d); A.name = P.name; if (!M.awake) Stad.rest(d);
+  };
+
+  // ---- resting out of the physics while you can't see them, and back
+  Stad.rest = function (d) {
+    if (!d || d.dorm || d.dead) return; if (d.ghost) Stad.unghost(d); if (d.hold) letGo(d); if (d.ai && d.ai.order) AI.end(d);
+    if (d.seat) { if (d.seat.by === d) d.seat.by = null; d.seat = null; }
+    for (const j of d.joints) world.removeConstraint(j); for (const c of d.noHit) world.removeConstraint(c); for (const b of d.list) world.removeBody(b);
+    d.dorm = true; d.far = true; if (d.model) d.model.visible = false; if (d.bubble) { d.bubble.remove(); d.bubble = null; }
+    for (const k of ['toolM', 'boxM', 'icon']) if (d[k]) d[k].visible = false; d.lp = null;
+  };
+  Stad.up = function (d, x, z, yaw) {
+    if (!d || !d.dorm || d.dead) return;
+    for (const b of d.list) world.addBody(b); for (const j of d.joints) world.addConstraint(j); for (const c of d.noHit) world.addConstraint(c);
+    d.dorm = false; if (d.model) d.model.visible = true;
+    if (d.deceased || d.ko || !d.active || d.avg() < 60) d.revive();
+    Lab.put(d, SX + x, 0, SZ + z, yaw); d.setState('up'); d.mind.mode = 'stad'; d.mind.t = 60; d.plantFeet && d.plantFeet();
+  };
+  // far from you inside the bowl: still walking and kicking, but out of the physics (moved by hand, every step)
+  Stad.ghosts = new Set();
+  Stad.ghost = function (d) { if (d.ghost || d.dorm || d.dead) return; for (const j of d.joints) world.removeConstraint(j); for (const c of d.noHit) world.removeConstraint(c); for (const b of d.list) world.removeBody(b); d.ghost = true; Stad.ghosts.add(d); };
+  Stad.unghost = function (d) { if (!d.ghost) return; for (const b of d.list) world.addBody(b); for (const j of d.joints) world.addConstraint(j); for (const c of d.noHit) world.addConstraint(c); d.ghost = false; Stad.ghosts.delete(d); };
+  Stad.ghostStep = function (dt) {
+    if (!Stad.ghosts.size) return; const g = world.gravity.y;
+    for (const d of Stad.ghosts) {
+      if (d.dorm || d.dead || !dummies.includes(d)) { Stad.ghosts.delete(d); d.ghost = false; continue; }
+      for (const b of d.list) { const v = b.velocity, w = b.angularVelocity, p = b.position, q = b.quaternion; v.y += g * dt; p.x += v.x * dt; p.y += v.y * dt; p.z += v.z * dt; q.integrate(w, dt, b.angularFactor, q); q.normalize(); b.aabbNeedsUpdate = true; }
+      // (the feet stay on the grass: nothing else holds them up)
+      const pel = d.parts.pelvis.position; let lo = 1e9; for (const b of d.list) lo = Math.min(lo, b.position.y); if (lo < 0) for (const b of d.list) { b.position.y -= lo; if (b.velocity.y < 0) b.velocity.y = 0; }
+      if (!d.active || d.state !== 'up') Stad.unghost(d);
+    }
+  };
+
+  // ---- the run of the game
+  const whistle = (n = 1, long) => { const p = player && player.parts.pelvis.position; if (!p || !Stad.at(p) || muted) return; const v = .05 * Math.max(.15, 1 - Math.max(0, S.dOf(...L(p)) - 10) / 80);
+    for (let k = 0; k < n; k++) { tone(2900, long ? .7 : .22, v, 'sine', 3050, k * .32); tone(3300, long ? .7 : .22, v * .5, 'square', 3200, k * .32); } };
+  M.kickoff = function (team) {
+    M.phase = 'kickoff'; M.t = 0; M.kick = team; M.hold = null; M.rs = null;
+    const b = M.ball; if (b) { b.position.set(SX, .12, SZ); b.velocity.set(0, 0, 0); b.angularVelocity.set(0, 0, 0); b.aabbNeedsUpdate = true; }
+    for (const P of M.P) { if (!able(P) && !(P.d && P.d.dorm)) continue; const sd = P.team ? -1 : 1; P.tx = P.hx * sd * (P.gk ? 1 : .55); P.tz = P.hz * sd; if (!P.gk && P.i >= 9 && P.team === team) { P.tx = -sd * (P.i === 9 ? .4 : 4); P.tz = P.i === 9 ? 0 : 6 * sd; } }
+  };
+  const kickP = () => M.P.find(P => P.team === M.kick && P.i === 9);
+  M.goal = function (team) {
+    M.score[team]++; const sc = M.lastP && M.lastP.team === team ? M.lastP : M.P.find(P => P.team === team && P.i === 9);
+    const min = Math.max(1, Math.min(90, Math.ceil(M.clock / 60)));
+    M.log.push({ team, name: sc ? sc.name : STAD_TEAMS[team].name, min }); M.phase = 'goal'; M.t = 0; M.big = 'GOAL!'; M.bigSub = `${STAD_TEAMS[team].name.toUpperCase()} · ${sc ? sc.name : ''} ${min}'`; M.bigT = simT + 7;
+    M.excite = 1; Stad.roar(true); whistle(1); M.goalT = team;
+    for (const P of M.P) if (P.d && !P.d.dorm && able(P) && Math.random() < .5) say(P.d, P.team === team ? 'goal' : 'sad', true);
+    const host = Stad.staffBy && Stad.staffBy('host'); if (host && !host.dorm) say(host, 'goal', true);
+    if (player && Stad.at(player.parts.pelvis.position)) toast(`⚽ GOAL! ${STAD_TEAMS[team].name} ${M.score[0]}-${M.score[1]}`, 'small');
+  };
+  // out of play: a throw-in, a corner or a goal kick, taken by the other side from where it went out
+  M.out = function (bx, bz) {
+    let x, z, kind; const t = 1 - M.last;
+    if (Math.abs(bz) > HZ) { x = clamp(bx, -GX + 1, GX - 1); z = Math.sign(bz) * (HZ - .4); kind = 'Throw-in'; }
+    else { const end = Math.sign(bx), defTeam = end > 0 ? 1 : 0; // (team 0 attacks +x)
+      if (M.last === defTeam) { x = end * (GX - .6); z = Math.sign(bz || 1) * (HZ - .6); kind = 'Corner'; } else { x = end * (GX - 5.5); z = 0; kind = 'Goal kick'; } }
+    M.phase = 'restart'; M.t = 0; M.rs = { x, z, team: kind === 'Goal kick' ? (bx > 0 ? 1 : 0) : t, kind }; whistle(1);
+    const b = M.ball; b.position.set(SX + x, .12, SZ + z); b.velocity.set(0, 0, 0); b.angularVelocity.set(0, 0, 0); b.aabbNeedsUpdate = true;
+    if (kind === 'Corner') M.excite = Math.max(M.excite, .6);
+  };
+  // the kick itself: off the foot of whoever is at the ball, as a pass, a shot, or a touch on
+  M.kickBall = function (P, vx, vy, vz) {
+    const b = M.ball; b.wakeUp(); b.velocity.set(vx, vy, vz); b.angularVelocity.set(rand(-6, 6), rand(-2, 2), rand(-6, 6)); P.cd = .55; M.last = P.team; M.lastP = P; M.touchT = simT;
+    const d = P.d; if (d && !d.dorm) { d.kickT = d.kickDur = .42; d.kickZone = 'leg'; d.faceTo = Math.atan2(vx, vz); }
+    const pp = player && player.parts.pelvis.position; if (pp && Math.hypot(b.position.x - pp.x, b.position.z - pp.z) < 60) { const v = near(b.position); tone(95, .08, .2 * v, 'sine', 52); noise(.05, 'lowpass', 1300, 300, .16 * v); }
+  };
+  Stad.touched = (b, by) => { if (b === M.ball) { M.last = by.stadP ? by.stadP.team : M.last; M.lastP = by.stadP || null; if (M.phase === 'restart' || M.phase === 'kickoff') { M.phase = 'play'; M.rs = null; } } };
+  // the decision at the ball
+  M.decide = function (P, bx, bz) {
+    const sd = P.team ? -1 : 1, gx = GX * sd, toGoal = Math.hypot(gx - bx, bz), r = Math.random();
+    if ((toGoal < 26 && (r < .55 || toGoal < 15)) || (toGoal < 32 && r < .14)) {
+      // a shot: somewhere between the posts (now and then wide or over), hard
+      const z = rand(-GW - 2.4, GW + 2.4), dx = gx - bx, dz = z - bz, l = Math.hypot(dx, dz), v = rand(19, 27), up = rand(.5, Math.min(7, 2 + toGoal * .2));
+      M.kickBall(P, dx / l * v, up, dz / l * v); M.excite = Math.max(M.excite, .75); if (P.d && !P.d.dorm && Math.random() < .3) say(P.d, 'work', true); return;
+    }
+    // a pass to someone ahead, or a touch on
+    const mates = M.P.filter(Q => Q !== P && Q.team === P.team && !Q.gk && able(Q)).map(Q => ({ Q, ahead: (Q.x - bx) * sd, l: Math.hypot(Q.x - bx, Q.z - bz) })).filter(o => o.l > 6 && o.l < 40 && o.ahead > -8);
+    if (mates.length && r < .72) {
+      mates.sort((a, b) => (b.ahead - b.l * .25) - (a.ahead - a.l * .25)); const o = mates[Math.floor(Math.random() * Math.min(3, mates.length))], Q = o.Q;
+      const lead = 2.5, tx = Q.x + sd * lead, tz = Q.z, dx = tx - bx, dz = tz - bz, l = Math.hypot(dx, dz), v = clamp(5 + l * .55, 8, 23), up = l > 26 ? rand(3, 6) : rand(0, .8);
+      M.kickBall(P, dx / l * v, up, dz / l * v); return;
+    }
+    const a = Math.atan2(gx - bx, -bz * .6) + rand(-.5, .5), v = rand(4.5, 6.5); M.kickBall(P, Math.sin(a) * v, 0, Math.cos(a) * v);
+  };
+  // ---- each physics step
+  M.step = function (dt) {
+    if (!M.made || !M.ball) return;
+    const b = M.ball, bx = b.position.x - SX, bz = b.position.z - SZ, by = b.position.y;
+    M.t += dt; M.excite += (.25 - M.excite) * dt * .15;
+    for (const P of M.P) { P.cd = Math.max(0, P.cd - dt); pos(P); }
+    if (M.ref) pos(M.ref);
+    // the clock, the halves, the end, and the next match
+    if (M.phase === 'play' || M.phase === 'restart') { M.clock += dt * 15; if (M.half === 1 && M.clock >= 2700) { M.phase = 'half'; M.t = 0; whistle(2, true); M.big = 'HALF TIME'; M.bigSub = `SOLARIA ${M.score[0]} - ${M.score[1]} NORDVIK`; M.bigT = simT + 6; } else if (M.clock >= 5400) { M.phase = 'full'; M.t = 0; whistle(3, true); M.big = 'FULL TIME'; M.bigSub = `SOLARIA ${M.score[0]} - ${M.score[1]} NORDVIK`; M.bigT = simT + 10; Stad.roar(true); } }
+    if (M.phase === 'half' && M.t > 20) { M.half = 2; M.clock = 2700; M.kickoff(1); }
+    if (M.phase === 'full' && M.t > 30) { M.half = 1; M.clock = 0; M.score = [0, 0]; M.log = []; for (const P of [...M.P, M.ref]) M.replace(P); M.kickoff(Math.random() < .5 ? 0 : 1); M.big = 'KICK OFF'; M.bigSub = 'SOLARIA vs NORDVIK'; M.bigT = simT + 4; }
+    if (M.phase === 'goal' && M.t > 7) M.kickoff(1 - M.goalT);
+    if (M.phase === 'kickoff') { if (b.velocity.lengthSquared() < .01) { b.position.set(SX, .12, SZ); b.velocity.set(0, 0, 0); } if (M.t > 4) { const P = kickP(); if (P && able(P)) { whistle(1); M.phase = 'play'; const sd = P.team ? -1 : 1; M.kickBall(P, -sd * 6, 0, rand(-1, 1)); } else if (M.t > 8) M.phase = 'play'; } }
+    if (M.phase === 'restart') { const R = M.rs; if (R) { b.position.set(SX + R.x, .12, SZ + R.z); b.velocity.set(0, 0, 0); } }
+    // in play: a goal, or out
+    if (M.phase === 'play') {
+      if (M.hold) { const K = M.hold, d = K.d; if (!able(K)) M.hold = null; else { const yaw = K.team ? -Math.PI / 2 : Math.PI / 2, kx = K.x + Math.sin(yaw) * .45, kz = K.z + Math.cos(yaw) * .45; b.position.set(SX + kx, 1.05, SZ + kz); b.velocity.set(0, 0, 0); if ((K.held += dt) > 1.6) { M.hold = null; K.held = 0; b.position.set(SX + kx + Math.sin(yaw) * .5, .3, SZ + kz); M.decide(K, kx, kz); } } }
+      else if (Math.abs(bx) > GX + .11 && Math.abs(bz) < GW && by < 2.44) M.goal(bx > 0 ? 0 : 1);
+      else if (Math.abs(bx) > GX + .4 || Math.abs(bz) > HZ + .4) { if (Math.abs(bx) > GX && Math.abs(bz) < GW + 3 && by < 6) { M.excite = Math.max(M.excite, .7); Stad.roar(false); } M.out(bx, bz); }
+      else if (Math.max(Math.abs(bx) - GX + 24, 0) > 0) M.excite = Math.max(M.excite, .45);
+    }
+    if ((M.think -= dt) <= 0) { M.think = .1; M.plan(bx, bz, b); }
+    // at the ball: whoever is there and free kicks it on
+    if (M.phase === 'play' && !M.hold && by < .7) {
+      // whoever is closest of the side that played it keeps it; one of the other side at a ball just played wins it only by a
+      // good tackle or a read pass (a loose ball, or one nobody of theirs is near, goes to whoever gets there)
+      let best = null, bd = .95, opp = null, od = .95; const own = M.last;
+      for (const P of M.P) { if (P.cd > 0 || !able(P)) continue; const q = Math.hypot(P.x - bx, P.z - bz); if (q >= .95) continue;
+        if (P.team === own) { if (q < bd) { bd = q; best = P; } } else if (q < od) { od = q; opp = P; } }
+      if (opp && !(best && bd <= od)) {
+        const sp = Math.hypot(b.velocity.x, b.velocity.z), fresh = simT - (M.touchT || -9) < 1.6,
+          mate = M.P.some(Q => Q.team === own && Q !== opp && able(Q) && Math.hypot(Q.x - bx, Q.z - bz) < 3.5);
+        if (opp.gk || !(fresh || mate) || Math.random() < (sp > 9 ? .3 : .42)) best = opp; else opp.cd = .75;
+      }
+      if (best) {
+        if (best.gk && Math.abs(bx) > GX - 16.5 && Math.sign(bx) === (best.team ? 1 : -1)) { M.hold = best; best.held = 0; M.last = best.team; if (best.d && !best.d.dorm) say(best.d, 'save', true); M.excite = Math.max(M.excite, .6); }
+        else M.decide(best, bx, bz);
+      }
+    }
+    // the keepers dive for shots within reach
+    if (M.phase === 'play' && !M.hold && b.velocity.lengthSquared() > 64) for (const P of M.P) if (P.gk && able(P) && P.cd <= 0) {
+      const q = Math.hypot(P.x - bx, P.z - bz); if (q < 2.1 && by < 2.6 && Math.random() < .72) { M.hold = P; P.held = 0; M.last = P.team; M.excite = Math.max(M.excite, .7); Stad.roar(false); if (P.d && !P.d.dorm) say(P.d, 'save', true); }
+    }
+    // resting players walk on paper
+    if (!M.awake) for (const P of [...M.P, M.ref]) { if (!P) continue; const dx = P.tx - P.x, dz = P.tz - P.z, l = Math.hypot(dx, dz); if (l > .05) { const s = Math.min(l, (P.sp || 3) * dt); P.x += dx / l * s; P.z += dz / l * s; } }
+  };
+  // ---- ten times a second: where everyone should be
+  M.plan = function (bx, bz, b) {
+    const live = M.phase === 'play', vx = b.velocity.x, vz = b.velocity.z;
+    // the nearest two of each side go for the ball; the rest keep their shape, shifted with the ball
+    for (const ti of [0, 1]) {
+      const sd = ti ? -1 : 1, own = M.P.filter(P => P.team === ti && !P.gk && able(P));
+      const near2 = own.map(P => ({ P, l: Math.hypot(P.x - bx, P.z - bz) - (P === M.lastP ? 2 : 0) })).sort((a, c) => a.l - c.l);
+      const atk = M.last === ti;
+      for (const P of own) {
+        const k = near2.findIndex(o => o.P === P);
+        // the team moves as a block with the ball: forwards ahead of it when attacking, the back four behind, the middle level
+        const xc = bx * .7 + (atk ? sd * 6 : -sd * 8), ox = (P.hx + 20) * .75;
+        let tx = clamp(xc + ox * sd, -GX + 4, GX - 4), tz = P.hz * sd * (atk ? 1 : .8) + bz * .3; P.sp = 4.6;
+        if (atk && ox > 0) { tx = sd > 0 ? Math.min(tx, GX - 7) : Math.max(tx, -GX + 7); P.sp = 5.2; }
+        if (live && k === 0) { tx = bx + vx * .25 - sd * .45; tz = bz + vz * .25; P.sp = 6.4; }
+        else if (live && k === 1) { tx = bx + sd * (atk ? 9 : -6); tz = bz * .7 + (P.hz > 0 ? 6 : -6) * sd; P.sp = 5.2; }
+        if (M.phase === 'kickoff' || M.phase === 'goal' || M.phase === 'half' || M.phase === 'full') { tx = P.tx; tz = P.tz; if (M.phase !== 'kickoff') { tx = P.x; tz = P.z; } P.sp = 3.2; }
+        if (M.phase === 'kickoff') { const ko = P.team === M.kick && P.i >= 9; tx = ko ? -sd * (P.i === 9 ? .45 : 4) : P.hx * sd * .55; tz = ko ? (P.i === 9 ? 0 : 6 * sd) : P.hz * sd; tx = P.team === 0 ? Math.min(tx, -.4) : Math.max(tx, .4); }
+        if (M.phase === 'restart' && M.rs) { const R = M.rs; if (R.team === ti && k === 0) { tx = R.x - sd * .5; tz = R.z; P.sp = 5; if (Math.hypot(P.x - R.x, P.z - R.z) < 1 && M.t > 2.2) { M.phase = 'play'; M.rs = null; M.decide(P, R.x, R.z); } } }
+        P.tx = clamp(tx, -GX + 1.5, GX - 1.5); P.tz = clamp(tz, -HZ + 1, HZ - 1); P.face = Math.atan2(bx - P.x, bz - P.z);
+      }
+      // the keeper: on the line, across with the ball, out to it when it's close
+      const K = M.P.find(P => P.team === ti && P.gk); if (K && able(K)) {
+        const gx = -GX * sd; let tz = clamp(bz * .3, -2.6, 2.6), tx = gx + sd * 1.2; K.sp = 4;
+        if (live && Math.sign(vx) === -sd && Math.abs(vx) > 4 && Math.abs(bx - gx) < 30) { const tt = (gx - bx) / vx; tz = clamp(bz + vz * tt, -3.4, 3.4); K.sp = 7; }
+        if (live && Math.hypot(bx - gx, bz) < 12 && Math.abs(bx - gx) < 14) { tx = bx - sd * .6; tz = bz; K.sp = 6.5; }
+        if (M.hold === K) { tx = K.x; tz = K.z; }
+        K.tx = tx; K.tz = tz; K.face = Math.atan2(bx - K.x, bz - K.z);
+      }
+    }
+    // the referee: level with the ball, a little to one side
+    const R = M.ref; if (R) { R.tx = clamp(bx * .85, -42, 42); R.tz = clamp(bz + (bz > 0 ? -11 : 11), -28, 28); R.sp = 4.5; R.face = Math.atan2(bx - R.x, bz - R.z); }
+  };
+  // ---- their brains, while they walk in the physics: to the spot the match gives them, facing the ball
+  Stad.think = function (d, dt, walk) {
+    const Mi = d.mind, P = d.stadP, S2 = d.stadStaff; Mi.t = 60;
+    if (S2) return Stad.staffThink(d, dt, walk);
+    if (!P) { Mi.mode = 'idle'; Mi.t = 1; return; }
+    const pel = d.parts.pelvis.position, [tx, tz] = W(P.tx, P.tz), dx = tx - pel.x, dz = tz - pel.z, l = Math.hypot(dx, dz);
+    if (l > .4) { Mind.steer(d, dx, dz, dt); d.want.speed = Math.min(P.sp || 3, .5 + l * 2.5); }
+    else { d.want.speed = 0; d.faceTo = P.face; }
+    if (l < 3 && P.face != null && l > .4 && P.sp > 5.5) d.faceTo = Math.atan2(dx, dz);
+    const b = M.ball; if (b && Mi.lookT <= 0) Mind.glance(d, b.position.x, b.position.y, b.position.z, .4);
+  };
+  Stad.resume = function (d) { const Mi = d.mind; Mi.mode = 'stad'; Mi.t = 60; Mi.stuckT = 0; d.lp = null; return true; };
+  // revived, or fallen out of the world: back where they belong
+  Stad.home = function (d) {
+    if (d.stadP) { const P = d.stadP; Lab.put(d, SX + P.x, 0, SZ + P.z, 0); }
+    else if (d.stadStaff) { const D = d.stadStaff.def, a = D.at || D.seat; Lab.put(d, SX + a[0], 0, SZ + a[1], a[2]); }
+    Stad.resume(d);
+  };
+
+  // ---- the staff: each at their post, at work; a word when you come by
+  Stad.staff = [];
+  Stad.staffBy = k => Stad.staff.find(d => d.stadStaff && d.stadStaff.def.k === k && !d.dead && dummies.includes(d));
+  Stad.clerk = kind => { const d = Stad.staffBy(kind === 'food' ? 'food' : 'shop'); return d && !d.dorm && d.active && !d.ko && d.mind && d.mind.mode === 'stad' && d.state === 'up' ? d : null; };
+  const seatNear = (x, z) => { let best = null, bd = .9; for (const s of Stad.seats || []) { const q = Math.hypot(s.x - x, s.z - z); if (q < bd) { bd = q; best = s; } } return best; };
+  Stad.makeStaff = function () {
+    Stad.staff = [];
+    for (const def of STAD_STAFF) {
+      const a = def.at || def.seat, [lx, lz] = def.seat ? (def.from ? [a[0] + def.from[0], a[1] + def.from[1]] : [a[0] + Math.sin(a[2]) * .6, a[1] + Math.cos(a[2]) * .6]) : a;
+      const d = mk(def.r, lx, lz, a[2]);
+      d.stadStaff = { def, seat: def.seat ? seatNear(SX + a[0], SZ + a[1]) : null, hiT: -99 }; d.job = { def: { act: def.act, tool: null }, carry: false, spot: null };
+      d.mind.mode = 'stad'; d.mind.t = 60; const A = AI.of(d); A.name = def.name; A.voice = def.voice; A.rate = def.rate; A.pitch = def.pitch;
+      Stad.staff.push(d); Stad.rest(d);
+    }
+  };
+  Stad.staffThink = function (d, dt, walk) {
+    const Mi = d.mind, St = d.stadStaff, D = St.def, pel = d.parts.pelvis.position, a = D.at || D.seat;
+    Mi.working = false;
+    if (St.seat) {
+      if (d.state === 'sit') { d.want.speed = 0; Mi.working = !!D.act; d.job.def.act = D.act; return; }
+      const s = St.seat, sx = s.x + (D.from ? D.from[0] : Math.sin(s.yaw) * .55), sz = s.z + (D.from ? D.from[1] : Math.cos(s.yaw) * .55), dx = sx - pel.x, dz = sz - pel.z, l = Math.hypot(dx, dz);
+      if (l > .35) { Mind.steer(d, dx, dz, dt); d.want.speed = walk * (l > 6 ? 1.3 : .8); return; }
+      if (seatFree(s) || s.by === d) { sitDown(d, s); return; }
+    }
+    const [tx, tz] = W(a[0], a[1]), dx = tx - pel.x, dz = tz - pel.z, l = Math.hypot(dx, dz);
+    if (l > .45) { Mind.steer(d, dx, dz, dt); d.want.speed = walk * (l > 6 ? 1.4 : .9); return; }
+    d.want.speed = 0; d.faceTo = a[2];
+    // a word for you when you come close; the coaches shout at their players; the camera crews follow the ball
+    const pp = player && player.parts.pelvis.position;
+    if (pp && !player.dead && Math.hypot(pp.x - pel.x, pp.z - pel.z) < 3.5 && simT - St.hiT > 45) { St.hiT = simT; say(d, 'hi', true); const h = player.parts.head.position; Mind.glance(d, h.x, h.y, h.z, 2.5); }
+    else if (Math.random() < dt / 14) say(d, 'work');
+    const b = M.ball; if (b && (D.k === 'cam1' || D.k === 'cam2' || D.k.startsWith('coach'))) { d.faceTo = Math.atan2(b.position.x - pel.x, b.position.z - pel.z); if (Mi.lookT <= 0) Mind.glance(d, b.position.x, b.position.y + .3, b.position.z, .5); }
+  };
+
+  // ---- twice a second: who walks in the physics. Near the bowl and inside it, the match; at their posts, the staff
+  Stad.tickT = 0;
+  // ---- 2 miles from the town, its people rest: nobody can see them from out here, and each wakes just where they stood
+  Stad.townRest = false;
+  Stad.townTick = function (pp) {
+    const near = Math.hypot(pp.x - SX, pp.z - SZ) < (Stad.townRest ? 1700 : 1400);
+    if (near === Stad.townRest) return; Stad.townRest = near;
+    for (const d of dummies) {
+      if (d.player || d.stadP || d.stadStaff || d.labStaff || d.dead || d.deceased || d.inCar) continue;
+      if (near) { if (d.dorm) continue; Stad.rest(d); d.townRest = true; continue; }
+      if (!d.townRest) continue; d.townRest = false; if (!d.dorm) continue;
+      for (const b of d.list) { b.velocity.set(0, 0, 0); b.angularVelocity.set(0, 0, 0); world.addBody(b); }
+      for (const j of d.joints) world.addConstraint(j); for (const c of d.noHit) world.addConstraint(c);
+      d.dorm = false; d.lp = null; if (d.model) d.model.visible = true;
+    }
+  };
+  Stad.tick = function (dt) {
+    if ((Stad.tickT -= dt) > 0) return; Stad.tickT = .5;
+    if (!player) return; const c = camera.position, pp = player.parts.pelvis.position;
+    Stad.townTick(pp);
+    if (!M.made) { if (Math.hypot(c.x - SX, c.z - SZ) < 700) { M.make(); Stad.makeStaff(); } else return; }
+    const [lx, lz] = L(c), dd = S.dOf(lx, lz), roomy = S.inRooms(lx, lz) && c.y < 4.6 && Math.abs(lx) > 10;
+    const awake = Math.hypot(c.x - SX, c.z - SZ) < 300 && dd < 48 && !roomy;
+    if (awake !== M.awake) {
+      M.awake = awake;
+      for (const P of [...M.P, M.ref]) { if (!P || !P.d || P.d.dead) continue; if (awake) Stad.up(P.d, P.x, P.z, P.face || 0); else { pos(P); Stad.rest(P.d); } }
+    }
+    // (some of them were swapped while you were away)
+    for (const P of [...M.P, M.ref]) { if (!P) continue; if (!P.d || !dummies.includes(P.d) || P.d.dead) { if (P.d && P.d.dead && simT - (P.deadT || (P.deadT = simT)) < 20) continue; P.deadT = 0; M.replace(P); if (M.awake && P.d.dorm) Stad.up(P.d, P.x, P.z, 0); } }
+    // the walking ones far from you go ghost, the near ones solid
+    if (M.awake) for (const P of [...M.P, M.ref]) { const d = P && P.d; if (!d || d.dorm || d.dead) continue; const q = d.parts.pelvis.position, far = Math.hypot(q.x - pp.x, q.z - pp.z) > 20 && !d.ai?.order;
+      if (far && !d.ghost && d.active && d.state === 'up' && d.mind.mode === 'stad') Stad.ghost(d); else if (!far && d.ghost) Stad.unghost(d); }
+    // the staff: awake within 45 m of their post (and you at the stadium)
+    for (const d of Stad.staff) {
+      if (d.dead || !dummies.includes(d)) continue; const St = d.stadStaff, a = St.def.at || St.def.seat, [wx, wz] = W(a[0], a[1]);
+      const near2 = Math.hypot(c.x - wx, c.z - wz) < 45 || Math.hypot(pp.x - wx, pp.z - wz) < 45, busy = d.ai && d.ai.order;
+      if (d.dorm && near2) { const [sx, sz] = St.seat ? (St.def.from ? [a[0] + St.def.from[0], a[1] + St.def.from[1]] : [a[0] + Math.sin(a[2]) * .6, a[1] + Math.cos(a[2]) * .6]) : a; Stad.up(d, sx, sz, a[2]); if (St.seat && seatFree(St.seat)) sitDown(d, St.seat); }
+      else if (!d.dorm && !near2 && !busy) { if (d.seat) standUp(d); Stad.rest(d); }
+    }
+  };
+  { const of0 = AI.of;
+    AI.of = function (d) { const had = !!d.ai, A = of0.call(AI, d);
+      if (!had) { if (d.stadStaff) { const D = d.stadStaff.def; A.name = D.name; A.voice = D.voice; A.rate = D.rate; A.pitch = D.pitch; } else if (d.stadP) { A.name = d.stadP.name; } }
+      return A; }; }
+  Stad.title = d => d.stadStaff ? d.stadStaff.def.job : d.stadP ? (d.stadP.ref ? 'Referee' : `${STAD_TEAMS[d.stadP.team].name} ${d.stadP.gk ? 'goalkeeper' : 'player'}, number ${d.stadP.num}`) : '';
+  // put back as it was (with the yard): nobody made until you come again; a new match
+  Stad.reset = function () {
+    Stad.townRest = false; Stad.ghosts.clear(); M.made = false; M.awake = false; M.P = []; M.ref = null; M.hold = null; M.rs = null; M.score = [0, 0]; M.log = []; M.clock = 0; M.half = 1; M.phase = 'kickoff'; Stad.staff = [];
+    // (the match ball stays, back on the spot; the balls you bought go)
+    for (const b of Stad.bought) { if (b.ballMesh) b.ballMesh.removeFromParent(); world.removeBody(b); const i = loose.findIndex(l => l.body === b); if (i >= 0) loose.splice(i, 1); }
+    Stad.bought = []; Stad.treatT = 0; Stad.showT = 0; if (Stad.menu) Stad.closeMenu();
+  };
+}
+document.getElementById('stadMenu').addEventListener('click', e => {
+  if (e.target.closest('#smClose')) return Stad.closeMenu(); const b = e.target.closest('button[data-i]'); if (b) Stad.buy(+b.dataset.i);
+});
 function spawnStart() { player = new Dummy(0, 0, 0, Math.PI + cam.yaw, true); select(null); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + .3; spawnDummy(Math.cos(a) * 5.5, 0, Math.sin(a) * 5.5, a + rand(-.8, .8)); } Gas.spawn(); Lab.spawn(); }
 
 // ================= loop
@@ -11713,7 +13243,7 @@ const STEP = 1 / 60, chainUp = new THREE.Vector3(0, 1, 0);
 let last = performance.now(), acc = 0, failed = false, scanT = 0;
 const flopBtn = $('#bFlop');
 function visuals(dt, t) {
-  stepParticles(dt); weaponVisuals(dt); phones(t); jobVisuals(dt, t); Gas.visuals(dt, t); Lab.visuals(dt, t); AI.frame(dt, t); HUD.frame(dt); carVisuals(dt, t); critterVisuals(dt, t); refreshDrive();
+  stepParticles(dt); weaponVisuals(dt); phones(t); jobVisuals(dt, t); Gas.visuals(dt, t); Lab.visuals(dt, t); Stad.visuals(dt, t); AI.frame(dt, t); HUD.frame(dt); carVisuals(dt, t); critterVisuals(dt, t); refreshDrive();
   for (let i = flashes.length - 1; i >= 0; i--) { const f = flashes[i]; f.t += dt; const k = f.t / .45; if (k >= 1) { scene.remove(f.m); f.m.material.dispose(); flashes.splice(i, 1); continue; } f.m.scale.setScalar(f.R * (.2 + k * .75)); f.m.material.opacity = .9 * (1 - k); }
   boomLight.intensity *= Math.exp(-dt * 9);
   FAN.blades.rotation.z -= dt * 14 * FAN.p;
