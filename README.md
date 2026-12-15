@@ -32,7 +32,13 @@ The people's 3D models are in `flop-lab/models/`, so serve the `flop-lab` folder
   - **Crouch** (in the More row), **Run**, and the arrow to jump.
   - The big **mic** is for talking to people (hold it and speak), and **Type** (the chat bubble) lets you type instead. See [Talking to people](#talking-to-people).
   - With a gun or a blade the cluster changes to a big Fire or Attack, Aim (or the blade's skill), Kick in a fist fight, Crouch, Run, Jump and a small mic; More then holds View and Type.
-- At the top left are four round buttons: **Menu** (reset the yard, unlock every tool, sound on or off, blood and gore on or off, full screen, how to play), **Weapons** (the orange one with a gun: pick a weapon or tool), **Scan** (the body scanner) and **Revive** (stand everyone back up, whole again). Tapping the tool at the bottom of the screen (or pressing T) opens the same menu.
+- At the top left are five round buttons: **Menu** (reset the yard, unlock every tool, sound on or off, blood and gore on or off, full screen, how to play), **Weapons** (the orange one with a gun: pick a weapon or tool), **Scan** (the body scanner), **Revive** (stand everyone back up, whole again) and **Map** (the blue one). Tapping the tool at the bottom of the screen (or pressing T) opens the same menu.
+- **The map** (the blue Map button, or N; it's in the driving row too) shows the whole world from above, with the town and the stadium at the top, the way you face when you start:
+  - The plaza and its things, the park, the railway, the town's streets and every building (darker the taller it is), the gas station, the research lab, the stadium road and the stadium with its stands, pitch and car parks.
+  - A blue arrow shows where you are and which way you look (or which way your car points). The cars are drawn in red; people and animals show up as dots when you zoom in.
+  - Drag to move it, pinch or scroll to zoom, the target button to come back to yourself and ALL to see everything at once. The box at the top says where you are.
+  - Tap anywhere to set a marker. A tall red beam then stands there in the world, showing through buildings, and the Map button shows how far it is. It goes away when you get there, or when you tap the marker on the map. Escape or N closes the map.
+  - The game keeps going while the map is open, but the 3D view isn't drawn behind it, which saves a phone's battery.
 - The game fills the screen on any phone, tablet or computer. The buttons, stick and bars scale with the screen: smaller on phones (about three quarters of their size on a phone held sideways), as before on tablets and laptops, a little larger on big monitors. On a tall, narrow screen the camera keeps a wider view across. **Full screen** in the Menu hides the browser's bars where the browser and the page's frame allow it; iPhones don't, so it isn't offered there.
 - The tool you're holding sits at the bottom of the screen; tap it to pick another: Grab, Smack, Spawn, Cannon, Anvil, Bomb, Rocket, Balloon, Knife, Pistol, Shotgun, Sword. Tap a person or a prop to use it there, or press Use to use it on what's ahead.
 - Knock people out (KO) to unlock the bigger tools. The bar at the top shows the next tool and how many KOs it needs. Your KO count is saved in the browser.
@@ -339,4 +345,9 @@ npm start             # then open http://localhost:8080
 - The buttons don't blur the game behind them, which made phones stutter.
 - Animals far enough away to be only a few pixels across (dogs past 110 m, cats past 95 m, pigeons past 70 m) aren't drawn. Lamp glows on every car are drawn together in one batch.
 - The physics sorts things by their actual box outlines rather than loose spheres round them, and keeps a list of only the pairs that are touching. That roughly halves the physics time everywhere.
+- **Speed fixes:**
+  - A person next to a big building used to be tested against every one of the building's boxes on every step (the stadium's stands are up to 91 boxes). Now only the boxes near them are tested. This gives exactly the same contacts, and each physics step takes about a quarter less time in town, about a third less in the lab and about half at the stadium.
+  - Everyone used to be drawn twice a frame (once for the picture and once for its shadow), even far behind the camera. Now people out of view are skipped. In town that halves the triangles drawn.
+  - The stadium's crowd of walkers only casts shadows when you're near it.
+  - With a computer's processor slowed four times to act like a phone, the game used to fall into slow motion in the lab and at the stadium (it ran at 73 to 81% speed). Now it keeps up (98 to 99%).
 - Phones use a smaller shadow map. On slow devices the resolution steps down to keep the frame rate up, then sharpens again when there's time to spare.

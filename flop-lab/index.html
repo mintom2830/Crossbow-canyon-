@@ -378,7 +378,7 @@ body.driving #moreTray,body.driving #bKey{display:none!important}
   body.trayOpen #subs{bottom:calc(var(--sb) + 4 * var(--rb) + var(--big) + 6 * var(--gap) + 26px)}
 }
 @media (orientation:portrait) and (max-width:600px){
-  #tip{left:calc(var(--sl) + 4 * var(--tb) + 4 * var(--gap));top:var(--lt);max-width:none}
+  #tip{left:calc(var(--sl) + 5 * var(--tb) + 5 * var(--gap));top:var(--lt);max-width:none}
   .pop{right:var(--sr);width:auto;max-height:calc(100% - var(--lt) - var(--tb) - 2 * var(--gap) - var(--sb) - 3 * var(--rb) - var(--big) - 4 * var(--gap) - 10px)}
 }
 body.trayOpen #tip{visibility:hidden}
@@ -392,6 +392,23 @@ body.trayOpen #tip{visibility:hidden}
 @media (orientation:landscape){#toasts{left:calc(var(--sr) + var(--cw) + var(--gap));right:calc(var(--sr) + var(--cw) + var(--gap))}}
 /* the weapon menu on a short, wide screen: wide enough that every tool shows without scrolling */
 @media (orientation:landscape) and (max-height:600px){#toolMenu{width:min(500px,calc(100vw - var(--sl) - 2 * var(--sr) - var(--cw) - 3 * var(--gap)))}}
+#bMap{order:4;background:radial-gradient(circle at 50% 28%,#7cc2ff,#2a80e6 58%,#15529f)}
+.mapBadge{position:absolute;top:-7px;right:-12px;padding:1px 5px 2px;border-radius:9px;background:#ff3b30;border:1.5px solid #fff;color:#fff;font:800 10.5px/1.3 Barlow,system-ui,sans-serif;font-style:normal;white-space:nowrap;pointer-events:none;box-shadow:0 2px 5px rgba(0,0,0,.35)}
+.mapBadge[hidden]{display:none}
+#map{position:absolute;inset:0;z-index:30;pointer-events:auto;background:#5d7a4a;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#map[hidden]{display:none}
+#toasts{z-index:31}
+#mapC{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#mapProbe{position:absolute;left:var(--sl);right:var(--sr);top:var(--st);bottom:var(--sb);visibility:hidden;pointer-events:none}
+#map button{position:relative;display:grid;place-items:center;width:var(--tb);height:var(--tb);padding:0;border-radius:50%;border:2px solid rgba(255,255,255,.6);background:rgba(20,28,38,.8);color:#fff;font:800 max(12px,calc(14px * var(--k)))/1 Barlow,system-ui,sans-serif;box-shadow:0 3px 10px rgba(0,0,0,.35);cursor:pointer;pointer-events:auto}
+#map button .ic{width:calc(var(--tb) * .46);height:calc(var(--tb) * .46)}
+#map button span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+#map #mapX{position:absolute;left:var(--sl);top:var(--st);background:radial-gradient(circle at 50% 28%,#7cc2ff,#2a80e6 58%,#15529f)}
+#mapZoom{position:absolute;right:var(--sr);top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:var(--gap)}
+#mapInfo{position:absolute;top:var(--st);left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 2 * (var(--sl) + var(--tb) + var(--gap)));padding:7px 14px 8px;border-radius:16px;background:rgba(20,28,38,.82);color:#fff;text-align:center;pointer-events:none}
+#mapInfo b{display:block;font:800 max(14px,calc(16px * var(--k)))/1.2 Barlow,system-ui,sans-serif}
+#mapInfo span{display:block;margin-top:2px;font:600 max(11.5px,calc(12.5px * var(--k)))/1.25 Barlow,system-ui,sans-serif;opacity:.82}
+@media (orientation:portrait) and (max-width:600px){#dSpeedo{top:calc(var(--st) + var(--rb) + var(--gap))}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","cannon-es":"https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
@@ -408,6 +425,7 @@ body.trayOpen #tip{visibility:hidden}
     <button class="rb" id="bRev" aria-label="Revive everyone" title="Revive everyone (R)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6c0 .9-.2 1.8-.5 2.6"/><path d="M18.5 15v6M15.5 18h6"/></svg><span>Revive</span></button>
     <button class="rb" id="bScan" aria-pressed="false" aria-label="Body scan" title="Body scan (V)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/><circle cx="12" cy="8" r="2"/><path d="M12 10v5M9 12h6M12 15l-2 3M12 15l2 3"/></svg><span>Scan</span></button>
     <button class="tile" id="bTools" aria-expanded="false" aria-label="Weapons and tools" title="Weapons and tools (T)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><path d="M2.8 8.2h16.4l1.8-1.6v5.6h-6.6l-1.3 2.6h-2.7l-1.1 4.6H5.2l1.3-6.6H2.8z"/><path d="M10.4 12.2v2.6"/></svg><span>Weapons</span></button>
+    <button class="rb" id="bMap" aria-pressed="false" aria-label="Map" title="Map (N)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><path d="M9 4 3 6.5V20l6-2.5 6 2.5 6-2.5V4l-6 2.5zM9 4v13.5M15 6.5V20"/></svg><span>Map</span></button>
       </div>
   <div id="toasts"></div>
   <div id="xhair" hidden><i></i><i></i><i></i><i></i><b></b></div>
@@ -499,6 +517,7 @@ body.trayOpen #tip{visibility:hidden}
       <button class="rb" id="dRe" title="A fixed car, back on its wheels (R)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><path d="M4.6 13a7.5 7.5 0 1 0 2.2-6.3M4.4 3.6v4.6H9"/></svg><span>Respawn</span></button>
       <button class="rb" id="dView" title="Change the view (C)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><rect x="2.5" y="7" width="12.5" height="10" rx="2"/><path d="M15 11l6.5-3.2v8.4L15 13"/></svg><span>View</span></button>
       <button class="rb" id="dHorn" title="Horn (H)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><path d="M3.5 9.5v5h3.2l6.3 4.5V5L6.7 9.5zM16.5 9a4.2 4.2 0 0 1 0 6M19 6.5a7.8 7.8 0 0 1 0 11"/></svg><span>Horn</span></button>
+      <button class="rb" id="dMap" aria-pressed="false" title="Map (N)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><path d="M9 4 3 6.5V20l6-2.5 6 2.5 6-2.5V4l-6 2.5zM9 4v13.5M15 6.5V20"/></svg><span>Map</span></button>
     </div>
     <div id="dSpeedo" role="status" aria-label="Speed in kilometres an hour"><svg viewBox="0 0 100 96" aria-hidden="true"><path class="trk" d="M21.7 80.3A40 40 0 1 1 78.3 80.3"/><path id="dArc" d="M21.7 80.3A40 40 0 1 1 78.3 80.3"/><text id="dSpd" x="50" y="60" text-anchor="middle">0</text><text class="u" x="50" y="75" text-anchor="middle">km/h</text><text id="dGear" x="50" y="94" text-anchor="middle">D</text></svg><div class="dmg"><span>Damage</span><em id="dDmg">0%</em></div><div class="dmg"><span>Fuel</span><em id="dFuel">50%</em></div></div>
     <div id="dSteer"><button id="dL" aria-label="Steer left" title="Steer left (A)"><svg viewBox="0 0 24 24" class="ic" stroke-width="3" aria-hidden="true"><path d="M15 4.5L7.5 12l7.5 7.5"/></svg></button><button id="dR" aria-label="Steer right" title="Steer right (D)"><svg viewBox="0 0 24 24" class="ic" stroke-width="3" aria-hidden="true"><path d="M9 4.5l7.5 7.5L9 19.5"/></svg></button></div>
@@ -530,6 +549,7 @@ body.trayOpen #tip{visibility:hidden}
       <li>Walk up to a car and tap Drive (E) to get in. Gas and Brake are the pedals at the lower right (Brake backs you up once you've stopped), the arrows at the lower left steer, and the handbrake slides the back round. Drag the screen to look around the car, even while you hold Gas and steer. Crashes dent the car, smash its lamps and knock panels off; Respawn gives you a fixed car where you are</li>
       <li>The gas station is on the first street into town, to the west. Park beside a pump and tap Fill up (G) for the attendant to fill your car, or get out and use Pump gas yourself. Cars burn gas as you drive and stop when the tank is empty. Open the shop door, and at the counter Buy food that heals you. Walk in with a weapon and tap Rob (Q): the cashier hands over the till, the alarm goes off and the police come after you</li>
       <li>The research lab is the first building on the left as you walk into town. Walk through the sliding doors and into every room, and take the stairs or the lift upstairs. Next to a machine, Use works it: the healing pod, the DNA scanner, the chemical mixer (it might blow up), the gravity ring, the robot, the creature's feeder, the alarm, the coffee and snack machines. Pull the hidden lever in the storeroom to ride down to the secret lab. Ten scientists work there, and you can talk to every one of them</li>
+      <li>The blue Map button (or N) opens a map of the whole world: drag it to move, pinch or scroll to zoom, ALL to see everything. Tap anywhere to set a marker, and a red beam shows you the way there; the Map button shows how far it is.</li>
       <li>The World Cup stadium is two miles south of town, at the end of its own road: drive there, or open the Menu and tap Go to the stadium (Back to town brings you home). Solaria play Nordvik all day, 90 minutes in six. Walk out through the players' tunnel and Kick the ball yourself. Under the north stand are ten rooms to walk into: buy a ball or an air horn in the fan shop and food at the food court, get patched up in the medical center, and start the light show at the control room's console</li>
       <li>Talk to anyone: hold the mic button (or M) and speak, or tap Type, the chat bubble (or Enter), and type. The person you face, or the one you name, answers in their own voice. Everyone has a name, a personality, feelings and a memory of you, and does what you ask if they want to: follow me, come here, sit down, run away, jump on the trampoline, pick up that box, push that, are you hurt?, help Maya, fight me</li>
       <li>Everyone has something to do. The builder hammers away at the brick wall on the building site south of the plaza, the cook grills burgers in the park, the scientist goes round the test machines with a clipboard, the courier carries parcels from the pile by the door, and the police officer walks the yard and comes running when there's a fight or a gunshot. People get hungry and queue at the grill for a burger, then eat it at the picnic table or the cafe table, and nap on a bench when they're tired. The icon over a head shows what they're up to: ! alert, ? confused, Zzz resting, a gear working, a fork and knife eating or cooking, a heart happy and an anger mark fighting. The scanner names their job and mood, and Head icons in the Lab menu turns the icons off.</li>
@@ -538,6 +558,17 @@ body.trayOpen #tip{visibility:hidden}
       <li class="desk-only">E use · G grab and throw · Ctrl crouch · F push · X fall · C view · V scan · R revive · H reload · in a car: W gas, S brake, A and D steer, Space handbrake, H horn, C view, R respawn, E get out · right mouse button aim (or block in a fist fight) · B block · 1–9, 0, - tools · T tools · L menu</li>
     </ul>
     <button id="hintGo">Start testing</button>
+  </div>
+  <div id="map" hidden>
+    <canvas id="mapC"></canvas><i id="mapProbe"></i>
+    <button id="mapX" title="Close the map (N)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg><span>Close</span></button>
+    <div id="mapInfo"><b id="mapWhere"></b><span id="mapHint"></span></div>
+    <div id="mapZoom">
+      <button id="mapIn" title="Zoom in"><svg viewBox="0 0 24 24" class="ic" stroke-width="2.4" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Zoom in</span></button>
+      <button id="mapOut" title="Zoom out"><svg viewBox="0 0 24 24" class="ic" stroke-width="2.4" aria-hidden="true"><path d="M5 12h14"/></svg><span>Zoom out</span></button>
+      <button id="mapMe" title="Back to you"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></svg><span>Back to you</span></button>
+      <button id="mapAll" title="The whole world"><b>ALL</b><span>The whole world</span></button>
+    </div>
   </div>
 </div>
 <script>
@@ -758,6 +789,44 @@ world.solver.iterations = 12;
     get(bi, bj) { return this.m.has(this.k(bi, bj)) ? 1 : 0; } set(bi, bj, v) { const k = this.k(bi, bj); if (v) this.m.add(k); else this.m.delete(k); }
     reset() { this.m.clear(); } setNumObjects() {} }
   world.collisionMatrix = new PairSet(); world.collisionMatrixPrevious = new PairSet(); }
+// ---- a block of town walls, the lab's floors, the gas station and the stadium's rooms are each one still body made of
+// many boxes, so the sort above has a few bodies to go through instead of hundreds. But then a person's hand near one was
+// tested against every box of it (ninety in the stadium) every step, and that was most of the physics' time. Now only
+// the boxes whose outline reaches the part are tested; the rest could never touch it, so nothing else changes.
+{ const np = world.narrowphase, gc = np.getContacts, A1 = [], A2 = [], B1 = [], B2 = [], one1 = [null], one2 = [null];
+  const lo = new CANNON.Vec3(), hi = new CANNON.Vec3(), sx = new CANNON.Vec3(), sq = new CANNON.Quaternion();
+  const big = b => b.type === CANNON.Body.STATIC && b.shapes.length >= 6;
+  // the world outline of each of a still body's boxes, kept until the body is moved or gets more boxes
+  const outlines = b => {
+    const p = b.position, q = b.quaternion, n = b.shapes.length; let c = b._sbx;
+    if (!c || c.n !== n || c.px !== p.x || c.py !== p.y || c.pz !== p.z || c.qx !== q.x || c.qy !== q.y || c.qz !== q.z || c.qw !== q.w) {
+      c = b._sbx = { n, px: p.x, py: p.y, pz: p.z, qx: q.x, qy: q.y, qz: q.z, qw: q.w, a: new Float64Array(n * 6), S: [], O: [], Q: [] };
+      for (let i = 0; i < n; i++) {
+        q.mult(b.shapeOrientations[i], sq); q.vmult(b.shapeOffsets[i], sx); sx.vadd(p, sx); b.shapes[i].calculateWorldAABB(sx, sq, lo, hi);
+        const j = i * 6; c.a[j] = lo.x; c.a[j + 1] = lo.y; c.a[j + 2] = lo.z; c.a[j + 3] = hi.x; c.a[j + 4] = hi.y; c.a[j + 5] = hi.z;
+      }
+    }
+    return c;
+  };
+  np.getContacts = function (p1, p2, w, result, old, fr, fpool) {
+    A1.length = A2.length = B1.length = B2.length = 0;
+    for (let k = 0; k < p1.length; k++) { if (big(p1[k]) !== big(p2[k])) { B1.push(p1[k]); B2.push(p2[k]); } else { A1.push(p1[k]); A2.push(p2[k]); } }
+    gc.call(this, A1, A2, w, result, old, fr, fpool);
+    for (let k = 0; k < B1.length; k++) {
+      const s = big(B1[k]) ? B1[k] : B2[k], o = s === B1[k] ? B2[k] : B1[k];
+      if (o.aabbNeedsUpdate) o.updateAABB();
+      const l = o.aabb.lowerBound, u = o.aabb.upperBound, c = outlines(s), a = c.a, S = c.S, O = c.O, Q = c.Q;
+      S.length = O.length = Q.length = 0;
+      for (let i = 0; i < c.n; i++) { const j = i * 6;
+        if (a[j] > u.x || a[j + 3] < l.x || a[j + 1] > u.y || a[j + 4] < l.y || a[j + 2] > u.z || a[j + 5] < l.z) continue;
+        S.push(s.shapes[i]); O.push(s.shapeOffsets[i]); Q.push(s.shapeOrientations[i]); }
+      if (!S.length) continue;
+      const s0 = s.shapes, o0 = s.shapeOffsets, q0 = s.shapeOrientations; s.shapes = S; s.shapeOffsets = O; s.shapeOrientations = Q;
+      try { one1[0] = B1[k]; one2[0] = B2[k]; gc.call(this, one1, one2, w, result, old, fr, fpool); }
+      finally { s.shapes = s0; s.shapeOffsets = o0; s.shapeOrientations = q0; }
+    }
+  };
+}
 world.defaultContactMaterial.friction = 0.5;
 world.defaultContactMaterial.restitution = 0.08;
 const groundMat = new CANNON.Material('ground'), partMat = new CANNON.Material('part');
@@ -847,6 +916,7 @@ function pbox(P, hx, hy, hz, lx, ly, lz, mat) { const c = Math.cos(P.ry || 0), s
 const PLAZA = { x0: -52, x1: 52, z0: -68, z1: 30 }, PW = PLAZA.x1 - PLAZA.x0, PD = PLAZA.z1 - PLAZA.z0, TRACK_Z = 40;
 // the town south of the plaza: avenues run north-south at xs, streets east-west at zs
 const CITY = { x0: -207, x1: 207, z0: -417, z1: -83, xs: [-200, -120, -40, 40, 120, 200], zs: [-90, -170, -250, -330, -410], road: 7, walk: 4 };
+const MAPD = { built: [] }; // what the map draws: the town's buildings (x, z, w, d, H)
 concTex.wrapS = concTex.wrapT = THREE.RepeatWrapping; concTex.repeat.set(PW / 16, PD / 16);
 const plaza = mesh(new THREE.PlaneGeometry(PW, PD), new THREE.MeshStandardMaterial({ map: concTex, roughness: .92, ...decal }), (PLAZA.x0 + PLAZA.x1) / 2, .015, (PLAZA.z0 + PLAZA.z1) / 2, false);
 plaza.rotation.x = -Math.PI / 2; plaza.userData.body = groundBody; pickables.push(plaza);
@@ -1256,7 +1326,7 @@ const LAB = {
   };
   // every wall and lamp post in a block is a shape of one still body, so the physics has a few dozen bodies to sort, not hundreds
   let CB = null; const cbox = (hx, hy, hz, x, y, z) => CB.addShape(new CANNON.Box(new CANNON.Vec3(hx, hy, hz)), new CANNON.Vec3(x - CB.position.x, y, z - CB.position.z));
-  const BUILT = [];
+  const BUILT = MAPD.built;
   function building(cx, cz, w, d, H) {
     const s0 = S.length, g0 = G.length, c0 = CB.shapes.length, gone = GAS.lot(cx, cz) || LAB.lot(cx, cz);
     const glass = H > 52 && rnd() < .72, L = glass ? G : S, c = glass ? pick(GTINT) : pick(TINT), pc = pick(PAR);
@@ -3774,6 +3844,7 @@ Stad.group.visible = false; scene.add(Stad.group); Stad.group.add(Stad.inner);
     Stad.walk = function (dt, t, d) {
       if (d > 420) { im.visible = im2.visible = false; return; } im.visible = im2.visible = true;
       const pp = player && player.parts.pelvis.position, [plx, plz] = pp ? L(pp) : [1e9, 1e9];
+      im.castShadow = im2.castShadow = plz > 70 && plz < 220 && Math.abs(plx) < 190;
       for (let i = 0; i < N; i++) {
         const p = P[i]; let mv = 0;
         if (p.wait > 0) p.wait -= dt;
@@ -6248,7 +6319,7 @@ function drawPeople() {
     d.far = camera.position.distanceToSquared(_dp.copy(d.parts.head.position)) > 900;
     // your own head in first person, and anyone else's the first-person camera is right inside (dashing through them)
     const hideHead = (d.player && (camBlend > .7 || camNear < .9)) || !!d.popped.head || (!d.player && camBlend > .5 && camera.position.distanceToSquared(d.parts.head.position) < .2), mod = !!d.model;
-    if (mod) poseModel(d, hideHead);
+    if (mod) { poseModel(d, hideHead); cullModel(d); }
     for (const P of PIECES) for (let e = 0; e < P.k; e++) {
       const E = P.ents[e];
       if ((mod ? !E.mf && (E.c !== 'band' || E.head) : E.mf) || (E.show && !E.show(d)) || (E.face && d.far) || (hideHead && (E.head || E.face))) continue;
@@ -6282,6 +6353,14 @@ function dress(d) {
   scene.add(m); d.model = m; if (d.cuts.length) splitModel(d); poseModel(d, false);
 }
 function undress(d) { if (!d.model) return; unsplitModel(d); scene.remove(d.model); d.model.skeleton.dispose(); d.model = null; }
+// an outline round all of a person's parts (pieces cut off and flung away too), kept up each frame, so the picture and the
+// shadow both leave them out when they are nowhere in sight
+function cullModel(d) {
+  const m = d.model, c = d.parts.pelvis.position; let r = 0;
+  for (const b of d.list) { const p = b.position, dx = p.x - c.x, dy = p.y - c.y, dz = p.z - c.z, q = dx * dx + dy * dy + dz * dz; if (q > r) r = q; }
+  const S = m.boundingSphere || (m.boundingSphere = new THREE.Sphere()); S.center.set(c.x, c.y, c.z); S.radius = Math.sqrt(r) + .7;
+  m.frustumCulled = true;
+}
 function poseModel(d, hideHead) {
   const m = d.model, K = m.userData.kit, B = m.skeleton.bones;
   for (let i = 0; i < B.length; i++) { const n = K.names[i], b = d.parts[n]; B[i].matrixWorld.compose(_dp.copy(b.position), _dq.copy(b.quaternion), hideHead && n === 'head' ? TINY3 : ONE3); }
@@ -7759,6 +7838,7 @@ function kickFrame(dt, e, k, far) {
 }
 // the yard, then the gun in your hands (or your fists) drawn over it
 function renderView() {
+  if (MAP.open) return; // the map covers the whole screen
   renderer.render(scene, camera);
   if (VM.on || FV.on || BV.on) { renderer.autoClear = false; renderer.clearDepth(); renderer.render(VM.scene, VM.cam); renderer.autoClear = true; }
 }
@@ -13278,12 +13358,13 @@ function visuals(dt, t) {
 // resolution follows the frame rate: on a phone that cannot keep up, the picture gets a little softer instead of choppy,
 // and sharpens again once there is time to spare
 const PR_MAX = Math.min(devicePixelRatio || 1, coarse ? 1.6 : 2), PR_MIN = Math.min(PR_MAX, coarse ? .85 : 1);
-let prNow = PR_MAX, frAcc = 0, frN = 0, frCheck = 0, frCalm = 0;
+let prNow = coarse ? Math.min(PR_MAX, 1.2) : PR_MAX, frAcc = 0, frN = 0, frCheck = 0, frCalm = 0;
+renderer.setPixelRatio(prNow);
 function adaptRes(rawDt) {
   if (window.__noAdapt || document.hidden || rawDt > 1) return;
   frAcc += rawDt; frN++; if ((frCheck += rawDt) < 1.5) return;
   const avg = frAcc / frN; frAcc = frN = frCheck = 0;
-  if (avg > 1 / 42 && prNow > PR_MIN) { prNow = Math.max(PR_MIN, prNow - .15); renderer.setPixelRatio(prNow); frCalm = 0; }
+  if (avg > 1 / 42 && prNow > PR_MIN) { prNow = Math.max(PR_MIN, prNow - (avg > 1 / 26 ? .3 : .15)); renderer.setPixelRatio(prNow); frCalm = 0; }
   else if (avg < 1 / 56 && prNow < PR_MAX) { if ((frCalm += 1) >= 4) { prNow = Math.min(PR_MAX, prNow + .1); renderer.setPixelRatio(prNow); frCalm = 0; } }
   else frCalm = 0;
 }
@@ -13348,7 +13429,7 @@ function frame(t) {
     ipApply(acc / STEP);
     try {
       for (const l of links) { l.obj.position.copy(l.body.position); l.obj.quaternion.copy(l.body.quaternion); }
-      visuals(dt, t / 1000);
+      visuals(dt, t / 1000); MAP.tick(dt);
       drawPeople(); goreVisuals();
       placeCamera(dt);
       renderView();
@@ -13363,6 +13444,364 @@ for (const b of world.bodies) b.aabbNeedsUpdate = true;
     if (!m || done.has(m) || !m.isMeshStandardMaterial || m.transparent || m.onBeforeCompile !== plain) continue; done.add(m); groundAO(m, people.has(m) ? .3 : .5); } });
   for (const m of people) if (!done.has(m)) { done.add(m); groundAO(m, .3); }
 }
+// ================= the map: the whole world from above, opened with the Map button or N.
+// South is at the top (the town and the stadium are ahead of you when you start), x to the right. It is drawn straight in
+// world metres: screen X = W/2 + (x - cx) * s, screen Y = H/2 + (z - cz) * s, with s pixels a metre.
+// older phones' canvases have no rounded rectangles
+if (!CanvasRenderingContext2D.prototype.roundRect) CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) { r = Math.min(r, w / 2, h / 2); this.moveTo(x + r, y); this.arcTo(x + w, y, x + w, y + h, r); this.arcTo(x + w, y + h, x, y + h, r); this.arcTo(x, y + h, x, y, r); this.arcTo(x, y, x + w, y, r); this.closePath(); };
+const MAP = { open: false, cx: 0, cz: -150, s: 1, follow: true, pin: null, pts: new Map(), pinch: null, tap: null, w: 0, h: 0, dpr: 1, last: 0, stat: null, statKey: '' };
+MAP.el = { root: $('#map'), cv: $('#mapC'), info: $('#mapWhere'), hint: $('#mapHint'), btn: $('#bMap'), dbtn: $('#dMap') };
+MAP.g = MAP.el.cv.getContext('2d');
+// where something is, by name
+MAP.area = (x, z) => {
+  if (x > 900) return 'Secret lab (underground)';
+  if (x > LAB.X0 && x < LAB.X0 + LAB.W && z < LAB.Z0 && z > LAB.Z0 - LAB.D) return 'Research lab';
+  if (x > -158 && x < -131 && z > -128 && z < -101) return 'Gas station';
+  if (STAD.near(x, z)) return Math.abs(x - STAD.X) < STAD.A + STAD.OUT && Math.abs(z - STAD.Z) < STAD.B + STAD.OUT ? 'World Cup stadium' : 'Stadium grounds';
+  if (STAD.onRoad(x, z, 6)) return 'Stadium road';
+  if (x > CITY.x0 && x < CITY.x1 && z > CITY.z0 && z < CITY.z1) return 'Town';
+  if (x > PARK.x0 && x < PARK.x1 && z > PARK.z0 && z < PARK.z1) return 'Park';
+  if (x > PLAZA.x0 && x < PLAZA.x1 && z > PLAZA.z0 && z < PLAZA.z1) return 'Plaza';
+  if (Math.abs(z - TRACK_Z) < 5 && Math.abs(x) < 650) return 'Railway';
+  if (Math.abs(x) < 9 && z < -68 && z > -83) return 'Path to town';
+  return STAD.inWorld(x, z) ? 'Fields' : 'The edge of the world';
+};
+// you: where (the secret lab is drawn where the lab is) and which way you face
+MAP.me = () => {
+  const c = DRIVE.car, p = c ? c.body.position : player && player.parts.pelvis.position;
+  if (!p) return null;
+  let x = p.x, z = p.z, under = false;
+  if (x > 900) { x -= LAB.DX; z -= LAB.DZ; under = true; }
+  let fx, fz;
+  if (c) { const q = c.body.quaternion; fx = 2 * (q.x * q.z + q.w * q.y); fz = 1 - 2 * (q.x * q.x + q.y * q.y); }
+  else { fx = -Math.sin(cam.yaw); fz = -Math.cos(cam.yaw); }
+  return { x, z, fx, fz, under, rx: p.x, rz: p.z };
+};
+MAP.ALL = { x0: -260, x1: 300, z0: -3995, z1: 70 }; // the town, the stadium and everything between, with a little room round them
+MAP.pads = () => { const i = MAP.el.info.parentNode.getBoundingClientRect(), r = MAP.el.root.getBoundingClientRect(); return { t: Math.max(70, i.bottom - r.top + 34), b: 64, x: 80 }; };
+MAP.fitAll = () => { const A = MAP.ALL, P = MAP.pads(); return Math.min((MAP.w - P.x * 2) / (A.x1 - A.x0), (MAP.h - P.t - P.b) / (A.z1 - A.z0)); };
+MAP.clampS = s => clamp(s, MAP.fitAll() * .8, 9);
+MAP.toWorld = (X, Y) => [MAP.cx + (X - MAP.w / 2) / MAP.s, MAP.cz + (Y - MAP.h / 2) / MAP.s];
+MAP.toScreen = (x, z) => [MAP.w / 2 + (x - MAP.cx) * MAP.s, MAP.h / 2 + (z - MAP.cz) * MAP.s];
+MAP.zoomAt = (k, X, Y) => {
+  const [wx, wz] = MAP.toWorld(X, Y); MAP.s = MAP.clampS(MAP.s * k);
+  MAP.cx = wx - (X - MAP.w / 2) / MAP.s; MAP.cz = wz - (Y - MAP.h / 2) / MAP.s; MAP.keepIn(); MAP.dirty = true;
+};
+MAP.keepIn = () => { MAP.cx = clamp(MAP.cx, -1400, 1500); MAP.cz = clamp(MAP.cz, -4500, 900); };
+MAP.centreMe = s => { const m = MAP.me(); if (m) { MAP.cx = m.x; MAP.cz = m.z; } if (s) MAP.s = MAP.clampS(s); MAP.follow = true; MAP.dirty = true; };
+MAP.showAll = () => { const A = MAP.ALL, P = MAP.pads(); MAP.s = MAP.clampS(MAP.fitAll()); MAP.cx = (A.x0 + A.x1) / 2; MAP.cz = (A.z0 + A.z1) / 2 + (P.b - P.t) / 2 / MAP.s; MAP.follow = false; MAP.dirty = true; };
+MAP.size = () => {
+  const r = MAP.el.root.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2), q = $('#mapProbe').getBoundingClientRect();
+  MAP.inset = { l: Math.max(0, q.left - r.left - 4), r: Math.max(0, r.right - q.right - 4), b: Math.max(0, r.bottom - q.bottom - 4) };
+  if (r.width === MAP.w && r.height === MAP.h && dpr === MAP.dpr) return;
+  MAP.w = r.width; MAP.h = r.height; MAP.dpr = dpr;
+  MAP.el.cv.width = Math.round(r.width * dpr); MAP.el.cv.height = Math.round(r.height * dpr); MAP.dirty = true;
+};
+MAP.show = on => {
+  if (on === MAP.open) return;
+  if (on && document.pointerLockElement) document.exitPointerLock();
+  MAP.open = on; MAP.el.root.hidden = !on;
+  for (const b of [MAP.el.btn, MAP.el.dbtn]) b.setAttribute('aria-pressed', on);
+  if (on) { MAP.size(); MAP.centreMe(Math.max(MAP.clampS(Math.min(MAP.w, MAP.h) / 260), .8)); MAP.draw(true); }
+  else { MAP.pts.clear(); MAP.pinch = null; MAP.tap = null; }
+};
+// ---- the parts that do not move, drawn once for each view onto a canvas of their own
+MAP.stat = document.createElement('canvas');
+MAP.drawStatic = () => {
+  const c = MAP.stat, W = MAP.w, H = MAP.h, dpr = MAP.dpr, s = MAP.s;
+  if (c.width !== MAP.el.cv.width || c.height !== MAP.el.cv.height) { c.width = MAP.el.cv.width; c.height = MAP.el.cv.height; }
+  const g = c.getContext('2d');
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#5d7a4a'; g.fillRect(0, 0, c.width, c.height);
+  g.setTransform(dpr * s, 0, 0, dpr * s, dpr * (W / 2 - MAP.cx * s), dpr * (H / 2 - MAP.cz * s));
+  const px = 1 / s, R = (x0, z0, x1, z1, col) => { g.fillStyle = col; g.fillRect(x0, z0, x1 - x0, z1 - z0); };
+  const rr = (x, z, w, h, r, col, line, lw) => { g.beginPath(); g.roundRect(x, z, w, h, r); if (col) { g.fillStyle = col; g.fill(); } if (line) { g.strokeStyle = line; g.lineWidth = lw * px; g.stroke(); } };
+  // the land you can walk on
+  R(-1150, -1150, 1150, 1150, '#9fca6e'); R(STAD.X - 1450, -4850, STAD.X + 1450, -1100, '#9fca6e');
+  // the railway
+  g.strokeStyle = '#7b5a3a'; g.lineWidth = Math.max(2.4, 3 * px); g.beginPath(); g.moveTo(-650, TRACK_Z); g.lineTo(650, TRACK_Z); g.stroke();
+  if (s > 1.2) { g.strokeStyle = '#4a4a4a'; g.lineWidth = .25; for (const o of [-.75, .75]) { g.beginPath(); g.moveTo(-650, TRACK_Z + o); g.lineTo(650, TRACK_Z + o); g.stroke(); } }
+  // the plaza, the park and the path to town
+  R(PLAZA.x0, PLAZA.z0, PLAZA.x1, PLAZA.z1, '#e3e4e1'); R(PARK.x0, PARK.z0, PARK.x1, PARK.z1, '#7fbf5a'); R(-9, -83, 9, -68, '#d6d2c8');
+  // the stadium road and its middle line
+  const RD = STAD.RD; R(RD.x - RD.hw - 3, STAD.road1, RD.x + RD.hw + 3, RD.z0, '#cfcac0'); R(RD.x - RD.hw, STAD.road1, RD.x + RD.hw, RD.z0, '#55585d');
+  g.strokeStyle = '#f4d35e'; g.lineWidth = Math.max(.3, 1.2 * px); g.setLineDash([6, 8]); g.beginPath(); g.moveTo(RD.x, RD.z0); g.lineTo(RD.x, STAD.road1); g.stroke(); g.setLineDash([]);
+  // the town: roads, then pavements, then buildings
+  R(CITY.x0, CITY.z0, CITY.x1, CITY.z1, '#55585d');
+  const half = CITY.road / 2;
+  for (let i = 0; i < CITY.xs.length - 1; i++) for (let j = 0; j < CITY.zs.length - 1; j++) {
+    const x0 = CITY.xs[i] + half, x1 = CITY.xs[i + 1] - half, z1 = CITY.zs[j] - half, z0 = CITY.zs[j + 1] + half;
+    R(x0, z0, x1, z1, '#cfcac0');
+  }
+  if (s > .35) {
+    g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = Math.max(.25, .8 * px); g.setLineDash([3, 4]);
+    for (const x of CITY.xs) { g.beginPath(); g.moveTo(x, CITY.z1); g.lineTo(x, CITY.z0); g.stroke(); }
+    for (const z of CITY.zs) { g.beginPath(); g.moveTo(CITY.x0, z); g.lineTo(CITY.x1, z); g.stroke(); }
+    g.setLineDash([]);
+  }
+  const sh = Math.min(3, 1.5 * px * 2);
+  for (const b of MAPD.built) {
+    const t = clamp((b.H - 12) / 150, 0, 1), L = 74 - t * 30;
+    if (s > .5) R(b.x - b.w / 2 + sh, b.z - b.d / 2 + sh, b.x + b.w / 2 + sh, b.z + b.d / 2 + sh, 'rgba(0,0,0,.18)');
+    R(b.x - b.w / 2, b.z - b.d / 2, b.x + b.w / 2, b.z + b.d / 2, `hsl(215,14%,${L}%)`);
+    if (s > .9) { g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = px; g.strokeRect(b.x - b.w / 2, b.z - b.d / 2, b.w, b.d); }
+  }
+  // the gas station: its lot, the shop, the roof over the pumps and the pumps
+  R(-158, -128, -131, -101, '#bdbab2'); R(-157.5, -127.5, -141.5, -118, '#e8e3d6');
+  g.fillStyle = 'rgba(214,40,40,.82)'; g.fillRect(-153, -112.5, 18, 10.9);
+  if (s > 1.4) { g.fillStyle = '#fff'; for (const x of [-149, -144, -139]) { g.beginPath(); g.arc(x, -106.8, .7, 0, 7); g.fill(); } }
+  // the research lab
+  rr(LAB.X0, LAB.Z0 - LAB.D, LAB.W, LAB.D, 1.2, '#e9f3fb', '#3aa0e0', 2);
+  // the stadium: its grounds, car parks, the outside of the stands, the stands and the pitch
+  const SX = STAD.X, SZ = STAD.Z;
+  R(SX - STAD.CX, SZ - STAD.CZ, SX + STAD.CX, SZ + STAD.CZ, '#c9c6bf');
+  for (const k of [-1, 1]) R(SX + k * 145 - (k > 0 ? 40 : 0), SZ + 100, SX + k * 145 + (k > 0 ? 0 : 40), SZ + 150, '#8b8e93');
+  R(SX - 70, SZ + 92, SX + 70, SZ + 162, '#dcd6c8');
+  const A = STAD.A, B = STAD.B, O = STAD.OUT;
+  rr(SX - A - O, SZ - B - O, 2 * (A + O), 2 * (B + O), STAD.RC + O, '#e4e6ea', '#9aa0a8', 1.5);
+  rr(SX - A - O * .55, SZ - B - O * .55, 2 * (A + O * .55), 2 * (B + O * .55), STAD.RC + O * .55, '#c43c3c');
+  rr(SX - A, SZ - B, 2 * A, 2 * B, STAD.RC, '#3f9c48');
+  if (s > .45) {
+    g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = Math.max(.3, .9 * px);
+    g.strokeRect(SX - 52.5, SZ - 34, 105, 68); g.beginPath(); g.moveTo(SX, SZ - 34); g.lineTo(SX, SZ + 34); g.stroke();
+    g.beginPath(); g.arc(SX, SZ, 9.15, 0, 7); g.stroke();
+    for (const k of [-1, 1]) g.strokeRect(SX + k * 52.5 - (k > 0 ? 16.5 : 0), SZ - 20.15, 16.5, 40.3);
+  }
+  // the proving ground's landmarks
+  if (s > 1.1) {
+    const dot = (p, r, col) => { g.fillStyle = col; g.beginPath(); g.arc(p.x, p.z, r, 0, 7); g.fill(); };
+    dot(TP, 2.6, '#2a7fd6'); dot(LP, 2.2, '#f2c12e'); dot(TARGET, 1.6, '#d63a3a'); dot(BAG, .8, '#b2342c'); dot(FAN, 3, '#6c7680');
+    R(TOWER.x - 3, TOWER.z - 3, TOWER.x + 3, TOWER.z + 3, '#8a8f94'); R(-14.5, -58.5, -9.5, -53.5, '#a99f90'); R(21, -60.25, 39, -59.75, '#a5523a');
+    R(-9, -33.5, 5, -26.5, '#1f3a66'); R(-5.5, -33.5 + 1, 1.5, -26.5 - 1, '#d6dade'); R(CR.x - 1.6, CR.z - 1.6, CR.x + 1.6, CR.z + 1.6, '#b98a4e');
+    R(SEESAW.x - 3, SEESAW.z - .3, SEESAW.x + 3, SEESAW.z + .3, '#c78a2c'); R(WORKSITE.x - 4, WORKSITE.z - 2, WORKSITE.x + 4, WORKSITE.z + 2, '#d49a5a');
+  }
+};
+// the names on the map: big places always, the yard's things when you are close enough to read them
+MAP.LABELS = [
+  { t: 'Town', x: 0, z: -250, min: 0, max: .55, big: 1 },
+  { t: 'Plaza', x: 18, z: -20, min: 0, max: 99, big: 1 },
+  { t: 'Gas station', x: -144.5, z: -97, min: .5, max: 99, icon: '⛽' },
+  { t: 'Research lab', x: -15.5, z: -103, min: .5, max: 99, icon: '⚛' },
+  { t: 'World Cup stadium', x: STAD.X, z: STAD.Z, min: 0, max: 99, big: 1, icon: '🏆' },
+  { t: 'Stadium road', x: STAD.X + 26, z: -2000, min: 0, max: 2.5, side: 1 },
+  { t: 'Railway', x: -300, z: TRACK_Z - 6, min: .45, max: 99 },
+  { t: 'Park', x: -39, z: 20, min: 1.3, max: 99 },
+  { t: 'Trampoline', x: TP.x, z: TP.z + 4.5, min: 2.2, max: 99 },
+  { t: 'Launch pad', x: LP.x, z: LP.z + 4, min: 2.2, max: 99 },
+  { t: 'Target', x: TARGET.x, z: TARGET.z + 3.2, min: 2.6, max: 99 },
+  { t: 'Giant fan', x: FAN.x, z: FAN.z - 4.6, min: 2.2, max: 99 },
+  { t: 'Climbing tower', x: TOWER.x, z: TOWER.z - 5, min: 2, max: 99 },
+  { t: 'Stone tower', x: -12, z: -61, min: 2.2, max: 99 },
+  { t: 'Boxing ring', x: -2, z: -36, min: 2.2, max: 99 },
+  { t: 'Building site', x: WORKSITE.x, z: WORKSITE.z - 4, min: 2.2, max: 99 },
+  { t: 'Punching bag', x: BAG.x, z: BAG.z + 2.6, min: 3.2, max: 99 },
+  { t: 'Seesaw', x: SEESAW.x, z: SEESAW.z + 2.4, min: 3.2, max: 99 },
+  { t: 'Crates', x: CR.x, z: CR.z + 3.2, min: 3.2, max: 99 },
+  { t: 'Grill', x: GRILL.x, z: GRILL.z + 2.4, min: 3.2, max: 99 },
+  { t: 'Car park', x: STAD.X - 125, z: STAD.Z + 125, min: 1.2, max: 99 },
+  { t: 'Car park', x: STAD.X + 125, z: STAD.Z + 125, min: 1.2, max: 99 },
+];
+MAP.ORDER = MAP.LABELS.map((L, i) => [L, i]).sort((a, b) => (b[0].big || 0) - (a[0].big || 0) || (b[0].icon ? 1 : 0) - (a[0].icon ? 1 : 0) || a[1] - b[1]).map(a => a[0]);
+MAP.label = (g, text, X, Y, big, icon, used) => {
+  const t = icon ? icon + ' ' + text : text;
+  g.font = big ? '800 17px Barlow,system-ui,sans-serif' : '700 13px Barlow,system-ui,sans-serif';
+  if (used) {
+    const w = g.measureText(t).width / 2 + 4, h = big ? 12 : 10;
+    const free = (x, y) => { for (const r of used) if (x - w < r[2] && x + w > r[0] && y - h < r[3] && y + h > r[1]) return false; return true; };
+    const at = [[0, 0], [w + 10, 0], [-w - 10, 0], [0, -2 * h - 4], [0, 2 * h + 4]].find(([dx, dy]) => free(X + dx, Y + dy));
+    if (!at) return false; X += at[0]; Y += at[1]; used.push([X - w, Y - h, X + w, Y + h]);
+  }
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+  g.lineWidth = big ? 5 : 4; g.strokeStyle = 'rgba(20,28,38,.85)'; g.strokeText(t, X, Y); g.fillStyle = '#fff'; g.fillText(t, X, Y);
+  return true;
+};
+// ---- each frame while it is open: the parts above, then everything that moves, then the names
+MAP.draw = force => {
+  if (!MAP.open) return;
+  const now = performance.now();
+  if (!force && now - MAP.last < 50) return; MAP.last = now;
+  MAP.size();
+  const me = MAP.me();
+  if (MAP.follow && me && !MAP.pts.size) { if (Math.abs(me.x - MAP.cx) * MAP.s > .5 || Math.abs(me.z - MAP.cz) * MAP.s > .5) { MAP.cx = me.x; MAP.cz = me.z; MAP.dirty = true; } }
+  const key = [MAP.cx.toFixed(2), MAP.cz.toFixed(2), MAP.s.toFixed(4), MAP.w, MAP.h, MAP.dpr].join();
+  if (MAP.dirty || key !== MAP.statKey) { MAP.drawStatic(); MAP.statKey = key; MAP.dirty = false; }
+  const g = MAP.g, dpr = MAP.dpr, s = MAP.s, W = MAP.w, H = MAP.h;
+  g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(MAP.stat, 0, 0);
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const S = (x, z) => [W / 2 + (x - MAP.cx) * s, H / 2 + (z - MAP.cz) * s], on = (X, Y, m = 30) => X > -m && Y > -m && X < W + m && Y < H + m;
+  // animals and people when you are close enough to see them
+  if (s > 1.6) {
+    for (const a of ANIMALS) { const p = a.body.position; if (p.x > 900) continue; const [X, Y] = S(p.x, p.z); if (!on(X, Y)) continue; g.fillStyle = a.kind === 'dog' ? '#8a5a2b' : a.kind === 'cat' ? '#f0a04b' : '#9aa3ad'; g.beginPath(); g.arc(X, Y, 2.6, 0, 7); g.fill(); }
+    for (const d of dummies) {
+      if (d === player || d.gone) continue; const p = d.parts.pelvis.position; if (p.x > 900) continue;
+      const [X, Y] = S(p.x, p.z); if (!on(X, Y)) continue;
+      g.fillStyle = d.dead ? '#5a1d1d' : d.ko ? '#8d8d8d' : '#f7f7f2'; g.strokeStyle = 'rgba(30,40,55,.9)'; g.lineWidth = 1.4;
+      g.beginPath(); g.arc(X, Y, 3.3, 0, 7); g.fill(); g.stroke();
+    }
+  }
+  // the cars: little boxes in their own colours, pointing the way they face
+  for (const c of CARS) {
+    const p = c.body.position; if (p.x > 900) continue; const [X, Y] = S(p.x, p.z); if (!on(X, Y)) continue;
+    const q = c.body.quaternion, fx = 2 * (q.x * q.z + q.w * q.y), fz = 1 - 2 * (q.x * q.x + q.y * q.y), k = Math.max(1, s);
+    const lw = Math.max(6, 1.9 * k), ll = Math.max(11, 4.4 * k);
+    g.save(); g.translate(X, Y); g.rotate(Math.atan2(fz, fx));
+    g.fillStyle = c.dead ? '#444' : '#d8342c'; g.strokeStyle = c === DRIVE.car ? '#ffc21a' : 'rgba(20,20,20,.85)'; g.lineWidth = c === DRIVE.car ? 2.5 : 1.3;
+    g.beginPath(); g.roundRect(-ll / 2, -lw / 2, ll, lw, 2); g.fill(); g.stroke();
+    g.fillStyle = 'rgba(190,225,255,.9)'; g.fillRect(ll * .08, -lw / 2 + 1.5, ll * .18, lw - 3);
+    g.restore();
+  }
+  // the names, the most important first, where the buttons, the words at the top, you and the marker leave room
+  const used = [], rb = MAP.el.root.getBoundingClientRect();
+  for (const el of [$('#mapX'), MAP.el.info.parentNode, $('#mapZoom')]) { const q = el.getBoundingClientRect(); used.push([q.left - rb.left - 4, q.top - rb.top - 4, q.right - rb.left + 4, q.bottom - rb.top + 4]); }
+  used.push([W - 60 - MAP.inset.r, H - 62 - MAP.inset.b, W, H], [0, H - 48 - MAP.inset.b, 150 + MAP.inset.l, H]);
+  if (me) { const [X, Y] = S(me.x, me.z); used.push([X - 17, Y - 17, X + 17, Y + 17]); }
+  if (MAP.pin) { const [X, Y] = S(MAP.pin.x, MAP.pin.z); used.push([X - 13, Y - 38, X + 13, Y + 2]); }
+  for (const L of MAP.ORDER) {
+    if (s < L.min || s > L.max) continue;
+    const [X, Y] = S(L.x, L.z); if (!on(X, Y, 80)) continue;
+    if (L.side) { const h = g.measureText(L.t).width / 2 + 8; if (used.some(r => X - 9 < r[2] && X + 9 > r[0] && Y - h < r[3] && Y + h > r[1])) continue; used.push([X - 9, Y - h, X + 9, Y + h]); g.save(); g.translate(X, Y); g.rotate(-Math.PI / 2); MAP.label(g, L.t, 0, 0, 0, L.icon); g.restore(); }
+    else MAP.label(g, L.t, X, Y, L.big, L.icon, used);
+  }
+  // your marker
+  if (MAP.pin) {
+    const [X, Y] = S(MAP.pin.x, MAP.pin.z);
+    g.fillStyle = '#ff3b30'; g.strokeStyle = '#fff'; g.lineWidth = 2.5;
+    g.beginPath(); g.moveTo(X, Y); g.bezierCurveTo(X - 4, Y - 10, X - 12, Y - 15, X - 12, Y - 24); g.arc(X, Y - 24, 12, Math.PI, 0); g.bezierCurveTo(X + 12, Y - 15, X + 4, Y - 10, X, Y); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(X, Y - 24, 4.5, 0, 7); g.fill();
+  }
+  // you: an arrow the way you look (or the way the car points), always on top
+  if (me) {
+    let [X, Y] = S(me.x, me.z); const out = !on(X, Y, -14);
+    X = clamp(X, 18, W - 18); Y = clamp(Y, 18, H - 18);
+    g.save(); g.translate(X, Y); g.rotate(Math.atan2(me.fz, me.fx));
+    g.fillStyle = 'rgba(42,140,255,.22)'; g.beginPath(); g.arc(0, 0, 20, 0, 7); g.fill();
+    g.fillStyle = '#2a8cff'; g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.lineJoin = 'round';
+    g.beginPath(); g.moveTo(13, 0); g.lineTo(-9, -9); g.lineTo(-4, 0); g.lineTo(-9, 9); g.closePath(); g.fill(); g.stroke();
+    g.restore();
+    if (out) MAP.label(g, 'You', X, Y + 26);
+  }
+  // a scale bar at the bottom left, and the way north (down: the town is south of the plaza) at the bottom right
+  {
+    const cx = W - 34 - MAP.inset.r, cy = H - 36 - MAP.inset.b;
+    g.fillStyle = 'rgba(20,28,38,.72)'; g.beginPath(); g.arc(cx, cy, 20, 0, 7); g.fill();
+    g.fillStyle = '#ff5a4f'; g.beginPath(); g.moveTo(cx, cy + 15); g.lineTo(cx - 6, cy + 1); g.lineTo(cx + 6, cy + 1); g.closePath(); g.fill();
+    g.fillStyle = '#e8ecf0'; g.beginPath(); g.moveTo(cx, cy - 15); g.lineTo(cx - 6, cy - 1); g.lineTo(cx + 6, cy - 1); g.closePath(); g.fill();
+    g.font = '800 11px Barlow,system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText('N', cx + 13, cy + 12);
+  }
+  {
+    const want = 110 / s, steps = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000], m = steps.reduce((a, b) => b <= want ? b : a, 1), len = m * s;
+    const x0 = 16 + MAP.inset.l, y0 = H - 22 - MAP.inset.b;
+    g.strokeStyle = 'rgba(20,28,38,.85)'; g.lineWidth = 6; g.lineCap = 'round'; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x0 + len, y0); g.stroke();
+    g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x0 + len, y0); g.stroke(); g.lineCap = 'butt';
+    g.font = '700 12px Barlow,system-ui,sans-serif'; g.textAlign = 'left'; g.textBaseline = 'bottom'; g.lineWidth = 3.5; g.strokeStyle = 'rgba(20,28,38,.85)';
+    const tx = m >= 1000 ? m / 1000 + ' km' : m + ' m'; g.strokeText(tx, x0, y0 - 6); g.fillStyle = '#fff'; g.fillText(tx, x0, y0 - 6);
+  }
+  // the words at the bottom: where you are and how far the marker is
+  if (me) {
+    const where = me.under ? 'Secret lab (underground)' : MAP.area(me.x, me.z);
+    let txt = 'You: ' + where;
+    if (MAP.pin) { const dd = Math.hypot(MAP.pin.x - me.x, MAP.pin.z - me.z); txt += ' · Marker ' + (dd >= 1000 ? (dd / 1000).toFixed(1) + ' km' : Math.round(dd) + ' m'); }
+    if (txt !== MAP.infoTxt) { MAP.infoTxt = txt; MAP.el.info.textContent = txt; }
+    const hint = MAP.pin ? 'Tap the marker to take it away' : 'Drag to move · pinch to zoom · tap to set a marker';
+    if (hint !== MAP.hintTxt) { MAP.hintTxt = hint; MAP.el.hint.textContent = hint; }
+  }
+};
+MAP.inset = { l: 0, r: 0, b: 0 };
+// ---- dragging, pinching, the wheel and taps
+{
+  const cv = MAP.el.cv;
+  const xy = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  cv.addEventListener('pointerdown', e => {
+    e.preventDefault(); e.stopPropagation(); try { cv.setPointerCapture(e.pointerId); } catch (er) {}
+    const [X, Y] = xy(e); MAP.pts.set(e.pointerId, { X, Y });
+    if (MAP.pts.size === 1) MAP.tap = { id: e.pointerId, X, Y, t: performance.now() };
+    else { MAP.tap = null; const [a, b] = [...MAP.pts.values()]; MAP.pinch = { d: Math.hypot(a.X - b.X, a.Y - b.Y) || 1 }; }
+  });
+  cv.addEventListener('pointermove', e => {
+    const p = MAP.pts.get(e.pointerId); if (!p) return; e.preventDefault();
+    const [X, Y] = xy(e), dx = X - p.X, dy = Y - p.Y;
+    if (MAP.pts.size === 1) {
+      if (MAP.tap && Math.hypot(X - MAP.tap.X, Y - MAP.tap.Y) < 9) return;
+      MAP.tap = null; MAP.follow = false; MAP.cx -= dx / MAP.s; MAP.cz -= dy / MAP.s; MAP.keepIn();
+      p.X = X; p.Y = Y; MAP.dirty = true; MAP.draw(true); return;
+    }
+    p.X = X; p.Y = Y;
+    const [a, b] = [...MAP.pts.values()], d = Math.hypot(a.X - b.X, a.Y - b.Y) || 1, mx = (a.X + b.X) / 2, my = (a.Y + b.Y) / 2;
+    if (MAP.pinch) { MAP.follow = false; MAP.cx -= dx / 2 / MAP.s; MAP.cz -= dy / 2 / MAP.s; MAP.zoomAt(d / MAP.pinch.d, mx, my); MAP.pinch.d = d; MAP.draw(true); }
+  });
+  const up = e => {
+    if (!MAP.pts.has(e.pointerId)) return; MAP.pts.delete(e.pointerId);
+    if (MAP.pts.size < 2) MAP.pinch = null;
+    const t = MAP.tap; MAP.tap = null;
+    if (e.type === 'pointerup' && t && t.id === e.pointerId && performance.now() - t.t < 600) {
+      const [X, Y] = xy(e);
+      if (MAP.pin) { const [PX, PY] = MAP.toScreen(MAP.pin.x, MAP.pin.z); if (Math.hypot(X - PX, Y - PY + 18) < 26) { MAP.setPin(null); MAP.draw(true); return; } }
+      const [wx, wz] = MAP.toWorld(X, Y);
+      if (STAD.inWorld(wx, wz)) { MAP.setPin(wx, wz); MAP.draw(true); }
+    }
+  };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  cv.addEventListener('wheel', e => { e.preventDefault(); const [X, Y] = xy(e); MAP.follow = false; MAP.zoomAt(Math.exp(-e.deltaY * .0015), X, Y); MAP.draw(true); }, { passive: false });
+  MAP.el.root.addEventListener('pointerdown', e => e.stopPropagation());
+  MAP.el.root.addEventListener('contextmenu', e => e.preventDefault());
+  onPress($('#mapX'), () => MAP.show(false));
+  onPress($('#mapIn'), () => { MAP.zoomAt(1.6, MAP.w / 2, MAP.h / 2); MAP.draw(true); });
+  onPress($('#mapOut'), () => { MAP.zoomAt(1 / 1.6, MAP.w / 2, MAP.h / 2); MAP.draw(true); });
+  onPress($('#mapMe'), () => { MAP.centreMe(Math.max(MAP.s, 1.2)); MAP.draw(true); });
+  onPress($('#mapAll'), () => { MAP.showAll(); MAP.draw(true); });
+  onPress(MAP.el.btn, () => { initAudio(); MAP.show(!MAP.open); });
+  onPress(MAP.el.dbtn, () => MAP.show(!MAP.open));
+  addEventListener('keydown', e => {
+    const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+    if (e.code === 'KeyN' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); MAP.show(!MAP.open); }
+    else if (e.code === 'Escape' && MAP.open) { e.preventDefault(); MAP.show(false); }
+  });
+  addEventListener('resize', () => { if (MAP.open) { MAP.size(); MAP.draw(true); } });
+}
+// ---- the marker in the world: a tall red beam you can see from far off, and a ring on the ground
+MAP.beam = null;
+MAP.setPin = (x, z) => {
+  if (x == null) { MAP.pin = null; if (MAP.beam) MAP.beam.visible = false; MAP.badge(); return; }
+  MAP.pin = { x, z };
+  if (!MAP.beam) {
+    const b = new THREE.Group(), mat = new THREE.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: .42, depthWrite: false, depthTest: false, fog: false, side: THREE.DoubleSide });
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(.7, .7, 420, 14, 1, true), mat); col.position.y = 210;
+    const core = new THREE.Mesh(new THREE.CylinderGeometry(.22, .22, 420, 8, 1, true), new THREE.MeshBasicMaterial({ color: 0xffe0dc, transparent: true, opacity: .8, depthWrite: false, depthTest: false, fog: false }));
+    core.position.y = 210;
+    const ring = new THREE.Mesh(new THREE.RingGeometry(2.2, 3, 40), new THREE.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: .8, depthWrite: false, fog: false, side: THREE.DoubleSide }));
+    ring.rotation.x = -Math.PI / 2; ring.position.y = .06;
+    // the beam shows through buildings, like a waypoint; the ring on the ground does not
+    for (const m of [col, core, ring]) { m.renderOrder = m === ring ? 5 : 999; m.frustumCulled = false; b.add(m); }
+    b.userData.ring = ring; b.userData.cols = [col, core]; scene.add(b); MAP.beam = b;
+  }
+  MAP.beam.visible = true; MAP.badge(); toast('Marker set: follow the red beam', 'small');
+};
+// how far the marker is, on the Map buttons
+MAP.badge = () => {
+  for (const b of [MAP.el.btn, MAP.el.dbtn]) {
+    let k = b.querySelector('.mapBadge');
+    if (!MAP.pin) { if (k) k.hidden = true; continue; }
+    if (!k) { k = document.createElement('i'); k.className = 'mapBadge'; b.append(k); }
+    k.hidden = false;
+  }
+};
+MAP.tick = dt => {
+  if (MAP.open) MAP.draw();
+  if (!MAP.pin || !MAP.beam) return;
+  const m = MAP.me(); if (!m) return;
+  const dd = Math.hypot(MAP.pin.x - m.x, MAP.pin.z - m.z);
+  // past the far end of the view, the beam stands nearer you on the same line, so it is still there to follow
+  const cp = camera.position, vx = MAP.pin.x - cp.x, vz = MAP.pin.z - cp.z, cd = Math.hypot(vx, vz), k = cd > 1500 ? 1500 / cd : 1;
+  MAP.beam.position.set(cp.x + vx * k, 0, cp.z + vz * k);
+  // as wide on the screen far off as near: about six pixels on a phone
+  const w = Math.max(1, cd * k / 70); for (const c of MAP.beam.userData.cols) c.scale.set(w, 1, w);
+  MAP.beam.userData.ring.visible = k === 1;
+  MAP.beam.visible = !m.under;
+  const t = (simT * 2) % 1; MAP.beam.userData.ring.scale.setScalar(1 + t * .25);
+  const txt = dd >= 1000 ? (dd / 1000).toFixed(1) + 'km' : Math.round(dd) + 'm';
+  if (txt !== MAP.badgeTxt) { MAP.badgeTxt = txt; for (const b of [MAP.el.btn, MAP.el.dbtn]) { const k2 = b.querySelector('.mapBadge'); if (k2) k2.textContent = txt; } }
+  if (dd < 6 && !m.under) { MAP.setPin(null); toast('You made it to your marker!'); sfx.ding(); }
+};
+
 renderTools(); updateKO(); spawnStart(); resize(); setView(fp); showTip(); loadModels(); setScanTab(anaTab);
 placeCamera(0); renderView(); warmUp();
 window.__flopReady = true; $('#load').remove();
