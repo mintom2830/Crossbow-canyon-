@@ -20,6 +20,7 @@ The people's 3D models are in `flop-lab/models/`, so serve the `flop-lab` folder
     - You can still jump for a moment after running off an edge, and a jump pressed just before landing still happens.
     - A fall hurts or knocks you down from the same height as before.
   - **In a fist fight** your footwork stays at the old careful pace.
+  - **Bumping into things:** on your feet, running or jumping into a wall just stops you. People you run into fall over but are never knocked out by it.
   - **The camera** keeps right up with you instead of trailing behind, and rises gently with a jump.
   - **Trees:** leaves and trunks between the camera and you thin out so they never hide you, and leaves right in front of the camera vanish.
   - Every button answers the moment a finger lands on it, so you can tap Run, Jump, Crouch, Aim or any other button while one thumb is on the stick, on Fire or dragging the view. (A phone only sends a normal tap while no other finger is on the screen, which is why buttons used to ignore you while you walked or shot.)
