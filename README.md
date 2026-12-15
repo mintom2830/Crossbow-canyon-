@@ -169,12 +169,54 @@ The people's 3D models are in `flop-lab/models/`, so serve the `flop-lab` folder
 - The body scanner shows a simple body diagram with each part's condition, plus stamina, balance and heart rate. It also lists the effects of injuries: a limp from a hurt leg, dizziness after a knock to the head, a weak arm, and being winded. Injuries heal over time, and faster while sitting. Nothing is graphic.
 - The scanner's tabs go inside whoever is scanned: Bones (31 named bones, front and back), Joints (cartilage, ligaments, tendons, fascia, joint capsules, synovial membrane and fluid, menisci, bursae, discs, periosteum, marrow), Muscles (37, front and back), Organs (32, grouped by body system), Nerves, Fat and soft tissue, Skin (its three layers, glands, follicles and cells), Layers (the trunk from the organs out to the clothes) and Build (which parts of a realistic 3D human this game really simulates). Tap a name or the picture to see what it does and how that part of this person is doing right now. Each structure takes the colour of the part it sits in, the heart beats at the person's heart rate, the lungs move with their breathing, and the skin shows their own skin tone and hair colour. The people in the yard look the same as always; none of this is drawn on them. Reproductive organs are left out: this is an all-ages slapstick game.
 
+### The research lab
+
+The first building on the left as you walk into town from the plaza is a two-storey research lab, where a tall office block used to stand. It's built from the concept picture: white panelled walls on a dark base, yellow bands, glowing blue windows and a turning atom over the door.
+
+- **Outside:**
+  - Glass doors slide open when someone comes near.
+  - A tall glass DNA tank out front glows blue round a turning double helix, with bubbles rising through it.
+  - Pipes run up the walls, with security cameras, planters, a bench, a bike rack and warning beacons.
+  - On the roof, fans spin in their boxes and a satellite dish turns beside a blinking aerial.
+- **Every room can be walked into:**
+  - **Ground floor:** the lobby with its reception desk, the medical bay, the chemistry room, the main lab in the tall hall, the physics lab and the storeroom.
+  - **Upstairs** (by the stairs or the lift): the break room, the control and security room, the robotics room and the creature lab.
+  - **Secret lab:** under the storeroom, reached by a hidden lever and a lift.
+  - The doors open by themselves, and the lift goes up and down between the floors.
+- **The Use button works whatever machine you're next to:**
+  - The **healing pod** heals you.
+  - The **DNA scanner** reads out a silly result.
+  - The **chemical mixer** gives you glowing goo, foams over, or blows up in a cartoon bang that knocks people over.
+  - The **gravity ring** in the physics lab switches between zero, heavy and upside-down gravity for everything inside it.
+  - The **coffee machine** fills your energy, and the **snack machine** gives you a snack.
+  - The **robot** waves and dances, and sometimes goes haywire.
+  - In the creature lab you can **feed the creature**. Tap its glass three times and the tank breaks: the creature gets loose and the creature biologist chases it down. It never gets hurt.
+  - The **alarm button** in the control room makes the alarm ring and the lights flash, and everyone heads out the front until the safety chief turns it off. The control room's screens show the security cameras.
+  - In the secret lab, the **reactor core** can be overloaded until it blows (and resets itself), and the **cloning pods** make up to three copies of you.
+- **Things to knock about:** glass jars on the benches break when they're hit, knocked off or shot, and spill puddles that spread and fade. Crates, carts and bouncy balls move with real physics.
+- **Ten scientists work there**, each a Meshy-made model with their own look, voice, personality and set of jobs (`lab_*.glb`):
+  - Prof. Otto Kessler, the lab director
+  - Dr. Ben Hollis, robotics engineer
+  - Dr. Finn Larsen, physicist
+  - Dr. Adam Reyes, geneticist
+  - Dr. Jay Okafor, chemist
+  - Dr. Pia Moreno, creature biologist
+  - Dr. Clara Voss, the lab doctor
+  - Toby Marsh, the intern
+  - Nadia Sorel, safety and security chief
+  - Gus Ferreira, facilities engineer
+- **What they do:**
+  - They work at computers, microscopes and machines, run experiments, sit down for a coffee in the break room, go up and down the stairs, and look in on each other.
+  - They jump when something breaks or blows up, and go to help anyone who falls.
+  - You can talk to every one of them with the mic or by typing, like anyone else. They know the lab's rooms and machines: ask one to go to the break room, or to use the healing pod, and they go and do it.
+- **Speed:** only the scientists on a floor you can see move in the physics. The rest rest out of sight while their day goes on, and come back by the stairs or the lift when their next job is near you, so the lab stays quick on phones.
+
 ### Talking to people
 
 - **Hold the mic** (or hold M) and speak, then let go to send. While it listens, the mic glows and sound waves move with your voice, and what it hears shows on screen as you speak. Tap **Type** (the chat bubble, or press Enter) to type instead.
 - The person you're facing answers, or the one you name ("Nia, come here"). They turn to look at you, their mouth moves with the words, their face shows how they feel, and what they say shows as a subtitle. Each person has their own voice; **Voices on/off** in the typing bar turns the speech off and keeps the subtitles.
 - Everyone has a **name, a personality, feelings and a memory of you**. They remember your name if you tell them, what you've told them, and how much they trust you, and this is kept in the browser between visits. People who chat with each other pass your name on.
-- They **do what you ask** if they want to, using the same bodies and physics as everything else: follow me, come here, stay, sit down, run away, jump on the trampoline, jump, pick up that box, bring it to me, drop it, throw it, push that, go to a place (the trampoline, the tower, the gas station and more), are you hurt? (they hold where it hurts), help someone who's down, and fight me. "That" means whatever you're looking at. They can say no: when they're scared or angry with you, badly hurt, or it can't be done.
+- They **do what you ask** if they want to, using the same bodies and physics as everything else: follow me, come here, stay, sit down, run away, jump on the trampoline, jump, pick up that box, bring it to me, drop it, throw it, push that, go to a place (the trampoline, the tower, the gas station, a room in the lab and more), use a machine in the lab, are you hurt? (they hold where it hurts), help someone who's down, and fight me. "That" means whatever you're looking at. They can say no: when they're scared or angry with you, badly hurt, or it can't be done.
 - **Feelings:** happiness, sadness, anger, fear, surprise, confusion and pain rise and fade. Pushing, hitting or knocking someone over makes them angry or scared depending on who they are, and they say so; they get surprised and look when someone nearby falls, and a kind one goes over to help. Show-offs and curious people go and bounce on the trampoline or kick a ball about on their own, and people greet you when you come back.
 - **Where the answers come from:**
   - In the published version, people answer with Claude. What you say, and what that person can see and remembers, is sent to Claude, and the answer comes back as words, a feeling and one action. The microphone is only on while you hold the mic.
@@ -216,6 +258,7 @@ npm start             # then open http://localhost:8080
   - about 50 buildings of stone, brick and glass, taller towards the middle of town, with shop fronts at street level, roofs with plant rooms, and setbacks on the tallest; the tower in the middle is 168 m with a mast on top
   - you can walk the streets and run into the walls; anything thrown hard enough can land on a roof
   - a gas station on the first street in, to the west, with pumps, a shop and an attendant
+  - a research lab, the first building on the left as you come into town, with ten scientists at work inside
 - The world is three times as wide as before: trees spread much further out, the hills sit far back in the haze, you can see about twice as far, and the railway runs a long way in both directions.
 - Loose props have real weight, friction and bounce. Balls bounce, barrels thud, and chairs slide further on ice than on rubber.
 
@@ -229,4 +272,5 @@ npm start             # then open http://localhost:8080
 - While the welcome card is up, everything that only appears later (the guns, their aura, the muzzle flash, blood, the cast) is drawn once out of sight, so nothing freezes the game the first time it shows up.
 - The buttons don't blur the game behind them, which made phones stutter.
 - Animals far enough away to be only a few pixels across (dogs past 110 m, cats past 95 m, pigeons past 70 m) aren't drawn. Lamp glows on every car are drawn together in one batch.
+- The physics sorts things by their actual box outlines rather than loose spheres round them, and keeps a list of only the pairs that are touching. That roughly halves the physics time everywhere.
 - Phones use a smaller shadow map. On slow devices the resolution steps down to keep the frame rate up, then sharpens again when there's time to spare.
