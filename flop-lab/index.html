@@ -3148,6 +3148,19 @@ Stad.group.visible = false; scene.add(Stad.group); Stad.group.add(Stad.inner);
   const AISLE = S.AISLE = new Set(); for (const k in sideIdx) { const L = sideIdx[k]; let m = L[Math.floor(L.length / 2)]; if (k === 'N' || k === 'S') m = L[Math.floor(L.length / 2) - 4]; AISLE.add(m); if (k === 'N' || k === 'S') AISLE.add(L[Math.floor(L.length / 2) + 3]); }
   const GATE = S.GATE = new Set(); for (const k of ['N', 'S', 'E', 'W']) { const L = sideIdx[k], m = L.length / 2; for (let i = m - (k === 'N' ? 2 : 1); i < m + (k === 'N' ? 2 : 1); i++) GATE.add(L[i]); }
   S.sideIdx = sideIdx; S.isTun = isTun;
+  // ---- the chairs: one every 62 cm along the back of each step, both tiers (not on the aisles' stairs or over the tunnels).
+  // A chair's seat is 45 cm up; the sitter's feet go on the front of the same step. [k, t, x, z, nx, nz] for row j
+  S.CH = { back: .06, pan: .4, h: .45, sit: .3, stand: .25, walk: .24 };
+  S.seatSpots = j => {
+    const r = rows[j], dp = r.d1 - S.CH.sit, out = []; let carry = .31;
+    for (let k = 0; k < NP; k++) {
+      if (isTun(k, r.d0) || isTun(k, r.d1)) { carry = .31; continue; }
+      const a = S.at(k, dp, 0), b = S.at(k, dp, 1), len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; let u = carry;
+      for (; u < len; u += .62) { const t = u / len; if (AISLE.has(k) && t > .32 && t < .68) continue; const p = S.at(k, dp, t); out.push([k, t, p[0], p[1], p[2], p[3]]); }
+      carry = u - len;
+    }
+    return out;
+  };
   const P = (k, d, t = 0) => S.at(k, d, t);
   // ---- triangles straight into arrays: a quad facing the way 'want' points
   const acc = () => ({ p: [], n: [], c: [], u: [], a: [] });
@@ -3190,15 +3203,6 @@ Stad.group.visible = false; scene.add(Stad.group); Stad.group.add(Stad.inner);
       flat(A, k, r.d0, r.d1, r.y, tc); face(A, k, r.d0, prevY, r.y, RISER, inw);
       // the aisle: a yellow edge on each step
       if (aisle) { const a = V(k, r.d0, r.y + .005, .45), b = V(k, r.d0, r.y + .005, .55), c = V(k, r.d1, r.y + .005, .55), d = V(k, r.d1, r.y + .005, .45); quad(A, a, b, c, d, 0xf2c230, up); }
-      // the crowd: a band standing on the back of each step with the painted fans on it (but not in the aisles)
-      if (!(r.tier === 0 && r.i < 3)) {
-        const d = r.d1 - .12, h = 1.18, segs = aisle ? [[0, .42], [.58, 1]] : [[0, 1]];
-        for (const [t0, t1] of segs) {
-          const a = V(k, d, r.y, t0), b = V(k, d, r.y, t1), c = V(k, d - .06, r.y + h, t1), e = V(k, d - .06, r.y + h, t0);
-          const s0 = (PER[k].s + (PER[(k + 1) % NP].s - PER[k].s || 4) * t0) * (1 + r.d0 / 60), s1 = (PER[k].s + (PER[(k + 1) % NP].s - PER[k].s || 4) * t1) * (1 + r.d0 / 60);
-          quad(T.crowd, a, b, c, e, SEATC[sec(k) % 4], inw, [s0 * 2, 0, s1 * 2, 0, s1 * 2, 1, s0 * 2, 1], [r.i + r.tier * 40, PER[k].s + (PER[(k + 1) % NP].s - PER[k].s || 4) * (t0 + t1) / 2]);
-        }
-      }
       prevY = r.y;
     }
     // the walkway between the tiers, its rail, and the upper tier's front wall with its purple band
@@ -3277,7 +3281,7 @@ Stad.group.visible = false; scene.add(Stad.group); Stad.group.add(Stad.inner);
     const g = new THREE.Group(); G.add(g);
     const m = new THREE.Mesh(geo(T.L), vc); m.castShadow = true; m.receiveShadow = true; g.add(m); m.userData.body = groundBody; pickables.push(m);
     const r = new THREE.Mesh(geo(T.roof), roofM); r.castShadow = true; r.receiveShadow = true; g.add(r);
-    const cr = new THREE.Mesh(geo(T.crowd, [['aRow', 2]]), crowdM); g.add(cr);
+    const cr = null;
     const gl = new THREE.Mesh(geo(T.glow), glowM); g.add(gl);
     const gs = new THREE.Mesh(geo(T.glass), glassM); g.add(gs);
     return { g, m, r, cr, gl, gs };
@@ -13575,7 +13579,7 @@ const FAN_ANIM = (() => {
       P.head = [.05 * S(f * TAU), 0, 0];
     } },
     wave: { n: 24, fps: 24, f(f, P) { CLIPS.idle.f(f, P); const s = S(f * TAU * 2); P.armR = [-.1, 0, -2.55]; P.foreR = [-.4, 0, -.6 * s]; P.head = [-.12, -.15, 0]; } },
-    sit: { n: 48, fps: 12, f(f, P) { sit(P, f); mir(P, 'arm', -.45, 0, .08); mir(P, 'fore', -.75, 0, -.05); P.head = [.04 * S(f * TAU * 2), .22 * S(f * TAU), 0]; } },
+    sit: { n: 48, fps: 12, f(f, P) { sit(P, f); mir(P, 'arm', -.22, 0, .12); mir(P, 'fore', -1.05, 0, -.1); P.head = [.04 * S(f * TAU * 2), .22 * S(f * TAU), 0]; } },
     sitCheer: { n: 24, fps: 24, f(f, P) {
       sit(P, f); const j = S(f * TAU * 2); P.r[1] += .05 * pos(j);
       P.armL = [-.3, 0, 2.55 + .3 * S(f * TAU * 2 + .4)]; P.armR = [-.3, 0, -2.55 - .3 * S(f * TAU * 2 + 1.3)]; P.foreL = [-.3 - .4 * pos(j), 0, 0]; P.foreR = [-.3 - .4 * pos(-j), 0, 0];
@@ -13805,7 +13809,7 @@ const Fans = { ready: false, list: [], live: new Set(), pool: {}, dead: [], corp
   const sOf = (k, t) => PER[k].s + sl(k) * t;
   const facePitch = p => Math.atan2(-p[2], -p[3]), faceOut = p => Math.atan2(p[2], p[3]);
   const seg = (k, d) => { const a = S.at(k, d, 0), b = S.at(k, d, 1); return Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; };
-  const rowY = d => d >= L2.d0 ? L2.y : rows[Math.max(0, Math.min(LO.n - 1, Math.floor((d - LO.d0) / LO.run)))].y;
+  const UPT = S.UP, rowY = d => d >= S.TOPW.d0 ? S.TOPW.y : d >= UPT.d0 ? rows[LO.n + Math.min(UPT.n - 1, Math.floor((d - UPT.d0) / UPT.run))].y : d >= L2.d1 ? UPT.y0 : d >= L2.d0 ? L2.y : rows[Math.max(0, Math.min(LO.n - 1, Math.floor((d - LO.d0) / LO.run)))].y;
   const tang = k => { const p = PER[k], q = PER[(k + 1) % NP], l = Math.hypot(q.x - p.x, q.z - p.z) || 1; return [(q.x - p.x) / l, (q.z - p.z) / l]; };
   const WALK = (L2.d0 + .56), CONC = 39.6, POSTW = 23.55;
   const zoneOf = (x, y, z) => { if (y < 4.6 && S.inRooms(x, z)) return 3; const d = S.dOf(x, z); if (d >= S.FAC.d0) return 2; if (d > S.CON.d && y < 4.6) return 1; return 0; };
@@ -13824,29 +13828,46 @@ const Fans = { ready: false, list: [], live: new Set(), pool: {}, dead: [], corp
     return best;
   };
 
-  // ---- the seats: eight rows at the front of the lower tier all round, and the VIP block (four rows above the tunnel)
-  const SEATS = [];
-  const addRow = (j, filter, vip) => {
-    const fr = rows[j], sr = rows[j + 1], dp = sr.d0 + .12; let carry = .31;
-    for (let k = 0; k < NP; k++) {
-      if (S.isTun(k, fr.d0) || S.isTun(k, sr.d0)) { carry = .31; continue; }
-      const len = seg(k, dp); let u = carry;
-      for (; u < len; u += .62) {
-        const t = u / len; if (S.AISLE.has(k) && t > .32 && t < .68) continue;
-        const p = S.at(k, dp, t); if (!filter(p)) continue;
-        SEATS.push({ k, t, j, dp, floor: fr.y, seatY: sr.y, x: p[0], z: p[1], home: facePitch(p), s: sOf(k, t), vip, by: null });
-      }
-      carry = u - len;
-    }
+  // ---- the seats: a chair on every step of both tiers (S.seatSpots). Who sits where is chosen further down: the students'
+  // block in the west end, the families' in the east end, the VIP block (four rows over the players' tunnel), and the
+  // rest from the front of the lower tier all round and the front of the upper tier along both sides
+  const CH = S.CH, TOPW = S.TOPW, SEATS = [], ALL = [];
+  const inVip = (x, z) => z > 0 && Math.abs(x) < 21;
+  for (let j = 0; j < rows.length; j++) { const r = rows[j];
+    for (const [k, t, x, z, nx, nz] of S.seatSpots(j)) ALL.push({ k, t, j, x, z, nx, nz, tier: r.tier, side: PER[k].side, vip: !r.tier && j >= 8 && j < 12 && inVip(x, z), se: null }); }
+  const mkSeat = c => {
+    if (c.se) return c.se; const r = rows[c.j], u = S.at(c.k, r.d0 + CH.stand, c.t);
+    const se = c.se = { k: c.k, t: c.t, j: c.j, dp: r.d1 - CH.sit, walk: r.d0 + CH.walk, floor: r.y, seatY: r.y + CH.h, x: c.x, z: c.z, ux: u[0], uz: u[1],
+      home: Math.atan2(-c.nx, -c.nz), s: sOf(c.k, c.t), vip: c.vip, tier: c.tier, ent: c.tier ? { d: TOPW.d0 + .5, y: TOPW.y } : { d: L2.d0 + .7, y: L2.y }, by: null };
+    SEATS.push(se); return se;
   };
-  const inVip = p => p[1] > 0 && Math.abs(p[0]) < 21;
-  for (let j = 0; j < 8; j++) addRow(j, p => true, false);
-  for (let j = 8; j < 12; j++) addRow(j, p => inVip(p), true);
-  // each seat: the nearest aisle it can reach along its row (and which way), worked out once
-  for (const se of SEATS) {
-    let best = null; for (const ka of AIS) { const r = rowDir(se.j, se.s, sOf(ka, .5)); if (r && (!best || r[0] < best[0])) best = [r[0], ka]; }
-    se.ak = best ? best[1] : AIS[0];
+  const seatAisle = se => { let best = null; for (const ka of AIS) { const r = rowDir(se.j, se.s, sOf(ka, .5)); if (r && (!best || r[0] < best[0])) best = [r[0], ka]; } se.ak = best ? best[1] : AIS[0]; };
+  // the chairs themselves: twelve meshes round the bowl (the camera draws only the slices it can see), a copy of one chair each
+  {
+    const P = [], Nn = [], C = [], I = [], w = .23;
+    const q = (a, b, c, d, n, sh) => { const o = P.length / 3, l = Math.hypot(...n); for (const v of [a, b, c, d]) { P.push(...v); Nn.push(n[0] / l, n[1] / l, n[2] / l); C.push(sh, sh, sh); } I.push(o, o + 1, o + 2, o, o + 2, o + 3); };
+    // (x along the row, y up, z towards the pitch; the sitter's spot at 0)
+    // (two thin plastic shells, seen from both sides: four triangles a chair, so 36,000 of them stay light to draw)
+    q([-w, .45, -.24], [w, .45, -.24], [w, .45, .16], [-w, .45, .16], [0, 1, 0], 1);          // the seat
+    q([-w, .45, -.25], [w, .45, -.25], [w, .87, -.33], [-w, .87, -.33], [0, .19, 1], .86);    // the back
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(Nn, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); geo.setIndex(I);
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .5, side: THREE.DoubleSide });
+    const NS = 12, by = Array.from({ length: NS }, () => []); for (const c of ALL) by[Math.floor(c.k * NS / NP)].push(c);
+    const h = n => { const x = Math.sin(n * 12.9898) * 43758.5453; return x - Math.floor(x); };
+    const COL = [new THREE.Color(0x2348a8), new THREE.Color(0xc22a24), new THREE.Color(0xe4e5e8), new THREE.Color(0x4a2a86)], m4 = new THREE.Matrix4(), qt = new THREE.Quaternion(), ax = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
+    Fans.chairs = by.map(L3 => {
+      const im = new THREE.InstancedMesh(geo, mat, Math.max(1, L3.length)); im.count = L3.length;
+      L3.forEach((c, i) => {
+        qt.setFromAxisAngle(ax, Math.atan2(-c.nx, -c.nz)); v.set(c.x, rows[c.j].y, c.z); im.setMatrixAt(i, m4.compose(v, qt, one));
+        const r = h(Math.floor(sOf(c.k, c.t) / 9) * 3.7 + Math.floor((c.j + c.tier * 4) / 12) * 11 + 1);
+        im.setColorAt(i, c.vip ? COL[3] : r < .66 ? COL[0] : r < .88 ? COL[1] : COL[2]);
+      });
+      im.computeBoundingSphere(); im.castShadow = false; im.receiveShadow = true; im.name = 'chairs'; Stad.group.add(im); return im;
+    });
+    Fans.chairCount = ALL.length;
   }
+  const VIPS = ALL.filter(c => c.vip).map(mkSeat);
 
   // ---- the people. Every one: kind, place, what they're doing (st), the clip they show and when they next decide (nt)
   const L = Fans.list;
@@ -13985,7 +14006,7 @@ const Fans = { ready: false, list: [], live: new Set(), pool: {}, dead: [], corp
   for (let i = 0; i < 25; i++) { const [cx, cz] = CARPARK[i % CARPARK.length]; post(t0.guard, cx + rnd(-8, 8), 0, cz + rnd(-5, 5), rr() * TAU, ['guard', 'point', 'idle', 'talk'], { job: 'Car park steward', where: 'in the car park' }); }
   for (let i = 0; i < 20; i++) { const x = -100 + i * 10.5, z = 158 + (i % 2) * 3; post(t0.guard, x, 0, z, Math.PI, ['guard', 'idle'], { job: 'Plaza steward', where: 'along the edge of the plaza' }); }
   for (const [x, z] of [[-10.6, 36.2], [-19.4, 36.2], [10.6, 36.2], [19.4, 36.2]]) post(t0.guard, x, 0, z, Math.PI, ['guard', 'idle'], { job: 'Dugout steward', where: 'beside a dugout' });
-  for (let i = 0; i < 8; i++) { const se = SEATS.filter(s2 => s2.vip && s2.j === 8); const s0 = se[Math.floor(i * (se.length - 1) / 7)] || SEATS[0]; post(t0.guard, s0.x, s0.floor, s0.z, s0.home + Math.PI, ['guard', 'idle'], { job: 'VIP steward', where: 'in front of the VIP seats' }); }
+  for (let i = 0; i < 8; i++) { const se = VIPS.filter(s2 => s2.j === 8); const s0 = se[Math.floor(i * (se.length - 1) / 7)] || VIPS[0]; s0.guard = true; post(t0.guard, s0.ux, s0.floor, s0.uz, s0.home + Math.PI, ['guard', 'idle'], { job: 'VIP steward', where: 'in front of the VIP seats' }); }
   { const need = T[t0.guard].n - T[t0.guard].made; for (let i = 0; i < need; i++) { const p = ringAt(POSTW, (i + .3) * LEN / need); post(t0.guard, p[0], L2.y, p[1], facePitch(p), ['guard', 'idle'], { job: 'Security steward', where: 'on the walkway between the tiers' }); } }
   // police, always in pairs
   const plz = () => [rnd(-110, 110), rnd(96, 165)];
@@ -14044,30 +14065,36 @@ const Fans = { ready: false, list: [], live: new Set(), pool: {}, dead: [], corp
   { const need = T[t0.shop].n - T[t0.shop].made; for (let i = 0; i < need; i++) ringWalk(t0.shop, WALK - .1, L2.y, (i + .5) * LEN / need, { sp: rnd(.7, 1), tray: 1, clips: ['serve', 'idle'], job: 'Aisle vendor', where: 'selling drinks and snacks from a tray on the walkway', extra: { vendor: 1 } }); }
 
   // ---- the spectators. Families and students have their own blocks; the VIP fans and half the officials the VIP seats
-  const free = SEATS.filter(s2 => !s2.vip), vipS = SEATS.filter(s2 => s2.vip);
-  const takeSeat = (list, pred) => { const i = list.findIndex(pred || (() => true)); if (i < 0) return null; return list.splice(i, 1)[0]; };
-  const spec = (ty, se, o = {}) => { se.by = true; return make(ty, Object.assign({ kind: 0, seat: se, x: se.x, y: se.floor, z: se.z, yaw: se.home, st: 'sit', clip: 'sit', up: false, zone: 0, stay: !!o.stay, job: T[ty].title, where: se.vip ? 'in the VIP seats' : 'in the stands' }, o)); };
-  // (west end: students, east end: families, seat by seat from the middle of each end)
-  const westS = free.filter(s2 => s2.x < -48).sort((a, b) => Math.abs(a.z) - Math.abs(b.z) + (a.j - b.j) * .01);
-  const eastS = free.filter(s2 => s2.x > 48).sort((a, b) => Math.abs(a.z) - Math.abs(b.z) + (a.j - b.j) * .01);
-  const used = new Set();
-  for (let i = 0; i < T[t0.student].n; i++) { const se = westS[i]; used.add(se); spec(t0.student, se); }
+  const spec = (ty, se, o = {}) => { se.by = true; return make(ty, Object.assign({ kind: 0, seat: se, x: se.x, y: se.floor, z: se.z, yaw: se.home, st: 'sit', clip: 'sit', up: false, zone: 0, stay: !!o.stay, job: T[ty].title, where: se.vip ? 'in the VIP seats' : se.tier ? 'in the upper tier of the stands' : 'in the lower tier of the stands' }, o)); };
+  // the students fill the west end row by row from the front, the families the east end (side by side along a row)
+  const endS = sd => ALL.filter(c => !c.tier && c.side === sd).sort((p1, p2) => p1.j - p2.j || p1.z - p2.z);
+  const westS = endS('W').slice(0, T[t0.student].n).map(mkSeat), eastS = endS('E').slice(0, T[t0.mum].n + T[t0.kid].n + 4).map(mkSeat);
+  const vipS = VIPS.filter(s2 => !s2.guard);
+  // the rest: 55% in the lower tier, 45% in the upper tier, mostly along the two long sides: busiest at the front,
+  // thinning out up to about half way up each tier, with gaps between groups everywhere
+  const nG = T[t0.tourist].n + T[t0.fan].n, nUp = Math.round(nG * .45);
+  const pick = (list, n) => list.map(c => [c, c.sc]).sort((p1, p2) => p1[1] - p2[1]).slice(0, n).map(p1 => mkSeat(p1[0]));
+  const sideW = c => c.side === 'N' || c.side === 'S' ? 0 : c.side.length > 1 ? .75 : 1.6;
+  const loC = ALL.filter(c => !c.tier && !c.vip && c.side !== 'E' && c.side !== 'W'); for (const c of loC) c.sc = c.j / 12 + rr() * 1.3 + sideW(c);
+  const upC = ALL.filter(c => c.tier); for (const c of upC) c.sc = (c.j - LO.n) / 10 + rr() * 1.3 + sideW(c);
+  const rest = [...pick(loC, nG - nUp), ...pick(upC, nUp)];
+  for (const se of SEATS) seatAisle(se);
+  for (let i = 0; i < T[t0.student].n; i++) spec(t0.student, westS[i]);
   const FAM = []; let fi = 0;
   while (T[t0.mum].made < T[t0.mum].n || T[t0.kid].made < T[t0.kid].n) {
     // a family: one parent and one or two children, side by side
     const g = { id: FAM.length, members: [] }; FAM.push(g);
-    if (T[t0.mum].made < T[t0.mum].n) { const se = eastS[fi++]; used.add(se); g.members.push(spec(t0.mum, se, { fam: g })); }
+    if (T[t0.mum].made < T[t0.mum].n) { const se = eastS[fi++]; g.members.push(spec(t0.mum, se, { fam: g })); }
     const kids = T[t0.kid].made < T[t0.kid].n ? (rr() < .4 && T[t0.kid].n - T[t0.kid].made > 1 ? 2 : 1) : 0;
-    for (let q = 0; q < kids; q++) { const se = eastS[fi++]; used.add(se); g.members.push(spec(t0.kid, se, { fam: g })); }
+    for (let q = 0; q < kids; q++) { const se = eastS[fi++]; g.members.push(spec(t0.kid, se, { fam: g })); }
   }
   for (let i = 0; i < T[t0.vip].n; i++) spec(t0.vip, vipS.splice(Math.floor(rr() * vipS.length), 1)[0], { stay: 1 });
   for (let i = 0; i < 50; i++) spec(t0.official, vipS.splice(Math.floor(rr() * vipS.length), 1)[0], { stay: 1, job: 'Association official' });
-  const rest = free.filter(s2 => !used.has(s2));
   for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(rr() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
   let ri = 0;
   for (let i = 0; i < T[t0.tourist].n; i++) spec(t0.tourist, rest[ri++]);
   for (let i = 0; i < T[t0.fan].n; i++) spec(t0.fan, rest[ri++]);
-  Fans.seats = SEATS.length; Fans.emptySeats = SEATS.length - L.filter(f => f.kind === 0).length;
+  Fans.seats = ALL.length; Fans.emptySeats = ALL.length - L.filter(f => f.kind === 0).length;
   // (one in eight starts somewhere else: on the way in from the car parks, at a kiosk, or looking round the plaza)
   Fans.SEATS = SEATS;
   Fans.total = L.length + Object.values(Fans.realCount).reduce((a, b) => a + b, 0);
@@ -14087,23 +14114,24 @@ const Fans = { ready: false, list: [], live: new Set(), pool: {}, dead: [], corp
     if (north) { const x = rnd(-7.4, 7.4); Lg.push({ m: 'pt', x, z: 100.5 + rnd(0, 4) }, { m: 'wait', T: rnd(.8, 3), clip: 'idle', face: [x, 90] }, { m: 'pt', x, z: 91.5 }); }
     const g0 = S.at(gate, S.FAC.d0 + 3.5, .5), g1 = S.at(gate, CONC, .5);
     Lg.push({ m: 'pt', x: g0[0], z: g0[1] }, { m: 'wait', T: north ? .3 : rnd(1, 2.5), clip: 'idle' }, { m: 'pt', x: g1[0], z: g1[1] });
-    Lg.push({ m: 'ring', d: CONC, y: 0, s: sOf(se.ak, .5) }, { m: 'hide', T: rnd(7, 13) }, { m: 'atRing', d: L2.d0 + .7, k: se.ak, y: L2.y }, { m: 'aisle', k: se.ak, d: se.dp - .5 }, { m: 'row', j: se.j, s: se.s }, { m: 'sit' });
+    Lg.push({ m: 'ring', d: CONC, y: 0, s: sOf(se.ak, .5) }, { m: 'hide', T: rnd(7, 13) + (se.tier ? 4 : 0) }, { m: 'atRing', d: se.ent.d, k: se.ak, y: se.ent.y }, { m: 'aisle', k: se.ak, d: se.walk }, { m: 'row', j: se.j, s: se.s }, { m: 'sit' });
     f.legs = Lg; f.li = 0; f.st = 'go'; f.hid = false; f.L0 = false;
   }
   function goOut(f) {
     const se = f.seat, gate = nearestGate(sOf(se.ak, .5)), g0 = S.at(gate, CONC, .5), g1 = S.at(gate, S.FAC.d0 + 3.5, .5), out = pick1(CARPARK);
-    f.legs = [{ m: 'row', j: se.j, s: sOf(se.ak, .5) }, { m: 'aisle', k: se.ak, d: L2.d0 + .7 }, { m: 'hide', T: rnd(6, 11) }, { m: 'atRing', d: CONC, k: se.ak, y: 0 }, { m: 'ring', d: CONC, y: 0, s: sOf(gate, .5) },
+    f.legs = [{ m: 'row', j: se.j, s: sOf(se.ak, .5) }, { m: 'aisle', k: se.ak, d: se.ent.d }, { m: 'hide', T: rnd(6, 11) + (se.tier ? 4 : 0) }, { m: 'atRing', d: CONC, k: se.ak, y: 0 }, { m: 'ring', d: CONC, y: 0, s: sOf(gate, .5) },
       { m: 'pt', x: g0[0], z: g0[1] }, { m: 'pt', x: g1[0], z: g1[1] }, ...(PER[gate].side === 'N' ? [{ m: 'pt', x: rnd(-7, 7), z: 91.5 }, { m: 'pt', x: rnd(-7, 7), z: 100 }, ...(Math.abs(out[0]) > 85 ? [{ m: 'pt', x: Math.sign(out[0]) * 55, z: 112 + rnd(-2, 2) }] : [])] : []), { m: 'pt', x: out[0] + rnd(-6, 6), z: out[1] + rnd(-4, 4) }, { m: 'away' }];
     f.li = 0; f.st = 'go'; f.up = true; se.by = null; f.L0 = false;
   }
   function goSnack(f) {
     const se = f.seat; let best = null; for (const [k, t, p] of l2Stalls) { const dd = ringDist(sOf(se.ak, .5), sOf(k, t))[0]; if (!best || dd < best[0]) best = [dd, k, t, p]; }
     const [, k, t, p] = best, front = ringAt(L2.d0 + 1.3, sOf(k, t));
-    f.legs = [{ m: 'row', j: se.j, s: sOf(se.ak, .5) }, { m: 'aisle', k: se.ak, d: L2.d0 + .7 }, { m: 'ring', d: WALK, y: L2.y, s: sOf(k, t) + rnd(-1, 1) }, { m: 'pt', x: front[0], z: front[1], y: L2.y }, { m: 'wait', T: rnd(4, 8), clip: 'idle', face: [p[0], p[1]] }, { m: 'carry' },
-      { m: 'ring', d: WALK, y: L2.y, s: sOf(se.ak, .5) }, { m: 'atRing', d: L2.d0 + .7, k: se.ak, y: L2.y }, { m: 'aisle', k: se.ak, d: se.dp - .5 }, { m: 'row', j: se.j, s: se.s }, { m: 'sit' }];
+    const buy = [{ m: 'pt', x: front[0], z: front[1], y: L2.y }, { m: 'wait', T: rnd(4, 8), clip: 'idle', face: [p[0], p[1]] }, { m: 'carry' }], back = [{ m: 'aisle', k: se.ak, d: se.walk }, { m: 'row', j: se.j, s: se.s }, { m: 'sit' }];
+    f.legs = se.tier ? [{ m: 'row', j: se.j, s: sOf(se.ak, .5) }, { m: 'aisle', k: se.ak, d: se.ent.d }, { m: 'hide', T: rnd(5, 8) }, { m: 'atRing', d: L2.d0 + .7, k, y: L2.y }, ...buy, { m: 'hide', T: rnd(5, 8) }, { m: 'atRing', d: se.ent.d, k: se.ak, y: se.ent.y }, ...back]
+      : [{ m: 'row', j: se.j, s: sOf(se.ak, .5) }, { m: 'aisle', k: se.ak, d: se.ent.d }, { m: 'ring', d: WALK, y: L2.y, s: sOf(k, t) + rnd(-1, 1) }, ...buy, { m: 'ring', d: WALK, y: L2.y, s: sOf(se.ak, .5) }, { m: 'atRing', d: se.ent.d, k: se.ak, y: se.ent.y }, ...back];
     f.li = 0; f.st = 'go'; f.up = true; se.by = null; f.L0 = false;
   }
-  Fans.goIn = goIn; Fans.goOut = goOut; Fans.goSnack = goSnack;
+  Fans.goIn = goIn; Fans.goOut = goOut; Fans.goSnack = goSnack; Fans._legs = (f, dd) => legs(f, dd);
   // the first moment: most in their seats, the rest on their way in, at the kiosks or looking round the plaza
   for (const f of L) if (f.kind === 0 && !f.stay && rr() < .12) { f.seat.by = null; const p = rr() < .5 ? pick1(CARPARK) : plazaPt(); goIn(f, [p[0] + rnd(-5, 5), p[1] + rnd(-4, 4)]); f.x = p[0]; f.z = p[1]; f.y = 0; f.zone = 2; f.wait0 = rnd(0, 90); }
   // ...and the families go together
@@ -14124,9 +14152,10 @@ const Fans = { ready: false, list: [], live: new Set(), pool: {}, dead: [], corp
         case 'carry': f.carry = true; f.li++; break;
         case 'pt': {
           const sp = (f.sp || 1.25) * (f.st === 'flee' ? 3 : 1), y = G.y != null ? G.y : f.y; let dx = G.x - f.x, dz = G.z - f.z; const l = Math.hypot(dx, dz);
-          if (l < .25) { f.li++; break; }
+          G.tt = (G.tt || 0) + dd;
+          if (l < .25 || (l < 1.6 && G.tt > 2.5 + l * 2) || G.tt > 400) { G.tt = 0; f.li++; break; }
           dx /= l; dz /= l;
-          if (f.zone === 2) { for (const [ax, az, r] of RND) { const ox = f.x - ax, oz = f.z - az, q = Math.hypot(ox, oz); if (q < r + .7 && q > .01) { const w = (r + .7 - q) * 1.6; dx += ox / q * w; dz += oz / q * w; } } }
+          if (f.zone === 2 && l > 1.5) { for (const [ax, az, r] of RND) { const ox = f.x - ax, oz = f.z - az, q = Math.hypot(ox, oz); if (q < r + .7 && q > .01) { const w = (r + .7 - q) * 1.6; dx += ox / q * w; dz += oz / q * w; } } }
           const m = Math.hypot(dx, dz) || 1, st = Math.min(l, sp * dd); f.x += dx / m * st; f.z += dz / m * st; f.y = y;
           const want = Math.atan2(dx, dz); f.yaw += wrapA(want - f.yaw) * Math.min(1, dd * 9); setClip(f, f.st === 'flee' ? 'panic' : walkClip(f), sp / 1.25);
           f.zone = zoneOf(f.x, f.y + .1, f.z); dd = 0; break;
@@ -14142,12 +14171,12 @@ const Fans = { ready: false, list: [], live: new Set(), pool: {}, dead: [], corp
           if (G.left <= .01) { G.s0 = G.dir = G.left = G.done = null; f.li++; } dd = 0; break;
         }
         case 'aisle': {
-          if (f.rd == null) f.rd = L2.d0 + .7; const up = G.d > f.rd, sp = (up ? 1.1 : 1.3) * (f.st === 'flee' ? 2.4 : 1), st = Math.min(Math.abs(G.d - f.rd), sp * dd);
+          if (f.rd == null) f.rd = f.seat ? f.seat.ent.d : L2.d0 + .7; const up = G.d > f.rd, sp = (up ? 1.1 : 1.3) * (f.st === 'flee' ? 2.4 : 1), st = Math.min(Math.abs(G.d - f.rd), sp * dd);
           f.rd += up ? st : -st; const p = S.at(G.k, f.rd, .5); f.x = p[0]; f.z = p[1]; f.y = rowY(f.rd); f.yaw = up ? faceOut(p) : facePitch(p); setClip(f, f.st === 'flee' ? 'panic' : walkClip(f), sp / 1.25); f.zone = 0;
           if (Math.abs(G.d - f.rd) < .02) { f.li++; f.rs = sOf(G.k, .5); f.rsD = 'row'; } dd = 0; break;
         }
         case 'row': {
-          const d0 = rows[G.j].d0 + .45; if (G.s0 == null) { G.s0 = f.rsD === 'row' && f.rs != null ? f.rs : nearestS(f.x, f.z); const r = rowDir(G.j, G.s0, G.s) || ringDist(G.s0, G.s); G.left = r[0]; G.dir = r[1]; G.done = 0; }
+          const d0 = rows[G.j].d0 + CH.walk; if (G.s0 == null) { G.s0 = f.rsD === 'row' && f.rs != null ? f.rs : nearestS(f.x, f.z); const r = rowDir(G.j, G.s0, G.s) || ringDist(G.s0, G.s); G.left = r[0]; G.dir = r[1]; G.done = 0; }
           const sp = (f.st === 'flee' ? 3.2 : .95), st = Math.min(G.left, sp * dd); G.left -= st; G.done += st; const s = G.s0 + G.dir * G.done;
           const p = ringAt(d0, s), [k] = kAt(s), [tx, tz] = tang(k); f.x = p[0]; f.z = p[1]; f.y = rows[G.j].y; f.rs = s; f.rsD = 'row'; f.rd = d0;
           f.yaw = Math.atan2(tx * G.dir, tz * G.dir); setClip(f, f.st === 'flee' ? 'panic' : walkClip(f), sp / 1.1); f.zone = 0;
@@ -14369,7 +14398,7 @@ const Fans = { ready: false, list: [], live: new Set(), pool: {}, dead: [], corp
     if (f.kind === 0 && (f.st === 'sit' || f.st === 'cower' || f.st === 'watch')) {
       // along the row to the nearest aisle, up it, and away into the concourse (back to the seat later)
       const se = f.seat; f.st = 'flee'; se.by = null; f.up = true; f.carry = false;
-      f.legs = [{ m: 'wait', T: .2 + Math.random() * .5, clip: 'cower' }, { m: 'row', j: se.j, s: sOf(se.ak, .5) }, { m: 'aisle', k: se.ak, d: L2.d0 + .7 }, { m: 'hide', T: 1 }, { m: 'gone' }]; f.li = 0; f.rs = null;
+      f.legs = [{ m: 'wait', T: .2 + Math.random() * .5, clip: 'cower' }, { m: 'row', j: se.j, s: sOf(se.ak, .5) }, { m: 'aisle', k: se.ak, d: se.ent.d }, { m: 'hide', T: 1 }, { m: 'gone' }]; f.li = 0; f.rs = null;
       return;
     }
     if (f.kind === 0 && f.st === 'go' && f.zone === 2) { f.st = 'flee'; const best = OUTS.reduce((b, o) => { const sc = Math.hypot(o[0] - px, o[1] - pz) - Math.hypot(o[0] - f.x, o[1] - f.z); return !b || sc > b[0] ? [sc, o] : b; }, null)[1]; f.legs = [{ m: 'pt', x: best[0] + (Math.random() - .5) * 20, z: best[1] + (Math.random() - .5) * 8 }, { m: 'away' }]; f.li = 0; return; }
@@ -14401,7 +14430,7 @@ const Fans = { ready: false, list: [], live: new Set(), pool: {}, dead: [], corp
   function corpse(ty, x, y, z, yaw, clip) { Fans.corpses.push({ ty, x, y, z, yaw, clip, sc: (T[ty].sc || 1), ph: 0, rate: 1 }); if (Fans.corpses.length > 300) Fans.corpses.shift(); }
   function downed() { Fans.down++; toast(`☠ People down: ${Fans.down}`); }
   Fans.kill = function (f, ax, az) {
-    if (hidden(f) || f.kid) return; const y = f.kind === 0 && f.legs == null ? (f.up ? f.seat.seatY : f.seat.floor) : f.y, yaw = ax != null ? Math.atan2(f.x - ax, f.z - az) + Math.PI : Math.random() * 6.28;
+    if (hidden(f) || f.kid) return; const y = f.kind === 0 && f.legs == null ? f.seat.floor : f.y, yaw = ax != null ? Math.atan2(f.x - ax, f.z - az) + Math.PI : Math.random() * 6.28;
     if (f.seat && f.seat.by) f.seat.by = null; f.st = 'empty'; f.legs = null;
     corpse(f.ty, f.x, y, f.z, yaw, ['deadB', 'deadF', 'deadS'][Math.floor(Math.random() * 3)]); downed();
   };
@@ -14417,6 +14446,16 @@ const Fans = { ready: false, list: [], live: new Set(), pool: {}, dead: [], corp
     if (!best) return false; Fans.demote(best); return true;
   }
   const VOICES = () => AI_VOICES;
+  const CHB = new Map();
+  const chairOn = se => {
+    if (CHB.has(se)) return; const r = rows[se.j], b = new CANNON.Body({ mass: 0, material: stoneMat }), q = new CANNON.Quaternion(); q.setFromAxisAngle(new CANNON.Vec3(0, 1, 0), se.home);
+    const pan = S.at(se.k, r.d1 - .26, se.t), foot = S.at(se.k, r.d0 + .24, se.t);
+    b.addShape(new CANNON.Box(new CANNON.Vec3(.25, .04, .2)), new CANNON.Vec3(SX + pan[0], r.y + CH.h - .04, SZ + pan[1]), q);
+    b.addShape(new CANNON.Box(new CANNON.Vec3(.3, .1, .24)), new CANNON.Vec3(SX + foot[0], r.y - .1, SZ + foot[1]), q);
+    world.addBody(b); CHB.set(se, b);
+  };
+  const chairOff = se => { const b = CHB.get(se); if (b) { world.removeBody(b); CHB.delete(se); } };
+  Fans.chairOn = chairOn; Fans.chairOff = chairOff; Fans.CHB = CHB;
   const titleFor = (f, nm) => f.ty === TI.police ? 'Officer ' + nm.split(' ')[1] : f.ty === TI.medic && /doctor|centre/i.test(f.job || '') ? 'Dr. ' + nm : nm;
   Fans.promote = function (f) {
     if (f.d) return f.d; if (!Fans.ready || hidden(f) || f.kid) return null;
@@ -14435,7 +14474,7 @@ const Fans = { ready: false, list: [], live: new Set(), pool: {}, dead: [], corp
     d.fan = f; f.d = d; f.st0 = f.st; f.st = 'live'; Fans.live.add(d); d.mind.mode = 'stad'; d.mind.t = 60; d.mind.stuckT = 0; d.lp = null;
     if (running) { Lab.put(d, wx, f.y, wz, f.yaw); d.setState('up'); Mind.flee(d, wx - Math.sin(f.yaw) * 6, wz - Math.cos(f.yaw) * 6, 6); }
     else if (sitting) {
-      Lab.put(d, wx, f.seat.seatY, wz, f.seat.home); d.setState('up');
+      chairOn(f.seat); Lab.put(d, wx, f.seat.seatY + .12, wz, f.seat.home); d.setState('up');
       f.seatO = f.seatO || { x: wx, y: f.seat.seatY, z: wz, yaw: f.seat.home, floor: f.seat.floor, by: null, fan: true };
       if (!f.seatO.by || f.seatO.by === d || f.seatO.by.dead) sitDown(d, f.seatO);
     } else if (f.kind === 1 && f.P && f.P.sit) {
@@ -14448,7 +14487,7 @@ const Fans = { ready: false, list: [], live: new Set(), pool: {}, dead: [], corp
   // ...and back to a copy when nobody's looking at them any more
   Fans.demote = function (d) {
     const f = d.fan; Fans.live.delete(d); if (!f) return; const p = d.parts.pelvis.position, t = T[f.ty];
-    if (f.seatO && f.seatO.by === d) f.seatO.by = null;
+    if (f.seatO && f.seatO.by === d) f.seatO.by = null; if (f.seat) chairOff(f.seat);
     Stad.rest(d); d.fan = null; f.d = null; (Fans.pool[t.r] || (Fans.pool[t.r] = [])).push(d);
     const lx = p.x - SX, lz = p.z - SZ, prev = f.st0; f.st0 = null;
     if (f.kind === 0) {
@@ -14521,6 +14560,7 @@ const Fans = { ready: false, list: [], live: new Set(), pool: {}, dead: [], corp
     for (const f of L) {
       if (hidden(f)) continue; const sc = f.sc;
       if (f.kind === 0 && f.legs == null && !f.up) test(f, f.x, f.seat.floor + .42 * sc, f.z, 1.0 * sc, .3);
+      else if (f.kind === 0 && f.legs == null) test(f, f.seat.ux, f.seat.floor + .1, f.seat.uz, 1.6 * sc, .28);
       else if (f.kind === 1 && f.P && f.P.sit && f.st === 'post') test(f, f.x, f.y + .42, f.z, 1.0, .3);
       else test(f, f.x, f.y + .1, f.z, 1.6 * sc, .28);
     }
@@ -14648,6 +14688,7 @@ const Fans = { ready: false, list: [], live: new Set(), pool: {}, dead: [], corp
             if (f.eatT > 0) { f.eatT -= 1.5; if (f.clip !== 'sitEat' && f.clip !== 'sitDrink') setClip(f, rr() < .5 ? 'sitEat' : 'sitDrink'); }
             else if (ex > .8 && k > .25) { f.up = true; setClip(f, 'cheer', .9 + k * .3); }
             else if (ex > .55 && k > .45) { f.up = false; setClip(f, 'sitCheer'); }
+            else if ((ty === TI.student && k > .45) || k > .93) { if (!f.up || Math.random() < .25) { const c = Math.random(); setClip(f, c < .5 ? 'cheer' : c < .8 ? 'clap' : 'wave', .85 + k * .3); } f.up = true; }
             else if (k > .72 || (ex > .4 && k > .45)) { f.up = false; setClip(f, 'sitClap'); }
             else if (ty === TI.tourist && Math.random() < .2) { f.up = false; setClip(f, 'sitPhoto'); }
             else if (ty === TI.kid && Math.random() < .25) { f.up = false; setClip(f, 'sitCheer', .8); }
@@ -14660,8 +14701,9 @@ const Fans = { ready: false, list: [], live: new Set(), pool: {}, dead: [], corp
         }
         if (!vis) continue;
         // the Mexican wave going past: up with their arms in the air
-        if (f.st === 'sit' && !f.up && Math.abs(f.seat.s - wave) < 8) { put(f, f.x, f.seat.seatY, f.z, f.yaw, 'cheer'); continue; }
-        put(f, f.x, (f.up ? f.seat.seatY : f.seat.floor) + (f.kid && !f.up ? .1 : 0), f.z, f.yaw, f.clip);
+        const se = f.seat;
+        if (f.up || (f.st === 'sit' && Math.abs(se.s - wave) < 8)) { put(f, se.ux, se.floor, se.uz, f.yaw, f.up ? f.clip : 'cheer'); continue; }
+        put(f, f.x, se.floor + (f.kid ? .1 : 0), f.z, f.yaw, f.clip);
       } else {
         if (st === 'flee2') { const G = f.goal, dx = G[0] - f.x, dz = G[1] - f.z, l = Math.hypot(dx, dz); if ((f.T -= dd) < 0 || l < .5) { f.saved = null; resume(f); } else { const s2 = Math.min(l, 4 * dd); f.x += dx / l * s2; f.z += dz / l * s2; f.yaw = Math.atan2(dx, dz); setClip(f, 'panic', 1.1); } if (vis) put(f, f.x, f.y, f.z, f.yaw, f.clip); continue; }
         if (st === 'aidRun' && f.patient) { const o = f.patient, p = o.parts.pelvis.position; f.goal = [p.x - SX, p.z - SZ]; if (o.dead || !dummies.includes(o)) { f.st = 'post'; f.back = true; f.patient = null; }
@@ -14707,6 +14749,7 @@ const Fans = { ready: false, list: [], live: new Set(), pool: {}, dead: [], corp
     for (const d of Fans.dead.splice(0)) { if (!d.cuts.length && !PART_NAMES.some(n => d.lost[n])) Fans.lay(d); d.remove(); }
   };
   Fans.reset = function () {
+    for (const se of [...CHB.keys()]) chairOff(se);
     for (const d of [...Fans.live, ...Fans.dead]) if (dummies.includes(d)) d.remove();
     Fans.live.clear(); Fans.dead.length = 0; Fans.corpses.length = 0; Fans.down = 0; for (const r in Fans.pool) Fans.pool[r].length = 0;
     for (const f of L) {
