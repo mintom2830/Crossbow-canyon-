@@ -6602,15 +6602,15 @@ function drawPeople() {
   // only the pieces somebody is wearing go to the GPU: each batch is packed with the visible ones every frame
   for (const P of PIECES) P.n = 0;
   for (const d of dummies) {
-    if (d.slot < 0) continue;
+    if (d.slot < 0 && !d.model) continue;
     if (d.dorm) { if (d.model) d.model.visible = false; continue; }
     if (d.inCar) { if (d.model) d.model.visible = false; continue; }
     for (const n of PART_NAMES) { const b = d.parts[n]; PM4[n].compose(_dp.copy(b.position), _dq.copy(b.quaternion), n === 'head' ? HEADK : ONE3); }
     d.far = camera.position.distanceToSquared(_dp.copy(d.parts.head.position)) > 900;
     // your own head in first person, and anyone else's the first-person camera is right inside (dashing through them)
     const hideHead = (d.player && (camBlend > .7 || camNear < .9)) || !!d.popped.head || (!d.player && camBlend > .5 && camera.position.distanceToSquared(d.parts.head.position) < .2), mod = !!d.model;
-    if (mod) { poseModel(d, hideHead); cullModel(d); }
-    const ghost = d.player && camBlend > .7; if (mod) Feel.ghost(d, ghost); if (ghost) continue;
+    if (mod) { poseModel(d, hideHead); cullModel(d); lodModel(d); }
+    const ghost = d.player && camBlend > .7; if (mod) Feel.ghost(d, ghost); if (ghost || d.slot < 0) continue;
     for (const P of PIECES) for (let e = 0; e < P.k; e++) {
       const E = P.ents[e];
       if ((mod ? !E.mf && (E.c !== 'band' || E.head) : E.mf) || (E.show && !E.show(d)) || (E.face && d.far) || (hideHead && (E.head || E.face))) continue;
@@ -6626,6 +6626,43 @@ function drawPeople() {
 // (stored in the file) so sleeves stay on. Until a model arrives, or if it can't load, the drawn cast stands in.
 const MODELS = {}, TINY3 = new THREE.Vector3(1e-4, 1e-4, 1e-4), ID4 = new THREE.Matrix4();
 const _mt = new THREE.Matrix4(), _mr = new THREE.Matrix4(), _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion();
+// (one canvas for each picture, shared by every texture that uses it)
+function shrinkTex(g, max) {
+  const done = new Map();
+  for (const sc of g.scenes || [g.scene]) sc.traverse(o => {
+    if (!o.material) return;
+    for (const m of [].concat(o.material)) for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap']) {
+      const t = m[k], im = t && t.image; if (!im || !(im.width > max || im.height > max)) continue;
+      let c = done.get(im);
+      if (!c) { const f = max / Math.max(im.width, im.height); c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * f)); c.height = Math.max(1, Math.round(im.height * f));
+        try { c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); } catch (e) { continue; } done.set(im, c); }
+      t.image = c; t.needsUpdate = true;
+    }
+  });
+}
+function lowGeo(src) {
+  const P = src.attributes.position, N = src.attributes.normal, UV = src.attributes.uv, SI = src.attributes.skinIndex, SW = src.attributes.skinWeight, I = src.index, n = P.count;
+  let y0 = 1e9, y1 = -1e9, x0 = 1e9, z0 = 1e9; for (let i = 0; i < n; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i); if (y < y0) y0 = y; if (y > y1) y1 = y; if (x < x0) x0 = x; if (z < z0) z0 = z; }
+  const cs = (y1 - y0) / 30, K = new Map(), rep = new Int32Array(n), A = [], SRC = [];
+  for (let i = 0; i < n; i++) {
+    let b = 0, w = -1; for (let k = 0; k < 4; k++) { const q = SW.getComponent(i, k); if (q > w) { w = q; b = SI.getComponent(i, k); } }
+    const u = UV ? Math.min(31, Math.max(0, Math.floor((UV.getX(i) % 1 + 1) % 1 * 16))) : 0, v = UV ? Math.min(31, Math.max(0, Math.floor((UV.getY(i) % 1 + 1) % 1 * 16))) : 0;
+    const key = ((((Math.floor((P.getX(i) - x0) / cs) & 127) * 128 + (Math.floor((P.getY(i) - y0) / cs) & 127)) * 128 + (Math.floor((P.getZ(i) - z0) / cs) & 127)) * 64 + (b & 63)) * 1024 + u * 32 + v;
+    let j = K.get(key); if (j == null) { j = A.length; K.set(key, j); A.push(new Float32Array(9)); SRC.push(i); }
+    const a = A[j]; a[0] += P.getX(i); a[1] += P.getY(i); a[2] += P.getZ(i); if (N) { a[3] += N.getX(i); a[4] += N.getY(i); a[5] += N.getZ(i); } if (UV) { a[6] += UV.getX(i); a[7] += UV.getY(i); } a[8]++; rep[i] = j;
+  }
+  const m = A.length, pos = new Float32Array(m * 3), nor = new Float32Array(m * 3), uv = new Float32Array(m * 2), si = new Uint16Array(m * 4), sw = new Float32Array(m * 4);
+  A.forEach((a, j) => { const k = a[8], l = Math.hypot(a[3], a[4], a[5]) || 1, o = SRC[j]; pos[j * 3] = a[0] / k; pos[j * 3 + 1] = a[1] / k; pos[j * 3 + 2] = a[2] / k; nor[j * 3] = a[3] / l; nor[j * 3 + 1] = a[4] / l; nor[j * 3 + 2] = a[5] / l;
+    uv[j * 2] = a[6] / k; uv[j * 2 + 1] = a[7] / k; for (let c = 0; c < 4; c++) { si[j * 4 + c] = SI.getComponent(o, c); sw[j * 4 + c] = SW.getComponent(o, c); } });
+  const tri = [], seen = new Set(), T = I ? I.count : n;
+  for (let t = 0; t + 2 < T; t += 3) {
+    let a = rep[I ? I.getX(t) : t], b = rep[I ? I.getX(t + 1) : t + 1], c = rep[I ? I.getX(t + 2) : t + 2]; if (a === b || b === c || a === c) continue;
+    while (a > b || a > c) { const q = a; a = b; b = c; c = q; } const k = (a * 65536 + b) * 65536 + c; if (seen.has(k)) continue; seen.add(k); tri.push(a, b, c);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); if (UV) g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4)); g.setIndex(tri);
+  g.boundingSphere = src.boundingSphere; g.boundingBox = src.boundingBox; return g;
+}
 function kitFrom(g) {
   let src = null; g.scene.traverse(o => { if (o.isSkinnedMesh && !src) src = o; });
   if (!src) throw new Error('no skinned body');
@@ -6633,7 +6670,8 @@ function kitFrom(g) {
   for (const k in ex) piv[k] = new THREE.Vector3().fromArray(ex[k]);
   if (names.some(n => !PART_NAMES.includes(n))) throw new Error('bones do not match the ragdoll');
   const mat = src.material; mat.side = THREE.FrontSide; groundAO(mat, .3);
-  return { geo: src.geometry, mat, names, idx: Object.fromEntries(names.map((n, i) => [n, i])), C: Object.fromEntries(bones.map(b => [b.name, b.position.clone()])), inv: src.skeleton.boneInverses, piv };
+  const K = { geo: src.geometry, mat, names, idx: Object.fromEntries(names.map((n, i) => [n, i])), C: Object.fromEntries(bones.map(b => [b.name, b.position.clone()])), inv: src.skeleton.boneInverses, piv };
+  try { K.lo = lowGeo(src.geometry); } catch (e) { console.warn('plainer copy', e); } return K;
 }
 function dress(d) {
   const K = MODELS[d.look.role]; if (!K || d.model || d.dead) return;
@@ -6646,6 +6684,12 @@ function dress(d) {
 function undress(d) { if (!d.model) return; unsplitModel(d); scene.remove(d.model); d.model.skeleton.dispose(); d.model = null; }
 // an outline round all of a person's parts (pieces cut off and flung away too), kept up each frame, so the picture and the
 // shadow both leave them out when they are nowhere in sight
+function lodModel(d) {
+  const m = d.model, K = m.userData.kit; if (!K.lo || d.limbs || (m.geometry !== K.geo && m.geometry !== K.lo)) return;
+  const q = camera.position.distanceToSquared(d.parts.pelvis.position), lo = m.geometry === K.lo;
+  const g = q > (coarse ? (lo ? 170 : 210) : (lo ? 420 : 520)) ? K.lo : K.geo; if (m.geometry !== g) m.geometry = g;
+  if (coarse) m.castShadow = q < 625; // on phones, people over 25 m away cast no shadow
+}
 function cullModel(d) {
   const m = d.model, c = d.parts.pelvis.position; let r = 0;
   for (const b of d.list) { const p = b.position, dx = p.x - c.x, dy = p.y - c.y, dz = p.z - c.z, q = dx * dx + dy * dy + dz * dz; if (q > r) r = q; }
@@ -6677,6 +6721,7 @@ async function loadModels() {
   try {
     const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('three/addons/libs/meshopt_decoder.module.js')]);
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), base = new URL('models/', location.href);
+    if (coarse) { const la = loader.loadAsync.bind(loader); loader.loadAsync = (u, p) => la(u, p).then(g => { shrinkTex(g, 512); return g; }); }
     // models/index.json says where each role's file lives (next to it, or wherever the host keeps big files)
     let where = {}; try { const r = await fetch(new URL('index.json', base)); if (r.ok) where = await r.json(); } catch (e) {}
     const src = r => new URL(typeof where[r] === 'string' ? where[r] : r + '.glb', base).href;
@@ -8521,7 +8566,7 @@ function splitModel(d) {
 }
 // free a body's own copy of the model without touching the buffers it shares with everyone else in that outfit
 function dropGeo(g, K) {
-  if (!g || g === K.geo) return;
+  if (!g || g === K.geo || g === K.lo) return;
   for (const k of ['position', 'normal', 'uv', 'skinWeight']) if (g.attributes[k] === K.geo.attributes[k]) g.deleteAttribute(k);
   g.dispose();
 }
@@ -13776,7 +13821,8 @@ const FAN_ANIM = (() => {
         .replace('#include <skinnormal_vertex>', 'objectNormal = mat3(fanSkin) * objectNormal;')
         .replace('#include <skinning_vertex>', 'transformed = (fanSkin * vec4(transformed, 1.0)).xyz;');
       // a little of their own colour in the shade, so a crowd under the roof doesn't go dark
-      sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * 0.38;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = pow(max(diffuseColor.rgb, vec3(0.0)), vec3(0.8)) * 0.96 + 0.025;')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * 0.38;');
     };
     m.customProgramCacheKey = () => 'fan' + (rigid ? 'r' : 's') + (lambert ? 'l' : 'p') + (vcol ? 'c' : '');
     return m;
@@ -14192,6 +14238,7 @@ const Fans = { ready: false, list: [], live: new Set(), pool: {}, dead: [], corp
     else if (f.ty === TI.tourist && rr() < .6) { const a = rr() * TAU; Lg.push({ m: 'pt', x: Math.sin(a) * 6.5, z: 128 + Math.cos(a) * 6.5 }, { m: 'wait', T: rnd(4, 8), clip: 'photo', face: [0, 128] }); }
     if (north) { const x = rnd(-7.4, 7.4); Lg.push({ m: 'pt', x, z: 100.5 + rnd(0, 4) }, { m: 'wait', T: rnd(.8, 3), clip: 'idle', face: [x, 90] }, { m: 'pt', x, z: 91.5 }); }
     const g0 = S.at(gate, S.FAC.d0 + 3.5, .5), g1 = S.at(gate, CONC, .5);
+    if (!north) Lg.push({ m: 'round', s: sOf(gate, .5) });
     Lg.push({ m: 'pt', x: g0[0], z: g0[1] }, { m: 'wait', T: north ? .3 : rnd(1, 2.5), clip: 'idle' }, { m: 'pt', x: g1[0], z: g1[1] });
     Lg.push({ m: 'ring', d: CONC, y: 0, s: sOf(se.ak, .5) }, { m: 'hide', T: rnd(7, 13) + (se.tier ? 4 : 0) }, { m: 'atRing', d: se.ent.d, k: se.ak, y: se.ent.y }, { m: 'aisle', k: se.ak, d: se.walk }, { m: 'row', j: se.j, s: se.s }, { m: 'sit' });
     f.legs = Lg; f.li = 0; f.st = 'go'; f.hid = false; f.L0 = false;
@@ -14199,7 +14246,7 @@ const Fans = { ready: false, list: [], live: new Set(), pool: {}, dead: [], corp
   function goOut(f) {
     const se = f.seat, gate = nearestGate(sOf(se.ak, .5)), g0 = S.at(gate, CONC, .5), g1 = S.at(gate, S.FAC.d0 + 3.5, .5), out = pick1(CARPARK);
     f.legs = [{ m: 'row', j: se.j, s: sOf(se.ak, .5) }, { m: 'aisle', k: se.ak, d: se.ent.d }, { m: 'hide', T: rnd(6, 11) + (se.tier ? 4 : 0) }, { m: 'atRing', d: CONC, k: se.ak, y: 0 }, { m: 'ring', d: CONC, y: 0, s: sOf(gate, .5) },
-      { m: 'pt', x: g0[0], z: g0[1] }, { m: 'pt', x: g1[0], z: g1[1] }, ...(PER[gate].side === 'N' ? [{ m: 'pt', x: rnd(-7, 7), z: 91.5 }, { m: 'pt', x: rnd(-7, 7), z: 100 }, ...(Math.abs(out[0]) > 85 ? [{ m: 'pt', x: Math.sign(out[0]) * 55, z: 112 + rnd(-2, 2) }] : [])] : []), { m: 'pt', x: out[0] + rnd(-6, 6), z: out[1] + rnd(-4, 4) }, { m: 'away' }];
+      { m: 'pt', x: g0[0], z: g0[1] }, { m: 'pt', x: g1[0], z: g1[1] }, ...(PER[gate].side === 'N' ? [{ m: 'pt', x: rnd(-7, 7), z: 91.5 }, { m: 'pt', x: rnd(-7, 7), z: 100 }, ...(Math.abs(out[0]) > 85 ? [{ m: 'pt', x: Math.sign(out[0]) * 55, z: 112 + rnd(-2, 2) }] : [])] : [{ m: 'round', x: out[0], z: out[1] }]), { m: 'pt', x: out[0] + rnd(-6, 6), z: out[1] + rnd(-4, 4) }, { m: 'away' }];
     f.li = 0; f.st = 'go'; f.up = true; se.by = null; f.L0 = false;
   }
   function goSnack(f) {
@@ -14216,6 +14263,154 @@ const Fans = { ready: false, list: [], live: new Set(), pool: {}, dead: [], corp
   // ...and the families go together
   for (const g of FAM) { const lead = g.members[0]; if (!lead) continue; for (const m of g.members) if (m !== lead && m.st !== lead.st) { if (lead.st === 'sit') { m.st = 'sit'; m.seat.by = true; m.legs = null; m.x = m.seat.x; m.z = m.seat.z; m.y = m.seat.floor; m.zone = 0; } } }
 
+  // ---- the walking map: each floor's grid marks the squares near something solid (1: within 45 cm, keep out when you can;
+  // 2: within 20 cm, never). A walk whose straight line crosses a marked square goes round by the shortest way (A*), then
+  // only the corners that can't be seen past are kept. Fixed posts that stood inside things are moved out once, at the start
+  const NAV = { ok: false, lv: new Map(), budget: 0, boxes: new Map(), plans: 0, fails: 0 };
+  const OUTD = S.FAC.d0 + 5.5; // (the walkway round the outside, 2 m clear of the wall)
+  // a point on that walkway, moved further out where the wall bulges (at the corners) until it's clear
+  function ringPt(s0) { const g = NAV.ok ? navGrid(0) : null; let p = null; for (let d = OUTD; d < OUTD + 8; d += .5) { p = ringAt(d, s0); if (!g) break; const c = cellOf(p[0], p[1]); if (c >= 0 && !g[c]) break; } return p; }
+  const NC = .4, NX0 = -(S.CX + 14), NZ0 = -(S.CZ + 14), NW = Math.ceil((2 * S.CX + 28) / NC), NH = Math.ceil((2 * S.CZ + 28) / NC);
+  const cellOf = (x, z) => { const i = Math.floor((x - NX0) / NC), j = Math.floor((z - NZ0) / NC); return i < 0 || j < 0 || i >= NW || j >= NH ? -1 : j * NW + i; };
+  const ncx = c => NX0 + (c % NW + .5) * NC, ncz = c => NZ0 + (((c / NW) | 0) + .5) * NC;
+  // the solid boxes standing on this floor, in the stadium's own frame: [x, z, y, hx, hy, hz, the turn that undoes the box's]
+  function navBoxes(y) {
+    const key = Math.round(y * 2); let L0 = NAV.boxes.get(key); if (L0) return L0; L0 = []; NAV.boxes.set(key, L0);
+    const lo = y + .3, hi = y + 1.7, X = S.CX + 16, Z = S.CZ + 16, v = new CANNON.Vec3(), wq = new CANNON.Quaternion(), wp = new CANNON.Vec3();
+    for (const b of world.bodies) {
+      if (b.type !== CANNON.Body.STATIC || b.collisionResponse === false) continue;
+      const bx0 = b.position.x - SX, bz0 = b.position.z - SZ; if (Math.abs(bx0) > X + 80 || Math.abs(bz0) > Z + 80) continue;
+      b.shapes.forEach((sh, si) => {
+        let hx, hy, hz;
+        if (sh instanceof CANNON.Box) { hx = sh.halfExtents.x; hy = sh.halfExtents.y; hz = sh.halfExtents.z; }
+        else if (sh instanceof CANNON.Cylinder) { hx = hz = Math.max(sh.radiusTop, sh.radiusBottom); hy = sh.height / 2; }
+        else return;
+        b.quaternion.mult(b.shapeOrientations[si], wq); b.quaternion.vmult(b.shapeOffsets[si], wp); wp.vadd(b.position, wp);
+        // the box's height range
+        let y0 = 1e9, y1 = -1e9, ex = 0, ez = 0;
+        for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) { v.set(sx * hx, sy * hy, sz * hz); wq.vmult(v, v); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); ex = Math.max(ex, Math.abs(v.x)); ez = Math.max(ez, Math.abs(v.z)); }
+        if (wp.y + y1 < lo || wp.y + y0 > hi) return;
+        const x = wp.x - SX, z = wp.z - SZ; if (Math.abs(x) - ex > X || Math.abs(z) - ez > Z) return;
+        if (ex > 120 || ez > 120) return; // the ground itself
+        const iq = wq.conjugate(new CANNON.Quaternion());
+        L0.push({ x, z, y: wp.y, hx, hy, hz, ex, ez, q: iq });
+      });
+    }
+    return L0;
+  }
+  // is (x, y.., z) within r of a box (tested at knee, waist and head height)
+  const _v = new CANNON.Vec3();
+  function inBox(B, x, z, y, r) {
+    for (const h of [.35, 1, 1.65]) { _v.set(x - B.x, y + h - B.y, z - B.z); B.q.vmult(_v, _v); if (Math.abs(_v.x) < B.hx + r && Math.abs(_v.y) < B.hy && Math.abs(_v.z) < B.hz + r) return true; }
+    return false;
+  }
+  function navGrid(y) {
+    const key = Math.round(y * 2); let g = NAV.lv.get(key); if (g) return g;
+    g = new Uint8Array(NW * NH); NAV.lv.set(key, g);
+    for (const B of navBoxes(y)) {
+      const i0 = Math.max(0, Math.floor((B.x - B.ex - .5 - NX0) / NC)), i1 = Math.min(NW - 1, Math.floor((B.x + B.ex + .5 - NX0) / NC));
+      const j0 = Math.max(0, Math.floor((B.z - B.ez - .5 - NZ0) / NC)), j1 = Math.min(NH - 1, Math.floor((B.z + B.ez + .5 - NZ0) / NC));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const c = j * NW + i; if (g[c] & 2) continue; const x = NX0 + (i + .5) * NC, z = NZ0 + (j + .5) * NC;
+        if (inBox(B, x, z, y, .2)) g[c] |= 3; else if (!(g[c] & 1) && inBox(B, x, z, y, .45)) g[c] |= 1;
+      }
+    }
+    return g;
+  }
+  NAV.hard = (x, z, y) => { if (!NAV.ok) return false; const c = cellOf(x, z); return c >= 0 && !!(navGrid(y)[c] & 2); };
+  // the nearest square without the given marks, within rad squares
+  function nearFree(g, c, rad, mask) {
+    const i0 = c % NW, j0 = (c / NW) | 0;
+    for (let r = 1; r <= rad; r++) { let best = -1, bd = 1e9;
+      for (let j = j0 - r; j <= j0 + r; j++) for (let i = i0 - r; i <= i0 + r; i++) {
+        if (Math.max(Math.abs(i - i0), Math.abs(j - j0)) !== r || i < 0 || j < 0 || i >= NW || j >= NH) continue; const d = j * NW + i;
+        if (!(g[d] & mask)) { const q = (i - i0) ** 2 + (j - j0) ** 2; if (q < bd) { bd = q; best = d; } } }
+      if (best >= 0) return best; }
+    return -1;
+  }
+  // can you walk straight from one to the other (the margin is allowed for the first and last 1.4 m)
+  function navLos(g, x0, z0, x1, z1) {
+    const dx = x1 - x0, dz = z1 - z0, l = Math.hypot(dx, dz), n = Math.ceil(l / (NC * .5));
+    for (let k = 1; k < n; k++) { const t = k / n, c = cellOf(x0 + dx * t, z0 + dz * t); if (c < 0) continue; const v = g[c]; if (!v) continue; if (v & 2) return false; if (t * l > 1.4 && (1 - t) * l > 1.4) return false; }
+    return true;
+  }
+  let AG = null, AP = null, AS = null, stamp = 0; const HC = [], HF = [];
+  const hpush = (c, f) => { let i = HC.length; HC.push(c); HF.push(f); while (i > 0) { const p = (i - 1) >> 1; if (HF[p] <= f) break; HC[i] = HC[p]; HF[i] = HF[p]; i = p; } HC[i] = c; HF[i] = f; };
+  const hpop = () => { const c = HC[0], lc = HC.pop(), lf = HF.pop(), n = HC.length; if (n) { let i = 0; for (;;) { let k = 2 * i + 1; if (k >= n) break; if (k + 1 < n && HF[k + 1] < HF[k]) k++; if (HF[k] >= lf) break; HC[i] = HC[k]; HF[i] = HF[k]; i = k; } HC[i] = lc; HF[i] = lf; } return c; };
+  function navPath(g, x0, z0, x1, z1) {
+    let s = cellOf(x0, z0), e = cellOf(x1, z1); if (s < 0 || e < 0) return null; let goal = null;
+    if (g[e] & 2) { const e2 = nearFree(g, e, 15, 3); if (e2 < 0) return null; e = e2; goal = [ncx(e), ncz(e)]; }
+    if (g[s] & 2) { const s2 = nearFree(g, s, 15, 2); if (s2 >= 0) s = s2; } // starting inside something: from the nearest clear square
+    if (!AG) { AG = new Float32Array(NW * NH); AP = new Int32Array(NW * NH); AS = new Uint16Array(NW * NH); }
+    if (++stamp > 65000) { AS.fill(0); stamp = 1; }
+    const si = s % NW, sj = (s / NW) | 0, ei = e % NW, ej = (e / NW) | 0;
+    const ok = (d, i, j) => { const v = g[d]; if (!v) return true; if (v & 2) return d === s; return (Math.abs(i - si) <= 3 && Math.abs(j - sj) <= 3) || (Math.abs(i - ei) <= 3 && Math.abs(j - ej) <= 3); };
+    const Hh = (i, j) => { const a = Math.abs(i - ei), b = Math.abs(j - ej); return 1.8 * (Math.max(a, b) + .414 * Math.min(a, b)); }, T0 = performance.now();
+    HC.length = HF.length = 0; AS[s] = stamp; AG[s] = 0; AP[s] = -1; hpush(s, Hh(si, sj)); let n = 0, found = false;
+    while (HC.length && n < 30000) {
+      const fc = HF[0], c = hpop(), i = c % NW, j = (c / NW) | 0; if (c === e) { found = true; break; }
+      if (fc > AG[c] + Hh(i, j) + 1e-4) continue; n++; const gc = AG[c];
+      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+        if (!di && !dj) continue; const ni = i + di, nj = j + dj; if (ni < 0 || nj < 0 || ni >= NW || nj >= NH) continue; const d = nj * NW + ni; if (!ok(d, ni, nj)) continue;
+        if (di && dj && (!ok(j * NW + ni, ni, j) || !ok(nj * NW + i, i, nj))) continue; // no cutting a corner
+        const ng = gc + (di && dj ? 1.414 : 1); if (AS[d] !== stamp || ng < AG[d] - 1e-6) { AS[d] = stamp; AG[d] = ng; AP[d] = c; hpush(d, ng + Hh(ni, nj)); }
+      }
+    }
+    const dt = performance.now() - T0; NAV.ms = (NAV.ms || 0) + dt; NAV.maxMs = Math.max(NAV.maxMs || 0, dt); NAV.maxN = Math.max(NAV.maxN || 0, n);
+    NAV.plans++; if (!found) { NAV.fails++; (NAV.failed = NAV.failed || []).push([+x0.toFixed(1), +z0.toFixed(1), +x1.toFixed(1), +z1.toFixed(1), n]); if (NAV.failed.length > 30) NAV.failed.shift(); return null; }
+    const cells = []; for (let c = e; c !== -1; c = AP[c]) cells.push(c); cells.reverse();
+    // only the corners: from each point, on to the furthest one it can see
+    const pts = []; let a = 0, ax = x0, az = z0;
+    while (a < cells.length - 1) { let b = a + 1; while (b + 1 < cells.length && navLos(g, ax, az, ncx(cells[b + 1]), ncz(cells[b + 1]))) b++; ax = ncx(cells[b]); az = ncz(cells[b]); pts.push([ax, az]); a = b; }
+    if (goal) pts.push(goal); else if (pts.length) pts.pop(); // the last stretch goes straight to the real end
+    return { pts, goal };
+  }
+  // where to head for now on the way to (tx, tz): null (straight there), a corner [x, z], or false (wait a moment: the
+  // map is busy planning other people's walks this frame)
+  NAV.aim = function (f, key, tx, tz, y, dd) {
+    if (!NAV.ok) return null; const yk = Math.round(y * 2); let P = f.nv;
+    if (!P || P.k !== key || P.yk !== yk || Math.abs(P.tx - tx) + Math.abs(P.tz - tz) > 1.5) {
+      const g = navGrid(y);
+      if (navLos(g, f.x, f.z, tx, tz)) { f.nv = { k: key, tx, tz, yk, pts: null, i: 0, t: 0 }; return null; }
+      if (NAV.budget <= 0) return false; NAV.budget--;
+      const r = navPath(g, f.x, f.z, tx, tz); f.nv = P = { k: key, tx, tz, yk, pts: r ? r.pts : null, goal: r && r.goal, i: 0, t: 0 };
+    }
+    const pts = P.pts; if (!pts) return null;
+    while (P.i < pts.length) { const w = pts[P.i], q = Math.hypot(w[0] - f.x, w[1] - f.z); if (q < .45) { P.i++; P.t = 0; continue; } if ((P.t += dd) > 8 + q) { f.nv = null; return false; } return w; }
+    return null;
+  };
+  // out of anything solid they've got into (pushed there, or put there): back to the nearest clear square, 12 cm a step
+  NAV.out = function (f, y, snap) {
+    if (!NAV.ok) return; const g = navGrid(y), c = cellOf(f.x, f.z); if (c < 0 || !(g[c] & 2)) return;
+    const d = nearFree(g, c, 8, snap ? 3 : 2); if (d < 0) return; const tx = ncx(d), tz = ncz(d), l = Math.hypot(tx - f.x, tz - f.z);
+    if (snap || l < .12) { f.x = tx; f.z = tz; } else { f.x += (tx - f.x) / l * .12; f.z += (tz - f.z) / l * .12; }
+  };
+  // a step towards (tx, tz), round anything in the way: how far they went, or -1 while waiting for the map
+  function navStep(f, key, tx, tz, y, sp, dd) {
+    let dx = tx - f.x, dz = tz - f.z; const l = Math.hypot(dx, dz); if (l < 1e-4) return 0;
+    const W = NAV.aim(f, key, tx, tz, y, dd); if (W === false) return -1;
+    let lw = l; if (W) { dx = W[0] - f.x; dz = W[1] - f.z; lw = Math.hypot(dx, dz) || 1; }
+    const st = Math.min(l, lw + .05, sp * dd); f.x += dx / lw * st; f.z += dz / lw * st; f.yaw = Math.atan2(dx, dz); NAV.out(f, y); return st;
+  }
+  // once, when the crowd is made: the posts and the stops on the rounds that stood inside something move to the nearest clear spot
+  function navFix() {
+    NAV.ok = true; navGrid(0); let moved = 0;
+    const clear = (p, y, set) => {
+      if (!navBoxes(y).some(B => inBox(B, p[0], p[1], y, .15))) return;
+      const g = navGrid(y), c = cellOf(p[0], p[1]); if (c < 0) return; let d = nearFree(g, c, 10, 3); if (d < 0) d = nearFree(g, c, 10, 2); if (d < 0) return;
+      set(ncx(d), ncz(d)); moved++;
+    };
+    for (const f of L) {
+      if (f.kind !== 1) continue;
+      if (f.P && !f.P.sit) clear([f.P.x, f.P.z], f.P.y || 0, (x, z) => { const ox = f.P.x, oz = f.P.z; f.P.x = x; f.P.z = z; if (Math.abs(f.x - ox) + Math.abs(f.z - oz) < .01) { f.x = x; f.z = z; } });
+      if (f.R && f.R.pts) for (const a of f.R.pts) clear(a, f.R.y || 0, (x, z) => { a[0] = x; a[1] = z; });
+    }
+    for (const f of L) if (f.kind === 0 && f.legs && f.zone === 2) NAV.out(f, f.y || 0, true); // waiting on the plaza inside a stall
+    for (const f of L) if (f.kind === 1 && !(f.P && f.P.sit && f.st === 'post')) clear([f.x, f.z], f.y || 0, (x, z) => { f.x = x; f.z = z; }); // staff who start inside something
+    NAV.moved = moved;
+  }
+  Fans.NAV = NAV; NAV.dbg = { navGrid, NW, NH, NX0, NZ0, NC, ringAt, OUTD, LEN, at: S.at, NP, GATES, NGATES, PER };
+
   // ---- reading the legs: walking, waiting, climbing, sitting down; true while they're seen
   const setClip = (f, c, rate = f.rate) => { if (f.clip !== c) { f.clip = c; f.ph = Math.random() * (CL && CL[c] ? CL[c].len : 8); } f.rate = rate; };
   let CL = null;
@@ -14226,16 +14421,18 @@ const Fans = { ready: false, list: [], live: new Set(), pool: {}, dead: [], corp
       const G = f.legs && f.legs[f.li]; if (!G) { f.legs = null; return; }
       if (f.wait0 > 0) { f.wait0 -= dd; setClip(f, 'idle', 1); return; }
       switch (G.m) {
-        case 'at': f.x = G.x; f.z = G.z; f.y = G.y; f.zone = zoneOf(f.x, f.y, f.z); f.li++; break;
+        case 'at': f.x = G.x; f.z = G.z; f.y = G.y; NAV.out(f, f.y, true); f.zone = zoneOf(f.x, f.y, f.z); f.li++; break;
         case 'atRing': { const p = S.at(G.k, G.d, .5); f.x = p[0]; f.z = p[1]; f.y = G.y; f.hid = false; f.rd = G.d; f.zone = zoneOf(f.x, f.y + .1, f.z); f.li++; break; }
         case 'carry': f.carry = true; f.li++; break;
         case 'pt': {
           const sp = (f.sp || 1.25) * (f.st === 'flee' ? 3 : 1), y = G.y != null ? G.y : f.y; let dx = G.x - f.x, dz = G.z - f.z; const l = Math.hypot(dx, dz);
           G.tt = (G.tt || 0) + dd;
           if (l < .25 || (l < 1.6 && G.tt > 2.5 + l * 2) || G.tt > 400) { G.tt = 0; f.li++; break; }
-          dx /= l; dz /= l;
-          if (f.zone === 2 && l > 1.5) { for (const [ax, az, r] of RND) { const ox = f.x - ax, oz = f.z - az, q = Math.hypot(ox, oz); if (q < r + .7 && q > .01) { const w = (r + .7 - q) * 1.6; dx += ox / q * w; dz += oz / q * w; } } }
-          const m = Math.hypot(dx, dz) || 1, st = Math.min(l, sp * dd); f.x += dx / m * st; f.z += dz / m * st; f.y = y;
+          const W = NAV.aim(f, G, G.x, G.z, y, dd); if (W === false) { setClip(f, 'idle', 1); dd = 0; break; }
+          if (f.nv && f.nv.goal) { G.x = f.nv.goal[0]; G.z = f.nv.goal[1]; f.nv.tx = G.x; f.nv.tz = G.z; f.nv.goal = null; }
+          let lw = l; if (W) { dx = W[0] - f.x; dz = W[1] - f.z; lw = Math.hypot(dx, dz) || 1; } dx /= lw; dz /= lw;
+          if (f.zone === 2 && l > 1.5 && !W) { for (const [ax, az, r] of RND) { const ox = f.x - ax, oz = f.z - az, q = Math.hypot(ox, oz); if (q < r + .7 && q > .01) { const w = (r + .7 - q) * 1.6; dx += ox / q * w; dz += oz / q * w; } } }
+          const m = Math.hypot(dx, dz) || 1, st = Math.min(l, lw + .05, sp * dd); f.x += dx / m * st; f.z += dz / m * st; f.y = y; NAV.out(f, y);
           const want = Math.atan2(dx, dz); f.yaw += wrapA(want - f.yaw) * Math.min(1, dd * 9); setClip(f, f.st === 'flee' ? 'panic' : walkClip(f), sp / 1.25);
           f.zone = zoneOf(f.x, f.y + .1, f.z); dd = 0; break;
         }
@@ -14265,6 +14462,13 @@ const Fans = { ready: false, list: [], live: new Set(), pool: {}, dead: [], corp
           setClip(f, f.carry ? (rr() < .5 ? 'sitEat' : 'sitDrink') : 'sit', 1); f.eatT = f.carry ? rnd(25, 60) : 0; f.carry = false; f.nt = 0; return; }
         case 'gone': f.st = 'gone'; f.T = 45 + Math.random() * 45; f.legs = null; f.hid = true; f.carry = false; f.rd = null; return;
         case 'away': f.st = 'away'; f.legs = null; f.hid = true; f.T = rnd(25, 80); f.carry = false; f.rd = null; f.rs = null; return;
+        case 'round': { // when the next place is far along the outside, out to the walkway round the stadium and along it
+          const s0 = nearestS(f.x, f.z), s1 = G.s != null ? G.s : nearestS(G.x, G.z), r = ringDist(s0, s1);
+          if (r[0] < 25 || f.zone !== 2) { f.li++; break; }
+          // (points every 12 m along it, each walked round whatever stands in the way)
+          const n = Math.max(1, Math.round(r[0] / 12)), pts = []; for (let k = 0; k <= n; k++) { const p = ringPt((((s0 + r[1] * r[0] * k / n) % LEN) + LEN) % LEN); pts.push({ m: 'pt', x: p[0], z: p[1] }); }
+          f.legs.splice(f.li, 1, ...pts); break;
+        }
         default: f.li++;
       }
     }
@@ -14278,7 +14482,7 @@ const Fans = { ready: false, list: [], live: new Set(), pool: {}, dead: [], corp
     if (st === 'post') {
       const P = f.P;
       if (f.back) { // walking back to the post after something
-        const dx = P.x - f.x, dz = P.z - f.z, l = Math.hypot(dx, dz); if (l < .2) { f.back = false; f.x = P.x; f.z = P.z; f.yaw = P.yaw; } else { const st2 = Math.min(l, 1.3 * dd); f.x += dx / l * st2; f.z += dz / l * st2; f.yaw = Math.atan2(dx, dz); setClip(f, 'walk', 1); return; } }
+        const dx = P.x - f.x, dz = P.z - f.z, l = Math.hypot(dx, dz); if (l < .2) { f.back = false; f.x = P.x; f.z = P.z; f.yaw = P.yaw; } else { setClip(f, navStep(f, P, P.x, P.z, P.y != null ? P.y : f.y, 1.3, dd) < 0 ? 'idle' : 'walk', 1); return; } }
       if (f.ar) { const b = ball(); if (b) { const bx = b.x - SX; const tx = f.ar < 0 ? Math.max(-51, Math.min(0, bx)) : Math.max(0, Math.min(51, bx)); const dx = tx - f.x, s2 = Math.min(Math.abs(dx), 5 * dd); f.x += Math.sign(dx) * s2; f.yaw = f.ar < 0 ? 0 : Math.PI; setClip(f, Math.abs(dx) > .8 ? 'jog' : Stad.M && Stad.M.phase === 'restart' && Math.abs(b.z - SZ - f.z) < 12 ? 'flag' : 'idle', Math.abs(dx) > .8 ? .8 : 1); f.yaw = Math.abs(dx) > .8 ? (dx > 0 ? Math.PI / 2 : -Math.PI / 2) : f.yaw; } return; }
       if (f.team != null && Stad.M && Stad.M.phase === 'goal' && Stad.M.log && Stad.M.log.length && Stad.M.log[Stad.M.log.length - 1].team === f.team) { setClip(f, P.sit ? 'sitCheer' : 'celebrate'); return; }
       if (P.look === 'ball' && see) { const b = ball(); if (b) { const want = Math.atan2(b.x - SX - f.x, b.z - SZ - f.z); const lim = f.cam ? 3 : 1.1; const dw = wrapA(want - P.yaw); f.yaw = P.yaw + Math.max(-lim, Math.min(lim, dw)); } }
@@ -14290,8 +14494,10 @@ const Fans = { ready: false, list: [], live: new Set(), pool: {}, dead: [], corp
       if (R.wait > 0) { R.wait -= dd; if (t >= f.nt) { f.nt = t + rnd(2, 5); setClip(f, pick1(R.clips)); } return; }
       let dx = a[0] - f.x, dz = a[1] - f.z; const l = Math.hypot(dx, dz);
       if (l < .4) { R.i = (R.i + 1) % R.pts.length; R.wait = rnd(2, 9); return; }
-      dx /= l; dz /= l; if (f.zone === 2) for (const [ax, az, r] of RND) { const ox = f.x - ax, oz = f.z - az, q = Math.hypot(ox, oz); if (q < r + .7 && q > .01) { const w = (r + .7 - q) * 1.6; dx += ox / q * w; dz += oz / q * w; } }
-      const m = Math.hypot(dx, dz) || 1, s2 = Math.min(l, R.sp * dd); f.x += dx / m * s2; f.z += dz / m * s2; f.y = R.y; f.yaw += wrapA(Math.atan2(dx, dz) - f.yaw) * Math.min(1, dd * 8);
+      const W = NAV.aim(f, a, a[0], a[1], R.y || 0, dd); if (W === false) { setClip(f, 'idle', 1); return; }
+      if (f.nv && f.nv.goal) { a[0] = f.nv.goal[0]; a[1] = f.nv.goal[1]; f.nv.tx = a[0]; f.nv.tz = a[1]; f.nv.goal = null; }
+      let lw = l; if (W) { dx = W[0] - f.x; dz = W[1] - f.z; lw = Math.hypot(dx, dz) || 1; } dx /= lw; dz /= lw; if (f.zone === 2 && !W) for (const [ax, az, r] of RND) { const ox = f.x - ax, oz = f.z - az, q = Math.hypot(ox, oz); if (q < r + .7 && q > .01) { const w = (r + .7 - q) * 1.6; dx += ox / q * w; dz += oz / q * w; } }
+      const m = Math.hypot(dx, dz) || 1, s2 = Math.min(l, lw + .05, R.sp * dd); f.x += dx / m * s2; f.z += dz / m * s2; f.y = R.y; NAV.out(f, R.y || 0); f.yaw += wrapA(Math.atan2(dx, dz) - f.yaw) * Math.min(1, dd * 8);
       setClip(f, R.clips[0] === 'sweep' ? 'sweep' : 'walk', R.sp / 1.25); return;
     }
     if (st === 'ring') {
@@ -14305,9 +14511,9 @@ const Fans = { ready: false, list: [], live: new Set(), pool: {}, dead: [], corp
       const a = f.lead; if (!a) { f.st = 'post'; return; }
       if (a.st === 'empty') { f.lead = null; f.P = { x: f.x, y: f.y, z: f.z, yaw: f.yaw, clips: ['guard', 'idle'], sit: false, look: null }; f.st = 'post'; return; }
       if (a.st === 'gone' || a.st === 'live' || a.st === 'flee2' || a.st === 'resp') { setClip(f, 'idle'); return; }
-      const yaw = a.yaw, ox = Math.cos(yaw) * f.off, oz = -Math.sin(yaw) * f.off, tx = a.x + ox, tz = a.z + oz, dx = tx - f.x, dz = tz - f.z, l = Math.hypot(dx, dz);
+      const yaw = a.yaw, ox = Math.cos(yaw) * f.off, oz = -Math.sin(yaw) * f.off, fl = NAV.hard(a.x + ox, a.z + oz, a.y) ? -1 : 1, tx = a.x + ox * fl, tz = a.z + oz * fl, dx = tx - f.x, dz = tz - f.z, l = Math.hypot(dx, dz);
       if (l > 6) { f.x = tx; f.z = tz; } else if (l > .05) { const s2 = Math.min(l, (a.R ? a.R.sp : a.G ? a.G.sp : 1.2) * 1.4 * dd + l * dd * 2); f.x += dx / l * s2; f.z += dz / l * s2; }
-      f.y = a.y; f.yaw = a.clip === 'walk' || a.clip === 'sweep' ? yaw : yaw + (f.off > 0 ? -.5 : .5); f.zone = a.zone; setClip(f, a.clip === 'talk' ? 'idle' : a.clip === 'idle' ? 'talk' : a.clip, a.rate); return;
+      f.y = a.y; NAV.out(f, f.y); f.yaw = a.clip === 'walk' || a.clip === 'sweep' ? yaw : yaw + (f.off > 0 ? -.5 : .5); f.zone = a.zone; setClip(f, a.clip === 'talk' ? 'idle' : a.clip === 'idle' ? 'talk' : a.clip, a.rate); return;
     }
     if (st === 'warm') {
       const W = f.W; W.t -= dd; if (Stad.M && Stad.M.phase === 'goal' && Stad.M.log && Stad.M.log.length && Stad.M.log[Stad.M.log.length - 1].team === f.team) { setClip(f, 'celebrate'); return; }
@@ -14318,7 +14524,7 @@ const Fans = { ready: false, list: [], live: new Set(), pool: {}, dead: [], corp
     if (st === 'resp' || st === 'aidRun') {
       const G = f.goal, dx = G[0] - f.x, dz = G[1] - f.z, l = Math.hypot(dx, dz);
       if ((f.T -= dd) < 0) { resume(f); return; }
-      if (l > (st === 'resp' ? 7 : 1.6)) { const sp = 4.2, s2 = Math.min(l, sp * dd); f.x += dx / l * s2; f.z += dz / l * s2; f.yaw = Math.atan2(dx, dz); setClip(f, 'run', 1.05); f.zone = zoneOf(f.x, f.y + .1, f.z); }
+      if (l > (st === 'resp' ? 7 : 1.6)) { if (navStep(f, st === 'aidRun' ? (f.patient || G) : G, G[0], G[1], f.y, 4.2, dd) < 0) setClip(f, 'idle'); else setClip(f, 'run', 1.05); f.zone = zoneOf(f.x, f.y + .1, f.z); }
       else { f.yaw = Math.atan2(dx, dz); setClip(f, st === 'resp' ? (f.ty === TI.police ? 'point' : 'guard') : 'kneel'); }
       return;
     }
@@ -14389,7 +14595,66 @@ const Fans = { ready: false, list: [], live: new Set(), pool: {}, dead: [], corp
     if (Fans.loading || Fans.ready || !Fans.loader) return; Fans.loading = true;
     Fans.loader.loadAsync(Fans.src('crowd')).then(g => Fans.build(g)).catch(e => { console.warn('stadium crowd not loaded', e); Fans.failed = true; });
   };
-  const MESH = []; // MESH[ty] = [l0, l1, l2]
+  const MESH = []; // MESH[ty] = [l0, l1, l2, l3]
+  // the far copies' colours from the near copy's picture (each point takes the colour where the four nearest points of the
+  // near copy sit on it), for the kinds whose file came out with the wrong colours (the host was all lavender)
+  function recolor(m0, far) {
+    const map = m0 && m0.material.map, im = map && map.image, g0 = m0 && m0.geometry, uv = g0 && g0.attributes.uv; if (!im || !uv) return;
+    const S2 = 96, cv = document.createElement('canvas'); cv.width = cv.height = S2; const c2 = cv.getContext('2d', { willReadFrequently: true });
+    try { c2.drawImage(im, 0, 0, S2, S2); } catch (e) { return; } const px = c2.getImageData(0, 0, S2, S2).data;
+    const P0 = g0.attributes.position, n0 = P0.count; let y0 = 1e9, y1 = -1e9; for (let i = 0; i < n0; i++) { const y = P0.getY(i); if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    const cs = (y1 - y0) / 24 || .08, H = new Map(), key = (a, b, c) => a + ',' + b + ',' + c;
+    for (let i = 0; i < n0; i++) { const k = key(Math.floor(P0.getX(i) / cs), Math.floor(P0.getY(i) / cs), Math.floor(P0.getZ(i) / cs)); let a = H.get(k); if (!a) H.set(k, a = []); a.push(i); }
+    const samp = (i, o) => { let u = uv.getX(i), v = uv.getY(i); u -= Math.floor(u); v -= Math.floor(v); const x = Math.min(S2 - 1, (u * S2) | 0), y = Math.min(S2 - 1, ((map.flipY ? 1 - v : v) * S2) | 0), q = (y * S2 + x) * 4; o[0] += px[q]; o[1] += px[q + 1]; o[2] += px[q + 2]; };
+    const outs = [], cur = [], lin = c => Math.pow(c / 255, 2.2); let diff = 0, cnt = 0;
+    for (const m of far) {
+      if (!m || !m.geometry.attributes.color) { outs.push(null); continue; }
+      const g = m.geometry, P = g.attributes.position, C = g.attributes.color, n = P.count, out = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) {
+        const x = P.getX(i), y = P.getY(i), z = P.getZ(i), ix = Math.floor(x / cs), iy = Math.floor(y / cs), iz = Math.floor(z / cs); let best = [];
+        for (let r = 1; r <= 3 && best.length < 4; r++) { best = []; for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) for (let c = -r; c <= r; c++) { const L0 = H.get(key(ix + a, iy + b, iz + c)); if (L0) for (const j of L0) best.push([(P0.getX(j) - x) ** 2 + (P0.getY(j) - y) ** 2 + (P0.getZ(j) - z) ** 2, j]); } }
+        best.sort((p, q) => p[0] - q[0]); const o = [0, 0, 0], k = Math.min(4, best.length); for (let q = 0; q < k; q++) samp(best[q][1], o);
+        if (!k) { out[i * 3] = C.getX(i); out[i * 3 + 1] = C.getY(i); out[i * 3 + 2] = C.getZ(i); continue; }
+        for (let c = 0; c < 3; c++) { const v = o[c] / k / 255; out[i * 3 + c] = Math.pow(v, 2.2); diff += Math.abs(v - Math.pow(Math.max(0, [C.getX(i), C.getY(i), C.getZ(i)][c]), 1 / 2.2)); cnt++; }
+      }
+      outs.push(out);
+    }
+    if (!cnt || diff / cnt < .15) return; // the file's own colours are right: keep them
+    far.forEach((m, i) => { if (m && outs[i]) m.geometry.setAttribute('color', new THREE.BufferAttribute(outs[i], 3)); });
+    Fans.recolored = (Fans.recolored || []).concat(m0.name);
+  }
+  // a plainer copy: points in the same small box (and following the same bone) merged into one, with their colours mixed
+  function clusterGeo(src) {
+    const P = src.attributes.position, N = src.attributes.normal, C = src.attributes.color, B = src.attributes.fanBone, I = src.index, n = P.count;
+    let y0 = 1e9, y1 = -1e9; for (let i = 0; i < n; i++) { const y = P.getY(i); if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    const cs = (y1 - y0) / 11, K = new Map(), rep = new Int32Array(n), A = [];
+    for (let i = 0; i < n; i++) {
+      const k = Math.floor(P.getX(i) / cs) + ',' + Math.floor(P.getY(i) / cs) + ',' + Math.floor(P.getZ(i) / cs) + ',' + B.getX(i);
+      let j = K.get(k); if (j == null) { j = A.length; K.set(k, j); const a = new Float32Array(11); a[9] = B.getX(i); A.push(a); }
+      const a = A[j]; a[0] += P.getX(i); a[1] += P.getY(i); a[2] += P.getZ(i);
+      if (N) { a[3] += N.getX(i); a[4] += N.getY(i); a[5] += N.getZ(i); } if (C) { a[6] += C.getX(i); a[7] += C.getY(i); a[8] += C.getZ(i); } a[10]++; rep[i] = j;
+    }
+    const m = A.length, pos = new Float32Array(m * 3), nor = new Float32Array(m * 3), col = new Float32Array(m * 3), bone = new Float32Array(m);
+    A.forEach((a, j) => { const k = a[10], l = Math.hypot(a[3], a[4], a[5]) || 1; pos[j * 3] = a[0] / k; pos[j * 3 + 1] = a[1] / k; pos[j * 3 + 2] = a[2] / k; nor[j * 3] = a[3] / l; nor[j * 3 + 1] = a[4] / l; nor[j * 3 + 2] = a[5] / l;
+      col[j * 3] = a[6] / k; col[j * 3 + 1] = a[7] / k; col[j * 3 + 2] = a[8] / k; bone[j] = a[9]; });
+    const tri = [], seen = new Set(), T = I ? I.count : n;
+    for (let t = 0; t + 2 < T; t += 3) {
+      let a = rep[I ? I.getX(t) : t], b = rep[I ? I.getX(t + 1) : t + 1], c = rep[I ? I.getX(t + 2) : t + 2]; if (a === b || b === c || a === c) continue;
+      while (a > b || a > c) { const q = a; a = b; b = c; c = q; } const k = a + ',' + b + ',' + c; if (seen.has(k)) continue; seen.add(k); tri.push(a, b, c);
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    if (C) g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('fanBone', new THREE.BufferAttribute(bone, 1)); g.setIndex(tri); g.computeBoundingSphere(); return g;
+  }
+  // the crowd's shaders made now (not the moment they first come into view), and its pictures sent to the graphics chip
+  // one a frame, so walking in doesn't stop the game
+  const WARM = [];
+  function warmCrowd() {
+    const ms = []; for (const L0 of MESH) if (L0) for (const m of L0) if (m) { ms.push(m); m.visible = true; const mp = m.material.map; if (mp && !WARM.includes(mp)) WARM.push(mp); }
+    const gv = Stad.group.visible; Stad.group.visible = true;
+    try { const p = renderer.compileAsync && renderer.extensions.has('KHR_parallel_shader_compile') ? renderer.compileAsync(Stad.group, camera, scene) : renderer.compile(Stad.group, camera, scene); if (p && p.catch) p.catch(() => {}); } catch (e) {}
+    Stad.group.visible = gv; for (const m of ms) m.visible = false;
+    if (U.bones.value) WARM.push(U.bones.value);
+  }
   const U = { t: { value: 0 }, bones: { value: null } };
   Fans.build = function (g) {
     const sc = {}; for (const s of g.scenes) sc[s.name] = s;
@@ -14410,9 +14675,14 @@ const Fans = { ready: false, list: [], live: new Set(), pool: {}, dead: [], corp
         m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.castShadow = m.receiveShadow = false; m.count = 0; m.visible = false; m.name = 'crowd_' + t.k + i; m.cap = cap;
         Stad.group.add(m); MESH[ty].push(m);
       });
+      try { recolor(MESH[ty][0], [MESH[ty][1], MESH[ty][2]]); } catch (e) { console.warn('crowd colours', t.k, e); }
+      // people further than about 50 m: the far copy with its points merged into a few (about a third of the triangles)
+      const m2 = MESH[ty][2]; if (m2) { try { const g4 = clusterGeo(m2.geometry); g4.setAttribute('fanAnim', new THREE.InstancedBufferAttribute(new Float32Array(m2.cap * 4), 4).setUsage(THREE.DynamicDrawUsage));
+        const m4 = new THREE.InstancedMesh(g4, m2.material, m2.cap); m4.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m4.frustumCulled = false; m4.castShadow = m4.receiveShadow = false; m4.count = 0; m4.visible = false; m4.name = 'crowd_' + t.k + 3; m4.cap = m2.cap;
+        Stad.group.add(m4); MESH[ty].push(m4); } catch (e) { console.warn('crowd far copy', t.k, e); } }
     });
     for (const f of L) f.ph = Math.random() * CL[f.clip] .len;
-    buildProps(); Fans.ready = true; Fans.loading = false;
+    buildProps(); try { navFix(); } catch (e) { console.warn('walking map', e); } Fans.ready = true; Fans.loading = false; warmCrowd();
   };
 
   // ---- the furniture the crowd works at: stalls, desks, booths, tents, the stage, chairs (one mesh, with walls to bump into)
@@ -14695,7 +14965,8 @@ const Fans = { ready: false, list: [], live: new Set(), pool: {}, dead: [], corp
   let nearT = 0, bodyT = 0, wasNear = false, frN = 0; const acc = [0, 0, 0, 0];
   Fans.frame = function (dt, t) {
     if (!Fans.ready) { if (Stad.d < 1600) Fans.want(); return; }
-    U.t.value = t;
+    U.t.value = t; NAV.budget = coarse ? 1 : 3;
+    if (WARM.length) { try { renderer.initTexture(WARM.pop()); } catch (e) {} }
     const c = camera.position, cx = c.x - SX, cy = c.y, cz = c.z - SZ, near = Stad.d < 430;
     if (!near) { for (const ms of MESH) if (ms) for (const m of ms) if (m) { m.count = 0; m.visible = false; } if (wasNear) Fans.sleep(); wasNear = false; return; } wasNear = true;
     const q = pp(), qx = q ? q.x - SX : 1e9, qy = q ? q.y : 0, qz = q ? q.z - SZ : 1e9;
@@ -14727,12 +14998,12 @@ const Fans = { ready: false, list: [], live: new Set(), pool: {}, dead: [], corp
     const cz0 = zoneOf(cx, cy, cz), high = cy > S.FAC.h - 2, see = [cz0 === 0 || high, cz0 === 1, cz0 === 2 || high, cz0 === 3];
     const seeNear = [false, cz0 === 2 || cz0 === 3, cz0 === 1, cz0 === 1]; // (through a gate or a doorway, close by)
     const ex = Stad.excite, wave = Stad.waveS, MA = [], AN = [], CNT = [];
-    for (let ty = 0; ty < T.length; ty++) { const ms = MESH[ty]; MA.push(ms.map(m => m ? m.instanceMatrix.array : null)); AN.push(ms.map(m => m ? m.geometry.attributes.fanAnim.array : null)); CNT.push([0, 0, 0]); }
+    for (let ty = 0; ty < T.length; ty++) { const ms = MESH[ty]; MA.push(ms.map(m => m ? m.instanceMatrix.array : null)); AN.push(ms.map(m => m ? m.geometry.attributes.fanAnim.array : null)); CNT.push([0, 0, 0, 0]); }
     const put = (f, x, y, z, yaw, clip) => {
       const dx = x - cx, dy = y + .9 - cy, dz = z - cz;
       for (let i = 0; i < 24; i += 4) if (PL[i] * x + PL[i + 1] * (y + .9) + PL[i + 2] * z + PL[i + 3] < -1.1) return;
-      const ms = MESH[f.ty], cnt = CNT[f.ty], l2 = dx * dx + dy * dy + dz * dz; let lv = l2 < 196 ? 0 : l2 < 1300 ? 1 : 2;
-      if (!ms[lv] || cnt[lv] >= ms[lv].cap) lv = Math.min(2, lv + 1); if (!ms[lv] || cnt[lv] >= ms[lv].cap) { lv = 2; if (!ms[2] || cnt[2] >= ms[2].cap) return; }
+      const ms = MESH[f.ty], cnt = CNT[f.ty], l2 = dx * dx + dy * dy + dz * dz; let lv = l2 < 196 ? 0 : l2 < 1300 ? 1 : l2 < 2700 || !ms[3] ? 2 : 3;
+      if (!ms[lv] || cnt[lv] >= ms[lv].cap) lv = lv === 3 ? 2 : Math.min(2, lv + 1); if (!ms[lv] || cnt[lv] >= ms[lv].cap) { lv = 2; if (!ms[2] || cnt[2] >= ms[2].cap) return; }
       const o = cnt[lv]++, M = MA[f.ty][lv], Nn = AN[f.ty][lv], s = f.sc, co = Math.cos(yaw) * s, si = Math.sin(yaw) * s, b = o * 16, C = CL[clip] || CL.idle;
       M[b] = co; M[b + 1] = 0; M[b + 2] = -si; M[b + 3] = 0; M[b + 4] = 0; M[b + 5] = s; M[b + 6] = 0; M[b + 7] = 0; M[b + 8] = si; M[b + 9] = 0; M[b + 10] = co; M[b + 11] = 0; M[b + 12] = x; M[b + 13] = y; M[b + 14] = z; M[b + 15] = 1;
       Nn[o * 4] = C.start; Nn[o * 4 + 1] = C.len; Nn[o * 4 + 2] = f.ph; Nn[o * 4 + 3] = C.fps * f.rate;
@@ -14784,7 +15055,7 @@ const Fans = { ready: false, list: [], live: new Set(), pool: {}, dead: [], corp
         if (f.up || (f.st === 'sit' && Math.abs(se.s - wave) < 8)) { put(f, se.ux, se.floor, se.uz, f.yaw, f.up ? f.clip : 'cheer'); continue; }
         put(f, f.x, se.floor + (f.kid ? .1 : 0), f.z, f.yaw, f.clip);
       } else {
-        if (st === 'flee2') { const G = f.goal, dx = G[0] - f.x, dz = G[1] - f.z, l = Math.hypot(dx, dz); if ((f.T -= dd) < 0 || l < .5) { f.saved = null; resume(f); } else { const s2 = Math.min(l, 4 * dd); f.x += dx / l * s2; f.z += dz / l * s2; f.yaw = Math.atan2(dx, dz); setClip(f, 'panic', 1.1); } if (vis) put(f, f.x, f.y, f.z, f.yaw, f.clip); continue; }
+        if (st === 'flee2') { const G = f.goal, dx = G[0] - f.x, dz = G[1] - f.z, l = Math.hypot(dx, dz); if ((f.T -= dd) < 0 || l < .5) { f.saved = null; resume(f); } else { setClip(f, navStep(f, G, G[0], G[1], f.y, 4, dd) < 0 ? 'idle' : 'panic', 1.1); } if (vis) put(f, f.x, f.y, f.z, f.yaw, f.clip); continue; }
         if (st === 'aidRun' && f.patient) { const o = f.patient, p = o.parts.pelvis.position; f.goal = [p.x - SX, p.z - SZ]; if (o.dead || !dummies.includes(o)) { f.st = 'post'; f.back = true; f.patient = null; }
           else if (Math.hypot(f.goal[0] - f.x, f.goal[1] - f.z) < 2.6) { const md = Fans.promote(f); if (md) { md.fan.aidFor = o; o.aidDone = false; f.patient = null; } else { f.st = 'post'; f.back = true; } continue; } }
         staff(f, dd, t, vis); if (st === 'post' && f === FOURTH) { if (SUBM.cur) setClip(f, 'board'); }
