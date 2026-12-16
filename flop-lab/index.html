@@ -412,7 +412,7 @@ body.trayOpen #tip{visibility:hidden}
 /* ---- the new controls, after the user's two pictures: a coloured row at the top left, the unlock bar in the middle, settings,
    sound and a live minimap at the top right; the stick at the bottom left; and at the bottom right a big Shoot (with a weapon)
    or Push (empty hands) with Aim, Jump, Crouch, Reload and Run round it. With a weapon the bar of weapons and tools sits at the
-   bottom in the middle with Unequip; with empty hands, one yellow Equip button. Everything is sized from --u, the small button. */
+   bottom in the middle with Unequip; with empty hands, nothing there. Everything is sized from --u, the small button. */
 :root{--u:var(--rb);--ha:1;--g6:calc(var(--gap) * .75);--M:calc(var(--u) * 2.05);--G:calc(var(--u) * .76);--P:calc(46px * var(--k));--tl:var(--tb);
   --joy:calc(var(--u) * 2.3);--cwx:calc(var(--u) * 4.81);--chy:calc(var(--u) * 4.15);--bh:calc(var(--u) * 1.18);--hb:calc(var(--bh) + var(--gap));
   --jx:0px;--jy:0px;--ax:0px;--ay:0px;--bx:0px;--by:0px;--ease:cubic-bezier(.3,.7,.3,1)}
@@ -549,14 +549,14 @@ body.h2 #right>#bReload .am.lo{color:#ff7466}
 body.h2 #jump{border-width:2px!important}
 body.h2 #right>button.ready{border-color:var(--y)!important}
 
-/* ---- bottom middle: Unequip and the bar of weapons and tools (with a weapon), or one Equip button (empty hands) */
+/* ---- bottom middle: Unequip and the bar of weapons and tools (with a weapon only) */
 #invBox{position:absolute;bottom:calc(var(--sb) + var(--u) * .08);left:calc(var(--sl) + var(--u) * .1 + var(--joy) + var(--gap));right:calc(var(--sr) + var(--cwx) + var(--gap) * .5);display:flex;justify-content:center;align-items:center;gap:calc(var(--gap) * .8);
   pointer-events:none;opacity:var(--ha);translate:var(--bx) var(--by);transition:opacity .18s,transform .18s var(--ease)}
 #invBox>*{pointer-events:auto}
-#bUnequip,#bEquip{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:0;color:#fff;border-radius:calc(var(--u) * .34);background:linear-gradient(180deg,rgba(40,42,50,.9),rgba(16,17,22,.92));
+#bUnequip{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:0;color:#fff;border-radius:calc(var(--u) * .34);background:linear-gradient(180deg,rgba(40,42,50,.9),rgba(16,17,22,.92));
   font:800 max(11px,calc(var(--u) * .27))/1 'Barlow Condensed',sans-serif;letter-spacing:.02em;text-shadow:0 1px 2px rgba(0,0,0,.6)}
 #bUnequip{flex:none;width:calc(var(--u) * 1.5);height:var(--bh);border:calc(3px * var(--k)) solid #ff9a1a;box-shadow:0 0 calc(14px * var(--k)) rgba(255,140,20,.6),0 3px 10px rgba(0,0,0,.35)}
-#bUnequip .ic,#bEquip .ic{width:calc(var(--u) * .5);height:calc(var(--u) * .5)}
+#bUnequip .ic{width:calc(var(--u) * .5);height:calc(var(--u) * .5)}
 #inv{display:flex;align-items:center;gap:calc(var(--gap) * .5);min-width:0;padding:calc(var(--u) * .07);border-radius:calc(var(--u) * .3);background:rgba(16,18,26,.62);border:1px solid rgba(255,255,255,.16);box-shadow:0 4px 12px rgba(0,0,0,.3)}
 #invRow{display:flex;gap:calc(var(--gap) * .55)}
 #inv .it{position:relative;flex:none;width:calc(var(--u) * .98);height:calc(var(--u) * .98);padding:0;border-radius:calc(var(--u) * .2);border:2px solid rgba(220,226,236,.5);background:linear-gradient(180deg,rgba(54,58,70,.86),rgba(24,26,34,.9));color:#fff;
@@ -569,16 +569,13 @@ body.h2 #right>button.ready{border-color:var(--y)!important}
 #inv .invA{flex:none;width:calc(var(--u) * .5);height:calc(var(--u) * .98);padding:0;border-radius:calc(var(--u) * .18);border:0;background:rgba(10,12,18,.5);color:#ffd21a;display:grid;place-items:center}
 #inv .invA .ic{width:calc(var(--u) * .4);height:calc(var(--u) * .4);stroke-width:3}
 #inv .invA[disabled]{opacity:.3}
-#bEquip{position:absolute;left:50%;bottom:calc(var(--sb) + var(--u) * .08);width:calc(var(--u) * 1.5);height:calc(var(--u) * 1.3);margin-left:calc(var(--u) * -.75);border:calc(3px * var(--k)) solid #ffc61a;
-  box-shadow:0 0 calc(14px * var(--k)) rgba(255,198,26,.6),0 3px 10px rgba(0,0,0,.35);opacity:var(--ha);translate:var(--bx) var(--by);transition:opacity .18s,transform .18s var(--ease),visibility 0s}
 @media (orientation:portrait){
   #invBox{left:var(--sl);right:var(--sr);bottom:calc(var(--sb) + max(var(--chy),var(--sideTop)) + var(--gap))}
-  #bEquip{bottom:calc(var(--sb) + max(var(--chy),var(--sideTop)) + var(--gap))}
 }
 /* which of the two shows: a quick fade and shrink, never a jump */
-body.h2:not(.hs-gun):not(.hs-melee):not(.hs-tool) #invBox,body.h2:not(.hs-empty) #bEquip{opacity:0;transform:scale(.85);visibility:hidden;pointer-events:none;transition:opacity .16s,transform .18s,visibility 0s .18s}
+body.h2:not(.hs-gun):not(.hs-melee):not(.hs-tool) #invBox{opacity:0;transform:scale(.85);visibility:hidden;pointer-events:none;transition:opacity .16s,transform .18s,visibility 0s .18s}
 body.h2:not(.hs-gun):not(.hs-melee):not(.hs-tool) #invBox>*{pointer-events:none}
-body.driving #invBox,body.driving #bEquip,body.driving #side,body.driving #runBox{display:none!important}
+body.driving #invBox,body.driving #side,body.driving #runBox{display:none!important}
 
 /* things placed around the old buttons: above the bottom row now */
 body.h2 #tip{left:50%;right:auto;top:auto;bottom:calc(var(--sb) + var(--hb) + var(--gap));transform:translateX(-50%);max-width:min(440px,calc(100vw - 2 * (var(--sr) + var(--cwx) + var(--gap))));width:max-content;border-radius:999px}
@@ -607,9 +604,9 @@ body.h2 #toasts{top:calc(var(--st) + max(var(--P),var(--tl)) + var(--gap))}
 #setMenu .lb button[hidden]{display:none}
 #setMenu{background:rgba(22,24,30,.95)}
 /* moving the buttons: each group gets a dashed outline and follows the finger; a Done button at the top */
-body.hudEdit :is(#joy,#side,#right,#invBox,#bEquip){outline:2px dashed var(--y);outline-offset:4px;border-radius:14px}
+body.hudEdit :is(#joy,#side,#right,#invBox){outline:2px dashed var(--y);outline-offset:4px;border-radius:14px}
 body.hudEdit #right,body.hudEdit #invBox,body.hudEdit #side{pointer-events:auto!important;background:rgba(255,194,26,.08)}
-body.hudEdit #bEquip,body.hudEdit #invBox{opacity:var(--ha)!important;visibility:visible!important;transform:none!important}
+body.hudEdit #invBox{opacity:var(--ha)!important;visibility:visible!important;transform:none!important}
 #editDone{position:absolute;left:50%;top:calc(var(--st) + var(--P) + var(--gap) * 2);transform:translateX(-50%);padding:10px 22px;border-radius:999px;border:2px solid var(--y);background:var(--y);color:var(--char);
   font:800 17px/1 'Barlow Condensed',sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.4);z-index:5}
 #editDone[hidden]{display:none}
@@ -738,7 +735,7 @@ body.h2 #bSnd{display:none}
     <h2>Welcome to the yard</h2>
     <ul>
       <li>You're the kid in the blue hoodie, blue cap and backpack</li>
-      <li class="coarse-only">The buttons: at the top left Menu (blood and gore, reset, full screen and this help), the orange chat bubble to type to someone, the green Scanner, the pink Revive, the purple Shop (every weapon and tool; a red number shows new ones) and the blue mic. At the top right: Settings, Sound and the minimap (tap it for the whole map). With a weapon: a big Shoot (or Attack) at the bottom right with Aim, Jump, Crouch, Reload and Run round it, and your weapons in the bar at the bottom: tap one to switch, the arrows show more, Unequip puts it away. With empty hands the big button is Push, Use sits where Aim was, Grab where Reload was, and Equip at the bottom takes your last weapon out again. View and Fall are the two small buttons above Run by the stick</li>
+      <li class="coarse-only">The buttons: at the top left Menu (blood and gore, reset, full screen and this help), the orange chat bubble to type to someone, the green Scanner, the pink Revive, the purple Shop (every weapon and tool; a red number shows new ones) and the blue mic. At the top right: Settings, Sound and the minimap (tap it for the whole map). With a weapon: a big Shoot (or Attack) at the bottom right with Aim, Jump, Crouch, Reload and Run round it, and your weapons in the bar at the bottom: tap one to switch, the arrows show more, Unequip puts it away. With empty hands the big button is Push, Use sits where Aim was, and Grab where Reload was; tap the purple Shop at the top left to take a weapon out. View and Fall are the two small buttons above Run by the stick</li>
       <li class="coarse-only">Settings: make the buttons bigger or smaller, see-through, turn vibration on or off, or tap Move the buttons and drag the stick, the action buttons or the weapon bar where you like them. Put the buttons back undoes it all</li>
       <li class="coarse-only">Move with the stick. You start and stop at once and turn on the spot. Tap Run to sprint (only sprinting tires you) and the arrow to jump: a high jump you can steer in the air, and you can still jump just after running off an edge</li>
       <li class="desk-only">WASD to move, Shift to sprint (only sprinting tires you), Space to jump. You start and stop at once, turn on the spot and can steer in the air</li>
@@ -14767,7 +14764,7 @@ const Fans = { ready: false, list: [], live: new Set(), pool: {}, dead: [], corp
 // gun: big Shoot, Aim, Jump, Crouch, Reload, Run, and the bar of weapons with Unequip
 // blade: big Attack, its skill (Spin or Dash) where Aim was, Jump, Crouch, Run, the bar
 // tool (cannon, anvil...): big Use, Jump, Crouch, Run, the bar
-// empty hands: big Push, Use (sit, open, drive, punch...) where Aim was, Grab where Reload was, Jump, Crouch, Run by the stick, Equip
+// empty hands: big Push, Use (sit, open, drive, punch...) where Aim was, Grab where Reload was, Jump, Crouch, Run by the stick
 // a fist fight: big Punch, Block, Kick, Takedown, Jump
 const HUD2 = {
   mode: '', last: store.get('lastTool', 'pistol'), inv: { start: 0, n: 5, ids: [], key: '', q: {} }, vib: store.get('hudVib', true),
@@ -14823,7 +14820,7 @@ window.__hudSize = HUD2.size / 100;
   for (const b of [...E.CL, $('#bRun'), $('#bView'), $('#bFlop'), E.set, E.snd]) b.classList.add('h2d');
   // the arrows round the stick
   for (const c of ['n', 's', 'w', 'e']) $('#joy').append(mk('i', { class: 'chev ' + c, 'aria-hidden': 'true' }));
-  // the bottom middle: Unequip and the bar, or Equip
+  // the bottom middle: Unequip and the bar (with a weapon; nothing with empty hands)
   E.invBox = mk('div', { id: 'invBox' });
   E.unequip = mk('button', { id: 'bUnequip', title: 'Put it away: empty hands (1)' }, icon(HUD2.IC.hand) + '<span>Unequip</span>');
   E.inv = mk('div', { id: 'inv', role: 'toolbar', 'aria-label': 'Your weapons and tools' });
@@ -14831,7 +14828,6 @@ window.__hudSize = HUD2.size / 100;
   E.invRow = mk('div', { id: 'invRow' });
   E.invR = mk('button', { class: 'invA', id: 'invR', 'aria-label': 'Scroll the weapons right' }, icon(HUD2.IC.right));
   E.inv.append(E.invL, E.invRow, E.invR); E.invBox.append(E.unequip, E.inv); hud.append(E.invBox);
-  E.equip = mk('button', { id: 'bEquip', title: 'Take your weapon out again' }, icon(HUD2.IC.hand) + '<span>Equip</span>'); hud.append(E.equip);
   // settings
   E.menu = mk('div', { id: 'setMenu', class: 'panel pop', hidden: '', role: 'dialog', 'aria-labelledby': 'setHead' },
     '<div class="ph"><h2 id="setHead">Settings</h2><button data-x>Close</button></div>' +
@@ -14896,7 +14892,6 @@ HUD2.take = id => { initAudio(); hideHint(); if (id && id !== state.tool) { pick
 onPress(HUD2.el.invRow, e => { const b = e.target.closest('.it'); if (b && b.dataset.t) HUD2.take(b.dataset.t); });
 onPress(HUD2.el.invL, () => HUD2.scroll(-1)); onPress(HUD2.el.invR, () => HUD2.scroll(1));
 onPress(HUD2.el.unequip, () => HUD2.take('grab'));
-onPress(HUD2.el.equip, () => { const t = TOOLS.find(x => x.id === HUD2.last); HUD2.take(t && unlocked(t) && t.id !== 'grab' ? t.id : 'pistol'); });
 onPress(HUD2.el.reload, () => { initAudio(); hideHint(); if (isGun(state.tool)) { if (wpn.ammo[state.tool] >= WPN[state.tool].mag) toast('Already full', 'small'); else startReload(state.tool); } });
 
 // ---- the shop badge: how many weapons and tools came free since you last looked in the shop
@@ -14935,10 +14930,10 @@ HUD2.el.menu.querySelector('[data-x]').addEventListener('click', () => openMenu(
 addEventListener('pointerdown', e => { if (HUD2.vib && e.pointerType === 'touch' && !HUD2.edit && navigator.vibrate && e.target.closest && e.target.closest('#hud button')) { try { navigator.vibrate(9); } catch (_) {} } }, true);
 
 // ---- moving the buttons: three groups (the stick side, the action buttons, the bar in the middle), each dragged as one
-HUD2.GROUPS = { J: ['#joy', '#side'], A: ['#right'], B: ['#invBox', '#bEquip'] };
+HUD2.GROUPS = { J: ['#joy', '#side'], A: ['#right'], B: ['#invBox'] };
 HUD2.groupOf = el => {
   if (!el || !el.closest) return null;
-  if (el.closest('#joy,#side')) return 'J'; if (el.closest('#right')) return 'A'; if (el.closest('#invBox,#bEquip')) return 'B';
+  if (el.closest('#joy,#side')) return 'J'; if (el.closest('#right')) return 'A'; if (el.closest('#invBox')) return 'B';
   if (el.closest('#bRun')) return /gun|melee|tool/.test(HUD2.mode) ? 'A' : 'J'; return null;
 };
 HUD2.place = () => {

@@ -29,7 +29,7 @@ The people's 3D models are in `flop-lab/models/`, so serve the `flop-lab` folder
   - **Top middle:** the next tool to unlock, with a gold cup, its name, how many KOs you have of how many it needs, and a green bar that fills up.
   - **Top right:** **Settings** (the gear), **Sound** on or off, and the **minimap**. The minimap turns with you, shows about 110 m round you (roads, buildings, the lab, the gas station, cars, and your marker with how far it is) and has a little N on its rim for north. Tap it to open the whole map.
   - **Bottom left:** the stick, with View (first person or behind you) and Fall (go limp) above it.
-  - **With empty hands:** a big **Push** button at the bottom right, with **Jump**, **Crouch**, **Grab** and **Use** round it, **Run** beside the stick, and one yellow **Equip** button at the bottom middle that takes out the weapon you last held.
+  - **With empty hands:** a big **Push** button at the bottom right, with **Jump**, **Crouch**, **Grab** and **Use** round it, and **Run** beside the stick. To take a weapon out, tap the purple **Shop** at the top left and pick one.
     - **Use** changes with what's around you. It says Sit next to a free bench or chair, Stand while sitting, Drop while carrying, Open or Close by the door, Punch by the punching bag, and Punch with empty hands when someone is right in front of you. Otherwise it uses your current tool on whoever or whatever is in front of you.
     - **Grab** picks up whatever is in front of you (a barrel, chair, ball, rock or another person) and becomes **Throw** while you carry it. Heavy crates are too heavy to lift; push them instead.
     - **Push** shoves whoever is in front of you.
