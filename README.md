@@ -23,33 +23,39 @@ The people's 3D models are in `flop-lab/models/`, so serve the `flop-lab` folder
   - **Bumping into things:** on your feet, running or jumping into a wall just stops you. People you run into fall over but are never knocked out by it.
   - **The camera** keeps right up with you instead of trailing behind, and rises gently with a jump.
   - **Trees:** leaves and trunks between the camera and you thin out so they never hide you, and leaves right in front of the camera vanish.
-  - Every button answers the moment a finger lands on it, so you can tap Run, Jump, Crouch, Aim or any other button while one thumb is on the stick, on Fire or dragging the view. (A phone only sends a normal tap while no other finger is on the screen, which is why buttons used to ignore you while you walked or shot.)
-- The buttons on the right sit in a tidy cluster: Grab and Type, Run and More, and Jump beside the big glowing mic. **More** opens a row with View, Fall, Push and Crouch (it shows a yellow dot when one of those is switched on, such as Crouch). Use appears above Grab when there's something to use.
-  - **Use** changes with what's around you. It says Sit next to a free bench or chair, Stand while sitting, Drop while carrying, Open or Close by the door, Punch by the punching bag, and Punch with empty hands when someone is right in front of you. Otherwise it uses your current tool on whoever or whatever is in front of you.
-  - **Grab** picks up whatever is in front of you (a barrel, chair, ball, rock or another person) and becomes **Throw** while you carry it. Heavy crates are too heavy to lift; push them instead.
-  - **Push** shoves whoever is in front of you, and **Fall** makes you go limp (both in the More row).
-  - **View** (in the More row) blends smoothly between first person and the camera behind you. The camera pulls in when a wall gets in the way.
-  - **Crouch** (in the More row), **Run**, and the arrow to jump.
-  - The big **mic** is for talking to people (hold it and speak), and **Type** (the chat bubble) lets you type instead. See [Talking to people](#talking-to-people).
-  - With a gun or a blade the cluster changes to a big Fire or Attack, Aim (or the blade's skill), Kick in a fist fight, Crouch, Run, Jump and a small mic; More then holds View and Type.
-- At the top left are five round buttons: **Menu** (reset the yard, unlock every tool, sound on or off, blood and gore on or off, full screen, how to play), **Weapons** (the orange one with a gun: pick a weapon or tool), **Scan** (the body scanner), **Revive** (stand everyone back up, whole again) and **Map** (the blue one). Tapping the tool at the bottom of the screen (or pressing T) opens the same menu.
-- **The map** (the blue Map button, or N; it's in the driving row too) shows the whole world from above, with the town and the stadium at the top, the way you face when you start:
+  - Every button answers the moment a finger lands on it, so you can tap Run, Jump, Crouch, Aim or any other button while one thumb is on the stick, on Shoot or dragging the view. (A phone only sends a normal tap while no other finger is on the screen, which is why buttons used to ignore you while you walked or shot.)
+- **The buttons** are dark, see-through circles with thin silver rings and white icons; the coloured ones glow. They change with what you hold, in about a fifth of a second, without stopping you.
+  - **Top left**, in this order: **Menu** (purple: reset the yard, unlock every tool, blood and gore on or off, full screen, how to play), **Chat** (orange: type to whoever you face), **Scan** (green: the body scanner), **Revive** (pink: stand everyone back up, whole again), **Shop** (purple, with a cart and a gun: every weapon and tool; a red number on it counts new ones you've unlocked) and the **mic** (blue: hold it and speak to people). See [Talking to people](#talking-to-people).
+  - **Top middle:** the next tool to unlock, with a gold cup, its name, how many KOs you have of how many it needs, and a green bar that fills up.
+  - **Top right:** **Settings** (the gear), **Sound** on or off, and the **minimap**. The minimap turns with you, shows about 110 m round you (roads, buildings, the lab, the gas station, cars, and your marker with how far it is) and has a little N on its rim for north. Tap it to open the whole map.
+  - **Bottom left:** the stick, with View (first person or behind you) and Fall (go limp) above it.
+  - **With empty hands:** a big **Push** button at the bottom right, with **Jump**, **Crouch**, **Grab** and **Use** round it, **Run** beside the stick, and one yellow **Equip** button at the bottom middle that takes out the weapon you last held.
+    - **Use** changes with what's around you. It says Sit next to a free bench or chair, Stand while sitting, Drop while carrying, Open or Close by the door, Punch by the punching bag, and Punch with empty hands when someone is right in front of you. Otherwise it uses your current tool on whoever or whatever is in front of you.
+    - **Grab** picks up whatever is in front of you (a barrel, chair, ball, rock or another person) and becomes **Throw** while you carry it. Heavy crates are too heavy to lift; push them instead.
+    - **Push** shoves whoever is in front of you.
+  - **With a gun:** a big **Shoot** button, with **Aim**, **Jump**, **Crouch**, **Reload** and an orange **Run** round it. **With a blade:** a big **Attack** button with the blade's skill in Aim's place. **With another tool** (the cannon, a bomb and so on) the big button uses it.
+  - **The weapon bar** at the bottom middle shows what you have, with the rounds left under each gun (12 / 12). The one in your hands has a glowing yellow border. Tap one to take it; the arrows at its ends show the rest. **Unequip** (the white hand) lowers the weapon and leaves your hands empty.
+  - **In a fist fight** the big button is **Punch**, with **Block**, **Kick** and **Takedown** round it.
+  - **View** blends smoothly between first person and the camera behind you. The camera pulls in when a wall gets in the way.
+  - **Settings:** **Button size** (80 to 130%), **See-through buttons**, **Vibration** (a short buzz under your thumb, on phones that can), **Move the buttons** (drag the stick, the action buttons or the weapon bar where your thumbs like them, then tap Done) and **Put the buttons back**. These are kept in the browser.
+  - Drag anywhere that isn't a button to look round. A drag that starts on a button never turns the view. The buttons keep inside the screen's safe edges and never overlap, on phones held either way, tablets and computers.
+- **The map** (tap the minimap, or N; it's in the driving row too) shows the whole world from above, with the town and the stadium at the top, the way you face when you start:
   - The plaza and its things, the park, the railway, the town's streets and every building (darker the taller it is), the gas station, the research lab, the stadium road and the stadium with its stands, pitch and car parks.
   - A blue arrow shows where you are and which way you look (or which way your car points). The cars are drawn in red; people and animals show up as dots when you zoom in.
   - Drag to move it, pinch or scroll to zoom, the target button to come back to yourself and ALL to see everything at once. The box at the top says where you are.
-  - Tap anywhere to set a marker. A tall red beam then stands there in the world, showing through buildings, and the Map button shows how far it is. It goes away when you get there, or when you tap the marker on the map. Escape or N closes the map.
+  - Tap anywhere to set a marker. A tall red beam then stands there in the world, showing through buildings, and the minimap shows how far it is. It goes away when you get there, or when you tap the marker on the map. Escape or N closes the map.
   - The game keeps going while the map is open, but the 3D view isn't drawn behind it, which saves a phone's battery.
 - The game fills the screen on any phone, tablet or computer. The buttons, stick and bars scale with the screen: smaller on phones (about three quarters of their size on a phone held sideways), as before on tablets and laptops, a little larger on big monitors. On a tall, narrow screen the camera keeps a wider view across. **Full screen** in the Menu hides the browser's bars where the browser and the page's frame allow it; iPhones don't, so it isn't offered there.
-- The tool you're holding sits at the bottom of the screen; tap it to pick another: Grab, Smack, Spawn, Cannon, Anvil, Bomb, Rocket, Balloon, Knife, Pistol, Shotgun, Sword. Tap a person or a prop to use it there, or press Use to use it on what's ahead.
+- The tools: Grab, Smack, Spawn, Cannon, Anvil, Bomb, Rocket, Balloon, Knife, Pistol, Shotgun, Sword. Pick one in the Shop or on the weapon bar (or press T). Tap a person or a prop to use it there, or press the big button to use it on what's ahead.
 - Knock people out (KO) to unlock the bigger tools. The bar at the top shows the next tool and how many KOs it needs. Your KO count is saved in the browser.
 - Four weapons are free from the start: **Knife**, **Pistol**, **Shotgun** and **Sword**. You hold the one you pick in your hand, in third and first person.
   - Tap where to hit or shoot, or press Use to aim at whoever is ahead. In first person you aim with the crosshair.
-  - The knife slashes whatever is just in front of you, going for the exact part you tap (you lunge a little for it). It's a combat knife with a saw-backed, clip-pointed blade, a short guard and a ridged black grip. From behind you hold it up ready in your right fist, blade up, with your left fist raised beside it. The pistol fires one bullet at a time (12 to a magazine) and the shotgun a spread of pellets (6 shells) that pushes hard up close. Both reload by themselves when empty; the tool shows the rounds left out of a full load (8/12), in red when it runs low.
+  - The knife slashes whatever is just in front of you, going for the exact part you tap (you lunge a little for it). It's a combat knife with a saw-backed, clip-pointed blade, a short guard and a ridged black grip. From behind you hold it up ready in your right fist, blade up, with your left fist raised beside it. The pistol fires one bullet at a time (12 to a magazine) and the shotgun a spread of pellets (6 shells) that pushes hard up close. Both reload by themselves when empty, or tap **Reload**; the weapon bar shows the rounds left out of a full load (8 / 12).
   - Picking up a gun, the knife or the sword takes you into first person, the way a shooter game looks, and putting it down takes you back to the view you had. (View still switches either way while you hold it.)
     - The gun is drawn big at the lower right in both gloved hands, with your sleeves: the pistol held two-handed, the shotgun with one hand on its grip and the other under the pump. It's drawn over the yard, so it never pokes into a wall you stand against, and it's lit by the same sun, from wherever it is as you turn, darker in shade.
     - It sways a little behind as you look round, bobs with your steps, drops low while you run, and rises from below as you pick it up. Each shot kicks it back and lifts the view a touch; the pistol's slide blows back and flicks out a brass case, and stays back when it's empty, and the shotgun works its pump after each blast and throws out a red shell.
     - When it's empty it reloads by itself, and reloading tips the gun over: the pistol drops its magazine and the other hand pushes a new one in (and racks the slide if it was empty); the shotgun rolls to show its loading port and your hand feeds the shells in one at a time. On a computer, H reloads before it's empty.
-    - With any weapon in hand (a gun or a blade) the buttons come down to a few: a big **Fire** button with a bullet on it (hold it to keep firing, and slide your thumb while holding it to turn), **Aim** beside it (with a gun), **Crouch**, **Run** and **Jump**. With the knife or the sword the big button is **Attack**, with a fist on it like Punch, and the blade's skill sits beside it in Aim's place. Grab, Push, Fall and View come back when you put the weapon away (their keys work all the time).
+    - With a gun the big button is **Shoot**, with a bullet on it: hold it to keep firing, and slide your thumb while holding it to turn. With the knife or the sword it's **Attack**, with a fist on it like Punch, and the blade's skill sits beside it in Aim's place. Grab and Push come back when you put the weapon away (their keys work all the time).
     - **Aim** raises the sights to your eye: tap it once to aim and again to lower the gun. It lights up yellow while you aim. The view eases in over about a third of a second, turning and walking slow down, and the shots go much tighter. Aiming from the view behind goes into first person and back out after. On a computer, hold the right mouse button to aim.
     - The crosshair becomes four ticks that open out as the shots spread (after each shot, on the move, in the air) and close again; the shotgun's adds a ring the size of its spread. A hit on someone flashes a cross on it, red if it put them down.
     - The guns are built part by part: the pistol with its slide, sights with glowing dots, ejection port, trigger guard and magazine; the shotgun with its receiver, ribbed barrel and glowing bead, magazine tube, ridged pump on its bars, pistol grip and stock with a rubber pad.
@@ -66,7 +72,7 @@ The people's 3D models are in `flop-lab/models/`, so serve the `flop-lab` folder
 - The **Sword** is a two-handed longsword with a steel blade, a curved crossguard, a leather grip and a round pommel.
   - From behind you hold it in both hands in a raised guard, the blade up and leaning forward. In first person you hold it in your right hand like the knife (below).
   - It reaches further than the knife (about 2 m) and you step in when someone is just out of reach. It hits harder: it takes off a tapped arm, leg or head like the knife, cuts deeper, and shoves people back.
-- With either blade, the knife or the sword, the Use button turns into a big red **Attack** button. Tap it to swing once, or hold it (or E) to keep swinging. Each swing winds up over one shoulder and cuts down across the other, the next one from the other side, with an arc in the blade's colour (and a whoosh with the sword).
+- With either blade, the knife or the sword, the big button is **Attack**. Tap it to swing once, or hold it (or E) to keep swinging. Each swing winds up over one shoulder and cuts down across the other, the next one from the other side, with an arc in the blade's colour (and a whoosh with the sword).
 - In first person each blade is held up close, like in a first-person fighting game:
   - Your right hand grips it at the lower right of the screen, the knife reaching in toward the middle of the view and the sword leaning up across it, and your left hand is up, open, at the lower left. Both forearms come up from below the screen.
   - It sways as you look round, bobs as you walk, and when you run the hands drop and pump with your steps.
@@ -238,19 +244,27 @@ Two miles south of the town, at the end of its own road, stands a World Cup stad
   - A glowing purple and blue bowl with a WORLD CUP sign, banners and big screens on its front.
   - On the roof, a giant football sits in a golden ring, with searchlights sweeping the sky round it.
   - Floodlights, flags and palm trees, and a plaza with a golden cup on a pedestal and two giant balls.
-  - 600 fans walk about the plaza (see **The fans** below).
+  - Hundreds of people come and go on the plaza: arriving from the car parks, queueing at the box office and the turnstiles, and buying food (see **5,000 people** below).
 - **Inside:**
   - A full-size pitch, 105 by 68 m, with goals and nets, dugouts, scrolling ad boards and four floodlight towers.
   - A big screen shows the score and the clock.
-  - The stands are packed. The front six rows all round are real 3D fans (see below). Behind them, the crowd is painted onto the stands as one moving picture: it cheers and does Mexican waves, and roars and chants when a goal goes in.
-- **The fans:** 4,105 copies of one normal fan, a boy with brown hair in a red and white Solaria shirt and jeans, made with Higgsfield and Meshy (`fan*.glb`):
-  - 3,505 sit in the front six rows of the stands. They watch, clap, cheer the goals and join the Mexican wave.
-  - 600 walk about the plaza. They wait in groups, watch things happen, step out of your way and wave when you come close.
-  - **Panic:** a gunshot, a blast or a scream sends the ones nearby running. In the stands they run along their row and up the aisles to the exits, and from the plaza they run out of the gates. Ones further away duck down and cover their heads. A fight makes them stop and watch.
-  - **They're real when it matters:** a fan you walk into, punch, kick, cut or shoot turns into a full person on the spot, with the same body, feelings, voice, wounds and blood as everyone else. They fight back, film you on their phone, run off or fall. When you leave them alone they turn back into a copy.
-  - **You can kill a hundred or more.** A blast kills the copies close to it at once. The **Fans down** count shows how many you've killed.
-  - **Bodies:** up to 30 dead fans stay as full bodies. Older ones are laid out where they fell as still copies, up to 300. Going back to town lays the full bodies out as copies too. **Reset the yard** (in the Menu) brings every fan back.
-  - **Speed:** the copies are drawn in one go on the graphics chip, with less detail the further away they are. Only fans you can see, or ones running, are moved every frame. At most 34 of them are full people at once.
+  - The stands are packed. The front rows all round are real 3D spectators (see below). Behind them, the crowd is painted onto the stands as one moving picture: it cheers and does Mexican waves, and roars and chants when a goal goes in.
+- **5,000 people, every one with a job.** Besides the 22 players and the referee on the pitch, they are:
+  - **In the stands:** 2,754 fans, 400 family members (parents with their children), 300 students, 200 tourists and 100 VIP fans.
+  - **Working:** 300 security stewards, 200 police officers, 200 stadium workers, 120 shop workers, 100 match officials, 80 medics, 60 camera operators, 50 secretaries, 32 coaches, 24 substitutes and 2 substitute keepers (44 players and 4 keepers in all), 11 more referees (12 in all), 20 announcers, 16 commentators and 8 hosts.
+  - They have twenty-two looks: the fan and the police officer, the twelve stadium models (`fc_*.glb`), and eight more made in Meshy from the concept sheet and packed into `crowd.glb` (a secretary, an official in a suit, an announcer with a headset, a student, a tourist, a VIP in gold, a parent and a child). Each one has a name, a slightly different height, a personality and a voice.
+- **What they do:**
+  - **Spectators** come from the car parks, show their tickets at the turnstiles, maybe buy a hot dog or a drink, walk the concourse, climb to their own section and find their own seat. Then they sit and watch: they clap, cheer and jump up for goals, join the Mexican wave, eat, drink and take pictures. At full time some go home, families together, and others arrive.
+  - **Stewards** check tickets at the turnstiles and guard the gates and the pitch. **Police** patrol in pairs and run to trouble. **Medics** wait at their posts and go to anyone hurt, then take them to the medical centre.
+  - **Secretaries** sit at the box office and reception desks, typing and answering questions. **Shop workers** sell food, drinks and shirts at the stalls. **Workers** sweep, keep the grounds and fetch the balls.
+  - **Substitutes** warm up on the touchline and come on during the match. **Assistant referees** run the lines. **Coaches** stand at the dugouts, shout instructions and react to the goals. **Camera crews** follow the ball. **Commentators** talk at their desks. **Announcers** and **hosts** welcome people and introduce the teams.
+  - Walkers keep to the walkways, the aisles and their own row, so they don't walk through walls or seats.
+- **Talking to them:** anyone near you can be talked to with the mic or by typing. They turn to you, know their own job and where they are, and do what you ask if they can (see [Talking to people](#talking-to-people)).
+- **When things go wrong:** a gunshot, a blast or a scream sends the people nearby running for the exits, and ones further away duck and cover their heads. A fight makes them stop and watch. Police come running and medics come to the hurt.
+  - **They're real when it matters:** anyone you walk into, punch, kick, cut or shoot turns into a full person on the spot, with the same body, feelings, voice, wounds and blood as everyone else. They fight back, film you on their phone, run off or fall. When you leave them alone they turn back into a copy.
+  - **Children are never hurt.** Hits, shots and blasts pass them by, and they run off with their families.
+  - **People down** counts how many you've killed. Up to 30 bodies stay as full bodies; older ones are laid out where they fell, up to 300. **Reset the yard** (in the Menu) brings everyone back.
+- **Speed:** the 5,000 are copies drawn in one go on the graphics chip, animated there too, with less detail the further away they are. Only people you can see, or ones moving, are moved every frame. At most 34 of them are full people at once: the ones near you, the ones you talk to and the ones you hit.
 - **The match:**
   - Solaria (red) play Nordvik (white), eleven a side in a 4-4-2, with keepers and a referee.
   - The 90 minutes take six real minutes, with half time and full time. Then a new match kicks off.
@@ -266,7 +280,7 @@ Two miles south of the town, at the end of its own road, stands a World Cup stad
   - **Control Room:** start the **light show** at its console.
   - **Food Court:** on the concourse, **Buy food** at the hot dog, pizza and drinks kiosks. Food heals you and drinks give you energy.
   - Inside the rooms the view goes to first person and comes back when you walk out.
-- **The people:** the players, keepers and referee are full characters, 23 of them. 14 staff work there:
+- **The named staff:** besides the crowd, 14 staff are full characters all the time:
   - Coach Rosa Medina (Solaria) and Coach Gunnar Ask (Nordvik) on the touchline
   - Mia Laurent, the match host
   - Sam Okafor and Jules Hart, commentating from the studio
@@ -276,7 +290,6 @@ Two miles south of the town, at the end of its own road, stands a World Cup stad
   - Dr. Lena Park, the stadium medic
   - Ray Castillo and Ivy Brooks behind the TV cameras
   - Pete Nolan at the fan shop
-  - They're made from twelve Meshy models (`fc_*.glb`). Each has a name, a personality and a voice. You can talk to any of them with the mic or by typing.
 - **Speed:**
   - Players more than 20 m from you move without full physics.
   - The players rest when you aren't watching the pitch.
@@ -285,7 +298,7 @@ Two miles south of the town, at the end of its own road, stands a World Cup stad
 
 ### Talking to people
 
-- **Hold the mic** (or hold M) and speak, then let go to send. While it listens, the mic glows and sound waves move with your voice, and what it hears shows on screen as you speak. Tap **Type** (the chat bubble, or press Enter) to type instead.
+- **Hold the mic** (the blue button at the top left, or hold M) and speak, then let go to send. While it listens, the mic glows and sound waves move with your voice, and what it hears shows on screen as you speak. Tap **Chat** (the orange chat bubble, or press Enter) to type instead.
 - The person you're facing answers, or the one you name ("Nia, come here"). They turn to look at you, their mouth moves with the words, their face shows how they feel, and what they say shows as a subtitle. Each person has their own voice; **Voices on/off** in the typing bar turns the speech off and keeps the subtitles.
 - Everyone has a **name, a personality, feelings and a memory of you**. They remember your name if you tell them, what you've told them, and how much they trust you, and this is kept in the browser between visits. People who chat with each other pass your name on.
 - They **do what you ask** if they want to, using the same bodies and physics as everything else: follow me, come here, stay, sit down, run away, jump on the trampoline, jump, pick up that box, bring it to me, drop it, throw it, push that, go to a place (the trampoline, the tower, the gas station, a room in the lab and more), use a machine in the lab, are you hurt? (they hold where it hurts), help someone who's down, and fight me. "That" means whatever you're looking at. They can say no: when they're scared or angry with you, badly hurt, or it can't be done.
