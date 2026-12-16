@@ -749,7 +749,8 @@ body.h2 #bSnd{display:none}
       <li>With the knife or the sword, the Use button turns into Attack: tap it to swing, hold it to keep swinging. Each blade has its own skill (B): the sword's Spin whirls the blade round you, the knife's Dash darts you forward through everyone in your way. Every weapon glows with its own aura: cyan pistol, orange shotgun, violet knife, gold sword</li>
       <li>Picking up the knife or the sword takes you into first person with the blade in your right hand and your left hand up. Attack sweeps it across the view; whoever you hit flashes white and the damage pops up over them</li>
       <li>Picking up the pistol or the shotgun takes you into first person with the gun in your hands, and the buttons come down to a big Shoot with Aim, Jump, Crouch, Reload and Run. Shoot fires at the crosshair: hold it to keep firing, and drag on it to turn. Tap Aim to raise the sights and again to lower them. The gun reloads by itself when it's empty, or tap Reload. With a blade the big button is Attack</li>
-      <li>Shoot or cut someone and they drop on the spot. After a few seconds they get up, press a hand to where it hit and stagger away slowly. A bullet through the heart kills them on the spot when blood and gore is on</li>
+      <li>Shoot or cut someone and they drop on the spot. After a few seconds they get up, press a hand to where it hit and stagger away slowly. A bullet through the heart kills them on the spot when blood and gore is on. Bullets never burst a body or take parts off</li>
+      <li>Point a gun at someone and they stop, turn to you, put their hands up and beg you not to shoot. Lower it or look away and they calm down, and most of them run. Police tell you to drop it instead</li>
       <li>With blood and gore on, a blade cuts people apart piece by piece: an arm or leg comes off, and you can cut that piece again at the elbow, knee or ankle. Keep cutting the body and it comes apart in half (the sword does it in two blows)</li>
       <li>Walk up to a car and tap Drive (E) to get in. Gas and Brake are the pedals at the lower right (Brake backs you up once you've stopped), the arrows at the lower left steer, and the handbrake slides the back round. Drag the screen to look around the car, even while you hold Gas and steer. Crashes dent the car, smash its lamps and knock panels off; Respawn gives you a fixed car where you are</li>
       <li>The gas station is on the first street into town, to the west. Park beside a pump and tap Fill up (G) for the attendant to fill your car, or get out and use Pump gas yourself. Cars burn gas as you drive and stop when the tank is empty. Open the shop door, and at the counter Buy food that heals you. Walk in with a weapon and tap Rob (Q): the cashier hands over the till, the alarm goes off and the police come after you</li>
@@ -4789,7 +4790,7 @@ class Dummy {
     const k = part === 'head' ? 1.5 : part === 'chest' || part === 'belly' ? 1.15 : 1, before = this.cond[part];
     if (this.lost[part]) {
       // a head that came off can still be shot to pieces
-      if (goreOn(this) && part === 'head' && how && how !== 'blade' && !this.popped.head && (this.over.head += dmg * k) >= 60) popHead(this);
+      if (goreOn(this) && part === 'head' && how === 'blast' && !this.popped.head && (this.over.head += dmg * k) >= 60) popHead(this);
       return;
     }
     this.cond[part] = Math.max(0, before - dmg * k); this.hurtT = 0;
@@ -4801,10 +4802,10 @@ class Dummy {
       // popping or the body bursting; a hard hit on a spent arm, leg or (with a blade) head takes it off instead
       const torso = part === 'chest' || part === 'belly' || part === 'pelvis';
       // a shot or blast past nothing left, and on the dead every one, counts as too much
-      if (how && how !== 'blade' && (this.cond[part] <= 0 || this.deceased)) { const ex = (this.deceased ? dmg * k : Math.max(0, dmg * k - before)) * (how === 'blast' ? 2 : 1); if (part === 'head') this.over.head += ex; else if (torso) this.over.body += ex; }
+      if (how === 'blast' && (this.cond[part] <= 0 || this.deceased)) { const ex = (this.deceased ? dmg * k : Math.max(0, dmg * k - before)) * (how === 'blast' ? 2 : 1); if (part === 'head') this.over.head += ex; else if (torso) this.over.body += ex; }
       if (how && how !== 'blade' && part === 'head' && this.over.head >= 100) popHead(this);
       else if (how && torso && (this.over.body >= 130 || (how === 'blast' && part !== 'pelvis' && dmg * k >= 32))) popBody(this);
-      else if (how && CUTS[part] && this.cond[part] <= 0 && dmg * k >= 15 && !(part === 'head' && how === 'shot')) sever(this, part);
+      else if (how && how !== 'shot' && CUTS[part] && this.cond[part] <= 0 && dmg * k >= 15) sever(this, part);
       if (!this.deceased && (this.cond.head <= 0 || this.cond.chest <= 0 || this.cond.belly <= 0 || this.avg() < 30)) die(this);
     }
     if (!this.ko && (this.cond.head < 10 || this.cond.chest < 10 || this.avg() < 45 || (part === 'head' && dmg * k > 45))) this.knockout();
@@ -5120,7 +5121,7 @@ class Dummy {
     }
     if (this.player) weaponArms(A, Q, dt);
     fistArms(this, A, Q, dt);
-    jobArms(this, A, Q, dt); gasArms(this, A, Q, dt);
+    jobArms(this, A, Q, dt); gasArms(this, A, Q, dt); heldArms(this, A, Q, dt);
     kickLeg(this, A, Q, dt);
     let hy = 0, hp = -.04 - (this.persona.slouch || 0);
     if (this.lookAt) { const h = P.head.position, L = this.lookAt, vx = L.x - h.x, vy = L.y - h.y, vz = L.z - h.z, lx = vx * cy - vz * sy, lz = vx * sy + vz * cy;
@@ -5484,6 +5485,84 @@ class Dummy {
   }
 }
 // ================= minds: what each person notices, how their personality reacts, and what they say
+
+// ---- at gunpoint (and your own body in first person). Point a gun at someone and they stop, turn to you, put their
+// hands up and beg; take the gun off them and they're relieved, and most of them run. Police tell you to drop it
+// instead, and children run straight back to their family.
+const FEEL_EYE = 9, COP_ROLE = { police: 1, fc_security: 1 };
+const FPGHOST = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+const GPV = new THREE.Vector3(), GPO = new THREE.Vector3(), GPA = new CANNON.Vec3(), GPB = new CANNON.Vec3(), GPR = new CANNON.RaycastResult();
+const Feel = {
+  t: 0, aimed: null,
+  // the body stays (so its shadow does) but writes no colour and no depth
+  ghost(d, on) {
+    const m = d.model, K = m.userData.kit;
+    if (on) { if (m.material !== FPGHOST) m.material = FPGHOST; } else if (m.material === FPGHOST) m.material = K.mat;
+    for (const l of d.limbs || []) { if (on) l.material = FPGHOST; else if (l.material === FPGHOST) l.material = K.mat; }
+  },
+  tick(dt) {
+    if ((Feel.t -= dt) > 0) return; Feel.t = .1; Feel.aimed = null;
+    const id = heldWpn(); if (!id || !isGun(id) || player.ko || !player.active) return;
+    camera.getWorldDirection(GPV);
+    if (camBlend > .5) GPO.copy(camera.position); else { const c = player.parts.chest.position; GPO.set(c.x, c.y + .25, c.z); }
+    let best = null, bd = 23;
+    for (const d of dummies) {
+      if (d === player || !d.mind || d.dead || d.deceased || d.ko || d.dorm || d.inCar || d.slot < 0) continue;
+      const c = d.parts.chest.position, rx = c.x - GPO.x, ry = c.y - GPO.y, rz = c.z - GPO.z, al = rx * GPV.x + ry * GPV.y + rz * GPV.z;
+      if (al < .6 || al >= bd) continue;
+      const lim = .55 + al * .03; if (rx * rx + ry * ry + rz * rz - al * al > lim * lim) continue;
+      best = d; bd = al;
+    }
+    if (!best) return;
+    // they have to be able to see it: no wall in between
+    const c = best.parts.chest.position; GPA.set(GPO.x, GPO.y, GPO.z); GPB.set(c.x, c.y, c.z); GPR.reset();
+    world.raycastClosest(GPA, GPB, CAMO, GPR); if (GPR.hasHit && GPR.distance < bd - .4) return;
+    best.mind.heldT = simT + .8; Feel.aimed = best;
+  },
+  // called from their brain: true while they stand there with their hands up
+  held(d, dt) {
+    const M = d.mind;
+    if (!(M.heldT > simT) || !player || player.dead) { if (M.held) Feel.release(d); return false; }
+    if (M.mode === 'gas' || d.gas || d.armGone || d.sore || dropped(d) || M.heldOff > simT) { M.held = null; return false; }
+    const q = player.parts.head.position, pel = d.parts.pelvis.position;
+    if (d.look.role === 'fc_kid') { Mind.flee(d, q.x, q.z, 7); M.heldOff = simT + 9; return false; }
+    if (COP_ROLE[d.look.role]) {
+      if (simT > (M.copT || 0)) { M.copT = simT + rand(3.5, 5.5); say(d, 'copHeld', true); d.express('angry', 2); Mind.glance(d, q.x, q.y, q.z, 2); }
+      return false;
+    }
+    const H = M.held || (M.held = Feel.start(d));
+    d.want.speed = 0; d.faceTo = Math.atan2(q.x - pel.x, q.z - pel.z); d.fighting = d.filming = false;
+    d.crouch += (.1 - d.crouch) * Math.min(1, dt * 5);
+    Mind.glance(d, q.x, q.y, q.z, .4);
+    if (simT > H.fx) { H.fx = simT + 1; d.express('scared', 1.5); }
+    if (simT > H.plea) { H.plea = simT + rand(2.8, 4.2); say(d, 'held', true); }
+    // the nervous ones can't take it and make a run for it
+    if (H.bolt && simT > H.bolt) { M.held = null; M.heldOff = simT + 6; say(d, 'bolt', true); Mind.flee(d, q.x, q.z, 7); return false; }
+    d.lookAt = M.lookT > 0 ? M.look : null;
+    return true;
+  },
+  start(d) {
+    d.express('scared', 2); say(d, 'held', true); sfx.whimper && Math.random() < .5 && sfx.whimper(d.parts.head.position);
+    return { t0: simT, fx: simT + 1, plea: simT + rand(2.8, 3.6), bolt: d.persona.timid > .7 ? simT + rand(4, 6) : 0 };
+  },
+  release(d) {
+    const M = d.mind; M.held = null;
+    if (d.dead || d.deceased || d.ko || d.state !== 'up') return;
+    say(d, 'spared', true);
+    const q = player && player.parts.pelvis.position;
+    if (q && (d.persona.timid > .5 || Math.random() < .6)) { Mind.flee(d, q.x, q.z, rand(5, 7)); M.heldOff = simT + 3; }
+    else { M.mode = 'idle'; M.t = rand(2, 4); d.express('surprised', 1.5); }
+  },
+};
+// hands up, palms out, shaking a little; blended in and out so they rise and drop
+function heldArms(d, A, Q, dt) {
+  const on = !!(d.mind && d.mind.held); A.hw = (A.hw || 0) + ((on ? 1 : 0) - (A.hw || 0)) * Math.min(1, dt * 7);
+  if (A.hw < .01) return;
+  const free = 1 - A.hold, k = A.hw * free; if (k < .01) return;
+  const aR = PIDX.armR, fR = PIDX.foreR, aL = PIDX.armL, fL = PIDX.foreL, sh = Math.sin(simT * 21 + d.slot) * .05;
+  const set = (a, f, rx, rz, ry, fx) => { _aqa.copy(Q[2]).multiply(aq(rx, rz, ry, _aqb)); nlerpQ(Q[a], _aqa, k, Q[a]); _aqa.multiply(aq(fx, 0, 0, _aqb)); nlerpQ(Q[f], _aqa, k, Q[f]); };
+  set(aR, fR, GA.huX, -GA.huZ + sh, -GA.huY, GA.huF); set(aL, fL, GA.huX, GA.huZ - sh, GA.huY, GA.huF);
+}
 const LINES = {
   Cheerful: { hi: ['Hi there!', 'Hello!', 'Lovely day, huh?'], push: ['Whoa, careful!', 'Hey, easy there!'], up: ["I'm okay!", 'Ta-da!', 'Back up!'], boom: ['Wow!', 'Fireworks?'], what: ['Ooh, what was that?'], idle: ['La la la...', 'What a nice yard.', 'Such fun!'], chat: ['Nice weather!', 'Did you see that?', 'Haha, right?'], hurt: ['Ouch!'], dodge: ['Whoa!'] },
   Grumpy: { hi: ['What?', 'Hmph.', 'Do I know you?'], push: ['Hey!', 'Watch it!', 'Personal space!'], up: ['Typical.', 'Ugh.'], boom: ['Keep it down!', 'Not again...'], what: ['What now?'], idle: ['Hmph.', 'Too loud here.'], chat: ['Whatever.', 'I suppose.', 'Hmph.'], hurt: ['Ow! Rude.'], dodge: ['Hey!'] },
@@ -5633,7 +5712,7 @@ const Mind = {
       // sitting: watch the world go by, get up when bored or when something scary happens
       d.want.speed = 0; M.t -= dt; Jobs.sitting(d, dt);
       if ((M.scan -= dt) <= 0) { M.scan = .3; Mind.perceive(d); }
-      if (M.t <= 0 || M.mode === 'flee' || M.mode === 'dodge') { const done = M.t <= 0 && M.mode === 'seat'; standUp(d); if (M.mode === 'seat') { M.mode = 'idle'; M.t = rand(1, 3); } Jobs.rose(d, done); }
+      if (M.t <= 0 || M.mode === 'flee' || M.mode === 'dodge' || (M.heldT > simT && !d.gas)) { const done = M.t <= 0 && M.mode === 'seat'; standUp(d); if (M.mode === 'seat') { M.mode = 'idle'; M.t = rand(1, 3); } Jobs.rose(d, done); }
       else if (M.lookT <= 0 && Math.random() < dt * .4) { const a = d.yaw + rand(-1.1, 1.1); Mind.glance(d, pel.x + Math.sin(a) * 6, pel.y + rand(0, 1), pel.z + Math.cos(a) * 6, rand(1.5, 3)); }
       d.lookAt = M.lookT > 0 ? M.look : null; return;
     }
@@ -5653,6 +5732,7 @@ const Mind = {
     }
     if ((M.scan -= dt) <= 0) { M.scan = .2; Mind.perceive(d); }
     M.t -= dt;
+    if (Feel.held(d, dt)) return;
     if (d.armGone && player && !player.dead) {
       const q = player.parts.pelvis.position;
       if (Math.hypot(pel.x - q.x, pel.z - q.z) < 26) { if (M.mode !== 'flee') d.express('scared', 2); M.mode = 'flee'; M.from = [q.x, q.z]; M.t = Math.max(M.t, 1); }
@@ -6530,6 +6610,7 @@ function drawPeople() {
     // your own head in first person, and anyone else's the first-person camera is right inside (dashing through them)
     const hideHead = (d.player && (camBlend > .7 || camNear < .9)) || !!d.popped.head || (!d.player && camBlend > .5 && camera.position.distanceToSquared(d.parts.head.position) < .2), mod = !!d.model;
     if (mod) { poseModel(d, hideHead); cullModel(d); }
+    const ghost = d.player && camBlend > .7; if (mod) Feel.ghost(d, ghost); if (ghost) continue;
     for (const P of PIECES) for (let e = 0; e < P.k; e++) {
       const E = P.ents[e];
       if ((mod ? !E.mf && (E.c !== 'band' || E.head) : E.mf) || (E.show && !E.show(d)) || (E.face && d.far) || (hideHead && (E.head || E.face))) continue;
@@ -8741,7 +8822,7 @@ function popBody(d) {
 let simT = 0, focus = new THREE.Vector3(0, 1, 0);
 const now = () => simT;
 function preStep(dt) {
-  stepEnv(dt); tickWeapons(dt); tickGore(dt); tickFight(dt); tickCars(dt); tickAnimals(dt);
+  stepEnv(dt); tickWeapons(dt); tickGore(dt); tickFight(dt); tickCars(dt); tickAnimals(dt); Feel.tick(dt);
   for (const d of dummies) if (d.hold) carry(d, dt);
   for (let i = releasing.length - 1; i >= 0; i--) { const r = releasing[i]; if ((r.t -= dt) > 0) continue; for (const p of r.list) if (p.heldBy === r.d && !(r.d.hold && r.d.hold.list === r.list)) p.heldBy = null; releasing.splice(i, 1); }
   for (const d of dummies) if (!d.dorm) d.update(dt);
@@ -8857,7 +8938,8 @@ function placeCamera(dt) {
     // eased so the eye doesn't shake with each step, but led by how fast you move, so it keeps up instead of trailing
     // behind your head (a run or a dash would leave it looking at your own back)
     const ek = 1 - Math.exp(-22 * dt), lead = ek > 0 ? dt * (1 - ek) / ek : 0, pv = player.v || V3b.set(0, 0, 0);
-    eye.lerp(V3.set(h.x + pv.x * lead, h.y + .06, h.z + pv.z * lead), ek);
+    { const up = player.active && player.state === 'up' && !player.air && !player.ko, ky = up ? 1 - Math.exp(-FEEL_EYE * dt) : ek;
+      eye.x += (h.x + pv.x * lead - eye.x) * ek; eye.z += (h.z + pv.z * lead - eye.z) * ek; eye.y += (h.y + .06 - eye.y) * ky; }
     const dx = -Math.sin(cam.yaw) * cp, dy = -Math.sin(cam.pitch), dz = -Math.cos(cam.yaw) * cp;
     V3.set(eye.x + dx * .14, Math.max(.25, eye.y), eye.z + dz * .14);
     camTo.lerp(V3, e); camLook.lerp(V3b.set(V3.x + dx, V3.y + dy, V3.z + dz), e);
@@ -15042,6 +15124,21 @@ HUD2.subPos = () => {
   for (const id of ['tip', 'subs']) { const e = document.getElementById(id); if (e) mo.observe(e, { attributes: true, attributeFilter: ['class', 'hidden'] }); }
   mo.observe(document.body, { attributes: true, attributeFilter: ['class'] }); addEventListener('resize', () => setTimeout(HUD2.subPos, 80)); }
 HUD2.place(); HUD2.apply(HUD2.modeNow()); HUD2.subPos();
+
+// what they say with a gun on them, when it's taken off them, and when they bolt
+{
+  const L = {
+    Cheerful: { held: ["Whoa, whoa! Don't shoot!", "Easy, friend! I'm not armed!", 'I thought we were friends!', 'Please, put it down!'], spared: ['Phew... thank you!', "Okay, I'm going! I'm going!"], bolt: ["Sorry, I'm out of here!"] },
+    Grumpy: { held: ['Okay, okay! Put that down!', 'What did I do?!', 'Fine! Hands up! Happy now?'], spared: ['Unbelievable.', 'Get that thing away from me!'], bolt: ["I'm not sticking around for this!"] },
+    Nervous: { held: ["Please don't shoot! Please!", "I'm not armed! I swear!", 'I give up, I give up!', "Don't shoot! Don't shoot!"], spared: ["I'm out of here!", 'Help! Somebody help!'], bolt: ["I can't do this! Help!"] },
+    Curious: { held: ["Hold on, what's going on?!", 'Is that thing real?!', "Don't shoot! What do you want?"], spared: ['What was that about?!', 'Okay... that was weird.'], bolt: ['Nope! Nope!'] },
+    Sleepy: { held: ["Huh?! Okay... okay, don't shoot.", "Whoa, I'm awake now! Don't shoot!"], spared: ['I need a coffee after that.', 'Phew...'], bolt: ['Run, legs, run!'] },
+    'Show-off': { held: ['Easy there, pal! Eyes up here.', "Okay, you win! Don't shoot!", "Whoa, chill! I'm not armed!"], spared: ['Ha, knew you wouldn\'t.', 'Yeah, you better put that down.'], bolt: ["I'm too good-looking for this!"] },
+  };
+  for (const n in L) if (LINES[n]) Object.assign(LINES[n], L[n]);
+  const cop = ['Drop the weapon!', 'Put the gun down, now!', "Don't do anything stupid!", 'Gun down! Hands where I can see them!'];
+  JOB_LINES.police.copHeld = cop; (JOB_LINES.fc_security = JOB_LINES.fc_security || {}).copHeld = cop;
+}
 function spawnStart() { player = new Dummy(0, 0, 0, Math.PI + cam.yaw, true); select(null); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + .3; spawnDummy(Math.cos(a) * 5.5, 0, Math.sin(a) * 5.5, a + rand(-.8, .8)); } Gas.spawn(); Lab.spawn(); }
 
 // ================= loop

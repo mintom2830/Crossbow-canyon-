@@ -37,6 +37,7 @@ The people's 3D models are in `flop-lab/models/`, so serve the `flop-lab` folder
   - **The weapon bar** at the bottom middle shows what you have, with the rounds left under each gun (12 / 12). The one in your hands has a glowing yellow border. Tap one to take it; the arrows at its ends show the rest. **Unequip** (the white hand) lowers the weapon and leaves your hands empty.
   - **In a fist fight** the big button is **Punch**, with **Block**, **Kick** and **Takedown** round it.
   - **View** blends smoothly between first person and the camera behind you. The camera pulls in when a wall gets in the way.
+  - In first person the view stays steady as you walk and run: it no longer bobs up and down with each step.
   - **Settings:** **Button size** (80 to 130%), **See-through buttons**, **Vibration** (a short buzz under your thumb, on phones that can), **Move the buttons** (drag the stick, the action buttons or the weapon bar where your thumbs like them, then tap Done) and **Put the buttons back**. These are kept in the browser.
   - Drag anywhere that isn't a button to look round. A drag that starts on a button never turns the view. The buttons keep inside the screen's safe edges and never overlap, on phones held either way, tablets and computers.
 - **The map** (tap the minimap, or N; it's in the driving row too) shows the whole world from above, with the town and the stadium at the top, the way you face when you start:
@@ -73,6 +74,13 @@ The people's 3D models are in `flop-lab/models/`, so serve the `flop-lab` folder
   - From behind you hold it in both hands in a raised guard, the blade up and leaning forward. In first person you hold it in your right hand like the knife (below).
   - It reaches further than the knife (about 2 m) and you step in when someone is just out of reach. It hits harder: it takes off a tapped arm, leg or head like the knife, cuts deeper, and shoves people back.
 - With either blade, the knife or the sword, the big button is **Attack**. Tap it to swing once, or hold it (or E) to keep swinging. Each swing winds up over one shoulder and cuts down across the other, the next one from the other side, with an arc in the blade's colour (and a whoosh with the sword).
+- **At gunpoint.** Point a gun at someone (aim at their body, from up to about 22 m away, with no wall between you) and they react like a real person would:
+  - They stop what they're doing, turn to face you and put both hands up, shaking a little. Anyone sitting down gets up first.
+  - They beg, every few seconds, in their own way: "Don't shoot! Don't shoot!", "I'm not armed! I swear!", "What did I do?!", "Okay, okay! Put that down!", "Easy there, pal! Eyes up here."
+  - Nervous people can't stand it for long and make a run for it after about five seconds.
+  - Take the gun off them and they lower their hands and say something ("Phew... thank you!", "Get that thing away from me!"). Most run away from you; the rest stay where they are, shaken.
+  - Police and stadium security don't put their hands up: they tell you to drop the weapon. Children run back to their family.
+  - The gas station attendant keeps their own robbery reaction (below).
 - In first person each blade is held up close, like in a first-person fighting game:
   - Your right hand grips it at the lower right of the screen, the knife reaching in toward the middle of the view and the sword leaning up across it, and your left hand is up, open, at the lower left. Both forearms come up from below the screen.
   - It sways as you look round, bobs as you walk, and when you run the hands drop and pump with your steps.
@@ -89,12 +97,12 @@ The people's 3D models are in `flop-lab/models/`, so serve the `flop-lab` folder
   - The knife takes off any arm, forearm, leg, foot or the head it hits in one slash, with everything further out (an arm takes the forearm with it). Tap the part you want. Someone lying down or crawling can be cut too.
   - People come apart piece by piece. A piece that is already off can be cut again at its next joint: a cut-off arm at the elbow; a leg at the knee, then the shin at the ankle. Each new piece gets green caps on both ends and can be grabbed and thrown on its own.
   - The body can be cut in half. A blow on the chest or stomach only wounds it at first, but once that part is worn down the next blow cuts straight through, at the waist or below the ribs, and they die. The sword does it on the second blow; the knife takes four or five. The top half can then be cut up too: its head, its arms, or through the middle again. The scanner lists them as "Cut in half" and "Cut up", and Revive puts every piece back together.
-  - A hard hit from a gun or an explosion on an arm, leg, foot or the head that has nothing left takes it off at the joint in the same way.
+  - A hard hit from an explosion on an arm, leg, foot or the head that has nothing left takes it off at the joint in the same way. Bullets never take parts off: a shot person drops whole.
   - Losing the head kills at once. Losing an arm, leg or foot does not: they scream and get away from you. Without an arm they run off holding the stump with the other hand and keep well away from you; without a leg they can only crawl.
   - The stump keeps bleeding, and they get weaker and slower as the blood goes. A whole arm or leg leaves them under half a minute, a forearm or shin about 40 seconds, a foot about a minute; losing more is quicker. Then they collapse, and die a few seconds later. The scanner shows how long they have; Revive saves them. The cut-off piece is a loose thing you can grab, carry and throw, and both cut ends get a plain green cap. Bumps and falls never take parts off.
   - One bullet to the brain kills on the spot. A shot to an eye is different: about four times in ten they live through it and are only knocked out.
   - Every bullet leaves a hole on the person's body or clothes where it hit, and the knife leaves a cut: along the swing on the body, mostly along the limb on an arm or leg. Blood runs down from each hole and cut, and drips off the end. They move with the body, go away once a living person's part has healed, and Revive clears them all.
-  - Too much: keep shooting a head (three pistol shots will do it) and it pops in a burst of green. Keep shooting a body (about eight pistol shots, or four to eight shotgun blasts), or set a bomb or a rocket off right against it, and the whole body bursts apart, every part flying off on its own. The knife cuts but never pops or bursts anyone.
+  - Too much: set a bomb or a rocket off right against someone and the whole body bursts apart, every part flying off on its own; a blast can pop a head too. Guns never pop or burst anyone, however many times you shoot: the body stays whole where it fell. The knife cuts but never pops or bursts anyone.
   - Hits spray green drops that leave splats where they land, wounded people drip as they run off, cut ends bleed for a few seconds, and a pool spreads slowly under anyone dead.
   - Splats and pools lie flat on what they land on: the ground, a step, a bench or a table top. They stay off walls and steep slopes, shrink where they would hang over an edge, and a pool spreads only as far as the top it is on.
   - Revive (R) puts every part back and stands everyone up whole. You never die or lose parts yourself; you only get knocked out.
@@ -117,7 +125,7 @@ The people's 3D models are in `flop-lab/models/`, so serve the `flop-lab` folder
   - Each one is a textured 3D model made in Meshy from a front and back picture of the character, then rigged there.
   - `flop-lab/tools/bake.mjs` fits each rigged model onto the ragdoll. It moves the model's 24 bones onto the 14 physics parts, poses the model to match the ragdoll standing still, and makes the file small (about 300 KB each).
   - In the game each person has their own skeleton, and every bone follows its physics part, so the models stretch, bend and fall exactly as the ragdoll does. Arms turn about the model's own shoulders and elbows, so sleeves stay on.
-  - In first person your own head is hidden so it doesn't block the view.
+  - In first person your own body is hidden, so looking down you see the ground (and your shadow), not the inside of your shoulders. It comes back when you go back to the view from behind.
   - The people from the 10th on reuse these models, so you'll see the same faces twice.
   - The model faces are part of their texture, so they keep one expression. The simpler built-in people still blink and change expression.
 - The other people have personalities (cheerful, grumpy, curious, timid, sleepy and more):
