@@ -551,6 +551,7 @@ body.trayOpen #tip{visibility:hidden}
       <li>The research lab is the first building on the left as you walk into town. Walk through the sliding doors and into every room, and take the stairs or the lift upstairs. Next to a machine, Use works it: the healing pod, the DNA scanner, the chemical mixer (it might blow up), the gravity ring, the robot, the creature's feeder, the alarm, the coffee and snack machines. Pull the hidden lever in the storeroom to ride down to the secret lab. Ten scientists work there, and you can talk to every one of them</li>
       <li>The blue Map button (or N) opens a map of the whole world: drag it to move, pinch or scroll to zoom, ALL to see everything. Tap anywhere to set a marker, and a red beam shows you the way there; the Map button shows how far it is.</li>
       <li>The World Cup stadium is two miles south of town, at the end of its own road: drive there, or open the Menu and tap Go to the stadium (Back to town brings you home). Solaria play Nordvik all day, 90 minutes in six. Walk out through the players' tunnel and Kick the ball yourself. Under the north stand are ten rooms to walk into: buy a ball or an air horn in the fan shop and food at the food court, get patched up in the medical center, and start the light show at the control room's console</li>
+      <li>The front rows of the stands and the stadium plaza are full of fans, 4,105 copies of the same boy in a red and white shirt. A shot, a blast or a scream sends them running for the exits, and ones further off duck. Walk into one, punch, cut or shoot them and they become a real person who fights back, films you or runs. The Fans down count shows how many you've killed, and Reset the yard brings them all back</li>
       <li>Talk to anyone: hold the mic button (or M) and speak, or tap Type, the chat bubble (or Enter), and type. The person you face, or the one you name, answers in their own voice. Everyone has a name, a personality, feelings and a memory of you, and does what you ask if they want to: follow me, come here, sit down, run away, jump on the trampoline, pick up that box, push that, are you hurt?, help Maya, fight me</li>
       <li>Everyone has something to do. The builder hammers away at the brick wall on the building site south of the plaza, the cook grills burgers in the park, the scientist goes round the test machines with a clipboard, the courier carries parcels from the pile by the door, and the police officer walks the yard and comes running when there's a fight or a gunshot. People get hungry and queue at the grill for a burger, then eat it at the picnic table or the cafe table, and nap on a bench when they're tired. The icon over a head shows what they're up to: ! alert, ? confused, Zzz resting, a gear working, a fork and knife eating or cooking, a heart happy and an anger mark fighting. The scanner names their job and mood, and Head icons in the Lab menu turns the icons off.</li>
       <li>Dogs, cats and pigeons live in the yard and the town. Dogs come over and follow you, cats keep their distance, and pigeons fly off when you get close. With empty hands, Use turns into Pet next to a dog or a cat</li>
@@ -3046,12 +3047,13 @@ Stad.group.visible = false; scene.add(Stad.group); Stad.group.add(Stad.inner);
   });
   crowdTex.wrapS = THREE.RepeatWrapping; crowdTex.anisotropy = 2;
   const crowdM = Stad.crowdM = new THREE.ShaderMaterial({
-    uniforms: { map: { value: crowdTex }, t: { value: 0 }, ex: { value: .2 }, wave: { value: -999 }, tint: { value: new THREE.Color(1, 1, 1) }, fogColor: { value: scene.fog.color }, fogNear: { value: scene.fog.near }, fogFar: { value: scene.fog.far } },
+    uniforms: { map: { value: crowdTex }, cut: { value: 0 }, t: { value: 0 }, ex: { value: .2 }, wave: { value: -999 }, tint: { value: new THREE.Color(1, 1, 1) }, fogColor: { value: scene.fog.color }, fogNear: { value: scene.fog.near }, fogFar: { value: scene.fog.far } },
     vertexShader: `attribute vec2 aRow; varying vec2 vUv; varying vec2 vRow; varying float vFogDepth;
       void main() { vUv = uv; vRow = aRow; vec4 mvPosition = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mvPosition; vFogDepth = -mvPosition.z; }`,
-    fragmentShader: `uniform sampler2D map; uniform float t, ex, wave; uniform vec3 tint, fogColor; uniform float fogNear, fogFar; varying vec2 vUv; varying vec2 vRow; varying float vFogDepth;
+    fragmentShader: `uniform sampler2D map; uniform float t, ex, wave, cut; uniform vec3 tint, fogColor; uniform float fogNear, fogFar; varying vec2 vUv; varying vec2 vRow; varying float vFogDepth;
       float h(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
       void main() {
+        if (vRow.x < cut) discard;
         float seat = floor(vUv.x), id = seat + vRow.x * 517.0, ph = h(id) * 6.2832, sp = 7.0 + h(id + 3.1) * 5.0;
         float w = exp(-pow((vRow.y - wave) / 9.0, 2.0)), keen = step(1.0 - ex * 1.1, h(id + 9.7));
         float jump = (max(0.0, sin(t * sp + ph)) * .22 * keen + w * .2) + sin(t * 1.7 + ph) * .015;
@@ -3644,6 +3646,7 @@ Stad.group.visible = false; scene.add(Stad.group); Stad.group.add(Stad.inner);
     Stad.bigBall.rotation.y += dt * .25; Stad.ring.rotation.z += dt * .05;
     const hot = Stad.showT > 0 ? 1 : 0; Stad.showT = Math.max(0, Stad.showT - dt);
     for (const m of Stad.beams) { const i = m.userData.k, sp = hot ? 2.4 : .3; m.rotation.set(Math.sin(t * sp + i * 1.7) * (.32 + hot * .2), 0, Math.cos(t * sp * .8 + i * 2.3) * (.32 + hot * .2)); }
+    Fans.frame(dt, t);
     if (!show) return;
     // the crowd: the match decides how worked up they are; a Mexican wave now and then
     const M = Stad.M, want = M ? M.excite : .25; Stad.excite += (Math.max(want, hot ? .9 : 0) - Stad.excite) * Math.min(1, dt * 2.5);
@@ -3842,7 +3845,7 @@ Stad.group.visible = false; scene.add(Stad.group); Stad.group.add(Stad.inner);
     // (not onto the trophy's plinth, the ball pedestals, the kiosks: round them)
     const RND = [[0, 128, 4.2], [-24, 102, 2.6], [24, 102, 2.6], [-30, 132, 2.4], [30, 132, 2.4]];
     Stad.walk = function (dt, t, d) {
-      if (d > 420) { im.visible = im2.visible = false; return; } im.visible = im2.visible = true;
+      if (d > 420 || Fans.ready) { im.visible = im2.visible = false; return; } im.visible = im2.visible = true;
       const pp = player && player.parts.pelvis.position, [plx, plz] = pp ? L(pp) : [1e9, 1e9];
       im.castShadow = im2.castShadow = plz > 70 && plz < 220 && Math.abs(plx) < 190;
       for (let i = 0; i < N; i++) {
@@ -4693,7 +4696,7 @@ class Dummy {
     for (const n of PART_NAMES) this.cond[n] = 100;
     this.ko = false; this.koSprite.visible = false; this.flopped = false; this.stamina = 100; this.balance = 100;
     if (!this.active) this.setState('getup');
-    const p = this.parts.pelvis.position; if (this.stadP || this.stadStaff) Stad.home(this); else if (this.labStaff) Lab.home(this); else if (this.staff) Gas.home(this); else if (this.clone) {} else if (!this.player && (Math.hypot(p.x, p.z) > 70 || p.y > 30)) this.teleport();
+    const p = this.parts.pelvis.position; if (this.fan) {} else if (this.stadP || this.stadStaff) Stad.home(this); else if (this.labStaff) Lab.home(this); else if (this.staff) Gas.home(this); else if (this.clone) {} else if (!this.player && (Math.hypot(p.x, p.z) > 70 || p.y > 30)) this.teleport();
   }
   teleport(r0 = 6) {
     const a = rand(0, 6.28), r = rand(0, r0), p = this.parts.pelvis.position, dx = Math.cos(a) * r - p.x, dz = Math.sin(a) * r - p.z;
@@ -4717,7 +4720,7 @@ class Dummy {
     if (this.inCar) { rideCar(this); return; }
     const P = this.parts, pel = P.pelvis.position;
     if (pel.y < -25 || !STAD.inWorld(pel.x, pel.z)) {
-      if (this.stadP || this.stadStaff) { this.revive(); Stad.home(this); } else if (this.labStaff) { this.revive(); Lab.home(this, true); } else if (this.staff) { this.revive(); Gas.home(this, true); } else if (this.ko && !this.player) this.gone = true; else { if (this.player) this.revive(); this.teleport(this.player ? 2 : 6); }
+      if (this.fan) Fans.home(this); else if (this.stadP || this.stadStaff) { this.revive(); Stad.home(this); } else if (this.labStaff) { this.revive(); Lab.home(this, true); } else if (this.staff) { this.revive(); Gas.home(this, true); } else if (this.ko && !this.player) this.gone = true; else { if (this.player) this.revive(); this.teleport(this.player ? 2 : 6); }
       return;
     }
     this.stateT += dt; this.hurtT += dt; this.pushT = Math.max(0, this.pushT - dt); this.punchT = Math.max(0, this.punchT - dt); this.kickT = Math.max(0, (this.kickT || 0) - dt); this.fightT = Math.max(0, this.fightT - dt); this.landT = Math.max(0, this.landT - dt);
@@ -5337,7 +5340,7 @@ function bubbles(dt) {
   }
 }
 // tell everyone nearby that something happened here
-function alertAll(p, r, kind) { animalsHear(p, r, kind); for (const d of dummies) { if (d.player || !d.mind) continue; const q = d.parts.pelvis.position; if ((q.x - p.x) ** 2 + (q.z - p.z) ** 2 < r * r) d.hear(p.x, p.y, p.z, kind); } }
+function alertAll(p, r, kind) { animalsHear(p, r, kind); Fans.hear(p, r, kind); for (const d of dummies) { if (d.player || !d.mind) continue; const q = d.parts.pelvis.position; if ((q.x - p.x) ** 2 + (q.z - p.z) ** 2 < r * r) d.hear(p.x, p.y, p.z, kind); } }
 // is there scenery in the way at knee or chest height?
 const avA = new CANNON.Vec3(), avB = new CANNON.Vec3(), avR = new CANNON.RaycastResult(), AVO = { collisionFilterMask: 1 | 16, skipBackfaces: true };
 function blocked(x, y, z, dx, dz, dist) {
@@ -5390,7 +5393,7 @@ const Mind = {
       if (dist < 7) {
         Mind.glance(d, q.x, q.y, q.z, .5);
         if (dist < 3.5 && simT - M.greet > 30 && M.mode !== 'fight' && M.mode !== 'film' && M.mode !== 'ai') { M.greet = simT; say(d, 'hi'); if (P.social > .5) d.express('happy', 1.6); if (M.mode === 'idle') d.faceTo = Math.atan2(dx, dz); }
-        if (P.timid > .5 && dist < 2.2 && M.mode !== 'ai' && !d.labStaff && !d.stadP && !d.stadStaff && !(d.ai && d.ai.mem.trust > .2)) Mind.flee(d, q.x, q.z, 3);
+        if (P.timid > .5 && dist < 2.2 && M.mode !== 'ai' && !d.labStaff && !d.stadP && !d.stadStaff && !d.fan && !(d.ai && d.ai.mem.trust > .2)) Mind.flee(d, q.x, q.z, 3);
       }
     }
   },
@@ -5698,7 +5701,7 @@ const Jobs = {
     d.need = { food: rand(5, 45), energy: sleepy ? rand(28, 55) : rand(50, 100) };
     d.job = def && def.spots ? { def, spot: null, at: 0, shiftEnd: 0, brkEnd: simT + rand(6, 18), carry: false, pi: (Math.random() * def.spots.length) | 0, i: 0 } : null;
   },
-  title: d => d.player ? '' : (d.stadStaff || d.stadP) ? Stad.title(d) : (JOBS[d.look.role] || {}).title || '',
+  title: d => d.player ? '' : (d.stadStaff || d.stadP || d.fan) ? Stad.title(d) : (JOBS[d.look.role] || {}).title || '',
   // the cook, if they're at the grill right now
   cook() { const S = JOBS.chef.spots[0]; for (const o of dummies) if (o.job && o.job.def.food && o.mind && o.mind.mode === 'job' && o.state === 'up' && !o.dead && Math.hypot(o.parts.pelvis.position.x - S.x, o.parts.pelvis.position.z - S.z) < 2.5) return o; return null; },
   taken(S, d) { const o = S.by; return o && o !== d && !o.dead && o.job && o.job.spot === S && o.mind && o.mind.mode === 'job'; },
@@ -5721,7 +5724,7 @@ const Jobs = {
   },
   // a free moment: eat if hungry, sit down if tired, go to work if it's time
   next(d) {
-    if (d.stadP || d.stadStaff) return Stad.resume(d);
+    if (d.stadP || d.stadStaff || d.fan) return Stad.resume(d);
     if (d.labStaff) return Lab.resume(d);
     if (d.staff) return Gas.resume(d);
     const M = d.mind, N = d.need, J = d.job;
@@ -6104,7 +6107,7 @@ function letGo(d, throwIt) {
   } else if (h.d) h.d.fall(1);
 }
 function spawnDummy(x, y, z, yaw = rand(0, 6.28)) {
-  const max = coarse ? 9 : 12, npcs = dummies.filter(d => !d.player && !d.staff && !d.labStaff && !d.stadP && !d.stadStaff);
+  const max = coarse ? 9 : 12, npcs = dummies.filter(d => !d.player && !d.staff && !d.labStaff && !d.stadP && !d.stadStaff && d.look.role !== 'fan');
   if (npcs.length >= max) { (npcs.find(d => d.ko) || npcs[0]).remove(); }
   return new Dummy(x, y, z, yaw);
 }
@@ -6391,7 +6394,7 @@ async function loadModels() {
     const src = r => new URL(typeof where[r] === 'string' ? where[r] : r + '.glb', base).href;
     await Promise.all([...['hero', ...CAST, 'attendant', ...LAB_ROLES, ...STAD_ROLES].map(r => loader.loadAsync(src(r)).then(g => {
       MODELS[r] = kitFrom(g); for (const d of dummies) if (d.look.role === r) dress(d);
-    }).catch(e => console.warn('model for ' + r + ' not loaded; using the drawn one', e))), loadCritters(loader, src), loader.loadAsync(src('grass_kit')).then(g => Grass.setKit(g)).catch(e => console.warn('grass kit not loaded', e))]);
+    }).catch(e => console.warn('model for ' + r + ' not loaded; using the drawn one', e))), loadCritters(loader, src), Fans.load(loader, src).catch(e => console.warn('fan crowd not loaded', e)), loader.loadAsync(src('grass_kit')).then(g => Grass.setKit(g)).catch(e => console.warn('grass kit not loaded', e))]);
   } catch (e) { console.warn('models not available; using the drawn cast', e); }
   window.__modelsDone = true; warmUp(); // the cast's own shaders and pictures, ready before they come into view
 }
@@ -6452,7 +6455,7 @@ function killProj(p) {
 }
 function explode(p, R = 8, power = 17, dmg = 90) {
   const P = new THREE.Vector3(p.x, p.y, p.z);
-  fxBoom(P, R); sfx.boom(P); alertAll(P, 40, 'boom');
+  fxBoom(P, R); sfx.boom(P); Fans.blast(P, R); alertAll(P, 40, 'boom');
   const hit = new Map();
   for (const b of world.bodies) {
     if (b.type !== CANNON.Body.DYNAMIC) continue;
@@ -6996,6 +6999,7 @@ function shotRay(o, dir, range, skip) {
     const d = r.body.userData && r.body.userData.dummy; if (!d || d === skip || r.distance >= bd) return;
     bd = r.distance; best = { point: new THREE.Vector3(r.hitPointWorld.x, r.hitPointWorld.y, r.hitPointWorld.z), n: new THREE.Vector3(r.hitNormalWorld.x, r.hitNormalWorld.y, r.hitNormalWorld.z), body: r.body, dist: r.distance };
   });
+  { const fb = Fans.shot(o, dir, range, best); if (fb) best = fb; }
   return best;
 }
 const impulse = (b, dir, J, p) => { b.applyImpulse(new CANNON.Vec3(dir.x * J, dir.y * J, dir.z * J), new CANNON.Vec3(p.x - b.position.x, p.y - b.position.y, p.z - b.position.z)); b.wakeUp(); };
@@ -7167,7 +7171,7 @@ function slash(id = 'knife') {
 }
 function slashHit(id = 'knife') {
   if (!player || !player.active) return;
-  const W = WPN[id], c = player.parts.chest.position, fx = Math.sin(wpn.aimYaw), fz = Math.cos(wpn.aimYaw), big = id === 'sword';
+  const W = WPN[id], c = player.parts.chest.position, fx = Math.sin(wpn.aimYaw), fz = Math.cos(wpn.aimYaw), big = id === 'sword'; Fans.reach(c, fx, fz, W.reach + .7, true);
   let best = null, bs = 1e9;
   // the part you tapped; if it has swayed out of reach, only its near neighbours on that person stand in for it
   // (a tap on the body never takes off a limb in its place)
@@ -9299,7 +9303,7 @@ function punchBag() {
 // in first person you punch where you look, otherwise the way you face
 const punchYaw = () => camBlend > .5 ? cam.yaw + Math.PI : player.yaw;
 function punchTarget() {
-  const c = player.parts.chest.position, yaw = punchYaw(), fx = Math.sin(yaw), fz = Math.cos(yaw);
+  const c = player.parts.chest.position, yaw = punchYaw(), fx = Math.sin(yaw), fz = Math.cos(yaw); Fans.reach(c, fx, fz, 1.5);
   let best = null, bs = 1e9;
   for (const d of dummies) {
     if (d === player || d.dead || d.ko || d.deceased || !d.mind || d.lost.chest) continue;
@@ -9324,7 +9328,7 @@ function punchPerson() {
   if (!player || !player.active || player.state === 'sit' || player.hold || simT < (player.punchCd || 0) || FT.lungeT > 0) return;
   if (FT.top) { player.punchCd = simT + PUNCHES.gnp.t * .75; player.fightT = Math.max(player.fightT, 6); throwPunch(player, FT.top.d, 'gnp'); return; }
   if (FV.block) return;
-  const d = punchTarget(); if (!d && !fistMode()) return;
+  Fans.armed = simT; const d = punchTarget(); if (!d && !fistMode()) return;
   const k = simT - (player.lastPunch || -9) < .8 ? ((player.combo || 0) + 1) % COMBO.length : 0, kind = COMBO[k], P = PUNCHES[kind];
   player.combo = k; player.lastPunch = simT; player.punchCd = simT + P.t * .72; player.fightT = Math.max(player.fightT, 6); player.yaw = punchYaw();
   throwPunch(player, d, kind);
@@ -9415,7 +9419,7 @@ const KICKS = {
   leg: { t: .5, hit: .19, dmg: [11, 14], push: 1.1, k: 1 },
 };
 function kickTarget() {
-  const c = player.parts.chest.position, yaw = punchYaw(), fx = Math.sin(yaw), fz = Math.cos(yaw);
+  const c = player.parts.chest.position, yaw = punchYaw(), fx = Math.sin(yaw), fz = Math.cos(yaw); Fans.reach(c, fx, fz, 1.6);
   let best = null, bs = 1e9;
   for (const d of dummies) {
     if (d === player || d.dead || d.ko || d.deceased || !d.mind || d.lost.chest) continue;
@@ -9445,7 +9449,7 @@ function kickPerson() {
   if (!player || !player.active || player.state === 'sit' || player.hold || FT.top || FT.lungeT > 0 || simT < (player.punchCd || 0) || FV.block) return;
   if (player.lost.thighR || player.lost.shinR || player.legsOut) return;
   if (Stad.kickBall(player)) { player.punchCd = simT + .45; return; }
-  const d = kickTarget(); if (!d && !fistMode()) return;
+  Fans.armed = simT; const d = kickTarget(); if (!d && !fistMode()) return;
   const zone = aimZone(d), K = KICKS[zone];
   player.punchCd = simT + K.t * .85; player.combo = -1; player.lastPunch = -9; player.fightT = Math.max(player.fightT, 6); player.yaw = punchYaw();
   throwKick(player, d, zone);
@@ -9683,7 +9687,7 @@ function resetYard() {
   for (const r of rockets.splice(0)) scene.remove(r.obj);
   for (const b of balloons.slice()) popBalloon(b, true);
   for (const d of dummies.slice()) d.remove();
-  AI.reset(); HUD.toggle(false); Gas.reset(); clearWeaponMess(); clearGore(); buildCrates(); resetLoose(); Lab.reset(); Stad.reset(); resetCritters(); Jobs.reset(); spawnStart(); toast('Yard reset', 'small');
+  AI.reset(); HUD.toggle(false); Gas.reset(); clearWeaponMess(); clearGore(); buildCrates(); resetLoose(); Lab.reset(); Stad.reset(); Fans.reset(); resetCritters(); Jobs.reset(); spawnStart(); toast('Yard reset', 'small');
 }
 function setIcons(on) { state.icons = on; store.set('icons', on); $('#iconLbl').textContent = on ? 'On' : 'Off'; $('#bIcons').setAttribute('aria-pressed', on); }
 setIcons(state.icons);
@@ -11293,7 +11297,7 @@ const AI = {
   doing(d) {
     const M = d.mind, O = d.ai && d.ai.order;
     if (O && O.type !== 'listen' && O.type !== 'talk') return { follow: 'following the player', come: 'walking over to the player', trampoline: 'bouncing on the trampoline', pickup: 'picking something up', bring: 'bringing the player something', push: 'pushing something', help: 'helping someone', goto: 'walking somewhere', stay: 'staying put', squat: 'crouching down' }[O.type] || '';
-    return { job: Jobs.title(d) ? 'at work' : '', gas: 'at work', lab: d.labStaff ? Lab.doing(d) : 'at work', stad: d.stadP ? (d.stadP.ref ? 'refereeing the match' : 'playing in the match') : 'at work', fight: 'in a fist fight with the player', film: 'filming the player on a phone', flee: 'running away', seat: 'going to sit down', chat: 'chatting with someone', food: 'getting food', respond: 'answering a call' }[M.mode] || '';
+    return { job: Jobs.title(d) ? 'at work' : '', gas: 'at work', lab: d.labStaff ? Lab.doing(d) : 'at work', stad: d.fan ? 'watching the World Cup match' : d.stadP ? (d.stadP.ref ? 'refereeing the match' : 'playing in the match') : 'at work', fight: 'in a fist fight with the player', film: 'filming the player on a phone', flee: 'running away', seat: 'going to sit down', chat: 'chatting with someone', food: 'getting food', respond: 'answering a call' }[M.mode] || '';
   },
   things(d) {
     const p = d.parts.pelvis.position, q = player.parts.pelvis.position, fw = camera.getWorldDirection(_aiV), out = [];
@@ -11355,7 +11359,7 @@ const AI = {
   async send(text, d) {
     text = npcClip(text, 300); if (!text || !player) return;
     d = AI.named(text) || d || AI.pick(); if (d && d.dorm && d.labStaff) Lab.wake(d);
-    if (d && d.dorm && (d.stadP || d.stadStaff)) d = null;
+    if (d && d.dorm && (d.stadP || d.stadStaff || d.look.role === 'fan')) d = null;
     AI.sub('You', text, 2.5 + text.length * .04);
     if (!d) { toast("Nobody's close enough to hear you. Walk up to someone and face them", 'small'); return; }
     const A = AI.of(d);
@@ -11437,7 +11441,7 @@ const AI = {
     if (M && M.mode === 'ai') { M.mode = 'idle'; M.t = rand(1.5, 3); d.want.speed = 0; }
     if (d.staff && M && M.mode === 'idle') Gas.resume(d);
     if (d.labStaff && M && M.mode === 'idle') Lab.resume(d);
-    if ((d.stadP || d.stadStaff) && M && M.mode === 'idle') Stad.resume(d);
+    if ((d.stadP || d.stadStaff || d.fan) && M && M.mode === 'idle') Stad.resume(d);
   },
   crouch(d) { const O = d.ai && d.ai.order; return O && ((O.type === 'help' && O.stage === 1) || O.type === 'squat') ? .62 : 0; },
   think(d, dt, walk) {
@@ -13209,6 +13213,7 @@ const STAD_ROLES = ['fc_red', 'fc_white', 'fc_keeper', 'fc_ref', 'fc_coach', 'fc
   };
   // ---- their brains, while they walk in the physics: to the spot the match gives them, facing the ball
   Stad.think = function (d, dt, walk) {
+    if (d.fan) return Fans.think(d, dt, walk);
     const Mi = d.mind, P = d.stadP, S2 = d.stadStaff; Mi.t = 60;
     if (S2) return Stad.staffThink(d, dt, walk);
     if (!P) { Mi.mode = 'idle'; Mi.t = 1; return; }
@@ -13268,7 +13273,7 @@ const STAD_ROLES = ['fc_red', 'fc_white', 'fc_keeper', 'fc_ref', 'fc_coach', 'fc
     const near = Math.hypot(pp.x - SX, pp.z - SZ) < (Stad.townRest ? 1700 : 1400);
     if (near === Stad.townRest) return; Stad.townRest = near;
     for (const d of dummies) {
-      if (d.player || d.stadP || d.stadStaff || d.labStaff || d.dead || d.deceased || d.inCar) continue;
+      if (d.player || d.stadP || d.stadStaff || d.fan || d.look.role === 'fan' || d.labStaff || d.dead || d.deceased || d.inCar) continue;
       if (near) { if (d.dorm) continue; Stad.rest(d); d.townRest = true; continue; }
       if (!d.townRest) continue; d.townRest = false; if (!d.dorm) continue;
       for (const b of d.list) { b.velocity.set(0, 0, 0); b.angularVelocity.set(0, 0, 0); world.addBody(b); }
@@ -13304,7 +13309,7 @@ const STAD_ROLES = ['fc_red', 'fc_white', 'fc_keeper', 'fc_ref', 'fc_coach', 'fc
     AI.of = function (d) { const had = !!d.ai, A = of0.call(AI, d);
       if (!had) { if (d.stadStaff) { const D = d.stadStaff.def; A.name = D.name; A.voice = D.voice; A.rate = D.rate; A.pitch = D.pitch; } else if (d.stadP) { A.name = d.stadP.name; } }
       return A; }; }
-  Stad.title = d => d.stadStaff ? d.stadStaff.def.job : d.stadP ? (d.stadP.ref ? 'Referee' : `${STAD_TEAMS[d.stadP.team].name} ${d.stadP.gk ? 'goalkeeper' : 'player'}, number ${d.stadP.num}`) : '';
+  Stad.title = d => d.fan ? 'Football fan' : d.stadStaff ? d.stadStaff.def.job : d.stadP ? (d.stadP.ref ? 'Referee' : `${STAD_TEAMS[d.stadP.team].name} ${d.stadP.gk ? 'goalkeeper' : 'player'}, number ${d.stadP.num}`) : '';
   // put back as it was (with the yard): nobody made until you come again; a new match
   Stad.reset = function () {
     Stad.townRest = false; Stad.ghosts.clear(); M.made = false; M.awake = false; M.P = []; M.ref = null; M.hold = null; M.rs = null; M.score = [0, 0]; M.log = []; M.clock = 0; M.half = 1; M.phase = 'kickoff'; Stad.staff = [];
@@ -13316,6 +13321,529 @@ const STAD_ROLES = ['fc_red', 'fc_white', 'fc_keeper', 'fc_ref', 'fc_coach', 'fc
 document.getElementById('stadMenu').addEventListener('click', e => {
   if (e.target.closest('#smClose')) return Stad.closeMenu(); const b = e.target.closest('button[data-i]'); if (b) Stad.buy(+b.dataset.i);
 });
+// ================= the fans' moves: poses worked out joint by joint, baked into a picture of bone matrices that the graphics
+// card reads, so thousands of copies of one fan can walk, run, cheer and sit without the computer posing each one.
+// FAN_ANIM.build(K) takes a baked character (14 bones at the ragdoll's part centres) and gives the picture and the clips.
+const FAN_ANIM = (() => {
+  const PARTS = ['pelvis', 'belly', 'chest', 'head', 'armL', 'foreL', 'thighL', 'shinL', 'footL', 'armR', 'foreR', 'thighR', 'shinR', 'footR'];
+  const PARENT = { belly: 'pelvis', chest: 'belly', head: 'chest', armL: 'chest', foreL: 'armL', thighL: 'pelvis', shinL: 'thighL', footL: 'shinL', armR: 'chest', foreR: 'armR', thighR: 'pelvis', shinR: 'thighR', footR: 'shinR' };
+  const TAU = Math.PI * 2, S = Math.sin, Cs = Math.cos, pos = x => Math.max(0, x);
+  // a pose: { r: [x, y, z] root shift, q: [x, y, z] root turn about the pelvis, and per part [x, y, z] turns at its joint }
+  // signs: +x on a thigh swings it back, -x forward; +x on a shin bends the knee; -x on an arm swings it forward/up;
+  // +z on the left arm lifts it out to the side (-z on the right); +x on the chest or head leans it forward.
+  const mir = (P, k, x, y, z) => { P[k + 'L'] = [x, y, z]; P[k + 'R'] = [x, -y, -z]; };
+  const legs = (P, hl, hr, kl, kr, fl = 0, fr = 0) => { P.thighL = [hl, 0, .02]; P.thighR = [hr, 0, -.02]; P.shinL = [kl, 0, 0]; P.shinR = [kr, 0, 0]; P.footL = [fl, 0, 0]; P.footR = [fr, 0, 0]; };
+  const hang = P => { mir(P, 'arm', .04, 0, .1); mir(P, 'fore', -.18, 0, 0); };
+  const sit = (P, f) => { P.r = [0, -.43, -.04]; legs(P, -1.5, -1.5, 1.48, 1.48, -.05, -.05); P.thighL[2] = .1; P.thighR[2] = -.1; P.chest = [-.06 + .015 * S(f * TAU), 0, 0]; };
+  const CLIPS = {
+    idle: { n: 48, fps: 12, f(f, P) { const s = S(f * TAU); P.r = [.015 * s, -.005 * (1 + Cs(f * TAU * 2)), 0]; P.q = [0, .03 * s, .02 * s]; legs(P, -.02, .02, .03, .03); hang(P); P.armL[2] += .03 * s; P.chest = [.02 * S(f * TAU * 2), 0, 0]; P.head = [.03 * S(f * TAU * 2 + 1), .25 * S(f * TAU + .6), 0]; } },
+    walk: { n: 30, fps: 30, f(f, P) {
+      const s = S(f * TAU), c = Cs(f * TAU); P.r = [0, -.035 * s * s, 0]; P.q = [.04, .08 * s, 0];
+      legs(P, -.46 * s, .46 * s, .1 + .75 * pos(c), .1 + .75 * pos(-c), -.25 * pos(c), -.25 * pos(-c));
+      P.armL = [.38 * s, 0, .1]; P.armR = [-.38 * s, 0, -.1]; P.foreL = [-.3 - .2 * pos(-s), 0, 0]; P.foreR = [-.3 - .2 * pos(s), 0, 0];
+      P.chest = [.02, -.12 * s, 0]; P.head = [-.02, .06 * s, 0];
+    } },
+    run: { n: 18, fps: 30, f(f, P) {
+      const s = S(f * TAU), c = Cs(f * TAU); P.r = [0, -.06 + .07 * Math.abs(c), .05]; P.q = [.16, .12 * s, 0];
+      legs(P, -.85 * s - .15, .85 * s - .15, .25 + 1.5 * pos(c), .25 + 1.5 * pos(-c), -.3 * pos(c), -.3 * pos(-c));
+      P.armL = [.75 * s, 0, .12]; P.armR = [-.75 * s, 0, -.12]; P.foreL = [-1.45, 0, 0]; P.foreR = [-1.45, 0, 0];
+      P.chest = [.06, -.18 * s, 0]; P.head = [-.12, .1 * s, 0];
+    } },
+    // running for their lives: arms flung up, looking back over a shoulder now and then
+    panic: { n: 18, fps: 30, f(f, P) {
+      CLIPS.run.f(f, P); const s = S(f * TAU);
+      P.armL = [-.4 + .5 * s, 0, 2.2 + .35 * s]; P.armR = [-.4 - .5 * s, 0, -2.2 + .35 * s]; P.foreL = [-.5 - .4 * pos(s), 0, 0]; P.foreR = [-.5 - .4 * pos(-s), 0, 0];
+      P.head = [-.25, .5 * S(f * TAU * .5), 0];
+    } },
+    // on their feet with both arms up, jumping
+    cheer: { n: 24, fps: 24, f(f, P) {
+      const j = S(f * TAU * 2), h = pos(j); P.r = [0, .13 * h - .06 * pos(-j), 0]; P.q = [-.05, 0, 0];
+      legs(P, -.25 * pos(-j), -.25 * pos(-j), .5 * pos(-j), .5 * pos(-j), .2 * h, .2 * h);
+      P.armL = [-.2, 0, 2.65 + .25 * S(f * TAU * 2 + .5)]; P.armR = [-.2, 0, -2.65 - .25 * S(f * TAU * 2 + 1.4)];
+      P.foreL = [-.35 - .35 * pos(j), 0, 0]; P.foreR = [-.35 - .35 * pos(-j), 0, 0]; P.head = [-.25, 0, .05 * S(f * TAU)]; P.chest = [-.08, 0, 0];
+    } },
+    clap: { n: 16, fps: 24, f(f, P) {
+      const s = S(f * TAU * 2); P.r = [0, -.01, 0]; legs(P, -.02, .02, .04, .04);
+      P.armL = [-.95, .2, -.18 + .17 * s]; P.armR = [-.95, -.2, .18 - .17 * s]; P.foreL = [-1.05, -.3, 0]; P.foreR = [-1.05, .3, 0];
+      P.head = [.05 * S(f * TAU), 0, 0];
+    } },
+    wave: { n: 24, fps: 24, f(f, P) { CLIPS.idle.f(f, P); const s = S(f * TAU * 2); P.armR = [-.1, 0, -2.55]; P.foreR = [-.4, 0, -.6 * s]; P.head = [-.12, -.15, 0]; } },
+    sit: { n: 48, fps: 12, f(f, P) { sit(P, f); mir(P, 'arm', -.45, 0, .08); mir(P, 'fore', -.75, 0, -.05); P.head = [.04 * S(f * TAU * 2), .22 * S(f * TAU), 0]; } },
+    sitCheer: { n: 24, fps: 24, f(f, P) {
+      sit(P, f); const j = S(f * TAU * 2); P.r[1] += .05 * pos(j);
+      P.armL = [-.3, 0, 2.55 + .3 * S(f * TAU * 2 + .4)]; P.armR = [-.3, 0, -2.55 - .3 * S(f * TAU * 2 + 1.3)]; P.foreL = [-.3 - .4 * pos(j), 0, 0]; P.foreR = [-.3 - .4 * pos(-j), 0, 0];
+      P.head = [-.25, 0, 0]; P.chest[0] = -.1;
+    } },
+    sitClap: { n: 16, fps: 24, f(f, P) { sit(P, f); const s = S(f * TAU * 2); P.armL = [-1.0, .2, -.18 + .17 * s]; P.armR = [-1.0, -.2, .18 - .17 * s]; P.foreL = [-1.0, -.3, 0]; P.foreR = [-1.0, .3, 0]; P.head = [-.08, 0, 0]; } },
+    // ducking down with their hands over their heads, shaking
+    cower: { n: 12, fps: 24, f(f, P) {
+      const s = S(f * TAU * 2) * .02; P.r = [s, -.42, -.05]; P.q = [.25, 0, 0];
+      legs(P, -1.45, -1.45, 2.1, 2.1, -.55, -.55); P.chest = [.45, 0, s * 3]; P.head = [.35, 0, 0];
+      P.armL = [-2.3, 0, .55]; P.armR = [-2.3, 0, -.55]; P.foreL = [-1.9, 0, 0]; P.foreR = [-1.9, 0, 0];
+    } },
+    // lying still (on the back, on the front, curled on one side)
+    deadB: { n: 1, fps: 1, f(f, P) { P.r = [0, -.83, 0]; P.q = [-Math.PI / 2, 0, 0]; legs(P, .08, -.05, .15, .4); P.thighL[2] = .25; P.thighR[2] = -.15; P.armL = [.2, 0, 1.3]; P.armR = [-.4, 0, -.7]; P.foreL = [-.5, 0, 0]; P.foreR = [-.2, 0, 0]; P.head = [0, .5, 0]; } },
+    deadF: { n: 1, fps: 1, f(f, P) { P.r = [0, -.82, 0]; P.q = [Math.PI / 2, 0, 0]; legs(P, -.1, .05, .5, .1); P.thighL[2] = .2; P.armL = [-1.2, 0, .6]; P.armR = [.3, 0, -.3]; P.foreL = [-1.2, 0, 0]; P.foreR = [-.3, 0, 0]; P.head = [0, -1.1, 0]; } },
+    deadS: { n: 1, fps: 1, f(f, P) { P.r = [-.3, -.78, 0]; P.q = [0, 0, Math.PI / 2]; legs(P, -.9, -.5, 1.2, .9); P.armL = [-.9, 0, .2]; P.armR = [-1.1, 0, -.3]; P.foreL = [-1.2, 0, 0]; P.foreR = [-.9, 0, 0]; P.chest = [.3, 0, 0]; P.head = [.4, 0, 0]; } },
+  };
+  function build(THREE, K) {
+    const C = {}, PV = {};
+    for (const n of PARTS) C[n] = K.C[n] ? K.C[n].clone() : new THREE.Vector3();
+    const v = a => new THREE.Vector3(...a), piv = (k, d) => K.piv && K.piv[k] ? K.piv[k].clone() : v(d);
+    PV.pelvis = C.pelvis.clone(); PV.belly = v([0, 1.05, 0]); PV.chest = v([0, 1.24, 0]); PV.head = v([0, 1.52, 0]);
+    for (const [s, x] of [['L', 1], ['R', -1]]) {
+      PV['arm' + s] = piv('shoulder' + s, [.215 * x, 1.465, 0]); PV['fore' + s] = piv('elbow' + s, [.232 * x, 1.195, 0]);
+      PV['thigh' + s] = v([.095 * x, .915, 0]); PV['shin' + s] = v([.1 * x, .515, 0]); PV['foot' + s] = v([.1 * x, .105, 0]);
+    }
+    const names = K.names, nb = names.length, list = Object.entries(CLIPS), clips = {};
+    let total = 0; for (const [k, c] of list) { clips[k] = { start: total, len: c.n, fps: c.fps }; total += c.n; }
+    const W = nb * 3, data = new Float32Array(W * total * 4), D = {}, M = new THREE.Matrix4(), T = new THREE.Matrix4(), E = new THREE.Euler(), Q = new THREE.Quaternion();
+    for (const n of PARTS) D[n] = new THREE.Matrix4();
+    let row = 0;
+    for (const [, c] of list) for (let i = 0; i < c.n; i++, row++) {
+      const P = { r: [0, 0, 0], q: [0, 0, 0] }; c.f(i / c.n, P);
+      for (const n of PARTS) {
+        const p = PV[n], e = n === 'pelvis' ? P.q : P[n] || [0, 0, 0];
+        M.makeTranslation(p.x, p.y, p.z).multiply(T.makeRotationFromQuaternion(Q.setFromEuler(E.set(e[0], e[1], e[2], 'ZXY')))).multiply(T.makeTranslation(-p.x, -p.y, -p.z));
+        if (n === 'pelvis') D[n].makeTranslation(P.r[0], P.r[1], P.r[2]).multiply(M); else D[n].multiplyMatrices(D[PARENT[n]], M);
+      }
+      for (let b = 0; b < nb; b++) {
+        const e = D[names[b]].elements; // column-major: row r is e[r], e[r+4], e[r+8], e[r+12]
+        for (let r = 0; r < 3; r++) { const o = ((row * W) + b * 3 + r) * 4; data[o] = e[r]; data[o + 1] = e[r + 4]; data[o + 2] = e[r + 8]; data[o + 3] = e[r + 12]; }
+      }
+    }
+    const tex = new THREE.DataTexture(data, W, total, THREE.RGBAFormat, THREE.FloatType);
+    tex.minFilter = tex.magFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.needsUpdate = true;
+    return { tex, clips, frames: total };
+  }
+  // the fan's material: the model's own picture, with the bones read from the baked moves (rigid: one bone per vertex, for far copies)
+  function material(THREE, base, U, rigid, lambert, vcol) {
+    // vcol: the far-away copies carry their own plain colours (a smeared picture turns them pink)
+    const o = vcol ? { vertexColors: true } : { map: base.map, color: base.color };
+    const m = lambert ? new THREE.MeshLambertMaterial(o) : new THREE.MeshStandardMaterial(Object.assign(o, { roughness: .8, metalness: 0 }));
+    m.onBeforeCompile = sh => {
+      sh.uniforms.fanBones = U.bones; sh.uniforms.fanT = U.t;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
+        uniform highp sampler2D fanBones; uniform float fanT; attribute vec4 fanAnim; ${rigid ? 'attribute float fanBone;' : 'attribute vec4 skinIndex; attribute vec4 skinWeight;'}
+        mat4 fanM(int b, int f) { vec4 a = texelFetch(fanBones, ivec2(b * 3, f), 0), c = texelFetch(fanBones, ivec2(b * 3 + 1, f), 0), d = texelFetch(fanBones, ivec2(b * 3 + 2, f), 0);
+          return mat4(a.x, c.x, d.x, 0.0, a.y, c.y, d.y, 0.0, a.z, c.z, d.z, 0.0, a.w, c.w, d.w, 1.0); }`)
+        .replace('#include <skinbase_vertex>', `
+        float fanL = max(fanAnim.y, 1.0), fanF = mod(fanAnim.z + fanT * fanAnim.w, fanL), fanK = fract(fanF);
+        int fanA = int(fanAnim.x + floor(fanF)), fanB = int(fanAnim.x + mod(floor(fanF) + 1.0, fanL));
+        ${rigid ? `int fb = int(fanBone + .5); mat4 fanSkin = fanM(fb, fanA) * (1.0 - fanK) + fanM(fb, fanB) * fanK;` :
+          `ivec4 fi = ivec4(skinIndex + .5);
+        mat4 fanSkin = (fanM(fi.x, fanA) * skinWeight.x + fanM(fi.y, fanA) * skinWeight.y + fanM(fi.z, fanA) * skinWeight.z + fanM(fi.w, fanA) * skinWeight.w) * (1.0 - fanK)
+                     + (fanM(fi.x, fanB) * skinWeight.x + fanM(fi.y, fanB) * skinWeight.y + fanM(fi.z, fanB) * skinWeight.z + fanM(fi.w, fanB) * skinWeight.w) * fanK;`}`)
+        .replace('#include <skinnormal_vertex>', 'objectNormal = mat3(fanSkin) * objectNormal;')
+        .replace('#include <skinning_vertex>', 'transformed = (fanSkin * vec4(transformed, 1.0)).xyz;');
+      // a little of their own colour in the shade, so a crowd under the roof doesn't go dark
+      sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * 0.38;');
+    };
+    m.customProgramCacheKey = () => 'fan' + (rigid ? 'r' : 's') + (lambert ? 'l' : 'p') + (vcol ? 'c' : '');
+    return m;
+  }
+  // far copies: each vertex follows just its strongest bone
+  function rigidify(THREE, geo) {
+    const si = geo.getAttribute('skinIndex'), sw = geo.getAttribute('skinWeight'), n = si.count, fb = new Float32Array(n);
+    const G = ['getX', 'getY', 'getZ', 'getW'];
+    for (let i = 0; i < n; i++) { let best = 0, bw = -1; for (let k = 0; k < 4; k++) { const w = sw[G[k]](i); if (w > bw) { bw = w; best = si[G[k]](i); } } fb[i] = best; }
+    geo.setAttribute('fanBone', new THREE.BufferAttribute(fb, 1)); return geo;
+  }
+  // a skinned mesh's geometry, in the ragdoll's rest space with plain numbers (undoing any squeezing the file used)
+  function prep(THREE, sk) {
+    const g = sk.geometry.clone(), b0 = sk.skeleton.bones[0], Q = new THREE.Matrix4().makeTranslation(b0.position.x, b0.position.y, b0.position.z).multiply(sk.skeleton.boneInverses[0]);
+    for (const k of ['position', 'normal']) {
+      const a = g.getAttribute(k); if (!a) continue; const f = new Float32Array(a.count * 3);
+      for (let i = 0; i < a.count; i++) { f[i * 3] = a.getX(i); f[i * 3 + 1] = a.getY(i); f[i * 3 + 2] = a.getZ(i); }
+      g.setAttribute(k, new THREE.BufferAttribute(f, 3));
+    }
+    g.getAttribute('position').applyMatrix4(Q); const N = g.getAttribute('normal'); if (N) { N.applyNormalMatrix(new THREE.Matrix3().getNormalMatrix(Q)); const v = new THREE.Vector3(); for (let i = 0; i < N.count; i++) { v.fromBufferAttribute(N, i).normalize(); N.setXYZ(i, v.x, v.y, v.z); } }
+    g.computeBoundingSphere(); return g;
+  }
+  return { PARTS, CLIPS, build, material, rigidify, prep };
+})();
+// ================= the fans: one football fan (a boy in the red and white home shirt), copied more than 3,000 times. In the
+// six front rows of the lower tier they sit, clap and jump up for chances, goals and the Mexican wave; on the plaza six hundred
+// walk between the gates, the kiosks and the car parks. The copies are drawn in three levels of detail and moved by the
+// graphics card (FAN_ANIM). A shot, a blast, a car or a scream sends the ones near it running; the one you walk up to, or
+// hit with anything, turns into a real person (body, mind and voice) on the spot; and the dead lie where they fell.
+const FAN_FIRST = ['Leo', 'Sam', 'Ana', 'Max', 'Noah', 'Lia', 'Theo', 'Ella', 'Finn', 'Maya', 'Luca', 'Zoe', 'Omar', 'Ivy', 'Eli', 'Nina', 'Jonah', 'Ruby', 'Kai', 'Sara', 'Milo', 'Aya', 'Ben', 'Luz'];
+const FAN_LAST = ['Park', 'Silva', 'Novak', 'Reed', 'Costa', 'Moreau', 'Ito', 'Brandt', 'Okoro', 'Vega', 'Lund', 'Hale', 'Ramos', 'Kerr', 'Dubois', 'Sato'];
+STAD_ROLES.push('fan');
+ROLES.fan = Object.assign({}, ROLES.varsity, { persona: 'Cheerful', skin: 0xe9b086, hair: 0x5a3520, iris: 0x3a2618, sole: 0xeeeeea, f: 'short_hair short cuffs sneakers',
+  torso: 0xc8302a, top2: 0xffffff, sleeve: 0xffffff, pants: 0x2f4470, shoe: 0xf2f2f2, shoe2: 0xc8302a });
+MF_ROLE.fan = MF_ROLE.attendant || MF_ROLE.varsity;
+JOBS.fan = { title: 'Football fan' };
+JOB_LINES.fan = { hi: ['Solaria! Solaria!', 'What a match, huh?', 'Did you see that pass?', 'We are winning the cup this year!', 'Best seats in the house!'],
+  work: ['Come on, Solaria!', 'Shoot!', 'Referee! Are you blind?', 'Ole, ole, ole!', 'Pass it!'], hurt: ['Ow! Hey!', 'What is wrong with you?!', 'Help! Somebody help!'] };
+AI_BIO.fan = 'a Solaria football fan at the World Cup match in the red and white home shirt, one of thousands in the stands, who has never missed a home game';
+const Fans = { ready: false, list: [], live: new Set(), pool: [], dead: [], corpses: [], down: 0, made: 0 };
+{
+  const S = STAD, SX = S.X, SZ = S.Z, PER = S.PER, NP = PER.length, rows = S.rows, LO = S.LO, L2 = S.L2;
+  const L = p => [p.x - SX, p.z - SZ];
+  let A = null, CL = null; const U = { bones: { value: null }, t: { value: 0 } }, MESH = [], CAP = [70, 900, 4600];
+  let seed = 7; const rr = () => ((seed = Math.imul(seed ^ (seed >>> 15), 2246822507) + 0x6b43a9b5 | 0) >>> 0) / 4294967296;
+  // ---- the seats: six rows at the front of the lower tier. Feet on one step, sitting on the edge of the next, every 62 cm
+  // (not on the aisles' stairs or over the tunnels). The painted crowd starts on the row behind them.
+  const seg = (k, d) => { const a = S.at(k, d, 0), b = S.at(k, d, 1); return Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; };
+  const s0 = k => PER[k].s, sl = k => Math.hypot(PER[(k + 1) % NP].x - PER[k].x, PER[(k + 1) % NP].z - PER[k].z);
+  for (let j = 0; j < 6; j++) {
+    const fr = rows[j], sr = rows[j + 1], dp = sr.d0 + .12; let carry = .31;
+    for (let k = 0; k < NP; k++) {
+      if (S.isTun(k, fr.d0) || S.isTun(k, sr.d0)) { carry = .31; continue; }
+      const len = seg(k, dp); let u = carry;
+      for (; u < len; u += .62) {
+        const t = u / len; if (S.AISLE.has(k) && t > .32 && t < .68) continue;
+        const p = S.at(k, dp, t), sc = .96 + rr() * .08;
+        Fans.list.push({ kind: 0, k, t, j, dp, floor: fr.y, seatY: sr.y, x: p[0], z: p[1], y: fr.y, yaw: Math.atan2(-p[2], -p[3]), home: Math.atan2(-p[2], -p[3]), s: s0(k) + sl(k) * t,
+          st: 'sit', clip: 'sit', up: false, ph: rr() * 48, rate: .9 + rr() * .2, keen: rr(), nt: rr() * 2, sc, d: null, T: 0 });
+      }
+      carry = u - len;
+    }
+  }
+  Fans.seats = Fans.list.length;
+  // ---- the plaza: six hundred walking between the gates, the kiosks, the trophy, the car parks and the road's end
+  const SPOTS = [[0, 92], [-6, 92], [6, 92], [-30, 134], [30, 134], [0, 120], [-24, 106], [24, 106], [-38, 150], [38, 150], [-120, 110], [120, 110], [-140, 140], [140, 140], [0, 162], [-12, 150], [12, 150], [-40, 100], [40, 100], [-70, 120], [70, 120], [-90, 150], [90, 150]];
+  const RND = [[0, 128, 4.2], [-24, 102, 2.6], [24, 102, 2.6], [-30, 132, 2.4], [30, 132, 2.4]];
+  const OUTS = [[-150, 160], [150, 160], [0, 175], [-160, 100], [160, 100]];
+  const pick = f => { const a = SPOTS[Math.floor(Math.random() * SPOTS.length)]; f.tx = a[0] + (Math.random() - .5) * 10; f.tz = a[1] + (Math.random() - .5) * 8; };
+  for (let i = 0; i < 600; i++) {
+    const a = SPOTS[Math.floor(rr() * SPOTS.length)];
+    const f = { kind: 1, x: a[0] + (rr() - .5) * 10, z: a[1] + (rr() - .5) * 8, y: 0, yaw: rr() * 6.28, st: 'walk', clip: 'walk', ph: rr() * 30, rate: 1, sp: .95 + rr() * .6, wait: rr() * 6, keen: rr(), nt: rr() * 2, sc: .96 + rr() * .08, d: null, T: 0, tx: 0, tz: 0 };
+    pick(f); Fans.list.push(f);
+  }
+  const setClip = (f, c, rate = f.rate) => { if (f.clip !== c) { f.clip = c; f.ph = Math.random() * (CL ? CL[c].len : 8); } f.rate = rate; };
+  const hidden = f => f.st === 'live' || f.st === 'gone' || f.st === 'empty';
+  const pp = () => player && player.parts ? player.parts.pelvis.position : null;
+
+  // ---- the three copies, once their files and the full model are in
+  Fans.load = async function (loader, src) {
+    const gl = await Promise.all(['fan_l1', 'fan_l2c', 'fan_l3p'].map(r => loader.loadAsync(src(r))));
+    for (let i = 0; i < 900 && !MODELS.fan; i++) await new Promise(r => setTimeout(r, 100));
+    if (!MODELS.fan) throw new Error('the fan model did not load');
+    Fans.build(gl);
+  };
+  Fans.build = function (gl) {
+    const K = MODELS.fan; A = FAN_ANIM.build(THREE, K); CL = A.clips; U.bones.value = A.tex;
+    gl.forEach((g, i) => {
+      let sk = null; g.scene.traverse(o => { if (o.isSkinnedMesh && !sk) sk = o; });
+      const geo = FAN_ANIM.prep(THREE, sk), rigid = i > 0; if (rigid) FAN_ANIM.rigidify(THREE, geo);
+      for (const n of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv', 'color', 'skinIndex', 'skinWeight', 'fanBone'].includes(n)) geo.deleteAttribute(n);
+      geo.setAttribute('fanAnim', new THREE.InstancedBufferAttribute(new Float32Array(CAP[i] * 4), 4).setUsage(THREE.DynamicDrawUsage));
+      const m = new THREE.InstancedMesh(geo, FAN_ANIM.material(THREE, K.mat, U, rigid, rigid, rigid), CAP[i]);
+      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.castShadow = m.receiveShadow = false; m.count = 0; m.name = 'fans' + i;
+      Stad.group.add(m); MESH.push(m);
+    });
+    for (const f of Fans.list) f.ph = Math.random() * CL[f.clip].len;
+    Fans.ready = true; Stad.crowdM.uniforms.cut.value = 6;
+  };
+
+  // ---- seated fans: a row's path (to run along) and its floor at any distance from the pitch (to climb an aisle)
+  const rowY = d => d >= L2.d0 ? L2.y : rows[Math.max(0, Math.min(LO.n - 1, Math.floor((d - LO.d0) / LO.run)))].y;
+  const tang = k => { const p = PER[k], q = PER[(k + 1) % NP], l = Math.hypot(q.x - p.x, q.z - p.z) || 1; return [(q.x - p.x) / l, (q.z - p.z) / l]; };
+  function flee(f, px, pz, far) {
+    if (f.kind === 0) {
+      const [tx, tz] = tang(f.k); f.dir = (f.x - px) * tx + (f.z - pz) * tz >= 0 ? 1 : -1; f.st = 'flee'; f.rd = rows[f.j].d0 + .45; f.rk = f.k; f.rt = f.t;
+      setClip(f, 'panic', 1.05 + Math.random() * .2); f.y = rows[f.j].y; f.go = .2 + Math.random() * .5;
+    } else {
+      let dx = f.x - px, dz = f.z - pz; const l = Math.hypot(dx, dz) || 1; f.fx = dx / l; f.fz = dz / l;
+      // (towards the way out that's furthest from the trouble)
+      let best = null, bs = -1e9; for (const o of OUTS) { const ox = o[0] - f.x, oz = o[1] - f.z, ol = Math.hypot(ox, oz) || 1, sc = (ox * f.fx + oz * f.fz) / ol * 2 - ol / 200; if (sc > bs) { bs = sc; best = o; } }
+      f.tx = best[0] + (Math.random() - .5) * 20; f.tz = best[1] + (Math.random() - .5) * 10; f.st = 'flee'; f.T = 9 + Math.random() * 6; f.sp = 3.6 + Math.random() * 1.4; setClip(f, 'panic', f.sp / 4);
+    }
+  }
+  // ---- what they hear: shots, blasts and screams send the ones near running (the rest duck and cover their heads);
+  // a fight or a punch makes them stand up and look
+  Fans.hear = function (p, r, kind) {
+    if (!Fans.ready || !p || Math.abs(p.x - SX) > S.CX + 80 || Math.abs(p.z - SZ) > S.CZ + 120) return;
+    const panic = /shot|boom|bang|scream/.test(kind), R = panic ? Math.max(r, kind === 'boom' ? 70 : kind === 'shot' ? 46 : kind === 'bang' ? 36 : 24) : r * 1.3;
+    const px = p.x - SX, pz = p.z - SZ, py = p.y;
+    for (const f of Fans.list) {
+      if (hidden(f) || f.st === 'flee' || f.st === 'climb') continue;
+      const dist = Math.hypot(f.x - px, f.z - pz) + Math.abs(f.y - py) * .5;
+      if (dist > R) continue;
+      if (panic) {
+        if (dist < R * .65 || f.kind === 1) flee(f, px, pz);
+        else if (f.kind === 0) { f.st = 'cower'; f.T = 5 + Math.random() * 7; f.up = true; setClip(f, 'cower'); f.yaw = f.home; }
+      } else if (f.st === 'sit' || f.st === 'walk' || f.st === 'wait') {
+        f.st = 'watch'; f.T = 5 + Math.random() * 5; f.up = f.kind === 0; f.yaw = Math.atan2(px - f.x, pz - f.z); setClip(f, Math.random() < .4 ? 'clap' : 'idle');
+      }
+    }
+  };
+  // ---- one copy that dies at once (a blast, or no room for one more real person): it lies where it was
+  function corpse(x, y, z, yaw, clip) { Fans.corpses.push({ x, y, z, yaw, clip, sc: 1, ph: 0, rate: 1 }); if (Fans.corpses.length > 300) Fans.corpses.shift(); }
+  function downed() { Fans.down++; toast(`☠ Fans down: ${Fans.down}`); }
+  Fans.kill = function (f, ax, az) {
+    if (hidden(f)) return; f.st = 'empty';
+    const y = f.kind === 0 ? (f.up ? f.seatY : f.floor) : f.y, yaw = ax != null ? Math.atan2(f.x - ax, f.z - az) + Math.PI : Math.random() * 6.28;
+    corpse(f.x, y, f.z, yaw, ['deadB', 'deadF', 'deadS'][Math.floor(Math.random() * 3)]); downed();
+  };
+
+  // ---- a copy becomes a real person (one from the rested ones if there is one), in the same place, pose and mood
+  const awake = d => { for (const b of d.list) world.addBody(b); for (const j of d.joints) world.addConstraint(j); for (const c of d.noHit) world.addConstraint(c); d.dorm = false; d.far = false; if (d.model) d.model.visible = true; };
+  function evict() {
+    const q = pp(); if (!q) return false; let best = null, bs = 3;
+    for (const d of Fans.live) {
+      if (d.deceased || d.dead || !d.active || d.cuts.length || PART_NAMES.some(n => d.lost[n]) || (grab && grab.d === d) || d.hold || (d.ai && d.ai.order)) continue;
+      const p = d.parts.pelvis.position, l = Math.hypot(p.x - q.x, p.z - q.z); if (l > bs) { bs = l; best = d; }
+    }
+    if (!best) return false; Fans.demote(best); return true;
+  }
+  Fans.promote = function (f) {
+    if (f.d) return f.d; if (!Fans.ready || hidden(f)) return null;
+    if (Fans.live.size >= 24 && !evict() && Fans.live.size >= 34) return null;
+    const wx = SX + f.x, wz = SZ + f.z, running = f.st === 'flee' || f.st === 'climb'; let d = Fans.pool.pop();
+    while (d && !dummies.includes(d)) d = Fans.pool.pop(); // skip any spare that something else removed
+    if (d && (d.dead || d.deceased || !dummies.includes(d))) d = null;
+    if (!d) { NEXT_ROLE.r = 'fan'; try { d = new Dummy(wx, f.kind === 0 ? f.seatY : f.y, wz, f.yaw); } finally { NEXT_ROLE.r = null; } Fans.made++; }
+    else { awake(d); if (d.ko || !d.active || d.avg() < 95 || d.blood < 100) d.revive(); }
+    const A2 = AI.of(d); if (!f.name) f.name = FAN_FIRST[Math.floor(Math.random() * FAN_FIRST.length)] + ' ' + FAN_LAST[Math.floor(Math.random() * FAN_LAST.length)];
+    A2.name = f.name; A2.voice = AI_VOICES[(f.k || 0) % 4]; A2.pitch = 1 + (f.keen - .5) * .3;
+    d.fan = f; f.d = d; f.st = 'live'; Fans.live.add(d); d.mind.mode = 'stad'; d.mind.t = 60; d.mind.stuckT = 0; d.lp = null;
+    if (running) { Lab.put(d, wx, f.y, wz, f.yaw); d.setState('up'); Mind.flee(d, wx - Math.sin(f.yaw) * 6, wz - Math.cos(f.yaw) * 6, 6); }
+    else if (f.kind === 0) {
+      Lab.put(d, wx, f.seatY, wz, f.home); d.setState('up');
+      f.seatO = f.seatO || { x: wx, y: f.seatY, z: wz, yaw: f.home, floor: f.floor, by: null, fan: true };
+      if (!f.seatO.by || f.seatO.by === d || f.seatO.by.dead) sitDown(d, f.seatO);
+    } else { Lab.put(d, wx, 0, wz, f.yaw); d.setState('up'); d.plantFeet && d.plantFeet(); }
+    return d;
+  };
+  // ...and back to a copy when nobody's looking at them any more
+  Fans.demote = function (d) {
+    const f = d.fan; Fans.live.delete(d); if (!f) return; const p = d.parts.pelvis.position;
+    if (f.seatO && f.seatO.by === d) f.seatO.by = null;
+    Stad.rest(d); d.fan = null; f.d = null; Fans.pool.push(d);
+    if (f.kind === 0) { const sp = S.at(f.k, f.dp, f.t), far = Math.hypot(p.x - SX - sp[0], p.z - SZ - sp[1]) > 1.6; f.x = sp[0]; f.z = sp[1]; f.y = f.floor; f.st = far ? 'gone' : 'sit'; f.T = 30 + Math.random() * 40; f.up = false; f.yaw = f.home; setClip(f, 'sit'); }
+    else { f.x = p.x - SX; f.z = p.z - SZ; f.y = 0; f.st = 'walk'; pick(f); setClip(f, 'walk', f.sp / 1.25); }
+  };
+  // a real fan's own day: back to the seat (and sit down), or on with the walk
+  Fans.think = function (d, dt) {
+    const f = d.fan, Mi = d.mind; Mi.t = 60; if (!f) { Mi.mode = 'idle'; Mi.t = 1; return; }
+    const pel = d.parts.pelvis.position;
+    if (f.kind === 0) {
+      const so = f.seatO; if (d.state === 'sit') { d.want.speed = 0; return; }
+      const fx = so.x + Math.sin(so.yaw) * .45, fz = so.z + Math.cos(so.yaw) * .45, dx = fx - pel.x, dz = fz - pel.z, l = Math.hypot(dx, dz);
+      if (l > .4) { Mind.steer(d, dx, dz, dt); d.want.speed = Math.min(1.5, .4 + l); }
+      else { d.want.speed = 0; if (!so.by || so.by === d || so.by.dead) sitDown(d, so); }
+    } else {
+      const dx = SX + f.tx - pel.x, dz = SZ + f.tz - pel.z, l = Math.hypot(dx, dz);
+      if (l < .8) pick(f); else { Mind.steer(d, dx, dz, dt); d.want.speed = f.sp; }
+    }
+    const b = Stad.M && Stad.M.ball; if (b && Mi.lookT <= 0 && Math.random() < .02) Mind.glance(d, b.position.x, b.position.y, b.position.z, .4);
+  };
+  Fans.home = function (d) { const f = d.fan; if (!f) return; d.revive(); Lab.put(d, SX + f.x, f.kind === 0 ? f.seatY : 0, SZ + f.z, f.home || f.yaw); d.mind.mode = 'stad'; d.mind.t = 60; };
+
+  // ---- a bullet's line through the crowd: the first copy on it becomes real and takes the hit, on the part nearest the line
+  Fans.shot = function (o, dir, range, best) {
+    if (!Fans.ready || Stad.d > 520) return null;
+    const lim = best ? best.dist : range, ox = o.x - SX, oy = o.y, oz = o.z - SZ, ux = dir.x, uy = dir.y, uz = dir.z;
+    let hit = null, hs = lim;
+    const test = (f, x, y0, z, h, r) => {
+      // closest points between the bullet's line and the body's upright segment
+      const rx = ox - x, ry = oy - y0, rz = oz - z, b = uy * h, c = h * h, dd = ux * rx + uy * ry + uz * rz, e = h * ry, den = c - b * b;
+      let w = den > 1e-6 ? (e - b * dd) / den : 0; w = Math.max(0, Math.min(1, w)); let s = b * w - dd; if (s < 0 || s > hs) return;
+      const qx = rx + s * ux, qy = ry + s * uy - w * h, qz = rz + s * uz; if (qx * qx + qy * qy + qz * qz < r * r) { hs = s; hit = f; }
+    };
+    for (const f of Fans.list) {
+      if (hidden(f)) continue;
+      if (f.kind === 0 && !f.up && f.st !== 'flee' && f.st !== 'climb') test(f, f.x, f.floor + .42, f.z, 1.0, .3);
+      else test(f, f.x, f.y + .1, f.z, 1.6, .28);
+    }
+    if (!hit) return null;
+    const d = Fans.promote(hit);
+    if (!d) { Fans.kill(hit, ox, oz); return null; }
+    let pb = null, pd = 1e9, ps = hs;
+    for (const n of PART_NAMES) {
+      const b2 = d.parts[n]; if (!b2 || b2.lost) continue; const p = b2.position, vx = p.x - o.x, vy = p.y - o.y, vz = p.z - o.z, s = vx * ux + vy * uy + vz * uz;
+      if (s <= 0) continue; const qx = vx - s * ux, qy = vy - s * uy, qz = vz - s * uz, q = qx * qx + qy * qy + qz * qz; if (q < pd) { pd = q; pb = b2; ps = s; }
+    }
+    if (!pb) return null; ps = Math.max(.05, ps - .08);
+    return { point: new THREE.Vector3(o.x + ux * ps, o.y + uy * ps, o.z + uz * ps), n: dir.clone().negate(), body: pb, dist: ps };
+  };
+  // ---- a punch, a kick or a blade's swing: the copies in front of you within reach become real first (two at most)
+  let reachT = -1, reachX = 0, reachZ = 0;
+  Fans.armed = -1;
+  Fans.reach = function (c, fx, fz, r, force) {
+    if (!Fans.ready || Stad.d > 300 || (!force && Fans.armed !== simT)) return; const cx = c.x - SX, cz = c.z - SZ;
+    if (simT - reachT < .12 && Math.abs(cx - reachX) + Math.abs(cz - reachZ) < .2) return; reachT = simT; reachX = cx; reachZ = cz;
+    if (Math.abs(cx) > S.CX + 40 || Math.abs(cz) > S.CZ + 60) return;
+    const C = [];
+    for (const f of Fans.list) {
+      if (hidden(f)) continue; const dx = f.x - cx, dz = f.z - cz, al = dx * fx + dz * fz; if (al < -.1 || al > r) continue;
+      const sd = Math.abs(dx * fz - dz * fx), top = f.kind === 0 && !f.up && f.st !== 'flee' && f.st !== 'climb' ? f.floor + 1.3 : f.y + 1.4;
+      if (sd < .75 && Math.abs(top - c.y) < 1.4) C.push([al + sd, f]);
+    }
+    C.sort((a, b) => a[0] - b[0]); for (let i = 0; i < Math.min(2, C.length); i++) Fans.promote(C[i][1]);
+  };
+  // ---- a blast: the nearest become real and are thrown, the rest close to it die where they were, and everyone runs
+  Fans.blast = function (p, R) {
+    if (!Fans.ready || Math.abs(p.x - SX) > S.CX + 60 || Math.abs(p.z - SZ) > S.CZ + 100) return;
+    const px = p.x - SX, pz = p.z - SZ, near = [];
+    for (const f of Fans.list) { if (hidden(f)) continue; const l = Math.hypot(f.x - px, f.z - pz, (f.y - p.y) * .7); if (l < R) near.push([l, f]); }
+    near.sort((a, b) => a[0] - b[0]);
+    near.forEach(([l, f], i) => { if (i < 10) Fans.promote(f); else if (l < R * .7) Fans.kill(f, px, pz); });
+  };
+
+  // ---- every frame: who's real, who's dead, what each copy does, and the copies drawn
+  const FR = new THREE.Frustum(), _pm = new THREE.Matrix4(), PL = new Float32Array(24);
+  let nearT = 0, bodyT = 0, wasNear = false, frN = 0, accS = 0, accW = 0;
+  Fans.frame = function (dt, t) {
+    if (!Fans.ready) return;
+    U.t.value = t;
+    const c = camera.position, cx = c.x - SX, cy = c.y, cz = c.z - SZ, near = Stad.d < 430;
+    if (!near) { for (const m of MESH) m.count = 0; if (wasNear) Fans.sleep(); wasNear = false; return; } wasNear = true;
+    const q = pp(), qx = q ? q.x - SX : 1e9, qy = q ? q.y : 0, qz = q ? q.z - SZ : 1e9;
+    // real people: the dead counted and, past a few, laid down as copies; the calm ones far from you back to copies
+    if ((bodyT -= dt) < 0) { bodyT = .5; Fans.bodies(); }
+    // you (or a car) come close: that copy becomes real
+    if ((nearT -= dt) < 0 && q) {
+      nearT = .1; let n = 0, ns = 0, nw = 0;
+      for (const d of Fans.live) if (d.fan) { if (d.fan.kind) nw++; else ns++; }
+      // (only one you walk right into in a row of seats: the ones walking about step round you)
+      for (const f of Fans.list) {
+        if (hidden(f) || n > 1) continue; const dx = f.x - qx, dz = f.z - qz, hz = dx * dx + dz * dz;
+        if (f.kind === 0 && ns < 6 && hz < .7 && Math.abs(qy - f.floor - .6) < 1.5) { if (Fans.promote(f)) { n++; ns++; } }
+      }
+      // a few spare real people made ahead of time, one at a time, so none has to be made in the middle of a fight
+      if (Fans.pool.length + Fans.live.size < 8 && Math.abs(qx) < S.CX + 40 && Math.abs(qz) < S.CZ + 60) {
+        NEXT_ROLE.r = 'fan'; let d; try { d = new Dummy(SX - S.CX - 30, 0, SZ, 0); } finally { NEXT_ROLE.r = null; }
+        Fans.made++; d.mind.mode = 'stad'; Stad.rest(d); Fans.pool.push(d);
+      }
+      for (const C of CARS) {
+        if (!C.body || C.dead) continue; const v = C.body.velocity, sp = Math.hypot(v.x, v.z); if (sp < 2.5) continue;
+        const ax = C.body.position.x - SX + v.x * .3, az = C.body.position.z - SZ + v.z * .3; if (Math.abs(ax) > S.CX + 60 || Math.abs(az) > S.CZ + 80) continue;
+        for (const f of Fans.list) { if (f.kind !== 1 || hidden(f)) continue; if ((f.x - ax) ** 2 + (f.z - az) ** 2 < 10) Fans.promote(f); else if ((f.x - ax) ** 2 + (f.z - az) ** 2 < 120 && f.st !== 'flee') flee(f, ax, az); }
+      }
+    }
+    // the camera's view, in the stadium's own frame (it is only moved, not turned)
+    _pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); FR.setFromProjectionMatrix(_pm);
+    FR.planes.forEach((P, i) => { PL[i * 4] = P.normal.x; PL[i * 4 + 1] = P.normal.y; PL[i * 4 + 2] = P.normal.z; PL[i * 4 + 3] = P.constant + P.normal.x * SX + P.normal.z * SZ; });
+    // from outside the bowl (below the roof) nobody in the stands can be seen, and from inside nobody on the plaza
+    const dc = S.dOf(cx, cz), inBowl = dc < S.FAC.d0 - .3, seeStands = (inBowl || cy > S.FAC.h - 2) && !Stad.indoor(c), seePlaza = !inBowl || cy > S.FAC.h - 2;
+    const ex = Stad.excite, wave = Stad.waveS, cnt = [0, 0, 0], MA = MESH.map(m => m.instanceMatrix.array), AN = MESH.map(m => m.geometry.attributes.fanAnim.array);
+    const put = (f, x, y, z, yaw, clip) => {
+      if (y > -50) {
+        const dx = x - cx, dy = y + .9 - cy, dz = z - cz;
+        for (let i = 0; i < 24; i += 4) if (PL[i] * x + PL[i + 1] * (y + .9) + PL[i + 2] * z + PL[i + 3] < -1.1) return;
+        const l2 = dx * dx + dy * dy + dz * dz; let lv = l2 < 196 ? 0 : l2 < 1300 ? 1 : 2; if (cnt[lv] >= CAP[lv]) lv = Math.min(2, lv + 1); if (cnt[lv] >= CAP[lv]) return;
+        const o = cnt[lv]++, M = MA[lv], N = AN[lv], s = f.sc, co = Math.cos(yaw) * s, si = Math.sin(yaw) * s, b = o * 16, C = CL[clip];
+        M[b] = co; M[b + 1] = 0; M[b + 2] = -si; M[b + 3] = 0; M[b + 4] = 0; M[b + 5] = s; M[b + 6] = 0; M[b + 7] = 0; M[b + 8] = si; M[b + 9] = 0; M[b + 10] = co; M[b + 11] = 0; M[b + 12] = x; M[b + 13] = y; M[b + 14] = z; M[b + 15] = 1;
+        N[o * 4] = C.start; N[o * 4 + 1] = C.len; N[o * 4 + 2] = f.ph; N[o * 4 + 3] = C.fps * f.rate;
+      }
+    };
+    // (the ones you can't see from here are looked after only every eighth frame, with the time saved up)
+    frN++; accS += dt; accW += dt; const doS = seeStands || frN % 8 === 0, doW = seePlaza || frN % 8 === 4, NSE = Fans.seats, LS = Fans.list, dS = accS, dW = accW;
+    if (doS) accS = 0; if (doW) accW = 0;
+    for (let i = doS ? 0 : NSE, n = doW ? LS.length : NSE; i < n; i++) {
+      const f = LS[i], dd = f.kind ? dW : dS;
+      const st = f.st; if (st === 'live' || st === 'empty') continue;
+      if (st === 'gone') { if ((f.T -= dd) < 0 && Math.hypot(f.x - qx, f.z - qz) > 16) { if (f.kind === 0) { f.st = 'sit'; f.up = false; f.yaw = f.home; f.x = S.at(f.k, f.dp, f.t)[0]; f.z = S.at(f.k, f.dp, f.t)[1]; f.y = f.floor; setClip(f, 'sit', 1); } else { const a = SPOTS[Math.floor(Math.random() * SPOTS.length)]; f.x = a[0]; f.z = a[1]; f.st = 'walk'; f.sp = .95 + Math.random() * .6; pick(f); setClip(f, 'walk', f.sp / 1.25); } } continue; }
+      if (f.kind === 0) {
+        if (st === 'flee') {
+          // along the row, away from the trouble, to the nearest aisle's stairs (or into a tunnel)
+          if ((f.go -= dd) > 0) { f.yaw = f.home; f.up = true; if (seeStands) put(f, f.x, f.seatY, f.z, f.home, 'cower'); continue; }
+          const len = seg(f.rk, f.rd); let tt = f.rt + f.dir * 3.4 * dd / len, crossed = false;
+          if (S.AISLE.has(f.rk) && (f.rt - .5) * (tt - .5) <= 0) crossed = true;
+          if (tt > 1) { f.rk = (f.rk + 1) % NP; tt -= 1; } else if (tt < 0) { f.rk = (f.rk - 1 + NP) % NP; tt += 1; }
+          if (!crossed && S.AISLE.has(f.rk) && (f.rt - .5) * (tt - .5) <= 0) crossed = true;
+          f.rt = tt; if (S.isTun(f.rk, f.rd)) { f.st = 'gone'; f.T = 45 + Math.random() * 45; continue; }
+          if (crossed) { f.st = 'climb'; f.rt = .5; }
+          const p = S.at(f.rk, f.rd, f.rt), [tx, tz] = tang(f.rk); f.x = p[0]; f.z = p[1]; f.y = rowY(f.rd); f.yaw = Math.atan2(tx * f.dir, tz * f.dir);
+        } else if (st === 'climb') {
+          f.rd += 2.6 * dd; if (f.rd > L2.d0 + .8) { f.st = 'gone'; f.T = 45 + Math.random() * 45; continue; }
+          const p = S.at(f.rk, f.rd, .5); f.x = p[0]; f.z = p[1]; f.y = rowY(f.rd); f.yaw = Math.atan2(p[2], p[3]);
+        } else if (t >= f.nt) {
+          // in their seat: how worked up the match makes them
+          f.nt = t + .8 + Math.random() * 1.4;
+          if (st === 'cower' || st === 'watch') { if ((f.T -= 1.5) < 0) { f.st = 'sit'; f.yaw = f.home; } }
+          if (f.st === 'sit') {
+            const k = f.keen;
+            if (ex > .8 && k > .25) { f.up = true; setClip(f, 'cheer', .9 + k * .3); }
+            else if (ex > .55 && k > .45) { f.up = false; setClip(f, 'sitCheer'); }
+            else if (k > .72 || (ex > .4 && k > .45)) { f.up = false; setClip(f, 'sitClap'); }
+            else if (f.clip === 'wave' && Math.random() < .6) { /* keeps waving a moment */ }
+            else if (ex < .4 && k > .9 && Math.random() < .05) { f.up = true; setClip(f, 'wave'); }
+            else { f.up = false; setClip(f, 'sit'); }
+          }
+        }
+        if (!seeStands) continue;
+        if (f.st === 'flee' || f.st === 'climb') { put(f, f.x, f.y, f.z, f.yaw, f.clip); continue; }
+        // the Mexican wave going past: up with their arms in the air
+        if (f.st === 'sit' && !f.up && Math.abs(f.s - wave) < 8) { put(f, f.x, f.seatY, f.z, f.yaw, 'cheer'); continue; }
+        put(f, f.x, f.up ? f.seatY : f.floor, f.z, f.yaw, f.clip);
+      } else {
+        // the plaza: walk, stop a while, walk on; run from trouble and out of the gates
+        if (st === 'walk' || st === 'flee') {
+          let dx = f.tx - f.x, dz = f.tz - f.z; const l = Math.hypot(dx, dz);
+          if (st === 'flee' && ((f.T -= dd) < 0 || l < 2)) { f.st = 'gone'; f.T = 40 + Math.random() * 60; continue; }
+          if (l < .5) { f.st = 'wait'; f.wait = 2 + Math.random() * 7; setClip(f, 'idle', 1); }
+          else {
+            dx /= l; dz /= l;
+            for (const [ax, az, r] of RND) { const ox = f.x - ax, oz = f.z - az, qq = Math.hypot(ox, oz); if (qq < r + .6 && qq > .01) { dx += ox / qq * .9; dz += oz / qq * .9; } }
+            { const ox = f.x - qx, oz = f.z - qz, qq = Math.hypot(ox, oz); if (qq < 1.9 && qq > .01) { const k = (1.9 - qq) * 2.2; dx += ox / qq * k; dz += oz / qq * k; if (qq < .55) { f.x += ox / qq * (.55 - qq); f.z += oz / qq * (.55 - qq); } } }
+            const m = Math.hypot(dx, dz) || 1, sp = st === 'flee' ? f.sp : f.sp; f.x += dx / m * sp * dd; f.z += dz / m * sp * dd;
+            const want = Math.atan2(dx, dz); f.yaw += Math.atan2(Math.sin(want - f.yaw), Math.cos(want - f.yaw)) * Math.min(1, dd * 8);
+          }
+        } else if (st === 'wait' || st === 'watch') {
+          const ox = f.x - qx, oz = f.z - qz, qq = Math.hypot(ox, oz);
+          // (you walk up to one standing about: they step out of your way)
+          if (qq < 1.5 && qq > .01) { f.st = 'walk'; f.tx = f.x + ox / qq * 3; f.tz = f.z + oz / qq * 3; setClip(f, 'walk', f.sp / 1.25); }
+          else if (st === 'watch') { if ((f.T -= dd) < 0) { f.st = 'walk'; pick(f); setClip(f, 'walk', f.sp / 1.25); } }
+          else if ((f.wait -= dd) < 0) { f.st = 'walk'; pick(f); setClip(f, 'walk', f.sp / 1.25); }
+          else if (Math.hypot(f.x - qx, f.z - qz) < 6 && f.clip !== 'wave' && f.keen > .6) { f.yaw = Math.atan2(qx - f.x, qz - f.z); setClip(f, 'wave'); }
+          else if (ex > .8 && f.clip !== 'cheer' && f.keen > .3) setClip(f, 'cheer');
+        }
+        if (seePlaza) put(f, f.x, 0, f.z, f.yaw, f.clip);
+      }
+    }
+    if (seeStands || seePlaza) for (const b of Fans.corpses) put(b, b.x, b.y, b.z, b.yaw, b.clip);
+    MESH.forEach((m, i) => {
+      m.count = cnt[i]; if (!cnt[i]) return;
+      m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, cnt[i] * 16); m.instanceMatrix.needsUpdate = true;
+      const an = m.geometry.attributes.fanAnim; an.clearUpdateRanges(); an.addUpdateRange(0, cnt[i] * 4); an.needsUpdate = true;
+    });
+  };
+  // the real ones: the dead counted, laid out as copies once there are too many; the calm ones far from you back to copies
+  Fans.bodies = function () {
+    const q = pp();
+    for (const d of [...Fans.live]) {
+      if (!dummies.includes(d) || d.dead) { Fans.live.delete(d); if (d.fan) { d.fan.d = null; d.fan.st = 'empty'; } continue; }
+      if (d.deceased) { Fans.live.delete(d); d.fanDied = simT; Fans.dead.push(d); downed(); if (d.fan) d.fan.st = 'empty'; continue; }
+      const p = d.parts.pelvis.position, l = q ? Math.hypot(p.x - q.x, p.z - q.z) : 1e9;
+      const calm = d.mind && (d.mind.mode === 'stad' || d.mind.mode === 'idle') && (d.state === 'up' || d.state === 'sit') && !d.cuts.length && !PART_NAMES.some(n => d.lost[n]) && d.avg() > 92 && !(d.ai && (d.ai.order || d.ai.busy)) && !(grab && grab.d === d) && !d.hold;
+      const gone = d.mind && d.mind.mode === 'flee' && l > 26 && d.active;
+      if ((calm && l > (d.fan && d.fan.kind === 0 ? 3 : 4.5)) || gone) Fans.demote(d);
+    }
+    // more than sixteen bodies about: the oldest whole one becomes a copy lying just as it lay (cut-up ones past thirty go)
+    while (Fans.dead.length > 16) {
+      const i = Fans.dead.findIndex(d => simT - d.fanDied > 6 && !(grab && grab.d === d) && !d.cuts.length && !PART_NAMES.some(n => d.lost[n]));
+      if (i < 0) { if (Fans.dead.length > 30) { const d = Fans.dead.shift(); d.remove(); continue; } break; }
+      const d = Fans.dead.splice(i, 1)[0]; Fans.lay(d); d.remove();
+    }
+  };
+  Fans.lay = function (d) {
+    const pel = d.parts.pelvis.position, hd = d.parts.head.position, ch = d.parts.chest, hx = hd.x - pel.x, hz = hd.z - pel.z;
+    const fw = new CANNON.Vec3(0, 0, 1), w = ch.quaternion.vmult(fw), up = w.y;
+    let clip, yaw; if (up > .5) { clip = 'deadB'; yaw = Math.atan2(-hx, -hz); } else if (up < -.5) { clip = 'deadF'; yaw = Math.atan2(hx, hz); } else { clip = 'deadS'; yaw = Math.atan2(hz, -hx); }
+    corpse(pel.x - SX, Math.max(0, pel.y - .16), pel.z - SZ, yaw, clip);
+  };
+  // gone from the stadium: everyone back to copies (the bodies as copies too)
+  Fans.sleep = function () {
+    for (const d of [...Fans.live]) if (!d.deceased && d.active) Fans.demote(d);
+    for (const d of Fans.dead.splice(0)) { if (!d.cuts.length && !PART_NAMES.some(n => d.lost[n])) Fans.lay(d); d.remove(); }
+  };
+  Fans.reset = function () {
+    for (const d of [...Fans.live, ...Fans.dead]) if (dummies.includes(d)) d.remove();
+    // Reset the yard removes every person, the spare ones waiting in the pool too
+    Fans.live.clear(); Fans.dead.length = 0; Fans.corpses.length = 0; Fans.down = 0; Fans.pool.length = 0;
+    for (const f of Fans.list) {
+      f.d = null; if (f.seatO) f.seatO.by = null;
+      if (f.kind === 0) { const p = S.at(f.k, f.dp, f.t); f.x = p[0]; f.z = p[1]; f.y = f.floor; f.yaw = f.home; f.st = 'sit'; f.up = false; f.clip = 'sit'; f.rate = 1; }
+      else { const a = SPOTS[Math.floor(Math.random() * SPOTS.length)]; f.x = a[0]; f.z = a[1]; f.y = 0; f.st = 'walk'; f.sp = .95 + Math.random() * .6; pick(f); f.clip = 'walk'; f.rate = f.sp / 1.25; }
+    }
+  };
+  Fans.count = () => { let n = 0; for (const f of Fans.list) if (f.st !== 'empty') n++; return n; };
+}
 function spawnStart() { player = new Dummy(0, 0, 0, Math.PI + cam.yaw, true); select(null); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + .3; spawnDummy(Math.cos(a) * 5.5, 0, Math.sin(a) * 5.5, a + rand(-.8, .8)); } Gas.spawn(); Lab.spawn(); }
 
 // ================= loop

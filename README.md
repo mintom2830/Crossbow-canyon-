@@ -238,11 +238,19 @@ Two miles south of the town, at the end of its own road, stands a World Cup stad
   - A glowing purple and blue bowl with a WORLD CUP sign, banners and big screens on its front.
   - On the roof, a giant football sits in a golden ring, with searchlights sweeping the sky round it.
   - Floodlights, flags and palm trees, and a plaza with a golden cup on a pedestal and two giant balls.
-  - About 220 fans in team colours walk about the plaza.
+  - 600 fans walk about the plaza (see **The fans** below).
 - **Inside:**
   - A full-size pitch, 105 by 68 m, with goals and nets, dugouts, scrolling ad boards and four floodlight towers.
   - A big screen shows the score and the clock.
-  - The stands are packed. The crowd is painted onto the stands as one moving picture: it cheers and does Mexican waves, and roars and chants when a goal goes in.
+  - The stands are packed. The front six rows all round are real 3D fans (see below). Behind them, the crowd is painted onto the stands as one moving picture: it cheers and does Mexican waves, and roars and chants when a goal goes in.
+- **The fans:** 4,105 copies of one normal fan, a boy with brown hair in a red and white Solaria shirt and jeans, made with Higgsfield and Meshy (`fan*.glb`):
+  - 3,505 sit in the front six rows of the stands. They watch, clap, cheer the goals and join the Mexican wave.
+  - 600 walk about the plaza. They wait in groups, watch things happen, step out of your way and wave when you come close.
+  - **Panic:** a gunshot, a blast or a scream sends the ones nearby running. In the stands they run along their row and up the aisles to the exits, and from the plaza they run out of the gates. Ones further away duck down and cover their heads. A fight makes them stop and watch.
+  - **They're real when it matters:** a fan you walk into, punch, kick, cut or shoot turns into a full person on the spot, with the same body, feelings, voice, wounds and blood as everyone else. They fight back, film you on their phone, run off or fall. When you leave them alone they turn back into a copy.
+  - **You can kill a hundred or more.** A blast kills the copies close to it at once. The **Fans down** count shows how many you've killed.
+  - **Bodies:** up to 30 dead fans stay as full bodies. Older ones are laid out where they fell as still copies, up to 300. Going back to town lays the full bodies out as copies too. **Reset the yard** (in the Menu) brings every fan back.
+  - **Speed:** the copies are drawn in one go on the graphics chip, with less detail the further away they are. Only fans you can see, or ones running, are moved every frame. At most 34 of them are full people at once.
 - **The match:**
   - Solaria (red) play Nordvik (white), eleven a side in a 4-4-2, with keepers and a referee.
   - The 90 minutes take six real minutes, with half time and full time. Then a new match kicks off.
