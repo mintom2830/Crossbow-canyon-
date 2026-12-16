@@ -378,7 +378,7 @@ body.driving #moreTray,body.driving #bKey{display:none!important}
   body.trayOpen #subs{bottom:calc(var(--sb) + 4 * var(--rb) + var(--big) + 6 * var(--gap) + 26px)}
 }
 @media (orientation:portrait) and (max-width:600px){
-  #tip{left:calc(var(--sl) + 5 * var(--tb) + 5 * var(--gap));top:var(--lt);max-width:none}
+  #tip{left:var(--sl);right:auto;top:calc(var(--lt) + var(--tb) + var(--gap));width:max-content;max-width:calc(100vw - var(--sl) - var(--sr));transform:none}
   .pop{right:var(--sr);width:auto;max-height:calc(100% - var(--lt) - var(--tb) - 2 * var(--gap) - var(--sb) - 3 * var(--rb) - var(--big) - 4 * var(--gap) - 10px)}
 }
 body.trayOpen #tip{visibility:hidden}
