@@ -466,8 +466,13 @@ body.h2 #uName em{font-style:normal;color:#ffd21a}
 body.h2 #uNum{color:#fff;font:800 max(13px,calc(17px * var(--k)))/1.1 'Barlow Condensed',sans-serif}
 body.h2 #uNum::before{content:'('}body.h2 #uNum::after{content:')'}
 body.h2 #unlock .meter{height:calc(9px * var(--k));margin-top:calc(4px * var(--k));border-radius:99px;background:rgba(255,255,255,.14);overflow:hidden}
-body.h2 #meter{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#2fd24f,#67ef5a 50%,#2fd24f);background-size:200% 100%;box-shadow:0 0 8px rgba(80,230,90,.6);animation:meterGo 1.6s linear infinite;transition:width .4s var(--ease)}
-@keyframes meterGo{to{background-position:-200% 0}}
+/* the shine slides across on the graphics chip (a transform), so the bar is never repainted while it moves */
+body.h2 #meter{display:block;position:relative;overflow:hidden;height:100%;border-radius:99px;background:linear-gradient(90deg,#2fd24f,#5fe85a);box-shadow:0 0 8px rgba(80,230,90,.6);transition:width .4s var(--ease)}
+body.h2 #meter::after{content:'';position:absolute;top:0;bottom:0;left:0;width:50%;background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.5),rgba(255,255,255,0));transform:translateX(-100%);opacity:0}
+/* it only runs when it's asked to (a KO, and one sweep every ten seconds): an endless animation would cost a little of every frame */
+body.h2 #meter.go::after{opacity:1;animation:meterGo 1.6s linear var(--sw,1)}
+@keyframes meterGo{to{transform:translateX(300%)}}
+@media (prefers-reduced-motion:reduce){body.h2 #meter::after{animation:none;display:none}}
 
 /* ---- top right: settings, sound and the live minimap */
 #topR{position:absolute;top:var(--st);right:var(--sr);display:flex;align-items:flex-start;gap:var(--g6);pointer-events:none;opacity:var(--ha)}
@@ -8857,7 +8862,7 @@ function placeCamera(dt) {
     camTo.lerp(V3, e); camLook.lerp(V3b.set(V3.x + dx, V3.y + dy, V3.z + dz), e);
   }
   camera.position.copy(camTo); camera.lookAt(camLook);
-  xhEl.hidden = e < .9;
+  { const xhH = e < .9; if (xhEl.hidden !== xhH) xhEl.hidden = xhH; }
   vmFrame(dt); fistFrame(dt); bvFrame(dt); dmgTick(dt);
   // with a gun up the crosshair is four ticks that open out as the shots spread, and fades as the sights come up
   const xg = VM.on && !xhEl.hidden; if (xg !== xhEl.classList.contains('gun')) { xhEl.classList.toggle('gun', xg); xhEl.style.opacity = ''; }
@@ -14854,7 +14859,7 @@ onPress(HUD2.el.reload, () => { initAudio(); hideHint(); if (isGun(state.tool)) 
 // ---- the shop badge: how many weapons and tools came free since you last looked in the shop
 HUD2.badge = () => {
   const n = TOOLS.filter(t => t.id !== 'grab' && unlocked(t) && !HUD2.shopSeen.has(t.id)).length, b = HUD2.el.shopN;
-  b.hidden = !n; if (n) b.textContent = n;
+  if (b.hidden !== !n) b.hidden = !n; if (n && b.textContent !== String(n)) b.textContent = n;
 };
 HUD2.sawShop = () => { HUD2.shopSeen = new Set(TOOLS.filter(unlocked).map(t => t.id)); store.set('shopSeen', [...HUD2.shopSeen]); HUD2.badge(); };
 
@@ -14963,16 +14968,24 @@ MINI.draw = () => {
   g.beginPath(); g.moveTo(0, -10); g.lineTo(7.5, 7); g.lineTo(0, 3.5); g.lineTo(-7.5, 7); g.closePath(); g.fill(); g.stroke();
   // the N badge on the rim, the way north is (+z on the map)
   const na = ang + Math.PI / 2, cs = Math.cos(na), sn = Math.sin(na), h = cw / 2, t = h / Math.max(Math.abs(cs), Math.abs(sn));
-  const nx = cs * t, ny = sn * t; HUD2.el.nb.style.setProperty('--nx', nx.toFixed(1) + 'px'); HUD2.el.nb.style.setProperty('--ny', (ny + h).toFixed(1) + 'px');
+  const nx = (cs * t).toFixed(1) + 'px', ny = (sn * t + h).toFixed(1) + 'px'; if (nx !== MINI.nx || ny !== MINI.ny) { MINI.nx = nx; MINI.ny = ny; HUD2.el.nb.style.setProperty('--nx', nx); HUD2.el.nb.style.setProperty('--ny', ny); }
 };
 onPress(HUD2.el.mini, () => { initAudio(); hideHint(); MAP.show(true); });
 
 // ---- every frame (the cheap parts) and a few times a second (the rest)
+// the green bar's shine: two sweeps when the bar moves (a KO), one every ten seconds otherwise
+HUD2.shine = { w: null, t: 6, off: 0 };
+HUD2.meter = () => {
+  const m = document.getElementById('meter'); if (!m) return; const S = HUD2.shine, w = m.style.width;
+  let n = 0; if (S.w !== null && w !== S.w) n = 2; else if ((S.t -= .25) < 0) n = 1; S.w = w; if (!n || !parseFloat(w)) return;
+  S.t = 10; m.classList.remove('go'); clearTimeout(S.off);
+  requestAnimationFrame(() => { m.style.setProperty('--sw', n); m.classList.add('go'); S.off = setTimeout(() => m.classList.remove('go'), n * 1600 + 100); });
+};
 HUD2.frame = dt => {
   const m = HUD2.modeNow(); if (m !== HUD2.mode) HUD2.apply(m);
   if (state.tool !== 'grab' && state.tool !== HUD2.last && TOOLS.find(t => t.id === state.tool)) { HUD2.last = state.tool; store.set('lastTool', HUD2.last); }
   HUD2.el.reload.classList.toggle('busy', wpn.reload > 0);
-  if ((HUD2.t -= dt) < 0) { HUD2.t = .25; HUD2.invRender(false); HUD2.badge(); HUD2.sndShow(); }
+  if ((HUD2.t -= dt) < 0) { HUD2.t = .25; HUD2.invRender(false); HUD2.badge(); HUD2.sndShow(); HUD2.meter(); }
   HUD2.invTick();
   if ((MINI.t -= dt) < 0 && !MAP.open && !document.body.classList.contains('driving')) { MINI.t = .1; MINI.draw(); }
 };
