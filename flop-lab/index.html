@@ -3020,12 +3020,20 @@ Stad.group.visible = false; scene.add(Stad.group); Stad.group.add(Stad.inner);
     for (const s of [-1, 1]) { strip(3.2, RX + s * (HW + 1.6), .036, 0xd2cfc8, STAD.asph, [3.2 / 7, RL / 7]); strip(.16, RX + s * (HW - .45), .03, 0xf4f1e6); strip(.22, RX + s * (HW + .1), .06, 0x8d8a84); }
     const dash = ctex(8, 64, (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = '#e8c33a'; g.fillRect(0, 0, w, h * 3.2 / 9); }, [1, RL / 9]);
     const dm = strip(.24, RX, .03, 0xffffff, dash); dm.material.alphaTest = .5; dm.material.transparent = false;
+    // (a long row of copies drawn as one is drawn, and shadowed, all at once wherever you are: cut it into short stretches)
+    function chunkInst(im, cell) {
+      const by = new Map(), m = new THREE.Matrix4(), p = new THREE.Vector3(), out = [];
+      for (let i = 0; i < im.count; i++) { im.getMatrixAt(i, m); p.setFromMatrixPosition(m); const k = Math.floor(p.x / cell) + ',' + Math.floor(p.z / cell); let l = by.get(k); if (!l) by.set(k, l = []); l.push(i); }
+      for (const l of by.values()) { const c = new THREE.InstancedMesh(im.geometry, im.material, l.length); l.forEach((i, j) => { im.getMatrixAt(i, m); c.setMatrixAt(j, m); });
+        c.castShadow = im.castShadow; c.receiveShadow = im.receiveShadow; c.computeBoundingSphere(); c.boundingSphere.radius += 2; out.push(c); }
+      return out;
+    }
     // lamps either side, every 60 m, staggered; each one a pole, an arm out over the road and a lit head
     const L = [[cyl(.1, 7.2, 0, 3.6, 0, 0, 0, 8, .14), 0x3a3d42], [bx(.12, .12, 1.9, 0, 7.1, .9), 0x3a3d42], [bx(.36, .16, .7, 0, 7.0, 1.7), 0x2b2d31], [bx(.28, .04, .56, 0, 6.91, 1.7), 0xfff4d6]];
     const spots = []; for (let z = R0 - 20, k = 0; z > R1 + 10; z -= 30, k++) spots.push([RX + (k % 2 ? 1 : -1) * (HW + 1.1), z, k % 2 ? -Math.PI / 2 : Math.PI / 2]);
     const lamp = new THREE.InstancedMesh(bake(L), pmat(.6), spots.length), o = new THREE.Object3D();
     spots.forEach(([x, z, ry], i) => { o.position.set(x, 0, z); o.rotation.set(0, ry, 0); o.updateMatrix(); lamp.setMatrixAt(i, o.matrix); });
-    lamp.castShadow = true; scene.add(lamp);
+    lamp.castShadow = true; for (const c of chunkInst(lamp, 150)) scene.add(c);
     // trees along both sides, set back from the road, thicker near the ends
     const N = 260, coneG = new THREE.ConeGeometry(2.1, 6.2, 12, 2), ballG = leafBall(2.5, 2, 9), trunkG = new THREE.CylinderGeometry(.22, .34, 1.8, 7);
     const cones = new THREE.InstancedMesh(coneG, windy(new THREE.MeshStandardMaterial({ color: 0x2f6a37, roughness: .88 }), -1.5, 4.6, .16), N);
@@ -3040,7 +3048,7 @@ Stad.group.visible = false; scene.add(Stad.group); Stad.group.add(Stad.inner);
       o.position.y = (conifer ? 4.6 : 3.8) * s; o.updateMatrix(); if (conifer) cones.setMatrixAt(ci++, o.matrix); else balls.setMatrixAt(bi++, o.matrix);
     }
     cones.count = ci; balls.count = bi;
-    for (const im of [cones, balls, trunks]) { im.castShadow = true; im.receiveShadow = true; scene.add(im); }
+    for (const im of [cones, balls, trunks]) { im.castShadow = true; im.receiveShadow = true; for (const c of chunkInst(im, 150)) scene.add(c); }
   }
   // ---- signs: a green gantry over the road leaving town, a roadside sign half way, a welcome arch where the road meets the plaza,
   // and billboards for the match along the way
@@ -14192,33 +14200,58 @@ const Fans = { ready: false, list: [], live: new Set(), pool: {}, dead: [], corp
   // ---- the spectators. Families and students have their own blocks; the VIP fans and half the officials the VIP seats
   const spec = (ty, se, o = {}) => { se.by = true; return make(ty, Object.assign({ kind: 0, seat: se, x: se.x, y: se.floor, z: se.z, yaw: se.home, st: 'sit', clip: 'sit', up: false, zone: 0, stay: !!o.stay, job: T[ty].title, where: se.vip ? 'in the VIP seats' : se.tier ? 'in the upper tier of the stands' : 'in the lower tier of the stands' }, o)); };
   // the students fill the west end row by row from the front, the families the east end (side by side along a row)
-  const endS = sd => ALL.filter(c => !c.tier && c.side === sd).sort((p1, p2) => p1.j - p2.j || p1.z - p2.z);
-  const westS = endS('W').slice(0, T[t0.student].n).map(mkSeat), eastS = endS('E').slice(0, T[t0.mum].n + T[t0.kid].n + 4).map(mkSeat);
   const vipS = VIPS.filter(s2 => !s2.guard);
-  // the rest: 55% in the lower tier, 45% in the upper tier, mostly along the two long sides: busiest at the front,
-  // thinning out up to about half way up each tier, with gaps between groups everywhere
-  const nG = T[t0.tourist].n + T[t0.fan].n, nUp = Math.round(nG * .45);
-  const pick = (list, n) => list.map(c => [c, c.sc]).sort((p1, p2) => p1[1] - p2[1]).slice(0, n).map(p1 => mkSeat(p1[0]));
-  const sideW = c => c.side === 'N' || c.side === 'S' ? 0 : c.side.length > 1 ? .75 : 1.6;
-  const loC = ALL.filter(c => !c.tier && !c.vip && c.side !== 'E' && c.side !== 'W'); for (const c of loC) c.sc = c.j / 12 + rr() * 1.3 + sideW(c);
-  const upC = ALL.filter(c => c.tier); for (const c of upC) c.sc = (c.j - LO.n) / 10 + rr() * 1.3 + sideW(c);
-  const rest = [...pick(loC, nG - nUp), ...pick(upC, nUp)];
+  // ---- groups: everyone in the stands came with up to four others. A group sits side by side; groups keep apart: only
+  // every other row is used (a free row in front of and behind each group) and the empty chairs left over are shared out
+  // evenly between the groups along the rows. Students have the west end, families the east end and the lower corners beside it, everyone else the rest.
+  const GROUPS = [], FAM = [], SEATED = new Map(), hkey = (c, dx, dz) => c.tier + '|' + (Math.floor(c.x / 5) + dx) + '|' + (Math.floor(c.z / 5) + dz);
+  const rowRuns = sel => { // the chairs of every other row, cut into runs of chairs side by side (an aisle or a tunnel ends a run)
+    const byJ = new Map(); for (const c of ALL) { if (c.vip || c.j % 2 || !sel(c)) continue; let r = byJ.get(c.j); if (!r) byJ.set(c.j, r = []); r.push(c); }
+    const runs = []; for (const [, r] of [...byJ].sort((p, q) => p[0] - q[0])) { let cur = [r[0]]; for (let i = 1; i < r.length; i++) { if (Math.hypot(r[i].x - r[i - 1].x, r[i].z - r[i - 1].z) > .8) { runs.push(cur); cur = []; } cur.push(r[i]); } runs.push(cur); }
+    return runs;
+  };
+  const placeGroups = (runs, sizes) => { // the most room round each group (no other group within R metres), then the widest even spacing
+    const U = runs.reduce((q, r) => q + r.length, 0), Pn = sizes.reduce((q, n) => q + n, 0), G = Math.max(2, Math.floor((U - Pn) / sizes.length));
+    const tryFit = (R, gap) => {
+      const out = [], H = new Map(), key = hkey;
+      const near = grp => { if (!R) return false; for (const c of grp) for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) { const k = key(c, dx, dz); for (const l of [H.get(k), SEATED.get(k)]) if (l) for (const o of l) if ((o.x - c.x) ** 2 + (o.z - c.z) ** 2 < R * R) return true; } return false; };
+      let gi = 0;
+      for (const r of runs) { let i = Math.floor(rr() * Math.min(gap, 4));
+        while (gi < sizes.length && i + sizes[gi] <= r.length) { const grp = r.slice(i, i + sizes[gi]); if (near(grp)) { i++; continue; }
+          out.push(grp); for (const c of grp) { const k = key(c, 0, 0); let l = H.get(k); if (!l) H.set(k, l = []); l.push(c); }
+          i += sizes[gi] + gap + (gap > 3 ? Math.floor(rr() * 3) - 1 : 0); gi++; }
+        if (gi >= sizes.length) break; }
+      return gi >= sizes.length ? out : null;
+    };
+    for (const R of [4.5, 4, 3.5, 3, 2.75, 2.5, 2.25, 2, 1.5, 1, 0]) {
+      let best = tryFit(R, 1); if (!best) continue;
+      let lo = 1, hi = G; while (lo < hi) { const m = Math.ceil((lo + hi) / 2), o = tryFit(R, m); if (o) { lo = m; best = o; } else hi = m - 1; }
+      return [best, lo, R];
+    }
+    return [tryFit(0, 0), 0, 0];
+  };
+  const sizesOf = n => { const out = []; let left = n; while (left > 0) { const r = rr(), k = Math.min(left, r < .08 ? 1 : r < .3 ? 2 : r < .55 ? 3 : r < .77 ? 4 : 5); out.push(k); left -= k; } return out; };
+  const seatGroups = (name, list, sel) => { // list: [[type of each member], extra] for each group
+    for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(rr() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
+    const [chairs, gap, R] = placeGroups(rowRuns(sel), list.map(q => q[0].length)); (Fans.gaps = Fans.gaps || {})[name] = [gap, R];
+    list.forEach(([tys, fam], i) => {
+      const g = { id: GROUPS.length, members: [], lead: null, tr: [], t0: 0, way: null, out: null }; GROUPS.push(g); if (fam) { g.fam = 1; FAM.push(g); }
+      for (const c of chairs[i]) { const k = hkey(c, 0, 0); let l = SEATED.get(k); if (!l) SEATED.set(k, l = []); l.push(c); }
+      tys.forEach((ty, q) => { const se = mkSeat(chairs[i][q]); seatAisle(se); const f = spec(ty, se, fam ? { fam: g, grp: g, gi: q } : { grp: g, gi: q }); g.members.push(f); });
+      g.lead = g.members[0];
+    });
+  };
   for (const se of SEATS) seatAisle(se);
-  for (let i = 0; i < T[t0.student].n; i++) spec(t0.student, westS[i]);
-  const FAM = []; let fi = 0;
-  while (T[t0.mum].made < T[t0.mum].n || T[t0.kid].made < T[t0.kid].n) {
-    // a family: one parent and one or two children, side by side
-    const g = { id: FAM.length, members: [] }; FAM.push(g);
-    if (T[t0.mum].made < T[t0.mum].n) { const se = eastS[fi++]; g.members.push(spec(t0.mum, se, { fam: g })); }
-    const kids = T[t0.kid].made < T[t0.kid].n ? (rr() < .4 && T[t0.kid].n - T[t0.kid].made > 1 ? 2 : 1) : 0;
-    for (let q = 0; q < kids; q++) { const se = eastS[fi++]; g.members.push(spec(t0.kid, se, { fam: g })); }
+  const famC = c => c.side === 'E' || (!c.tier && (c.side === 'NE' || c.side === 'SE')); // the family end, and the lower corners beside it
+  seatGroups('students', sizesOf(T[t0.student].n).map(n => [Array(n).fill(t0.student)]), c => c.side === 'W');
+  { // a family: one parent and one or two children
+    const nk = T[t0.kid].n, nm = T[t0.mum].n, kids = Array(nm).fill(1); for (let q = nm; q < nk; q++) { let m; do m = Math.floor(rr() * nm); while (kids[m] > 2); kids[m]++; }
+    seatGroups('families', kids.map(k => [[t0.mum, ...Array(k).fill(t0.kid)], 1]), famC);
   }
   for (let i = 0; i < T[t0.vip].n; i++) spec(t0.vip, vipS.splice(Math.floor(rr() * vipS.length), 1)[0], { stay: 1 });
   for (let i = 0; i < 50; i++) spec(t0.official, vipS.splice(Math.floor(rr() * vipS.length), 1)[0], { stay: 1, job: 'Association official' });
-  for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(rr() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
-  let ri = 0;
-  for (let i = 0; i < T[t0.tourist].n; i++) spec(t0.tourist, rest[ri++]);
-  for (let i = 0; i < T[t0.fan].n; i++) spec(t0.fan, rest[ri++]);
+  seatGroups('rest', [...sizesOf(T[t0.tourist].n).map(n => [Array(n).fill(t0.tourist)]), ...sizesOf(T[t0.fan].n).map(n => [Array(n).fill(t0.fan)])], c => c.side !== 'W' && !famC(c));
+  Fans.groups = GROUPS;
   Fans.seats = ALL.length; Fans.emptySeats = ALL.length - L.filter(f => f.kind === 0).length;
   // (one in eight starts somewhere else: on the way in from the car parks, at a kiosk, or looking round the plaza)
   Fans.SEATS = SEATS;
@@ -14257,9 +14290,36 @@ const Fans = { ready: false, list: [], live: new Set(), pool: {}, dead: [], corp
       : [{ m: 'row', j: se.j, s: sOf(se.ak, .5) }, { m: 'aisle', k: se.ak, d: se.ent.d }, { m: 'ring', d: WALK, y: L2.y, s: sOf(k, t) + rnd(-1, 1) }, ...buy, { m: 'ring', d: WALK, y: L2.y, s: sOf(se.ak, .5) }, { m: 'atRing', d: se.ent.d, k: se.ak, y: se.ent.y }, ...back];
     f.li = 0; f.st = 'go'; f.up = true; se.by = null; f.L0 = false;
   }
-  Fans.goIn = goIn; Fans.goOut = goOut; Fans.goSnack = goSnack; Fans._legs = (f, dd) => legs(f, dd);
+  // a group on its way in: the leader goes its own way in; the rest walk in its footsteps until the stairs to their seats
+  function goInGroup(g, who, from) {
+    const a = g.lead; goIn(a, from); g.tr = []; g.t0 = 0; g.way = 'in';
+    for (const m of who) { if (m === a) continue; goIn(m); const i = m.legs.findIndex(o => o.m === 'ring' && o.d === CONC);
+      m.legs = [{ m: 'follow', way: 'in' }, ...m.legs.slice(i)]; m.li = 0; m.ti = null; m.sp = a.sp; m.wait0 = a.wait0 || 0; m.seat.by = null; }
+  }
+  // ...and out: down their own rows and stairs, then together from the concourse to the car park
+  function goOutGroup(g) {
+    const a = g.lead; goOut(a); const o = a.legs[a.legs.length - 2]; g.out = [o.x, o.z]; g.tr = []; g.t0 = 0; g.way = 'out';
+    for (const m of g.members) { if (m === a || !(m.st === 'sit' || m.st === 'cower' || m.st === 'watch') || m.stay || m.d) continue;
+      goOut(m); m.legs[2].T = a.legs[2].T; const i = m.legs.findIndex(q => q.m === 'atRing');
+      m.legs = [...m.legs.slice(0, i + 1), { m: 'follow', way: 'out' }, { m: 'away' }]; m.li = 0; m.ti = null; m.sp = a.sp; m.leaveT = null; }
+  }
+  // the leader's footsteps outside (on the plaza, at the gates and along the concourse), for the rest to walk in
+  const TRAIL_M = { pt: 1, wait: 1, round: 1 };
+  function trailOf(f) {
+    const G = f.legs && f.legs[f.li], g = f.grp; if (!G || f.hid || f.st !== 'go' || !g.way) return;
+    if (!(TRAIL_M[G.m] || (G.m === 'ring' && G.d === CONC))) return;
+    const tr = g.tr, p = tr[tr.length - 1]; if (p && (p[0] - f.x) ** 2 + (p[2] - f.z) ** 2 < .25) return;
+    tr.push([f.x, f.y, f.z]); if (tr.length > 600) { tr.splice(0, 200); g.t0 += 200; }
+  }
+  Fans.goIn = goIn; Fans.goOut = goOut; Fans.goSnack = goSnack; Fans.goInGroup = goInGroup; Fans.goOutGroup = goOutGroup; Fans._legs = (f, dd) => legs(f, dd);
   // the first moment: most in their seats, the rest on their way in, at the kiosks or looking round the plaza
-  for (const f of L) if (f.kind === 0 && !f.stay && rr() < .12) { f.seat.by = null; const p = rr() < .5 ? pick1(CARPARK) : plazaPt(); goIn(f, [p[0] + rnd(-5, 5), p[1] + rnd(-4, 4)]); f.x = p[0]; f.z = p[1]; f.y = 0; f.zone = 2; f.wait0 = rnd(0, 90); }
+  { const C0 = [];
+    const apart = () => { let p = null; for (let k = 0; k < 30; k++) { const q = rr() < .5 ? pick1(CARPARK) : plazaPt(); p = [q[0] + rnd(-6, 6), q[1] + rnd(-5, 5)]; if (C0.every(c => (c[0] - p[0]) ** 2 + (c[1] - p[1]) ** 2 > 64)) break; } C0.push(p); return p; };
+    for (const g of GROUPS) { const a = g.lead; if (a.stay || rr() >= .12) continue;
+      const p = apart(), w0 = rnd(0, 90), n = g.members.length; goInGroup(g, g.members, p);
+      g.members.forEach((m, q) => { const an = q * TAU / n + rr() * .4, r = n > 1 ? .55 + n * .1 : 0; m.x = p[0] + Math.sin(an) * r; m.z = p[1] + Math.cos(an) * r; m.y = 0; m.zone = 2; m.wait0 = w0 + (q ? rr() * .6 : 0); m.seat.by = null;
+        m.yaw = Math.atan2(p[0] - m.x, p[1] - m.z); });
+      if (a.legs[0] && a.legs[0].m === 'at') { a.legs[0].x = a.x; a.legs[0].z = a.z; } } }
   // ...and the families go together
   for (const g of FAM) { const lead = g.members[0]; if (!lead) continue; for (const m of g.members) if (m !== lead && m.st !== lead.st) { if (lead.st === 'sit') { m.st = 'sit'; m.seat.by = true; m.legs = null; m.x = m.seat.x; m.z = m.seat.z; m.y = m.seat.floor; m.zone = 0; } } }
 
@@ -14460,6 +14520,32 @@ const Fans = { ready: false, list: [], live: new Set(), pool: {}, dead: [], corp
         }
         case 'sit': { const se = f.seat; se.by = true; f.x = se.x; f.z = se.z; f.y = se.floor; f.yaw = se.home; f.st = 'sit'; f.up = false; f.legs = null; f.rd = null; f.rs = null; f.zone = 0;
           setClip(f, f.carry ? (rr() < .5 ? 'sitEat' : 'sitDrink') : 'sit', 1); f.eatT = f.carry ? rnd(25, 60) : 0; f.carry = false; f.nt = 0; return; }
+        case 'follow': { // with the group: along the leader's footsteps, two abreast, a little behind
+          const g = f.grp, a = g && g.lead;
+          if (a && a !== f && a.st === 'flee' && a.legs) { f.st = 'flee'; f.legs = a.legs.slice(a.li).map(o => Object.assign({}, o, { tt: 0, t0: null, s0: null, dir: null, left: null, done: null })); f.li = 0; return; }
+          const live = a && a !== f && a.st === 'go' && a.legs && !a.dead;
+          if (G.way === 'in') {
+            if (!live) { goIn(f); return; } // the leader stopped (hurt, or talking to you): on alone
+            const AG = a.legs[a.li]; if (a.hid || (AG && (AG.m === 'hide' || AG.m === 'atRing' || AG.m === 'aisle' || AG.m === 'row' || AG.m === 'sit'))) { f.li++; break; }
+          } else {
+            if (a && a.st === 'away') { f.li++; break; }
+            if (!live) { const o = (g && g.out) || pick1(CARPARK); f.legs = [{ m: 'pt', x: o[0] + rnd(-4, 4), z: o[1] + rnd(-3, 3) }, { m: 'away' }]; f.li = 0; return; }
+          }
+          const tr = g.tr, n = tr.length; if (f.ti == null || f.ti < g.t0) f.ti = g.t0;
+          const k = f.gi | 0, back = k <= 2 ? .5 : 1.1, side = k % 2 ? -.45 : .45, stop = g.t0 + n - 1 - Math.round(back / .5);
+          if (!n || f.ti > stop) { setClip(f, 'idle', 1); f.yaw += wrapA(Math.atan2(a.x - f.x, a.z - f.z) - f.yaw) * Math.min(1, dd * 4); dd = 0; break; }
+          // walk along the footsteps; the further behind, the faster (up to a jog)
+          const sp = Math.min(3.2, (a.sp || 1.25) * (1.05 + Math.max(0, (stop - f.ti) * .5 - 1) * .45)); let bud = sp * dd, mx = 0, mz = 0, py = f.y;
+          while (bud > 0 && f.ti <= stop) {
+            const i = f.ti - g.t0, p = tr[i], q = tr[Math.max(0, i - 1)], ux = p[0] - q[0], uz = p[2] - q[2], ul = Math.hypot(ux, uz) || 1;
+            let tx = p[0] - uz / ul * side, tz = p[2] + ux / ul * side; if (NAV.hard(tx, tz, p[1])) { tx = p[0]; tz = p[2]; }
+            const dx = tx - f.x, dz = tz - f.z, l = Math.hypot(dx, dz); py = p[1];
+            if (l <= bud) { f.x = tx; f.z = tz; bud -= l; mx += dx; mz += dz; f.ti++; } else { f.x += dx / l * bud; f.z += dz / l * bud; mx += dx; mz += dz; bud = 0; }
+          }
+          f.y = py; NAV.out(f, f.y);
+          if (mx || mz) f.yaw += wrapA(Math.atan2(mx, mz) - f.yaw) * Math.min(1, dd * 9);
+          setClip(f, walkClip(f), sp / 1.25); f.zone = zoneOf(f.x, f.y + .1, f.z); dd = 0; break;
+        }
         case 'gone': f.st = 'gone'; f.T = 45 + Math.random() * 45; f.legs = null; f.hid = true; f.carry = false; f.rd = null; return;
         case 'away': f.st = 'away'; f.legs = null; f.hid = true; f.T = rnd(25, 80); f.carry = false; f.rd = null; f.rs = null; return;
         case 'round': { // when the next place is far along the outside, out to the walkway round the stadium and along it
@@ -14579,7 +14665,7 @@ const Fans = { ready: false, list: [], live: new Set(), pool: {}, dead: [], corp
         for (const f of L) if (f.kind === 0 && f.st === 'sit' && !f.stay && !f.d && !f.kid && Math.random() < .07) { f.snackT = Math.random() * 20; }
       }
       if (M.phase === 'full') { // full time: a third go home (families together), staggered
-        for (const f of L) if (f.kind === 0 && f.st === 'sit' && !f.stay && !f.d && !f.fam && Math.random() < .3) f.leaveT = Math.random() * 28;
+        for (const f of L) if (f.kind === 0 && f.st === 'sit' && !f.stay && !f.d && !f.fam && (!f.grp || f.grp.lead === f) && Math.random() < .3) f.leaveT = Math.random() * 28;
         for (const g of FAM) if (Math.random() < .3) { const dl = Math.random() * 28; for (const m of g.members) if (m.st === 'sit' && !m.d) m.leaveT = dl + Math.random() * 1.5; }
         SUBM.done = 0; for (const tm of [0, 1]) for (const f of Fans.subs[tm]) f.used = false;
       }
@@ -14963,12 +15049,14 @@ const Fans = { ready: false, list: [], live: new Set(), pool: {}, dead: [], corp
   // ---- every frame: who's real, who's dead, what each copy does, and the copies drawn
   const FR = new THREE.Frustum(), _pm = new THREE.Matrix4(), PL = new Float32Array(24);
   let nearT = 0, bodyT = 0, wasNear = false, frN = 0; const acc = [0, 0, 0, 0];
+  // the chairs are drawn only from inside the stadium, or from above its walls
+  let chOn = true; const chairsOn = v => { if (v === chOn || !Fans.chairs) return; chOn = v; for (const m of Fans.chairs) m.visible = v; };
   Fans.frame = function (dt, t) {
     if (!Fans.ready) { if (Stad.d < 1600) Fans.want(); return; }
     U.t.value = t; NAV.budget = coarse ? 1 : 3;
     if (WARM.length) { try { renderer.initTexture(WARM.pop()); } catch (e) {} }
     const c = camera.position, cx = c.x - SX, cy = c.y, cz = c.z - SZ, near = Stad.d < 430;
-    if (!near) { for (const ms of MESH) if (ms) for (const m of ms) if (m) { m.count = 0; m.visible = false; } if (wasNear) Fans.sleep(); wasNear = false; return; } wasNear = true;
+    if (!near) { for (const ms of MESH) if (ms) for (const m of ms) if (m) { m.count = 0; m.visible = false; } if (wasNear) Fans.sleep(); wasNear = false; chairsOn(cy > S.FAC.h - 2); return; } wasNear = true;
     const q = pp(), qx = q ? q.x - SX : 1e9, qy = q ? q.y : 0, qz = q ? q.z - SZ : 1e9;
     matchMoments();
     if ((bodyT -= dt) < 0) { bodyT = .5; Fans.bodies(); }
@@ -14995,7 +15083,7 @@ const Fans = { ready: false, list: [], live: new Set(), pool: {}, dead: [], corp
     _pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); FR.setFromProjectionMatrix(_pm);
     FR.planes.forEach((P, i) => { PL[i * 4] = P.normal.x; PL[i * 4 + 1] = P.normal.y; PL[i * 4 + 2] = P.normal.z; PL[i * 4 + 3] = P.constant + P.normal.x * SX + P.normal.z * SZ; });
     // which places the camera can see from where it is: the bowl, the concourse, outside, the rooms
-    const cz0 = zoneOf(cx, cy, cz), high = cy > S.FAC.h - 2, see = [cz0 === 0 || high, cz0 === 1, cz0 === 2 || high, cz0 === 3];
+    const cz0 = zoneOf(cx, cy, cz), high = cy > S.FAC.h - 2; chairsOn(cz0 !== 2 || high); const see = [cz0 === 0 || high, cz0 === 1, cz0 === 2 || high, cz0 === 3];
     const seeNear = [false, cz0 === 2 || cz0 === 3, cz0 === 1, cz0 === 1]; // (through a gate or a doorway, close by)
     const ex = Stad.excite, wave = Stad.waveS, MA = [], AN = [], CNT = [];
     for (let ty = 0; ty < T.length; ty++) { const ms = MESH[ty]; MA.push(ms.map(m => m ? m.instanceMatrix.array : null)); AN.push(ms.map(m => m ? m.geometry.attributes.fanAnim.array : null)); CNT.push([0, 0, 0, 0]); }
@@ -15016,19 +15104,23 @@ const Fans = { ready: false, list: [], live: new Set(), pool: {}, dead: [], corp
       const f = L[i], st = f.st; if (st === 'live' || st === 'empty') continue;
       const z0 = f.zone; if (!doZ[z0]) continue; const dd = dZ[z0];
       const vis = see[z0] || (seeNear[z0] && Math.abs(f.x - cx) + Math.abs(f.z - cz) < 30);
-      if (st === 'away') { if ((f.T -= dd) < 0) { // a new arrival (a new person in the same ticket's seat)
-          f.name = null; const cp = pick1(CARPARK); f.x = cp[0] + rnd(-8, 8); f.z = cp[1] + rnd(-5, 5); f.y = 0; f.zone = 2; f.hid = false; goIn(f); } continue; }
+      if (st === 'away') { if ((f.T -= dd) < 0) { // a new arrival (a new person in the same ticket's seat), a group together
+          const g = f.grp, grp = g && g.members.length > 1;
+          if (grp && g.lead !== f && g.lead.st === 'away') { f.T = 3; continue; } // waits for the rest of the group
+          const who = grp && g.lead === f ? g.members.filter(m => m.st === 'away') : [f], cp = pick1(CARPARK), x0 = cp[0] + rnd(-8, 8), zq = cp[1] + rnd(-5, 5);
+          who.forEach((m, q) => { const an = q * TAU / who.length; m.name = null; m.x = x0 + (q ? Math.sin(an) * .9 : 0); m.z = zq + (q ? Math.cos(an) * .9 : 0); m.y = 0; m.zone = 2; m.hid = false; });
+          if (who.length > 1) goInGroup(g, who); else goIn(f); } continue; }
       if (st === 'gone') { if ((f.T -= dd) < 0 && Math.hypot(f.x - qx, f.z - qz) > 16) {
           if (f.kind === 0) { f.legs = null; f.st = 'sit'; f.up = false; const se = f.seat; f.x = se.x; f.z = se.z; f.y = se.floor; f.yaw = se.home; f.zone = 0; se.by = true; f.hid = false; setClip(f, 'sit', 1); }
           else { f.saved = null; resume(f); f.back = false; if (f.P) { f.x = f.P.x; f.z = f.P.z; f.y = f.P.y; f.yaw = f.P.yaw; f.zone = zoneOf(f.x, f.y + .1, f.z); } f.hid = false; } } continue; }
       if (f.kind === 0) {
         if (f.legs) {
           const G = f.legs[f.li]; if (G && G.m === 'gone') { f.st = 'gone'; f.T = 45 + Math.random() * 45; f.legs = null; f.hid = true; continue; }
-          legs(f, dd); if (f.st === 'sit' || f.st === 'away' || f.hid) { if (f.st === 'sit' && vis) put(f, f.x, f.y, f.z, f.yaw, f.clip); continue; }
+          legs(f, dd); if (f.grp && f.grp.lead === f && f.grp.members.length > 1) trailOf(f); if (f.st === 'sit' || f.st === 'away' || f.hid) { if (f.st === 'sit' && vis) put(f, f.x, f.y, f.z, f.yaw, f.clip); continue; }
           // (a family keeps together on the way)
           if (vis) put(f, f.x, f.y, f.z, f.yaw, f.clip); continue;
         }
-        if (f.leaveT != null) { if ((f.leaveT -= dd) < 0) { f.leaveT = null; goOut(f); continue; } }
+        if (f.leaveT != null) { if ((f.leaveT -= dd) < 0) { f.leaveT = null; if (f.grp && f.grp.lead === f && f.grp.members.length > 1) goOutGroup(f.grp); else goOut(f); continue; } }
         if (f.snackT != null) { if ((f.snackT -= dd) < 0) { f.snackT = null; goSnack(f); continue; } }
         if (t >= f.nt) {
           f.nt = t + .8 + Math.random() * 1.4; const st2 = f.st;
