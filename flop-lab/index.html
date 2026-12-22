@@ -425,6 +425,8 @@ body.trayOpen #tip{visibility:hidden}
 
 @media (orientation:landscape) and (max-height:375px){body:has(#listen:not([hidden])) #side,body:has(#talkBar:not([hidden])) #side{visibility:hidden}}
 @media (orientation:landscape) and (max-height:330px){body.h2 #listen{padding:4px 12px 4px 5px;gap:9px}body.h2 #lsTxt{font-size:13px;line-height:1.2}body.h2 #subs,body.h2 #tip{font-size:12.5px;line-height:1.2;padding:4px 12px 5px}}
+@media (orientation:landscape) and (max-width:700px){body.h2:not(.driving) #tip,body.h2:not(.driving) #subs{left:calc(var(--sl) + var(--u) * 2.24 + var(--joy) / 2 + var(--gap) * 2 + var(--g6));right:calc(var(--sr) + var(--cwx) + var(--gap));transform:none;width:auto;max-width:none;border-radius:14px;font-size:12.5px;line-height:1.2;padding:4px 10px 5px}}
+body.h2 #tip:not(.show){transition-duration:.05s}
 /* the look shared by the round buttons: dark glass, a thin silver-white ring, white icons with a soft shadow */
 body.h2 #hud .ic{filter:drop-shadow(0 1px 1.6px rgba(0,0,0,.55))}
 body.h2 .h2d{background:radial-gradient(circle at 50% 30%,rgba(64,68,80,.74),rgba(18,20,27,.8) 72%)!important;border:2px solid rgba(236,240,247,.86)!important;color:#fff!important;text-shadow:0 1px 2px rgba(0,0,0,.6);
@@ -11463,6 +11465,18 @@ const Gas = {
   // the next place to walk to on the way to x, z: through the door if one of you is inside and the other out, round the
   // end of the counter to get behind it or out again
   route(d, x, z) {
+    const w = Gas.route0(d, x, z), p = d.parts.pelvis.position; if (Gas.inShop(p.x, p.z)) return w;
+    let best = null, bt = 2;
+    for (const P of GAS.PUMPS) { // the first pump in the way
+      const L = P.x + Math.sign(w[0] - P.x) * Math.min(.7, Math.abs(w[0] - P.x) * .5); // (all the way past it, not just past its middle)
+      if ((p.x - L) * (w[0] - L) >= 0) continue;
+      const t = (L - p.x) / (w[0] - p.x), cz = p.z + (w[1] - p.z) * t; if (Math.abs(cz - P.z) < 4.2 && t < bt) { bt = t; best = P; }
+    }
+    if (!best) return w;
+    const P = best, a = P.z - 4.7, b = P.z + 4.7, E = Math.abs(p.z - a) + Math.abs(w[1] - a) < Math.abs(p.z - b) + Math.abs(w[1] - b) ? a : b, s = Math.sign(E - P.z);
+    return [P.x + 1.2 * Math.sign((p.z - P.z) * s > 4.2 ? w[0] - P.x : p.x - P.x), E];
+  },
+  route0(d, x, z) {
     const p = d.parts.pelvis.position, D = GAS.door, K = GAS.COUNTER, inA = Gas.inShop(p.x, p.z), inB = Gas.inShop(x, z);
     if (inA !== inB) {
       const ins = [D.x, GAS.shop.z1 - 1.15], out = [D.x, GAS.shop.z1 + 1.15], first = inA ? ins : out, second = inA ? out : ins;
