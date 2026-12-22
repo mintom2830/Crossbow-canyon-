@@ -962,7 +962,10 @@ world.broadphase.axisIndex = 2;
 { const bp = world.broadphase, need = bp.needBroadphaseCollision.bind(bp);
   const owner = b => b.userData && b.userData.dummy;
   // while a person moves by a played pose, their own parts never knock each other
-  bp.needBroadphaseCollision = (a, b) => !((a.type & 2 || a.sleepState === 2) && (b.type & 2 || b.sleepState === 2)) && !(a.legSide && b.legSide && a.legSide !== b.legSide && a.userData.dummy === b.userData.dummy)
+  // on stairs and ramps your own lower legs pass a little way into the slope at each stride: the pose already keeps you at
+  // the right height, and the bump only threw your hips sideways, off the edge (the rest of you still meets every wall)
+  const onSlope = (p, o) => { if (!p.legSide || !(o.type & 2)) return false; const d = p.userData.dummy; return !!d.player && d.animOn && d.state === 'up' && !d.air && d.gny < .985 && d.ground === o; };
+  bp.needBroadphaseCollision = (a, b) => !((a.type & 2 || a.sleepState === 2) && (b.type & 2 || b.sleepState === 2)) && !onSlope(a, b) && !onSlope(b, a) && !(a.legSide && b.legSide && a.legSide !== b.legSide && a.userData.dummy === b.userData.dummy)
     && !(a.userData && b.userData && a.userData.dummy && a.userData.dummy === b.userData.dummy && a.userData.dummy.animOn)
     && !(a.heldBy && a.heldBy === owner(b)) && !(b.heldBy && b.heldBy === owner(a)) && need(a, b); }
 world.solver.iterations = 12;
@@ -4927,12 +4930,15 @@ function legIK(Q, P, L, tx, ty, tz, fx, fz) {
   let dx = tx - hip.x, dy = ty - hip.y, dz = tz - hip.z; const D = Math.hypot(dx, dy, dz) || 1, Dm = clamp(D, .1, L.l1 + L.l2 - .003);
   dx /= D; dy /= D; dz /= D;
   const ca = clamp((L.l1 * L.l1 + Dm * Dm - L.l2 * L.l2) / (2 * L.l1 * Dm), -1, 1), sa = Math.sqrt(1 - ca * ca);
-  let px = fx, py = 0, pz = fz; const dp = px * dx + pz * dz; px -= dx * dp; py -= dy * dp; pz -= dz * dp; const pl = Math.hypot(px, py, pz) || 1;
+  // the knee bends the way the clip bends it (and a little forward, for a straight leg). It used to bend toward plain forward, which means
+  // nothing once a swinging leg points that way, as on stairs: the knee then flipped over and threw the hips sideways
+  const t0 = L.hip.clone().sub(L.knee).negate().applyQuaternion(Q[L.th]).normalize();
+  let px = t0.x + fx * .2, py = t0.y, pz = t0.z + fz * .2; const dp = px * dx + py * dy + pz * dz; px -= dx * dp; py -= dy * dp; pz -= dz * dp; const pl = Math.hypot(px, py, pz) || 1;
   const knee = _vb.set(hip.x + (dx * ca + px / pl * sa) * L.l1, hip.y + (dy * ca + py / pl * sa) * L.l1, hip.z + (dz * ca + pz / pl * sa) * L.l1);
   const ank = _vc.set(hip.x + dx * Dm, hip.y + dy * Dm, hip.z + dz * Dm);
   // swing the clip's thigh and shin onto the new bone directions
   const swing = (i, from, to) => { _aqa.setFromUnitVectors(from.normalize(), to.normalize()); Q[i].premultiply(_aqa); };
-  const t0 = L.hip.clone().sub(L.knee).negate().applyQuaternion(Q[L.th]), t1 = knee.clone().sub(hip); swing(L.th, t0, t1);
+  const t1 = knee.clone().sub(hip); swing(L.th, t0, t1);
   const s0 = L.ank.clone().sub(L.knee).applyQuaternion(Q[L.sh]), s1 = ank.clone().sub(knee); swing(L.sh, s0, s1);
   // the foot turns with the shin's change only as much as it must to stay level
 }
@@ -5321,7 +5327,7 @@ class Dummy {
       if (this.blood <= 0) { die(this); toast('Bled out', 'small'); }
       else if (!this.ko && this.active && this.state === 'up' && simT > (this.moanT || 0)) { this.moanT = simT + rand(3.5, 6.5); if (this.armGone) { say(this, 'crawl'); sfx.whimper(this.parts.head.position); } }
     }
-    this.gy = groundY(pel.x, pel.y, pel.z); this.ground = rayRes.hasHit ? rayRes.body : null;
+    this.gy = groundY(pel.x, pel.y, pel.z); this.ground = rayRes.hasHit ? rayRes.body : null; this.gny = rayRes.hasHit ? rayRes.hitNormalWorld.y : 1;
     this.ice = !!(this.ground && this.ground.material === iceMat);
     if (this.grabbed) { if (!this.ko && this.state !== 'held') this.setState('held'); }
     else if (this.state === 'held') { this.setState('down'); this.downT = 1.4; }
