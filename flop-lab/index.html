@@ -762,6 +762,8 @@ body.h2 #bSnd{display:none}
       <li>Point a gun at someone and they stop, turn to you, put their hands up and beg you not to shoot. Lower it or look away and they calm down, and most of them run. Police tell you to drop it instead</li>
       <li>With blood and gore on, a blade cuts people apart piece by piece: an arm or leg comes off, and you can cut that piece again at the elbow, knee or ankle. Keep cutting the body and it comes apart in half (the sword does it in two blows)</li>
       <li>Walk up to a car and tap Drive (E) to get in. Gas and Brake are the pedals at the lower right (Brake backs you up once you've stopped), the arrows at the lower left steer, and the handbrake slides the back round. Drag the screen to look around the car, even while you hold Gas and steer. Crashes dent the car, smash its lamps and knock panels off; Respawn gives you a fixed car where you are</li>
+      <li>You can drive every car you see, and wreck every one. Shoot, cut, punch or bomb a car, or crash it: tyres burst, panels drop off, and at 100% damage it catches fire. Get out fast, because about 5 seconds later it blows up, and it can set off the cars beside it</li>
+      <li>On the plaza you can also drive the monster truck, the bulldozer (it shoves cars aside) and the tank. In the tank, drag the view to turn the turret, and tap Fire to shoot</li>
       <li>The gas station is on the first street into town, to the west. Park beside a pump and tap Fill up (G) for the attendant to fill your car, or get out and use Pump gas yourself. Cars burn gas as you drive and stop when the tank is empty. Open the shop door, and at the counter Buy food that heals you. Walk in with a weapon and tap Rob (Q): the cashier hands over the till, the alarm goes off and the police come after you</li>
       <li>Freshway, the supermarket, fills a whole block in the west of town (it is on the map). The doors open by themselves. Use by the rows of trolleys takes one: walk to push it, Use by a shelf takes things, and Use at a till pays. Food you bought goes in your bag, and Use eats it when you are hurt or tired. Walk out without paying and security comes after you. To earn money: carry a box from the warehouse to the shelf under the green arrow, take an order round town (on foot or in a car), or open till 6 and scan.</li>
       <li>The research lab is the first building on the left as you walk into town. Walk through the sliding doors and into every room, and take the stairs or the lift upstairs. Next to a machine, Use works it: the healing pod, the DNA scanner, the chemical mixer (it might blow up), the gravity ring, the robot, the creature's feeder, the alarm, the coffee and snack machines. Pull the hidden lever in the storeroom to ride down to the secret lab. Ten scientists work there, and you can talk to every one of them</li>
@@ -1480,41 +1482,51 @@ const TOWER = { x: 8, z: -46, H: 12 }, SLIDE = { body: null, dx: 1, dz: 0 };
 }
 // vehicles, parked where dummies can be thrown at them
 const TYRE = 0x1c1d20, GLASS = 0x26323d, RIM = 0xb8bcc0;
+// every parked car in the world: solid where it stands, drawn with all the others (Park, further down), and swapped for a real one
+// you can drive or wreck the moment it matters
+const PARKED = [];
 function sedan(P, col) {
-  const L = [[bx(1.8, .62, 4.4, 0, .66, 0), col], [bx(1.62, .56, 2.1, 0, 1.24, -.3), col], [bx(1.66, .4, 1.7, 0, 1.22, -.3), GLASS], [bx(1.5, .4, 2.16, 0, 1.22, -.3), GLASS],
-    [bx(1.84, .2, .16, 0, .45, 2.2), TYRE], [bx(1.84, .2, .16, 0, .45, -2.2), TYRE]];
-  for (const x of [-.6, .6]) L.push([bx(.34, .12, .04, x, .8, 2.21), 0xfff2c8], [bx(.34, .12, .04, x, .8, -2.21), 0xc8201c]);
-  for (const x of [-.82, .82]) for (const z of [-1.4, 1.4]) L.push([wheel(.35, .26, x, .35, z), TYRE], [wheel(.2, .28, x, .35, z, 12), RIM]);
-  const b = pbox(P, .9, .55, 2.2, 0, .6, 0); pbox(P, .8, .28, 1.05, 0, 1.24, -.3);
-  prop(L, P.x, P.z, P.ry, pmat(.35, .25), b);
+  const e = { x: P.x, z: P.z, ry: P.ry || 0, col, home: [P.x, P.z, P.ry || 0], car: null, bodies: [pbox(P, .9, .55, 2.2, 0, .6, 0), pbox(P, .8, .28, 1.05, 0, 1.24, -.3)] };
+  for (const b of e.bodies) b.userData = { ...(b.userData || {}), park: e };
+  PARKED.push(e); return e;
 }
-function dozer(P) {
-  const Y = 0xf2b705, YD = 0xd99a00, D = 0x2a2c30, L = [];
-  for (const s of [-1, 1]) L.push([bx(.6, .72, 3.2, s * 1.05, .4, 0), D], [wheel(.36, .6, s * 1.05, .4, 1.6), D], [wheel(.36, .6, s * 1.05, .4, -1.6), D], [wheel(.2, .62, s * 1.05, .4, 1.6, 12), 0x55585e], [beam(s * 1.05, .95, .4, s * 1.0, .85, 2.05, .16), Y]);
-  L.push([bx(1.7, 1.0, 2.6, 0, 1.3, -.2), Y], [bx(1.5, .7, 1.3, 0, 2.0, .6), Y], [bx(1.3, 1.1, 1.1, 0, 2.35, -.9), GLASS], [bx(1.72, .12, 1.45, 0, 3.15, -.9), Y], [cyl(.07, .9, .5, 2.7, .9), D]);
-  for (const x of [-.7, .7]) for (const z of [-.25, -1.55]) L.push([bx(.09, 1.4, .09, x, 2.45, z), D]);
-  L.push([bx(3.0, 1.1, .18, 0, .7, 2.15, -.15), YD], [bx(3.0, .14, .3, 0, .18, 2.25), D]);
-  const b = pbox(P, 1.3, .85, 1.7, 0, .85, 0); pbox(P, 1.5, .55, .12, 0, .7, 2.15); pbox(P, .85, .7, .7, 0, 2.45, -.9);
-  prop(L, P.x, P.z, P.ry, pmat(.5, .15), b);
-}
-function monster(P) {
-  const G = 0x2f7d3a, D = 0x1f2023, L = [];
-  for (const x of [-1.35, 1.35]) for (const z of [-1.55, 1.55]) { L.push([wheel(.95, .72, x, .95, z, 24), TYRE], [wheel(.48, .74, x, .95, z, 14), RIM]); pbox(P, .36, .95, .95, x, .95, z); }
-  L.push([bx(1.6, .3, 3.8, 0, 1.3, 0), D], [bx(2.4, .14, .2, 0, .95, 1.55), D], [bx(2.4, .14, .2, 0, .95, -1.55), D]);
-  L.push([bx(2.1, .72, 4.4, 0, 2.05, 0), G], [bx(1.9, .72, 1.6, 0, 2.75, -.1), G], [bx(1.94, .52, 1.3, 0, 2.75, -.1), GLASS], [bx(1.7, .52, 1.64, 0, 2.75, -.1), GLASS], [bx(2.14, .1, 4.44, 0, 1.72, 0), 0xe8e8e8]);
-  for (const x of [-.65, .65]) L.push([bx(.34, .14, .04, x, 2.2, 2.21), 0xfff2c8]);
-  const b = pbox(P, 1.05, .36, 2.2, 0, 2.05, 0); pbox(P, .95, .36, .8, 0, 2.75, -.1);
-  prop(L, P.x, P.z, P.ry, pmat(.4, .2), b);
-}
-function tank(P) {
-  const O = 0x5d6438, OD = 0x4b5130, D = 0x2e3127, L = [];
-  for (const s of [-1, 1]) { L.push([bx(.78, .9, 5.6, s * 1.42, .45, 0), D], [bx(.84, .12, 5.4, s * 1.42, .96, 0), OD]); for (let k = 0; k < 6; k++) L.push([wheel(.32, .82, s * 1.42, .42, -2.2 + k * .88, 14), 0x3a3d33]); }
-  L.push([bx(2.4, .8, 5.0, 0, 1.15, -.2), O], [bx(2.4, .5, 1.1, 0, 1.0, 2.6, .55), O], [cyl(1.15, .72, 0, 1.92, -.4, 0, 0, 20, 1.25), O], [cyl(.38, .16, .4, 2.36, -.6, 0, 0, 14), OD]);
-  L.push([cyl(.1, 3.4, 0, 1.95, 2.6, Math.PI / 2, 0, 12), OD], [cyl(.15, .45, 0, 1.95, 4.35, Math.PI / 2, 0, 12), D]);
-  const b = pbox(P, 1.85, .75, 2.8, 0, .75, 0); pbox(P, 1.15, .38, 1.15, 0, 1.92, -.4); pbox(P, .12, .12, 1.9, 0, 1.95, 2.8);
-  prop(L, P.x, P.z, P.ry, pmat(.75, .1), b);
-}
-dozer({ x: -16, z: -28, ry: .35 }); sedan({ x: 14, z: -26, ry: -.4 }, 0x2f63b8); monster({ x: 25, z: -30, ry: -.25 }); tank({ x: 39, z: -34, ry: -.55 }); sedan({ x: -38, z: -14, ry: 1.4 }, 0xd8d8d4);
+// the big machines on the plaza: their shapes, with the wheels and the turret kept apart so they can turn (front +z, ground y = 0)
+const BIGV = {
+  dozer() {
+    const Y = 0xf2b705, YD = 0xd99a00, D = 0x2a2c30, L = [];
+    for (const s of [-1, 1]) { L.push([bx(.6, .72, 3.2, s * 1.05, .4, 0), D], [wheel(.36, .6, s * 1.05, .4, 1.6), D], [wheel(.36, .6, s * 1.05, .4, -1.6), D], [wheel(.2, .62, s * 1.05, .4, 1.6, 12), 0x55585e], [wheel(.2, .62, s * 1.05, .4, -1.6, 12), 0x55585e], [beam(s * 1.05, .95, .4, s * 1.0, .85, 2.05, .16), Y]);
+      for (let k = 0; k < 9; k++) L.push([bx(.62, .06, .1, s * 1.05, .79, -1.5 + k * .375), 0x17181a]); }
+    L.push([bx(1.7, 1.0, 2.6, 0, 1.3, -.2), Y], [bx(1.5, .7, 1.3, 0, 2.0, .6), Y], [bx(1.3, 1.1, 1.1, 0, 2.35, -.9), GLASS], [bx(1.72, .12, 1.45, 0, 3.15, -.9), Y], [cyl(.07, .9, .5, 2.7, .9), D]);
+    for (let k = 0; k < 5; k++) L.push([bx(1.52, .05, .03, 0, 1.78 + k * .11, 1.26), YD]);
+    for (const x of [-.7, .7]) for (const z of [-.25, -1.55]) L.push([bx(.09, 1.4, .09, x, 2.45, z), D]);
+    for (const x of [-.55, .55]) L.push([bx(.26, .16, .05, x, 2.2, 1.27), 0xfff2c8]);
+    L.push([bx(3.0, 1.1, .18, 0, .7, 2.15, -.15), YD], [bx(3.0, .14, .3, 0, .18, 2.25), D]);
+    return { body: L, wheel: null, turret: null, rough: .5, metal: .15 };
+  },
+  monster() {
+    const G = 0x2f7d3a, D = 0x1f2023, L = [];
+    L.push([bx(1.6, .3, 3.8, 0, 1.3, 0), D], [bx(2.4, .14, .2, 0, .95, 1.55), D], [bx(2.4, .14, .2, 0, .95, -1.55), D]);
+    for (const x of [-.7, .7]) for (const z of [-1.55, 1.55]) L.push([cyl(.07, .75, x, 1.45, z, 0, x * .3, 8), 0xffc21a]);
+    L.push([bx(2.1, .72, 4.4, 0, 2.05, 0), G], [bx(1.9, .72, 1.6, 0, 2.75, -.1), G], [bx(1.94, .52, 1.3, 0, 2.75, -.1), GLASS], [bx(1.7, .52, 1.64, 0, 2.75, -.1), GLASS], [bx(2.14, .1, 4.44, 0, 1.72, 0), 0xe8e8e8]);
+    L.push([bx(1.86, .1, 1.5, 0, 2.38, -1.42), 0x17181a], [bx(1.5, .3, .06, 0, 2.02, 2.22), 0x17181a], [cyl(.05, 1.5, -.85, 2.7, -1.0), 0xc9ced6], [cyl(.05, 1.5, .85, 2.7, -1.0), 0xc9ced6], [bx(1.7, .1, .12, 0, 3.2, .5), D]);
+    for (const x of [-.6, -.2, .2, .6]) L.push([cyl(.11, .08, x, 3.28, .56, Math.PI / 2, 0, 12), 0xfff2c8]);
+    for (const x of [-.85, .85]) L.push([bx(.3, .16, .05, x, 2.2, 2.22), 0xfff2c8], [bx(.3, .14, .05, x, 2.2, -2.22), 0xc8201c]);
+    const W = [[wheel(.95, .72, 0, 0, 0, 24), TYRE], [wheel(.48, .74, 0, 0, 0, 14), RIM]];
+    for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8; W.push([bx(.74, .1, .16, 0, Math.cos(a) * .95, Math.sin(a) * .95, a), 0x17181a]); }
+    return { body: L, wheel: W, turret: null, rough: .4, metal: .2 };
+  },
+  tank() {
+    const O = 0x5d6438, OD = 0x4b5130, D = 0x2e3127, L = [];
+    for (const s of [-1, 1]) { L.push([bx(.78, .9, 5.6, s * 1.42, .45, 0), D], [bx(.84, .12, 5.4, s * 1.42, .96, 0), OD]); for (let k = 0; k < 6; k++) L.push([wheel(.32, .82, s * 1.42, .42, -2.2 + k * .88, 14), 0x3a3d33], [wheel(.12, .84, s * 1.42, .42, -2.2 + k * .88, 10), 0x23251f]); }
+    L.push([bx(2.4, .8, 5.0, 0, 1.15, -.2), O], [bx(2.4, .5, 1.1, 0, 1.0, 2.6, .55), O]);
+    for (const x of [-.95, .95]) L.push([cyl(.12, .1, x, 1.4, 2.32, Math.PI / 2, 0, 12), 0xfff2c8], [cyl(.09, .9, x, 1.25, -2.7, Math.PI / 2, 0, 10), 0x23251f]);
+    // the turret, about its own middle
+    const T = [[cyl(1.15, .72, 0, 0, 0, 0, 0, 20, 1.25), O], [cyl(.38, .16, .4, .44, -.2, 0, 0, 14), OD], [bx(.9, .5, .5, 0, .02, 1.05), OD], [cyl(.1, 3.4, 0, .03, 3.0, Math.PI / 2, 0, 12), OD], [cyl(.15, .45, 0, .03, 4.75, Math.PI / 2, 0, 12), D], [cyl(.015, 1.3, -.7, .95, -.6), D], [bx(.6, .3, .5, -.2, .1, -1.25), OD]];
+    return { body: L, wheel: null, turret: T, rough: .75, metal: .1 };
+  },
+};
+const VEH_HOME = [['dozer', -16, -28, .35], ['monster', 25, -30, -.25], ['tank', 39, -34, -.55]];
+sedan({ x: 14, z: -26, ry: -.4 }, 0x2f63b8); sedan({ x: -38, z: -14, ry: 1.4 }, 0xd8d8d4);
 // ================= the gas station's plan, where a glass tower stood on the town's north edge, by the avenue
 const GAS = {
   x0: -158, x1: -131, z0: -128, z1: -101,
@@ -7273,7 +7285,7 @@ function killProj(p) {
 }
 function explode(p, R = 8, power = 17, dmg = 90) {
   const P = new THREE.Vector3(p.x, p.y, p.z);
-  fxBoom(P, R); sfx.boom(P); Fans.blast(P, R); Mart.blast(P, R); alertAll(P, 40, 'boom');
+  fxBoom(P, R); sfx.boom(P); Fans.blast(P, R); Mart.blast(P, R); Wreck.blast(P, R); alertAll(P, 40, 'boom');
   const hit = new Map(); Stad.solidNear(p, R + 2);
   for (const b of world.bodies) {
     if (b.type !== CANNON.Body.DYNAMIC) continue;
@@ -7354,6 +7366,7 @@ function popBalloon(bl, silent) {
   if (!silent) { sfx.pop(bl.pos); alertAll(bl.pos, 10, 'pop'); for (let i = 0; i < 8; i++) emit(bl.pos, { color: BCOL[i % 5], add: false, star: true, life: .5, size: .25, vx: rand(-5, 5), vy: rand(-2, 5), vz: rand(-5, 5), grav: 6 }); }
 }
 function smack(hit, dir) {
+  if (Wreck.blade(hit.body, hit.point, dir, 14)) { const c = hit.body.userData.car || hit.body.userData.park.car; if (c) { impulse(c.body, dir, 2600, hit.point); c.body.velocity.y += 1.2; } fxPow(hit.point.x, hit.point.y, hit.point.z, 18); sfx.smack(hit.point); shake(.12); alertAll(hit.point, 12, 'smack'); return; }
   const b = hit.body, d = b.userData && b.userData.dummy;
   const k = d ? 1 : Math.min(1, 30 / b.mass);
   if (d) { d.addVel(dir.x, dir.y, dir.z, 7); d.hurt(b.userData.part, 22); d.stunFor(2.6); }
@@ -7913,6 +7926,7 @@ function bulletHit(h, dir, W, dist) {
     sfx.thump(p); return;
   }
   if (b.labJar) Lab.breakQ.push(b.labJar);
+  if (Wreck.bullet(b, p, dir, W, fall, h.n)) return;
   if (b.type === CANNON.Body.DYNAMIC) impulse(b, dir, W.imp * fall * Math.min(1, b.mass / 4 + .3), p);
   if (isWood(h)) { fxWood(p, h.n, 5); markAt(h, holeG, DM.hole); markAt(h, ringG, DM.chip); damageCrate(b, W.crate * fall, dir); sfx.wood(p); }
   else if (isMetal(h)) { fxSpark(p, h.n); markAt(h, holeG, DM.scorch); sfx.ping(p); }
@@ -8007,7 +8021,7 @@ function slashHit(id = 'knife') {
     // the body and arms before the head, but whatever part you tapped before anything else
     const s = along - r + side * .7 + (!part || low ? 0 : part === 'head' ? .25 : !trunk ? .06 : 0) + near * 1.5 - (tapped ? 5 : 0); if (s < bs) { bs = s; best = b; }
   }
-  if (!best) return;
+  if (!best) { Wreck.slash(W.reach, big ? 11 : 5); return; }
   const dir = new THREE.Vector3(fx, 0, fz), d = best.userData && best.userData.dummy, p = new THREE.Vector3(best.position.x, best.position.y, best.position.z);
   if (d) { bladeOn(d, best, dir, new THREE.Vector3(fz * wpn.side, 0, -fx * wpn.side), W); if (big) { flashAtk(); shake(.05); } return; }
   // a crate or a prop: find the face the blade meets and cut it
@@ -8017,6 +8031,7 @@ function bladeOnThing(best, dir, W, rot) {
   const c = player.parts.chest.position, p = new THREE.Vector3(best.position.x, best.position.y, best.position.z);
   const o = new THREE.Vector3(c.x, c.y + .1, c.z), to = p.clone().sub(o).normalize(), h = shotRay(o, to, 3.4, player);
   impulse(best, dir, W.imp * .6, p);
+  if (best.userData && best.userData.car) { Wreck.blade(best, h && h.body === best ? h.point : p, dir, W === WPN.knife ? 5 : 11); return; }
   if (h && h.body === best) {
     if (isWood(h)) { markAt(h, cutG, DM.cut, rot); fxWood(h.point, h.n, 7); sfx.wood(h.point); damageCrate(best, W.crate, dir); }
     else if (isMetal(h)) { fxSpark(h.point, h.n); sfx.ping(h.point); }
@@ -10426,7 +10441,7 @@ function tickTakedown(dt) {
   }
 }
 function tickFight(dt) {
-  for (let i = fistHits.length - 1; i >= 0; i--) { const h = fistHits[i]; if ((h.t -= dt) > 0) continue; fistHits.splice(i, 1); if (h.kick) landKick(h.by, h.d, h.kick); else landPunch(h.by, h.d, h.kind); }
+  for (let i = fistHits.length - 1; i >= 0; i--) { const h = fistHits[i]; if ((h.t -= dt) > 0) continue; fistHits.splice(i, 1); if (h.by === player && !h.d && Wreck.fist(!!h.kick)) continue; if (h.kick) landKick(h.by, h.d, h.kick); else landPunch(h.by, h.d, h.kind); }
   tickTakedown(dt);
   // hold Kick (or K) to keep kicking
   if (fistMode() && (FV.kickBtn || keys.KeyK) && !FV.block && player.active && !FT.top && FT.lungeT <= 0 && simT >= (player.punchCd || 0)) kickPerson();
@@ -11309,6 +11324,63 @@ const PANELS = [
   { id: 'doorL', name: 'left door', hp: 34, test: (x, y, z) => x > .76 && z > -.62 && z < .74 && y > .3 && y < 1 },
   { id: 'doorR', name: 'right door', hp: 34, test: (x, y, z) => x < -.76 && z > -.62 && z < .74 && y > .3 && y < 1 },
 ];
+// what each kind of vehicle is like: how high it sits, its wheels and springs, its weight, engine and brakes, its solid boxes
+// (half sizes, then where), how wide to step out, how near you must be to get in, how far back the camera sits, and how tough it is
+const VEH = {
+  car: { ...CAR, kind: 'car', name: 'car', travel: .26, boxes: [[.92, .3, 2.12, 0, .6, 0], [.74, .24, 1.02, 0, 1.14, -.22]], wide: 1.55, reach: 3.4, cam: 1, top: 1, eye: [0, 1.2, 1.2], hp: 1, smoke: [0, 1, 1.55], len: 2.1 },
+  monster: { ...CAR, kind: 'monster', name: 'monster truck', lift: 1.0, wheelR: .95, wheelX: 1.35, wheelZ: 1.55, wheelY: .95, rest: .6, stiff: 24, travel: .5, mass: 1700, power: 8200, vmax: 36, brake: 70, gripF: 1.5, gripB: 1.6, gripHand: .7,
+    boxes: [[1.05, .5, 2.2, 0, 1.95, 0], [.95, .36, .8, 0, 2.75, -.1]], wide: 2.3, reach: 4.4, cam: 1.5, top: 2.45, eye: [0, 2.75, 1.0], hp: 2.6, smoke: [0, 2.5, 1.7], len: 2.3 },
+  dozer: { ...CAR, kind: 'dozer', name: 'bulldozer', lift: .9, wheelR: .4, wheelX: 1.05, wheelZ: 1.3, wheelY: .4, rest: .3, stiff: 46, travel: .2, mass: 4200, power: 13000, vmax: 8.5, brake: 190, gripF: 1.5, gripB: 1.5, gripHand: 1, rear: .8, track: 1,
+    boxes: [[1.3, .62, 1.75, 0, 1.0, 0], [.85, .75, .8, 0, 2.4, -.7], [1.5, .5, .14, 0, .72, 2.15]], wide: 2.2, reach: 4.2, cam: 1.4, top: 2.6, eye: [0, 2.75, -.3], hp: 5, smoke: [.5, 3.1, .9], len: 2.3 },
+  tank: { ...CAR, kind: 'tank', name: 'tank', lift: .95, wheelR: .42, wheelX: 1.42, wheelZ: 1.9, wheelY: .42, rest: .3, stiff: 46, travel: .2, mass: 6000, power: 21000, vmax: 17, brake: 270, gripF: 1.5, gripB: 1.5, gripHand: 1, rear: .8, track: 1,
+    boxes: [[1.82, .52, 2.75, 0, .88, 0], [1.15, .38, 1.15, 0, 1.92, -.4]], turret: [0, 1.92, -.4], wide: 2.8, reach: 4.9, cam: 1.6, top: 1.75, eye: [0, 3.0, -.5], hp: 9, smoke: [0, 1.6, -2.4], len: 2.9 },
+};
+function vehKit(kind) {
+  const q = BIGV[kind](), S = VEH[kind], mat = pmat(q.rough, q.metal), wg = q.wheel ? bake(q.wheel) : null;
+  const wheels = [[1, 1], [-1, 1], [1, -1], [-1, -1]].map(([sx, sz]) => ({ geo: wg, c: new THREE.Vector3(sx * S.wheelX, S.wheelY, sz * S.wheelZ) }));
+  // all of it as one shape, for while it stands still
+  const r = BIGV[kind](), all = [...r.body];
+  if (r.turret) for (const [g, c] of r.turret) all.push([g.translate(...S.turret), c]);
+  if (r.wheel) for (const w of wheels) for (const [g, c] of r.wheel) all.push([g.clone().translate(w.c.x, w.c.y, w.c.z), c]);
+  return { mat, wheelMat: mat, body: bake(q.body), wheels, panels: [], inside: null, det: null, turret: q.turret ? bake(q.turret) : null, still: bake(all) };
+}
+// the car's paint is pure red in its picture: a car of another colour has that red swapped as it's drawn (glass, lamps and trim stay)
+const paintHook = function (sh) {
+  sh.uniforms.uTint = this.userData.tint;
+  sh.vertexShader = '#ifdef USE_LC\nattribute vec4 lc; varying vec4 vLc;\n#endif\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_LC\nvLc = lc;\n#endif');
+  sh.fragmentShader = 'uniform vec3 uTint;\n#ifdef USE_LC\nvarying vec4 vLc;\n#endif\n' + sh.fragmentShader.replace('#include <color_fragment>', `
+    float pm = smoothstep(.04, .26, diffuseColor.r - max(diffuseColor.g, diffuseColor.b) * 1.3);
+    #ifdef USE_COLOR
+      vec3 tc = vColor;
+    #else
+      vec3 tc = uTint;
+    #endif
+    diffuseColor.rgb = mix(diffuseColor.rgb, tc * min(1.1, diffuseColor.r * 1.05 + .06), pm);
+    #ifdef USE_LC
+      diffuseColor.rgb = mix(diffuseColor.rgb, vLc.rgb, vLc.a);
+    #endif`);
+};
+const carPaints = new Map();
+function paintOf(K, col) {
+  if (!K.map) return K.mat; if (carPaints.has(col)) return carPaints.get(col);
+  const m = new THREE.MeshPhysicalMaterial({ map: K.map, normalMap: K.normalMap, roughness: .3, metalness: .22, clearcoat: 1, clearcoatRoughness: .06, envMapIntensity: 1.15 });
+  if (K.normalScale) m.normalScale.copy(K.normalScale); m.userData.tint = { value: new THREE.Color(col) }; m.onBeforeCompile = paintHook; carPaints.set(col, m); return m;
+}
+const burntMat = new THREE.MeshStandardMaterial({ color: 0x1b1816, roughness: .95, metalness: .25 }), burntVC = new THREE.MeshStandardMaterial({ color: 0x24201d, roughness: .95, metalness: .2 });
+const CAR_COLS = [0xd61a14, 0x1f58c4, 0xf0f0ec, 0x23252a, 0xe8a81c, 0x2b8a43, 0x8d9399, 0xe06a1a];
+// a whole car as one shape: body, panels, wheels and its lamps, for the ones standing still
+function carStill(K) {
+  const pos = [], nrm = [], uv = [], lc = [], ix = []; let o = 0;
+  const add = (g, c) => { const p = g.attributes.position.array, n = g.attributes.normal.array, u = g.attributes.uv.array, k = p.length / 3;
+    for (let i = 0; i < k; i++) { pos.push(p[i * 3] + c.x, p[i * 3 + 1] + c.y, p[i * 3 + 2] + c.z); nrm.push(n[i * 3], n[i * 3 + 1], n[i * 3 + 2]); uv.push(u[i * 2], u[i * 2 + 1]); lc.push(0, 0, 0, 0); } for (const v of g.index.array) ix.push(v + o); o += k; };
+  add(K.body, _zero3); for (const q of K.panels) add(q.geo, q.c); for (const w of K.wheels) add(w.geo, w.c);
+  for (const L of (K.det ? K.det.lamps : [])) { const C = LAMP_COL[L.kind][0];
+    for (let i = 0; i < L.nv; i++) { pos.push(L.pos[i * 3] + L.n.x * .012, L.pos[i * 3 + 1] + L.n.y * .012, L.pos[i * 3 + 2] + L.n.z * .012); nrm.push(L.n.x, L.n.y, L.n.z); uv.push(0, 0); lc.push(C[0], C[1], C[2], L.kind === 'tail' ? 1 : .75); } for (const v of L.idx) ix.push(v + o); o += L.nv; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('lc', new THREE.Float32BufferAttribute(lc, 4)); g.setIndex(ix);
+  g.computeBoundingSphere(); return g;
+}
+// the light copy of the car, for far away
+function carLo(g) { const { geo, mat } = plainGeo(g); geo.rotateY(Math.PI / 2); geo.computeBoundingBox(); geo.translate(0, -geo.boundingBox.min.y, 0); geo.scale(CAR.s, CAR.s, CAR.s); return { geo, map: mat.map }; }
 function carKit(g) {
   const { geo, mat } = plainGeo(g);
   geo.rotateY(Math.PI / 2); // its front was -x: now +z
@@ -11338,12 +11410,10 @@ function carKit(g) {
   const body = sub(lists[lists.length - 1]);
   // the dark inside: cabin, engine bay and boot, seen where a panel has come off
   const inside = mergeGeos([new THREE.BoxGeometry(1.56, .72, 2.1).translate(0, .72, -.25), new THREE.BoxGeometry(1.46, .4, 1.12).translate(0, .55, 1.38), new THREE.BoxGeometry(1.46, .4, .78).translate(0, .6, -1.62)]);
-  // glossy paint with a clear coat, so the sky and the town shine in it and the dark windows read as glass
-  const paint = new THREE.MeshPhysicalMaterial({ map: mat.map, color: mat.color, normalMap: mat.normalMap || null, roughness: .3, metalness: .22, clearcoat: 1, clearcoatRoughness: .06, envMapIntensity: 1.15 });
-  if (mat.normalMap) paint.normalScale.copy(mat.normalScale);
+  // glossy paint with a clear coat, so the sky and the town shine in it and the dark windows read as glass (paintOf)
   mat.roughness = .5; mat.metalness = .3;
-  const K = { mat: paint, wheelMat: mat, body, wheels, panels, inside, insideMat: new THREE.MeshStandardMaterial({ color: 0x141518, roughness: .9 }) };
-  K.det = carDetailKit(K);
+  const K = { map: mat.map, normalMap: mat.normalMap || null, normalScale: mat.normalScale, wheelMat: mat, body, wheels, panels, inside, insideMat: new THREE.MeshStandardMaterial({ color: 0x141518, roughness: .9 }) };
+  K.mat = paintOf(K, CAR_COLS[0]); K.det = carDetailKit(K);
   return K;
 }
 function mergeGeos(list) {
@@ -11470,7 +11540,7 @@ function glowDone() { GLOW.g.instanceCount = GLOW.n; if (GLOW.n) GLOW.pos.needsU
 // exhaust: a breath at idle, a cloud pulling away hard, and now and then a bang and a flame when you lift off at speed
 const _xb = new THREE.Vector3(), _xp = new THREE.Vector3();
 function carExhaust(c, dt) {
-  const D = CARK.kit && CARK.kit.det; if (!D || c !== DRIVE.car || c.dead) return;
+  const D = c.K.det; if (!D || c !== DRIVE.car || c.dead) return;
   const sp = DRIVE.speed || 0; _xb.set(0, 0, -1).applyQuaternion(c.group.quaternion);
   if ((c.exhT = (c.exhT ?? 0) - dt) <= 0) {
     const hard = c.gasOn && sp < 14; c.exhT = (hard ? .045 : c.gasOn ? .11 : .4) * rand(.8, 1.25);
@@ -11486,37 +11556,42 @@ function carExhaust(c, dt) {
   }
   c.wasGas = c.gasOn;
 }
-function addCar(x, z, yaw) {
-  const K = CARK.kit; if (!K) return null;
-  const group = new THREE.Group(), vis = new THREE.Group(); group.add(vis); vis.position.y = -CAR.lift; scene.add(group);
-  const bodyGeo = K.body.clone(), bodyM = new THREE.Mesh(bodyGeo, K.mat); bodyM.castShadow = true; bodyM.receiveShadow = true; vis.add(bodyM);
-  const inside = new THREE.Mesh(K.inside, K.insideMat); vis.add(inside);
-  const wheels = K.wheels.map(w => { const m = new THREE.Mesh(w.geo, K.wheelMat); m.position.copy(w.c); m.rotation.order = 'YXZ'; m.castShadow = true; vis.add(m); return m; });
-  const panels = K.panels.map(q => { const g = q.geo.clone(), m = new THREE.Mesh(g, K.mat); m.position.copy(q.c); m.castShadow = true; vis.add(m); return { q, m, g, hp: q.hp, off: false, b: null }; });
+function addCar(x, z, yaw, kind = 'car', col = null) {
+  const S = VEH[kind], K = kind === 'car' ? CARK.kit : (CARK[kind] || (CARK[kind] = vehKit(kind))); if (!K) return null;
+  if (col === null) col = CAR_COLS[CARS.length % CAR_COLS.length];
+  const paint = paintOf(K, col), group = new THREE.Group(), vis = new THREE.Group(); group.add(vis); vis.position.y = -S.lift; scene.add(group);
+  const bodyGeo = K.body.clone(), bodyM = new THREE.Mesh(bodyGeo, paint); bodyM.castShadow = true; bodyM.receiveShadow = true; vis.add(bodyM);
+  if (K.inside) vis.add(new THREE.Mesh(K.inside, K.insideMat));
+  const wheels = K.wheels.map(w => { const m = w.geo ? new THREE.Mesh(w.geo, K.wheelMat) : new THREE.Object3D(); m.position.copy(w.c); m.rotation.order = 'YXZ'; m.castShadow = true; vis.add(m); return m; });
+  const panels = K.panels.map(q => { const g = q.geo.clone(), m = new THREE.Mesh(g, paint); m.position.copy(q.c); m.castShadow = true; vis.add(m); return { q, m, g, hp: q.hp, off: false, b: null }; });
   for (const g of [bodyGeo, ...panels.map(p => p.g)]) { g.userData.orig = g.attributes.position.array.slice(); g.userData.nrm = g.attributes.normal.array.slice(); }
-  const body = new CANNON.Body({ mass: CAR.mass, material: carGround, linearDamping: .02, angularDamping: .25 });
-  body.addShape(new CANNON.Box(new CANNON.Vec3(.92, .3, 2.12)), new CANNON.Vec3(0, .6 - CAR.lift, 0));
-  body.addShape(new CANNON.Box(new CANNON.Vec3(.74, .24, 1.02)), new CANNON.Vec3(0, 1.14 - CAR.lift, -.22));
-  body.position.set(x, CAR.lift + .05, z); body.quaternion.setFromEuler(0, yaw, 0);
+  const body = new CANNON.Body({ mass: S.mass, material: carGround, linearDamping: .02, angularDamping: .25 });
+  for (const [hx, hy, hz, bx0, by0, bz0] of S.boxes) body.addShape(new CANNON.Box(new CANNON.Vec3(hx, hy, hz)), new CANNON.Vec3(bx0, by0 - S.lift, bz0));
+  body.position.set(x, S.lift + .05, z); body.quaternion.setFromEuler(0, yaw, 0);
   const veh = new CANNON.RaycastVehicle({ chassisBody: body, indexRightAxis: 0, indexUpAxis: 1, indexForwardAxis: 2 });
-  const sag = 9.82 / (4 * CAR.stiff);
+  const sag = 9.82 / (4 * S.stiff);
   for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) veh.addWheel({
-    radius: CAR.wheelR, directionLocal: new CANNON.Vec3(0, -1, 0), axleLocal: new CANNON.Vec3(-1, 0, 0), suspensionStiffness: CAR.stiff, suspensionRestLength: CAR.rest,
-    frictionSlip: sz > 0 ? CAR.gripF : CAR.gripB, dampingRelaxation: 2.4, dampingCompression: 4.4, maxSuspensionForce: 1e6, rollInfluence: .02, maxSuspensionTravel: .26,
+    radius: S.wheelR, directionLocal: new CANNON.Vec3(0, -1, 0), axleLocal: new CANNON.Vec3(-1, 0, 0), suspensionStiffness: S.stiff, suspensionRestLength: S.rest,
+    frictionSlip: sz > 0 ? S.gripF : S.gripB, dampingRelaxation: 2.4, dampingCompression: 4.4, maxSuspensionForce: 1e6, rollInfluence: .02, maxSuspensionTravel: S.travel,
     customSlidingRotationalSpeed: -30, useCustomSlidingRotationalSpeed: true,
-    chassisConnectionPointLocal: new CANNON.Vec3(sx * CAR.wheelX, CAR.wheelY - CAR.lift + CAR.rest - sag, sz * CAR.wheelZ),
+    chassisConnectionPointLocal: new CANNON.Vec3(sx * S.wheelX, S.wheelY - S.lift + S.rest - sag, sz * S.wheelZ),
   });
   veh.addToWorld(world);
   // a parked car that has stood still a moment sleeps, wheels and all, until something knocks it or you get in
   body.allowSleep = true; body.sleepSpeedLimit = .15; body.sleepTimeLimit = 1.5;
   const upd = veh.updateVehicle.bind(veh); veh.updateVehicle = dt => { if (body.sleepState !== CANNON.Body.SLEEPING) upd(dt); };
-  const c = { group, vis, bodyM, bodyGeo, wheels, panels, body, veh, steer: 0, spin: [0, 0, 0, 0], dmg: 0, dead: false, by: null, home: [x, z, yaw], dents: [], smokeT: 0, skidT: 0, hitT: 0, slip: 0 };
+  const c = { S, K, kind, col, paint, group, vis, bodyM, bodyGeo, wheels, panels, body, veh, steer: 0, spin: [0, 0, 0, 0], dmg: 0, dead: false, by: null, home: [x, z, yaw], dents: [], smokeT: 0, skidT: 0, hitT: 0, slip: 0,
+    flat: [false, false, false, false], lost: [false, false, false, false], wreck: false, fire: 0, burn: 0, wreckT: 0, entry: null, dentQ: [], turA: 0 };
+  if (K.turret) { c.turret = new THREE.Mesh(K.turret, K.mat); c.turret.position.set(...S.turret); c.turret.castShadow = true; vis.add(c.turret); }
+  if (K.still) { c.still = new THREE.Mesh(K.still, K.mat); c.still.castShadow = c.still.receiveShadow = true; c.still.visible = false; scene.add(c.still); }
   body.userData = { car: c }; link(group, body); pickables.push(bodyM); addCarDetail(c, K);
   body.addEventListener('collide', e => carHit(c, e));
   CARS.push(c); return c;
 }
 function spawnCars() { for (const [x, z, yaw] of CAR_HOME.slice(0, 5)) { const p = freeSpot(x, z, 2.5); if (p) addCar(p[0], p[1], yaw); }
-  for (const [x, z, yaw] of STAD.CARS) { const c = addCar(STAD.X + x, STAD.Z + z, yaw); if (c) c.fuel = 1; } }
+  for (const [x, z, yaw] of STAD.CARS) { const c = addCar(STAD.X + x, STAD.Z + z, yaw); if (c) c.fuel = 1; }
+  for (const [k, x, z, yaw] of VEH_HOME) { const c = addCar(x, z, yaw, k); if (c) c.fuel = 1; }
+  Park.make(); }
 const carYaw = c => { const q = c.body.quaternion; return Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.y * q.y + q.x * q.x)); };
 const _cxa = new CANNON.Vec3(1, 0, 0), _crt = new CANNON.Vec3(), _cf = new CANNON.Vec3(), _cl = new CANNON.Vec3(), _cw = new CANNON.Vec3(), _cn = new CANNON.Vec3(), _crq = new CANNON.Quaternion();
 // a crash: how hard, and where on the car. Thrown people and little things barely count; a wall counts in full
@@ -11528,13 +11603,13 @@ function carHit(c, e) {
   const hv = v * k; if (hv < 3.2) return;
   const me = ct.bi === c.body, r = me ? ct.ri : ct.rj, s = me ? -1 : 1, nW = ct.ni; // ni points from bi to bj: s turns it into the car
   const qi = c.body.quaternion.conjugate(_crq); qi.vmult(r, _cl); _cn.set(nW.x * s, nW.y * s, nW.z * s); const w = [c.body.position.x + r.x, c.body.position.y + r.y, c.body.position.z + r.z], nw = [_cn.x, _cn.y, _cn.z]; qi.vmult(_cn, _cn);
-  c.queue = c.queue || []; c.queue.push({ p: w, n: nw, lp: [_cl.x, _cl.y + CAR.lift, _cl.z], ln: [_cn.x, _cn.y, _cn.z], v: hv });
+  c.queue = c.queue || []; c.queue.push({ p: w, n: nw, lp: [_cl.x, _cl.y + c.S.lift, _cl.z], ln: [_cn.x, _cn.y, _cn.z], v: hv });
 }
 const _dp3 = new THREE.Vector3(), _dn3 = new THREE.Vector3();
 function crash(c, h) {
   const big = h.v > 9, lp = _dp3.fromArray(h.lp), ln = _dn3.fromArray(h.ln); // in the model's own coordinates
-  const dmg = (h.v - 3.2) * 2; c.dmg = Math.min(100, c.dmg + dmg);
-  dent(c, lp, ln, h.v);
+  const dmg = (h.v - 3.2) * 2 / c.S.hp; c.dmg = Math.min(100, c.dmg + dmg);
+  dent(c, lp, ln, 3.2 + (h.v - 3.2) / Math.sqrt(c.S.hp));
   // the panel nearest the hit takes it, and comes off when it has had enough
   // (how far the hit was from the panel itself, not from its middle: a door hit at its front edge is still a door hit)
   for (const pn of c.panels) {
@@ -11553,7 +11628,7 @@ function crash(c, h) {
   for (let i = 0; i < Math.min(14, 3 + h.v); i++) emit(p, { color: i % 3 ? 0xcfd3d6 : 0xffd27a, add: i % 3 === 0, star: i % 3 === 0, life: rand(.25, .6), size: rand(.08, .2), vx: rand(-4, 4), vy: rand(1, 5), vz: rand(-4, 4), grav: 12, drag: 1 });
   if (c === DRIVE.car) { DRIVE.shake = Math.min(1.2, DRIVE.shake + h.v * .05); if (h.v > 7) ouch(); }
   alertAll(p, 22, 'smack');
-  if (c.dmg >= 100 && !c.dead) { c.dead = true; if (c === DRIVE.car) toast('Wrecked! The engine is dead. Tap Respawn for a fixed car', 'small'); }
+  if (c.dmg >= 100 && !c.dead) Wreck.ignite(c);
 }
 // the body and any panels still on it are pushed in around the hit, more the harder it was
 function dent(c, lp, ln, v) {
@@ -11596,13 +11671,14 @@ function dropBit(B) {
   B.m.removeFromParent(); B.pn.b = null; B.pn.l = null;
 }
 // a fixed car: dents out, panels back on, engine running, sat on its wheels
-function fixCar(c, x, z, yaw) {
+function fixCar(c, x, z, yaw, still) {
   for (const B of CARBITS.slice()) if (B.c === c) dropBit(B);
   for (const pn of c.panels) { if (pn.off) { pn.m.removeFromParent(); c.vis.add(pn.m); pn.m.position.copy(pn.q.c); pn.m.quaternion.identity(); pn.off = false; } pn.hp = pn.q.hp; }
   for (const g of [c.bodyGeo, ...c.panels.map(p => p.g)]) { g.attributes.position.array.set(g.userData.orig); g.attributes.normal.array.set(g.userData.nrm); g.attributes.position.needsUpdate = g.attributes.normal.needsUpdate = true; g.computeBoundingSphere(); }
-  c.dmg = 0; c.dead = false; c.queue = []; if (c.lamps) for (const L of c.lamps) { L.broken = false; L.st = -9; }
-  const b = c.body; b.wakeUp(); b.position.set(x, CAR.lift + .5, z); b.quaternion.setFromEuler(0, yaw, 0); b.velocity.set(0, 0, 0); b.angularVelocity.set(0, 0, 0);
+  Wreck.fix(c); c.dmg = 0; c.dead = false; c.queue = []; c.steer = 0; if (c.lamps) for (const L of c.lamps) { L.broken = false; L.st = -9; }
+  const b = c.body; b.wakeUp(); b.position.set(x, c.S.lift + (still ? 0 : .5), z); b.quaternion.setFromEuler(0, yaw, 0); b.velocity.set(0, 0, 0); b.angularVelocity.set(0, 0, 0); b.aabbNeedsUpdate = true;
   b.previousPosition && b.previousPosition.copy(b.position); if (b.ip) { b.ip.p.copy(b.position); b.ip.q.copy(b.quaternion); }
+  if (still) { Park.settle(c); c.group.position.set(x, c.S.lift, z); c.group.quaternion.set(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w); b.sleep(); }
 }
 function respawnCar() {
   const c = DRIVE.car; if (!c) return; const p = c.body.position, s = freeSpot(p.x, p.z, 2.4) || [c.home[0], c.home[1]];
@@ -11611,7 +11687,7 @@ function respawnCar() {
 // the nearest car you could get into
 function carNear() {
   if (!player || player.inCar || !player.active || player.hold) return null; const p = player.parts.pelvis.position; let best = null, bd = 9;
-  for (const c of CARS) { if (c.by) continue; const q = c.body.position, d = Math.hypot(q.x - p.x, q.z - p.z); if (d < 3.4 && d < bd && Math.abs(q.y - p.y) < 2.2) { bd = d; best = c; } }
+  for (const c of CARS) { if (c.by || c.wreck || c.fire > 0) continue; const q = c.body.position, d = Math.hypot(q.x - p.x, q.z - p.z); if (d < c.S.reach && d < bd && Math.abs(q.y - p.y) < 2.2) { bd = d; best = c; } }
   return best;
 }
 function enterCar(c) {
@@ -11625,6 +11701,7 @@ function enterCar(c) {
   if (player.model) player.model.visible = false;
   DRIVE.camYaw = carYaw(c); DRIVE.view = store.get('carView', 0); DRIVE.shake = 0; DRIVE.lyaw = DRIVE.lpitch = 0; DRIVE.lookT = 9;
   document.body.classList.add('driving'); $('#drive').hidden = false;
+  { const gun = !!c.turret, h = $('#dHorn'); h.querySelector('span').textContent = gun ? 'Fire' : 'Horn'; h.title = gun ? 'Fire the gun (H)' : 'Horn (H)'; h.classList.toggle('gun', gun); if (c.kind !== 'car') toast(gun ? 'The tank! Drag to turn the turret, and tap Fire to shoot' : c.kind === 'dozer' ? 'The bulldozer: slow, but it shoves cars out of the way' : 'The monster truck: big wheels, big jumps', 'small'); }
   tone(140, .08, .12, 'square', 90); engine(true); c.flashT = 1.6; tone(1800, .05, .05, 'square', 1800, .02); tone(1800, .05, .05, 'square', 1800, .22);
   if (!DRIVE.told) { DRIVE.told = true; toast(matchMedia('(pointer: coarse)').matches ? 'Gas to go, Brake to slow down or back up, the arrows to steer' : 'W to go, S to brake or back up, A and D to steer, Space for the handbrake', 'small'); }
 }
@@ -11632,7 +11709,7 @@ function exitCar() {
   const c = DRIVE.car; if (!c) return; const d = player, b = c.body, yaw = carYaw(c);
   // out of the driver's door if there's room, else the other side, else over the top
   let spot = null;
-  for (const s of [1, -1]) { const lx = s * 1.55, x = b.position.x + Math.cos(yaw) * lx, z = b.position.z - Math.sin(yaw) * lx;
+  for (const s of [1, -1]) { const lx = s * c.S.wide, x = b.position.x + Math.cos(yaw) * lx, z = b.position.z - Math.sin(yaw) * lx;
     anA.set(b.position.x, 1, b.position.z); anB.set(x, 1, z); anR.reset(); world.raycastClosest(anA, anB, ANO, anR); if (!anR.hasHit && clearAt(x, z, .35)) { spot = [x, z]; break; } }
   if (!spot) spot = freeSpot(b.position.x, b.position.z, .6) || [b.position.x, b.position.z];
   const gy = Math.max(0, groundY(spot[0], 3, spot[1])), pel = d.parts.pelvis.position, a = d.carA, ca = Math.cos(a), sa = Math.sin(a);
@@ -11653,52 +11730,59 @@ function rideCar(d) {
 }
 // each step: the pedals and the wheel
 function tickCars(dt) {
+  Park.tick(dt); Wreck.tick(dt);
   for (const B of CARBITS.slice()) if ((B.t -= dt) <= 0 || B.b.position.y < -20) dropBit(B);
   for (const c of CARS) {
-    const b = c.body, V = c.veh; b.vectorToWorldFrame(FWD, _cf); const vF = b.velocity.dot(_cf), sp = b.velocity.length(), sandy = Desert.carOn(c, _cf.y);
+    const b = c.body, V = c.veh, S = c.S, mk = S.mass / CAR.mass; b.vectorToWorldFrame(FWD, _cf); const vF = b.velocity.dot(_cf), sp = b.velocity.length(), sandy = Desert.carOn(c, _cf.y);
     let eng = 0, brk = 0, steer = 0, hand = false;
     if (c === DRIVE.car) {
       const k = keys, gas = DRIVE.gas || k.KeyW || k.ArrowUp, br = DRIVE.brake || k.KeyS || k.ArrowDown;
       const L = DRIVE.left || k.KeyA || k.ArrowLeft, R = DRIVE.right || k.KeyD || k.ArrowRight; hand = DRIVE.hand || k.Space;
       steer = ((L ? 1 : 0) - (R ? 1 : 0)) * .56 / (1 + Math.abs(vF) / 9);
-      const pw = c.dead || c.fuel <= 0 ? 0 : CAR.power * (c.dmg > 70 ? .55 : 1) * (c.boost || 1) * (sandy ? 1 + clamp(_cf.y, 0, .6) * 3.2 * clamp((17 - vF) / 8, 0, 1) : 1);
-      if (gas) { if (vF < -1.5) brk = CAR.brake; else eng = pw * (1 - clamp(vF / CAR.vmax, 0, 1)); }
+      if (steer || Math.abs(vF) > 4) steer += ((c.flat[0] ? 1 : 0) + (c.flat[2] ? .5 : 0) - (c.flat[1] ? 1 : 0) - (c.flat[3] ? .5 : 0)) * .024;
+      const pw = c.dead || c.fuel <= 0 ? 0 : S.power * (1 - .13 * c.flat.filter(Boolean).length) * (c.dmg > 70 ? .55 : 1) * (c.boost || 1) * (sandy ? 1 + clamp(_cf.y, 0, .6) * 3.2 * clamp((17 - vF) / 8, 0, 1) : 1);
+      if (gas) { if (vF < -1.5) brk = S.brake; else eng = pw * (1 - clamp(vF / S.vmax, 0, 1)); }
       // traction control: the back wheels spinning or sliding sideways under power gets less of it, so Gas in a bend
       // doesn't spin you round (the handbrake still does)
-      if (eng > 0 && !hand) { b.vectorToWorldFrame(_cxa, _crt); const rearLat = b.velocity.dot(_crt) - CAR.wheelZ * b.angularVelocity.y; if (Math.abs(rearLat) > 1.1) eng *= .35; }
-      if (br) { if (vF > 1.2) brk = CAR.brake; else eng = -pw * .5 * (1 - clamp(-vF / 13, 0, 1)); }
-      if (!gas && !br) brk = 1.6;
-      Gas.burn(c, eng / CAR.power, dt);
+      if (eng > 0 && !hand) { b.vectorToWorldFrame(_cxa, _crt); const rearLat = b.velocity.dot(_crt) - S.wheelZ * b.angularVelocity.y; if (Math.abs(rearLat) > 1.1) eng *= .35; }
+      if (br) { if (vF > 1.2) brk = S.brake; else eng = -pw * .5 * (1 - clamp(-vF / 13, 0, 1)); }
+      if (!gas && !br) brk = 1.6 * mk;
+      Gas.burn(c, eng / S.power, dt);
       DRIVE.gear = vF < -.5 && br ? 'R' : 'D'; DRIVE.speed = Math.abs(vF);
       c.brakeOn = !!((br && vF > -.5) || (gas && vF < -1.5) || hand); c.revOn = DRIVE.gear === 'R'; c.gasOn = eng > 0;
       b.wakeUp();
-    } else { brk = 9; c.brakeOn = c.revOn = c.gasOn = false; }
+    } else { brk = 9 * mk; c.brakeOn = c.revOn = c.gasOn = false; }
     c.steer += (steer - c.steer) * Math.min(1, dt * (steer ? 5 : 7));
     V.setSteeringValue(c.steer, 0); V.setSteeringValue(c.steer, 1);
+    // tracks: the back turns the other way, and with no pedal down it spins on the spot
+    if (S.track) { V.setSteeringValue(-c.steer * S.rear, 2); V.setSteeringValue(-c.steer * S.rear, 3); if (steer && !eng && Math.abs(vF) < 2.5 && !c.dead) { c.pivot = true; brk = 0; b.angularVelocity.y += (Math.sign(steer) * 1.05 - b.angularVelocity.y) * Math.min(1, dt * 7); } else c.pivot = false; }
     for (let i = 0; i < 4; i++) V.setBrake(brk, i);
     V.applyEngineForce(0, 0); V.applyEngineForce(0, 1); V.applyEngineForce(-eng, 2); V.applyEngineForce(-eng, 3);
     // the handbrake locks the back wheels and lets them slide: for skids and spins
-    const hb = hand && c === DRIVE.car; for (const i of [2, 3]) { V.wheelInfos[i].frictionSlip = hb ? CAR.gripHand : CAR.gripB; if (hb) V.setBrake(Math.max(brk, 14), i); }
+    const hb = hand && c === DRIVE.car; for (let i = 0; i < 4; i++) { const w = V.wheelInfos[i]; w.frictionSlip = (i < 2 ? S.gripF : hb ? S.gripHand : S.gripB) * (c.pivot ? .06 : c.lost[i] ? .15 : c.flat[i] ? .82 : 1); if (hb && i > 1) V.setBrake(Math.max(brk, 14 * mk), i); }
     // air pushes back harder the faster you go
     if (sp > 1) { const dr = .0011 * sp * dt; b.velocity.x -= b.velocity.x * dr; b.velocity.z -= b.velocity.z * dr; }
     c.slip = V.wheelInfos.reduce((s, w) => s + (w.sliding && w.isInContact ? 1 : 0), 0);
-    for (let i = 0; i < 4; i++) { const w = V.wheelInfos[i]; c.spin[i] += (w.isInContact ? vF : (c === DRIVE.car ? eng / 400 : 0) + c.spin[i] * 0) * dt / CAR.wheelR; }
+    for (let i = 0; i < 4; i++) { const w = V.wheelInfos[i]; c.spin[i] += (w.isInContact ? vF : (c === DRIVE.car ? eng / 400 : 0) + c.spin[i] * 0) * dt / S.wheelR; }
   }
 }
 // drawn each frame: wheels turned and spun, crashes dented in, smoke from a hurt engine, the speedo
 function carVisuals(dt, t) {
   GLOW.n = 0;
+  Park.draw();
   for (const c of CARS) {
+    const S = c.S; Wreck.frame(c, dt);
     if (c.queue && c.queue.length) { const q = c.queue.splice(0); q.sort((a, b) => b.v - a.v); crash(c, q[0]); for (const h of q.slice(1, 3)) if (Math.hypot(h.lp[0] - q[0].lp[0], h.lp[1] - q[0].lp[1], h.lp[2] - q[0].lp[2]) > .8) dent(c, _dp3.fromArray(h.lp), _dn3.fromArray(h.ln), h.v); }
+    if (!c.group.visible) continue;
     const V = c.veh;
     for (let i = 0; i < 4; i++) {
       const w = V.wheelInfos[i], m = c.wheels[i], base = c.vis.parent ? 0 : 0;
-      m.position.y = w.chassisConnectionPointLocal.y + CAR.lift - Math.min(w.suspensionLength ?? CAR.rest, CAR.rest + .26) + base;
-      m.rotation.y = i < 2 ? c.steer : 0; m.rotation.x = c.spin[i];
+      m.position.y = w.chassisConnectionPointLocal.y + S.lift - Math.min(w.suspensionLength ?? S.rest, S.rest + S.travel) + base;
+      m.rotation.y = i < 2 ? c.steer : 0; if (c.flat[i]) m.rotation.z = (i % 2 ? -1 : 1) * .07; else m.rotation.z = 0; m.rotation.x = c.spin[i];
     }
     // smoke: grey and thin when hurt, thick and black when wrecked
-    if (c.dmg > 30 && (c.smokeT -= dt) <= 0) {
-      const k = (c.dmg - 30) / 70; c.smokeT = .18 - k * .08; c.group.localToWorld(V3.set(0, 1.0 - CAR.lift, 1.55));
+    if (c.dmg > 30 && !c.burn && (!c.wreck || c.wreckT < 60) && (c.smokeT -= dt) <= 0) {
+      const k = (c.dmg - 30) / 70; c.smokeT = .18 - k * .08; c.group.localToWorld(V3.set(S.smoke[0], S.smoke[1] - S.lift, S.smoke[2]));
       emit(V3, { color: c.dead ? 0x2a2b2e : k > .5 ? 0x5d5f63 : 0xb8babd, life: rand(1, 1.8), size: rand(.3, .55) + k * .3, grow: 1.7, vx: rand(-.4, .4), vy: rand(1.4, 2.4), vz: rand(-.4, .4), drag: .8, op: .4 + k * .2 });
     }
     // tyres squeal when they slide
@@ -11736,32 +11820,32 @@ function carCamera(dt) {
   DRIVE.lookT += dt;
   if (!ptrs.size && sp > 3 && DRIVE.lookT > 1.4) { const k = Math.min(1, dt * 2.4); DRIVE.lyaw -= DRIVE.lyaw * k; DRIVE.lpitch -= DRIVE.lpitch * k; }
   if (DRIVE.view === 2) {
-    g.updateMatrixWorld(); g.localToWorld(camera.position.set(0, 1.2 - CAR.lift, 1.2)); g.getWorldQuaternion(_ccq); camera.quaternion.copy(_ccq).multiply(_ccq.setFromAxisAngle(_ccv.set(0, 1, 0), Math.PI + DRIVE.lyaw)).multiply(_ccq.setFromAxisAngle(_ccv.set(1, 0, 0), -.07 - DRIVE.lpitch));
+    g.updateMatrixWorld(); g.localToWorld(camera.position.set(c.S.eye[0], c.S.eye[1] - c.S.lift, c.S.eye[2])); g.getWorldQuaternion(_ccq); camera.quaternion.copy(_ccq).multiply(_ccq.setFromAxisAngle(_ccv.set(0, 1, 0), Math.PI + DRIVE.lyaw)).multiply(_ccq.setFromAxisAngle(_ccv.set(1, 0, 0), -.07 - DRIVE.lpitch));
     camera.position.x += rand(-sh, sh); camera.position.y += rand(-sh, sh); return;
   }
-  const V = CARCAM[DRIVE.view] || CARCAM[0], p = g.position, a = DRIVE.camYaw + DRIVE.lyaw, fx = Math.sin(a), fz = Math.cos(a);
+  const V0 = CARCAM[DRIVE.view] || CARCAM[0], cs = c.S.cam, V = { d: V0.d * cs, h: V0.h * cs, look: V0.look * (1 + (cs - 1) * .8) }, p = g.position, a = DRIVE.camYaw + DRIVE.lyaw, fx = Math.sin(a), fz = Math.cos(a);
   const R = Math.hypot(V.d, V.h), el = clamp(Math.atan2(V.h, V.d) + DRIVE.lpitch, .03, 1.25), hd = R * Math.cos(el), hh = R * Math.sin(el);
   // pulled in when a wall is between the camera and the car
-  camA.set(p.x, p.y + 1, p.z); camB.set(p.x - fx * hd, p.y + hh, p.z - fz * hd); camR.reset(); world.raycastClosest(camA, camB, CAMO, camR);
-  const q = camR.hasHit ? Math.min(1, Math.max(1.6, camR.distance - .3) / Math.hypot(hd, hh - 1)) : 1;
-  camera.position.set(p.x - fx * hd * q + rand(-sh, sh), Math.max(.5, p.y + 1 + (hh - 1) * q + rand(-sh, sh)), p.z - fz * hd * q + rand(-sh, sh));
+  const tp = c.S.top; camA.set(p.x, p.y + tp, p.z); camB.set(p.x - fx * hd, p.y + hh, p.z - fz * hd); camR.reset(); world.raycastClosest(camA, camB, CAMO, camR);
+  const q = camR.hasHit ? Math.min(1, Math.max(1.6, camR.distance - .3) / Math.hypot(hd, hh - tp)) : 1;
+  camera.position.set(p.x - fx * hd * q + rand(-sh, sh), Math.max(.5, p.y + tp + (hh - tp) * q + rand(-sh, sh)), p.z - fz * hd * q + rand(-sh, sh));
   camera.lookAt(p.x + fx * 2, p.y + V.look, p.z + fz * 2);
   focus.set(p.x, p.y, p.z);
 }
-function carHorn() { if (!DRIVE.car) return; const p = DRIVE.car.body.position; sfx.horn(p); alertAll(p, 30, 'horn'); }
+function carHorn() { if (!DRIVE.car) return; if (DRIVE.car.turret) return Wreck.gun(DRIVE.car); const p = DRIVE.car.body.position; sfx.horn(p); alertAll(p, 30, 'horn'); }
 // the Drive button over everything else, when you're next to a car you could get into
 let driveNear = null;
 function refreshDrive() {
   const c = carNear(); if (c === driveNear) return; driveNear = c; $('#bDrive').hidden = !c; document.body.classList.toggle('nearCar', !!c);
 }
 async function loadCritters(loader, src) {
-  await Promise.all([['dog', g => { CRIT.dog = critterKit(g, 'dog'); }], ['cat', g => { CRIT.cat = critterKit(g, 'cat'); }], ['pigeon', g => { CRIT.pigeon = critterKit(g, 'pigeon'); }], ...['camel', 'fennec', 'meerkat', 'vulture', 'tortoise'].map(k => [k, g => { CRIT[k] = critterKit(g, k); }]), ['car', g => { CARK.kit = carKit(g); }]]
+  await Promise.all([['dog', g => { CRIT.dog = critterKit(g, 'dog'); }], ['cat', g => { CRIT.cat = critterKit(g, 'cat'); }], ['pigeon', g => { CRIT.pigeon = critterKit(g, 'pigeon'); }], ...['camel', 'fennec', 'meerkat', 'vulture', 'tortoise'].map(k => [k, g => { CRIT[k] = critterKit(g, k); }]), ['car', g => { CARK.kit = carKit(g); }], ['carlo', g => { CARK.lo = carLo(g); }]]
     .map(([r, f]) => loader.loadAsync(src(r)).then(f).catch(e => console.warn('model for ' + r + ' not loaded', e))));
   spawnAnimals(); Desert.make(); Desert.spawn(); Desert.recheck(); spawnCars();
 }
 function resetCritters() {
   if (DRIVE.car) exitCar();
-  CARS.forEach(c => { fixCar(c, c.home[0], c.home[1], c.home[2]); });
+  Park.reset(); CARS.forEach(c => { fixCar(c, c.home[0], c.home[1], c.home[2]); });
   Desert.reset();
   for (const a of ANIMALS) { if (a.S.brain) continue; if (a.fly) { a.fly = null; world.addBody(a.body); } a.hx = a.h0[0]; a.hz = a.h0[1]; a.body.position.set(a.hx, a.S.r + .05, a.hz); a.body.velocity.set(0, 0, 0); a.mode = 'idle'; a.t = 1; a.friendT = a.petT = 0; a.scare = null; }
 }
@@ -11774,6 +11858,204 @@ function resetCritters() {
   onPress($('#dOut'), exitCar); onPress($('#dRe'), respawnCar); onPress($('#dHorn'), carHorn);
   onPress($('#dView'), () => { DRIVE.view = (DRIVE.view + 1) % 3; store.set('carView', DRIVE.view); });
   onPress($('#bDrive'), () => { hideHint(); enterCar(carNear()); });
+}
+
+// ================= parked cars: every car standing still anywhere is drawn from two shared shapes (the full car near you, a light one
+// further off), so a full car park costs next to nothing. One becomes a real car when you walk up to it, drive at it, or hurt it,
+// and goes back to being parked once you've left it far behind
+const Park = { list: PARKED, pool: [], max: 12, near: null, far: null, nNear: 0, nFar: 0 };
+{
+  const P = Park, M4 = new THREE.Matrix4(), Q4 = new THREE.Quaternion(), V4 = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1), FR = new THREE.Frustum(), SP = new THREE.Sphere(), C4 = new THREE.Color();
+  const boxG = new THREE.BoxGeometry(1.84, 1.1, 4.3).translate(0, .62, 0), cabG = new THREE.BoxGeometry(1.5, .52, 2.1).translate(0, 1.2, -.25), aimM = new THREE.MeshStandardMaterial({ metalness: .6 });
+  const awake = () => CARS.filter(c => c.entry);
+  P.make = () => {
+    const K = CARK.kit; if (!K) { for (const e of PARKED) for (const b of e.bodies) world.removeBody(b); PARKED.length = 0; return; }
+    const G = carStill(K), nm = new THREE.MeshPhysicalMaterial({ map: K.map, normalMap: K.normalMap, roughness: .3, metalness: .22, clearcoat: 1, clearcoatRoughness: .06, envMapIntensity: 1.15 });
+    nm.userData.tint = { value: new THREE.Color(1, 0, 0) }; nm.defines = { ...nm.defines, USE_LC: 1 }; nm.onBeforeCompile = paintHook;
+    const L = CARK.lo, fm = new THREE.MeshStandardMaterial({ map: L ? L.map : K.map, roughness: .32, metalness: .25, envMapIntensity: 1.1 }); fm.userData.tint = nm.userData.tint; fm.onBeforeCompile = paintHook;
+    P.near = new THREE.InstancedMesh(G, nm, 10); P.far = new THREE.InstancedMesh(L ? L.geo : G, fm, 64);
+    for (const m of [P.near, P.far]) { m.frustumCulled = false; m.castShadow = true; m.receiveShadow = m === P.near; m.setColorAt(0, C4.set(1, 1, 1)); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor.setUsage(THREE.DynamicDrawUsage); m.count = 0; scene.add(m); }
+    for (const e of PARKED) aim(e);
+    // three real cars kept ready, so the first one you walk up to is there at once
+    for (let i = 0; i < 3; i++) { const c = addCar(0, 0, 0, 'car', CAR_COLS[i]); if (c) { c.entry = {}; stow(c); } }
+  };
+  // what bullets and tools aim at: two plain boxes, never drawn
+  function aim(e) {
+    if (!e.aim) e.aim = [boxG, cabG].map((g, i) => { const m = new THREE.Mesh(g, aimM); m.matrixAutoUpdate = false; m.userData.body = e.bodies[i]; return m; });
+    M4.compose(V4.set(e.x, 0, e.z), Q4.setFromAxisAngle(UP3, e.ry), ONE); for (const m of e.aim) { m.matrix.copy(M4); m.matrixWorld.copy(M4); if (!pickables.includes(m)) pickables.push(m); }
+  }
+  const settle = c => { const V = c.veh, sag = 9.82 / (4 * c.S.stiff); for (const w of V.wheelInfos) { w.suspensionLength = c.S.rest - sag; w.deltaRotation = 0; } };
+  // put a real car away
+  function stow(c) {
+    c.veh.removeFromWorld(world); c.group.visible = false; drop(pickables, c.bodyM); const i = CARS.indexOf(c); if (i >= 0) CARS.splice(i, 1); c.entry = null; P.pool.push(c);
+  }
+  P.wake = e => {
+    if (e.car || !CARK.kit) return e.car;
+    if (!P.pool.length && awake().length >= P.max) { const me = focus, far = awake().filter(c => !c.by && !c.fire).sort((a, b) => b.body.position.distanceTo(me) - a.body.position.distanceTo(me))[0]; if (far) P.release(far, true); }
+    let c = P.pool.pop();
+    if (c) { c.veh.addToWorld(world); c.group.visible = true; pickables.push(c.bodyM); CARS.push(c); } else c = addCar(e.x, e.z, e.ry, 'car', e.col);
+    for (const b of e.bodies) world.removeBody(b); for (const m of e.aim || []) drop(pickables, m);
+    c.entry = e; e.car = c; c.col = e.col; c.home = e.home; c.fuel = e.fuel ?? rand(.35, .9); c.paint = paintOf(c.K, e.col);
+    fixCar(c, e.x, e.z, e.ry, true); return c;
+  };
+  // back to being parked: where it now stands if it's in one piece, on its wheels and on the flat, or fixed and back where it came from
+  P.release = (c, home) => {
+    const e = c.entry; if (!e || c.by) return; const b = c.body, up = b.quaternion.vmult(UPV, _cw).y;
+    if (!home && c.dmg <= 0 && !c.wreck && up > .985 && Math.abs(b.position.y - c.S.lift) < .12) { e.x = b.position.x; e.z = b.position.z; e.ry = carYaw(c); } else [e.x, e.z, e.ry] = e.home;
+    e.fuel = c.fuel; e.car = null; fixCar(c, e.x, e.z, e.ry, true); stow(c);
+    const cs = Math.cos(e.ry), sn = Math.sin(e.ry);
+    e.bodies.forEach((q, i) => { const lz = i ? -.3 : 0; q.position.set(e.x + sn * lz, i ? 1.24 : .6, e.z + cs * lz); q.quaternion.setFromEuler(0, e.ry, 0); q.aabbNeedsUpdate = true; world.addBody(q); });
+    aim(e);
+  };
+  P.reset = () => { for (const c of awake()) P.release(c, true); for (const e of PARKED) if (!e.car && (e.x !== e.home[0] || e.z !== e.home[1])) { [e.x, e.z, e.ry] = e.home; const cs = Math.cos(e.ry), sn = Math.sin(e.ry); e.bodies.forEach((q, i) => { const lz = i ? -.3 : 0; q.position.set(e.x + sn * lz, i ? 1.24 : .6, e.z + cs * lz); q.quaternion.setFromEuler(0, e.ry, 0); q.aabbNeedsUpdate = true; }); aim(e); } };
+  let tk = 0;
+  P.tick = dt => {
+    if ((tk -= dt) > 0 || !P.near || !player) return; tk = .15;
+    const D = DRIVE.car, me = D ? D.body.position : player.parts.pelvis.position, F = [];
+    for (const c of CARS) { const v = c.body.velocity, s = Math.hypot(v.x, v.z); if (s > 3) F.push([c.body.position, v, s, 5 + c.S.len + s * .6]); }
+    for (const e of PARKED) {
+      if (e.car) continue; const dx = e.x - me.x, dz = e.z - me.z, q = dx * dx + dz * dz;
+      if (q < (D ? 81 : 27) && Math.abs(me.y - 1) < 3) { P.wake(e); continue; }
+      // something heading for it: a real car stands there by the time it's hit
+      for (const [p, v, s, r] of F) { const ex = e.x - p.x, ez = e.z - p.z; if (ex * ex + ez * ez < r * r && ex * v.x + ez * v.z > -2 * s && Math.abs(ex * v.z - ez * v.x) < 5 * s) { P.wake(e); break; } }
+    }
+    for (const c of awake()) { if (c.by || c.fire > 0) continue; const p = c.body.position, d = Math.hypot(p.x - me.x, p.z - me.z); if (d < 55) continue;
+      if (c.dmg <= 0 && !c.wreck) { if (c.body.sleepState === CANNON.Body.SLEEPING) P.release(c); } else if (d > 85) P.release(c, true); }
+  };
+  // drawn each frame: the ones in sight, the nearest in full
+  P.draw = () => {
+    if (!P.near) return; const me = camera.position; let n = 0, f = 0; const L = P._l || (P._l = []); L.length = 0;
+    M4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); FR.setFromProjectionMatrix(M4);
+    for (const e of PARKED) if (!e.car) { const d = (e.x - me.x) ** 2 + (e.z - me.z) ** 2; if (d < 90000) L.push([d, e.x, 0, e.z, null, e.ry, e.col]); }
+    for (const c of CARS) {
+      const p = c.body.position, d = (p.x - me.x) ** 2 + (p.z - me.z) ** 2, still = !c.by && c.dmg <= 0 && !c.wreck && c.body.sleepState === CANNON.Body.SLEEPING;
+      if (c.kind === 'car') { const far = still && d > 196; c.group.visible = !far; if (far && d < 360000) L.push([d, p.x, p.y, p.z, c, 0, c.col]); }
+      else { const s = still && Math.abs(c.turA) < .01; c.group.visible = !s; c.still.visible = s; if (s) { c.still.quaternion.copy(c.group.quaternion); c.still.position.copy(V4.set(0, -c.S.lift, 0).applyQuaternion(c.group.quaternion)).add(c.group.position); } }
+    }
+    L.sort((a, b) => a[0] - b[0]);
+    for (const [d, x, y, z, c, ry, col] of L) {
+      if (c) { Q4.copy(c.group.quaternion); V4.set(0, -c.S.lift, 0).applyQuaternion(Q4).add(c.group.position); } else { Q4.setFromAxisAngle(UP3, ry); V4.set(x, y, z); }
+      const near = d < 625 && n < 6; if (d > 1600) { SP.center.copy(V4); SP.radius = 3; if (!FR.intersectsSphere(SP)) continue; }
+      M4.compose(V4, Q4, ONE); C4.set(col); if (near) { P.near.setMatrixAt(n, M4); P.near.setColorAt(n++, C4); } else if (f < 64) { P.far.setMatrixAt(f, M4); P.far.setColorAt(f++, C4); }
+    }
+    for (const [m, k] of [[P.near, n], [P.far, f]]) { m.count = k; m.visible = k > 0; if (k) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } }
+    P.nNear = n; P.nFar = f;
+  };
+  P.settle = settle;
+}
+
+// ================= wrecking cars: bullets, blades, fists, bombs and crashes all wear one down. Tyres burst, lamps break, panels drop off;
+// at 100% it catches fire, and a few seconds later it blows up, hurting whoever is near and setting off the cars beside it
+const Wreck = { shells: [], fuse: 5 };
+{
+  const W = Wreck, _p = new THREE.Vector3(), _q = new THREE.Vector3(), _d = new THREE.Vector3(), rA = new CANNON.Vec3(), rB = new CANNON.Vec3(), rR = new CANNON.RaycastResult();
+  const setPaint = (c, body, wheel) => { c.bodyM.material = body; for (const pn of c.panels) pn.m.material = body; if (c.turret) c.turret.material = body; for (const w of c.wheels) if (w.isMesh) w.material = wheel; };
+  // fresh from the factory (fixCar calls this)
+  W.fix = c => { c.wreck = false; c.fire = c.burn = c.wreckT = 0; c.dentQ.length = 0; c.turA = 0; if (c.turret) c.turret.rotation.y = 0; setPaint(c, c.paint, c.K.wheelMat);
+    for (let i = 0; i < 4; i++) { c.flat[i] = c.lost[i] = false; c.wheels[i].visible = true; c.veh.wheelInfos[i].radius = c.S.wheelR; } };
+  W.pop = (c, i, p) => {
+    if (c.flat[i] || c.lost[i] || c.S.track) return; c.flat[i] = true; c.veh.wheelInfos[i].radius = c.S.wheelR * .74; c.body.wakeUp();
+    sfx.pop(p); noise(.5, 'highpass', 2600, 1200, .3 * near(p)); for (let k = 0; k < 8; k++) emit(p, { color: 0xd9d9d6, life: rand(.3, .7), size: rand(.12, .28), grow: 2, vx: rand(-2, 2), vy: rand(.2, 1.6), vz: rand(-2, 2), drag: 2.5, op: .5 });
+    if (c === DRIVE.car) toast('A tyre burst! It pulls to that side now', 'small');
+  };
+  // hurt it at a point p, from direction dir. o.v: how deep the dent, o.r: how far from the point lamps and panels feel it
+  W.hurt = (c, dmg, p, dir, o = {}) => {
+    if (!c || c.wreck) return; const S = c.S, b = c.body; dmg /= S.hp; b.wakeUp();
+    rA.set(p.x, p.y, p.z); b.pointToLocalFrame(rA, rB); const lx = rB.x, ly = rB.y + S.lift, lz = rB.z; b.vectorToLocalFrame(rA.set(dir.x, dir.y, dir.z), rB); const nx = rB.x, ny = rB.y, nz = rB.z;
+    if (o.v && c.dentQ.length < 4) c.dentQ.push([lx, ly, lz, nx, ny, nz, o.v]);
+    if (o.tyre) for (let i = 0; i < 4; i++) { const w = c.K.wheels[i].c; if (Math.hypot(ly - w.y, lz - w.z) < S.wheelR * 1.12 && lx * w.x > 0 && Math.abs(lx) > Math.abs(w.x) - .35) W.pop(c, i, p); }
+    if (c.lamps) for (const L of c.lamps) if (!L.broken && Math.hypot(L.L.c.x - lx, L.L.c.y - ly, L.L.c.z - lz) < (o.r || .3)) { L.broken = true; noise(.18, 'highpass', 4500, 7000, .25 * near(p)); }
+    for (const pn of c.panels) { if (pn.off) continue; const C = pn.q.c, H = pn.q.h, d = Math.hypot(Math.max(0, Math.abs(lx - C.x) - H.x), Math.max(0, Math.abs(ly - C.y) - H.y), Math.max(0, Math.abs(lz - C.z) - H.z));
+      if (d < (o.r || .3)) { pn.hp -= dmg * 1.5; if (pn.hp <= 0) panelOff(c, pn, { n: [dir.x, dir.y, dir.z] }); } }
+    c.dmg = Math.min(100, c.dmg + dmg); c.hitAt = simT; if (c.dmg >= 100) W.ignite(c);
+  };
+  W.bullet = (body, p, dir, w, fall, n) => {
+    const u = body.userData; if (!u) return false; const c = u.car || (u.park && Park.wake(u.park)); if (!c) return false;
+    fxSpark(p, n); sfx.ping(p); W.hurt(c, (w.pellets > 1 ? 2.1 : 5.5) * fall, p, dir, { v: Math.random() < (w.pellets > 1 ? .3 : 1) ? 4.1 : 0, tyre: true }); impulse(c.body, dir, w.imp * fall, p); return true;
+  };
+  W.blade = (body, p, dir, dmg = 9) => { const u = body.userData, c = u && (u.car || (u.park && Park.wake(u.park))); if (!c) return false; fxSpark(p, _d.set(-dir.x, .3, -dir.z).normalize()); sfx.ping(p); sfx.crack(p); W.hurt(c, dmg, p, dir, { v: 5.2, r: .5, tyre: dmg > 6 }); return true; };
+  // the car just in front of you, and where a hand, boot or blade at that height meets it
+  const front = (y, reach) => {
+    const q = player.parts.chest.position, dx = Math.sin(player.yaw), dz = Math.cos(player.yaw), y0 = y + (player.gy > -90 ? player.gy : 0);
+    for (let r = .3; r <= reach; r += .15) { rB.set(q.x + dx * r, y0, q.z + dz * r);
+      for (const c of CARS) { if (c.wreck || c.body.position.distanceTo(q) > 6) continue; c.body.pointToLocalFrame(rB, _cl); const S = c.S; for (const [hx, hy, hz, ox, oy, oz] of S.boxes) if (Math.abs(_cl.x - ox) < hx + .04 && Math.abs(_cl.y - (oy - S.lift)) < hy + .15 && Math.abs(_cl.z - oz) < hz + .04) return { c, p: _p.set(rB.x, y0, rB.z), d: _d.set(dx, 0, dz) }; } }
+    return null;
+  };
+  // a fist or a boot with no one in front of it lands on the car
+  W.fist = kick => {
+    if (!player || player.inCar) return false; const h = front(kick ? .6 : .98, 1.25); if (!h) return false;
+    sfx.thud(kick ? 9 : 6, h.p); noise(.16, 'bandpass', 900, 260, (kick ? .5 : .32) * near(h.p), 1.4); const p = h.p.clone(), d = h.d.clone();
+    W.hurt(h.c, kick ? 4.5 : 2.2, p, d, { v: kick ? 6 : 4.6, r: .4 }); impulse(h.c.body, d, kick ? 90 : 30, p); return true;
+  };
+  W.slash = (reach, dmg) => { if (!player || player.inCar) return false; const h = front(.95, reach + .3); return h ? W.blade(h.c.body, h.p.clone(), h.d.clone(), dmg) : false; };
+  W.blast = (P, R) => {
+    if (typeof CARS === 'undefined') return;
+    for (const e of PARKED) if (!e.car && Math.hypot(e.x - P.x, e.z - P.z) < R + 1 && P.y < 5) Park.wake(e);
+    for (const c of CARS.slice()) {
+      if (c === W.skip) continue; const b = c.body, dx = b.position.x - P.x, dy = b.position.y - P.y, dz = b.position.z - P.z, d = Math.max(.1, Math.hypot(dx, dy, dz) - c.S.len * .5); if (d > R) continue;
+      const f = 1 - d / R, l = Math.hypot(dx, dy, dz) || 1, k = 9 * f * Math.min(1, 900 / c.S.mass); b.wakeUp(); _d.set(dx / l, dy / l, dz / l);
+      if (!c.wreck) { W.hurt(c, 125 * f, _p.set(b.position.x - _d.x * 1.2, b.position.y, b.position.z - _d.z * 1.2), _d, { v: 7 + 6 * f, r: 1.1 }); if (c.fire > 0 && f > .55) c.fire = Math.min(c.fire, rand(.35, 1.3)); }
+      b.velocity.x += _d.x * k; b.velocity.y += (3 + _d.y * 3) * f * Math.min(1, 900 / c.S.mass); b.velocity.z += _d.z * k; b.angularVelocity.x += rand(-2.4, 2.4) * f; b.angularVelocity.z += rand(-2.4, 2.4) * f;
+    }
+  };
+  W.ignite = c => {
+    if (c.fire > 0 || c.wreck) return; c.dead = true; c.fire = W.fuse; const p = c.body.position; noise(.9, 'lowpass', 900, 200, .6 * near(p), .8); alertAll(p, 20, 'bang'); if (player && c !== DRIVE.car && player.parts.pelvis.position.distanceTo(p) < 9) toast('That car is on fire! Get back', 'small');
+    if (c === DRIVE.car) { toast('Your car is on fire! Get out, it is about to blow', 'small'); tone(980, .12, .2, 'square'); }
+  };
+  W.blow = c => {
+    const b = c.body, S = c.S, mine = c === DRIVE.car, p = _p.set(b.position.x, b.position.y + .3, b.position.z).clone(); if (mine) exitCar();
+    c.wreck = true; c.dead = true; c.dmg = 100; c.fire = 0; c.burn = 26; c.wreckT = 0;
+    for (const L of c.lamps || []) L.broken = true;
+    setPaint(c, S.kind === 'car' ? burntMat : burntVC, burntMat);
+    for (const pn of c.panels) if (!pn.off) { panelOff(c, pn, { n: [rand(-1, 1), 0, rand(-1, 1)] }); const v = pn.b.velocity, o = pn.b.position; v.x += (o.x - p.x) * rand(2, 4); v.y += rand(4, 9); v.z += (o.z - p.z) * rand(2, 4); }
+    if (!S.track) { const go = [0, 1, 2, 3].sort(() => Math.random() - .5).slice(0, S.kind === 'car' ? 2 : 1); for (let i = 0; i < 4; i++) { if (go.includes(i)) wheelOff(c, i, p); c.veh.wheelInfos[i].radius = S.wheelR * .45; } }
+    for (let i = 0; i < 3; i++) c.dentQ.push([rand(-.8, .8), rand(.5, 1.2), rand(-1.8, 1.8), rand(-1, 1), -.6, rand(-1, 1), 13]);
+    W.skip = c; explode(p, 7.5 + S.len * .4, 16, mine ? 60 : 80); W.skip = null;
+    b.wakeUp(); const m = Math.min(1, 1100 / S.mass); b.velocity.y += 6.8 * m; b.velocity.x += rand(-1.5, 1.5) * m; b.velocity.z += rand(-1.5, 1.5) * m; b.angularVelocity.set(rand(-3, 3) * m, rand(-1.5, 1.5) * m, rand(-3, 3) * m);
+    for (let i = 0; i < 14; i++) emit(p, { color: i % 3 ? 0x1f1d1c : 0xff9a3c, add: i % 3 === 0, life: rand(1, 2.6), size: rand(.8, 1.7), grow: 2.2, vx: rand(-3, 3), vy: rand(2, 7), vz: rand(-3, 3), drag: 1.1, op: .6 });
+    if (mine && player) { player.addVel(rand(-3, 3), 7, rand(-3, 3)); player.stunFor(2.5); toast('Your car blew up!', 'small'); }
+  };
+  function wheelOff(c, i, p) {
+    const m0 = c.wheels[i]; if (!m0.isMesh || c.lost[i]) return; c.lost[i] = true; m0.updateWorldMatrix(true, false); const m = new THREE.Mesh(m0.geometry, burntMat), S = c.S; m.castShadow = true; m0.getWorldPosition(m.position); m0.getWorldQuaternion(m.quaternion); m0.visible = false; scene.add(m);
+    const b = new CANNON.Body({ mass: 14 * S.wheelR / .37, shape: new CANNON.Sphere(S.wheelR * .9), material: carGround, linearDamping: .12, angularDamping: .12 }); b.position.set(m.position.x, m.position.y + .1, m.position.z); b.quaternion.set(m.quaternion.x, m.quaternion.y, m.quaternion.z, m.quaternion.w);
+    b.velocity.set((m.position.x - p.x) * rand(3, 5), rand(5, 9), (m.position.z - p.z) * rand(3, 5)); b.angularVelocity.set(rand(-9, 9), rand(-3, 3), rand(-9, 9)); world.addBody(b);
+    const pn = { b, m, l: link(m, b), q: { name: 'wheel' } }; pickables.push(m); CARBITS.push({ c, pn, b, m, t: 45 }); while (CARBITS.length > 30) dropBit(CARBITS[0]);
+  }
+  // the tank's gun: a shell that flies almost flat and goes off on whatever it meets
+  const shG = new THREE.CapsuleGeometry(.09, .34, 4, 10).rotateX(Math.PI / 2), shM = new THREE.MeshStandardMaterial({ color: 0xc9a24a, roughness: .35, metalness: .8, emissive: 0xff7a1a, emissiveIntensity: .6 });
+  W.gun = c => {
+    if (!c || !c.turret || c.wreck || c.dead || simT < (c.gunT || 0)) { sfx.click(); return; } c.gunT = simT + 1.3;
+    c.turret.updateWorldMatrix(true, false); const tip = new THREE.Vector3(0, .03, 5.05).applyMatrix4(c.turret.matrixWorld), dir = new THREE.Vector3(0, .035, 1).transformDirection(c.turret.matrixWorld);
+    const m = new THREE.Mesh(shG, shM); m.position.copy(tip); scene.add(m); W.shells.push({ m, v: dir.clone().multiplyScalar(75), t: 4 });
+    for (let i = 0; i < 12; i++) emit(tip, { color: i < 4 ? 0xffc060 : 0xb9b3ab, add: i < 4, star: i === 0, life: i < 4 ? .12 : rand(.6, 1.3), size: i < 4 ? rand(.6, 1.1) : rand(.4, .8), grow: 2, vx: dir.x * rand(2, 9), vy: dir.y * 4 + rand(-.3, .9), vz: dir.z * rand(2, 9), drag: 3, op: .6 });
+    boomLight.position.copy(tip); boomLight.intensity = Math.max(boomLight.intensity, 40); sfx.boom(tip); shake(.25); alertAll(tip, 45, 'boom');
+    c.body.wakeUp(); c.body.velocity.x -= dir.x * .8; c.body.velocity.z -= dir.z * .8; DRIVE.shake = Math.min(1.2, DRIVE.shake + .5);
+  };
+  W.tick = dt => {
+    for (const s of W.shells.slice()) {
+      const p = s.m.position; s.v.y -= 6 * dt; _q.copy(p).addScaledVector(s.v, dt); rA.set(p.x, p.y, p.z); rB.set(_q.x, _q.y, _q.z); rR.reset();
+      const hit = world.raycastClosest(rA, rB, { skipBackfaces: true }, rR); p.copy(_q); s.m.lookAt(_d.copy(p).add(s.v));
+      if (hit || (s.t -= dt) <= 0 || p.y < -.2) { scene.remove(s.m); drop(W.shells, s); if (hit) p.set(rR.hitPointWorld.x, rR.hitPointWorld.y + .15, rR.hitPointWorld.z); explode(p.clone(), 7, 16, 85); }
+      else if (Math.random() < .7) emit(p, { color: 0xc9c5be, life: .5, size: .2, grow: 2, op: .35 });
+    }
+    for (const c of CARS.slice()) {
+      if (c.fire > 0 && (c.fire -= dt) <= 0) { W.blow(c); continue; }
+      if (c.burn > 0) c.burn -= dt;
+      // a wreck is towed away once you've gone, or after a good while when you're not close; a fixed car waits where it used to stand
+      if (c.wreck && !c.entry) { c.wreckT += dt; const q = c.body.position, d = player ? Math.hypot(player.parts.pelvis.position.x - q.x, player.parts.pelvis.position.z - q.z) : 99, h = c.home, dh = player ? Math.hypot(player.parts.pelvis.position.x - h[0], player.parts.pelvis.position.z - h[1]) : 99; if ((d > 85 && dh > 30) || (c.wreckT > 75 && d > 40 && dh > 25)) fixCar(c, h[0], h[1], h[2], true); }
+    }
+  };
+  // flames and smoke, and one dent a frame (each means reshaping the metal)
+  W.frame = (c, dt) => {
+    if (c.dentQ.length) { const q = c.dentQ.shift(); dent(c, _dp3.set(q[0], q[1], q[2]), _dn3.set(q[3], q[4], q[5]), q[6]); }
+    if (c.turret && c.group.visible) { const aimed = c === DRIVE.car ? wrapA(DRIVE.camYaw + DRIVE.lyaw - carYaw(c)) : 0, a = wrapA(aimed - c.turA); c.turA = wrapA(c.turA + clamp(a, -1.5 * dt, 1.5 * dt)); c.turret.rotation.y = c.turA; }
+    const hot = c.fire > 0 || c.burn > 0; if (!hot || camera.position.distanceTo(c.group.position) > 160) return;
+    if ((c.flT = (c.flT ?? 0) - dt) > 0) return; const k = c.fire > 0 ? 1.15 - c.fire / W.fuse * .55 : clamp(c.burn / 14, .25, 1), S = c.S; c.flT = .045;
+    c.group.localToWorld(_p.set(rand(-.7, .7) * S.wheelX, rand(.7, 1.3) - S.lift + (S.kind === 'monster' ? 1 : 0), c.fire > 0 ? S.smoke[2] + rand(-.5, .4) : rand(-1, 1) * S.len * .75));
+    emit(_p, { color: Math.random() < .5 ? 0xff8a1e : 0xffc23c, add: true, life: rand(.25, .55), size: rand(.35, .75) * (.6 + k * .7), grow: .6, vx: rand(-.4, .4), vy: rand(1.6, 3.6), vz: rand(-.4, .4), drag: .6 });
+    if (Math.random() < .5) emit(_p, { color: 0x1c1b1a, life: rand(1.4, 2.8), size: rand(.5, 1) * (.6 + k * .5), grow: 2.2, vx: rand(-.4, .4), vy: rand(2, 4), vz: rand(-.4, .4), drag: .5, op: .5 });
+    if ((c.crT = (c.crT ?? 0) - .045) <= 0) { c.crT = rand(.12, .4); noise(.09, 'bandpass', rand(900, 2400), 500, .1 * near(_p), 2); }
+  };
 }
 
 // ================= the gas station at work: the attendant's rounds, fuel for the cars, money, food from the till, and a
@@ -16307,6 +16589,7 @@ MINI.draw = () => {
   g.setTransform(1, 0, 0, 1, W / 2, H / 2); g.rotate(ang);
   // cars close by, and your marker (pinned to the edge when it's further)
   for (const c of CARS) { const p = c.body.position, dx = (p.x - me.x) * k, dz = (p.z - me.z) * k; if (Math.abs(dx) > W || Math.abs(dz) > W || c === DRIVE.car) continue; g.fillStyle = c.dead ? '#444' : '#d8342c'; g.fillRect(dx - 3 * dpr, dz - 3 * dpr, 6 * dpr, 6 * dpr); }
+  g.fillStyle = 'rgba(245,245,240,.85)'; for (const e of PARKED) { if (e.car) continue; const dx = (e.x - me.x) * k, dz = (e.z - me.z) * k; if (Math.abs(dx) < W && Math.abs(dz) < W) g.fillRect(dx - 2 * dpr, dz - 2 * dpr, 4 * dpr, 4 * dpr); }
   let mk = '';
   if (MAP.pin) {
     let dx = (MAP.pin.x - me.x) * k, dz = (MAP.pin.z - me.z) * k; const L = Math.hypot(dx, dz), lim = W * .44; if (L > lim) { dx *= lim / L; dz *= lim / L; }

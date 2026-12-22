@@ -173,12 +173,12 @@ The people's 3D models are in `flop-lab/models/`, so serve the `flop-lab` folder
   - Everyone within about 18 m stops what they're doing and films you. Each takes out a phone, holds it up with its camera and light toward you, and a blinking REC shows over their head. They keep a few metres back: the curious come closest, the timid stay furthest away.
   - While they film they say things like "I'm getting this!" or "This is going viral!", and they turn to keep you in shot. Each punch keeps them filming. About 10 seconds after the fight ends they put the phone away, sometimes saying they posted it.
   - A gunshot still sends nearby filmers running.
-- You can **drive** the cars. Walk up to one and a yellow **Drive** button appears (or press E); tap it to get in, whatever you're holding.
+- You can **drive every car in the game**: the parked cars along the streets, in the Freshway car park and on the plaza as well as the sports cars, and the plaza's monster truck, bulldozer and tank. Walk up to one and a yellow **Drive** button appears (or press E); tap it to get in, whatever you're holding.
   - The yard's buttons give way to the car's: **◀ ▶** arrows to steer at the lower left, **Gas** and **Brake** pedals and a **Handbrake** at the lower right, a speedometer (km/h, the gear and how damaged the car is) at the top right, and **Get out**, **Respawn**, **View** and **Horn** at the top left. On a computer: W gas, S brake, A and D steer, Space handbrake, H horn, C view, R respawn, E get out.
   - It's a rear-wheel-drive sports car on real suspension: about 4.5 seconds to 100 km/h and a top speed near 140 km/h. Steering gets gentler the faster you go, and it grips about as hard as a real car, so it slides before it rolls. Traction control eases off the power when the back starts to slide, so Gas in a bend doesn't spin you round. Brake hard and it stops; keep holding Brake once stopped and it backs up. The handbrake locks the back wheels so the back slides round, for skids and spins.
   - The camera follows from behind and swings round after the car. View switches between far behind, close behind and a bonnet view, and the camera pulls in when a wall gets in the way. It shakes when you crash.
   - Drag anywhere on the screen to look around the car, up and down too, even while you hold Gas and a steering arrow. Standing still, the view stays where you leave it; once you're driving and have let go for a moment, it swings back behind. In the bonnet view a drag turns your head.
-  - Crashes do damage: the bodywork dents in where it was hit, more the harder the hit, and panels come off: the bumpers, bonnet, boot lid and doors. They lie where they fell and you can pick them up. A hurt engine smokes, grey then black, gets weaker, and dies when the damage reaches 100%. **Respawn** gives you a fixed car, back on its wheels, where you are.
+  - Crashes do damage: the bodywork dents in where it was hit, more the harder the hit, and panels come off: the bumpers, bonnet, boot lid and doors. They lie where they fell and you can pick them up. A hurt engine smokes, grey then black, and gets weaker. **Respawn** gives you a fixed car, back on its wheels, where you are.
   - Hit someone and they go flying. People jump out of the way of a car coming at them, and stop picking fights with you while you're in one.
   - The cars have glossy paint under a clear coat, so the sky and the town shine in it and the dark windows read as glass. The lamps work:
     - headlights come on when someone gets in, and the tail lights with them;
@@ -189,6 +189,15 @@ The people's 3D models are in `flop-lab/models/`, so serve the `flop-lab` folder
   - Each car has made-up number plates front and back (FLP 284 and so on), which go with the bumper if it comes off.
   - The exhausts breathe a little at idle and puff a cloud when you pull away hard; lift off the gas at speed and they bang and spit a flame. Sliding tyres smoke from the wheels that slide.
   - Five cars are parked around the yard and the town. They're Meshy-made models (`flop-lab/models/car.glb`); the wheels, bumpers, bonnet, boot and doors are cut out of the model when the game loads, and rays find the painted lamps, plates and exhausts on the model so the working ones sit right over them.
+  - **You can wreck every car.** Crashes, bullets, blades, fists, kicks, the hammer, bombs and rockets all wear a car down.
+  - Each hit dents the metal where it lands, breaks the lamps beside it and works the nearest panel loose. Shoot a **tyre** and it bursts: the car sinks on that corner, pulls to that side and loses power.
+  - At 100% the car **catches fire**. You get about 5 seconds to jump out (or away) before it **blows up**: panels and wheels fly off, anyone close is thrown, and cars parked beside it can catch fire too.
+  - A burnt-out wreck can't be driven. Once you've gone well away it's cleared, and a fixed car waits where it used to stand.
+- **The big machines:**
+  - The **monster truck** rides high on big soft wheels and climbs over things (about 90 km/h).
+  - The **bulldozer** is slow and very tough, and shoves cars out of the way. It turns on the spot on its tracks.
+  - The **tank** also turns on the spot. Its turret follows wherever you drag the view, and its Horn button becomes **Fire**: a shell that explodes on whatever it hits, every 1.3 seconds.
+- A parked car costs almost nothing: all of them are drawn together from one shared model (a light copy of it further away) in their own colours, and one turns into a real, drivable car only when you walk up to it, drive at it or hit it.
 - A **gas station** stands on the first street into town, to the west, where a tall glass tower used to be: a red canopy over three pumps, a price sign, an ICE freezer, a drinks machine, and a shop with glass doors, shelves of snacks, drinks fridges, a coffee counter and a till.
   - Cars burn **gas** as you drive, more with your foot down. The speedometer shows the tank, a warning pops up at 15%, and an empty car has no power. Respawn keeps whatever was left (at least 10%).
   - Park beside a pump and a green **Fill up** button appears (or press G). Pick Regular ($2.99 a gallon), Plus ($3.49, 4% more power) or Premium ($3.99, 8% more power), and the attendant walks over and fills the tank with the hose. Or get out and use **Pump gas** at the pump yourself. The pump screens count up the dollars and gallons, and the money comes out of your cash as it goes in.
@@ -395,7 +404,7 @@ npm start             # then open http://localhost:8080
 
 - A big concrete test plaza:
   - a 12 m steel tower with stairs and a long slide, a 20 m stone tower, and a brick wall with a door that swings open and eases shut
-  - a boxing ring with bouncy ropes, parked vehicles, and sports cars you can drive
+  - a boxing ring with bouncy ropes, and sports cars, a monster truck, a bulldozer and a tank you can drive
   - a launch pad, a trampoline, a giant fan, a crate stack, a wrecking ball, a spinning sweeper arm and a train
 - A park with trees, rocks, a picnic table, a café table and chairs, a grill, barrels, balls and a push cart. Its lawn sits on a raised dirt edge with grass hanging over it, and its big rocks are mossy boulders.
 - A building site at the south edge of the plaza: a brick wall going up, a sawhorse with a plank, a pallet of bricks, a toolbox, cones and a sign. A pile of parcels by the door.
