@@ -16656,6 +16656,7 @@ function ipRestore() { for (const b of IPB) { b.position.copy(b.ip.cp); b.quater
 // card is up: all of it is drawn once, shadows too, and the proper picture is drawn straight over it before the screen
 // shows either.
 function warmUp() {
+  const later = Mart.ready ? [] : [MART.inner, Mart.group].filter(o => o.parent === scene); for (const o of later) scene.remove(o);
   try {
     vmSparks(); const shown = [], culled = [];
     // (things out of view too: their shapes go to the graphics card now, not when you first turn to face them)
@@ -16670,6 +16671,7 @@ function warmUp() {
     finally { renderer.autoClear = true; for (const o of shown) o.visible = false; for (const o of culled) o.frustumCulled = true; }
     renderView();
   } catch (e) { console.warn('warm-up skipped', e); }
+  for (const o of later) scene.add(o);
 }
 function frame(t) {
   requestAnimationFrame(frame);
