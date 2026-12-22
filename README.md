@@ -280,6 +280,27 @@ Freshway fills a whole block in the west of the town, where two glass towers use
 - **How it's drawn:** the people are copies drawn by the graphics card, like the stadium's crowd. Anyone you talk to, hit, shoot or run into becomes a full person who can answer you, and goes back to shopping when things are calm. Children are never hurt.
 - The twelve new characters (all the staff, the shopper and the senior) were drawn in Higgsfield from the concept sheet and built and rigged in Meshy. They're packed into `mart.glb` with the stadium's parent, child, student and tourist, and the file only loads when you get near the store.
 
+### The ocean
+
+A really big ocean starts behind the yard: 4.4 km wide and over 3 km out to sea, with seven islands. Walk down the boards and over the railway to the beach, or tap Menu and **Go to the beach** (the same button brings you back to town).
+
+- **The beach:** umbrellas and loungers you can sit on, a lifeguard tower, a volleyball net, sandcastles, beach balls that float, palms, crabs, and a long wooden pier with speedboats tied up at the end. Your feet leave prints in the sand.
+- **The water:** real waves that the boats, buoys and swimmers ride on. It's clear over the sand and dark blue over the deep, with breakers and foam where it meets the shore.
+- **Swimming:** wade in and you slow down, then you swim: a front crawl when you move, treading water when you don't.
+  - **Crouch** (Ctrl on a computer) dives. A breath bar shows how long you have left, about 20 seconds, and out of breath you come up by yourself. **Jump** hops you out of the water.
+  - Under water it's blue and hazy, with corals, sea grass, starfish and three schools of fish that part around you.
+  - People who fall in swim too, and anyone knocked out floats.
+- **Speedboats:** six of them, three at the pier and one each at Palm Island, Smoke Island and Lost Island. Stand next to one (or swim up to it) and tap **Drive**. They do about 90 km/h, lift their nose, lean into turns, jump off waves and leave a wake. Get out beside the pier and you step onto it. They can be wrecked like the cars, and then they sink.
+- **Cars** splash in, float a moment, flood and sink. You swim out, and **Respawn** puts the car back on the sand.
+- **The islands:** Palm Island (a hut and a treasure chest), Lighthouse Rock (a lighthouse with a turning beam), Pirate Cove (a shipwreck), Turtle Beach, Smoke Island (a volcano with lava that smokes), Far Palms and Lost Island (a ring of old stones). Five **treasure chests** hide on them, with $150 to $500 each. A cargo ship and three sailboats pass by.
+- **The sea animals** (the shark, dolphin, whale, turtle and gull are Meshy-made models; the fish and crabs are built in the game):
+  - **Dolphins** swim in a pod of five. They race beside your boat, leap, and come to see swimmers.
+  - A **whale** comes up to breathe, blows, and now and then jumps right out of the water.
+  - **Sharks** cruise. Swim far out for long and one circles you, closer and closer to a drumbeat, then bites once and leaves. Get into a boat or onto land, or use **Punch** when it's close and it swims off.
+  - **Turtles** paddle about and rest on Turtle Beach. **Gulls** wheel over the pier and land on the sand until you run at them. **Crabs** scuttle off sideways.
+  - You can **pet** the dolphins and the turtles. None of them ever get hurt.
+- The map shows the sea, the islands, the pier and the bigger animals. Away from the coast none of it is in the physics, so the rest of the world doesn't pay for it.
+
 ### The desert
 
 A sandy desert about half a kilometre long starts just past the east side of town. Drive out along the middle street, or tap Menu and **Go to the desert** (the same button brings you back to town).
