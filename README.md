@@ -271,6 +271,23 @@ Freshway fills a whole block in the west of the town, where two glass towers use
 - **How it's drawn:** the people are copies drawn by the graphics card, like the stadium's crowd. Anyone you talk to, hit, shoot or run into becomes a full person who can answer you, and goes back to shopping when things are calm. Children are never hurt.
 - The twelve new characters (all the staff, the shopper and the senior) were drawn in Higgsfield from the concept sheet and built and rigged in Meshy. They're packed into `mart.glb` with the stadium's parent, child, student and tourist, and the file only loads when you get near the store.
 
+### The desert
+
+A sandy desert about half a kilometre long starts just past the east side of town. Drive out along the middle street, or tap Menu and **Go to the desert** (the same button brings you back to town).
+
+- **The place:** 14 dunes (the big one is 23 m high, and you can walk or drive over it), red striped mesas and pillars, a rock arch wide enough for a car, cacti, dead trees, an oasis with palms and reeds, a camp with two tents and a fire, and the bones of something enormous. Wheel tracks lead from the gate to the oasis.
+- **The animals** (camels, desert foxes, meerkats, vultures and tortoises are Meshy-made models; the rattlesnakes, scorpions and lizards are built in the game):
+  - **Camels** graze, kneel down to rest and drink at the oasis. Annoy one and it spits at you.
+  - **Desert foxes** dig, pounce on things in the sand and sit up to look around. They bolt from anyone running.
+  - **Meerkats** forage round their burrows while one stands guard. Run at them and they all dive underground, then peek out before coming back up.
+  - **Tortoises** plod about. Bump one and it pulls into its shell and slides.
+  - **Vultures** circle, land on the bones and the dead trees, and take off when you come close.
+  - **Rattlesnakes** coil and rattle when you come near; stay and they bite. **Scorpions** raise their tails and sting. **Lizards** do push-ups and dash away.
+  - Crouch or walk up slowly and you can **pet** the camels, foxes, meerkats and tortoises. Like the animals in town, none of them ever get hurt.
+- **The weather:** the wind drifts sand and rolls tumbleweeds, the air turns hazy and warm, and a dust devil wanders about that throws whoever it touches. Cacti prick. Your feet leave prints in the sand and splash in the oasis.
+- **Cars** are carried over the dunes by their wheels, with extra pull uphill in sand.
+- Far from the desert its rocks and animals leave the physics, so the rest of the world doesn't pay for them.
+
 ### The World Cup stadium
 
 Two miles south of the town, at the end of its own road, stands a World Cup stadium about as big as the whole town. It's built from two concept pictures. Drive down the road, or open the Menu and tap **Go to the stadium** (**Back to town** brings you home). Three cars wait in its car parks with full tanks for the drive back.
