@@ -244,6 +244,30 @@ The first building on the left as you walk into town from the plaza is a two-sto
   - You can talk to every one of them with the mic or by typing, like anyone else. They know the lab's rooms and machines: ask one to go to the break room, or to use the healing pod, and they go and do it.
 - **Speed:** only the scientists on a floor you can see move in the physics. The rest rest out of sight while their day goes on, and come back by the stairs or the lift when their next job is near you, so the lab stays quick on phones.
 
+### The Freshway supermarket
+
+Freshway fills a whole block in the west of the town, where two glass towers used to stand: a supermarket with a car park in front and loading docks behind. It's on the map.
+
+- **The building:** an arched sign over sliding glass doors, striped awnings, fruit stands outside and a trolley shelter. Inside are nine rows of shelves with numbered aisles, a produce market, a bakery, a deli, a butcher, dairy and frozen walls, flowers, a service desk and six tills. Behind the staff doors are a staff room, the manager's desk and a warehouse with racks and three dock doors.
+- **200 customers** (shoppers, seniors, parents, children, students and tourists) in different clothes and heights:
+  - They walk in from the street or the car park, take a trolley or a basket, pick things off the shelves, queue, pay, bring the trolley back and go home. Then someone new comes in.
+  - Children stay close to their parent.
+  - They find their way round the shelves, keep clear of each other and step aside for you.
+- **The staff:** a manager, five cashiers and a customer service clerk, three stockers, a forklift driver, a baker, a deli clerk, a butcher, a florist, two security guards, a cleaner, a greeter and a delivery driver.
+  - The shelves really empty as people buy, and the stockers carry boxes from the warehouse to fill them.
+  - A **truck** comes along the back street every couple of minutes and backs up to a dock. The door rolls up and the **forklift** unloads it onto the racks. Both stop if you're in the way.
+- **What you can do** (all with the Use button):
+  - **Trolley** takes one from the rows by the entrance or the shelter. Walk to push it, and **Let go** leaves it. Grab does the same.
+  - **Take** picks the next thing off the shelf you face. It goes in your trolley (up to 30 things), or in your hands (up to 3). The count and the price show next to your money.
+  - **Pay** at a till with a cashier. Food goes in your bag, and **Eat** appears when you're hurt or tired.
+  - Walk out without paying and the alarm goes off, you're wanted for 40 seconds, and security runs after you.
+  - **Take box** in the warehouse, carry it to the shelf under the green arrow and **Fill shelf** for $8.
+  - **Take order** in the warehouse and **Deliver** it to the place marked on the map, for more money the further it is and a tip if you're quick. The box rides along if you get in a car.
+  - **Open till** behind till 6, then **Scan** what customers put on the belt. You're paid for each customer.
+- **When something happens:** a gunshot or an explosion sends the customers running for the doors, and some crouch down first. They leave their trolleys behind, staff hide, and security comes. People come back after a while. With nobody at a till you can take the cash, which makes you wanted.
+- **How it's drawn:** the people are copies drawn by the graphics card, like the stadium's crowd. Anyone you talk to, hit, shoot or run into becomes a full person who can answer you, and goes back to shopping when things are calm. Children are never hurt.
+- The twelve new characters (all the staff, the shopper and the senior) were drawn in Higgsfield from the concept sheet and built and rigged in Meshy. They're packed into `mart.glb` with the stadium's parent, child, student and tourist, and the file only loads when you get near the store.
+
 ### The World Cup stadium
 
 Two miles south of the town, at the end of its own road, stands a World Cup stadium about as big as the whole town. It's built from two concept pictures. Drive down the road, or open the Menu and tap **Go to the stadium** (**Back to town** brings you home). Three cars wait in its car parks with full tanks for the drive back.
