@@ -1482,6 +1482,12 @@ const LAB = {
   X0: -28, Z0: -107, W: 25, D: 45, F2: 4.6, TOP: 8.6, DX: 1040, DZ: -930, BH: 5.2,
   lot: (cx, cz) => Math.abs(cx + 15.5) < .6 && Math.abs(cz + 130) < .6,
 };
+// Freshway, the supermarket: the whole inside of one town block (its two towers are gone)
+const MART = {
+  X0: -109, Z0: -181, W: 58, D: 58,
+  lot: (cx, cz) => cx > -113 && cx < -47 && cz > -243 && cz < -177,
+  near: (x, z, m = 0) => x > -109 - m && x < -51 + m && z > -239 - m && z < -181 + m,
+};
 // ================= the city: a grid of streets south of the plaza, lined with tall buildings you can walk between
 {
   // the same city every visit
@@ -1535,7 +1541,7 @@ const LAB = {
   let CB = null; const cbox = (hx, hy, hz, x, y, z) => CB.addShape(new CANNON.Box(new CANNON.Vec3(hx, hy, hz)), new CANNON.Vec3(x - CB.position.x, y, z - CB.position.z));
   const BUILT = MAPD.built;
   function building(cx, cz, w, d, H) {
-    const s0 = S.length, g0 = G.length, c0 = CB.shapes.length, gone = GAS.lot(cx, cz) || LAB.lot(cx, cz);
+    const s0 = S.length, g0 = G.length, c0 = CB.shapes.length, gone = GAS.lot(cx, cz) || LAB.lot(cx, cz) || MART.lot(cx, cz);
     const glass = H > 52 && rnd() < .72, L = glass ? G : S, c = glass ? pick(GTINT) : pick(TINT), pc = pick(PAR);
     const tiers = H > 70 && rnd() < .65, h1 = tiers ? Math.round(H * rnd(.5, .66) / FLOOR) * FLOOR : H;
     L.push([fac(w, h1, d, cx, h1 / 2, cz), c]); cbox(w / 2, h1 / 2, d / 2, cx, h1 / 2, cz);
@@ -1573,7 +1579,12 @@ const LAB = {
   }
   // the streets: asphalt, pavements round every block, lane lines and zebra crossings, flat on the ground
   const Q = [];
-  const quad = (x0, z0, x1, z1, y, col) => Q.push([Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1), y, new THREE.Color(col)]);
+  const HOLES = { .036: [[-109, -239, -51, -181], [-69.4, -181, -61.6, -176], [-79, -244, -59, -239]], .018: [[-109, -231, -51, -197.7]] };
+  const quad = (x0, z0, x1, z1, y, col) => {
+    let L = [[Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1)]];
+    for (const [a, b, c, d] of HOLES[y] || []) L = L.flatMap(([p, q, r, t]) => { if (a >= r || c <= p || b >= t || d <= q) return [[p, q, r, t]]; const m = Math.max(q, b), n = Math.min(t, d); return [[p, q, r, m], [p, n, r, t], [p, m, a, n], [c, m, r, n]].filter(([e, f, g, h]) => g - e > .001 && h - f > .001); });
+    for (const [p, q, r, t] of L) Q.push([p, q, r, t, y, new THREE.Color(col)]);
+  };
   const ASPH = 0x6b6e72, WALK = 0xd2cfc8, LINE = 0xf4f1e6, YEL = 0xe8c33a;
   { const lx0 = LAB.X0, lx1 = LAB.X0 + LAB.W, lz0 = LAB.Z0 - LAB.D, lz1 = LAB.Z0, xa = Math.min(CITY.x0, CITY.x1), xb = Math.max(CITY.x0, CITY.x1), za = Math.min(CITY.z0, CITY.z1), zb = Math.max(CITY.z0, CITY.z1);
     quad(xa, za, lx0, zb, .018, ASPH); quad(lx1, za, xb, zb, .018, ASPH); quad(lx0, za, lx1, lz0, .018, ASPH); quad(lx0, lz1, lx1, zb, .018, ASPH); }
@@ -1624,7 +1635,7 @@ const LAB = {
     const P = side < 2 ? { x: b.x0 + (b.x1 - b.x0) * u, z: side ? b.z1 + 2.2 : b.z0 - 2.2, ry: Math.PI / 2 + (side ? 0 : Math.PI) }
       : { x: side === 2 ? b.x1 + 2.2 : b.x0 - 2.2, z: b.z0 + (b.z1 - b.z0) * u, ry: side === 2 ? 0 : Math.PI };
     if (parked.some(q => Math.hypot(q.x - P.x, q.z - P.z) < 9)) continue;
-    parked.push(P); const col = pick(CARS); if (P.x > GAS.x0 - 4 && P.x < GAS.x1 + 6 && P.z > GAS.z0 - 4 && P.z < GAS.z1 + 6) continue; sedan(P, col);
+    parked.push(P); const col = pick(CARS); if (P.x > GAS.x0 - 4 && P.x < GAS.x1 + 6 && P.z > GAS.z0 - 4 && P.z < GAS.z1 + 6) continue; if ((P.z > -178 && P.z < -172 && P.x > -73 && P.x < -58) || (P.z < -242 && P.z > -249 && P.x > -84 && P.x < -54)) continue; sedan(P, col);
   }
   CITY.built = BUILT; CITY.blocks = blocks;
 }
@@ -4084,6 +4095,338 @@ Stad.group.visible = false; scene.add(Stad.group); Stad.group.add(Stad.inner);
     if (im2.instanceColor) im2.instanceColor.needsUpdate = true;
   }
 }
+// ================= Freshway, the supermarket, on the block where two glass towers stood: a car park and a zebra crossing out
+// front, a big arched sign over sliding doors, eight aisles, fruit and veg, a bakery, a deli, a butcher, dairy and frozen
+// cabinets, six checkouts, and behind them a staff room and a warehouse with loading docks.
+// Everything is laid out in the store's own metres: u runs east along the front, v runs south from the street, y is up.
+{
+  const X = u => MART.X0 + u, Z = v => MART.Z0 - v; MART.X = X; MART.Z = Z;
+  const B = (u0, u1, y0, y1, v0, v1) => bx(Math.abs(u1 - u0), Math.abs(y1 - y0), Math.abs(v1 - v0), X((u0 + u1) / 2), (y0 + y1) / 2, Z((v0 + v1) / 2));
+  const CY = (r, y0, y1, u, v, seg = 14, r2 = r) => cyl(r, y1 - y0, X(u), (y0 + y1) / 2, Z(v), 0, 0, seg, r2);
+  const BM = (u0, y0, v0, u1, y1, v1, t, t2) => beam(X(u0), y0, Z(v0), X(u1), y1, Z(v1), t, t2);
+  const BALL = (r, u, y, v, sx = 1, sy = 1, sz = 1, seg = 10) => place(new THREE.SphereGeometry(r, seg, Math.max(5, seg >> 1)), X(u), y, Z(v), sx, sy, sz);
+  // ---- walls, shelves and counters: shapes of a few still bodies, one for each part of the block
+  const CS = 14.5, CELLS = new Map(); MART.bodies = []; MART.colList = [];
+  const cellBody = (i, j) => { const k = i + ',' + j; let b = CELLS.get(k); if (!b) { b = new CANNON.Body({ mass: 0, material: stoneMat }); b.position.set(X(i * CS + CS / 2), 0, Z(j * CS + CS / 2)); CELLS.set(k, b); MART.bodies.push(b); } return b; };
+  function col(u0, u1, y0, y1, v0, v1) {
+    if (u0 > u1) [u0, u1] = [u1, u0]; if (v0 > v1) [v0, v1] = [v1, v0]; MART.colList.push([u0, u1, y0, y1, v0, v1]);
+    const c = a => clamp(Math.floor(a / CS), 0, 3);
+    for (let i = c(u0); i <= c(u1 - 1e-6); i++) for (let j = c(v0); j <= c(v1 - 1e-6); j++) {
+      const a = i === 0 ? u0 : Math.max(u0, i * CS), b = i === 3 ? u1 : Math.min(u1, i * CS + CS), p = j === 0 ? v0 : Math.max(v0, j * CS), q = j === 3 ? v1 : Math.min(v1, j * CS + CS);
+      if (b - a > 1e-3 && q - p > 1e-3) { const bd = cellBody(i, j); bd.addShape(new CANNON.Box(new CANNON.Vec3((b - a) / 2, (y1 - y0) / 2, (q - p) / 2)), new CANNON.Vec3(X((a + b) / 2) - bd.position.x, (y0 + y1) / 2, Z((p + q) / 2) - bd.position.z)); }
+    }
+  }
+  // what each kind of surface is gathered in: EXT outside, LI inside (only drawn from close by), LIT glows, G glass, SG and IS pictures
+  const EXT = [], PLT = [], LI = [], LIM = [], LIT = [], ILIT = [], G = [], SG = [], IS = [], CEIL = [], FLOOR = [], PAINT = [];
+  const WHITE = 0xf3f3ee, LIME = 0x8cc63f, GREEN = 0x1f8a3c, DKG = 0x14642c, ORNG = 0xf28a1c, GREY = 0x9aa0a6, DK = 0x3a4148, WOOD = 0xb9824c, WOODD = 0x8a5a30, STEEL = 0xc4cad0, ROOF = 0xa9adb8, YEL = 0xf2c230, BLUE = 0x2f7fd8, CREAM = 0xf7f2e4;
+  // ---- one picture for every sign
+  const AW = 2048, AH = 1024, atC = document.createElement('canvas'); atC.width = AW; atC.height = AH;
+  const AR = { fresh: [0, 0, 1024, 416], logo: [1024, 0, 512, 192], leaf: [1536, 0, 192, 192], snow: [1728, 0, 192, 192], menuB: [1024, 192, 320, 160], menuD: [1344, 192, 320, 160], board: [1664, 192, 256, 160], hours: [1024, 352, 128, 64], in: [1152, 352, 128, 64], out: [1280, 352, 128, 64], clock: [1408, 352, 64, 64] };
+  const DEP = ['PRODUCE', 'BAKERY', 'DELI', 'BUTCHER', 'DAIRY', 'FROZEN', 'FLOWERS', 'CUSTOMER SERVICE', 'STAFF ONLY', 'WAREHOUSE', 'STAFF ROOM', 'CHECKOUT'];
+  DEP.forEach((n, k) => AR['d' + k] = [(k % 4) * 512, 416 + Math.floor(k / 4) * 96, 512, 96]);
+  const AIS = MART.AISLES = [['Cereal', 'Breakfast'], ['Pasta & Rice', 'Sauces'], ['Soup', 'Canned Food'], ['Snacks', 'Sweets'], ['Drinks', 'Juice'], ['Baking', 'Spices'], ['Cleaning', 'Laundry'], ['Paper', 'Pets']];
+  AIS.forEach((n, k) => AR['a' + k] = [k * 128, 704, 128, 160]);
+  for (let k = 0; k < 6; k++) AR['l' + k] = [1024 + k * 96, 704, 96, 96];
+  for (let k = 0; k < 4; k++) AR['p' + k] = [k * 160, 864, 160, 160];
+  for (let k = 0; k < 3; k++) AR['k' + k] = [640 + k * 96, 864, 96, 96];
+  const fnt = (w, s) => `${w} ${s}px "Barlow Condensed", Impact, sans-serif`;
+  const leafP = (g, x, y, s, c1, c2, vein) => { // a leaf that sweeps up to the right
+    g.save(); g.translate(x, y); g.scale(s, s); g.fillStyle = c1; g.beginPath(); g.moveTo(-1, .45); g.bezierCurveTo(-.7, -.35, .2, -.35, 1, -.95); g.bezierCurveTo(.95, .1, .35, .75, -.45, .5); g.bezierCurveTo(-.7, .42, -.85, .42, -1, .45); g.fill();
+    if (c2) { g.fillStyle = c2; g.beginPath(); g.moveTo(-1, .45); g.bezierCurveTo(-.3, .2, .4, -.1, 1, -.95); g.bezierCurveTo(.95, .1, .35, .75, -.45, .5); g.closePath(); g.fill(); }
+    if (vein) { g.strokeStyle = vein; g.lineWidth = .07; g.lineCap = 'round'; g.beginPath(); g.moveTo(-.95, .46); g.bezierCurveTo(-.3, .2, .3, -.05, .8, -.7); g.stroke(); } g.restore(); };
+  function drawAtlas() {
+    const g = atC.getContext('2d'); g.clearRect(0, 0, AW, AH); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+    const T = (s, x, y, f, c, st, lw) => { g.font = f; if (st) { g.strokeStyle = st; g.lineWidth = lw; g.strokeText(s, x, y); } g.fillStyle = c; g.fillText(s, x, y); };
+    // the big sign: Fresh in green, way in orange, a leaf sweeping over it
+    leafP(g, 640, 118, 262, '#7cc142', '#2f9e44', '#e6f7d8');
+    g.fillStyle = '#f28a1c'; g.beginPath(); g.moveTo(200, 196); g.bezierCurveTo(330, 120, 420, 210, 560, 150); g.bezierCurveTo(450, 250, 330, 184, 200, 196); g.fill();
+    g.save(); g.transform(1, 0, -.12, 1, 40, 0); g.font = fnt(900, 286); const w1 = g.measureText('Fresh').width, w2 = g.measureText('way').width, x0 = 512 - (w1 + w2) / 2;
+    g.textAlign = 'left'; T('Fresh', x0, 300, fnt(900, 286), '#1f8a3c', '#ffffff', 26); T('way', x0 + w1, 300, fnt(900, 286), '#f28a1c', '#ffffff', 26);
+    g.strokeStyle = '#1f8a3c'; g.lineWidth = 7; g.font = fnt(900, 286); g.strokeText('Fresh', x0, 300); g.strokeStyle = '#f28a1c'; g.strokeText('way', x0 + w1, 300); g.restore(); g.textAlign = 'center';
+    // the small logo on green, a leaf on green, a snowflake on blue
+    g.fillStyle = '#1f8a3c'; g.fillRect(1024, 0, 512, 192); leafP(g, 1120, 98, 74, '#fff', '#dff3cf', '#1f8a3c'); T('Freshway', 1360, 102, fnt(900, 104), '#fff');
+    { const q = g.createLinearGradient(1536, 0, 1536, 192); q.addColorStop(0, '#5fb548'); q.addColorStop(1, '#1f8a3c'); g.fillStyle = q; g.fillRect(1536, 0, 192, 192); leafP(g, 1632, 104, 74, '#fff', '#e4f6d6', '#1f8a3c'); }
+    { const q = g.createLinearGradient(1728, 0, 1728, 192); q.addColorStop(0, '#4fb0ff'); q.addColorStop(1, '#1b62c8'); g.fillStyle = q; g.fillRect(1728, 0, 192, 192); g.strokeStyle = '#fff'; g.lineWidth = 9; g.lineCap = 'round';
+      for (let k = 0; k < 6; k++) { g.save(); g.translate(1824, 96); g.rotate(k * Math.PI / 3); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -68); g.moveTo(-17, -58); g.lineTo(0, -40); g.lineTo(17, -58); g.moveTo(-14, -32); g.lineTo(0, -18); g.lineTo(14, -32); g.stroke(); g.restore(); } }
+    // menu boards, the staff notice board, small signs
+    const menu = (x, t, rows, c) => { g.fillStyle = '#2b2420'; g.fillRect(x, 192, 320, 160); g.strokeStyle = '#b9824c'; g.lineWidth = 8; g.strokeRect(x + 4, 196, 312, 152); T(t, x + 160, 218, fnt(800, 32), c); g.textAlign = 'left'; rows.forEach(([a, b], i) => { T(a, x + 24, 250 + i * 24, fnt(600, 22), '#fff4dc'); g.textAlign = 'right'; T(b, x + 296, 250 + i * 24, fnt(700, 22), '#ffd75a'); g.textAlign = 'left'; }); g.textAlign = 'center'; };
+    menu(1024, 'FRESH FROM THE OVEN', [['Farm loaf', '3.20'], ['Croissant', '1.40'], ['Cinnamon roll', '1.90'], ['Apple pie', '6.50']], '#ffb45a'); menu(1344, 'DELI COUNTER', [['Smoked ham', '4.10'], ['Aged cheddar', '3.80'], ['Olive mix', '2.60'], ['Club sandwich', '5.40']], '#9fe07a');
+    g.fillStyle = '#c99a62'; g.fillRect(1664, 192, 256, 160); [['#fff', 1680, 206, 66, 58], ['#ffe27a', 1756, 210, 58, 50], ['#c8f0ff', 1826, 204, 76, 64], ['#ffd0dc', 1682, 276, 80, 58], ['#dff3cf', 1776, 274, 60, 62], ['#fff', 1848, 280, 56, 54]].forEach(([c, x, y, w, h]) => { g.fillStyle = c; g.fillRect(x, y, w, h); g.fillStyle = 'rgba(40,50,60,.5)'; for (let q = 0; q < 4; q++) g.fillRect(x + 8, y + 14 + q * 10, w - 16 - (q === 3 ? 18 : 0), 3); g.fillStyle = '#e0352a'; g.beginPath(); g.arc(x + w / 2, y + 5, 4, 0, 7); g.fill(); });
+    g.fillStyle = '#1f8a3c'; g.fillRect(1024, 352, 128, 64); T('OPEN', 1088, 372, fnt(900, 30), '#fff'); T('24 hours', 1088, 400, fnt(700, 22), '#dff3cf');
+    g.fillStyle = '#1f8a3c'; g.fillRect(1152, 352, 128, 64); T('IN', 1216, 386, fnt(900, 54), '#fff'); g.fillStyle = '#e0702a'; g.fillRect(1280, 352, 128, 64); T('OUT', 1344, 386, fnt(900, 54), '#fff');
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(1440, 384, 30, 0, 7); g.fill(); g.strokeStyle = '#2b2e33'; g.lineWidth = 4; g.stroke(); g.beginPath(); g.moveTo(1440, 384); g.lineTo(1440, 364); g.moveTo(1440, 384); g.lineTo(1454, 390); g.stroke();
+    // departments
+    DEP.forEach((n, k) => { const [x, y, w, h] = AR['d' + k], c = k === 5 ? ['#3f9bf0', '#1b62c8'] : k === 1 || k === 2 ? ['#8a5a30', '#6b421f'] : k === 3 ? ['#d8453a', '#a62a22'] : k === 6 ? ['#e86aa0', '#c0427c'] : k >= 8 && k < 11 ? ['#4a525a', '#2f353b'] : ['#4fae4a', '#1f8a3c']; const q = g.createLinearGradient(x, y, x, y + h); q.addColorStop(0, c[0]); q.addColorStop(1, c[1]); g.fillStyle = q; g.fillRect(x, y, w, h); g.fillStyle = k === 5 ? '#bfe2ff' : '#f28a1c'; g.fillRect(x, y + h - 9, w, 9); leafP(g, x + 52, y + 46, 34, '#fff', null, c[1]); T(n, x + 282, y + 47, fnt(900, n.length > 12 ? 52 : 68), '#fff'); });
+    // aisle signs, lane numbers, posters, dock numbers
+    AIS.forEach((n, k) => { const [x, y] = AR['a' + k]; g.fillStyle = '#1f8a3c'; g.fillRect(x, y, 128, 160); g.fillStyle = '#f28a1c'; g.fillRect(x, y + 104, 128, 56); T(String(k + 1), x + 64, y + 56, fnt(900, 104), '#fff'); T(n[0], x + 64, y + 121, fnt(800, 25), '#fff'); T(n[1], x + 64, y + 145, fnt(800, 25), '#fff'); });
+    for (let k = 0; k < 6; k++) { const [x, y] = AR['l' + k]; g.fillStyle = '#1f8a3c'; g.fillRect(x, y, 96, 96); g.fillStyle = '#8cc63f'; g.fillRect(x, y + 84, 96, 12); T(String(k + 1), x + 48, y + 45, fnt(900, 82), '#fff'); }
+    [['FRESH', 'DEALS', '#e0352a'], ['2 FOR 1', 'FRUIT', '#f28a1c'], ['SAVE', '20%', '#1f8a3c'], ['LOCAL', 'FARMS', '#7a4fc0']].forEach(([a, b, c], k) => { const [x, y] = AR['p' + k]; g.fillStyle = '#fff'; g.fillRect(x, y, 160, 160); g.fillStyle = c; g.fillRect(x + 6, y + 6, 148, 148); T(a, x + 80, y + 54, fnt(900, 50), '#fff'); T(b, x + 80, y + 106, fnt(900, 56), '#ffe27a'); });
+    for (let k = 0; k < 3; k++) { const [x, y] = AR['k' + k]; g.fillStyle = '#f2c230'; g.fillRect(x, y, 96, 96); T(String(k + 1), x + 48, y + 50, fnt(900, 84), '#23262b'); }
+  }
+  drawAtlas(); const atlas = new THREE.CanvasTexture(atC); atlas.colorSpace = THREE.SRGBColorSpace; atlas.anisotropy = 4;
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { drawAtlas(); atlas.needsUpdate = true; });
+  const quv = (g, [x, y, w, h], W = AW, H = AH) => { const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (x + 1 + uv.getX(i) * (w - 2)) / W, 1 - (y + 1 + (1 - uv.getY(i)) * (h - 2)) / H); return g; };
+  // a sign: ry 0 faces the street, PI the back, PI/2 east, -PI/2 west
+  const SQ = (n, w, h, u, y, v, ry, list = IS) => list.push([place(quv(new THREE.PlaneGeometry(w, h), AR[n]), X(u), y, Z(v), 1, 1, 1, 0, ry, 0), 0xffffff]);
+  const inner = MART.inner = new THREE.Group(); scene.add(inner);
+  const H = 7, V0 = 19.5, V1 = 50, U0 = 2, U1 = 56;
+
+  // ================= outside: the car park
+  const stripe = (u0, u1, v0, v1, c = 0xf4f1e6) => PAINT.push([place(new THREE.PlaneGeometry(Math.abs(u1 - u0), Math.abs(v1 - v0)), X((u0 + u1) / 2), .034, Z((v0 + v1) / 2), 1, 1, 1, -Math.PI / 2), c]);
+  for (const [a, b] of [[1, 6], [11.4, 16.2]]) { for (let i = 0; i <= 8; i++) stripe(2.95 + i * 2.8, 3.05 + i * 2.8, a, b); for (let i = 0; i <= 3; i++) stripe(47.95 + i * 2.8 - .1, 48.05 + i * 2.8 - .1, a, b); }
+  for (let i = 0; i < 9; i++) stripe(27, 31, .4 + i * 1.8, 1.4 + i * 1.8);
+  for (const [u, v, d] of [[43.6, 3, 1], [12, 8.7, 0], [20, 8.7, 0], [51, 8.7, 0]]) { if (d) { stripe(u - .1, u + .1, v - 1, v + .6); } else stripe(u - .9, u + .7, v - .1, v + .1); }
+  // the wide pavement in front of the doors, and the kerbs
+  FLOOR.push([B(0, 58, -.02, .035, 16.7, V0), 0xe2ddd2]); FLOOR.push([B(0, 2, -.02, .033, V0, 58), 0xd2cfc8], [B(56, 58, -.02, .033, V0, 58), 0xd2cfc8]);
+  const flowerBed = (u0, u1, v0, v1) => { EXT.push([B(u0, u1, 0, .32, v0, v1), 0xcfc9bd]); PLT.push([B(u0 + .12, u1 - .12, .3, .36, v0 + .12, v1 - .12), 0x5a4230]); col(u0, u1, 0, .32, v0, v1);
+    const n = Math.round((u1 - u0) * (v1 - v0) * 2.4); for (let i = 0; i < n; i++) { const u = rand(u0 + .3, u1 - .3), v = rand(v0 + .25, v1 - .25), r = rand(.2, .32); PLT.push([place(leafBall(r, 1, i + 3), X(u), .42 + r * .5, Z(v)), i % 2 ? 0x4c9a35 : 0x6bb548]); for (let q = 0; q < 4; q++) PLT.push([BALL(.055, u + rand(-r, r) * .8, .5 + r * 1.25 + rand(-.04, .06), v + rand(-r, r) * .8, 1, 1, 1, 6), [0xf27ab4, 0xe84a9a, 0xffc2dd, 0xffe27a][(i + q) % 4]]); } };
+  flowerBed(.4, 2.4, 1, 6); flowerBed(.4, 2.4, 11.4, 16.2); flowerBed(25.7, 26.6, 1, 6); flowerBed(25.7, 26.6, 11.4, 16.2); flowerBed(31.4, 36, 1, 3); flowerBed(56.6, 57.8, 1, 16);
+  const tree = (u, v, s = 1) => { PLT.push([CY(.16 * s, 0, 1.9 * s, u, v, 8, .2 * s), 0x7a5230]); [[0, 2.7, 0, 1.15], [.6, 2.35, .3, .8], [-.55, 2.4, -.25, .85], [.1, 3.45, -.1, .75]].forEach(([a, y, b, r], i) => PLT.push([place(leafBall(r * s, 1, i + u * 3), X(u + a * s), y * s, Z(v + b * s)), i % 2 ? 0x5fae3c : 0x4a9433])); col(u - .18, u + .18, 0, 2, v - .18, v + .18); };
+  tree(1.4, 8.7, 1); tree(33.6, 2, 1.1); tree(57.2, 8.7, .95); tree(-.7, 24, .95); tree(-.7, 37, 1); tree(58.7, 27, .95); tree(58.7, 40, 1); tree(-.7, 47, .9);
+  // lamps, bollards, benches, a trolley shelter
+  for (const [u, v] of [[14, 8.7], [36.8, 8.7]]) { EXT.push([CY(.09, 0, 5.2, u, v, 8, .13), DK], [B(u - .8, u + .8, 5.1, 5.2, v - .08, v + .08), DK]); for (const s of [-1, 1]) LIT.push([B(u + s * .7 - .3, u + s * .7 + .3, 4.98, 5.1, v - .16, v + .16), 0xfff4d6]); col(u - .12, u + .12, 0, 5, v - .12, v + .12); }
+  for (let i = 0; i < 5; i++) { const u = 23 + i * 3; if (i === 2) continue; EXT.push([CY(.09, 0, .85, u, 17.05, 10), DK]); LIT.push([CY(.095, .7, .78, u, 17.05, 10), 0xffd75a]); col(u - .1, u + .1, 0, .9, 16.95, 17.15); }
+  { // the shelter where trolleys are brought back
+    const [a, b, p, q] = [37.6, 40.2, 11.6, 15.8]; for (const u of [a, b]) for (const v of [p, q]) EXT.push([CY(.05, 0, 2.3, u, v, 8), GREY]); EXT.push([B(a - .2, b + .2, 2.3, 2.4, p - .2, q + .2), LIME]);
+    for (const u of [a, b]) { EXT.push([B(u - .03, u + .03, .75, .82, p, q), STEEL], [B(u - .03, u + .03, .4, .46, p, q), STEEL]); col(u - .06, u + .06, 0, 1, p, q); } SQ('leaf', .8, .8, (a + b) / 2, 1.9, p - .22, 0, SG); }
+  // cars that people came in
+  { const CC = [0xe8761f, 0x8cc63f, 0xe8e8ea, 0x4a9fe8, 0xc8302a, 0x2a2c30, 0xf2c230, 0x7a4fc0]; MART.CARS = [];
+    [[0, 0], [1, 0], [3, 0], [4, 0], [6, 0], [7, 0], [1, 1], [2, 1], [4, 1], [5, 1], [7, 1], [9, 0], [10, 1]].forEach(([i, r], k) => { const u = i < 8 ? 4.4 + i * 2.8 : 49.3 + (i - 9) * 2.8, v = r ? 13.8 : 3.5; sedan({ x: X(u), z: Z(v), ry: r ? Math.PI : 0 }, CC[k % 8]); MART.colList.push([u - .95, u + .95, 0, 1.5, v - 2.25, v + 2.25]); MART.CARS.push([u + 1.25, r ? 11.1 : 6.4]); }); }
+
+  // ================= the building
+  FLOOR.push([B(U0, U1, -.03, .03, V0, V1), 0]); const mainFloor = FLOOR.pop();
+  // a wall with holes in it: along u (at v0..v1) or along v; holes are [from, to, bottom, top]
+  const wallU = (list, c, u0, u1, y0, y1, v0, v1, holes = [], solid = true) => { let a = u0; for (const [h0, h1, b, t] of [...holes].sort((p, q) => p[0] - q[0])) { if (h0 > a) { list.push([B(a, h0, y0, y1, v0, v1), c]); if (solid) col(a, h0, y0, y1, v0, v1); } if (b > y0) { list.push([B(h0, h1, y0, b, v0, v1), c]); if (solid) col(h0, h1, y0, b, v0, v1); } if (t < y1) { list.push([B(h0, h1, t, y1, v0, v1), c]); if (solid) col(h0, h1, t, y1, v0, v1); } a = h1; } if (a < u1) { list.push([B(a, u1, y0, y1, v0, v1), c]); if (solid) col(a, u1, y0, y1, v0, v1); } };
+  const wallV = (list, c, v0, v1, y0, y1, u0, u1, holes = [], solid = true) => { let a = v0; const put = (p, q, b, t) => { list.push([B(u0, u1, b, t, p, q), c]); if (solid) col(u0, u1, b, t, p, q); }; for (const [h0, h1, b, t] of [...holes].sort((p, q) => p[0] - q[0])) { if (h0 > a) put(a, h0, y0, y1); if (b > y0) put(h0, h1, y0, b); if (t < y1) put(h0, h1, t, y1); a = h1; } if (a < v1) put(a, v1, y0, y1); };
+  const pane = (u0, u1, y0, y1, v) => { G.push([B(u0, u1, y0, y1, v - .02, v + .02), 0xffffff]); };
+  const paneV = (v0, v1, y0, y1, u) => { G.push([B(u - .02, u + .02, y0, y1, v0, v1), 0xffffff]); };
+  const FWIN = [[3, 7.5], [8, 12.5], [13, 17.5], [18, 21.6], [36.6, 40.6], [41.1, 45.3], [45.8, 50], [50.5, 55]];
+  wallU(EXT, WHITE, U0, 22, 0, H, V0, V0 + .3, FWIN.slice(0, 4).map(([a, b]) => [a, b, .45, 4.1])); wallU(EXT, WHITE, 36, U1, 0, H, V0, V0 + .3, FWIN.slice(4).map(([a, b]) => [a, b, .45, 4.1]));
+  FWIN.forEach(([a, b], i) => { pane(a, b, .45, 4.1, V0 + .15); col(a, b, .45, 4.1, V0 + .1, V0 + .2); const m = (a + b) / 2; EXT.push([B(m - .04, m + .04, .45, 4.1, V0 - .02, V0 + .2), DKG], [B(a, b, 2.9, 2.98, V0 - .02, V0 + .2), DKG], [B(a - .08, a + .02, .4, 4.15, V0 - .06, V0 + .22), DKG], [B(b - .02, b + .08, .4, 4.15, V0 - .06, V0 + .22), DKG]);
+    // awnings, orange and green by turns
+    const c = i % 3 === 1 ? LIME : ORNG, c2 = i % 3 === 1 ? 0xb6e07a : 0xffb45a, n = Math.round((b - a + .5) / .55), w = (b - a + .5) / n; for (let k = 0; k < n; k++) { const u = a - .25 + w * (k + .5); EXT.push([bx(w, .06, 1.7, X(u), 3.72, Z(V0 - .78), .42), k % 2 ? c2 : c], [B(u - w / 2, u + w / 2, 3.1, 3.4, V0 - 1.58, V0 - 1.53), k % 2 ? c2 : c]); }
+    if (i % 2 === 0) SQ('p' + (i >> 1), .9, .9, a + .8, 1.4, V0 + .1, 0, SG); });
+  // the bands along the top, all the way round
+  const band = (y0, y1, c, o) => EXT.push([B(U0 - o, 22, y0, y1, V0 - o, V0 + .05), c], [B(36, U1 + o, y0, y1, V0 - o, V0 + .05), c], [B(U0 - o, U0 + .05, y0, y1, V0, V1), c], [B(U1 - .05, U1 + o, y0, y1, V0, V1), c], [B(U0 - o, U1 + o, y0, y1, V1 - .05, V1 + o), c]);
+  band(4.35, 4.6, ORNG, .06); band(6.35, 7.75, LIME, .14); band(7.62, 7.85, 0xdff0b8, .22); band(0, .42, GREY, .05);
+  // the green piers at the corners and along the front
+  for (const [a, b] of [[U0 - .12, U0 + .9], [U1 - .9, U1 + .12]]) { EXT.push([B(a, b, 0, 6.35, V0 - .18, V0 + .1), DKG]); LIT.push([B((a + b) / 2 - .1, (a + b) / 2 + .1, 3.4, 4.6, V0 - .26, V0 - .18), 0xfff1c8]); }
+  // side and back walls: high windows, small shop windows by the front, dock doors at the back
+  const HI = []; for (let v = 21; v < 43; v += 3.6) HI.push([v, v + 3, 4.8, 6.2]);
+  wallV(EXT, WHITE, V0 + .3, V1, 0, H, U0, U0 + .3, HI); wallV(EXT, WHITE, V0 + .3, V1, 0, H, U1 - .3, U1, HI);
+  for (const [a, b] of HI) for (const u of [U0 + .15, U1 - .15]) { paneV(a, b, 4.8, 6.2, u); col(u - .05, u + .05, 4.8, 6.2, a, b); EXT.push([B(u - .17, u + .17, 4.8, 6.2, (a + b) / 2 - .04, (a + b) / 2 + .04), GREY]); }
+  const DOCKS = MART.DOCKS = [[33, 36.5], [38, 41.5], [43, 46.5]];
+  wallU(EXT, WHITE, U0 + .3, U1 - .3, 0, H, V1 - .3, V1, [...DOCKS.map(([a, b]) => [a, b, 0, 3.7]), [24, 25.1, 0, 2.3]]);
+  DOCKS.forEach(([a, b], k) => { EXT.push([B(a - .25, a, 0, 3.95, V1 - .1, V1 + .14), DK], [B(b, b + .25, 0, 3.95, V1 - .1, V1 + .14), DK], [B(a - .25, b + .25, 3.7, 4.0, V1 - .1, V1 + .14), DK]); SQ('k' + k, 1, 1, (a + b) / 2, 5.45, V1 + .02, Math.PI, SG);
+    for (const u of [a - .5, b + .5]) { EXT.push([CY(.12, 0, 1.05, u, V1 + .9, 10), YEL], [CY(.125, .5, .7, u, V1 + .9, 10), DK]); col(u - .13, u + .13, 0, 1.1, V1 + .77, V1 + 1.03); } });
+  // the staff's back door (stays shut) and steps of pipes and lamps on the back wall
+  EXT.push([B(24, 25.1, 0, 2.3, V1 - .2, V1 - .1), GREEN]); col(24, 25.1, 0, 2.3, V1 - .3, V1); LIT.push([B(24.3, 24.8, 2.45, 2.6, V1, V1 + .12), 0xfff1c8]); SQ('logo', 5.4, 2, 14, 3, V1 + .03, Math.PI, SG); SQ('logo', 5.4, 2, U0 - .03, 3.1, 31, -Math.PI / 2, SG); SQ('logo', 5.4, 2, U1 + .03, 3.1, 31, Math.PI / 2, SG);
+  EXT.push([B(52, 54.4, 0, 1.5, V1 + .3, V1 + 1.8), 0x2f6b3c], [B(51.9, 54.5, 1.5, 1.62, V1 + .2, V1 + 1.9), 0x22502c]); col(52, 54.4, 0, 1.6, V1 + .3, V1 + 1.8); // a skip
+  for (const v of [22.5]) for (const [u, s] of [[U0, -1], [U1, 1]]) EXT.push([bx(1.5, .06, 5, X(u + s * .7), 3.5, Z(v + 1), 0, 0, -s * .35), ORNG]);
+  // the roof, its machines and the edge
+  EXT.push([B(U0, U1, H, H + .3, V0, V1), ROOF]); col(U0, U1, H, H + .3, V0, V1);
+  for (const [u, v] of [[8, 25], [8, 36], [17, 31], [17, 43], [29, 33], [41, 25], [41, 36], [50, 30], [50, 43]]) { EXT.push([B(u - 1.1, u + 1.1, H + .3, H + 1.5, v - .9, v + .9), 0xd8dadf], [B(u - 1.2, u + 1.2, H + 1.5, H + 1.6, v - 1, v + 1), GREY], [CY(.6, H + 1.6, H + 1.72, u, v, 16), DK]); for (let q = 0; q < 4; q++) EXT.push([B(u - .9, u + .9, H + .55 + q * .2, H + .62 + q * .2, v - .94, v - .9), GREY]); }
+  // ---- the entrance: green piers, an orange canopy, the arched sign
+  for (const [a, b] of [[22, 23.8], [34.2, 36]]) { EXT.push([B(a, b, 0, 8.6, V0 - .7, V0 + .3), DKG], [B(a - .1, b + .1, 8.6, 8.85, V0 - .8, V0 + .4), LIME]); col(a, b, 0, 8.6, V0 - .7, V0 + .3); LIT.push([B((a + b) / 2 - .16, (a + b) / 2 + .16, 3.6, 5.4, V0 - .82, V0 - .7), 0xfff1c8]); SQ('leaf', 1, 1, (a + b) / 2, 2.4, V0 - .72, 0, SG); }
+  { const arch = (w, y0, y1, top, d) => { const s = new THREE.Shape(); s.moveTo(-w / 2, y0); s.lineTo(w / 2, y0); s.lineTo(w / 2, y1); s.quadraticCurveTo(w * .36, top, 0, top); s.quadraticCurveTo(-w * .36, top, -w / 2, y1); s.closePath(); return new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false, curveSegments: 14 }); };
+    EXT.push([place(arch(12.6, 4.4, 8.2, 12.1, .9), X(29), 0, Z(V0 + .35)), LIME], [place(arch(11.4, 4.6, 7.9, 11.3, .3), X(29), 0, Z(V0 - .5)), CREAM]); col(22.8, 35.2, 4.4, 9.5, V0 - .8, V0 + .35);
+    EXT.push([B(23.6, 34.4, 3.9, 4.4, V0 - 1.7, V0 + .3), ORNG], [B(23.6, 34.4, 4.36, 4.46, V0 - 1.75, V0 + .3), 0xffb45a]); col(23.6, 34.4, 3.9, 4.4, V0 - 1.7, V0 + .3); SQ('fresh', 10.2, 4.15, 29, 7.5, V0 - .83, 0, SG);
+    for (let i = 0; i < 6; i++) LIT.push([B(24.6 + i * 1.7, 25.2 + i * 1.7, 3.86, 3.9, V0 - 1.1, V0 - .7), 0xfff4d6]); }
+  // the glass front around the two sliding doors (IN on the left, OUT on the right)
+  for (const [a, b] of [[23.8, 25], [28.6, 29.4], [33, 34.2]]) { pane(a, b, 0, 3.2, V0 + .15); col(a, b, 0, 3.2, V0 + .05, V0 + .25); EXT.push([B(a, a + .08, 0, 3.2, V0, V0 + .3), DKG], [B(b - .08, b, 0, 3.2, V0, V0 + .3), DKG]); }
+  EXT.push([B(23.8, 34.2, 3.2, 3.32, V0, V0 + .3), DKG]); pane(23.8, 34.2, 3.32, 3.9, V0 + .15); SQ('in', 1, .5, 26.8, 3.6, V0 + .05, 0, SG); SQ('out', 1, .5, 31.2, 3.6, V0 + .05, 0, SG); SQ('hours', .8, .4, 29, 1.7, V0 + .05, 0, SG);
+  EXT.push([B(25, 28.6, .03, .045, V0 - 1.2, V0 + 1.6), 0x4a5058], [B(29.4, 33, .03, .045, V0 - 1.2, V0 + 1.6), 0x4a5058]); // the mats
+  MART.doors = [[25, 28.6, 'in'], [29.4, 33, 'out']].map(([a, b, n]) => {
+    const m = (a + b) / 2, hw = (b - a) / 4, D = { n, u: m, k: 0, goal: 0, hold: 0, open: false, hw, panels: [] };
+    for (const s of [-1, 1]) { const g = new THREE.Group(); scene.add(g); const f = bake([[bx(hw * 2, .1, .05, 0, .05, 0), DKG], [bx(hw * 2, .1, .05, 0, 3.12, 0), DKG], [bx(.07, 3.17, .05, -hw + .035, 1.58, 0), DKG], [bx(.07, 3.17, .05, hw - .035, 1.58, 0), DKG], [bx(hw * 2 - .1, .14, .03, 0, 1.15, 0), LIME]]); mesh(f, pmat(.5), 0, 0, 0, false, g); D.glassG = D.glassG || []; D.glassG.push(g); g.position.set(X(m + s * hw), 0, Z(V0 + .32)); D.panels.push([g, m + s * hw, s]); }
+    D.blk = new CANNON.Body({ mass: 0, material: stoneMat }); D.blk.addShape(new CANNON.Box(new CANNON.Vec3(hw * 2, 1.6, .06))); D.blk.position.set(X(m), 1.6, Z(V0 + .32)); world.addBody(D.blk); return D;
+  });
+  // ---- outside the windows: fruit stands, planters, a row of trolleys (see carts)
+  const FRUITS = MART.FRUITS = []; // [u, y, v, r, sx, sy, sz, colour, section]
+  const crate = (list, u, v, w, d, y, tilt, kind, sec) => { // a wooden box of fruit on a slope
+    list.push([bx(w, .05, d, X(u), y, Z(v), tilt), WOODD], [bx(w, .16, .04, X(u), y + .06 - Math.sin(tilt) * d / 2, Z(v) + Math.cos(tilt) * d / 2, tilt), WOOD], [bx(w, .16, .04, X(u), y + .06 + Math.sin(tilt) * d / 2, Z(v) - Math.cos(tilt) * d / 2, tilt), WOOD], [bx(.04, .16, d, X(u - w / 2), y + .06, Z(v), tilt), WOOD], [bx(.04, .16, d, X(u + w / 2), y + .06, Z(v), tilt), WOOD]);
+    const K = FR[kind], nx = Math.max(2, Math.floor(w / (K.r * 2.05 * (K.sx || 1)))), nz = Math.max(2, Math.floor(d / (K.r * 2.05 * (K.sz || 1))));
+    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const a = -w / 2 + w * (i + .5) / nx, b = -d / 2 + d * (j + .5) / nz; FRUITS.push([u + a + rand(-.01, .01), y + .06 + K.r * (K.sy || 1) * .8 - Math.sin(tilt) * b + rand(0, .05), v - b * Math.cos(tilt), K.r, K.sx || 1, K.sy || 1, K.sz || 1, K.c[(i + j * 2) % K.c.length], sec]); } };
+  const FR = { apple: { r: .055, c: [0xd8262a, 0xe8383a, 0xc01f26] }, green: { r: .055, c: [0x8cd03a, 0x9fdc4a, 0x7cc02e] }, orange: { r: .06, c: [0xff9a1f, 0xffa733, 0xf58a10] }, lemon: { r: .05, sx: 1.3, c: [0xffe03a, 0xffea6a] }, tomato: { r: .05, sy: .85, c: [0xe8352a, 0xf04a34] }, melon: { r: .13, c: [0x3f9a3a, 0x57b04a] }, plum: { r: .045, c: [0x6a2a8a, 0x7d3aa0] }, lettuce: { r: .11, sy: .75, c: [0x7fd04a, 0x9be060, 0x68ba3a] }, broc: { r: .085, c: [0x2f8a34, 0x3f9f40] }, potato: { r: .06, sx: 1.25, sy: .8, c: [0xc99a5a, 0xb98a4c] }, aub: { r: .055, sz: 2, c: [0x4a1f6a, 0x5a2a7d] }, carrot: { r: .035, sz: 3.2, c: [0xff7f1f, 0xf5921f] }, banana: { r: .04, sz: 2.8, c: [0xffe14a, 0xffd22a] }, pepper: { r: .06, sy: 1.15, c: [0xe8302a, 0xffc21f, 0x3fae3a] }, onion: { r: .055, c: [0xd8a45a, 0xe8c08a] }, pine: { r: .085, sy: 1.5, c: [0xd89a2a, 0xe0aa3a] } };
+  MART.SECS = []; MART.UNITS = [];
+  let secN = 0; const section = o => { o.i = secN++; o.stock = 1; o.units = []; o.fr = []; MART.SECS.push(o); return o; };
+  { const kinds = ['apple', 'orange', 'green', 'lemon', 'tomato', 'melon']; for (const [u0, u1] of [[3.4, 8.4], [12.2, 17.2]]) { EXT.push([B(u0, u1, 0, .5, 18.3, 19.2), WOOD]); for (let q = 0; q < 6; q++) EXT.push([B(u0 + q * (u1 - u0) / 5 - .04, u0 + q * (u1 - u0) / 5 + .04, 0, .74, 18.24, 18.3), WOODD]); col(u0, u1, 0, .8, 18.25, 19.3); const S = section({ dept: 'stand', name: 'fruit', u: (u0 + u1) / 2, v: 17.75, yaw: Math.PI, w: 4, items: [['Apples', 2.4], ['Oranges', 2.8], ['Lemons', 1.9]] }); kinds.forEach((k, i) => crate(EXT, u0 + (i + .5) * (u1 - u0) / 6, 18.75, (u1 - u0) / 6 - .06, .84, .66, .3, k, S)); } }
+  const planter = (u, v, s = 1) => { EXT.push([place(new THREE.BoxGeometry(.9 * s, .75 * s, .9 * s), X(u), .375 * s, Z(v)), 0xd8702a], [B(u - .5 * s, u + .5 * s, .7 * s, .8 * s, v - .5 * s, v + .5 * s), 0xe88a3a]); PLT.push([place(leafBall(.55 * s, 1, u), X(u), 1.2 * s, Z(v)), 0x5fae3c]); for (let q = 0; q < 8; q++) PLT.push([BALL(.06, u + rand(-.4, .4), 1.35 * s + rand(-.1, .25), v - rand(.1, .4), 1, 1, 1, 6), q % 2 ? 0xffd75a : 0xf27ab4]); col(u - .45 * s, u + .45 * s, 0, 1.2, v - .45 * s, v + .45 * s); };
+  planter(21.2, 18.7); planter(36.9, 18.7); planter(54.8, 18.7, .9); planter(10.3, 18.8, .8);
+
+  // ================= inside
+  // columns with an orange band, the ceiling's steel, the lights
+  for (const u of [20, 32, 44]) for (const v of [29, 37.95]) { LI.push([B(u - .32, u + .32, 0, H - .1, v - .32, v + .32), WHITE], [B(u - .36, u + .36, 0, 1.1, v - .36, v + .36), LIME], [B(u - .36, u + .36, 3.4, 4, v - .36, v + .36), ORNG]); col(u - .34, u + .34, 0, H, v - .34, v + .34); }
+  CEIL.push([place(new THREE.PlaneGeometry(U1 - U0 - .6, 43.35 - V0 - .3), X(29), H - .03, Z((V0 + .3 + 43.35) / 2), 1, 1, 1, Math.PI / 2), 0xdfe3e8]); CEIL.push([place(new THREE.PlaneGeometry(U1 - U0 - .6, 6.3), X(29), H - .03, Z(46.6), 1, 1, 1, Math.PI / 2), 0xc8ccd2]);
+  for (let v = 22; v < 43; v += 4) { LIM.push([B(U0 + .3, U1 - .3, 6.72, 6.8, v - .05, v + .05), 0xf2f4f6], [B(U0 + .3, U1 - .3, 5.95, 6.02, v - .05, v + .05), 0xf2f4f6]); for (let u = 3; u < 55; u += 1.7) LIM.push([BM(u, 5.99, v, u + .85, 6.75, v, .045), 0xe6e9ec], [BM(u + .85, 6.75, v, u + 1.7, 5.99, v, .045), 0xe6e9ec]); }
+  for (let v = 24; v < 43; v += 4) for (let u = 6; u < 55; u += 6) { ILIT.push([B(u - 1.3, u + 1.3, 5.7, 5.76, v - .13, v + .13), 0xffffff]); LIM.push([B(u - 1.35, u + 1.35, 5.76, 5.84, v - .17, v + .17), 0xd8dce0], [B(u - .02, u + .02, 5.84, 6.9, v - .02, v + .02), 0xb8bcc0]); }
+  // green band round the walls with leaves, department names
+  LI.push([B(U0 + .3, U0 + .36, 3.3, 4.6, V0 + .3, 43.2), GREEN], [B(U1 - .36, U1 - .3, 3.3, 4.6, V0 + .3, 43.2), GREEN], [B(U0 + .3, U0 + .37, 3.22, 3.34, V0 + .3, 43.2), ORNG], [B(U1 - .37, U1 - .3, 3.22, 3.34, V0 + .3, 43.2), ORNG], [B(U0 + .3, U1 - .3, 4.3, 5.6, 43.12, 43.2), GREEN], [B(U0 + .3, U1 - .3, 4.2, 4.32, 43.1, 43.2), ORNG]);
+  for (const v of [24, 31, 38]) { SQ('leaf', 1.2, 1.2, U0 + .38, 3.95, v, Math.PI / 2); SQ('leaf', 1.2, 1.2, U1 - .38, 3.95, v, -Math.PI / 2); }
+  SQ('d0', 5, .94, U0 + .39, 3.95, 27.6, Math.PI / 2); SQ('d6', 3.6, .68, U0 + .39, 3.95, 21.7, Math.PI / 2);
+  // the wall between the shop and the back rooms: a doorway for the staff, a wide one to the warehouse
+  wallU(LI, WHITE, U0 + .3, U1 - .3, 0, H, 43.2, 43.45, [[14, 16, 0, 2.5], [52.7, 55.4, 0, 3.2]]);
+  for (const [n, u, w] of [['d1', 7.5, 5], ['d2', 17.2, 5], ['d3', 25, 5], ['d4', 40.5, 5]]) SQ(n, w, w * 96 / 512, u, 4.95, 43.08, 0); SQ('d9', 2.6, .5, 54.05, 3.55, 43.17, 0); SQ('d8', 1.8, .34, 15, 2.75, 43.17, 0);
+  for (let i = 0; i < 9; i++) G.push([B(52.75 + i * .3, 53 + i * .3, .25, 3.15, 43.3, 43.32), 0xffffff]); // plastic strips in the warehouse doorway
+  // ---- one picture for everything on the shelves: 8 by 8 rows of packets
+  const PW = 2048, PH = 1024, pc = document.createElement('canvas'); pc.width = PW; pc.height = PH;
+  { const g = pc.getContext('2d'); g.textAlign = 'center'; g.textBaseline = 'middle';
+    const PAL = [['#e0352a', '#ffd75a'], ['#2b6fd8', '#fff'], ['#f28a1c', '#fff'], ['#3fae49', '#fff'], ['#8a4fe0', '#ffe27a'], ['#e84a9a', '#fff'], ['#1fb0b8', '#fff'], ['#ffd23a', '#c8302a'], ['#6b421f', '#ffe7b8'], ['#f4f4ee', '#2b6fd8']];
+    const word = (t, x, y, s, c) => { g.font = fnt(900, s); g.fillStyle = c; g.fillText(t, x, y); };
+    const sh = (x, y, w, h) => { g.fillStyle = 'rgba(255,255,255,.22)'; g.fillRect(x + w * .08, y + 2, w * .14, h - 4); g.fillStyle = 'rgba(0,0,0,.16)'; g.fillRect(x + w * .84, y, w * .16, h); };
+    const rr = (x, y, w, h, r, c) => { g.fillStyle = c; g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, r) : g.rect(x, y, w, h); g.fill(); };
+    const D = {
+      box: (x, y, w, h, p, t) => { rr(x, y, w, h, 2, p[0]); g.fillStyle = p[1]; g.beginPath(); g.ellipse(x + w / 2, y + h * .62, w * .34, h * .2, 0, 0, 7); g.fill(); word(t, x + w / 2, y + h * .22, w * .34, p[1]); sh(x, y, w, h); },
+      can: (x, y, w, h, p, t) => { rr(x, y, w, h, 5, '#c9ced4'); g.fillStyle = p[0]; g.fillRect(x, y + h * .1, w, h * .8); g.fillStyle = p[1]; g.fillRect(x, y + h * .36, w, h * .3); word(t, x + w / 2, y + h * .52, w * .32, p[0]); sh(x, y, w, h); },
+      bottle: (x, y, w, h, p, t) => { rr(x + w * .34, y, w * .32, h * .2, 3, p[1]); rr(x + w * .08, y + h * .16, w * .84, h * .84, w * .2, p[0]); g.fillStyle = '#fff'; g.fillRect(x + w * .08, y + h * .48, w * .84, h * .3); word(t, x + w / 2, y + h * .64, w * .3, p[0] === '#f4f4ee' ? '#2b6fd8' : p[0]); sh(x + w * .08, y + h * .2, w * .84, h * .78); },
+      jar: (x, y, w, h, p, t) => { rr(x + w * .06, y, w * .88, h * .2, 3, '#c8302a'); rr(x, y + h * .18, w, h * .82, 7, p[0]); g.fillStyle = '#fffbe8'; g.fillRect(x + 2, y + h * .42, w - 4, h * .36); word(t, x + w / 2, y + h * .61, w * .3, '#5a3a1a'); sh(x, y + h * .2, w, h * .8); },
+      bag: (x, y, w, h, p, t) => { g.fillStyle = p[0]; g.beginPath(); g.moveTo(x + 2, y + 6); g.quadraticCurveTo(x + w / 2, y - 3, x + w - 2, y + 6); g.quadraticCurveTo(x + w + 3, y + h / 2, x + w - 2, y + h); g.lineTo(x + 2, y + h); g.quadraticCurveTo(x - 3, y + h / 2, x + 2, y + 6); g.fill(); g.fillStyle = p[1]; g.beginPath(); g.arc(x + w / 2, y + h * .58, w * .3, 0, 7); g.fill(); word(t, x + w / 2, y + h * .58, w * .27, p[0]); g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(x + 3, y + 7, w - 6, 4); sh(x, y + 6, w, h - 6); },
+      roll: (x, y, w, h, p) => { rr(x, y, w, h, 8, '#fdfdfb'); g.fillStyle = p[0]; g.fillRect(x, y + h * .4, w, h * .24); g.strokeStyle = 'rgba(0,0,0,.14)'; g.lineWidth = 2; for (let k = 0; k < 3; k++) { g.beginPath(); g.ellipse(x + w * (k + .5) / 3, y + h * .22, w * .13, h * .12, 0, 0, 7); g.stroke(); g.beginPath(); g.ellipse(x + w * (k + .5) / 3, y + h * .82, w * .13, h * .1, 0, 0, 7); g.stroke(); } sh(x, y, w, h); },
+      jug: (x, y, w, h, p, t) => { rr(x + w * .36, y, w * .28, h * .16, 2, p[0]); rr(x + w * .04, y + h * .12, w * .92, h * .88, 9, '#fbfcff'); g.fillStyle = p[0]; g.fillRect(x + w * .04, y + h * .46, w * .92, h * .32); word(t, x + w / 2, y + h * .63, w * .34, '#fff'); sh(x + w * .04, y + h * .14, w * .92, h * .84); },
+      loaf: (x, y, w, h, p) => { g.fillStyle = p[0]; g.beginPath(); g.ellipse(x + w / 2, y + h * .62, w * .5, h * .38, 0, 0, 7); g.fill(); g.fillStyle = p[1]; g.beginPath(); g.ellipse(x + w / 2, y + h * .5, w * .42, h * .22, 0, 0, 7); g.fill(); g.strokeStyle = '#fff0cf'; g.lineWidth = 3; for (let k = -1; k < 2; k++) { g.beginPath(); g.moveTo(x + w / 2 + k * w * .22 - 4, y + h * .62); g.lineTo(x + w / 2 + k * w * .22 + 5, y + h * .36); g.stroke(); } },
+      tray: (x, y, w, h, p) => { rr(x, y + h * .2, w, h * .8, 5, '#f4f6f8'); g.fillStyle = p[0]; g.beginPath(); g.ellipse(x + w / 2, y + h * .58, w * .4, h * .27, 0, 0, 7); g.fill(); g.strokeStyle = p[1]; g.lineWidth = 3; g.beginPath(); g.ellipse(x + w * .46, y + h * .55, w * .22, h * .12, .4, 0, 5); g.stroke(); g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(x + 4, y + h * .26, w - 8, 4); },
+    };
+    const WORDS = { box: ['OATS', 'CRUNCH', 'HOOPS', 'FLAKES'], can: ['SOUP', 'BEANS', 'CORN', 'PEAS'], bottle: ['FIZZ', 'COLA', 'JUICE', 'POP'], jar: ['JAM', 'HONEY', 'SAUCE', 'PESTO'], bag: ['CHIPS', 'PUFFS', 'NUTS', 'POP'], jug: ['MILK', 'CREAM', 'MILK', 'KEFIR'], roll: [''], loaf: [''], tray: [''] };
+    // which rows of packets: four for each aisle, then dairy, frozen, bread, deli, meat
+    const ROWS = [['box', 7], ['box', 7], ['jar', 9], ['box', 6], ['bag', 8], ['jar', 9], ['bottle', 10], ['box', 8], ['can', 9], ['can', 9], ['can', 8], ['jar', 9], ['bag', 7], ['bag', 7], ['box', 9], ['bag', 8], ['bottle', 10], ['bottle', 9], ['can', 11], ['bottle', 8], ['bag', 8], ['jar', 11], ['box', 9], ['jar', 12], ['bottle', 8], ['bottle', 7], ['box', 6], ['bottle', 9], ['roll', 3], ['roll', 4], ['bag', 6], ['can', 9],
+      ['jug', 8], ['jug', 7], ['can', 10], ['box', 8], ['box', 6], ['bag', 7], ['can', 7], ['box', 5], ['loaf', 5], ['loaf', 6], ['loaf', 8], ['tray', 5], ['tray', 6], ['jar', 9], ['tray', 5], ['tray', 6], ['tray', 7]];
+    let s2 = 11; const rn = () => ((s2 = (s2 * 16807) % 2147483647) / 2147483647);
+    ROWS.forEach(([k, n], i) => { const cx = (i % 8) * 256, cy = Math.floor(i / 8) * 128; g.save(); g.beginPath(); g.rect(cx, cy, 256, 128); g.clip(); g.fillStyle = i >= 40 ? '#5a3a22' : i >= 32 ? '#dfeaf4' : '#4a4f56'; g.fillRect(cx, cy, 256, 128); const w = 256 / n;
+      let p = PAL[Math.floor(rn() * PAL.length)], t = WORDS[k][0]; for (let q = 0; q < n; q++) { if (q % 2 === 0 || n < 6) { p = PAL[Math.floor(rn() * PAL.length)]; t = WORDS[k][Math.floor(rn() * WORDS[k].length)]; }
+        if (i >= 40 && k === 'loaf') p = [['#c98a3a', '#e8b868'], ['#a8642a', '#cf8f4a'], ['#e0a84a', '#f5cf80']][q % 3]; if (k === 'tray') p = i < 46 ? [['#e8a0a0', '#fff'], ['#f2d25a', '#e0b03a'], ['#8a9a4a', '#5a6a2a']][q % 3] : [['#c8302a', '#ffc0b8'], ['#d8584a', '#ffd0c8'], ['#a8241f', '#f0a098']][q % 3];
+        if (i >= 36 && i < 40) p = [['#2b6fd8', '#fff'], ['#1fb0d8', '#fff'], ['#e0352a', '#fff']][q % 3]; const h = 104 + rn() * 16; D[k](cx + q * w + 1.5, cy + 128 - h, w - 3, h, p, t); } g.restore(); });
+  }
+  const goodsTex = new THREE.CanvasTexture(pc); goodsTex.colorSpace = THREE.SRGBColorSpace; goodsTex.anisotropy = 4; MART.goodsTex = goodsTex;
+  // a block of packets on a shelf: centre u, bottom y, centre v, facing ry (as signs do), its size, its picture row
+  const unit = (S, u, y, v, ry, w, h, d, cell) => { S.units.push(MART.UNITS.length); MART.UNITS.push({ u, y, v, ry, w, h, d, cell }); };
+  const NAMES = [[['Oat flakes', 3.2], ['Choco hoops', 3.9], ['Honey', 4.5]], [['Pasta', 1.6], ['Rice', 2.1], ['Tomato sauce', 2.4]], [['Tomato soup', 1.5], ['Baked beans', 1.2], ['Sweetcorn', 1.1]], [['Potato chips', 2.2], ['Popcorn', 1.9], ['Chocolate', 1.8]], [['Cola', 1.7], ['Orange juice', 2.6], ['Sparkling water', 1.2]], [['Flour', 1.4], ['Sugar', 1.5], ['Cinnamon', 2.3]], [['Dish soap', 2.4], ['Laundry powder', 6.9], ['Sponges', 1.6]], [['Paper towels', 3.4], ['Toilet rolls', 4.8], ['Dog food', 3.9]]];
+  // ---- the eight aisles: nine double shelves, each side in four sections
+  MART.GOND = [];
+  for (let k = 0; k < 9; k++) {
+    const u = 20 + 4 * k, v0 = 29.4, v1 = 37.6; MART.GOND.push([u, v0, v1]); col(u - .62, u + .62, 0, 1.95, v0, v1);
+    LI.push([B(u - .62, u + .62, 0, .14, v0, v1), DK], [B(u - .03, u + .03, .14, 1.95, v0, v1), 0xe8eaec]); for (const v of [v0, v1]) LI.push([B(u - .62, u + .62, .14, 1.95, v - .03, v + .03), LIME], [B(u - .64, u + .64, 1.95, 2.02, v - .05, v + .05), ORNG]);
+    for (const s of [-1, 1]) { for (const y of [.62, 1.05, 1.47]) LI.push([B(u + s * .03, u + s * .58, y, y + .03, v0, v1), 0xf4f5f6], [B(u + s * .575, u + s * .6, y - .02, y + .05, v0, v1), 0xffffff]); LI.push([B(u + s * .575, u + s * .6, .12, .19, v0, v1), 0xffffff]);
+      const a = s > 0 ? k : k - 1, ai = clamp(a, 0, 7); // the aisle this side faces
+      for (let q = 0; q < 4; q++) { const vc = v0 + (q + .5) * (v1 - v0) / 4, S = section({ dept: 'aisle', aisle: ai, name: AIS[ai][q >> 1].toLowerCase(), u: u + s * 1.22, v: vc, yaw: s > 0 ? -Math.PI / 2 : Math.PI / 2, items: NAMES[ai] });
+        [.16, .65, 1.08, 1.5].forEach((y, r) => { for (const h of [-1, 1]) unit(S, u + s * .33, y, vc + h * .5, s * Math.PI / 2, .98, r === 0 ? .42 : r === 3 ? .34 : .36, .44, ai * 4 + ((q + r + (h > 0 ? 1 : 0)) % 4)); }); } }
+    if (k % 3 !== 0) for (const [v, f] of [[v0 - .3, 1], [v1 + .3, -1]]) { LI.push([B(u - .5, u + .5, 0, .14, v - .25, v + .25), DK]); col(u - .5, u + .5, 0, 1.5, v - .25, v + .25); const E = section({ dept: 'end', aisle: k % 8, name: 'special offer', u, v: v - f * .85, yaw: f > 0 ? Math.PI : 0, items: NAMES[k % 8] }); [.16, .55, .94].forEach((y, r) => unit(E, u, y, v, f > 0 ? 0 : Math.PI, .92, .36, .44, (k % 8) * 4 + r)); if (f > 0) SQ('p' + (k % 4), .5, .5, u, 1.66, v - .26, 0); }
+  }
+  for (let k = 0; k < 8; k++) { const u = 22 + 4 * k; for (const v of [28.6, 38.3]) { LIM.push([B(u - .5, u - .47, 4.05, 5.95, v - .015, v + .015), 0xd0d4d8], [B(u + .47, u + .5, 4.05, 5.95, v - .015, v + .015), 0xd0d4d8]); LI.push([B(u - .62, u + .62, 2.68, 4.2, v - .03, v + .03), DKG]); SQ('a' + k, 1.16, 1.45, u, 3.44, v - .04, 0); SQ('a' + k, 1.16, 1.45, u, 3.44, v + .04, Math.PI); } }
+  // ---- fruit and veg: six wooden stands and a cold wall of greens
+  const PK = [['apple', 'green', 'orange', 'lemon', 'pepper'], ['banana', 'pine', 'melon', 'plum', 'orange'], ['tomato', 'lettuce', 'carrot', 'broc', 'aub'], ['potato', 'onion', 'pepper', 'green', 'tomato'], ['lettuce', 'broc', 'lemon', 'apple', 'carrot'], ['plum', 'banana', 'onion', 'melon', 'aub']];
+  const PN = [[['Red apples', 2.4], ['Green apples', 2.4], ['Oranges', 2.8]], [['Bananas', 1.6], ['Pineapple', 3.5], ['Melon', 3.2]], [['Tomatoes', 2.2], ['Lettuce', 1.3], ['Carrots', 1.1]], [['Potatoes', 2.0], ['Onions', 1.2], ['Peppers', 2.7]], [['Broccoli', 1.9], ['Lemons', 1.9], ['Apples', 2.4]], [['Plums', 2.9], ['Bananas', 1.6], ['Aubergine', 1.7]]];
+  let pi = 0; for (const v of [25.6, 29.1, 32.6]) for (const [u0, u1] of [[5, 10], [11, 16]]) {
+    LI.push([B(u0, u1, 0, .62, v - .82, v + .82), WOOD], [B(u0 - .03, u1 + .03, .08, .16, v - .86, v + .86), WOODD], [B(u0 - .03, u1 + .03, .5, .6, v - .86, v + .86), LIME]); col(u0, u1, 0, 1.0, v - .86, v + .86); LI.push([B(u0, u1, .6, 1.02, v - .05, v + .05), WOODD]);
+    for (const s of [-1, 1]) { const K = PK[(pi + (s > 0 ? 1 : 0)) % 6], S = section({ dept: 'produce', name: 'fruit and veg', u: (u0 + u1) / 2, v: v + s * 1.3, yaw: s > 0 ? 0 : Math.PI, w: 4, items: PN[(pi + (s > 0 ? 1 : 0)) % 6] }); K.forEach((k, i) => crate(LI, u0 + (i + .5), v + s * .43, .94, .74, .8, s > 0 ? -.3 : .3, k, S)); } pi++;
+    SQ('p' + (pi % 4), .5, .5, (u0 + u1) / 2, 1.42, v - .06, 0); SQ('p' + ((pi + 1) % 4), .5, .5, (u0 + u1) / 2, 1.42, v + .06, Math.PI); LIM.push([B((u0 + u1) / 2 - .02, (u0 + u1) / 2 + .02, .9, 1.2, v - .02, v + .02), STEEL]); }
+  { const a = 24, b = 37; LI.push([B(2.3, 3.2, 0, .5, a, b), DKG], [B(2.3, 2.4, .5, 2.5, a, b), 0xcfe0d0], [B(2.3, 3.2, 2.5, 2.7, a, b), DKG]); ILIT.push([B(3.0, 3.1, 2.44, 2.5, a + .1, b - .1), 0xffffff]); col(2.3, 3.2, 0, 2.7, a, b); const ks = ['lettuce', 'broc', 'carrot', 'tomato', 'pepper', 'aub', 'lettuce', 'onion', 'green', 'plum', 'broc', 'carrot', 'lemon'];
+    for (let q = 0; q < 4; q++) { const vc = a + (q + .5) * 3.25, S = section({ dept: 'produce', name: 'fresh greens', u: 3.85, v: vc, yaw: -Math.PI / 2, w: 2.6, items: PN[2 + (q % 3)] }); for (const [y, d] of [[.6, .62], [1.15, .5], [1.65, .42], [2.1, .36]]) { LI.push([B(2.4, 2.4 + d, y - .04, y, vc - 1.6, vc + 1.6), 0xe8ecee]); for (let i = 0; i < 15; i++) { const K = FR[ks[((i / 3 | 0) + q * 3 + Math.round(y * 3)) % ks.length]], r = clamp(K.r * 1.25, .08, .105); for (let j = 0; j < (d > .4 ? 2 : 1); j++) FRUITS.push([2.4 + d - .1 - j * .2 + rand(-.02, .02), y + r * (K.sy || 1) + j * .03, vc - 1.52 + i * .217 + rand(-.02, .02), r, K.sx || 1, K.sy || 1, Math.min(1.15, K.sz || 1), K.c[(i + j) % K.c.length], S]); } } } }
+  // ---- flowers by the window, the service desk
+  { LI.push([B(2.9, 7.6, 0, .4, 20.1, 21.1), WOOD], [B(2.9, 7.6, .4, .8, 20.1, 20.55), WOODD]); col(2.9, 7.6, 0, .85, 20.1, 21.1); const FC = [0xf27ab4, 0xffd23a, 0xe8352a, 0xffffff, 0x8a4fe0, 0xff9a4a];
+    for (let i = 0; i < 9; i++) for (const [y, v] of [[.4, 20.84], [.8, 20.34]]) { const u = 3.2 + i * .5; LIM.push([CY(.12, y, y + .3, u, v, 10, .09), i % 2 ? 0x8fa8b8 : 0xb8c4cc]); LI.push([place(leafBall(.13, 1, i), X(u), y + .4, Z(v)), 0x4c9a35]); for (let q = 0; q < 7; q++) { const a = q * .9; LI.push([BALL(.055, u + Math.cos(a) * .11, y + .5 + (q % 3) * .05, v + Math.sin(a) * .11, 1, 1, 1, 6), FC[(i + (y > .5 ? 3 : 0)) % 6]]); } }
+    section({ dept: 'flowers', name: 'flowers', u: 5.2, v: 21.75, yaw: Math.PI, w: 3.4, items: [['Roses', 6.5], ['Tulips', 5.2], ['Sunflowers', 4.9]] });
+    LI.push([B(10.6, 15.6, 0, 1, 21, 21.7), GREEN], [B(10.5, 15.7, 1, 1.07, 20.95, 21.8), WHITE], [B(10.6, 15.6, .1, .2, 21.7, 21.74), LIME]); col(10.5, 15.7, 0, 1.07, 20.95, 21.8); SQ('leaf', .6, .6, 13.1, .58, 21.75, Math.PI); LI.push([B(11.4, 11.9, 1.07, 1.45, 21.2, 21.24), DK], [B(14.2, 14.7, 1.07, 1.45, 21.2, 21.24), DK]); LIM.push([B(10.5, 10.53, 2.6, 5.95, 21.4, 21.43), 0xd0d4d8], [B(15.67, 15.7, 2.6, 5.95, 21.4, 21.43), 0xd0d4d8]); LI.push([B(10.4, 15.8, 2.6, 3.5, 21.37, 21.45), DKG]); SQ('d7', 5, .84, 13.1, 3.05, 21.47, Math.PI); SQ('d7', 5, .84, 13.1, 3.05, 21.35, 0); }
+  // ---- the counters along the back: bakery, deli, butcher (a gap to walk through between them)
+  const counter = (a, b, dep, c1, c2, cells, items, name) => {
+    LI.push([B(a, b, 0, .85, 39.9, 40.7), c1], [B(a - .02, b + .02, .1, .2, 39.86, 39.9), c2], [B(a, b, .85, .9, 39.85, 40.75), 0xf4f4f0]); col(a, b, 0, 1.35, 39.88, 40.72); G.push([B(a, b, .92, 1.38, 39.88, 39.9), 0xffffff], [B(a, b, 1.38, 1.4, 39.88, 40.45), 0xffffff]); LIM.push([B(a, b, 1.37, 1.41, 40.43, 40.47), STEEL]); ILIT.push([B(a + .05, b - .05, 1.34, 1.36, 40.2, 40.28), 0xfff4d6]);
+    const n = Math.round((b - a) / 2.2); for (let q = 0; q < n; q++) { const uc = a + (q + .5) * (b - a) / n, S = section({ dept: dep, name, u: uc, v: 39.15, yaw: Math.PI, items }); for (const h of [-1, 1]) for (const [y, v] of [[.92, 40.12], [1.1, 40.4]]) unit(S, uc + h * (b - a) / n / 4, y, v, 0, (b - a) / n / 2 - .06, .2, .24, cells[(q + (h > 0 ? 1 : 0) + (y > 1 ? 1 : 0)) % cells.length]); }
+    LI.push([B(a, b, 0, .9, 42.65, 43.15), 0xe4e6e8], [B(a, b, .9, .95, 42.6, 43.18), 0xb8bec4]); col(a, b, 0, 1, 42.6, 43.2); };
+  counter(3, 12, 'bakery', WOOD, WOODD, [40, 41, 42], [['Farm loaf', 3.2], ['Croissants', 2.8], ['Apple pie', 6.5]], 'fresh bread'); counter(13, 21, 'deli', 0x6b4a34, ORNG, [43, 44, 45], [['Smoked ham', 4.1], ['Cheddar', 3.8], ['Sandwich', 5.4]], 'deli food'); counter(21.6, 28.2, 'butcher', 0xc8cdd2, 0xc8302a, [46, 47, 48], [['Steak', 8.5], ['Chicken', 5.9], ['Sausages', 4.2]], 'fresh meat');
+  LI.push([B(21, 21.6, 0, 1.4, 39.88, 40.7), WHITE]); col(21, 21.6, 0, 1.4, 39.88, 40.7);
+  { const S = section({ dept: 'none', name: '', hide: true, u: 0, v: 0, yaw: 0, items: [] }); // shelves of bread behind the baker, ovens, the deli's fridge, hanging sausages
+    for (const y of [1.35, 1.8, 2.25]) { LI.push([B(3.2, 8, y - .04, y, 42.75, 43.18), WOODD]); for (let i = 0; i < 4; i++) unit(S, 3.85 + i * 1.18, y, 42.95, 0, 1.1, .3, .34, 40 + ((i + Math.round(y * 5)) % 3)); } LI.push([B(3.1, 3.2, .95, 2.6, 42.7, 43.18), WOOD], [B(8, 8.1, .95, 2.6, 42.7, 43.18), WOOD]);
+    for (const u of [9, 10.6]) { LIM.push([B(u - .65, u + .65, .95, 2.3, 42.45, 43.18), 0xb0b6bc]); ILIT.push([B(u - .5, u + .5, 1.15, 1.55, 42.42, 42.45), 0xffa040], [B(u - .5, u + .5, 1.7, 2.1, 42.42, 42.45), 0xffb050]); } SQ('menuB', 2.4, 1.2, 9.8, 3.1, 43.16, 0); SQ('menuD', 2.4, 1.2, 18.4, 3.1, 43.16, 0);
+    for (const y of [1.35, 1.85, 2.35]) { LI.push([B(16.4, 20.8, y - .04, y, 42.75, 43.18), WOODD]); for (let i = 0; i < 4; i++) unit(S, 16.95 + i * 1.1, y, 42.95, 0, 1.02, .32, .34, 43 + ((i + Math.round(y * 4)) % 3)); }
+    LIM.push([B(22, 28, 2.42, 2.46, 42.8, 42.84), STEEL]); for (let i = 0; i < 12; i++) { const u = 22.3 + i * .49; LIM.push([B(u - .01, u + .01, 2.2, 2.42, 42.81, 42.83), STEEL]); LI.push([place(new THREE.CapsuleGeometry(.07, i % 3 ? .3 : .5, 3, 8), X(u), i % 3 ? 1.98 : 1.88, Z(42.82)), i % 3 ? 0xa8402f : 0xd87a64]); } LI.push([B(24.2, 25.4, .95, 1.02, 42.6, 43.1), 0xe8c48a]);
+    for (const [u, c] of [[5, 0x2f8a3c], [7.5, 0x2f8a3c], [10, 0x2f8a3c], [14.5, 0x2f8a3c], [17, 0x2f8a3c], [19.5, 0x2f8a3c], [23.3, 0xc8302a], [26.4, 0xc8302a]]) { LI.push([CY(.05, 3.1, 3.2, u, 40.3, 10), DK], [CY(.1, 2.75, 3.1, u, 40.3, 16, .32), c]); LIM.push([B(u - .012, u + .012, 3.2, 5.9, 40.29, 40.31), DK]); ILIT.push([CY(.09, 2.72, 2.8, u, 40.3, 10), 0xffe9b0]); } }
+  // ---- cold cabinets: dairy along the back, frozen food down the east wall
+  const fridge = (along, a, b, back, dir, dep, c1, cells, items, name) => { // along u ('u') or v ('v')
+    const P = (p0, p1, y0, y1, q0, q1) => along === 'u' ? B(p0, p1, y0, y1, back - q0, back - q1) : B(back - q0, back - q1, y0, y1, p0, p1), D = .95; const n = Math.round((b - a) / 2.3), w = (b - a) / n;
+    LI.push([P(a, b, 0, .22, 0, D), DK], [P(a, b, .22, 2.35, 0, .08), 0xe4eef8], [P(a, b, 2.35, 2.95, 0, D), c1]); ILIT.push([P(a + .05, b - .05, 2.28, 2.34, .5, .62), 0xf4fbff]); if (along === 'u') col(a, b, 0, 2.95, back - D, back); else col(back - D, back, 0, 2.95, a, b);
+    for (let i = 0; i <= n; i++) LI.push([P(a + i * w - .04, a + i * w + .04, .22, 2.35, 0, D), 0xdfe5ea]); for (let i = 0; i < n * 2; i++) { LIM.push([P(a + i * w / 2 + (i % 2 ? .06 : w / 2 - .1), a + i * w / 2 + (i % 2 ? .1 : w / 2 - .06), .9, 1.6, D, D + .05), STEEL]); if (i % 2) LI.push([P(a + i * w / 2 - .02, a + i * w / 2 + .02, .22, 2.35, D - .05, D), 0xdfe5ea]); }
+    G.push([P(a, b, .22, 2.35, D - .02, D), 0xffffff]); const ry = along === 'u' ? 0 : -Math.PI / 2;
+    for (let i = 0; i < n; i++) { const c = a + (i + .5) * w, S = section({ dept: dep, name, u: along === 'u' ? c : back - D - .62, v: along === 'u' ? back - D - .62 : c, yaw: along === 'u' ? Math.PI : Math.PI / 2, items }); for (const [r, y] of [.24, .66, 1.08, 1.5, 1.9].entries()) { LI.push([P(c - w / 2, c + w / 2, y - .025, y, .08, D - .12), 0xf4f7fa]); for (const h of [-1, 1]) { const uu = along === 'u' ? c + h * w / 4 : back - .5, vv = along === 'u' ? back - .5 : c + h * w / 4; unit(S, uu, y, vv, ry, w / 2 - .1, .36, .5, cells[(i + r + (h > 0 ? 1 : 0)) % cells.length]); } } } };
+  fridge('u', 29, 52, 43.18, 1, 'dairy', LIME, [32, 33, 34, 35], [['Milk', 1.4], ['Yoghurt', 1.2], ['Butter', 2.6]], 'milk and yoghurt'); fridge('v', 26.5, 41, 55.66, 1, 'frozen', BLUE, [36, 37, 38, 39], [['Frozen pizza', 3.9], ['Ice cream', 4.4], ['Frozen peas', 1.8]], 'frozen food');
+  for (const v of [29, 33.5, 38]) SQ('snow', .56, .56, 54.68, 2.65, v, -Math.PI / 2); SQ('d5', 2.9, .54, 54.68, 2.65, 31.2, -Math.PI / 2); for (const u of [33, 48]) SQ('leaf', .5, .5, u, 2.65, 42.2, 0);
+  // ---- six checkouts: a black belt, a green counter, a till with a screen, a pole with the number
+  MART.LANES = [];
+  for (let k = 0; k < 6; k++) { const u = 35.5 + 3.3 * k; MART.LANES.push({ k, u, lane: u - .78, seat: u + .86, q: [], open: k < 5, busy: null }); col(u - .36, u + .36, 0, 1, 21.5, 24.8);
+    LI.push([B(u - .36, u + .36, 0, .82, 21.5, 24.8), GREEN], [B(u - .38, u + .38, .06, .16, 21.48, 24.82), LIME], [B(u - .38, u + .38, .82, .88, 21.48, 24.82), 0xf0f2f2], [B(u - .26, u + .26, .88, .9, 23.2, 24.75), 0x2a2d31]); SQ('leaf', .55, .55, u - .37, .45, 23.9, -Math.PI / 2); SQ('leaf', .55, .55, u, .45, 24.83, Math.PI);
+    LIM.push([B(u - .2, u + .2, .88, .905, 22.75, 23.1), 0x8fd8ff]); LI.push([B(u + .12, u + .16, .9, 1.25, 22.86, 22.9), DK], [bx(.05, .3, .42, X(u + .14), 1.38, Z(22.88), 0, 0, .15), DK]); ILIT.push([bx(.01, .24, .36, X(u + .17), 1.38, Z(22.88), 0, 0, .15), 0x7fd0ff]); LI.push([B(u - .3, u - .18, .88, 1.1, 22.5, 22.6), DK]);
+    LIM.push([CY(.03, .88, 2.75, u - .3, 21.7, 8), STEEL]); LI.push([B(u - .62, u + .02, 2.6, 3.24, 21.66, 21.74), DKG]); SQ('l' + k, .6, .6, u - .3, 2.92, 21.76, Math.PI); SQ('l' + k, .6, .6, u - .3, 2.92, 21.64, 0);
+    LI.push([B(u + .5, u + .75, 0, 1.3, 24.4, 24.8), WHITE]); col(u + .5, u + .75, 0, 1.3, 24.4, 24.8); const S = section({ dept: 'till', name: 'sweets', hide: true, u, v: 25, yaw: 0, items: [] }); for (const y of [.2, .55, .9]) unit(S, u + .62, y, 24.82, Math.PI, .24, .3, .1, 14); }
+  MART.laneLights = MART.LANES.map(L => { const m = mesh(new THREE.SphereGeometry(.09, 10, 8), new THREE.MeshBasicMaterial({ color: 0x3fdc5a, toneMapped: false }), X(L.u - .3), 3.34, Z(21.7), false, inner); return m; });
+  SQ('d11', 4.6, .86, 43.75, 3.9, 25.6, Math.PI); LI.push([B(41.35, 46.15, 3.42, 4.38, 25.52, 25.58), DKG]); for (const u of [41.5, 46]) LIM.push([B(u - .015, u + .015, 4.38, 5.95, 25.54, 25.56), 0xd0d4d8]);
+  // where trolleys wait inside
+  LIM.push([B(18.6, 23.2, .7, .75, 20.05, 20.09), STEEL], [B(18.6, 18.64, 0, .75, 20.05, 20.09), STEEL], [B(23.16, 23.2, 0, .75, 20.05, 20.09), STEEL]);
+
+  // ================= behind the wall: staff room, corridor, warehouse
+  wallV(LI, 0xe9ece4, 43.45, 49.7, 0, H, 12.5, 12.65, [[44.1, 45.5, 0, 2.3]]); wallV(LI, 0xe9ece4, 43.45, 49.7, 0, H, 20, 20.15, [[44, 46, 0, 2.6]]); SQ('d10', 1.6, .3, 12.66, 2.55, 44.8, Math.PI / 2); SQ('d9', 1.8, .34, 19.99, 2.85, 45, -Math.PI / 2);
+  for (let i = 0; i < 7; i++) { const v = 45.7 + i * .52; LI.push([B(2.35, 2.85, 0, 1.95, v, v + .5), i % 2 ? 0x3f7fd0 : 0x4a8ce0], [B(2.85, 2.87, 1.1, 1.2, v + .36, v + .4), 0xdfe3e8]); for (let q = 0; q < 3; q++) LI.push([B(2.85, 2.86, 1.6 + q * .08, 1.63 + q * .08, v + .12, v + .38), 0x2a5a9a]); } col(2.35, 2.88, 0, 1.95, 45.7, 49.4);
+  const table = (u, v) => { LI.push([CY(.55, .72, .77, u, v, 20), 0xe0b070], [CY(.05, .05, .72, u, v, 8), STEEL], [CY(.3, .02, .05, u, v, 14), STEEL]); col(u - .4, u + .4, 0, .77, v - .4, v + .4); for (const [a, b, ry] of [[0, -.95, 0], [0, .95, Math.PI], [-.95, 0, -Math.PI / 2], [.95, 0, Math.PI / 2]]) {
+    const cu = u + a, cv = v + b; LI.push([B(cu - .21, cu + .21, .44, .49, cv - .21, cv + .21), ORNG], [B(cu + (a ? Math.sign(a) * .19 : -.21), cu + (a ? Math.sign(a) * .24 : .21), .49, .9, cv + (b ? Math.sign(b) * .19 : -.21), cv + (b ? Math.sign(b) * .24 : .21)), ORNG], [CY(.03, 0, .44, cu, cv, 6), DK]);
+    const S = seatAt({ x: X(cu), z: Z(cv), ry: a ? (a > 0 ? -Math.PI / 2 : Math.PI / 2) : b > 0 ? 0 : Math.PI }, 0, .49, 0); S.mart = true; MART.seats = MART.seats || []; MART.seats.push(S); } };
+  table(5.6, 46.7); table(8.9, 47.6);
+  LI.push([B(5, 9.6, 0, .9, 43.5, 44.05), 0xe8e4da], [B(4.95, 9.65, .9, .95, 43.46, 44.1), 0x9a7a5a], [B(5.3, 5.85, .95, 1.3, 43.55, 43.95), DK], [B(6.4, 6.75, .95, 1.4, 43.6, 43.95), 0xc8302a], [B(5, 9.6, 1.7, 2.35, 43.48, 43.85), 0xb9824c]); col(5, 9.6, 0, .95, 43.45, 44.1); LI.push([B(10.4, 11.4, 0, 1.95, 48.9, 49.65), BLUE], [B(11.4, 12.3, 0, 1.8, 49, 49.65), 0xdfe3e8]); ILIT.push([B(10.5, 11.1, .5, 1.75, 48.87, 48.9), 0xbfe4ff]); col(10.4, 12.3, 0, 1.95, 48.88, 49.7); SQ('board', 1.9, 1.2, 12.47, 1.7, 47.6, -Math.PI / 2); SQ('leaf', .9, .9, 7.3, 3, 43.47, Math.PI); SQ('clock', .5, .5, 9.6, 2.7, 43.47, Math.PI); LI.push([B(4.2, 5.6, 2, 2.8, 49.62, 49.68), 0x111216]); ILIT.push([B(4.26, 5.54, 2.06, 2.74, 49.6, 49.62), 0x4aa8e8]);
+  // the manager's desk in the corridor
+  LI.push([B(16.6, 18.6, .72, .77, 48.2, 49), 0x9a6a3a], [B(16.6, 16.66, 0, .72, 48.2, 49), 0x6b421f], [B(18.54, 18.6, 0, .72, 48.2, 49), 0x6b421f], [B(16.6, 18.6, .2, .72, 48.95, 49), 0x6b421f], [B(17.3, 17.9, .85, 1.22, 48.8, 48.84), DK]); ILIT.push([B(17.33, 17.87, .88, 1.19, 48.79, 48.8), 0x8fe0ff]); col(16.6, 18.6, 0, .8, 48.2, 49); SQ('board', 1.6, 1, 15, 1.8, 49.68, 0); LI.push([B(17.38, 17.82, .44, .5, 47.4, 47.85), DK], [B(17.38, 17.82, .5, 1.0, 47.36, 47.41), DK]);
+  { const S = seatAt({ x: X(17.6), z: Z(47.62), ry: Math.PI }, 0, .5, 0); S.mart = true; MART.seats.push(S); MART.deskSeat = S; }
+  // tall orange racks with boxes on pallets
+  const CARD = [0xc99a62, 0xb98a52, 0xd8aa72]; MART.boxSpots = [];
+  const pallet = (u, y, v, w = 1.2, d = 1) => { for (const s of [-1, 0, 1]) LI.push([B(u - w / 2, u + w / 2, y, y + .1, v + s * d * .4 - .05, v + s * d * .4 + .05), WOODD]); LI.push([B(u - w / 2, u + w / 2, y + .1, y + .14, v - d / 2, v + d / 2), WOOD]); };
+  const stack = (u, y, v, n, s = 0) => { let k = s; for (let r = 0; r < n; r++) for (const [a, b] of [[-.28, -.24], [.28, -.24], [-.28, .24], [.28, .24]]) { if (r === n - 1 && (k * 7) % 3 === 0) { k++; continue; } LI.push([B(u + a - .26, u + a + .26, y + .14 + r * .42, y + .55 + r * .42, v + b - .22, v + b + .22), CARD[k++ % 3]], [B(u + a - .04, u + a + .04, y + .14 + r * .42, y + .553 + r * .42, v + b - .223, v + b + .223), 0xe8d0a0]); } };
+  const rack = (u0, u1, v0, v1) => { const n = Math.round((u1 - u0) / 2.8), w = (u1 - u0) / n; for (let i = 0; i <= n; i++) for (const v of [v0 + .05, v1 - .05]) LIM.push([B(u0 + i * w - .05, u0 + i * w + .05, 0, 5.4, v - .05, v + .05), 0x2f62b8]); for (const y of [1.75, 3.5]) for (const v of [v0 + .05, v1 - .05]) LIM.push([B(u0, u1, y - .14, y, v - .04, v + .04), 0xf07a1a]);
+    for (let i = 0; i < n; i++) for (const y of [0, 1.75, 3.5]) for (const h of [-1, 1]) { pallet(u0 + (i + .5) * w + h * w / 4, y, (v0 + v1) / 2, 1.15, v1 - v0 - .1); stack(u0 + (i + .5) * w + h * w / 4, y, (v0 + v1) / 2, y > 3 ? 2 : 3, i * 5 + h + Math.round(y)); } col(u0, u1, 0, 5.4, v0, v1); };
+  rack(22, 50.2, 43.55, 44.75); rack(48, 55.4, 48.5, 49.6);
+  for (const [u, v, n] of [[22, 48.8, 2], [27.4, 48.8, 3], [30.4, 48.7, 1]]) { pallet(u, 0, v); stack(u, 0, v, n, u); col(u - .6, u + .6, 0, .2 + n * .42, v - .5, v + .5); MART.boxSpots.push([u, v]); }
+  MART.ORDERS = { u: 30.4, v: 47.7 }; SQ('d9', 3, .56, 28, 4.6, 49.67, 0);
+  for (let u = 22; u < 55; u += 5.5) { ILIT.push([B(u - .9, u + .9, 6.2, 6.26, 46.4, 46.7), 0xffffff]); LIM.push([B(u - .95, u + .95, 6.26, 6.36, 46.35, 46.75), 0x8a9096]); } stripe(21, 55, 45.4, 45.5, YEL); stripe(21, 47.5, 48, 48.1, YEL); PAINT.slice(-2).forEach(p => p[0].translate(0, .012, 0));
+  // the roller doors
+  MART.rollers = DOCKS.map(([a, b]) => { const n = 9, L = []; for (let i = 0; i < n; i++) L.push([bx(b - a, .4, .06, 0, i * .41 + .2, 0), i % 2 ? 0xb8bec4 : 0xc8ced4]); const m = mesh(bake(L), pmat(.5, .3), X((a + b) / 2), 0, Z(V1 - .18), true); const blk = new CANNON.Body({ mass: 0, material: stoneMat }); blk.addShape(new CANNON.Box(new CANNON.Vec3((b - a) / 2, 1.85, .06))); blk.position.set(X((a + b) / 2), 1.85, Z(V1 - .18)); world.addBody(blk); return { m, blk, k: 0, goal: 0, open: false, u: (a + b) / 2 }; });
+
+  // the outer walls' inside faces, lit by the shop's lamps
+  { const w = 0xf4f2ea, e = .03; wallU(LI, w, U0 + .3, 22, 0, H, V0 + .3, V0 + .3 + e, FWIN.slice(0, 4).map(([a, b]) => [a, b, .45, 4.1]), false); wallU(LI, w, 36, U1 - .3, 0, H, V0 + .3, V0 + .3 + e, FWIN.slice(4).map(([a, b]) => [a, b, .45, 4.1]), false); wallU(LI, w, 22, 36, 3.9, H, V0 + .36, V0 + .4, [], false);
+    wallV(LI, w, V0 + .3, V1 - .3, 0, H, U0 + .3, U0 + .3 + e, HI, false); wallV(LI, w, V0 + .3, V1 - .3, 0, H, U1 - .3 - e, U1 - .3, HI, false); wallU(LI, w, U0 + .3, U1 - .3, 0, H, V1 - .3 - e, V1 - .3, [...DOCKS.map(([a, b]) => [a, b, 0, 3.7]), [24, 25.1, 0, 2.3]], false); }
+  const IFL = [[20.15, 55.7, 43.45, 49.7, 0xb9b6ae], [2.3, 12.5, 43.45, 49.7, 0xe3c79c]].map(([a, b, p, q, c]) => [place(new THREE.PlaneGeometry(b - a, q - p), X((a + b) / 2), .034, Z((p + q) / 2), 1, 1, 1, -Math.PI / 2), c]);
+
+  // ================= every surface above, in a handful of meshes
+  // indoors the sun never reaches: surfaces give back a little warm light of their own colour, as if from the ceiling lamps
+  const lamps = (m, k) => { m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * vec3(${(k * 1.12).toFixed(3)}, ${k.toFixed(3)}, ${(k * .8).toFixed(3)});`); }; m.customProgramCacheKey = () => 'lamps' + k; return m; };
+  const ext = prop(EXT, 0, 0, 0, pmat(.62)); ext.castShadow = true; const plt = prop(PLT, 0, 0, 0, pmat(.85)); plt.castShadow = true;
+  const litM = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }); mesh(bake(LIT), litM, 0, 0, 0, false);
+  const pt = mesh(bake(PAINT), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9, ...decal, polygonOffsetFactor: -4 }), 0, 0, 0, false); pt.receiveShadow = true;
+  const fl2 = prop(FLOOR, 0, 0, 0, pmat(.85)); fl2.castShadow = false;
+  const tile = ctex(256, 256, (g, w) => { g.fillStyle = '#f2f0ea'; g.fillRect(0, 0, w, w); for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${Math.random() < .5 ? '150,140,120' : '255,255,255'},${rand(.05, .16)})`; g.fillRect(Math.random() * w, Math.random() * w, rand(1, 3), rand(1, 3)); } g.fillStyle = 'rgba(120,112,98,.28)'; for (const k of [0, 128]) { g.fillRect(k, 0, 2, w); g.fillRect(0, k, w, 2); } }, [1, 1]); tile.wrapS = tile.wrapT = THREE.RepeatWrapping;
+  { const g = mainFloor[0], p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 2, p.getZ(i) / 2); const m = prop([[g, 0xffffff]], 0, 0, 0, new THREE.MeshStandardMaterial({ vertexColors: true, map: tile, roughness: .36, metalness: .02, envMapIntensity: .6 }), groundBody, true); m.castShadow = false; MART.floor = m; lamps(m.material, .46); const f2 = mesh(bake(IFL), lamps(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8, ...decal }), .34), 0, 0, 0, false); inner.add(f2); }
+  const signM = (e, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ map: atlas, roughness: .55, emissive: 0xffffff, emissiveMap: atlas, emissiveIntensity: e, transparent: true, alphaTest: .08 }, o));
+  const sg = prop(SG, 0, 0, 0, signM(.42), groundBody, true); sg.castShadow = false;
+  const glassM = new THREE.MeshStandardMaterial({ color: 0xcfeaf5, roughness: .05, metalness: .15, transparent: true, opacity: .17, depthWrite: false, side: THREE.DoubleSide }); MART.glassM = glassM;
+  const gl = mesh(bake(G), glassM, 0, 0, 0, false); gl.renderOrder = 2; gl.receiveShadow = false;
+  for (const D of MART.doors) for (const [g] of D.panels) { const m = mesh(new THREE.BoxGeometry(D.hw * 2 - .12, 3, .02), glassM, 0, 1.6, 0, false, g); m.renderOrder = 2; m.receiveShadow = false; }
+  { const e = new THREE.LineSegments(new THREE.EdgesGeometry(ext.geometry, 50), new THREE.LineBasicMaterial({ color: 0x24303a, transparent: true, opacity: .32 })); scene.add(e); MART.lines = e; }
+  for (const [list, mat] of [[LI, lamps(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .6 }), .3)], [LIM, lamps(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .42, metalness: .25 }), .22)]]) { const m = prop(list, 0, 0, 0, mat); m.castShadow = false; m.receiveShadow = false; inner.add(m); }
+  inner.add(mesh(bake(ILIT), litM, 0, 0, 0, false)); inner.add(mesh(bake(CEIL), new THREE.MeshBasicMaterial({ vertexColors: true }), 0, 0, 0, false)); { const m = prop(IS, 0, 0, 0, signM(.5), groundBody, true); m.castShadow = m.receiveShadow = false; inner.add(m); }
+  // the packets: one copy of a box for every block, each with its own row of the picture; empty shelves show when they sell out
+  { const n = MART.UNITS.length, g = new THREE.BoxGeometry(1, 1, 1); g.translate(0, .5, 0); const cell = new Float32Array(n * 2); MART.UNITS.forEach((q, i) => { cell[i * 2] = (q.cell % 8) / 8; cell[i * 2 + 1] = 1 - (Math.floor(q.cell / 8) + 1) / 8; }); g.setAttribute('cell', new THREE.InstancedBufferAttribute(cell, 2));
+    const m = new THREE.MeshStandardMaterial({ map: goodsTex, roughness: .7 }); m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 cell;').replace('#include <uv_vertex>', '#include <uv_vertex>\n vMapUv = cell + vec2(uv.x * .996 + .002, normal.y > .5 ? .7 : uv.y * .992 + .004) / 8.0;'); s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * vec3(.31, .28, .23);'); }; m.customProgramCacheKey = () => 'goods';
+    const im = MART.goods = new THREE.InstancedMesh(g, m, n); im.frustumCulled = false; im.castShadow = im.receiveShadow = false; inner.add(im); }
+  { const n = FRUITS.length, m = lamps(new THREE.MeshStandardMaterial({ roughness: .55 }), .2); const im = MART.fruit = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 7, 5), m, n), c = new THREE.Color(); FRUITS.forEach((f, i) => { f[8].fr.push(i); im.setColorAt(i, c.set(f[7])); }); im.frustumCulled = false; im.castShadow = im.receiveShadow = false; scene.add(im); }
+  // a section's shelves as full as its stock says
+  { const O = new THREE.Object3D(); MART.show = S => { const n = S.units.length, k = Math.ceil(S.stock * n - 1e-6); S.units.forEach((i, r) => { const q = MART.UNITS[i], on = ((r * 5) % n) < k || S.hide; O.position.set(X(q.u), q.y, Z(q.v)); O.rotation.set(0, q.ry, 0); O.scale.set(on ? q.w : 0, on ? q.h : 0, on ? q.d : 0); O.updateMatrix(); MART.goods.setMatrixAt(i, O.matrix); }); if (n) MART.goods.instanceMatrix.needsUpdate = true;
+      const m = S.fr.length, h = Math.ceil(S.stock * m - 1e-6); O.rotation.set(0, 0, 0); S.fr.forEach((i, r) => { const f = FRUITS[i], on = ((r * 7) % m) < h; O.position.set(X(f[0]), f[1], Z(f[2])); O.scale.set(f[3] * f[4], f[3] * f[5], f[3] * f[6]); if (!on) O.scale.setScalar(0); O.updateMatrix(); MART.fruit.setMatrixAt(i, O.matrix); }); if (m) MART.fruit.instanceMatrix.needsUpdate = true; };
+    for (const S of MART.SECS) MART.show(S); }
+
+  // ================= things that move: the delivery truck and the forklift
+  { const L = [], g = new THREE.Group(); L.push([bx(2.4, 2.6, 5.4, 0, 2.25, -1.1), WHITE], [bx(2.44, .3, 5.44, 0, 1.05, -1.1), LIME], [bx(2.2, 1.9, 1.7, 0, 1.75, 2.7), WHITE], [bx(2.22, .7, .8, 0, 2.2, 3.18), 0x26323d], [bx(2.1, .3, 8, 0, .72, -.1), DK], [bx(2.24, .34, .2, 0, .62, 3.6), DK], [bx(2.42, 2.4, .05, 0, 2.2, -3.82), 0xd8dde2], [bx(.05, 2.4, .02, 0, 2.2, -3.86), DK]); for (const x of [-.8, .8]) L.push([bx(.34, .2, .05, x, 1.1, 3.57), 0xfff2c8], [bx(.3, .16, .04, x, .85, -3.83), 0xc8201c]);
+    for (const z of [2.5, -2, -3]) for (const x of [-1.02, 1.02]) L.push([place(new THREE.CylinderGeometry(.46, .46, .3, 18), x, .46, z, 1, 1, 1, 0, 0, Math.PI / 2), 0x1c1d20], [place(new THREE.CylinderGeometry(.24, .24, .32, 12), x, .46, z, 1, 1, 1, 0, 0, Math.PI / 2), 0xb8bcc0]);
+    const m = mesh(bake(L), pmat(.45, .1), 0, 0, 0, true, g), D = []; for (const s of [-1, 1]) D.push([place(quv(new THREE.PlaneGeometry(4.2, 1.6), AR.logo), s * 1.215, 2.5, -1.1, 1, 1, 1, 0, s * Math.PI / 2), 0xffffff]); mesh(bake(D, true), signM(.2, { transparent: false }), 0, 0, 0, false, g); scene.add(g);
+    const b = new CANNON.Body({ mass: 0, type: CANNON.Body.KINEMATIC, material: stoneMat }); b.addShape(new CANNON.Box(new CANNON.Vec3(1.2, 1.55, 3.9)), new CANNON.Vec3(0, 1.75, -.1)); m.userData.body = b; world.addBody(b); MART.truck = { g, body: b, st: 'away', t: 0 }; }
+  { const g = new THREE.Group(), L = [[bx(1.1, .7, 1.7, 0, .62, -.2), YEL], [bx(1.1, .5, .6, 0, 1.1, -.85), YEL], [bx(.5, .1, .5, 0, 1.0, -.15), DK], [bx(1.0, .06, 1.1, 0, 2.1, -.3), DK]]; for (const x of [-.46, .46]) for (const z of [-.8, .2]) L.push([bx(.06, 1.1, .06, x, 1.55, z), DK]); for (const x of [-.4, .4]) L.push([bx(.1, 2.2, .1, x, 1.2, .78), 0x2a2d31]); for (const [x, z] of [[-.5, .45], [.5, .45], [-.5, -.75], [.5, -.75]]) L.push([place(new THREE.CylinderGeometry(.28, .28, .22, 16), x, .28, z, 1, 1, 1, 0, 0, Math.PI / 2), 0x1c1d20]);
+    mesh(bake(L), pmat(.5, .1), 0, 0, 0, true, g); const f = new THREE.Group(); g.add(f); const F = [[bx(.9, .4, .06, 0, .3, .86), 0x2a2d31]]; for (const x of [-.25, .25]) F.push([bx(.12, .05, 1, x, .12, 1.36), 0x8a9096]); for (const s of [-1, 0, 1]) F.push([bx(1.15, .1, .1, 0, .2, 1.4 + s * .36), WOODD]); F.push([bx(1.15, .04, .9, 0, .27, 1.4), WOOD]); let k = 0; for (const y of [.5, .92]) for (const [a, b] of [[-.28, -.22], [.28, -.22], [-.28, .22], [.28, .22]]) F.push([bx(.52, .41, .42, a, y, 1.4 + b), CARD[k++ % 3]]); mesh(bake(F), pmat(.7), 0, 0, 0, true, f);
+    scene.add(g); const b = new CANNON.Body({ mass: 0, type: CANNON.Body.KINEMATIC, material: stoneMat }); b.addShape(new CANNON.Box(new CANNON.Vec3(.6, .8, 1.3)), new CANNON.Vec3(0, .85, .3)); world.addBody(b); MART.fork = { g, f, body: b, t: 0, i: 0, y: 0 }; }
+  for (const b of MART.bodies) world.addBody(b);
+}
+
 function stepEnv(dt) {
   Stad.tick(dt); Stad.M.step(dt); if (Stad.treatT > 0) Stad.treat(dt);
   Lab.staffTick(dt); Lab.step(dt);
