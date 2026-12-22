@@ -9,6 +9,11 @@ The people's 3D models are in `flop-lab/models/`, so serve the `flop-lab` folder
 
 ### Playing
 
+- **Nothing can hurt you.** You feel no pain, never fall, never bleed or bruise and never get knocked out, whatever hits you: punches, bullets, blades, bombs, cars, the train, a fall from any height, the desert's snakes and cacti, sharks or the deep sea.
+  - Things still push you: a fast car or the train shoves you along, and the launch pad still throws you, but you stay on your feet and land standing. A bomb at your feet barely shakes the picture.
+  - Someone who punches you finds it's like hitting a rock, and a shark that bites you breaks a tooth.
+  - You never run out of breath or stamina. The Fall button still works, because that one is up to you.
+  - **Menu > Can't get hurt** turns it off, and then everything below about you getting hurt or knocked down applies. Your choice is remembered.
 - You play as the kid in the blue hoodie, blue cap and backpack. Move with WASD or the on-screen stick on phones. Drag to look around, and pinch or scroll to zoom.
   - Moving is quick and direct, like a classic block-building game hero:
     - You jog at 5.9 m/s and sprint at about 8.6 m/s with Run (or Shift).
@@ -118,10 +123,12 @@ The people's 3D models are in `flop-lab/models/`, so serve the `flop-lab` folder
 - On their feet they move like a normal game character. They play a real walk, run and idle animation, blended by speed, and the body faces the way it moves. Your character answers the stick and keys straight away: it gets up to speed in about a third of a second, stops in a fifth, and turns on the spot. Jumping tucks the legs, crouching bends the knees, and pushing or carrying moves the arms.
   - The walk and run come from motion capture: the animations Meshy made with each rigged model. `flop-lab/tools/anim.mjs` bakes them onto the 14 parts (`node anim.mjs walk.glb run.glb > clips.json`).
   - The feet are placed on the ground under them, so they walk up stairs and slopes without sliding. A limp from a hurt leg shows in the step.
+  - After each physics step the feet and shins go back to the walk's own pose. A toe scraping the ground used to flick the foot by 25 to 60 degrees at every push-off, more than twice a second for each person. A leg that something really blocks is left alone.
+  - The crowds at the stadium, in the store, on the beach and in the desert ease from one pose into the next in about a quarter of a second, and changing pace carries on from the same step.
   - Every physics part is moved to match the pose each step, so the body still pushes, bumps and gets pushed by real objects.
 - The ragdoll takes over when something knocks them: a shove makes them stumble and catch themselves, a hard hit, a throw, slippery ice or the Fall button knocks them down, and they get back up.
 - People knock each other about: a run-in at speed makes both stumble, the one who was hit more than the one who ran, and a fast one can knock either over (bigger, sturdier people stay up more often). Going limp and coming back is a smooth blend, not a switch.
-- You are built sturdier than everyone else. Walking or running into people, or people running into you, never knocks you over: you push through and they are the ones who stumble and fall. Walls and furniture don't floor you either.
+- With **Can't get hurt** turned off, you are still built sturdier than everyone else. Walking or running into people, or people running into you, never knocks you over: you push through and they are the ones who stumble and fall. Walls and furniture don't floor you either.
   - Only a really hard hit puts you down: a cannonball, an anvil, a crate flung at you, a body thrown into you, or a bomb going off close by. A bomb further off only shoves you. A crate just nudged into you does nothing.
   - Ice and the Fall button still drop you as before, and you still get knocked out by the hardest hits.
 - The cast follows the concept sheet: a construction worker, a chef, a girl in a pink hoodie, a varsity jock, a police officer, a scientist, a delivery driver, a ninja, and you.
@@ -285,6 +292,11 @@ Freshway fills a whole block in the west of the town, where two glass towers use
 A really big ocean starts behind the yard: 4.4 km wide and over 3 km out to sea, with seven islands. Walk down the boards and over the railway to the beach, or tap Menu and **Go to the beach** (the same button brings you back to town).
 
 - **The beach:** umbrellas and loungers you can sit on, a lifeguard tower, a volleyball net, sandcastles, beach balls that float, palms, crabs, and a long wooden pier with speedboats tied up at the end. Your feet leave prints in the sand.
+- **The people:** a hundred of them spend the day here.
+  - Some lie in the loungers or on towels, some picnic in circles, and children build the sandcastles. Six play volleyball at the net and five keep a ball up in a ring. Others swim, float in rubber rings, splash each other in the shallows, stroll or jog along the water, or queue at the ice cream cart and walk off with a cone.
+  - Now and then someone gets up from their towel, goes for a dip and comes back. Two lifeguards in red jackets watch, one from the tower.
+  - Stop beside someone and they say hello. You can talk to any adult, and they know what they're doing there. Anyone you talk to, hit, shoot or run into becomes a full ragdoll person, and goes back to their place once things are calm.
+  - A shot or a blast sends the crowd running or cowering; they come back later. The children are never hurt.
 - **The water:** real waves that the boats, buoys and swimmers ride on. It's clear over the sand and dark blue over the deep, with breakers and foam where it meets the shore.
 - **Swimming:** wade in and you slow down, then you swim: a front crawl when you move, treading water when you don't.
   - **Crouch** (Ctrl on a computer) dives. A breath bar shows how long you have left, about 20 seconds, and out of breath you come up by yourself. **Jump** hops you out of the water.
@@ -300,7 +312,7 @@ A really big ocean starts behind the yard: 4.4 km wide and over 3 km out to sea,
   - **Sharks** cruise. Swim far out for long and one circles you, closer and closer to a drumbeat, then bites once and leaves. Get into a boat or onto land, or use **Punch** when it's close and it swims off.
   - **Turtles** paddle about and rest on Turtle Beach. **Gulls** wheel over the pier and land on the sand until you run at them. **Crabs** scuttle off sideways.
   - You can **pet** the dolphins and the turtles. None of them ever get hurt.
-- The map shows the sea, the islands, the pier and the bigger animals. Away from the coast none of it is in the physics, so the rest of the world doesn't pay for it.
+- The map shows the sea, the islands, the pier and the bigger animals. Away from the coast none of it is in the physics and the people on the beach stand still, so the rest of the world doesn't pay for it.
 
 ### The desert
 
@@ -315,9 +327,10 @@ A sandy desert about half a kilometre long starts just past the east side of tow
   - **Vultures** circle, land on the bones and the dead trees, and take off when you come close.
   - **Rattlesnakes** coil and rattle when you come near; stay and they bite. **Scorpions** raise their tails and sting. **Lizards** do push-ups and dash away.
   - Crouch or walk up slowly and you can **pet** the camels, foxes, meerkats and tortoises. Like the animals in town, none of them ever get hurt.
+- **The people:** ten of them. Three sit round the camp fire, one rests by a tent, a guide looks after the camp, one sits by the oasis, two dig out the giant bones, and two hike from place to place. You can talk to all of them.
 - **The weather:** the wind drifts sand and rolls tumbleweeds, the air turns hazy and warm, and a dust devil wanders about that throws whoever it touches. Cacti prick. Your feet leave prints in the sand and splash in the oasis.
 - **Cars** are carried over the dunes by their wheels, with extra pull uphill in sand.
-- Far from the desert its rocks and animals leave the physics, so the rest of the world doesn't pay for them.
+- Far from the desert its rocks and animals leave the physics and its people stand still, so the rest of the world doesn't pay for them.
 
 ### The World Cup stadium
 
@@ -471,4 +484,10 @@ npm start             # then open http://localhost:8080
   - Fruit, goods, trees, railway sleepers and street lamps out of view or far away aren't drawn, and far-off fruit uses a simpler shape.
   - The store works out its customers' walking routes a little at a time.
   - With a computer's processor slowed four times to act like a phone, the game used to fall into slow motion in the lab and at the stadium (it ran at 73 to 81% speed). Now it keeps up (98 to 99%).
-- Phones use a smaller shadow map. On slow devices the resolution steps down to keep the frame rate up, then sharpens again when there's time to spare. It never goes below one dot per screen point, and if a step down doesn't make the game faster, the sharper picture comes back.
+- **Lighter drawing, the same picture** (`FAST` in the code). Checked by comparing pictures with it on and off, looking six ways in eleven places: at most about 0.1% of the picture differs.
+  - Nearly all of the 3,250 things in the world stand still. A thing that hasn't moved keeps its place instead of having it worked out again every frame, and while it is out of view it is left out of the drawing list altogether.
+  - Things that would be a dot of a pixel or two, the furniture inside a building you are far from, and anything on the horizon that the haze hides completely aren't drawn. The busiest views went from around 600 to 700 separate drawings to 250 to 400.
+  - On a phone the shadows are drawn again every second frame.
+  - Shadows under people and things are worked out only within 70 m of the camera, and the store's customers are thought about less often while you're far away.
+  - Together, the browser's own work for each frame dropped by 6 to 32% depending on the place, even with 110 more people in the world.
+- Phones use a smaller shadow map. The picture starts at 1.3 dots per screen point and sharpens to 2 on a phone that can manage it. On slow devices the resolution steps down to keep the frame rate up, then sharpens again when there's time to spare. It never goes below one dot per screen point, and if a step down doesn't make the game faster, the sharper picture comes back.

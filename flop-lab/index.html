@@ -677,6 +677,7 @@ body.h2 #bSnd{display:none}
       <button data-ev="reset">Reset the yard</button>
       <button data-ev="unlock">Unlock every tool</button>
       <button data-ev="sound" id="bSnd">Sound <b id="sndLbl">On</b></button>
+      <button data-ev="god" id="bGod">Can't get hurt <b id="godLbl">On</b></button>
       <button data-ev="gore" id="bGore">Blood and gore <b id="goreLbl">On</b></button>
       <button data-ev="icons" id="bIcons">Head icons <b id="iconLbl">On</b></button>
       <button data-ev="full" id="bFull" hidden>Full screen <b id="fullLbl">Off</b></button>
@@ -776,7 +777,9 @@ body.h2 #bSnd{display:none}
       <li>Talk to anyone: hold the blue mic at the top left (or M) and speak, or tap the orange chat bubble (or Enter) and type. The person you face, or the one you name, answers in their own voice. Everyone has a name, a personality, feelings and a memory of you, and does what you ask if they want to: follow me, come here, sit down, run away, jump on the trampoline, pick up that box, push that, are you hurt?, help Maya, fight me</li>
       <li>Everyone has something to do. The builder hammers away at the brick wall on the building site south of the plaza, the cook grills burgers in the park, the scientist goes round the test machines with a clipboard, the courier carries parcels from the pile by the door, and the police officer walks the yard and comes running when there's a fight or a gunshot. People get hungry and queue at the grill for a burger, then eat it at the picnic table or the cafe table, and nap on a bench when they're tired. The icon over a head shows what they're up to: ! alert, ? confused, Zzz resting, a gear working, a fork and knife eating or cooking, a heart happy and an anger mark fighting. The scanner names their job and mood, and Head icons in the Lab menu turns the icons off.</li>
       <li>Dogs, cats and pigeons live in the yard and the town. Dogs come over and follow you, cats keep their distance, and pigeons fly off when you get close. With empty hands, Use turns into Pet next to a dog or a cat</li>
+      <li><b>Nothing can hurt you.</b> Punches, bullets, bombs, cars, long drops, sharks and snakes all bounce off, you never fall over, and you never run out of breath. To play it the hard way, open the Menu and turn off Can't get hurt</li>
       <li><b>The ocean</b> is just over the railway behind the yard: walk down the boards to the beach, or tap Menu and Go to the beach. Walk in and you swim. Hold Crouch to dive, and watch your breath. Jump hops you out</li>
+      <li><b>A hundred people</b> are at the beach: they sunbathe, picnic, swim, play volleyball, build sandcastles and queue for ice cream. Ten more are out in the desert, round the camp fire, by the oasis and at the giant bones. You can talk to any of them</li>
       <li><b>Speedboats</b> wait at the pier and on some islands. Stand next to one and tap Drive. There are seven islands with a lighthouse, a shipwreck, a smoking volcano and hidden treasure chests. Dolphins race your boat, and a whale comes up to breathe. If you swim far out for long, a shark comes: get out, or punch it when it is close</li>
       <li><b>The desert</b> is just east of town: drive out along the middle street, or tap Menu and Go to the desert. Camels, desert foxes, meerkats, tortoises, vultures, lizards, scorpions and rattlesnakes live there. Crouch or walk up slowly and you can pet the camels, foxes, meerkats and tortoises. Run at them and they bolt. Watch out for camel spit, cacti, and the dust devil</li>
       <li>Climb the tower and take the slide, hop in the boxing ring, or stand in front of the giant fan. Follow the path south of the plaza into town, with streets of tall buildings</li>
@@ -1000,6 +1003,7 @@ world.solver.iterations = 12;
       for (let j = i + 1; j < N; j++) {
         const bj = L[j]; if (bj.aabb.lowerBound[ax] > up) break;
         if (si && (bj.type === CANNON.Body.STATIC || bj.sleepState === CANNON.Body.SLEEPING)) continue;
+        const a = bi.aabb, b = bj.aabb; if (a.lowerBound.y > b.upperBound.y || b.lowerBound.y > a.upperBound.y || a.lowerBound.z > b.upperBound.z || b.lowerBound.z > a.upperBound.z || a.lowerBound.x > b.upperBound.x) continue;
         if (!this.needBroadphaseCollision(bi, bj)) continue;
         this.intersectionTest(bi, bj, p1, p2);
       }
@@ -4620,7 +4624,7 @@ function blobAt(i, x, y, z, sx, sz, yaw, op) {
 function updateBlobs(dt) {
   let i = 0;
   for (const d of dummies) {
-    if (d.dead || d.inCar || d.swim) continue; const P = d.parts, pel = P.pelvis.position, gy = d.gy;
+    if (d.dead || d.inCar || d.swim) continue; const P = d.parts, pel = P.pelvis.position, gy = d.gy; if (camera.position.distanceToSquared(pel) > 4900) continue;
     if (gy < -90) continue;
     const hp = pel.y - gy, low = !d.active || d.state === 'getup';
     for (const f of d.feet) {
@@ -4635,10 +4639,10 @@ function updateBlobs(dt) {
     blobBodies = world.bodies.filter(b => b.type === CANNON.Body.DYNAMIC && !(b.userData && b.userData.dummy) && b.mass >= .5 && b !== DOOR.body && b.shapes.length).map(b => blobBodies.find(o => o.b === b) || { b, gy: -99, t: 0 });
   }
   for (const o of blobBodies) {
-    const b = o.b; if (b.aabbNeedsUpdate) b.updateAABB(); const lo = b.aabb.lowerBound, hi = b.aabb.upperBound;
-    if (b.sleepState !== CANNON.Body.SLEEPING || o.gy < -90) { o.t -= dt; if (o.t <= 0 || b.velocity.lengthSquared() > .01) { o.gy = groundY(b.position.x, lo.y, b.position.z); o.t = .12; } }
+    const b = o.b, ds = camera.position.distanceToSquared(b.position); if (ds > 4900) { o.t = 0; o.gy = -99; continue; } if (b.aabbNeedsUpdate) b.updateAABB(); const lo = b.aabb.lowerBound, hi = b.aabb.upperBound;
+    if (b.sleepState !== CANNON.Body.SLEEPING || o.gy < -90) { o.t -= dt; if (o.t <= 0 || (ds < 400 && b.velocity.lengthSquared() > .01)) { o.gy = groundY(b.position.x, lo.y, b.position.z); o.t = ds < 400 ? .12 : .25; } }
     if (o.gy < -90) continue;
-    const h = lo.y - o.gy, k = clamp(1 - h / 1.6, 0, 1), w = Math.min(3, (hi.x - lo.x) * 1.15 + h * .4), dd = Math.min(3, (hi.z - lo.z) * 1.15 + h * .4);
+    const h = lo.y - o.gy, k = clamp(1 - h / 1.6, 0, 1) * Math.min(1, (4900 - ds) / 1500), w = Math.min(3, (hi.x - lo.x) * 1.15 + h * .4), dd = Math.min(3, (hi.z - lo.z) * 1.15 + h * .4);
     i = blobAt(i, b.position.x, o.gy, b.position.z, w, dd, 0, .38 * k * k);
   }
   blobs.count = i; blobs.instanceMatrix.needsUpdate = true; blobOp.needsUpdate = true;
@@ -5047,6 +5051,7 @@ function onPartHit(e) {
   const b = e.target, o = e.body, d = b.userData.dummy, od = o.userData && o.userData.dummy;
   if (!d || d.dead || od === d) return;
   if (od && !od.dead && !b.lost && !o.lost) bumpPeople(d, od);
+  if (d.god) return;
   const v = Math.abs(e.contact.getImpactVelocityAlongNormal()), part = b.userData.part, low = part.startsWith('foot') || part.startsWith('shin');
   // feet meeting the ground is just walking; anything else that hits hard knocks the balance. You only feel something
   // really hard, judged by how fast and how heavy the thing is that comes at you: a cannonball, an anvil, a crate flung at
@@ -5307,6 +5312,7 @@ class Dummy {
   avg() { let s = 0; for (const n of PART_NAMES) s += this.cond[n]; return s / PART_NAMES.length; }
   express(e, t) { this.face.expr = e; this.face.exprT = t; if (this.mind && (e === 'happy' || e === 'dizzy')) this.mind[e === 'happy' ? 'happyT' : 'huhT'] = simT + t; }
   setState(st) {
+    if (this.god && (st === 'stumble' || st === 'ko')) { this.balance = 100; return; }
     if (st === 'getup' && this.noLegs && !this.player) st = 'crawl';
     const prev = this.state; if (prev === st) return;
     this.state = st; this.stateT = 0; Jobs.legs(this, prev, st);
@@ -5341,8 +5347,11 @@ class Dummy {
     if (st === 'down' || st === 'ko' || st === 'held' || st === 'flop') { this.air = false; this.still = 0; this.seat = null; if (this.hold) letGo(this); }
     if (this === selected) scanDirty = true;
   }
+  // you, while nothing can hurt you
+  get god() { return !!this.player && state.god; }
   fall(t = 1) {
     const s = this.state;
+    if (this.god && s !== 'down') { this.balance = 100; if (s === 'sit') this.setState('getup'); else if (s === 'stumble') this.setState('up'); return; }
     if (s === 'ko' || s === 'held' || s === 'flop') return;
     if (s === 'down') { this.downT = Math.max(this.downT, t); return; }
     this.setState('down'); this.downT = t; this.express('surprised', .9);
@@ -5350,6 +5359,7 @@ class Dummy {
   stunFor(t) { this.fall(t); }
   // shoved: the top of the body takes most of it, then the feet try to catch up
   shove(fx, fz, power) {
+    if (this.god) return;
     for (const n of PART_NAMES) {
       if (this.lost[n]) continue;
       const k = n === 'chest' || n === 'head' || n === 'belly' ? 1 : n === 'pelvis' || n.startsWith('arm') || n.startsWith('fore') ? .75 : .3, v = this.parts[n].velocity;
@@ -5362,7 +5372,7 @@ class Dummy {
   }
   // how: 'shot', 'blade' or 'blast' for weapons and explosions (only those can take a part off); nothing for bumps and falls
   hurt(part, dmg, how) {
-    if (dmg <= 0 || this.dead) return;
+    if (dmg <= 0 || this.dead || this.god) return;
     const k = part === 'head' ? 1.5 : part === 'chest' || part === 'belly' ? 1.15 : 1, before = this.cond[part];
     if (this.lost[part]) {
       // a head that came off can still be shot to pieces
@@ -5459,7 +5469,7 @@ class Dummy {
     this.beatP = (this.beatP + dt * this.bpm / 60) % 1;
   }
   knockout() {
-    if (this.ko) return;
+    if (this.ko || this.god) return;
     alertAll(this.parts.head.position, 10, 'ko'); this.flopped = false; this.setState('ko'); this.ko = true; this.koT = this.player ? 4 : rand(9, 13); this.koSprite.visible = true; sfx.ko(this.parts.head.position);
     if (this.player) { toast('You got knocked out!', 'small'); return; }
     state.kos++; store.set('kos', state.kos); toast('KO!'); updateKO(); checkUnlocks();
@@ -5504,7 +5514,7 @@ class Dummy {
     if (this.inCar) { rideCar(this); return; }
     const P = this.parts, pel = P.pelvis.position;
     if (pel.y < -25 || !STAD.inWorld(pel.x, pel.z)) {
-      if (this.fan) (this.fan.mart ? Mart : Fans).home(this); else if (this.stadP || this.stadStaff) { this.revive(); Stad.home(this); } else if (this.labStaff) { this.revive(); Lab.home(this, true); } else if (this.staff) { this.revive(); Gas.home(this, true); } else if (this.ko && !this.player) this.gone = true; else { if (this.player) this.revive(); this.teleport(this.player ? 2 : 6); }
+      if (this.fan) (this.fan.folk ? Folk : this.fan.mart ? Mart : Fans).home(this); else if (this.stadP || this.stadStaff) { this.revive(); Stad.home(this); } else if (this.labStaff) { this.revive(); Lab.home(this, true); } else if (this.staff) { this.revive(); Gas.home(this, true); } else if (this.ko && !this.player) this.gone = true; else { if (this.player) this.revive(); this.teleport(this.player ? 2 : 6); }
       return;
     }
     this.stateT += dt; this.hurtT += dt; this.pushT = Math.max(0, this.pushT - dt); this.punchT = Math.max(0, this.punchT - dt); this.kickT = Math.max(0, (this.kickT || 0) - dt); this.fightT = Math.max(0, this.fightT - dt); this.landT = Math.max(0, this.landT - dt);
@@ -5533,7 +5543,7 @@ class Dummy {
     if (pel.z > 70 || this.wet) Ocean.wade(this, dt);
     this.ice = !!(this.ground && this.ground.material === iceMat);
     if (this.grabbed) { if (!this.ko && this.state !== 'held') this.setState('held'); }
-    else if (this.state === 'held') { this.setState('down'); this.downT = 1.4; }
+    else if (this.state === 'held') { this.setState('down'); this.downT = this.god ? .1 : 1.4; }
     if (this.player) {
       if (this.flopped && simT - pin.jumpAt < .2) { this.flopped = false; pin.jumpAt = -1; }
       if (this.flopped && !this.ko && this.state !== 'flop' && this.state !== 'held') this.setState('flop');
@@ -5547,7 +5557,7 @@ class Dummy {
     else if (st === 'crawl') this.crawl(dt);
     else this.limp(dt);
     const run = this.state === 'up' && this.speed > (this.player ? 6.4 : 4.6);
-    this.stamina = clamp(this.stamina + (run ? -10 : (this.state === 'up' || this.state === 'sit' ? 14 : 6) * (this.winded ? .45 : 1)) * dt, 0, 100);
+    if (this.god) this.stamina = this.balance = 100; else this.stamina = clamp(this.stamina + (run ? -10 : (this.state === 'up' || this.state === 'sit' ? 14 : 6) * (this.winded ? .45 : 1)) * dt, 0, 100);
   }
   // the player's stick, buttons and camera become what the body wants to do
   control(dt) {
@@ -5601,7 +5611,7 @@ class Dummy {
     const gy = this.gy, fy = Math.min(P.footL.position.y, P.footR.position.y);
     const grounded = this.swim ? this.sd < .6 : gy > -90 && fy - gy < .22 && pel.y - gy < 1.3;
     if (grounded && !this.air) this.groundT = simT;
-    if (grounded && this.ground === SLIDE.body) { this.fall(1.4); this.addVel(SLIDE.dx * 2.5, 0, SLIDE.dz * 2.5); return; }
+    if (grounded && this.ground === SLIDE.body && !this.god) { this.fall(1.4); this.addVel(SLIDE.dx * 2.5, 0, SLIDE.dz * 2.5); return; }
     this.jumpCD -= dt;
     if (this.wantJump) {
       this.wantJump = false;
@@ -5649,12 +5659,18 @@ class Dummy {
   }
   // anything that pushed the body last step (a wall, another person, a shove) carries on into how it moves now
   absorb() {
-    const c = this.an.cmd; let ex = 0, ez = 0, M = 0;
+    const c = this.an.cmd, s0 = Math.hypot(this.v.x, this.v.z); let ex = 0, ez = 0, M = 0;
     for (let i = 0; i < NPART; i++) { const b = this.list[i]; if (b.lost) continue; ex += (b.velocity.x - c[i * 3]) * b.mass; ez += (b.velocity.z - c[i * 3 + 2]) * b.mass; M += b.mass; }
     ex /= M; ez /= M; this.ext = Math.hypot(ex, ez);
-    if (this.ext > .03) { this.v.x += ex * .85; this.v.z += ez * .85; const s = Math.hypot(this.v.x, this.v.z); if (s > 14) { this.v.x *= 14 / s; this.v.z *= 14 / s; } }
+    if (this.ext > .03) { this.v.x += ex * .85; this.v.z += ez * .85; const s = Math.hypot(this.v.x, this.v.z); const m = this.god ? Math.min(14, Math.max(s0, .5)) : 14; if (s > m) { this.v.x *= m / s; this.v.z *= m / s; } }
+    if (this.god) { this.ext = 0; this.balance = 100; }
   }
   animStop() { this.animOn = false; setLimits(this, true); }
+  setFeet() {
+    const A = this.an, X = A.P, Q = A.Q, p = this.parts.pelvis.position, ox = p.x - X[0].x, oy = p.y - X[0].y, oz = p.z - X[0].z; if (ox * ox + oy * oy + oz * oz > .01) return;
+    for (const L of LEGS) for (const i of [L.sh, L.ft]) { const b = this.list[i]; if (b.lost) break; const q = b.position, t = X[i], x = t.x + ox, y = t.y + oy, z = t.z + oz; if ((q.x - x) ** 2 + (q.y - y) ** 2 + (q.z - z) ** 2 > .0144) break;
+      q.set(x, y, z); b.quaternion.set(Q[i].x, Q[i].y, Q[i].z, Q[i].w); b.aabbNeedsUpdate = true; }
+  }
   // ---- on their feet and in control: the walk, run, idle or jump pose, with the feet on the ground, and every part moved to it
   animate(dt, sy, cy, planar) {
     const P = this.parts, pel = P.pelvis.position, pv = P.pelvis.velocity, g = -world.gravity.y;
@@ -6190,7 +6206,7 @@ for (const k in LINES) { const L = LINES[k]; L.dropped = L.dropped || ['AAH!', '
 const bubbleBox = document.createElement('div'); bubbleBox.id = 'bubbles'; $('#c').after(bubbleBox);
 function say(d, kind, force) {
   if (!d || d.player || d.dead || d.ko || (!force && simT < (d.sayT || 0))) return;
-  const arr = (d.stadStaff && d.stadStaff.def.lines[kind]) || (JOB_LINES[d.look.role] || {})[kind] || JOB_LINES.any[kind] || (LINES[d.persona.name] || {})[kind]; if (!arr) return;
+  const arr = (d.fan && d.fan.lines && d.fan.lines[kind]) || (d.stadStaff && d.stadStaff.def.lines[kind]) || (JOB_LINES[d.look.role] || {})[kind] || JOB_LINES.any[kind] || (LINES[d.persona.name] || {})[kind]; if (!arr) return;
   const text = arr[Math.floor(Math.random() * arr.length)];
   d.sayT = simT + rand(3.5, 6); d.face.talk = Math.min(1.6, .35 + text.length * .045);
   let b = d.bubble; if (!b) { b = d.bubble = document.createElement('div'); b.className = 'bub'; bubbleBox.append(b); }
@@ -6208,7 +6224,7 @@ function bubbles(dt) {
   }
 }
 // tell everyone nearby that something happened here
-function alertAll(p, r, kind) { animalsHear(p, r, kind); Fans.hear(p, r, kind); Mart.hear(p, r, kind); for (const d of dummies) { if (d.player || !d.mind) continue; const q = d.parts.pelvis.position; if ((q.x - p.x) ** 2 + (q.z - p.z) ** 2 < r * r) d.hear(p.x, p.y, p.z, kind); } }
+function alertAll(p, r, kind) { animalsHear(p, r, kind); Fans.hear(p, r, kind); Mart.hear(p, r, kind); Folk.hear(p, r, kind); for (const d of dummies) { if (d.player || !d.mind) continue; const q = d.parts.pelvis.position; if ((q.x - p.x) ** 2 + (q.z - p.z) ** 2 < r * r) d.hear(p.x, p.y, p.z, kind); } }
 // is there scenery in the way at knee or chest height?
 const avA = new CANNON.Vec3(), avB = new CANNON.Vec3(), avR = new CANNON.RaycastResult(), AVO = { collisionFilterMask: 1 | 16, skipBackfaces: true };
 function blocked(x, y, z, dx, dz, dist) {
@@ -7372,7 +7388,7 @@ function killProj(p) {
 }
 function explode(p, R = 8, power = 17, dmg = 90) {
   const P = new THREE.Vector3(p.x, p.y, p.z);
-  fxBoom(P, R); if (P.z > 92 && P.y < OCEAN.water(P.x, P.z) + 1.2 && OCEAN.bed(P.x, P.z) < OCEAN.WL - .3) { Ocean.splash(P.x, P.z, 3.2); Ocean.splash(P.x, P.z, 2, true); } sfx.boom(P); Fans.blast(P, R); Mart.blast(P, R); Wreck.blast(P, R); alertAll(P, 40, 'boom');
+  fxBoom(P, R); if (P.z > 92 && P.y < OCEAN.water(P.x, P.z) + 1.2 && OCEAN.bed(P.x, P.z) < OCEAN.WL - .3) { Ocean.splash(P.x, P.z, 3.2); Ocean.splash(P.x, P.z, 2, true); } sfx.boom(P); Fans.blast(P, R); Mart.blast(P, R); Folk.blast(P, R); Wreck.blast(P, R); alertAll(P, 40, 'boom');
   const hit = new Map(); Stad.solidNear(p, R + 2);
   for (const b of world.bodies) {
     if (b.type !== CANNON.Body.DYNAMIC) continue;
@@ -7918,7 +7934,7 @@ function shotRay(o, dir, range, skip) {
     const d = r.body.userData && r.body.userData.dummy; if (!d || d === skip || r.distance >= bd) return;
     bd = r.distance; best = { point: new THREE.Vector3(r.hitPointWorld.x, r.hitPointWorld.y, r.hitPointWorld.z), n: new THREE.Vector3(r.hitNormalWorld.x, r.hitNormalWorld.y, r.hitNormalWorld.z), body: r.body, dist: r.distance };
   });
-  { const fb = Fans.shot(o, dir, range, best); if (fb) best = fb; const mb = Mart.shot(o, dir, range, best); if (mb) best = mb; }
+  { const fb = Fans.shot(o, dir, range, best); if (fb) best = fb; const mb = Mart.shot(o, dir, range, best); if (mb) best = mb; const kb = Folk.shot(o, dir, range, best); if (kb) best = kb; }
   return best;
 }
 const impulse = (b, dir, J, p) => { b.applyImpulse(new CANNON.Vec3(dir.x * J, dir.y * J, dir.z * J), new CANNON.Vec3(p.x - b.position.x, p.y - b.position.y, p.z - b.position.z)); b.wakeUp(); };
@@ -8092,7 +8108,7 @@ function slash(id = 'knife') {
 }
 function slashHit(id = 'knife') {
   if (!player || !player.active) return;
-  const W = WPN[id], c = player.parts.chest.position, fx = Math.sin(wpn.aimYaw), fz = Math.cos(wpn.aimYaw), big = id === 'sword'; Fans.reach(c, fx, fz, W.reach + .7, true); Mart.reach(c, fx, fz, W.reach + .7, true);
+  const W = WPN[id], c = player.parts.chest.position, fx = Math.sin(wpn.aimYaw), fz = Math.cos(wpn.aimYaw), big = id === 'sword'; Fans.reach(c, fx, fz, W.reach + .7, true); Mart.reach(c, fx, fz, W.reach + .7, true); Folk.reach(c, fx, fz, W.reach + .7, true);
   let best = null, bs = 1e9;
   // the part you tapped; if it has swayed out of reach, only its near neighbours on that person stand in for it
   // (a tap on the body never takes off a limb in its place)
@@ -8763,9 +8779,101 @@ function kickFrame(dt, e, k, far) {
   FK.g.visible = e > .5;
 }
 // the yard, then the gun in your hands (or your fists) drawn over it
+// ================= lighter drawing, the same picture
+// 1) a thing that has not moved keeps its place in the world instead of having it worked out again every frame (there are
+//    over three thousand, and nearly all of them stand still)
+// 2) a thing so small or far away that it would be a speck of a pixel or two is not drawn, nor the furniture inside a
+//    building you are well away from, nor anything low down that the haze hides altogether (clouds stay: the haze only pales them;
+//    every tree and lamp along the two-mile road
+//    used to be drawn from anywhere in the world)
+// 3) on a phone the shadows are drawn again every second frame
+// 4) what stands still is only looked at every fourth frame to see if it has moved, and while it is out of view (and its
+//    shadow too) it is left out of the list of things to draw altogether
+const FAST = { on: true, now: false, mat: true, px: 1.4, every: coarse ? 2 : 1, n: 0, k2: 0, s2: 0, fog: 0, ex: 0, ey: 0, ez: 0, sun: null, cut: 0, low: false, tree: true, moved: 0, sh: true,
+  // the inside of each building: x0, x1, z0, z1, how high, and from how far off nothing in it is drawn
+  BOX: [[LAB.X0, LAB.X0 + LAB.W, LAB.Z0 - LAB.D, LAB.Z0, LAB.TOP, 45], [GAS.shop.x0, GAS.shop.x1, GAS.shop.z0, GAS.shop.z1, GAS.shop.h, 45], [MART.X0, MART.X0 + MART.W, MART.Z0 - 50, MART.Z0 - 19.5, 7, 60]] };
+{
+  const full = THREE.Object3D.prototype.updateMatrix;
+  THREE.Object3D.prototype.updateMatrix = function () {
+    let c = this._mc; if (c === undefined) c = this._mc = new Float64Array(10).fill(NaN);
+    if (!FAST.mat) { c[0] = NaN; return full.call(this); }
+    const p = this.position, q = this.quaternion, s = this.scale;
+    if (c[0] === p.x && c[1] === p.y && c[2] === p.z && c[3] === q._x && c[4] === q._y && c[5] === q._z && c[6] === q._w && c[7] === s.x && c[8] === s.y && c[9] === s.z && this._mp === this.parent) return;
+    c[0] = p.x; c[1] = p.y; c[2] = p.z; c[3] = q._x; c[4] = q._y; c[5] = q._z; c[6] = q._w; c[7] = s.x; c[8] = s.y; c[9] = s.z; this._mp = this.parent;
+    this.matrix.compose(p, q, s); this.matrixWorldNeedsUpdate = true; FAST.moved++;
+  };
+  // (a hidden room or a far-off place that is switched off: nothing in it is worked out until it shows again, and then all of it)
+  const wide = THREE.Object3D.prototype.updateMatrixWorld;
+  THREE.Object3D.prototype.updateMatrixWorld = function (force) {
+    if (FAST.now) { if (!this.visible && this.children.length) { this._late = true; return; } if (this._late) { this._late = false; force = true; FAST.moved++; } }
+    wide.call(this, force);
+  };
+  const S = new THREE.Sphere();
+  THREE.Frustum.prototype.intersectsObject = function (o) {
+    let b = o.boundingSphere;
+    if (b === undefined) { const g = o.geometry; if (g.boundingSphere === null) g.computeBoundingSphere(); b = g.boundingSphere; }
+    else if (b === null) { o.computeBoundingSphere(); b = o.boundingSphere; }
+    S.copy(b).applyMatrix4(o.matrixWorld);
+    if (FAST.now) {
+      const c = S.center, r = S.radius, dx = c.x - FAST.ex, dy = c.y - FAST.ey, dz = c.z - FAST.ez, d2 = dx * dx + dy * dy + dz * dz;
+      if (r * r < d2 * (this === FAST.sun ? FAST.s2 : FAST.k2)) { FAST.cut++; return false; }
+      if (r < 90 && d2 > FAST.fog && dy + r < Math.sqrt(d2) * .035) { const f = Math.sqrt(d2) - r, m = o.material; if (f * f > FAST.fog && f > 0 && m && m.fog === true && !m.length) { FAST.cut++; return false; } }
+      if (r < 3.5) for (const B of FAST.BOX) if (B[6] && c.x > B[0] + .4 && c.x < B[1] - .4 && c.z > B[2] + .4 && c.z < B[3] - .4 && c.y < B[4]) { FAST.cut++; return false; }
+    }
+    return this.intersectsSphere(S);
+  };
+  // ---- the list of everything in the world, thinned out before each picture
+  const PM = new THREE.Matrix4(), FR = new THREE.Frustum(), act = [], B0 = new THREE.Sphere(), B1 = new THREE.Sphere(); let fr = 0;
+  const size = (c, a) => { // how much room it takes up, with all its parts; "keep" when that can't be known
+    a.keep = false; a.cast = false; B0.makeEmpty();
+    c.traverse(o => {
+      if (a.keep) return; if (o.isLight || o.isCamera || o.isSprite || o.isPoints || o.isSkinnedMesh || o.isLOD || (o.isInstancedMesh && o.instanceMatrix.usage !== THREE.StaticDrawUsage)) { a.keep = true; return; }
+      if (!(o.isMesh || o.isLine)) return; if (!o.frustumCulled) { a.keep = true; return; } if (o.castShadow) a.cast = true;
+      let b = o.boundingSphere; if (b === undefined) { const g = o.geometry; if (g.boundingSphere === null) g.computeBoundingSphere(); b = g.boundingSphere; } else if (b === null) { o.computeBoundingSphere(); b = o.boundingSphere; }
+      if (!b || !(b.radius >= 0)) return; B1.copy(b).applyMatrix4(o.matrixWorld); if (Number.isFinite(B1.radius) && Number.isFinite(B1.center.x)) B0.union(B1); else a.keep = true;
+    });
+    a.x = B0.center.x; a.y = B0.center.y; a.z = B0.center.z; a.r = B0.isEmpty() ? 0 : B0.radius + .05;
+  };
+  const inside = (f, a, m) => { const P = f.planes; for (let i = 0; i < 6; i++) { const n = P[i].normal; if (n.x * a.x + n.y * a.y + n.z * a.z + P[i].constant < -a.r - m) return false; } return true; };
+  const world0 = scene.updateMatrixWorld, hold = [];
+  const thin = (kids, act) => {
+    const ex = FAST.ex, ey = FAST.ey, ez = FAST.ez; act.length = 0;
+    for (let i = 0, n = kids.length; i < n; i++) {
+      const c = kids[i]; if (!c.visible) { c._late = true; continue; }
+      let a = c._fa; if (a === undefined) a = c._fa = { n: -(c.id % 50), x: 0, y: 0, z: 0, r: -1, keep: false, cast: false, act: null };
+      const still = a.n > 40 && a.r >= 0; let d2 = 0; if (still) { const dx = a.x - ex, dy = a.y - ey, dz = a.z - ez; d2 = dx * dx + dy * dy + dz * dz; }
+      // a big group with something in it that can't be left out (the whole stadium is one): what is inside is gone through in the same way
+      if (c.isGroup && c.children.length > 11 && !c._late && (a.keep || !still)) {
+        if (c.matrixAutoUpdate) c.updateMatrix();
+        if (!c.matrixWorldNeedsUpdate) { const m = FAST.moved, K = c.children, A = thin(K, a.act || (a.act = [])); FAST.moved = m; if (++a.n > 40 && (a.r < 0 || a.n % 360 === 0)) size(c, a); if (A.length) { hold.push(c, K); c.children = A; act.push(c); } continue; }
+      }
+      if (!still || c._late || a.keep || (fr + c.id & 3) === 0 || d2 < (a.r + 12) * (a.r + 12)) {
+        FAST.moved = 0; c.updateMatrixWorld(); if (FAST.moved) { a.n = 0; a.r = -1; } else if (++a.n > 40 && (a.r < 0 || a.n % 90 === 0)) size(c, a);
+      }
+      if (still && a.r >= 0 && !a.keep) {
+        const r2 = a.r * a.r; if ((r2 < d2 * FAST.k2 || !inside(FR, a, 0)) && (!FAST.sh || !a.cast || !FAST.sun || r2 < d2 * FAST.s2 || !inside(FAST.sun, a, 4))) { FAST.cut++; continue; }
+      }
+      act.push(c);
+    }
+    return act;
+  };
+  scene.updateMatrixWorld = function (force) {
+    if (!FAST.now || !FAST.tree || force) return world0.call(this, force);
+    camera.updateMatrixWorld(); PM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); FR.setFromProjectionMatrix(PM); fr++; hold.length = 0;
+    const K = scene.children, A = thin(K, act); hold.push(scene, K); scene.children = A;
+  };
+  FAST.end = () => { FAST.now = false; for (let i = 0; i < hold.length; i += 2) hold[i].children = hold[i + 1]; hold.length = 0; };
+  FAST.begin = () => {
+    const e = camera.position; FAST.now = FAST.on; FAST.cut = 0; FAST.ex = e.x; FAST.ey = e.y; FAST.ez = e.z; FAST.sun = sun.shadow._frustum; FAST.fog = scene.fog ? scene.fog.far * scene.fog.far : Infinity;
+    // how big a thing must look (its radius over how far it is) to be more than px pixels wide each way
+    const px = FAST.px * (FAST.low ? 1.8 : 1), k = px * 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(200, innerHeight * renderer.getPixelRatio()); FAST.k2 = k * k; FAST.s2 = k * k * 12;
+    for (const B of FAST.BOX) { const x = Math.max(B[0] - e.x, 0, e.x - B[1]), z = Math.max(B[2] - e.z, 0, e.z - B[3]); B[6] = x * x + z * z > B[5] * B[5] || e.y > B[4] + 25; }
+    const M = renderer.shadowMap, ev = FAST.on ? FAST.every + (FAST.low ? 1 : 0) : 1; M.autoUpdate = false; if (FAST.n++ % ev === 0) M.needsUpdate = true; FAST.sh = M.needsUpdate;
+  };
+}
 function renderView() {
   if (MAP.open) return; // the map covers the whole screen
-  renderer.render(scene, camera);
+  FAST.begin(); try { renderer.render(scene, camera); } finally { FAST.end(); }
   if (VM.on || FV.on || BV.on) { renderer.autoClear = false; renderer.clearDepth(); renderer.render(VM.scene, VM.cam); renderer.autoClear = true; }
 }
 // aim down the sights (the Aim button or the right mouse button); it takes you into first person, and back out after if
@@ -9079,6 +9187,7 @@ function bloodSpray(d, p, dir, n = 7) {
 }
 // someone hurt keeps dripping from the wound for a while, and leaves a trail where they go
 function bleed(d, part, secs = 5, w = null) {
+  if (d.god) return;
   if (!goreOn(d)) return;
   const L = d.bleeds || (d.bleeds = []), e = !w && L.find(b => b.part === part && !b.w);
   if (e) e.t = Math.max(e.t, secs); else { L.push({ part, t: secs, next: 0, w }); if (L.length > 6) L.shift(); }
@@ -9093,6 +9202,7 @@ function die(d) {
 // a part comes off at its joint, taking everything further out with it
 // (a piece that is already off comes apart again at one of its own joints: that becomes a piece of its own)
 function sever(d, part, batch) {
+  if (d.god) return;
   const j = d.J[part]; if (!j || j.cut) return;
   const loose = !!d.lost[part], c0 = loose && d.cuts.find(c => c.set.includes(part));
   if (loose ? !c0 || !c0.set.includes(j.bodyA.userData.part) : d.lost[j.bodyA.userData.part]) return;
@@ -9181,6 +9291,12 @@ function clearGore() {
   for (const m of GORE.marks.splice(0)) m.removeFromParent();
   for (const p of GORE.pools.splice(0)) p.m.removeFromParent();
   for (const d of dummies) { d.pool = null; d.noPool = null; d.bleeds = null; clearWounds(d); }
+}
+function setGod(on) {
+  state.god = on; store.set('god', on);
+  $('#godLbl').textContent = on ? 'On' : 'Off'; $('#bGod').setAttribute('aria-pressed', on);
+  // whatever you had is gone at once
+  if (on && player) { const d = player; for (const n of PART_NAMES) d.cond[n] = 100; d.sore = null; d.bleeds = null; d.blood = 100; d.legShot = { L: false, R: false }; d.legsOut = false; d.stamina = d.balance = 100; clearWounds(d); clearBruises(d); if (d.ko) d.wakeUp(); else if (d.state === 'stumble') d.setState('up'); scanDirty = true; }
 }
 function setGore(on) {
   state.gore = on; store.set('gore', on);
@@ -9272,6 +9388,7 @@ function woundFrame(d, w, out) {
   const b = d.parts[w.part]; return out.compose(_gv.set(b.position.x, b.position.y, b.position.z), _gq.set(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w), ONE3);
 }
 function addWound(d, part, p, n, kind, along, len) {
+  if (d.god) return null;
   if (!goreOn(d) || (part === 'head' && d.popped.head)) return null;
   const K = d.model && d.model.userData.kit, w = { part, bone: K && K.idx[part] !== undefined ? K.idx[part] : -1, kind, m: new THREE.Mesh(flatG, WOUND[kind]), L: new THREE.Matrix4() };
   const q = new THREE.Quaternion().setFromUnitVectors(_wa.set(0, 0, 1), n);
@@ -9315,6 +9432,7 @@ const BRUISE_SPLIT = 5, BRUISE_C = [new THREE.Color(0xc42a26), new THREE.Color(0
 const bruiseMat = () => new THREE.MeshStandardMaterial({ map: bruiseTex, color: BRUISE_C[0], transparent: true, opacity: .4, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, roughness: .65, metalness: 0 });
 // a hit on part, coming from o along dir: the skin under it bruises, or an old bruise there gets worse
 function bruise(d, part, o, dir) {
+  if (d && d.god) return null;
   if (!d || d.dead || !d.parts[part] || d.lost[part] || (part === 'head' && d.popped.head)) return null;
   const b = d.parts[part], ray = new THREE.Ray(new THREE.Vector3(o.x, o.y, o.z), new THREE.Vector3(dir.x, dir.y, dir.z).normalize());
   // the mark goes on the part the hit was for, even where an arm or a shoulder is in the way of the line
@@ -9485,6 +9603,7 @@ function preStep(dt) {
 function postStep(dt) {
   Stad.ghostStep(dt);
   simT += dt;
+  for (const d of dummies) if (d.animOn && d.state === 'up' && !d.dorm && !d.air && !d.swim && !d.grabbed && d.an.inT > .35) d.setFeet();
   for (const b of train) if (b.position.x > 620) b.position.x -= 1300;
   const lx = train[0].position.x; if (lx > -80 && lx - TR_SPEED * dt <= -80) { sfx.horn(V3.set(lx, 2, TRACK_Z)); alertAll(V3, 60, 'horn'); }
   LP.cd -= dt;
@@ -9493,7 +9612,7 @@ function postStep(dt) {
     if (LP.cd <= 0 && !d.grabbed && (p.x - LP.x) ** 2 + (p.z - LP.z) ** 2 < 2.7 && p.y < 1.8) {
       for (const b of d.list) b.velocity.set(8 + rand(-.5, .5), 17 + rand(-.5, .5), rand(-.6, .6));
       d.parts.chest.angularVelocity.set(rand(-4, 4), rand(-2, 2), rand(-6, 6));
-      d.stunFor(3.5); d.launchedAt = simT; LP.cd = 1.2; sfx.whoosh(p);
+      if (d.god) { d.air = true; d.airT = 0; d.v.x = 8; } d.stunFor(3.5); d.launchedAt = simT; LP.cd = 1.2; sfx.whoosh(p);
       for (let i = 0; i < 10; i++) emit(V3.set(LP.x, .3, LP.z), { color: 0xffd36b, add: true, life: .5, size: .7, vx: rand(-3, 3), vy: rand(3, 9), vz: rand(-3, 3), drag: 3 });
     }
     if (d.launchedAt) {
@@ -9522,7 +9641,7 @@ function postStep(dt) {
 
 // ================= camera + input
 const cam = { yaw: 0, pitch: .28, dist: 8, shake: 0 };
-function shake(a) { cam.shake = Math.min(1.4, cam.shake + a); }
+function shake(a) { if (state.god) { cam.shake = Math.max(cam.shake, Math.min(.25, a * .25)); return; } cam.shake = Math.min(1.4, cam.shake + a); }
 const keys = {};
 const joy = { x: 0, y: 0, id: null };
 const pin = { x: 0, z: 0, m: 0, speed: 0, jumpAt: -1, crouch: false };
@@ -9725,7 +9844,7 @@ const TOOLS = [
   { id: 'sword', name: 'Sword', tip: 'A longsword in both hands. Tap or hold Attack to swing; Spin cuts everyone round you', need: 0, i: '<path d="M20.5 3.5l-.6 3.9-9.6 9.6-3.3-3.3 9.6-9.6z"/><path d="M5.2 12.3l6.5 6.5M8.4 15.6l-3.9 3.9"/><circle cx="3.7" cy="20.3" r="1.3"/>' },
 ];
 const TOOL_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '='];
-const state = { kos: store.get('kos', 0), all: store.get('all', false), tool: 'grab', run: false, gore: store.get('gore', true), icons: store.get('icons', true) };
+const state = { kos: store.get('kos', 0), all: store.get('all', false), tool: 'grab', run: false, gore: store.get('gore', true), god: store.get('god', true), icons: store.get('icons', true) };
 const unlocked = t => state.all || state.kos >= t.need;
 const seen = new Set(TOOLS.filter(unlocked).map(t => t.id));
 const icon = p => `<svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true">${p}</svg>`;
@@ -10228,7 +10347,7 @@ function punchBag() {
 // in first person you punch where you look, otherwise the way you face
 const punchYaw = () => camBlend > .5 ? cam.yaw + Math.PI : player.yaw;
 function punchTarget() {
-  const c = player.parts.chest.position, yaw = punchYaw(), fx = Math.sin(yaw), fz = Math.cos(yaw); Fans.reach(c, fx, fz, 1.5); Mart.reach(c, fx, fz, 1.5);
+  const c = player.parts.chest.position, yaw = punchYaw(), fx = Math.sin(yaw), fz = Math.cos(yaw); Fans.reach(c, fx, fz, 1.5); Mart.reach(c, fx, fz, 1.5); Folk.reach(c, fx, fz, 1.5);
   let best = null, bs = 1e9;
   for (const d of dummies) {
     if (d === player || d.dead || d.ko || d.deceased || !d.mind || d.lost.chest) continue;
@@ -10292,6 +10411,8 @@ function landPunch(by, d, kind = 'jab') {
   if (d.lost[part]) return;
   // a guard up and facing the punch takes most of it
   const dyaw = d.player && camBlend > .5 ? cam.yaw + Math.PI : d.yaw, facing = Math.cos(wrapA(dyaw - Math.atan2(-fx, -fz))) > .35;
+  // (it lands on you like on a rock)
+  if (d.god) { sfx.thump(b.position); by.express && by.express('surprised', 1.2); d.fightT = Math.max(d.fightT, 6); return; }
   if (d.player) {
     const blk = FV.block && facing;
     if (blk) {
@@ -10344,7 +10465,7 @@ const KICKS = {
   leg: { t: .5, hit: .19, dmg: [11, 14], push: 1.1, k: 1 },
 };
 function kickTarget() {
-  const c = player.parts.chest.position, yaw = punchYaw(), fx = Math.sin(yaw), fz = Math.cos(yaw); Fans.reach(c, fx, fz, 1.6); Mart.reach(c, fx, fz, 1.6);
+  const c = player.parts.chest.position, yaw = punchYaw(), fx = Math.sin(yaw), fz = Math.cos(yaw); Fans.reach(c, fx, fz, 1.6); Mart.reach(c, fx, fz, 1.6); Folk.reach(c, fx, fz, 1.6);
   let best = null, bs = 1e9;
   for (const d of dummies) {
     if (d === player || d.dead || d.ko || d.deceased || !d.mind || d.lost.chest) continue;
@@ -10394,6 +10515,7 @@ function landKick(by, d, zone) {
   const part = zone === 'head' ? 'head' : zone === 'leg' ? 'thigh' + lead : by.player && camBlend > .5 ? (aimPart(d) === 'belly' ? 'belly' : 'chest') : Math.random() < .5 ? 'chest' : 'belly';
   if (d.lost[part]) return;
   const b = d.parts[part];
+  if (d.god) { sfx.thump(b.position); by.express && by.express('surprised', 1.2); d.fightT = Math.max(d.fightT, 6); return; }
   if (d.player) {
     // kicked: a guard takes some of it, but it still shoves you back
     const dyaw = camBlend > .5 ? cam.yaw + Math.PI : d.yaw, facing = Math.cos(wrapA(dyaw - Math.atan2(-fx, -fz))) > .35, blk = FV.block && facing && zone !== 'leg';
@@ -10542,7 +10664,7 @@ function tickFight(dt) {
 }
 // a red edge on the screen when you're hit
 const ouchEl = document.createElement('div'); ouchEl.id = 'ouch'; $('#c').after(ouchEl);
-function ouch() { ouchEl.style.transition = 'none'; ouchEl.style.opacity = '1'; void ouchEl.offsetWidth; ouchEl.style.transition = ''; ouchEl.style.opacity = '0'; }
+function ouch() { if (state.god) return; ouchEl.style.transition = 'none'; ouchEl.style.opacity = '1'; void ouchEl.offsetWidth; ouchEl.style.transition = ''; ouchEl.style.opacity = '0'; }
 function grabOrThrow() {
   if (!player || !player.active) return;
   if (Mart.grabCart()) return;
@@ -10613,13 +10735,14 @@ function resetYard() {
   for (const r of rockets.splice(0)) scene.remove(r.obj);
   for (const b of balloons.slice()) popBalloon(b, true);
   for (const d of dummies.slice()) d.remove();
-  AI.reset(); HUD.toggle(false); Gas.reset(); clearWeaponMess(); clearGore(); buildCrates(); resetLoose(); Lab.reset(); Stad.reset(); Fans.reset(); Mart.reset(); resetCritters(); Jobs.reset(); spawnStart(); toast('Yard reset', 'small');
+  AI.reset(); HUD.toggle(false); Gas.reset(); clearWeaponMess(); clearGore(); buildCrates(); resetLoose(); Lab.reset(); Stad.reset(); Fans.reset(); Mart.reset(); Folk.reset(); resetCritters(); Jobs.reset(); spawnStart(); toast('Yard reset', 'small');
 }
 function setIcons(on) { state.icons = on; store.set('icons', on); $('#iconLbl').textContent = on ? 'On' : 'Off'; $('#bIcons').setAttribute('aria-pressed', on); }
 setIcons(state.icons);
 $('#labMenu').addEventListener('click', e => {
   const b = e.target.closest('button[data-ev]'); if (!b) return; const id = b.dataset.ev; initAudio();
   if (id === 'sound') return setMute(!muted);
+  if (id === 'god') { setGod(!state.god); toast(state.god ? 'Nothing can hurt you' : 'You can get hurt again', 'small'); return; }
   if (id === 'gore') { setGore(!state.gore); toast(state.gore ? 'Blood and gore on' : 'Blood and gore off', 'small'); return; }
   if (id === 'icons') { setIcons(!state.icons); toast(state.icons ? 'Head icons on' : 'Head icons off', 'small'); return; }
   if (id === 'full') return toggleFull();
@@ -10632,6 +10755,7 @@ $('#labMenu').addEventListener('click', e => {
   else if (id === 'help') hintEl.hidden = false;
 });
 $('#goreLbl').textContent = state.gore ? 'On' : 'Off'; $('#bGore').setAttribute('aria-pressed', state.gore);
+$('#godLbl').textContent = state.god ? 'On' : 'Off'; $('#bGod').setAttribute('aria-pressed', state.god);
 // full screen: only offered where it can work (not on iPhone, nor in a frame that does not allow it)
 const DE = document.documentElement, fsReq = DE.requestFullscreen || DE.webkitRequestFullscreen;
 const fsOn = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
@@ -11365,7 +11489,7 @@ const Desert = { k: 0, tick() {}, frame() {} };
   };
   Desert.voice = (a, what, k) => { const f = SNDS[a.kind][what] || (what === 'hurt' || what === 'scared' ? SNDS[a.kind].hurt : null); if (f) f(k); };
   // a bite or a sting: it smarts, you hop, and that is all
-  Desert.nip = (d, msg, dmg) => { if (!d || d.dead || d.deceased) return; d.hurt(Math.random() < .5 ? 'shinL' : 'shinR', dmg, 'prick'); if (d.player) { ouch(); toast(msg, 'small'); shake(.25); } else say(d, 'hurt', true); };
+  Desert.nip = (d, msg, dmg) => { if (!d || d.dead || d.deceased || d.god) return; d.hurt(Math.random() < .5 ? 'shinL' : 'shinR', dmg, 'prick'); if (d.player) { ouch(); toast(msg, 'small'); shake(.25); } else say(d, 'hurt', true); };
 
   // ---- every step
   Desert.tick = (a, dt) => {
@@ -12128,7 +12252,7 @@ const Wreck = { shells: [], fuse: 5 };
     W.skip = c; explode(p, 7.5 + S.len * .4, 16, mine ? 60 : 80); W.skip = null;
     b.wakeUp(); const m = Math.min(1, 1100 / S.mass); b.velocity.y += 6.8 * m; b.velocity.x += rand(-1.5, 1.5) * m; b.velocity.z += rand(-1.5, 1.5) * m; b.angularVelocity.set(rand(-3, 3) * m, rand(-1.5, 1.5) * m, rand(-3, 3) * m);
     for (let i = 0; i < 14; i++) emit(p, { color: i % 3 ? 0x1f1d1c : 0xff9a3c, add: i % 3 === 0, life: rand(1, 2.6), size: rand(.8, 1.7), grow: 2.2, vx: rand(-3, 3), vy: rand(2, 7), vz: rand(-3, 3), drag: 1.1, op: .6 });
-    if (mine && player) { player.addVel(rand(-3, 3), 7, rand(-3, 3)); player.stunFor(2.5); toast('Your car blew up!', 'small'); }
+    if (mine && player && !player.god) { player.addVel(rand(-3, 3), 7, rand(-3, 3)); player.stunFor(2.5); toast('Your car blew up!', 'small'); }
   };
   function wheelOff(c, i, p) {
     const m0 = c.wheels[i]; if (!m0.isMesh || c.lost[i]) return; c.lost[i] = true; m0.updateWorldMatrix(true, false); const m = new THREE.Mesh(m0.geometry, burntMat), S = c.S; m.castShadow = true; m0.getWorldPosition(m.position); m0.getWorldQuaternion(m.quaternion); m0.visible = false; scene.add(m);
@@ -12923,7 +13047,7 @@ const AI = {
       if (ang > 1.1 && dist > 3) continue;
       const s = dist * (1 + ang * 2.5); if (s < bs) { bs = s; best = d; }
     }
-    if (Fans.ready) { const fd = Fans.nearTalk(q, camera.position, fw, bs); if (fd) best = fd; } if (Mart.ready && !(best && best.fan)) { const md = Mart.nearTalk(q, camera.position, fw, bs); if (md) best = md; }
+    if (Fans.ready) { const fd = Fans.nearTalk(q, camera.position, fw, bs); if (fd) best = fd; } if (Mart.ready && !(best && best.fan)) { const md = Mart.nearTalk(q, camera.position, fw, bs); if (md) best = md; } if (Folk.ready && !(best && best.fan)) { const kd = Folk.nearTalk(q, camera.position, fw, bs); if (kd) best = kd; }
     return best;
   },
   named(text) {
@@ -14805,7 +14929,7 @@ const STAD_ROLES = ['fc_red', 'fc_white', 'fc_keeper', 'fc_ref', 'fc_coach', 'fc
   };
   // ---- their brains, while they walk in the physics: to the spot the match gives them, facing the ball
   Stad.think = function (d, dt, walk) {
-    if (d.fan) return (d.fan.mart ? Mart : Fans).think(d, dt, walk);
+    if (d.fan) return (d.fan.folk ? Folk : d.fan.mart ? Mart : Fans).think(d, dt, walk);
     const Mi = d.mind, P = d.stadP, S2 = d.stadStaff; Mi.t = 60;
     if (S2) return Stad.staffThink(d, dt, walk);
     if (!P) { Mi.mode = 'idle'; Mi.t = 1; return; }
@@ -14931,6 +15055,8 @@ const FAN_ANIM = (() => {
   const legs = (P, hl, hr, kl, kr, fl = 0, fr = 0) => { P.thighL = [hl, 0, .02]; P.thighR = [hr, 0, -.02]; P.shinL = [kl, 0, 0]; P.shinR = [kr, 0, 0]; P.footL = [fl, 0, 0]; P.footR = [fr, 0, 0]; };
   const hang = P => { mir(P, 'arm', .04, 0, .1); mir(P, 'fore', -.18, 0, 0); };
   const sit = (P, f) => { P.r = [0, -.43, -.04]; legs(P, -1.5, -1.5, 1.48, 1.48, -.05, -.05); P.thighL[2] = .1; P.thighR[2] = -.1; P.chest = [-.06 + .015 * S(f * TAU), 0, 0]; };
+  const pose = k => { const P = { r: [0, 0, 0], q: [0, 0, 0] }; CLIPS[k].f(0, P); return P; }, Z3 = [0, 0, 0];
+  const mix = (P, a, b, k) => { k = Math.max(0, Math.min(1, k)); k = k * k * (3 - 2 * k); const A = pose(a), B = pose(b); for (const n of new Set([...Object.keys(A), ...Object.keys(B)])) { const x = A[n] || Z3, y = B[n] || Z3; P[n] = [x[0] + (y[0] - x[0]) * k, x[1] + (y[1] - x[1]) * k, x[2] + (y[2] - x[2]) * k]; } };
   const CLIPS = {
     idle: { n: 48, fps: 12, f(f, P) { const s = S(f * TAU); P.r = [.015 * s, -.005 * (1 + Cs(f * TAU * 2)), 0]; P.q = [0, .03 * s, .02 * s]; legs(P, -.02, .02, .03, .03); hang(P); P.armL[2] += .03 * s; P.chest = [.02 * S(f * TAU * 2), 0, 0]; P.head = [.03 * S(f * TAU * 2 + 1), .25 * S(f * TAU + .6), 0]; } },
     walk: { n: 30, fps: 30, f(f, P) {
@@ -15040,6 +15166,44 @@ const FAN_ANIM = (() => {
       P.chest = [.12, -.14 * s, 0]; P.head = [.18, -.16 * s, 0]; } },
     shelve: { n: 36, fps: 16, f(f, P) { const u = .5 - .5 * Cs(f * TAU), k = pos(S(f * TAU)); P.r = [0, -.16 * u, 0]; P.q = [.1 * u, 0, 0]; legs(P, -.45 * u, -.38 * u, .85 * u, .8 * u, -.35 * u, -.35 * u);
       P.chest = [.3 * u, .08 * k, 0]; P.armL = [-.75 - .55 * (1 - u), .1, .06]; P.armR = [-.75 - .55 * (1 - u), -.1, -.06]; P.foreL = [-.75 + .3 * k, -.2, 0]; P.foreR = [-.75 + .3 * k, .2, 0]; P.head = [.1, 0, 0]; } },
+    // ---- the beach: in the sun on the back or the front, in a lounger, sitting on the sand, digging, swimming, treading water,
+    // splashing, playing ball, and getting up and down again
+    lieBack: { n: 48, fps: 8, f(f, P) { const s = S(f * TAU); P.r = [0, -.83, 0]; P.q = [-Math.PI / 2, 0, 0]; legs(P, -.6, .03, 1.15, .06, -.3, .15); P.thighL[2] = .1; P.thighR[2] = -.1;
+      P.armL = [-.05, 0, 2.1]; P.foreL = [-.1, 0, 1.95]; P.armR = [-.05, 0, -2.1]; P.foreR = [-.1, 0, -1.95]; P.chest = [.02 * s, 0, 0]; P.head = [.12, .1 * S(f * TAU + 1), 0]; } },
+    lieSun: { n: 48, fps: 8, f(f, P) { const s = S(f * TAU); P.r = [0, -.83, 0]; P.q = [-Math.PI / 2, 0, 0]; legs(P, .02, .04, .05, .05, .2, .2); P.thighL[2] = .13; P.thighR[2] = -.13;
+      P.armL = [.02, 0, .38]; P.armR = [.02, 0, -.38]; P.foreL = [-.12, 0, 0]; P.foreR = [-.12, 0, 0]; P.chest = [.02 * s, 0, 0]; P.head = [.06, .35 * S(f * TAU), 0]; } },
+    lieFront: { n: 64, fps: 12, f(f, P) { const s = S(f * TAU * 2); P.r = [0, -.82, 0]; P.q = [Math.PI / 2, 0, 0]; legs(P, .02, .02, .25 + 1.1 * pos(s), .25 + 1.1 * pos(-s), .5, .5); P.thighL[2] = .06; P.thighR[2] = -.06;
+      P.armL = [-.35, 0, 2.15]; P.foreL = [-.1, 0, 1.9]; P.armR = [-.35, 0, -2.15]; P.foreR = [-.1, 0, -1.9]; P.chest = [-.12, 0, 0]; P.head = [-.45, .3 * S(f * TAU), 0]; } },
+    recline: { n: 48, fps: 8, f(f, P) { const s = S(f * TAU); P.r = [0, -.83, 0]; P.q = [-1.05, 0, 0]; legs(P, -.5, -.52, .04, .1, .1, .1); P.thighL[2] = .06; P.thighR[2] = -.06;
+      P.armL = [-.12, 0, .22]; P.armR = [-.12, 0, -.22]; P.foreL = [-.55, 0, 0]; P.foreR = [-.55, 0, 0]; P.chest = [.02 * s, 0, 0]; P.head = [.3, .3 * S(f * TAU), 0]; } },
+    reclineDrink: { n: 48, fps: 12, f(f, P) { CLIPS.recline.f(f, P); const u = pos(S(f * TAU)); P.armR = [-.5 - .75 * u, 0, -.25]; P.foreR = [-1.2 - .9 * u, .5, 0]; P.head = [.35 - .3 * u, 0, 0]; } },
+    sitSand: { n: 48, fps: 10, f(f, P) { const s = S(f * TAU); P.r = [0, -.83, 0]; P.q = [-.28, 0, 0]; legs(P, -1.8, -1.55, 1.75, 1.25, .1, .1); P.thighL[2] = .12; P.thighR[2] = -.12;
+      P.armL = [.62, 0, .3]; P.armR = [.62, 0, -.3]; P.foreL = [-.05, 0, 0]; P.foreR = [-.05, 0, 0]; P.chest = [.05 + .015 * s, 0, 0]; P.head = [.12, .4 * s, 0]; } },
+    sitSandTalk: { n: 36, fps: 13, f(f, P) { CLIPS.sitSand.f(f, P); const s = S(f * TAU), s2 = S(f * TAU * 2); P.q = [-.12, 0, 0]; legs(P, -1.95, -1.9, 1.85, 1.8, .1, .1); P.thighL[2] = .14; P.thighR[2] = -.14;
+      P.armL = [-.7, 0, .05]; P.foreL = [-.75, -.2, 0]; P.armR = [-.55 - .2 * pos(s2), 0, -.25]; P.foreR = [-1.05 - .35 * s2, .3 * s, 0]; P.head = [.06 * S(f * TAU * 4), .25 * s, 0]; } },
+    dig: { n: 30, fps: 16, f(f, P) { const s = S(f * TAU), c = Cs(f * TAU); P.r = [0, -.46, 0]; P.q = [.22 + .04 * s, .1 * s, 0]; legs(P, -.25, -.25, 1.72, 1.72, .5, .5); P.thighL[2] = .12; P.thighR[2] = -.12;
+      P.chest = [.35 + .07 * c, .12 * s, 0]; P.armL = [-.95 + .3 * s, 0, .05]; P.armR = [-.95 - .3 * s, 0, -.05]; P.foreL = [-.35 - .25 * pos(-s), 0, 0]; P.foreR = [-.35 - .25 * pos(s), 0, 0]; P.head = [.05, .15 * s, 0]; } },
+    swim: { n: 40, fps: 24, f(f, P) { const s = S(f * TAU), k = S(f * TAU * 3) * .26, A = f * TAU - Math.PI; P.r = [0, -1.06 + .02 * S(f * TAU * 2), 0]; P.q = [Math.PI / 2 - .12, 0, .3 * s]; legs(P, k, -k, .12 + .15 * pos(k), .12 + .15 * pos(-k), .6, .6);
+      P.armL = [A, 0, .16]; P.armR = [A + Math.PI, 0, -.16]; P.foreL = [-.25 - 1.0 * pos(S(A)), 0, 0]; P.foreR = [-.25 - 1.0 * pos(-S(A)), 0, 0]; P.head = [-.55, .7 * pos(s), 0]; } },
+    tread: { n: 36, fps: 16, f(f, P) { const s = S(f * TAU), c = Cs(f * TAU); P.r = [0, -1.42 + .03 * S(f * TAU), 0]; P.q = [.1, .08 * s, 0]; legs(P, -.75 - .3 * s, -.75 + .3 * s, 1.1 + .3 * c, 1.1 - .3 * c, .4, .4);
+      P.armL = [-.55 + .35 * s, 0, 1.15]; P.armR = [-.55 + .35 * s, 0, -1.15]; P.foreL = [-.55, 0, 0]; P.foreR = [-.55, 0, 0]; P.head = [-.1, .3 * S(f * TAU), 0]; } },
+    ringSit: { n: 48, fps: 10, f(f, P) { const s = S(f * TAU); P.r = [0, -1.3 + .025 * s, 0]; P.q = [-.1, 0, .04 * s]; legs(P, -.5 - .2 * s, -.5 + .2 * s, .7, .7, .4, .4); P.armL = [-.35, 0, 1.2]; P.armR = [-.35, 0, -1.2]; P.foreL = [-.75, 0, 0]; P.foreR = [-.75, 0, 0]; P.head = [-.1, .4 * s, 0]; } },
+    splash: { n: 26, fps: 20, f(f, P) { CLIPS.idle.f(f, P); const u = pos(S(f * TAU)), d = pos(-S(f * TAU)); P.r = [0, -.07 * d, 0]; legs(P, -.25 * d, -.2 * d, .45 * d, .4 * d, -.2 * d, -.2 * d); P.chest = [.32 * d - .1 * u, 0, 0];
+      P.armL = [-.15 - 1.45 * u, 0, .16]; P.armR = [-.15 - 1.45 * u, 0, -.16]; P.foreL = [-.3, 0, 0]; P.foreR = [-.3, 0, 0]; P.head = [-.08, 0, .06 * S(f * TAU)]; } },
+    ready: { n: 32, fps: 14, f(f, P) { const s = S(f * TAU); P.r = [.05 * s, -.09 - .02 * Math.abs(s), 0]; P.q = [.08, 0, 0]; legs(P, -.5, -.5, .85, .85, -.4, -.4); P.thighL[2] = .16; P.thighR[2] = -.16; P.chest = [.18, 0, 0];
+      P.armL = [-.75, 0, .2]; P.armR = [-.75, 0, -.2]; P.foreL = [-.85, 0, 0]; P.foreR = [-.85, 0, 0]; P.head = [-.25, 0, 0]; } },
+    // (these play once: crouch, leap and hit; arms together, up under the ball)
+    spike: { n: 24, fps: 26, f(f, P) { const cr = pos(S(Math.min(1, f / .3) * Math.PI)), j = f > .25 && f < .8 ? S((f - .25) / .55 * Math.PI) : 0, h = f < .45 ? f / .45 : 1, d = f < .5 ? 0 : Math.min(1, (f - .5) / .25);
+      P.r = [0, -.18 * cr + .42 * j, 0]; P.q = [-.12 * j + .1 * d, 0, 0]; legs(P, -.6 * cr + .3 * j, -.6 * cr + .15 * j, 1.1 * cr + .7 * j, 1.1 * cr + .5 * j, -.4 * cr + .4 * j, -.4 * cr + .4 * j);
+      P.armR = [-2.95 * h + 1.9 * d, 0, -.15]; P.foreR = [-.9 * (1 - d) - .1, 0, 0]; P.armL = [-1.9 * h + 1.6 * d, 0, .25]; P.foreL = [-.5, 0, 0]; P.head = [-.45 * (1 - d), 0, 0]; } },
+    pass: { n: 20, fps: 24, f(f, P) { const u = S(Math.min(1, f) * Math.PI); P.r = [0, -.16 + .2 * u, 0]; P.q = [.08, 0, 0]; legs(P, -.6 + .5 * u, -.6 + .5 * u, 1.05 - .85 * u, 1.05 - .85 * u, -.45 + .4 * u, -.45 + .4 * u);
+      P.armL = [-.6 - 1.7 * u, .1, -.05]; P.armR = [-.6 - 1.7 * u, -.1, .05]; P.foreL = [-.35 - .3 * u, 0, 0]; P.foreR = [-.35 - .3 * u, 0, 0]; P.head = [-.4 * u, 0, 0]; } },
+    getup: { n: 28, fps: 22, f(f, P) { f *= 28 / 27; f < .45 ? mix(P, 'lieBack', 'sitSand', f / .45) : mix(P, 'sitSand', 'idle', (f - .45) / .55); } },
+    getdown: { n: 28, fps: 22, f(f, P) { CLIPS.getup.f((1 - f * 28 / 27) * 27 / 28, P); } },
+    getupF: { n: 26, fps: 20, f(f, P) { f *= 26 / 25; f < .5 ? mix(P, 'lieFront', 'dig', f / .5) : mix(P, 'dig', 'idle', (f - .5) / .5); } },
+    getdownF: { n: 26, fps: 20, f(f, P) { CLIPS.getupF.f((1 - f * 26 / 25) * 25 / 26, P); } },
+    getupS: { n: 18, fps: 22, f(f, P) { mix(P, 'sitSand', 'idle', f * 18 / 17); } },
+    getdownS: { n: 18, fps: 22, f(f, P) { mix(P, 'idle', 'sitSand', f * 18 / 17); } },
     // lying still (on the back, on the front, curled on one side)
     deadB: { n: 1, fps: 1, f(f, P) { P.r = [0, -.83, 0]; P.q = [-Math.PI / 2, 0, 0]; legs(P, .08, -.05, .15, .4); P.thighL[2] = .25; P.thighR[2] = -.15; P.armL = [.2, 0, 1.3]; P.armR = [-.4, 0, -.7]; P.foreL = [-.5, 0, 0]; P.foreR = [-.2, 0, 0]; P.head = [0, .5, 0]; } },
     deadF: { n: 1, fps: 1, f(f, P) { P.r = [0, -.82, 0]; P.q = [Math.PI / 2, 0, 0]; legs(P, -.1, .05, .5, .1); P.thighL[2] = .2; P.armL = [-1.2, 0, .6]; P.armR = [.3, 0, -.3]; P.foreL = [-1.2, 0, 0]; P.foreR = [-.3, 0, 0]; P.head = [0, -1.1, 0]; } },
@@ -15083,7 +15247,7 @@ const FAN_ANIM = (() => {
     m.onBeforeCompile = sh => {
       sh.uniforms.fanBones = U.bones; sh.uniforms.fanT = U.t;
       sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-        uniform highp sampler2D fanBones; uniform float fanT; attribute vec4 fanAnim; ${rigid ? 'attribute float fanBone;' : 'attribute vec4 skinIndex; attribute vec4 skinWeight;'}
+        uniform highp sampler2D fanBones; uniform float fanT; attribute vec4 fanAnim; ${rigid ? '' : 'attribute vec2 fanOld;'} ${rigid ? 'attribute float fanBone;' : 'attribute vec4 skinIndex; attribute vec4 skinWeight;'}
         mat4 fanM(int b, int f) { vec4 a = texelFetch(fanBones, ivec2(b * 3, f), 0), c = texelFetch(fanBones, ivec2(b * 3 + 1, f), 0), d = texelFetch(fanBones, ivec2(b * 3 + 2, f), 0);
           return mat4(a.x, c.x, d.x, 0.0, a.y, c.y, d.y, 0.0, a.z, c.z, d.z, 0.0, a.w, c.w, d.w, 1.0); }`)
         .replace('#include <skinbase_vertex>', `
@@ -15092,14 +15256,16 @@ const FAN_ANIM = (() => {
         ${rigid ? `int fb = int(fanBone + .5); mat4 fanSkin = fanM(fb, fanA) * (1.0 - fanK) + fanM(fb, fanB) * fanK;` :
           `ivec4 fi = ivec4(skinIndex + .5);
         mat4 fanSkin = (fanM(fi.x, fanA) * skinWeight.x + fanM(fi.y, fanA) * skinWeight.y + fanM(fi.z, fanA) * skinWeight.z + fanM(fi.w, fanA) * skinWeight.w) * (1.0 - fanK)
-                     + (fanM(fi.x, fanB) * skinWeight.x + fanM(fi.y, fanB) * skinWeight.y + fanM(fi.z, fanB) * skinWeight.z + fanM(fi.w, fanB) * skinWeight.w) * fanK;`}`)
+                     + (fanM(fi.x, fanB) * skinWeight.x + fanM(fi.y, fanB) * skinWeight.y + fanM(fi.z, fanB) * skinWeight.z + fanM(fi.w, fanB) * skinWeight.w) * fanK;
+        if (fanOld.y > 0.0) { int fo = int(fanOld.x + .5); float fe = fanOld.y * fanOld.y * (3.0 - 2.0 * fanOld.y);
+          fanSkin = fanSkin * (1.0 - fe) + (fanM(fi.x, fo) * skinWeight.x + fanM(fi.y, fo) * skinWeight.y + fanM(fi.z, fo) * skinWeight.z + fanM(fi.w, fo) * skinWeight.w) * fe; }`}`)
         .replace('#include <skinnormal_vertex>', 'objectNormal = mat3(fanSkin) * objectNormal;')
         .replace('#include <skinning_vertex>', 'transformed = (fanSkin * vec4(transformed, 1.0)).xyz;');
       // a little of their own colour in the shade, so a crowd under the roof doesn't go dark
       sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = pow(max(diffuseColor.rgb, vec3(0.0)), vec3(0.8)) * 0.96 + 0.025;')
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * 0.38;');
     };
-    m.customProgramCacheKey = () => 'fan' + (rigid ? 'r' : 's') + (lambert ? 'l' : 'p') + (vcol ? 'c' : '');
+    m.customProgramCacheKey = () => 'fan2' + (rigid ? 'r' : 's') + (lambert ? 'l' : 'p') + (vcol ? 'c' : '');
     return m;
   }
   // far copies: each vertex follows just its strongest bone
@@ -16022,7 +16188,7 @@ const Fans = { ready: false, list: [], live: new Set(), pool: {}, dead: [], corp
         const geo = FAN_ANIM.prep(THREE, sk), rigid = i > 0; if (rigid) FAN_ANIM.rigidify(THREE, geo);
         for (const nm of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv', 'color', 'skinIndex', 'skinWeight', 'fanBone'].includes(nm)) geo.deleteAttribute(nm);
         const cap = i === 0 ? Math.min(t.n + 4, 40) : i === 1 ? Math.min(t.n + 30, 520) : t.n + (t.k === 'fan' ? 200 : 40);
-        geo.setAttribute('fanAnim', new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(THREE.DynamicDrawUsage));
+        geo.setAttribute('fanAnim', new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(THREE.DynamicDrawUsage)); if (!rigid) geo.setAttribute('fanOld', new THREE.InstancedBufferAttribute(new Float32Array(cap * 2), 2).setUsage(THREE.DynamicDrawUsage));
         const base = sk.material && (rigid || sk.material.map) ? sk.material : (mats || sk.material);
         const m = new THREE.InstancedMesh(geo, FAN_ANIM.material(THREE, base, U, rigid, rigid, rigid), cap);
         m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.castShadow = m.receiveShadow = false; m.count = 0; m.visible = false; m.name = 'crowd_' + t.k + i; m.cap = cap;
@@ -16361,6 +16527,7 @@ const Fans = { ready: false, list: [], live: new Set(), pool: {}, dead: [], corp
       if (!ms[lv] || cnt[lv] >= ms[lv].cap) lv = lv === 3 ? 2 : Math.min(2, lv + 1); if (!ms[lv] || cnt[lv] >= ms[lv].cap) { lv = 2; if (!ms[2] || cnt[2] >= ms[2].cap) return; }
       const o = cnt[lv]++, M = MA[f.ty][lv], Nn = AN[f.ty][lv], s = f.sc, co = Math.cos(yaw) * s, si = Math.sin(yaw) * s, b = o * 16, C = CL[clip] || CL.idle;
       M[b] = co; M[b + 1] = 0; M[b + 2] = -si; M[b + 3] = 0; M[b + 4] = 0; M[b + 5] = s; M[b + 6] = 0; M[b + 7] = 0; M[b + 8] = si; M[b + 9] = 0; M[b + 10] = co; M[b + 11] = 0; M[b + 12] = x; M[b + 13] = y; M[b + 14] = z; M[b + 15] = 1;
+      if (lv < 2) { const O = ms[lv].geometry.attributes.fanOld; crowdEase(f, C, t, O && O.array, o * 2); }
       Nn[o * 4] = C.start; Nn[o * 4 + 1] = C.len; Nn[o * 4 + 2] = f.ph; Nn[o * 4 + 3] = C.fps * f.rate;
     };
     // (the places you can't see from here are looked after only every eighth frame, with the time saved up)
@@ -16425,7 +16592,7 @@ const Fans = { ready: false, list: [], live: new Set(), pool: {}, dead: [], corp
     for (let ty = 0; ty < T.length; ty++) MESH[ty].forEach((m, i) => {
       if (!m) return; const n = CNT[ty][i]; m.count = n; m.visible = n > 0; if (!n) return;
       m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, n * 16); m.instanceMatrix.needsUpdate = true;
-      const an = m.geometry.attributes.fanAnim; an.clearUpdateRanges(); an.addUpdateRange(0, n * 4); an.needsUpdate = true;
+      const an = m.geometry.attributes.fanAnim; an.clearUpdateRanges(); an.addUpdateRange(0, n * 4); an.needsUpdate = true; const ao = m.geometry.attributes.fanOld; if (ao) { ao.clearUpdateRanges(); ao.addUpdateRange(0, n * 2); ao.needsUpdate = true; }
     });
   };
   // the real ones: the dead counted, laid out as copies once there are too many; the calm ones far from you back to copies
@@ -17193,7 +17360,7 @@ const Mart = { ready: false, loading: false, list: [], live: new Set(), pool: {}
         const s = t.k === 'cashier' && i === 1 ? null : sc[t.r + '|' + lod]; let sk = null; // (the cashier's second one has a broken skin: the first is used in its place)
         if (s) s.traverse(o => { if (o.isSkinnedMesh && !sk) sk = o; }); if (!sk) { MESH[ty].push(null); return; }
         const geo = FAN_ANIM.prep(THREE, sk), rigid = i > 1; if (rigid) FAN_ANIM.rigidify(THREE, geo); for (const nm of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv', 'color', 'skinIndex', 'skinWeight', 'fanBone'].includes(nm)) geo.deleteAttribute(nm);
-        const cap = Math.min(t.n + 6, i === 0 ? 6 : i === 1 ? 30 : t.n + 6) + (i === 2 ? 14 : 0), ia = () => new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(THREE.DynamicDrawUsage); geo.setAttribute('fanAnim', ia()); geo.setAttribute('fanTint', ia());
+        const cap = Math.min(t.n + 6, i === 0 ? 6 : i === 1 ? 30 : t.n + 6) + (i === 2 ? 14 : 0), ia = () => new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(THREE.DynamicDrawUsage); geo.setAttribute('fanAnim', ia()); geo.setAttribute('fanTint', ia()); if (!rigid) geo.setAttribute('fanOld', new THREE.InstancedBufferAttribute(new Float32Array(cap * 2), 2).setUsage(THREE.DynamicDrawUsage));
         const bm = rigid || sk.material.map ? sk.material : MODELS[t.r] ? MODELS[t.r].mat : sk.material, m = new THREE.InstancedMesh(geo, tinted(FAN_ANIM.material(THREE, bm, U, rigid, rigid, rigid)), cap);
         m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.castShadow = m.receiveShadow = false; m.count = 0; m.visible = false; m.cap = cap; m.name = 'mart_' + t.k + i; grp.add(m); MESH[ty].push(m);
       });
@@ -17245,12 +17412,12 @@ const Mart = { ready: false, loading: false, list: [], live: new Set(), pool: {}
     if (!Mart.ready) { if (D < 320 && window.__modelsDone && !Mart.failed) Mart.want(); return; }
     Mart.on = D < 190; if (!Mart.on) { if (grp.visible) { grp.visible = false; Mart.sleep(); } if (D < 320 && WANT.size && ++frN % 6 === 0) solveSome(1); return; } grp.visible = true; U.t.value = t;
     if (!Mart.seeded) { Mart.seed(); for (const f of CUST) if (f.sec) field(f.tu, f.tv, false); for (const p of [IN, IN2, OUT, OUT2]) field(p[0], p[1], false); }
-    if (WARM.length) { try { renderer.initTexture(WARM.pop()); } catch (e) {} } if (D < 45 ? !coarse || frN % 2 === 0 : frN % 5 === 0) solveSome(1); // (spread out: working several out at once made the picture stutter)
+    if (WARM.length) { try { renderer.initTexture(WARM.pop()); } catch (e) {} } if (D < 45 ? !coarse || frN % 2 === 0 : frN % 12 === 0) solveSome(1); // (spread out: working several out at once made the picture stutter)
     const q = pp(), qu = q ? q.x - M.X0 : 1e9, qv = q ? M.Z0 - q.z : 1e9, onF = q && !player.inCar && q.y < 2.2 && q.y > 0 && player.state === 'up';
     if ((bodT -= dt) < 0) { bodT = .5; Mart.bodies(); }
     for (const d of Mart.live) { const f = d.fan, p = d.parts.pelvis.position; if (f) { f.u = p.x - M.X0; f.v = M.Z0 - p.z; f.yaw = d.yaw; } }
     // everyone's own business (further away, every third frame with the time saved up)
-    frN++; acc += dt; if (D < 45 || frN % 3 === 0) {
+    frN++; acc += dt; if (D < 45 || frN % (D < 75 ? 3 : 6) === 0) {
       const dd = Math.min(.12, acc); acc = 0; OB.length = 0; if (onF) OB.push([qu, qv, .62]); if (Mart.solid) Mart.solid(OB); spread(dd, OB);
       for (const f of L) { if (f.st === 'live') continue; f.mv = f.mv > 0 ? .001 : 0; if (f.kid) kid(f, dd); else if (f.kind === 0) customer(f, dd, t); else staff(f, dd, t);
         // the trolley goes ahead of them, and waits beside them while they look at the shelf
@@ -17272,7 +17439,7 @@ const Mart = { ready: false, loading: false, list: [], live: new Set(), pool: {}
       const l2 = seen(f.u, f.v) + (c.y - .9) ** 2; if (l2 < (c.y - .9) ** 2) return -1; const ms = MESH[ty], cnt = CNT[ty]; let lv = l2 < r0 ? 0 : l2 < r1 ? 1 : l2 < r2 ? 2 : 3; if (lv === 1 && !ms[1] && cnt[0] < ms[0].cap) lv = 0; while (lv < 4 && (!ms[lv] || cnt[lv] >= ms[lv].cap)) lv++; if (lv > 3) return -1;
       const m = ms[lv], o = cnt[lv]++, A = m.instanceMatrix.array, N = m.geometry.attributes.fanAnim.array, K = m.geometry.attributes.fanTint.array, s = f.sc, co = Math.cos(f.yaw) * s, si = Math.sin(f.yaw) * s, b = o * 16, C = CL[clip] || CL.idle;
       A[b] = co; A[b + 1] = 0; A[b + 2] = -si; A[b + 3] = 0; A[b + 4] = 0; A[b + 5] = s; A[b + 6] = 0; A[b + 7] = 0; A[b + 8] = si; A[b + 9] = 0; A[b + 10] = co; A[b + 11] = 0; A[b + 12] = X(f.u); A[b + 13] = y; A[b + 14] = Z(f.v); A[b + 15] = 1;
-      const e = o * 4, I = f.tint; N[e] = C.start; N[e + 1] = C.len; N[e + 2] = f.ph; N[e + 3] = C.fps * f.rate; K[e] = I[0]; K[e + 1] = I[1]; K[e + 2] = I[2]; K[e + 3] = I[3]; return l2;
+      const e = o * 4, I = f.tint, O = m.geometry.attributes.fanOld; crowdEase(f, C, t, O && O.array, o * 2); N[e] = C.start; N[e + 1] = C.len; N[e + 2] = f.ph; N[e + 3] = C.fps * f.rate; K[e] = I[0]; K[e + 1] = I[1]; K[e + 2] = I[2]; K[e + 3] = I[3]; return l2;
     };
     let vis = 0;
     for (const f of L) {
@@ -17288,7 +17455,7 @@ const Mart = { ready: false, loading: false, list: [], live: new Set(), pool: {}
     if (near) for (const l of LANES) if (l.busy && l.tot) { const n = Math.min(5, l.left); for (let i = 0; i < n; i++) thing('pack', X(l.u + (i % 2 ? .1 : -.1)), .9, Z(23.35 + i * .26), i * .7 + l.k); if (simT - (l.bt || -9) < .4) { const k = (simT - l.bt) / .4; thing('pack', X(l.u + .02), .92 + Math.sin(k * Math.PI) * .06, Z(23.2 - k * 1.1), l.left); } if (l.tot > l.left) thing('bag', X(l.u), .88, Z(21.9), .3); }
     if (Mart.draw) Mart.draw(dt, t);
     Mart.seenN = vis;
-    T.forEach((_, ty) => MESH[ty].forEach((m, i) => { if (!m) return; const n = CNT[ty][i]; m.count = n; m.visible = n > 0; if (!n) return; for (const [a, k] of [[m.instanceMatrix, 16], [m.geometry.attributes.fanAnim, 4], [m.geometry.attributes.fanTint, 4]]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * k); a.needsUpdate = true; } }));
+    T.forEach((_, ty) => MESH[ty].forEach((m, i) => { if (!m) return; const n = CNT[ty][i]; m.count = n; m.visible = n > 0; if (!n) return; for (const [a, k] of [[m.instanceMatrix, 16], [m.geometry.attributes.fanAnim, 4], [m.geometry.attributes.fanTint, 4], [m.geometry.attributes.fanOld, 2]]) { if (!a) continue; a.clearUpdateRanges(); a.addUpdateRange(0, n * k); a.needsUpdate = true; } }));
     for (const n in things) { const q2 = things[n], m = q2.m; m.count = q2.n; m.visible = q2.n > 0; if (q2.n) { m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, q2.n * 16); m.instanceMatrix.needsUpdate = true; } }
     words(dt);
   };
@@ -17303,6 +17470,7 @@ const Mart = { ready: false, loading: false, list: [], live: new Set(), pool: {}
     for (const f of L) { f.d = null; f.st0 = null; f.hid = f === Mart.driver; dropJob(f); f.ln = null; f.sec = null; if (f.kind === 1) { f.st = f === Mart.forkman ? 'ride' : f === Mart.driver ? 'hid' : f.pts ? 'post' : 'stock'; if (f.pts) { f.pi = 0; f.u = f.pts[0][0]; f.v = f.pts[0][1]; } else if (f.st === 'stock') { f.u = 30; f.v = 46.6; } } }
     for (const s of SECS) { s.stock = 1; s.by = null; M.show(s); } Mart.seeded = false; if (Mart.reset2) Mart.reset2();
   };
+  Mart.kit = { MESH, U, awake, whole, dressAs };
   Mart.census = () => { const o = {}; for (const f of L) o[T[f.ty].k] = (o[T[f.ty].k] || 0) + 1; return o; };
   Mart.count = () => L.filter(f => f.kind === 0 && !f.hid && f.st !== 'gone').length;
 }
@@ -17724,7 +17892,7 @@ function stadMergeUV(L) { let n = 0; for (const g of L) n += g.attributes.positi
   // ---- the campfire's flames
   const fl = E.flames = new THREE.Group(); { const M = c => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .88, depthWrite: false }); for (const [s, c] of [[1, 0xff6a1f], [.68, 0xffb52e], [.36, 0xfff2b0]]) { const g = new THREE.ConeGeometry(.3 * s, .95 * s, 9, 3); g.translate(0, .48 * s, 0); fl.add(new THREE.Mesh(g, M(c))); } } fl.position.set(D.FIRE.x, .14, D.FIRE.z); scene.add(fl);
   // ---- cacti: not for hugging
-  let prickT = -9; for (const b of D.prick) b.addEventListener('collide', e => { const u = e.body.userData, d = u && u.dummy; if (!d || d.dead || d.deceased || simT - (d.prickT || -9) < 1.4) return; const v = Math.abs(e.contact.getImpactVelocityAlongNormal()); if (v < .25) return; d.prickT = simT; const part = Object.keys(d.parts).find(k => d.parts[k] === e.body) || 'chest'; E.later.push(() => { d.hurt(part, 2, 'prick'); if (d.player) { ouch(); if (simT - prickT > 4) toast('Ouch! Cactus!', 'small'); prickT = simT; const p = d.parts.pelvis.position; for (let i = 0; i < 5; i++) emit(eV.set(p.x, p.y + .2, p.z), { color: 0xe9e2b0, life: .5, size: .05, vx: rand(-2, 2), vy: rand(1, 2.5), vz: rand(-2, 2), grav: 8 }); } else say(d, 'hurt'); }); }); E.later = [];
+  let prickT = -9; for (const b of D.prick) b.addEventListener('collide', e => { const u = e.body.userData, d = u && u.dummy; if (!d || d.dead || d.deceased || d.god || simT - (d.prickT || -9) < 1.4) return; const v = Math.abs(e.contact.getImpactVelocityAlongNormal()); if (v < .25) return; d.prickT = simT; const part = Object.keys(d.parts).find(k => d.parts[k] === e.body) || 'chest'; E.later.push(() => { d.hurt(part, 2, 'prick'); if (d.player) { ouch(); if (simT - prickT > 4) toast('Ouch! Cactus!', 'small'); prickT = simT; const p = d.parts.pelvis.position; for (let i = 0; i < 5; i++) emit(eV.set(p.x, p.y + .2, p.z), { color: 0xe9e2b0, life: .5, size: .05, vx: rand(-2, 2), vy: rand(1, 2.5), vz: rand(-2, 2), grav: 8 }); } else say(d, 'hurt'); }); }); E.later = [];
   E.recheck = () => { if (!E.awake) { E.awake = true; E.wake(false); } }; // (the animals load after the desert first went to sleep)
   // ---- cars on the dunes: held up by their wheels, never sinking in
   const cU = new CANNON.Vec3();
@@ -17734,7 +17902,7 @@ function stadMergeUV(L) { let n = 0; for (const g of L) n += g.attributes.positi
   let lblT = 0, wT = 0, nearT = 0;
   // far from the desert its rocks and animals leave the physics altogether, so the rest of the world pays nothing for them
   E.awake = true;
-  E.wake = on => { if (on === E.awake) return; E.awake = on; for (const b of [...D.still, ...E.list.map(a => a.body)]) { const inW = b.world || world.bodies.includes(b); if (on && !inW) world.addBody(b); else if (!on && inW) world.removeBody(b); } if (!on) for (const a of E.list) a.m.visible = false; };
+  E.wake = on => { if (on === E.awake) return; E.awake = on; for (const a of E.list) a.inW = on && !a.S.ghost && !a.rest; for (const b of [...D.still, ...E.list.filter(a => !on || a.inW).map(a => a.body)]) { const inW = b.world || world.bodies.includes(b); if (on && !inW) world.addBody(b); else if (!on && inW) world.removeBody(b); } if (!on) for (const a of E.list) a.m.visible = false; };
   // every step
   E.step = dt => {
     for (const f of E.later.splice(0)) f(); if (!player) return; const P = player.parts.pelvis.position;
@@ -17743,7 +17911,7 @@ function stadMergeUV(L) { let n = 0; for (const g of L) n += g.attributes.positi
     // the dust devil wanders, keeps clear of the camp, and throws whoever it touches
     const V = DV; if ((V.t -= dt) <= 0 || Math.hypot(V.gx - V.x, V.gz - V.z) < 3) { V.t = 30; for (let i = 0; i < 20; i++) { const x = rand(300, 700), z = rand(-420, -90); if (D.sd(x, z) > 25 && D.pond(x, z) > 14 && Math.hypot(x - D.CAMP.x, z - D.CAMP.z) > 34 && Math.hypot(x - D.COLONY.x, z - D.COLONY.z) > 26) { V.gx = x; V.gz = z; break; } } }
     { let dx = V.gx - V.x, dz = V.gz - V.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; for (const [ox, oz, r] of [[D.CAMP.x, D.CAMP.z, 30], [D.px, D.pz, 28], [D.COLONY.x, D.COLONY.z, 22]]) { const ex = V.x - ox, ez = V.z - oz, q = Math.hypot(ex, ez) || 1; if (q < r + 10) { dx += ex / q * (r + 10 - q) * .2; dz += ez / q * (r + 10 - q) * .2; } } const n = Math.hypot(dx, dz) || 1, w = Math.sin(simT * .7) * .6; V.x += (dx / n + -dz / n * w) * 3.1 * dt; V.z += (dz / n + dx / n * w) * 3.1 * dt; }
-    for (const d of dummies) { if (d.inCar || d.dead) continue; const p = d.parts.pelvis.position, dx = p.x - V.x, dz = p.z - V.z, q = Math.hypot(dx, dz); if (q > 2.3 || p.y - D.H(p.x, p.z) > 4 || simT - (d.devT || -9) < 4) continue; d.devT = simT; d.fall(1.6); const l = q || 1; for (const b of d.list) { b.velocity.x += -dz / l * 7 + rand(-1, 1); b.velocity.z += dx / l * 7 + rand(-1, 1); b.velocity.y += 9.5; } if (d.player) { toast('A dust devil got you!', 'small'); shake(.6); sfx.jump && sfx.jump(p); } }
+    for (const d of dummies) { if (d.inCar || d.dead || d.god) continue; const p = d.parts.pelvis.position, dx = p.x - V.x, dz = p.z - V.z, q = Math.hypot(dx, dz); if (q > 2.3 || p.y - D.H(p.x, p.z) > 4 || simT - (d.devT || -9) < 4) continue; d.devT = simT; d.fall(1.6); const l = q || 1; for (const b of d.list) { b.velocity.x += -dz / l * 7 + rand(-1, 1); b.velocity.z += dx / l * 7 + rand(-1, 1); b.velocity.y += 9.5; } if (d.player) { toast('A dust devil got you!', 'small'); shake(.6); sfx.jump && sfx.jump(p); } }
     for (const w of TW) { // rolling and hopping downwind
       if (Math.hypot(w.x - P.x, w.z - P.z) > 95 || D.sd(w.x, w.z) < 6 || D.pond(w.x, w.z) < 1) { const a = rand(-.9, .9) + Math.PI, r = rand(45, 85); for (let i = 0; i < 6; i++) { const x = P.x + Math.cos(a + i) * r, z = P.z + Math.sin(a + i) * r; if (D.sd(x, z) > 12 && D.pond(x, z) > 4) { w.x = x; w.z = z; w.y = 0; break; } } }
       const gust = 2.4 + 1.5 * Math.sin(simT * .37 + w.s * 9), h = D.H(w.x, w.z) + .42 * w.s; w.vx += (gust - w.vx) * dt; w.vz += (gust * .3 * Math.sin(simT * .2 + w.s * 20) - w.vz) * dt; w.x += w.vx * dt; w.z += w.vz * dt; w.vy -= 9 * dt; w.y += w.vy * dt; if (w.y < h) { w.y = h; w.vy = Math.random() < .3 ? rand(1.6, 3) : rand(.3, 1); }
@@ -17762,7 +17930,7 @@ function stadMergeUV(L) { let n = 0; for (const g of L) n += g.attributes.positi
     if (fl.visible) { fl.children.forEach((m, i) => { m.scale.set(1 + Math.sin(t * 9 + i * 2) * .13, 1 + Math.sin(t * 13 + i) * .2, 1 + Math.cos(t * 10 + i) * .13); m.rotation.y = t * (2 + i); }); if (Math.random() < dt * 7) emit(eV.set(fl.position.x + rand(-.2, .2), .7, fl.position.z + rand(-.2, .2)), { color: 0xffa63d, life: .9, size: .06, vx: rand(-.3, .3), vy: rand(1, 2.2), vz: rand(-.3, .3), add: true, drag: .4 }); if (Math.random() < dt * 2.4) emit(eV.set(fl.position.x, 1.1, fl.position.z), { color: 0x9a938a, life: 2.4, size: .5, grow: 1.3, vx: rand(.1, .6), vy: rand(.7, 1.1), vz: rand(-.2, .2), drag: .3, op: .2 }); }
     for (const w of TW) if (w.m.visible) { w.m.position.set(w.x, w.y, w.z); w.m.scale.setScalar(w.s); w.m.rotation.z -= w.vx * dt / (.42 * w.s); w.m.rotation.x += w.vz * dt / (.42 * w.s); }
     // the shake of a wet face
-    if (E.spatT && simT > E.spatT) { E.spatT = 0; toast('Eww! The camel spat on you', 'small'); shake(.3); const p = player && player.parts.head.position; if (p) { for (let i = 0; i < 8; i++) emit(eV.set(p.x, p.y, p.z), { color: 0xdbe8b6, life: .6, size: .08, vx: rand(-1.5, 1.5), vy: rand(.4, 2), vz: rand(-1.5, 1.5), grav: 8 }); player.express('disgust', 1.5); } }
+    if (E.spatT && simT > E.spatT) { E.spatT = 0; toast('Eww! The camel spat on you', 'small'); if (!state.god) shake(.3); const p = player && player.parts.head.position; if (p) { for (let i = 0; i < 8; i++) emit(eV.set(p.x, p.y, p.z), { color: 0xdbe8b6, life: .6, size: .08, vx: rand(-1.5, 1.5), vy: rand(.4, 2), vz: rand(-1.5, 1.5), grav: 8 }); player.express('disgust', 1.5); } }
     if (E.k > .25) {
       if (Math.random() < dt * 9 * E.k) { const a = rand(0, tau), r = rand(4, 20), x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r; if (D.on(x, z)) emit(eV.set(x, D.H(x, z) + rand(.05, .6), z), { color: 0xf0cf94, life: rand(1, 1.8), size: rand(.2, .5), grow: 1.2, vx: rand(3, 5.5), vy: rand(0, .3), vz: rand(-.6, .9), drag: .2, op: .16 }); }
       if ((wT -= dt) < 0) { wT = .45; const g = .5 + .5 * Math.sin(t * .31) * Math.sin(t * .13 + 1); SND.bed('dwind', 420 + 260 * g, .8, (.05 + .09 * g) * E.k); SND.bed('dwind2', 1500 + 700 * g, 1.6, (.008 + .025 * g) * E.k); if (fl.visible && Math.hypot(fl.position.x - c.x, fl.position.z - c.z) < 14) { SND.bed('fire', 900, .6, .06); if (Math.random() < .5) noise(.02, 'bandpass', rand(1800, 3200), 1200, .22 * near(fl.position), 2); } const q = Math.hypot(DV.x - c.x, DV.z - c.z); if (q < 45) SND.bed('devil', 300 + 200 * (1 - q / 45), .9, .3 * (1 - q / 45)); }
@@ -17908,7 +18076,7 @@ function stadMergeUV(L) { let n = 0; for (const g of L) n += g.attributes.positi
   const F = E.SEATS = [];
   {
     const U = [], T = [], B = wall(woodMat), cols = [[0xe23b2e, 0xffffff], [0x1c86c9, 0xffffff], [0xf2a81c, 0xfff6de], [0x2b9a6a, 0xffffff], [0xe0559a, 0xffffff]];
-    const spots = [[-74, 86], [-62, 95], [-50, 87], [-20, 88], [-12, 98], [9, 87], [16, 99], [34, 99], [60, 98], [70, 88], [84, 96], [98, 88], [-90, 95], [-104, 88]];
+    const spots = [[-74, 86], [-62, 95], [-50, 87], [-20, 88], [-12, 98], [9, 87], [16, 99], [34, 99], [60, 98], [70, 88], [84, 96], [98, 88], [-90, 95], [-104, 88]]; O.SPOTS = spots;
     spots.forEach(([x, z], i) => {
       const y = O.bed(x, z), [a, b] = cols[i % 5], tilt = rr(-.12, .12); U.push([cyl(.035, 2.5, x, y + 1.1, z, tilt, 0, 8), 0xf0ead9]);
       for (let k = 0; k < 8; k++) { const g = new THREE.ConeGeometry(1.45, .5, 2, 1, true, k * tau / 8, tau / 8); g.translate(0, 2.3, 0); g.rotateX(tilt); g.translate(x, y, z); U.push([g, k % 2 ? a : b]); }
@@ -18005,7 +18173,7 @@ function stadMergeUV(L) { let n = 0; for (const g of L) n += g.attributes.positi
     for (const [x, z, r, c, w] of [[-60, 330, 70, 0xe23b2e, .03], [420, 560, 110, 0x1c86c9, -.022], [-420, 520, 90, 0xf2a81c, .026]]) ship(sails(c), { path: t => [x + Math.cos(t * w + x) * r, z + Math.sin(t * w + x) * r * .8], box: [1, .7, 3.3], by: .2, x, z, bob: 1, far: 800 });
   }
   // the balls to kick about
-  E.toys = [[-2, 96, .24, 0xe23b2e], [40, 92, .24, 0xf2a81c], [52, 80, .16, 0xffffff]].map(([x, z, r, c]) => { const L = []; for (let i = 0; i < 6; i++) { L.push([new THREE.SphereGeometry(r, 5, 12, i * tau / 6, tau / 6), i % 2 ? 0xffffff : c]); } const b = new CANNON.Body({ mass: .5, material: Stad.ballMat, linearDamping: .25, angularDamping: .3 }); b.addShape(new CANNON.Sphere(r)); b.position.set(x, O.bed(x, z) + r, z); world.addBody(b); b.allowSleep = true; b.sleepSpeedLimit = .2; b.sleepTimeLimit = 1; const m = mesh(bake(L), pmat(.45, 0), x, 0, z); link(m, b); pickables.push(m); return { b, home: [x, z, r] }; });
+  E.toys = [[-2, 96, .24, 0xe23b2e], [40, 92, .24, 0xf2a81c], [59.6, 79, .16, 0xffffff]].map(([x, z, r, c]) => { const L = []; for (let i = 0; i < 6; i++) { L.push([new THREE.SphereGeometry(r, 5, 12, i * tau / 6, tau / 6), i % 2 ? 0xffffff : c]); } const b = new CANNON.Body({ mass: .5, material: Stad.ballMat, linearDamping: .25, angularDamping: .3 }); b.addShape(new CANNON.Sphere(r)); b.position.set(x, O.bed(x, z) + r, z); world.addBody(b); b.allowSleep = true; b.sleepSpeedLimit = .2; b.sleepTimeLimit = 1; const m = mesh(bake(L), pmat(.45, 0), x, 0, z); link(m, b); pickables.push(m); return { b, home: [x, z, r] }; });
 }
 // ================= being in the water: wading, swimming, diving, things that float, cars that flood and sink, speedboats that plane
 {
@@ -18166,14 +18334,14 @@ function stadMergeUV(L) { let n = 0; for (const g of L) n += g.attributes.positi
     const ah = 6 + a.sp * 2, dNow = deepAt(a.x, a.z), dA = deepAt(a.x + Math.sin(a.yaw) * ah, a.z + Math.cos(a.yaw) * ah); if (dA < a.min && dA < dNow + .1 && a.st !== 'stalk' && a.st !== 'lunge') { const q = spot(a.x, a.z, 60, a.min + 1); if (q) [a.tx, a.tz] = q; }
     const w = wrapA(Math.atan2(a.tx - a.x, a.tz - a.z) - a.yaw), k = clamp(w, -turn * dt, turn * dt); a.yaw += k; a.bend = ease(a.bend || 0, clamp(w, -1, 1), dt, 3); a.sp = ease(a.sp, sp, dt, 1.4); a.x += Math.sin(a.yaw) * a.sp * dt; a.z += Math.cos(a.yaw) * a.sp * dt; a.ph += dt * (1.2 + a.sp * (a.kind === 'whale' ? .35 : 1.5));
   };
-  const bite = d => { d.hurt('shin' + (Math.random() < .5 ? 'L' : 'R'), 22, 'bite'); ouch(); shake(.6); const p = d.parts.pelvis.position; E.splash(p.x, p.z, 1.3); d.addVel(rand(-2, 2), 3, rand(-2, 2)); d.express('scared', 3); };
+  const bite = d => { if (d.god) { const p = d.parts.pelvis.position; E.splash(p.x, p.z, .8); return; } d.hurt('shin' + (Math.random() < .5 ? 'L' : 'R'), 22, 'bite'); ouch(); shake(.6); const p = d.parts.pelvis.position; E.splash(p.x, p.z, 1.3); d.addVel(rand(-2, 2), 3, rand(-2, 2)); d.express('scared', 3); };
   const AI2 = {
     shark(a, dt, P, seaP) {
       const swim = player && player.swim && !player.inCar; if (a.st === 'swim') { if (Math.hypot(a.tx - a.x, a.tz - a.z) < 6 || (a.t -= dt) < 0) { a.t = 25; const q = spot(a.hx, a.hz, a.r, a.min); if (q) [a.tx, a.tz] = q; } a.ty = WL - a.dy; swimTo(a, dt, .7, a.cr); if (seaP && Math.hypot(P.x - a.x, P.z - a.z) > 260) { const q = spot(P.x, P.z, 130, a.min); if (q && Math.hypot(q[0] - P.x, q[1] - P.z) > 85) { [a.x, a.z] = q; a.hx = P.x; a.hz = P.z; } } return; }
       if (!swim || a.st === 'leave') { a.st = 'leave'; a.ty = WL - 3; swimTo(a, dt, 1.6, 7); if ((a.t -= dt) < 0) { a.st = 'swim'; a.t = 0; } return; }
       const q = P, dx = a.x - q.x, dz = a.z - q.z, d = Math.hypot(dx, dz) || 1;
       if (a.st === 'stalk') { a.c += dt; const R = 11 - 6 * sm(a.c / 10), an = Math.atan2(dz, dx) + .55; a.tx = q.x + Math.cos(an) * R; a.tz = q.z + Math.sin(an) * R; a.ty = WL - .55; swimTo(a, dt, 2.4, d > 18 ? 9 : 4.6); if ((a.beat = (a.beat || 0) - dt) < 0 && d < 30) { a.beat = Math.max(.32, 1.1 - a.c * .08); tone(82, .16, .3, 'sawtooth', 78); tone(87, .16, .3, 'sawtooth', 83, a.beat * .42); } if (a.c > 10 && d < 12) { a.st = 'lunge'; a.t = 3; } if (a.c > 30) { a.st = 'leave'; a.t = 12; } }
-      else { a.tx = q.x; a.tz = q.z; a.ty = Math.min(WL - .3, q.y); swimTo(a, dt, 5, 9); if (d < 1.7) { bite(player); toast('A shark bit you! Get to a boat or the beach', 'small'); a.st = 'leave'; a.t = 16; a.tx = a.x + dx / d * -90; a.tz = a.z + dz / d * -90; E.sharkT = simT; } else if ((a.t -= dt) < 0) { a.st = 'leave'; a.t = 12; } }
+      else { a.tx = q.x; a.tz = q.z; a.ty = Math.min(WL - .3, q.y); swimTo(a, dt, 5, 9); if (d < 1.7) { bite(player); toast(player.god ? 'The shark bit you and broke a tooth!' : 'A shark bit you! Get to a boat or the beach', 'small'); a.st = 'leave'; a.t = 16; a.tx = a.x + dx / d * -90; a.tz = a.z + dz / d * -90; E.sharkT = simT; } else if ((a.t -= dt) < 0) { a.st = 'leave'; a.t = 12; } }
     },
     dolphin(a, dt, P, seaP) {
       if (a.st === 'jump') { a.vy -= 9.8 * dt; a.y += a.vy * dt; a.x += Math.sin(a.yaw) * a.sp * dt; a.z += Math.cos(a.yaw) * a.sp * dt; a.pitch = Math.atan2(a.vy, a.sp); a.ph += dt * 3; if (a.vy < 0 && a.y < WL - .5) { a.st = 'swim'; a.t = rand(3, 8); E.splash(a.x, a.z, .55); a.vy = 0; } return; }
@@ -18246,7 +18414,7 @@ function stadMergeUV(L) { let n = 0; for (const g of L) n += g.attributes.positi
     if ((bodT -= dt) < 0) { bodT = .5; LOOSE = world.bodies.filter(b => b.type === CANNON.Body.DYNAMIC && b.position.z > 70 && !(b.userData && ((b.userData.dummy && !b.lost) || b.userData.car))); }
     for (const b of LOOSE) { if (b.position.z < 80 || b.sleepState === CANNON.Body.SLEEPING) continue; const r = Math.min(.5, b.boundingRadius * .7 || .2), w = water(b.position.x, b.position.z), s = clamp((w - b.position.y + r) / (2 * r), 0, 1); if (!s) continue; const h = b.material === metalMat ? .55 : 1.9; b.velocity.y += -world.gravity.y * h * s * dt; const f = Math.max(0, 1 - 2 * s * dt); b.velocity.scale(f, b.velocity); b.angularVelocity.scale(f, b.angularVelocity); }
     // breath, and how long you have been swimming
-    const u = player.swim && player.sd > .85; if (u) { E.o2 = Math.max(0, E.o2 - 4.4 * dt); if (E.o2 <= 0 && !E.gasp) { E.gasp = true; if (state.crouch) setCrouch(false); toast('Out of breath! Up you come', 'small'); player.hurt('chest', 7, 'drown'); ouch(); } } else { E.o2 = Math.min(100, E.o2 + 42 * dt); if (E.gasp && E.o2 > 30) { E.gasp = false; sfx.whimper && sfx.whimper(player.parts.head.position); } }
+    const u = player.swim && player.sd > .85; if (u) { E.o2 = player.god ? 100 : Math.max(0, E.o2 - 4.4 * dt); if (E.o2 <= 0 && !E.gasp) { E.gasp = true; if (state.crouch) setCrouch(false); toast('Out of breath! Up you come', 'small'); player.hurt('chest', 7, 'drown'); ouch(); } } else { E.o2 = Math.min(100, E.o2 + 42 * dt); if (E.gasp && E.o2 > 30) { E.gasp = false; sfx.whimper && sfx.whimper(player.parts.head.position); } }
     const out = P.z - O.shore(P.x); E.swimT = player.swim && !player.inCar && out > 42 && !O.isleAt(P.x, P.z, 1.35) ? E.swimT + dt : 0;
     if (player.swim && !E.told) { E.told = true; toast(coarse ? 'Swimming! Tap Crouch to dive, Jump to hop out' : 'Swimming! Hold Ctrl to dive, Space to hop out', 'small'); }
     if (E.swimT > 14 && simT - (E.sharkT ?? -99) > 55) { let b = null, bd = 240; for (const a of LIST) if (a.kind === 'shark') { if (a.st === 'stalk' || a.st === 'lunge') { b = null; break; } const d = Math.hypot(a.x - P.x, a.z - P.z); if (d < bd) { bd = d; b = a; } } if (b) { b.st = 'stalk'; b.c = 0; if (bd > 55) { const q = spot(P.x, P.z, 50, 4); if (q) [b.x, b.z] = q; } E.sharkT = simT; toast('Shark! Get out of the water, or punch it when it is close', 'small'); player.express('scared', 4); } }
@@ -18298,14 +18466,382 @@ function stadMergeUV(L) { let n = 0; for (const g of L) n += g.attributes.positi
   };
   E.dots = (g, S, on) => { if (!E.awake) return; for (const a of LIST) if (a.kind !== 'seagull') { const [X, Y] = S(a.x, a.z); if (!on(X, Y)) continue; g.fillStyle = { shark: '#37474f', dolphin: '#8fb6d6', whale: '#1d3f63', seaturtle: '#3f7f4a' }[a.kind]; g.beginPath(); g.arc(X, Y, a.kind === 'whale' ? 4 : 2.6, 0, 7); g.fill(); } };
 }
+// ================= the people of the beach and the desert: a hundred by the sea who lie in the sun, sit in circles, swim, splash, play
+// volleyball, build sandcastles, queue for ice cream and stroll along the water, and ten out in the desert round the fire, by the pond
+// and at the bones. Like the shoppers they are copies the graphics card draws (their pictures and moves come from the same file);
+// anyone you talk to, hit, shoot or step on becomes a real person, and a copy again when all is calm.
+const Folk = { list: [], live: new Set(), pool: {}, dead: [], corpses: [], bubs: [], games: [], ready: false, made: 0, down: 0, panicT: -99, seenN: 0 };
+{
+  const O = OCEAN, D = DESERT, TAU = Math.PI * 2, L = Folk.list, TI = Mart.TI, T = Mart.types;
+  let seed = 20261222; const sr = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  const rnd = (a, b) => a + Math.random() * (b - a), pick1 = a => a[Math.floor(Math.random() * a.length)], wrapA = a => Math.atan2(Math.sin(a), Math.cos(a)), sm = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+  const pp = () => player && player.parts ? player.parts.pelvis.position : null;
+  // the two places: what to walk round there, how high the ground is, and how far from it you can be and still see anyone
+  const BEACH = { n: 'beach', cx: 20, cz: 98, hx: 105, hz: 30, OB: [], gy: (x, z) => O.bed(x, z), on: false }, SAND = { n: 'desert', cx: 465, cz: -262, hx: 80, hz: 100, OB: [], gy: (x, z) => D.H(x, z), on: false };
+  Folk.places = [BEACH, SAND];
+  const ob = (B, x, z, r, g = 0) => B.OB.push([x, z, r, g]);
+  for (const [x, , z] of Ocean.SEATS) { ob(BEACH, x, z - .5, .48); ob(BEACH, x, z + .5, .48); }
+  for (const [x, z] of O.SPOTS) ob(BEACH, x, z, .2); for (const p of O.PALMS) if (p[2] < 100) ob(BEACH, p[0], p[2], .5);
+  ob(BEACH, 26, 90.4, 2.1); for (const [x, z, s] of [[-6, 104, 1], [13, 106, .7], [66, 101, .8]]) ob(BEACH, x, z, .85 * s + .1, 'castle' + x);
+  ob(BEACH, 52, 84, 8.4, 'court'); ob(BEACH, 36, 107, 4.2, 'ring'); const CART = Folk.CART = [8, 79.4]; ob(BEACH, CART[0], CART[1], 1.25, 'cart'); for (const o of D.OB) ob(SAND, o[0], o[1], o[2]);
+  const wet = (B, x, z) => B === BEACH ? O.WL - O.bed(x, z) : -9;
+
+  // ================= everyone's own record
+  const TINTS = [0, 0, .5, -.5, 1.1, -1.1, 1.9, 2.6, -1.9, 3.1], PALE = [[1, 1, 1], [1.05, 1.02, .98], [1.05, .88, .74], [.76, .9, 1.06], [.82, 1.02, .84], [1.06, .82, .88], [.98, .94, .68]];
+  const LN = {
+    beach: { hi: ['Lovely day for it!', 'The water is perfect today.', 'Have you been in yet?', 'Mind the towel, please!', 'I could stay here all week.'], work: ['Ahh, the sun...', 'Listen to those waves.', 'Did anyone bring sun cream?', 'Look, dolphins!'] },
+    ball: { hi: ['Want to play? We need one more!', 'Did you see that shot?'], work: ['Mine!', 'Got it!', 'Nice one!', 'Over here!'] },
+    kid: { hi: ['Look at my castle!', 'I found a shell!'], work: ['More water!', 'It needs a bigger tower!', 'Do not step on it!'] },
+    swim: { hi: ['Come in, it is not cold!', 'Watch out for the deep bit!'], work: ['Brrr! Oh, it is nice!', 'Race you to the buoy!'] },
+    guard: { hi: ['Stay where I can see you.', 'The flag is yellow: swim, but take care.', 'Keep clear of the boats, please.'], work: ['All clear.', 'Not too far out!'], cop: ['Hey! Stop that right now!', 'Break it up!'] },
+    ice: { hi: ['Ice cream! Two scoops?', 'Strawberry is the best today.', 'Vanilla, mango, chocolate, all of it cold!'], work: ['Next, please!', 'Ice creeeam!'] },
+    desert: { hi: ['Water is that way, by the palms.', 'Watch your step: snakes.', 'Hot enough for you?', 'You should see the stars out here.'], work: ['Phew, this sun!', 'Is there any more tea?', 'Did you hear something?'] },
+    dig: { hi: ['Careful, these bones are very old!', 'We think it had horns. Look!'], work: ['Another tooth!', 'Easy with the brush...'] },
+    guide: { hi: ['Welcome to the camp! Sit, rest.', 'Follow the tracks and you will not get lost.', 'The camels are friendly. Mostly.'], work: ['We leave before the heat.', 'Fill your bottles at the pond.'] },
+  };
+  const JOB = { beach: 'Beachgoer', ball: 'Beach volleyball player', kid: 'Child', swim: 'Swimmer', guard: 'Lifeguard', ice: 'Ice cream seller', desert: 'Traveller', dig: 'Bone hunter', guide: 'Desert guide' };
+  const BIO = { beach: 'someone spending a sunny day at the beach', ball: 'someone who plays ball on the beach every weekend', kid: 'a child at the beach with family who loves building sandcastles', swim: 'someone who loves swimming in the sea', guard: 'the lifeguard of the beach, calm and watchful, who knows the tides, the sharks and the boats', ice: 'the ice cream seller on the beach, cheerful, proud of the strawberry flavour',
+    desert: 'a traveller camping in the desert near the oasis', dig: 'a bone hunter digging up the skeleton of a giant animal in the desert', guide: 'the desert guide who runs the camp, knows every dune, the camels and where the water is' };
+  const look = f => { const p = pick1(PALE); f.tint = f.fix || [pick1(TINTS) * (T[f.ty].k === 'student' ? .28 : 1) + rnd(-.18, .18), p[0], p[1], p[2]]; f.sc = (T[f.ty].sc || 1) * rnd(.94, 1.06); f.name = null; f.keen = Math.random(); };
+  const make = (B, k, act, x, z, yaw, o = {}) => {
+    const f = Object.assign({ folk: true, B, ty: TI[k], i: L.length, kid: k === 'kid', act, line: 'beach', home: { x, z, yaw, dy: 0 }, x, z, y: 0, yaw, st: 'home', clip: 'idle', ph: Math.random() * 48, rate: 1, T: rnd(5, 60), ct: 0, bt: 0, turn: 0, mv: 0, sp: T[TI[k]].sp * rnd(.92, 1.1), d: null, g: 0, px: x, pz: z, pt: 0 }, o);
+    if (f.dy) f.home.dy = f.dy; f.y = B.gy(x, z) + f.home.dy; f.st0 = null; look(f); L.push(f); return f;
+  };
+  const free = (x, z, r) => { if (z < 78 || z > O.shore(x) - r - 1.5 || Math.abs(x - O.PX) < 5 + r || (Math.abs(x) < 3 + r && z < 86) || Math.hypot(x + 8, z - 80) < 3 + r) return false; for (const o of BEACH.OB) if (Math.hypot(x - o[0], z - o[1]) < r + o[2] + .5) return false; return true; };
+  const spotFor = (r, g) => { for (let i = 0; i < 900; i++) { const x = 24 + (sr() + sr() - 1) * 82, z = 78 + sr() * 34; if (free(x, z, r)) { ob(BEACH, x, z, r, g); return [x, z]; } } return null; };
+  const grown = ['shopper', 'tourist', 'student', 'mum', 'shopper', 'student', 'senior', 'tourist'], who = i => grown[i % grown.length];
+  const TOW = [], COOL = [];
+
+  // eighteen in the loungers under the umbrellas (the others are free for you)
+  { const S = SEATS.filter(s => s.sea).filter((s, i) => i % 4 !== 3).slice(0, 18); S.forEach((s, i) => { const f = make(BEACH, who(i * 3 + 1), 'lounge', s.x, s.z - .4, 0, { seat: s, dy: .4, side: i % 2 ? 1 : -1 }); s.by = f; }); }
+  // sixteen on towels, two by two
+  for (let i = 0; i < 8; i++) { const p = spotFor(1.6, 'tw' + i); if (!p) continue; const a = (sr() - .5) * .5; for (const s of [-1, 1]) { const x = p[0] + Math.cos(a) * .72 * s, z = p[1] - Math.sin(a) * .72 * s, fr = sr() < .4; TOW.push([x, z, a, Math.floor(sr() * 8)]); make(BEACH, who(i * 2 + (s > 0 ? 5 : 0)), fr ? 'front' : sr() < .35 ? 'sit' : 'back', x, z + (fr ? 0 : .06), fr ? a + Math.PI : a, { g: 'tw' + i }); } }
+  // three circles of four on a blanket
+  for (let i = 0; i < 3; i++) { const p = spotFor(2.1, 'pc' + i); if (!p) continue; TOW.push([p[0], p[1], i * .7, (i * 3 + 1) % 8, 2.4, 1.3]); COOL.push([p[0], p[1], i * .7]); for (let k = 0; k < 4; k++) { const a = i * .7 + Math.PI / 4 + k * Math.PI / 2; make(BEACH, k === 3 && i < 2 ? 'mum' : who(i * 4 + k), 'circle', p[0] + Math.sin(a) * 1.25, p[1] + Math.cos(a) * 1.25, a + Math.PI, { g: 'pc' + i }); } }
+  // two children at each sandcastle
+  for (const [x, z, s] of [[-6, 104, 1], [13, 106, .7], [66, 101, .8]]) for (const k of [0, 1]) { const a = .6 + k * 2.6; make(BEACH, 'kid', 'castle', x + Math.sin(a) * (.85 * s + .42), z + Math.cos(a) * (.85 * s + .42), a + Math.PI, { g: 'castle' + x, line: 'kid' }); }
+  // two teams at the net, and a circle keeping a ball up
+  { const G = { k: 'net', P: [], c: [52, 84], r: .16, T: 0, D: 1, a: [52, 1, 84], b: [52, 1, 84], at: 0, to: 0, wait: 1.5 }; for (const [x, z, t] of [[49.4, 80, 0], [52.1, 77.9, 0], [54.7, 80.4, 0], [49.4, 88.2, 1], [52, 90.2, 1], [54.8, 87.7, 1]]) G.P.push(make(BEACH, ['student', 'tourist', 'student', 'shopper', 'student', 'tourist'][G.P.length], 'ball', x, z, t ? Math.PI : 0, { g: 'court', line: 'ball', team: t, G })); Folk.games.push(G);
+    const R = { k: 'ring', P: [], c: [36, 107], r: .24, T: 0, D: 1, a: [36, 1, 107], b: [36, 1, 107], at: 0, to: 0, wait: .8 }; for (let i = 0; i < 5; i++) { const a = i / 5 * TAU + .3; R.P.push(make(BEACH, ['student', 'mum', 'shopper', 'tourist', 'student'][i], 'ball', 36 + Math.sin(a) * 2.9, 107 + Math.cos(a) * 2.9, a + Math.PI, { g: 'ring', line: 'ball', team: i, G: R })); } Folk.games.push(R); }
+  // in the sea: eight swimming, four in rubber rings, four pairs splashing in the shallows
+  for (let i = 0; i < 12; i++) { const x = [-22, -8, 6, 18, 30, 44, 60, 76, -14, 12, 38, 68][i], z = O.shore(x) + (i < 8 ? 27 + (i % 3) * 5 : 21); make(BEACH, who(i * 3), i < 8 ? 'swim' : 'float', x, z, sr() * TAU, { line: 'swim', col: i % 4 }); }
+  for (let i = 0; i < 4; i++) { const x = [-18, 22, 48, 82][i], z = O.shore(x) + 7; for (const s of [-1, 1]) make(BEACH, i % 2 && s > 0 ? 'kid' : who(i * 2 + s + 1), 'splash', x + s * .95, z, -s * Math.PI / 2, { line: i % 2 && s > 0 ? 'kid' : 'swim', g: 'sp' + i }); }
+  // strolling along the water's edge in pairs, and three joggers
+  for (let i = 0; i < 4; i++) { const x = [-20, 12, 58, 95][i], a = make(BEACH, ['senior', 'shopper', 'mum', 'tourist'][i], 'stroll', x, O.shore(x) - 4, Math.PI / 2, { dir: i % 2 ? -1 : 1, off: 3 + i * .9 }); make(BEACH, ['senior', 'student', 'kid', 'tourist'][i], 'tag', x, O.shore(x) - 3.2, Math.PI / 2, { lead: a, sd: -1 }); }
+  for (let i = 0; i < 3; i++) { const x = [-10, 40, 90][i]; make(BEACH, ['student', 'shopper', 'student'][i], 'jog', x, O.shore(x) - 2.4, 0, { dir: i % 2 ? -1 : 1, off: 1.9 + i * .5, sp: 2.7 + i * .2 }); }
+  // two lifeguards (one up on the tower), the ice cream seller and three who can't stop eating it
+  make(BEACH, 'student', 'tower', 26, 89.8, 0, { dy: 2.57, line: 'guard', fix: [2.2, 1.15, .95, .95], post: true }); make(BEACH, 'student', 'patrol', 30, O.shore(30) - 6, 0, { dir: 1, off: 6, line: 'guard', fix: [2.2, 1.15, .95, .95], sp: 1.15 });
+  make(BEACH, 'tourist', 'ice', CART[0], CART[1] - 1.05, 0, { line: 'ice', fix: [0, 1, .92, .95], g: 'cart', post: true }); const LINE = []; for (let i = 0; i < 3; i++) LINE.push(make(BEACH, ['tourist', 'mum', 'student'][i], 'buyer', CART[0], CART[1] + 1.2 + i * 1.05, Math.PI, { g: 'cart', st: 'line', T: 4 }));
+
+  // ---- the desert's ten: three round the fire, one in the tent, the guide, one by the pond, two at the bones, two walking about
+  { const C = D.CAMP, F = D.FIRE, B = SAND, o = { line: 'desert' }, S = SEATS.filter(s => Math.hypot(s.x - F.x, s.z - F.z) < 3).filter((s, i) => i % 2 === 0); S.slice(0, 3).forEach((s, i) => { const f = make(B, ['tourist', 'senior', 'student'][i], 'fire', s.x, s.z, s.yaw, { ...o, seat: s, g: 'fire' }); s.by = f; }); for (const q of B.OB) if (Math.hypot(q[0] - F.x, q[1] - F.z) < 3) q[3] = 'fire';
+    make(B, 'shopper', 'sit', C.x - 7.5 + Math.sin(Math.PI * .83) * .4, C.z + 6 + Math.cos(Math.PI * .83) * .4, Math.PI * .83, { ...o, g: 'tent' }); for (const q of B.OB) if (Math.hypot(q[0] - C.x + 7.5, q[1] - C.z - 6) < 2) q[3] = 'tent';
+    make(B, 'tourist', 'guide', C.x + .6, C.z - 1.6, Math.PI, { line: 'guide', fix: [.35, 1.1, .9, .6] });
+    { const a = 2.6, r = D.shore(a) + 1.5; make(B, 'tourist', 'pond', D.px + Math.cos(a) * r, D.pz + Math.sin(a) * r, Math.atan2(-Math.cos(a), -Math.sin(a)), o); }
+    for (const [i, a] of [[0, 1.9], [1, -1.1]]) { const b = D.BONES, x = b.x + Math.cos(a) * 5.3, z = b.z + Math.sin(a) * 5.3; make(B, i ? 'student' : 'shopper', 'bones', x, z, Math.atan2(b.x - x, b.z - z), { line: 'dig', dg: i }); }
+    const h = make(B, 'student', 'hike', C.x - 6, C.z - 9, 0, { ...o, leg: 0 }); make(B, 'tourist', 'tag', C.x - 7, C.z - 9, 0, { ...o, lead: h, sd: 1 }); }
+  for (const f of L) { f.job = f.kid ? 'Child' : JOB[f.line]; f.lines = LN[f.line]; f.where = f.act; }
+  const HIKE = [[D.CAMP.x - 4, D.CAMP.z - 11], [D.px - 21, D.pz + 9], [D.BONES.x + 9, D.BONES.z + 12], [D.PATH[3][0], D.PATH[3][1]], [D.COLONY.x + 10, D.COLONY.z - 4], [D.PATH[4][0], D.PATH[4][1] + 5]];
+  Folk.HIKE = HIKE; Folk.LINE = LINE;
+
+  // ================= moving about
+  let CL = null, now = 0;
+  const setClip = (f, c, rate = 1) => { if (f.clip !== c) { f.clip = c; f.ph = Math.random() * (CL && CL[c] ? CL[c].len : 8); } f.rate = rate; };
+  // play something once from its start; true while it runs
+  const once = (f, c) => { const C = CL && CL[c]; f.clip = c; f.rate = 1; f.oT = C ? C.len / C.fps - .05 : .5; f.ph = C ? C.len - (now * C.fps) % C.len : 0; };
+  // the level they stand on or swim at, and how deep it is
+  const level = f => { const g = f.B.gy(f.x, f.z), d = wet(f.B, f.x, f.z); f.wd = d; if (d > 1.12) { const w = O.water(f.x, f.z), k = sm((d - 1.12) / .3); return g + (w - g) * k; } return g; };
+  const deep = f => (f.wd || -9) > 1.2;
+  function step(f, w, v, dd) {
+    const s = Math.sin(w), c = Math.cos(w); let x = f.x + s * v * dd, z = f.z + c * v * dd; if (f.gh > 0) f.gh -= dd; else for (const o of f.B.OB) { if (o[3] && o[3] === f.g) continue; const dx = x - o[0], dz = z - o[1], r = o[2] + .28, q = dx * dx + dz * dz; if (q < r * r) { const l = Math.sqrt(q) || .01, k = Math.min(r - l, dd * 4); x += dx / l * k; z += dz / l * k; } }
+    f.x = x; f.z = z; f.y = level(f); f.mv = v;
+  }
+  function go(f, tx, tz, sp, dd, tol = .3) {
+    const dx = tx - f.x, dz = tz - f.z, l = Math.hypot(dx, dz); if (l < tol) return true;
+    if ((f.bt -= dd) <= 0) {
+      f.bt = .2 + Math.random() * .1; f.turn = 0; const ux = dx / l, uz = dz / l, R = Math.min(l + .3, 2 + sp * 1.6); let bd = 1e9;
+      if (!(f.gh > 0)) for (const o of f.B.OB) { if (o[3] && o[3] === f.g) continue; const ox = o[0] - f.x, oz = o[1] - f.z, r = o[2] + .42; if (ox * ox + oz * oz > (R + r) ** 2) continue; const al = ox * ux + oz * uz; if (al < -r * .3 || al > R + r) continue; const cr = ox * uz - oz * ux, d = Math.hypot(ox, oz) || .01; if (Math.abs(cr) >= r || d - r > bd || Math.hypot(tx - o[0], tz - o[1]) < o[2]) continue; bd = d - r; f.turn = -(cr >= 0 ? 1 : -1) * (d <= r ? 1.6 : Math.asin(clamp(r / d, 0, 1)) - Math.asin(clamp(Math.abs(cr) / d, 0, 1)) + .08); }
+      if ((f.pt += .25) > 2) { if (Math.hypot(f.x - f.px, f.z - f.pz) < .35) f.gh = 1.4; f.pt = 0; f.px = f.x; f.pz = f.z; }
+    }
+    const w = Math.atan2(dx, dz) + f.turn, D1 = f.wd == null ? -9 : f.wd, sw = D1 > 1.2, v = Math.min(sw ? Math.min(sp, 1.15) : D1 > .15 ? sp * clamp(1.05 - D1 * .6, .4, 1) : sp, .4 + l * 1.7); f.yaw = wrapA(f.yaw + wrapA(w - f.yaw) * Math.min(1, dd * 7));
+    step(f, w, v, dd); if (sw) setClip(f, 'swim', clamp(v, .7, 1.3)); else if (v > 3) setClip(f, f.scared && f.keen > .35 ? 'panic' : 'run', v / 3.8); else if (v > 2) setClip(f, 'jog', v / 2.6); else setClip(f, f.cone ? 'walkPhone' : 'walk', Math.max(.5, v / 1.2)); return false;
+  }
+  const face = (f, yaw, dd, r = 6) => { f.yaw = wrapA(f.yaw + wrapA(yaw - f.yaw) * Math.min(1, dd * r)); };
+  const settle = (f, dd) => { const h = f.home, k = f.shove > now ? 0 : Math.min(1, dd * 5); f.x += (h.x - f.x) * k; f.z += (h.z - f.z) * k; f.y = f.B.gy(f.x, f.z) + h.dy; face(f, h.yaw, dd); f.mv = 0; };
+  // lying or sitting: which way they get up and down
+  const LOW = { lounge: ['getupS', 'getdownS'], back: ['getup', 'getdown'], front: ['getupF', 'getdownF'], sit: ['getupS', 'getdownS'], circle: ['getupS', 'getdownS'], pond: ['getupS', 'getdownS'], fire: ['getupS', 'getdownS'] };
+  const low = f => f.st === 'home' && !!LOW[f.act];
+  // where a lounger or a log is got off
+  const beside = f => { const h = f.home; return f.act === 'lounge' ? [h.x + f.side * .95, h.z + .2] : f.act === 'fire' ? [h.x + Math.sin(h.yaw) * .55, h.z + Math.cos(h.yaw) * .55] : [h.x, h.z]; };
+
+  // ================= what they do all day
+  let trips = 0;
+  function rise(f, next) { f.st = 'rise'; f.next = next; f.fx = f.x; f.fz = f.z; f.fy = f.home.dy; once(f, LOW[f.act][0]); f.oL = f.oT; if (f.seat && f.seat.by === f) f.seat.by = null; }
+  function atHome(f, dd, t) {
+    const h = f.home; switch (f.act) {
+      case 'lounge': settle(f, dd); if ((f.ct -= dd) <= 0) { f.ct = rnd(7, 16); f.cb = Math.random() < .3 ? 'reclineDrink' : 'recline'; } setClip(f, f.cb); break;
+      case 'back': settle(f, dd); if ((f.ct -= dd) <= 0) { f.ct = rnd(14, 40); f.cb = Math.random() < .5 ? 'lieBack' : 'lieSun'; } setClip(f, f.cb); break;
+      case 'front': settle(f, dd); setClip(f, 'lieFront', .8 + f.keen * .4); break;
+      case 'sit': settle(f, dd); if ((f.ct -= dd) <= 0) { f.ct = rnd(6, 14); f.cb = Math.random() < .7 ? 'sitSand' : 'sitSandTalk'; } setClip(f, f.cb); break;
+      case 'circle': settle(f, dd); if ((f.ct -= dd) <= 0) { f.ct = rnd(3, 8); f.cb = Math.random() < .5 ? 'sitSandTalk' : 'sitSand'; } setClip(f, f.cb); break;
+      case 'pond': settle(f, dd); setClip(f, 'sitSand'); break;
+      case 'fire': settle(f, dd); if ((f.ct -= dd) <= 0) { f.ct = rnd(4, 9); f.cb = pick1(['sitTalk', 'sit', 'sitDrink', 'sitTalk', 'sitEat']); } setClip(f, f.cb); break;
+      case 'castle': settle(f, dd); if ((f.ct -= dd) <= 0) { f.ct = rnd(4, 11); f.cb = Math.random() < .8 ? 'dig' : pick1(['cheer', 'point', 'clap']); } setClip(f, f.cb, .85 + f.keen * .4); break;
+      case 'tower': settle(f, dd); if ((f.ct -= dd) <= 0) { f.ct = rnd(5, 10); f.cb = pick1(['guard', 'guard', 'photo', 'point', 'idle']); f.ty2 = rnd(-.8, .8); } face(f, f.ty2 || 0, dd, 1.5); setClip(f, f.cb); break;
+      case 'ice': settle(f, dd); setClip(f, LINE[0].st === 'line' && LINE.some(o => o.st === 'line' && o.slot === 0 && o.ok) ? 'serve' : (f.ct -= dd) < -6 ? (f.ct = rnd(3, 6), 'wave') : f.ct > 0 ? 'wave' : 'idle'); return;
+      case 'guide': settle(f, dd); if ((f.ct -= dd) <= 0) { f.ct = rnd(4, 9); f.cb = pick1(['talk', 'point', 'drink', 'idle', 'guard']); } setClip(f, f.cb); break;
+      case 'bones': settle(f, dd); if ((f.ct -= dd) <= 0) { f.ct = rnd(8, 18); f.cb = f.dg ? pick1(['browse', 'photo', 'point', 'dig']) : pick1(['dig', 'dig', 'dig', 'talk']); } setClip(f, f.cb, f.cb === 'dig' ? .6 : 1); break;
+      case 'ball': if (f.oT > 0) { if ((f.oT -= dd) <= 0) setClip(f, 'ready'); f.y = f.B.gy(f.x, f.z); break; } { const g = f.aim; if (g) { const l = Math.hypot(g[0] - f.x, g[1] - f.z); if (l > .12) { const v = Math.min(3.2, .5 + l * 3), k = Math.min(1, v * dd / l); f.x += (g[0] - f.x) * k; f.z += (g[1] - f.z) * k; f.y = f.B.gy(f.x, f.z); if (l > .7) setClip(f, 'jog', .9); else setClip(f, 'ready'); } else setClip(f, f.cheer > 0 ? 'cheer' : 'ready'); if (f.cheer > 0) f.cheer -= dd; } const G = f.G; face(f, Math.atan2(G.x - f.x, G.z - f.z) || 0, dd, 5); } return;
+      // in the water: a lap, a rest, another lap
+      case 'swim': { if (f.rest > 0) { f.rest -= dd; f.y = level(f); setClip(f, 'tread'); f.mv = 0; break; } if (!f.lap) { const x = h.x + rnd(-15, 15); f.lap = [x, O.shore(x) + rnd(24, 44)]; } if (go(f, f.lap[0], f.lap[1], f.sp * .9, dd, 1)) { f.lap = null; f.rest = Math.random() < .6 ? rnd(3, 9) : 0; } return; }
+      case 'float': { const a = t * .05 + f.i; f.x = h.x + Math.sin(a) * 3.2; f.z = h.z + Math.cos(a * .8) * 1.6; f.y = O.water(f.x, f.z); f.wd = 2; f.yaw = wrapA(f.yaw + dd * .07 * (f.i % 2 ? 1 : -1)); setClip(f, 'ringSit'); f.mv = 0; break; }
+      case 'splash': { const x = h.x + Math.sin(t * .11 + f.x * 0 + h.z) * 2.5, z = O.shore(h.x) + 7 + Math.sin(t * .07 + h.z) * 2; const l = Math.hypot(x - f.x, z - f.z), k = Math.min(1, .6 * dd / (l || 1)); f.x += (x - f.x) * k; f.z += (z - f.z) * k; f.y = f.B.gy(f.x, f.z); f.wd = wet(f.B, f.x, f.z); face(f, h.yaw, dd); if ((f.ct -= dd) <= 0) { f.ct = rnd(2, 5); f.cb = pick1(['splash', 'splash', 'splash', 'cheer', 'idle', 'clap']); } setClip(f, f.cb, .9 + f.keen * .3);
+        if (f.cb === 'splash' && (f.spT = (f.spT || 0) - dd) <= 0) { f.spT = .22; const c = camera.position; if ((c.x - f.x) ** 2 + (c.z - f.z) ** 2 < 900) for (let i = 0; i < 3; i++) emit(V3.set(f.x + Math.sin(f.yaw) * .5 + rnd(-.2, .2), O.WL + .25, f.z + Math.cos(f.yaw) * .5 + rnd(-.2, .2)), { color: 0xeaf7ff, life: rnd(.35, .6), size: rnd(.05, .11), vx: Math.sin(f.yaw) * rnd(1, 2.4), vy: rnd(1.6, 3), vz: Math.cos(f.yaw) * rnd(1, 2.4), grav: 9, op: .8 }); } return; }
+      // along the water's edge, there and back
+      case 'stroll': case 'jog': case 'patrol': {
+        if (f.rest > 0) { f.rest -= dd; f.y = level(f); f.mv = 0; if ((f.ct -= dd) <= 0) { f.ct = rnd(3, 6); f.cb = f.act === 'patrol' ? pick1(['guard', 'photo', 'point']) : pick1(['talk', 'photo', 'point', 'idle']); } setClip(f, f.act === 'jog' ? 'stretch' : f.cb || 'idle'); face(f, 0, dd, 3); return; }
+        const lo = f.act === 'patrol' ? 2 : -26, hi = f.act === 'patrol' ? 78 : 118; if (f.x > hi) f.dir = -1; else if (f.x < lo) f.dir = 1; const x = f.x + f.dir * 4; if (go(f, x, O.shore(x) - f.off, f.act === 'jog' ? f.sp : f.sp * .85, dd)) f.bt = 0;
+        if (f.act !== 'jog' ? Math.random() < dd / 22 : Math.random() < dd / 70) f.rest = rnd(5, 12); return; }
+      case 'hike': { if (f.rest > 0) { f.rest -= dd; f.y = level(f); f.mv = 0; if ((f.ct -= dd) <= 0) { f.ct = rnd(3, 6); f.cb = pick1(['photo', 'drink', 'point', 'talk']); } setClip(f, f.cb || 'idle'); return; } const p = HIKE[f.leg]; if (go(f, p[0], p[1], f.sp, dd, 1.6)) { f.leg = (f.leg + 1) % HIKE.length; f.rest = rnd(8, 18); } return; }
+      case 'tag': follow(f, dd); return;
+      case 'buyer': f.st = 'line'; return;
+    }
+    // now and then somebody gets up from their towel and goes for a dip
+    if (f.B === BEACH && LOW[f.act] && (f.T -= dd) <= 0) { f.T = rnd(50, 140); if (trips < 9 && T[f.ty].k !== 'senior') { trips++; f.trip = true; rise(f, 'sea'); const x = f.home.x + rnd(-6, 6); f.goal = [x, O.shore(x) + rnd(5, 9)]; f.dip = Math.random() < .5; } }
+  }
+  function follow(f, dd) {
+    const p = f.lead, s = Math.sin(p.yaw), c = Math.cos(p.yaw), mv = p.mv > .3; if (f.B === BEACH && Math.abs(s) > .3) f.sd = s > 0 ? -1 : 1; const tx = p.x + c * .72 * f.sd - s * (mv ? .15 : -.25), tz = p.z - s * .72 * f.sd - c * (mv ? .15 : -.25), l = Math.hypot(tx - f.x, tz - f.z); if (l > 14) { f.x = tx; f.z = tz; }
+    f.y = level(f); if (l > .3) { const v = Math.min(p.scared ? 4.4 : 3, .5 + l * 1.9), w = Math.atan2(tx - f.x, tz - f.z), k = Math.min(1, v * dd / l); f.x += (tx - f.x) * k; f.z += (tz - f.z) * k; face(f, mv && l < 1 ? p.yaw : w, dd, 8); setClip(f, v > 3 ? 'panic' : v > 2 ? 'jog' : 'walk', Math.max(.7, v / 1.2)); f.mv = v; } else { f.mv = 0; if ((f.ct -= dd) <= 0) { f.ct = rnd(3, 6); f.cb = pick1(['talk', 'idle', 'point', 'photo']); } setClip(f, f.cb || 'idle'); }
+  }
+  const lineSpot = i => [CART[0], CART[1] + 1.35 + i * 1.05];
+  function buyer(f, dd) {
+    if (f.st === 'line') { const Q = LINE.filter(o => o.st === 'line').sort((a, b) => (a.qn || 0) - (b.qn || 0)), i = Q.indexOf(f), p = lineSpot(i); f.slot = i; if (!go(f, p[0], p[1], f.sp, dd, .2)) { f.ok = false; return; } f.ok = true; f.mv = 0; face(f, Math.PI, dd); setClip(f, i ? 'idle' : 'talk'); const V = L.find(o => o.act === 'ice'); if (i === 0 && V.st === 'home' && (f.T -= dd) <= 0) { f.cone = true; f.st = 'eat'; const x = rnd(-12, 34); f.goal = [x, rnd(90, O.shore(x) - 4)]; f.T = rnd(14, 26); f.ok = false; f.bt = 0; } return; }
+    if (f.st === 'eat') { if (f.goal && !go(f, f.goal[0], f.goal[1], f.sp * .8, dd, .6)) return; f.goal = null; f.mv = 0; setClip(f, 'eat'); face(f, 0, dd, 2); if ((f.T -= dd) <= 0) { f.cone = false; f.st = 'line'; f.qn = now; f.T = rnd(4, 7); } }
+  }
+  function live(f, dd, t) {
+    switch (f.st) {
+      case 'home': atHome(f, dd, t); return;
+      case 'rise': { f.oT -= dd; f.mv = 0; const b = beside(f), k = sm(1 - f.oT / f.oL); f.x = f.fx + (b[0] - f.fx) * k; f.z = f.fz + (b[1] - f.fz) * k; f.y = f.B.gy(f.x, f.z) + f.fy * (1 - sm(k * 1.6)); if (f.oT > 0) return; f.y = f.B.gy(f.x, f.z); f.gh = f.act === 'lounge' || f.act === 'fire' ? .8 : 0; f.st = f.next; setClip(f, 'idle'); return; }
+      case 'stand': f.mv = 0; setClip(f, 'talk'); { const q = pp(); if (q) face(f, Math.atan2(q.x - f.x, q.z - f.z), dd, 5); } if ((f.T2 -= dd) <= 0) f.st = 'back'; return;
+      case 'sea': if (go(f, f.goal[0], f.goal[1], f.sp * 1.15, dd, .6)) { f.st = f.dip ? 'dip' : 'wade'; f.T2 = rnd(8, 18); f.lap = null; f.n = 3; } return;
+      case 'wade': f.mv = 0; f.y = level(f); if ((f.ct -= dd) <= 0) { f.ct = rnd(2, 4); f.cb = pick1(['splash', 'idle', 'splash', 'stretch', 'cheer']); } setClip(f, f.cb || 'splash'); if ((f.T2 -= dd) <= 0) f.st = 'back'; return;
+      case 'dip': if (!f.lap) { if (f.n-- <= 0) { f.st = 'back'; return; } const x = f.home.x + rnd(-12, 12); f.lap = [x, O.shore(x) + rnd(24, 38)]; } if (go(f, f.lap[0], f.lap[1], f.sp, dd, 1)) f.lap = null; return;
+      case 'back': { const b = beside(f); f.scared = false; if (f.act === 'buyer') { f.st = 'line'; f.qn = now; return; } if (f.act === 'tag' || f.act === 'swim' || f.act === 'stroll' || f.act === 'jog' || f.act === 'patrol' || f.act === 'hike') { f.st = 'home'; f.lap = null; return; }
+        const far = Math.hypot(f.x - b[0], f.z - b[1]); if (far < 3.2 && !f.g && LOW[f.act]) f.gh = .3; else if (far < 1.6) f.gh = .3; if (!go(f, b[0], b[1], f.sp, dd, .18)) return; if (f.trip) { f.trip = false; trips--; }
+        if (f.seat && f.seat.by && f.seat.by !== f && !seatFree(f.seat)) { f.mv = 0; setClip(f, 'idle'); return; } // (you are in it: they wait beside it)
+        if (LOW[f.act]) { f.mv = 0; if (Math.abs(wrapA(f.home.yaw - f.yaw)) > .25) { face(f, f.home.yaw, dd); setClip(f, 'idle'); return; } if (f.seat) f.seat.by = f; f.st = 'lower'; once(f, LOW[f.act][1]); f.oL = f.oT; f.fx = f.x; f.fz = f.z; } else f.st = 'home'; return; }
+      case 'lower': { f.oT -= dd; f.mv = 0; const h = f.home, k = sm(1 - f.oT / f.oL); f.x = f.fx + (h.x - f.fx) * k; f.z = f.fz + (h.z - f.fz) * k; f.yaw = h.yaw; f.y = f.B.gy(f.x, f.z) + h.dy * sm(k * 1.6 - .6); if (f.oT <= 0) { f.st = 'home'; f.ct = 0; } return; }
+      case 'watch': f.mv = 0; f.y = level(f); face(f, Math.atan2(f.at[0] - f.x, f.at[1] - f.z), dd); setClip(f, deep(f) ? 'tread' : f.cb2); if ((f.T2 -= dd) <= 0) f.st = 'back'; return;
+      case 'cower': f.mv = 0; setClip(f, 'cower'); if ((f.T2 -= dd) <= 0) f.st = 'back'; return;
+      case 'flee': if (go(f, f.goal[0], f.goal[1], 3.7 * (T[f.ty].k === 'senior' ? .6 : 1) * (.85 + f.keen * .3), dd, 1.2)) { f.st = Math.random() < .4 && !deep(f) ? 'cower' : 'watch'; f.cb2 = Math.random() < .5 ? 'film' : 'idle'; f.T2 = rnd(8, 20); } return;
+      case 'line': case 'eat': buyer(f, dd); return;
+      // someone new comes along after a while, from the end of the beach (or over the dunes)
+      case 'gone': f.hid = true; if ((f.T2 -= dd) <= 0) { const c = camera.position, e = f.B === BEACH ? [f.home.x > 24 ? 128 : -29, 78] : [f.home.x - 30, f.home.z + 12]; if (Math.hypot(c.x - e[0], c.z - e[1]) < 26) { f.T2 = 3; return; } f.x = e[0]; f.z = e[1]; f.y = f.B.gy(f.x, f.z); f.hid = false; f.scared = false; f.wd = -9; look(f); f.st = 'back'; if (['swim', 'float', 'splash'].includes(f.act)) { f.x = f.home.x; f.z = f.home.z; } } return;
+    }
+  }
+  // ---- the ball games: the ball flies from one to the next; whoever it comes to steps under it and plays it
+  function game(G, dd, t) {
+    const can = G.P.filter(f => f.st === 'home'); if (can.length < 2 || !G.b) { if (G.y > G.r + .02) G.y = Math.max(G.r, G.y - dd * 4); G.wait = 2; G.T = G.D = 1; G.idle = true; return; }
+    if (G.wait > 0) { if ((G.wait -= dd) <= 0) { const f = G.srv && G.srv.st === 'home' ? G.srv : pick1(can); G.idle = false; once(f, 'pass'); send(G, f, can); } else { const f = G.srv && G.srv.st === 'home' ? G.srv : (G.srv = can[0]); G.x = f.x + Math.sin(f.yaw) * .45; G.z = f.z + Math.cos(f.yaw) * .45; G.y = f.y + 1.05; } return; }
+    G.T += dd; const u = Math.min(1, G.T / G.D), k = 4 * G.h * u * (1 - u); G.x = G.a[0] + (G.b[0] - G.a[0]) * u; G.z = G.a[2] + (G.b[2] - G.a[2]) * u; G.y = G.a[1] + (G.b[1] - G.a[1]) * u + k;
+    const f = G.who; if (!f || f.st !== 'home') { if (u >= 1) { G.wait = 1.5; G.srv = null; } return; }
+    if (!G.hit && !G.miss && G.D - G.T < (G.k === 'net' ? .46 : .38)) { G.hit = true; once(f, G.k === 'net' && Math.random() < .6 ? 'spike' : 'pass'); }
+    if (u >= 1) { if (G.miss) { G.y = f.B.gy(G.x, G.z) + G.r; G.wait = 2.4; for (const o of can) if (G.k === 'net' ? o.team !== f.team : o !== f) o.cheer = 1.8; G.srv = f; return; } send(G, f, can); const c = camera.position, l = Math.hypot(c.x - f.x, c.z - f.z); if (l < 26) { tone(190, .06, .07 * (1 - l / 26), 'triangle', 120); if (Math.random() < .07) Folk.word(f, pick1(LN.ball.work), 1.6); } }
+  }
+  function send(G, f, can) {
+    let C = can.filter(o => o !== f && (G.k !== 'net' || (G.pass || 0) >= 2 || Math.random() < .65 ? o.team !== f.team : o.team === f.team)); if (!C.length) C = can.filter(o => o !== f); const o = pick1(C); G.pass = o.team === f.team ? (G.pass || 0) + 1 : 0;
+    G.a = [f.x, f.y + 2.1, f.z]; const h = o.home, x = h.x + rnd(-.8, .8), z = h.z + rnd(-.8, .8), w = Math.atan2(f.x - x, f.z - z); G.miss = Math.random() < .07; o.aim = [x, z]; for (const q of G.P) if (q !== o) q.aim = [q.home.x, q.home.z];
+    G.b = G.miss ? [x + rnd(-1.2, 1.2), f.B.gy(x, z) + G.r, z + rnd(-1.2, 1.2)] : [x + Math.sin(w) * .3, f.B.gy(x, z) + 2.1, z + Math.cos(w) * .3]; G.D = rnd(1.35, 1.7); G.h = G.D * G.D * 1.2; G.T = 0; G.who = o; G.hit = false;
+  }
+
+  // ================= fear: shots, blasts and screams send them running, a fight makes them stare and film
+  function scare(f, x, z) {
+    if (f.d || f.hid || f.st === 'gone' || f.st === 'flee' || f.act === 'tag' && f.lead.st !== 'gone') return; if (f.act === 'tower') { f.cb = 'cower'; f.ct = 7; return; }
+    if (f.trip) { f.trip = false; trips--; } if (f.seat && f.seat.by === f) f.seat.by = null; f.scared = true; f.at = [x, z]; f.cone = false; f.oT = 0; const lw = low(f) || f.st === 'lower' || f.st === 'rise'; if (lw && f.home.dy) { const b = beside(f); f.x = b[0]; f.z = b[1]; f.gh = .8; } f.y = level(f);
+    if (!deep(f) && Math.random() < .16) { f.st = 'cower'; f.T2 = rnd(5, 12); return; }
+    const a = Math.atan2(f.x - x, f.z - z) + rnd(-.5, .5), r = rnd(24, 44); let tx = f.x + Math.sin(a) * r, tz = f.z + Math.cos(a) * r; if (f.B === BEACH) { tx = clamp(tx, f.x < O.PX ? -125 : O.PX + 5, 135); tz = deep(f) ? O.shore(tx) + rnd(24, 60) : clamp(tz, 72, O.shore(tx) - 1.5); if (Math.hypot(tx - f.x, tz - f.z) < 14) tx += f.x > x ? 26 : -26; } f.goal = [tx, tz]; f.st = 'flee'; f.bt = 0;
+  }
+  Folk.scare = scare;
+  Folk.hear = function (p, r, kind) {
+    if (!Folk.ready || !p) return; const panic = /shot|boom|bang|scream/.test(kind), R = panic ? Math.max(r, kind === 'boom' ? 60 : kind === 'shot' ? 42 : 24) : Math.min(13, r); if (!Folk.places.some(B => B.on && Math.abs(p.x - B.cx) < B.hx + 70 && Math.abs(p.z - B.cz) < B.hz + 70)) return; if (panic) Folk.panicT = simT;
+    for (const f of L) { if (!f.B.on || f.d || f.hid) continue; const l = Math.hypot(f.x - p.x, f.z - p.z); if (l > R) continue; if (panic) scare(f, p.x, p.z); else if (l < 10 && !low(f) && f.st === 'home' && !['tag', 'tower', 'ice', 'float', 'swim'].includes(f.act)) { f.st = 'watch'; f.at = [p.x, p.z]; f.T2 = rnd(3, 6); f.cb2 = Math.random() < .5 ? 'film' : 'idle'; } }
+  };
+
+  // ================= a copy becomes a real person, and a copy again
+  const K = Mart.kit, whole = K.whole;
+  function evict() { const q = pp(); if (!q) return false; let best = null, bs = 3; for (const d of Folk.live) { if (d.deceased || d.dead || !d.active || !whole(d) || (grab && grab.d === d) || d.hold || (d.ai && d.ai.order)) continue; const p = d.parts.pelvis.position, l = Math.hypot(p.x - q.x, p.z - q.z); if (l > bs) { bs = l; best = d; } } if (!best) return false; Folk.demote(best); return true; }
+  const Q1 = new CANNON.Quaternion(), Q2 = new CANNON.Quaternion(), V1 = new CANNON.Vec3(), AX = new CANNON.Vec3();
+  // lay a real one down the way the copy was lying
+  function layReal(d, f, front) {
+    AX.set(Math.cos(f.yaw), 0, -Math.sin(f.yaw)); Q1.setFromAxisAngle(AX, front ? Math.PI / 2 : -Math.PI / 2); const p = d.parts.pelvis.position, px = p.x, py = p.y, pz = p.z; for (const b of d.list) { V1.set(b.position.x - px, b.position.y - py, b.position.z - pz); Q1.vmult(V1, V1); b.position.set(px + V1.x, py + V1.y, pz + V1.z); Q1.mult(b.quaternion, b.quaternion); } Lab.put(d, f.x, f.y + .05, f.z, null); d.setState('down');
+  }
+  Folk.promote = function (f, quick) {
+    if (f.d) return f.d; if (!Folk.ready || f.hid || f.kid || f.st === 'gone') return null; const t = T[f.ty]; if (!MODELS[t.r]) return null; if (Folk.live.size >= 9 && !evict() && Folk.live.size >= 15) return null;
+    const pool = Folk.pool[t.r] || (Folk.pool[t.r] = []), lying = low(f) && (f.act === 'back' || f.act === 'front'), sw = deep(f), run = f.st === 'flee' || f.st === 'cower'; if (!lying && f.home.dy && (low(f) || f.st === 'rise' || f.st === 'lower') && f.act !== 'tower') { const b = beside(f); f.x = b[0]; f.z = b[1]; f.y = f.B.gy(f.x, f.z); }
+    const gy = sw ? O.WL - 1.32 : f.act === 'tower' && f.st === 'home' ? f.y : f.B.gy(f.x, f.z); let d = pool.pop(); while (d && (!dummies.includes(d) || d.dead || d.deceased)) d = pool.pop();
+    if (!d) { NEXT_ROLE.r = t.r; try { d = new Dummy(f.x, gy, f.z, f.yaw); } finally { NEXT_ROLE.r = null; } d.crowdMade = true; Folk.made++; } else { K.awake(d); if (d.ko || !d.active || d.avg() < 95 || d.blood < 100) d.revive(); }
+    if (d.model) K.dressAs(d, f); const A = AI.of(d); if (!f.name) f.name = pick1(CROWD_FIRST) + ' ' + pick1(CROWD_LAST); A.name = f.name; A.voice = AI_VOICES[Math.floor(f.keen * 97) % AI_VOICES.length]; A.pitch = (t.k === 'senior' ? .86 : 1) + (f.keen - .5) * .3; A.rate = (t.k === 'senior' ? .88 : .95) + f.keen * .12;
+    const DO = { lounge: 'lying in a lounger under an umbrella', back: 'sunbathing on a towel', front: 'sunbathing on a towel', sit: 'sitting in the shade', circle: 'having a picnic with friends', ball: 'playing ball', swim: 'swimming in the sea', float: 'floating in a rubber ring', splash: 'splashing about in the shallows', stroll: 'walking along the water', tag: 'out for a walk', jog: 'jogging along the beach', tower: 'watching the swimmers from the tower', patrol: 'patrolling the beach', ice: 'selling ice cream from the cart', buyer: 'getting an ice cream', fire: 'sitting round the camp fire', guide: 'looking after the camp', pond: 'resting by the oasis', bones: 'digging out the giant bones', hike: 'walking between the oasis and the camp' }[f.act], doing = run ? 'scared by what just happened' : DO;
+    f.doing = `${f.B === BEACH ? 'at the beach' : 'in the desert'}, ${doing}`; f.bio = `${BIO[f.line]}; right now ${doing}`; if (f.trip) { f.trip = false; trips--; } if (f.seat && f.seat.by === f) f.seat.by = null;
+    d.fan = f; f.d = d; f.st0 = run ? 'flee' : f.st; f.st = 'live'; f.mv = 0; f.cone = false; Folk.live.add(d); d.mind.mode = 'stad'; d.mind.t = 60; d.mind.stuckT = 0; d.lp = null; d.job = null;
+    Lab.put(d, f.x, gy, f.z, f.yaw); d.setState('up'); if (lying) layReal(d, f, f.act === 'front'); else d.plantFeet && d.plantFeet(); if (run) Mind.flee(d, f.x - Math.sin(f.yaw) * 5, f.z - Math.cos(f.yaw) * 5, 6); return d;
+  };
+  Folk.demote = function (d) {
+    const f = d.fan; Folk.live.delete(d); if (!f) return; const p = d.parts.pelvis.position, fl = d.mind && d.mind.mode === 'flee'; Stad.rest(d); d.fan = null; f.d = null; (Folk.pool[T[f.ty].r] || (Folk.pool[T[f.ty].r] = [])).push(d); f.x = p.x; f.z = p.z; f.yaw = d.yaw; f.y = level(f); f.bt = 0; f.gh = 0; const was = f.st0; f.st0 = null; f.st = 'back'; f.lap = null; if (fl || was === 'flee') scare(f, f.x - Math.sin(f.yaw) * 4, f.z - Math.cos(f.yaw) * 4); else if (f.act === 'tower' && p.y > 1) f.st = 'home';
+  };
+  Folk.think = function (d, dt) {
+    const f = d.fan, Mi = d.mind, q = pp(), pel = d.parts.pelvis.position; Mi.t = 60; d.want.speed = 0; if (!f) { Mi.mode = 'idle'; return; } Mi.working = false; const dist = q ? Math.hypot(q.x - pel.x, q.z - pel.z) : 1e9;
+    if (f.line === 'guard' && player && !player.dead && player.fightT > 0 && dist < 16) say(d, 'cop'); if (dist < 5) { const h = player.parts.head.position; if (Mi.lookT <= 0) Mind.glance(d, h.x, h.y, h.z, .5); d.faceTo = Math.atan2(q.x - pel.x, q.z - pel.z); }
+  };
+  Folk.home = function (d) { const f = d.fan; d.revive(); const b = beside(f); Lab.put(d, b[0], f.act === 'swim' || f.act === 'float' ? O.WL - 1.32 : f.B.gy(b[0], b[1]) + (f.act === 'tower' ? 2.57 : 0), b[1], f.home.yaw); d.mind.mode = 'stad'; d.mind.t = 60; };
+  function downed() { Folk.down++; Mart.down++; toast(`☠ People down: ${Mart.down + Fans.down}`); }
+  const replaced = f => { f.d = null; f.st0 = null; f.st = 'gone'; f.hid = true; f.T2 = rnd(60, 120); f.name = null; f.cone = false; if (f.trip) { f.trip = false; trips--; } if (f.seat && f.seat.by === f) f.seat.by = null; };
+  const lay = c => { Folk.corpses.push(c); if (Folk.corpses.length > 40) Folk.corpses.shift(); };
+  Folk.kill = function (f, ax, az) { if (f.hid || f.kid) return; lay({ B: f.B, ty: f.ty, x: f.x, z: f.z, y: deep(f) ? O.WL - .1 : f.B.gy(f.x, f.z), yaw: Math.atan2(f.x - ax, f.z - az) + Math.PI, clip: pick1(['deadB', 'deadF', 'deadS']), sc: f.sc, tint: f.tint, ph: 0, rate: 1 }); replaced(f); downed(); };
+  Folk.lay = function (d) { const pel = d.parts.pelvis.position, hd = d.parts.head.position, w = d.parts.chest.quaternion.vmult(new CANNON.Vec3(0, 0, 1)), hx = hd.x - pel.x, hz = hd.z - pel.z, f = d.fan; let clip, yaw; if (w.y > .5) { clip = 'deadB'; yaw = Math.atan2(-hx, -hz); } else if (w.y < -.5) { clip = 'deadF'; yaw = Math.atan2(hx, hz); } else { clip = 'deadS'; yaw = Math.atan2(hz, -hx); } lay({ B: f.B, ty: f.ty, x: pel.x, z: pel.z, y: pel.y - .16, yaw, clip, sc: f.sc, tint: f.tint, ph: 0, rate: 1 }); };
+  function bodies() {
+    const q = pp();
+    for (const d of [...Folk.live]) {
+      const f = d.fan; if (!dummies.includes(d) || d.dead) { Folk.live.delete(d); if (f) replaced(f); continue; }
+      if (d.deceased) { Folk.live.delete(d); d.fanDied = simT; d.fan = Object.assign({}, f, { st: 'empty', d: null }); Folk.dead.push(d); replaced(f); downed(); continue; }
+      const p = d.parts.pelvis.position, l = q ? Math.hypot(p.x - q.x, p.z - q.z) : 1e9; if (d.mind.mode === 'idle' && d.active && !d.ko) { d.mind.mode = 'stad'; d.mind.t = 60; }
+      const calm = d.mind.mode === 'stad' && d.state === 'up' && whole(d) && d.avg() > 92 && !(d.ai && (d.ai.order || d.ai.busy)) && !(grab && grab.d === d) && !d.hold, gone = d.mind.mode === 'flee' && l > 20 && d.active; if ((calm && l > 5.5) || gone || (l > 80 && d.active && whole(d))) Folk.demote(d);
+    }
+    while (Folk.dead.length > 6) { const i = Folk.dead.findIndex(d => simT - d.fanDied > 6 && !(grab && grab.d === d) && whole(d)); if (i < 0) { if (Folk.dead.length > 14) { Folk.dead.shift().remove(); continue; } break; } const d = Folk.dead.splice(i, 1)[0]; if (dummies.includes(d)) { Folk.lay(d); d.remove(); } }
+  }
+  // ---- talking: whoever you stand by and look at (anyone lying down gets up to talk)
+  const out = f => f.hid || f.d || !f.B.on || f.st === 'gone';
+  Folk.nearTalk = function (q, cp, fw, bs) {
+    if (!Folk.ready) return null; const arm = heldWpn && heldWpn(), R = arm ? 11 : 3.4, fl = Math.hypot(fw.x, fw.z) || 1; let best = null, bsc = bs;
+    for (const f of L) { if (out(f) || f.kid || f.st === 'rise' || (f.act === 'tower' && q.y < 1.6)) continue; const dx = f.x - q.x, dz = f.z - q.z, dist = Math.hypot(dx, dz); if (dist > R || Math.abs(q.y - f.y - (deep(f) ? 0 : .9)) > 2) continue; const vx = f.x - cp.x, vz = f.z - cp.z, vl = Math.hypot(vx, vz) || 1, ang = Math.acos(Math.max(-1, Math.min(1, (vx * fw.x + vz * fw.z) / (vl * fl)))); if (ang > (arm ? .3 : .9)) continue; const sc = dist * (1 + ang * 2.5); if (sc < bsc) { bsc = sc; best = f; } }
+    return best ? Folk.promote(best) : null;
+  };
+  // the line of a body, wherever it lies, sits, swims or stands: from (x, y, z) to (x, y, z)
+  const seg = f => { const s = Math.sin(f.yaw), c = Math.cos(f.yaw), k = f.sc; if (low(f)) { if (f.act === 'back' || f.act === 'front') { const e = f.act === 'back' ? -1 : 1; return [f.x - s * .85 * e, f.y + .18, f.z - c * .85 * e, f.x + s * .75 * e, f.y + .18, f.z + c * .75 * e]; } if (f.act === 'lounge') return [f.x + s * .7, f.y + .1, f.z + c * .7, f.x - s * .6, f.y + .5, f.z - c * .6]; if (f.act === 'fire') return [f.x, f.y + .3, f.z, f.x, f.y + 1.25, f.z]; return [f.x + s * .3, f.y + .15, f.z + c * .3, f.x - s * .1, f.y + .85, f.z - c * .1]; }
+    if (deep(f)) return f.clip === 'swim' ? [f.x - s * .5, f.y - .1, f.z - c * .5, f.x + s * .8, f.y, f.z + c * .8] : [f.x, f.y - .9, f.z, f.x, f.y + .2, f.z]; return [f.x, f.y + .1, f.z, f.x, f.y + (f.st === 'cower' || f.clip === 'dig' ? 1 : 1.62) * k, f.z]; };
+  Folk.seg = seg;
+  Folk.shot = function (o, dir, range, best) {
+    if (!Folk.ready) return null; const lim = best ? best.dist : range, ox = o.x, oy = o.y, oz = o.z, ux = dir.x, uy = dir.y, uz = dir.z; let hit = null, hs = lim;
+    for (const f of L) { if (out(f)) continue; const px = f.x - ox, pz = f.z - oz, al = px * ux + pz * uz; if (al < -3 || (px * uz - pz * ux) ** 2 > 9) continue; const S = seg(f), ex = S[3] - S[0], ey = S[4] - S[1], ez = S[5] - S[2], rx = ox - S[0], ry = oy - S[1], rz = oz - S[2], b = ux * ex + uy * ey + uz * ez, c = ex * ex + ey * ey + ez * ez, dd = ux * rx + uy * ry + uz * rz, e = ex * rx + ey * ry + ez * rz, den = c - b * b; let w = den > 1e-6 ? (e - b * dd) / den : 0; w = clamp(w, 0, 1); const s = b * w - dd; if (s < 0 || s > hs) continue; const a = rx + s * ux - w * ex, g = ry + s * uy - w * ey, k = rz + s * uz - w * ez; if (a * a + g * g + k * k < .085) { hs = s; hit = f; } }
+    if (!hit || hit.kid) return null; const d = Folk.promote(hit, true); if (!d) { Folk.kill(hit, ox, oz); return null; }
+    let pb = null, pd = 1e9, ps = hs; for (const n of PART_NAMES) { const b2 = d.parts[n]; if (!b2 || b2.lost) continue; const p = b2.position, vx = p.x - ox, vy = p.y - oy, vz = p.z - oz, s = vx * ux + vy * uy + vz * uz; if (s <= 0) continue; const q2 = (vx - s * ux) ** 2 + (vy - s * uy) ** 2 + (vz - s * uz) ** 2; if (q2 < pd) { pd = q2; pb = b2; ps = s; } }
+    if (!pb) return null; ps = Math.max(.05, ps - .08); return { point: new THREE.Vector3(ox + ux * ps, oy + uy * ps, oz + uz * ps), n: dir.clone().negate(), body: pb, dist: ps };
+  };
+  let rT = -1, rX = 0, rZ = 0;
+  Folk.reach = function (c, fx, fz, r, force) {
+    if (!Folk.ready || (!force && Fans.armed !== simT)) return; if (simT - rT < .12 && Math.abs(c.x - rX) + Math.abs(c.z - rZ) < .2) return; rT = simT; rX = c.x; rZ = c.z; const C = [];
+    for (const f of L) { if (out(f) || f.kid) continue; const S = seg(f), x = (S[0] + S[3]) / 2, z = (S[2] + S[5]) / 2, dx = x - c.x, dz = z - c.z, al = dx * fx + dz * fz, sd = Math.abs(dx * fz - dz * fx); if (al < -.1 || al > r || sd > .8 || Math.abs(Math.max(S[1], S[4]) - c.y) > 1.5) continue; C.push([al + sd, f]); }
+    C.sort((a, b) => a[0] - b[0]); for (let i = 0; i < Math.min(2, C.length); i++) Folk.promote(C[i][1], true);
+  };
+  Folk.blast = function (p, R) { if (!Folk.ready) return; const near = []; for (const f of L) { if (out(f) || f.kid) continue; const l = Math.hypot(f.x - p.x, f.z - p.z, (f.y + .6 - p.y) * .6); if (l < R) near.push([l, f]); } near.sort((a, b) => a[0] - b[0]); near.forEach(([l, f], i) => { if (i < 6) Folk.promote(f, true); else if (l < R * .7) Folk.kill(f, p.x, p.z); }); };
+
+  // ================= drawing: the shoppers' own pictures and moves, in meshes of our own
+  const MESH = [], grp = Folk.group = new THREE.Group(); scene.add(grp); grp.visible = false;
+  const things = {}, mkT = (n, g, m, cap, col) => { const q = new THREE.InstancedMesh(g, m, cap); q.instanceMatrix.setUsage(THREE.DynamicDrawUsage); q.frustumCulled = false; q.count = 0; q.visible = false; q.name = 'folk_' + n; if (col) { q.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3); q.instanceColor.setUsage(THREE.DynamicDrawUsage); } grp.add(q); things[n] = { m: q, n: 0, cap, a: q.instanceMatrix.array, c: col ? q.instanceColor.array : null }; };
+  {
+    const lm = (o, k) => { const m = new THREE.MeshLambertMaterial(o); m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * .3;'); }; m.customProgramCacheKey = () => 'folk' + k; return m; };
+    const st = ctex(64, 64, (g, w) => { const r = g.createRadialGradient(32, 32, 2, 32, 32, 31); r.addColorStop(0, 'rgba(40,24,8,.62)'); r.addColorStop(.55, 'rgba(40,24,8,.34)'); r.addColorStop(1, 'rgba(40,24,8,0)'); g.clearRect(0, 0, w, w); g.fillStyle = r; g.fillRect(0, 0, w, w); });
+    const pg = new THREE.PlaneGeometry(1, 1); pg.rotateX(-Math.PI / 2); mkT('shade', pg, new THREE.MeshBasicMaterial({ map: st, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -5 }), 120);
+    const tl = []; for (let i = 0; i < 9; i++) tl.push([bx(.98, .025, .212, 0, .012, -.848 + i * .212), i % 2 ? 0xffffff : 0xc9c9c9]); for (let i = -4; i < 5; i++) for (const s of [-1, 1]) tl.push([bx(.03, .012, .07, i * .11, .01, s * .985), 0xffffff]);
+    mkT('towel', bake(tl), lm(Object.assign({ vertexColors: true }, decal), 't'), 30, true);
+    const rg = []; for (let i = 0; i < 8; i++) { const g = new THREE.TorusGeometry(.43, .13, 9, 5, TAU / 8); g.rotateX(Math.PI / 2); g.rotateY(i * TAU / 8); rg.push([g, i % 2 ? 0xffffff : 0xb8b8b8]); } mkT('ring', bake(rg), lm({ vertexColors: true }, 'r'), 6, true);
+    const bl = []; for (let i = 0; i < 6; i++) bl.push([new THREE.SphereGeometry(1, 5, 12, i * TAU / 6, TAU / 6), [0xffffff, 0xf2c230, 0xffffff, 0x2f7fd8, 0xffffff, 0xe8352a][i]]); mkT('ball', bake(bl), lm({ vertexColors: true }, 'b'), 3);
+    mkT('cooler', bake([[bx(.62, .36, .38, 0, .18, 0), 0x2f7fd8], [bx(.66, .09, .42, 0, .4, 0), 0xffffff], [bx(.4, .03, .03, 0, .5, 0), 0xe8e8e8], [cyl(.045, .2, .52, .1, .1, 0, 0, 8), 0xe8352a], [cyl(.045, .2, .5, .1, -.16, 0, 0, 8), 0x3f9a3a], [bx(.3, .1, .24, -.6, .05, .1, 0, .5), 0xf2c230], [place(new THREE.SphereGeometry(.17, 10, 8), .1, .15, .52, 1, .85, 1), 0x3f8a3a]]), lm({ vertexColors: true }, 'c'), 4);
+    mkT('pail', bake([[cyl(.1, .17, 0, .085, 0, 0, 0, 12, .13), 0xe8352a], [cyl(.135, .02, 0, .17, 0, 0, 0, 12), 0xf2c230], [bx(.04, .02, .34, .26, .02, .05, 0, .6), 0x2f7fd8], [bx(.1, .02, .12, .34, .02, .19, 0, .6), 0x2f7fd8]]), lm({ vertexColors: true }, 'p'), 6);
+    mkT('cone', bake([[place(new THREE.ConeGeometry(.045, .15, 9), 0, 0, 0, 1, 1, 1, Math.PI), 0xd99a4a], [place(new THREE.SphereGeometry(.055, 9, 7), 0, .1, 0), 0xf7a8b8], [place(new THREE.SphereGeometry(.045, 9, 7), 0, .165, 0), 0xfff2d8]]), lm({ vertexColors: true }, 'i'), 4);
+    // the ice cream cart: a box on wheels with a striped roof
+    const C = [], [cx, cz] = CART, y = O.bed(cx, cz); C.push([bx(1.7, .75, .8, cx, y + .78, cz), 0xfff4e6], [bx(1.72, .16, .82, cx, y + .98, cz), 0xf28ab0], [bx(1.8, .07, .9, cx, y + 1.18, cz), 0x7ecbe8]); for (let i = 0; i < 4; i++) C.push([cyl(.13, .03, cx - .54 + i * .36, y + 1.23, cz, 0, 0, 14), 0xb9c4cc], [place(new THREE.SphereGeometry(.12, 10, 7), cx - .54 + i * .36, y + 1.22, cz, 1, .55, 1), [0xf7a8b8, 0xfff2d8, 0x7a4a2a, 0xf7b84a][i]]);
+    for (const s of [-1, 1]) { const w = new THREE.CylinderGeometry(.34, .34, .07, 20); w.rotateZ(Math.PI / 2); C.push([w.translate(cx + s * .78, y + .34, cz + .16), 0x3a3f47]); const h = new THREE.CylinderGeometry(.12, .12, .09, 12); h.rotateZ(Math.PI / 2); C.push([h.translate(cx + s * .78, y + .34, cz + .16), 0xf2c230]); for (const b of [-.34, .34]) C.push([cyl(.025, 1.25, cx + s * .8, y + 1.82, cz + b, 0, 0, 6), 0xffffff]); }
+    for (let i = 0; i < 8; i++) C.push([bx(.262, .05, 1.35, cx - .92 + i * .262, y + 2.47, cz, .06), i % 2 ? 0xffffff : 0xf28ab0], [bx(.262, .16, .03, cx - .92 + i * .262, y + 2.36, cz + .67), i % 2 ? 0xf28ab0 : 0xffffff]); C.push([bx(.9, .3, .04, cx, y + .74, cz + .42), 0xf28ab0], [place(new THREE.ConeGeometry(.12, .4, 10), cx + .55, y + 2.75, cz, 1, 1, 1, Math.PI), 0xd99a4a], [place(new THREE.SphereGeometry(.16, 10, 8), cx + .55, y + 3, cz), 0xf7a8b8]);
+    // surfboards stood up in the sand, and a rack of rubber rings by the tower
+    for (let i = 0; i < 4; i++) { const g = new THREE.SphereGeometry(1, 14, 10); g.scale(.27, 1.15, .045); g.rotateX(-.16); g.rotateY((i - 1.5) * .12); C.push([g.translate(20.2 + i * .78, O.bed(21, 86) + 1, 86 - (i % 2) * .12), [0xf2c230, 0x2f9ad8, 0xe8352a, 0x3fae6a][i]]); const s = new THREE.BoxGeometry(.05, 2, .03); s.rotateX(-.16); s.rotateY((i - 1.5) * .12); C.push([s.translate(20.2 + i * .78, O.bed(21, 86) + 1, 86.04 - (i % 2) * .12), 0xffffff]); }
+    const cm = mesh(bake(C), pmat(.7, 0), 0, 0, 0, true); cm.name = 'cart'; Folk.cartM = cm; const sign = ctex(256, 84, (g, w, h) => { g.fillStyle = '#f28ab0'; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.font = '700 46px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('ICE CREAM', w / 2, h / 2 + 3); }, [1, 1]); mesh(new THREE.PlaneGeometry(.88, .28), new THREE.MeshBasicMaterial({ map: sign }), cx, y + .74, cz + .445, false);
+    const b = new CANNON.Body({ mass: 0, material: woodMat }); b.addShape(new CANNON.Box(new CANNON.Vec3(.88, .62, .46))); b.position.set(cx, y + .62, cz); world.addBody(b); Ocean.still.push(b); for (const c of [0, 1, 2, 3]) ob(BEACH, 20.2 + c * .78, 86, .3);
+  }
+  const TC = [0xe23b2e, 0x1c86c9, 0xf2a81c, 0x2b9a6a, 0xe0559a, 0x7a5ac8, 0x18a8a0, 0xf07a3a].map(c => new THREE.Color(c)), RC = [0xff5a8a, 0xf2a81c, 0x22a0e0, 0x58b84a].map(c => new THREE.Color(c));
+  // put one thing somewhere: turned by yaw, sized sx, sy, sz, tipped with the slope
+  const thing = (n, x, y, z, yaw = 0, sx = 1, sy = 1, sz = 1, c = null, tip = 0) => { const q = things[n]; if (q.n >= q.cap) return; const i = q.n++, b = i * 16, A = q.a, co = Math.cos(yaw), s = Math.sin(yaw), ct = Math.cos(tip), st = Math.sin(tip); A[b] = co * sx; A[b + 1] = s * st * sx; A[b + 2] = -s * ct * sx; A[b + 3] = 0; A[b + 4] = 0; A[b + 5] = ct * sy; A[b + 6] = st * sy; A[b + 7] = 0; A[b + 8] = s * sz; A[b + 9] = -co * st * sz; A[b + 10] = co * ct * sz; A[b + 11] = 0; A[b + 12] = x; A[b + 13] = y; A[b + 14] = z; A[b + 15] = 1; if (c) { q.c[i * 3] = c.r; q.c[i * 3 + 1] = c.g; q.c[i * 3 + 2] = c.b; } };
+  function buildMesh() {
+    CL = Mart.CL; const N = T.map(() => 0); for (const f of L) N[f.ty]++;
+    T.forEach((t, ty) => { MESH[ty] = null; if (!N[ty]) return; MESH[ty] = K.MESH[ty].map((src, i) => { if (!src) return null; const cap = i === 0 ? 6 : i === 1 ? Math.min(24, N[ty] + 4) : N[ty] + 8, g0 = src.geometry, g = new THREE.BufferGeometry(); g.index = g0.index; for (const n in g0.attributes) if (n !== 'fanAnim' && n !== 'fanTint' && n !== 'fanOld') g.setAttribute(n, g0.attributes[n]); for (const G of g0.groups) g.addGroup(G.start, G.count, G.materialIndex); g.boundingSphere = g0.boundingSphere; for (const n of ['fanAnim', 'fanTint']) g.setAttribute(n, new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(THREE.DynamicDrawUsage)); if (g0.attributes.fanOld) g.setAttribute('fanOld', new THREE.InstancedBufferAttribute(new Float32Array(cap * 2), 2).setUsage(THREE.DynamicDrawUsage));
+      const m = new THREE.InstancedMesh(g, src.material, cap); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.castShadow = m.receiveShadow = false; m.count = 0; m.visible = false; m.cap = cap; m.name = 'folk_' + t.k + i; grp.add(m); return m; }); });
+    Folk.ready = true;
+  }
+  // a word now and then from someone near you
+  Folk.word = function (f, text, T1 = 2.6) { if (Folk.bubs.length > 1 || Folk.bubs.some(b => b.f === f)) return; const el = document.createElement('div'); el.className = 'bub'; el.textContent = text; bubbleBox.append(el); requestAnimationFrame(() => el.classList.add('on')); Folk.bubs.push({ f, el, t: T1 }); };
+  let wordT = 5, hiT = 1;
+  // stop beside somebody and they look up and say hello
+  function hello(q) {
+    let b = null, bl = 2.4; for (const f of L) { if (out(f) || f.scared || simT - (f.hiT || -99) < 25 || ['flee', 'cower', 'rise', 'lower'].includes(f.st) || ['ball', 'splash', 'swim', 'jog', 'tower'].includes(f.act)) continue; const l = Math.hypot(f.x - q.x, f.z - q.z); if (l < bl && Math.abs(q.y - f.y - .9) < 1.2) { bl = l; b = f; } } if (!b) return;
+    b.hiT = simT; Folk.word(b, pick1(LN[b.kid ? 'kid' : b.line].hi), 3); if (['stroll', 'patrol', 'hike'].includes(b.act) && b.st === 'home') { b.st = 'stand'; b.T2 = 3.5; }
+  }
+  const top = f => low(f) ? f.act === 'fire' ? 1.6 : f.act === 'back' || f.act === 'front' ? .75 : 1.2 : deep(f) ? .6 : f.clip === 'dig' || f.st === 'cower' ? 1.3 : 1.95 * f.sc;
+  function words(dt) {
+    if ((hiT -= dt) < 0) { hiT = .5; const q = pp(); if (q && player.state === 'up' && simT - Folk.panicT > 12) { const v = player.parts.pelvis.velocity; if (Math.hypot(v.x, v.z) < .8) hello(q); } }
+    if ((wordT -= dt) < 0 && simT - Folk.panicT > 12) { wordT = rnd(4, 8); const C = []; for (const f of L) { if (out(f) || f.st === 'flee' || f.act === 'ball') continue; const l = Math.hypot(camera.position.x - f.x, camera.position.z - f.z); if (l < 11 && l > 1.2) C.push(f); } const f = C.length && pick1(C); if (f) Folk.word(f, pick1(LN[f.kid ? 'kid' : f.line].work)); }
+    for (let i = Folk.bubs.length - 1; i >= 0; i--) { const b = Folk.bubs[i]; b.t -= dt; if (b.t < 0 || out(b.f)) { b.el.classList.remove('on'); if (b.t < -.4 || out(b.f)) { b.el.remove(); Folk.bubs.splice(i, 1); } continue; } V3.set(b.f.x, b.f.y + top(b.f), b.f.z).project(camera); if (V3.z > 1 || Math.abs(V3.x) > 1.05 || Math.abs(V3.y) > 1.05) { b.el.style.visibility = 'hidden'; continue; } b.el.style.visibility = ''; b.el.style.transform = `translate(${((V3.x + 1) / 2 * innerWidth).toFixed(1)}px,${((1 - V3.y) / 2 * innerHeight).toFixed(1)}px) translate(-50%,-100%)`; }
+  }
+  const sleep = B => { for (const d of [...Folk.live]) if (d.fan && d.fan.B === B && !d.deceased && d.active && whole(d)) Folk.demote(d); for (let i = Folk.dead.length - 1; i >= 0; i--) { const d = Folk.dead[i]; if (d.fan.B !== B) continue; Folk.dead.splice(i, 1); if (dummies.includes(d)) { if (whole(d)) Folk.lay(d); d.remove(); } } };
+
+  const FR = new THREE.Frustum(), PM = new THREE.Matrix4(), PL = new Float32Array(24); let bodT = 0, frN = 0, acc = 0, bumpT = 0, spareT = 3;
+  Folk.frame = function (dt, t) {
+    const c = camera.position; let any = false, near = 1e9; now = t;
+    for (const B of Folk.places) { const d = B.d = Math.hypot(Math.max(0, Math.abs(c.x - B.cx) - B.hx), Math.max(0, Math.abs(c.z - B.cz) - B.hz)), was = B.on; B.on = d < (coarse ? 42 : 90) + (was ? 8 : 0); if (was && !B.on && Folk.ready) sleep(B); any = any || B.on; near = Math.min(near, d); }
+    if (!Folk.ready) { if (near < 260 && window.__modelsDone) { if (Mart.ready) buildMesh(); else if (!Mart.failed) Mart.want(); } return; }
+    if (!any) { if (grp.visible) { grp.visible = false; for (const b of Folk.bubs.splice(0)) b.el.remove(); } return; } grp.visible = true; K.U.t.value = t;
+    const q = pp(), onF = q && !player.inCar && player.state === 'up'; if ((bodT -= dt) < 0) { bodT = .5; bodies(); } for (const d of Folk.live) { const f = d.fan, p = d.parts.pelvis.position; if (f) { f.x = p.x; f.z = p.z; f.yaw = d.yaw; } }
+    // everyone's own business (further away every third frame, with the time saved up)
+    frN++; acc += dt; if (near < 40 || frN % 3 === 0) {
+      const dd = Math.min(.12, acc); acc = 0; for (const f of L) if (f.B.on && f.st !== 'live') live(f, dd, t); if (BEACH.on) for (const G of Folk.games) game(G, dd, t);
+      // they step out of your way; run into someone, or step on them, and they are real at once
+      if (q && !player.inCar) { const v = player.parts.pelvis.velocity, sp = Math.hypot(v.x, v.z); bumpT -= dd; for (const f of L) { if (out(f)) continue; const x = f.x - q.x, z = f.z - q.z, l2 = x * x + z * z; if (l2 > .8 || Math.abs(q.y - f.y - (deep(f) ? 0 : .9)) > 1.3) continue; const l = Math.sqrt(l2) || .01; if (onF && !f.kid && bumpT < 0 && ((sp > 4.2 && x * v.x + z * v.z > 0) || (low(f) && f.act !== 'lounge' && f.act !== 'fire' && l < .5 && sp > .6))) { bumpT = .35; const d = Folk.promote(f, true); if (d) say(d, 'hurt', true); break; } if (!low(f) && !f.home.dy && l < .7) { f.shove = now + .8; const k = Math.min(1, dd * 14) * (.7 - l); f.x += x / l * k; f.z += z / l * k; } } }
+      // a car or a boat coming at them
+      if (DRIVE.car) { const b = DRIVE.car.body, v = b.velocity, sp = Math.hypot(v.x, v.z); if (sp > 3) { const ax = b.position.x + v.x * .16, az = b.position.z + v.z * .16; for (const f of L) { if (out(f)) continue; const x = f.x - ax, z = f.z - az, l = Math.hypot(x, z); if (l < 3 && Math.abs(f.y - b.position.y) < 2.5 && (f.kid || !Folk.promote(f, true))) { const s = x * v.z - z * v.x > 0 ? 1 : -1; f.x += v.z / sp * s * dd * 9; f.z -= v.x / sp * s * dd * 9; } else if (l < 11 && sp > 7 && x * v.x + z * v.z > 0 && !deep(f)) scare(f, b.position.x, b.position.z); } } }
+      if ((spareT -= dd) < 0 && near < 15 && Folk.live.size < 5) { spareT = .9; for (const r of ['fw_shopper', 'fc_student', 'fc_tourist']) { const P = Folk.pool[r] || (Folk.pool[r] = []); if (MODELS[r] && !P.length) { NEXT_ROLE.r = r; let d; try { d = new Dummy(-14, 0, 60, 0); } finally { NEXT_ROLE.r = null; } d.crowdMade = true; Folk.made++; d.mind.mode = 'stad'; Stad.rest(d); P.push(d); break; } } }
+    }
+    // ---- the copies you can see
+    for (const n in things) things[n].n = 0; PM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); FR.setFromProjectionMatrix(PM); FR.planes.forEach((P, i) => { PL[i * 4] = P.normal.x; PL[i * 4 + 1] = P.normal.y; PL[i * 4 + 2] = P.normal.z; PL[i * 4 + 3] = P.constant; });
+    const r0 = coarse ? 9 : 22, r1 = coarse ? 90 : 170, r2 = coarse ? 900 : 2600, r3 = coarse ? 22000 : 48000, CNT = T.map(() => [0, 0, 0, 0]);
+    const seen = (x, y, z, m = 1.15) => { for (let i = 0; i < 24; i += 4) if (PL[i] * x + PL[i + 1] * (y + .8) + PL[i + 2] * z + PL[i + 3] < -m) return -1; const a = x - c.x, b = z - c.z, l = a * a + b * b + (y + .8 - c.y) ** 2; return l > r3 ? -1 : l; };
+    const put = f => {
+      const l2 = seen(f.x, f.y, f.z); if (l2 < 0) return -1; const ms = MESH[f.ty], cnt = CNT[f.ty]; if (!ms) return -1; let lv = l2 < r0 ? 0 : l2 < r1 ? 1 : l2 < r2 ? 2 : 3; while (lv < 4 && (!ms[lv] || cnt[lv] >= ms[lv].cap)) lv++; if (lv > 3) return -1;
+      const m = ms[lv], o = cnt[lv]++, A = m.instanceMatrix.array, N = m.geometry.attributes.fanAnim.array, KT = m.geometry.attributes.fanTint.array, s = f.sc, co = Math.cos(f.yaw) * s, si = Math.sin(f.yaw) * s, b = o * 16, C = CL[f.clip] || CL.idle;
+      A[b] = co; A[b + 1] = 0; A[b + 2] = -si; A[b + 3] = 0; A[b + 4] = 0; A[b + 5] = s; A[b + 6] = 0; A[b + 7] = 0; A[b + 8] = si; A[b + 9] = 0; A[b + 10] = co; A[b + 11] = 0; A[b + 12] = f.x; A[b + 13] = f.y + .02; A[b + 14] = f.z; A[b + 15] = 1; const e = o * 4, I = f.tint, O = m.geometry.attributes.fanOld; crowdEase(f, C, t, O && O.array, o * 2); N[e] = C.start; N[e + 1] = C.len; N[e + 2] = f.ph; N[e + 3] = C.fps * f.rate; KT[e] = I[0]; KT[e + 1] = I[1]; KT[e + 2] = I[2]; KT[e + 3] = I[3]; return l2;
+    };
+    let vis = 0; const tip = (B, x, z) => Math.atan2(B.gy(x, z - .5) - B.gy(x, z + .5), 1);
+    for (const f of L) {
+      if (f.hid || !f.B.on || f.st === 'gone' || f.st === 'live') continue; const l2 = put(f); if (l2 < 0) continue; vis++; if (l2 > 3600) continue; const s = Math.sin(f.yaw), co = Math.cos(f.yaw), flat = low(f);
+      if (!(f.wd > .05) && f.home.dy < 2) { const g = f.B.gy(f.x, f.z), ln = flat && (f.act === 'back' || f.act === 'front'); if (!(flat && f.act === 'lounge')) thing('shade', f.x + (ln ? 0 : .08), g + .035, f.z + (ln ? 0 : .05), f.yaw, ln ? 1.05 : .85, 1, ln ? 2.2 : flat ? 1.3 : .85, null, tip(f.B, f.x, f.z)); }
+      if (f.act === 'float' && f.st === 'home') thing('ring', f.x, f.y - .02, f.z, f.yaw, 1, 1, 1, RC[f.col]); if (f.cone) { const up = f.clip === 'eat' ? .5 + .5 * Math.sin((f.ph + t * 14) / 32 * TAU) : .3; thing('cone', f.x + s * .34 - co * .17, f.y + 1.12 + up * .22, f.z + co * .34 + s * .17, f.yaw); }
+    }
+    for (const b of Folk.corpses) if (b.B.on) put(b);
+    if (BEACH.on && BEACH.d < 60) { for (const w of TOW) { const g = O.bed(w[0], w[1]); if (seen(w[0], g, w[1], 2) >= 0) thing('towel', w[0], g + .012, w[1], w[2], w[4] || 1, 1, w[5] || 1, TC[w[3]], tip(BEACH, w[0], w[1])); } thing('shade', CART[0], O.bed(CART[0], CART[1]) + .035, CART[1], 0, 2.6, 1, 1.7); for (const w of COOL) thing('cooler', w[0], O.bed(w[0], w[1]) + .03, w[1], w[2]); for (const [x, z, s] of [[-6, 104, 1], [13, 106, .7], [66, 101, .8]]) thing('pail', x - 1.25 * s, O.bed(x, z) + .01, z + .5, x);
+      for (const G of Folk.games) if (G.x != null) thing('ball', G.x, G.y, G.z, t * 2, G.r, G.r, G.r, null, t * 3); }
+    Folk.seenN = vis;
+    T.forEach((_, ty) => { if (MESH[ty]) MESH[ty].forEach((m, i) => { if (!m) return; const n = CNT[ty][i]; m.count = n; m.visible = n > 0; if (!n) return; for (const [a, k] of [[m.instanceMatrix, 16], [m.geometry.attributes.fanAnim, 4], [m.geometry.attributes.fanTint, 4], [m.geometry.attributes.fanOld, 2]]) { if (!a) continue; a.clearUpdateRanges(); a.addUpdateRange(0, n * k); a.needsUpdate = true; } }); });
+    for (const n in things) { const h = things[n], m = h.m; m.count = h.n; m.visible = h.n > 0; if (h.n) { m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, h.n * 16); m.instanceMatrix.needsUpdate = true; if (h.c) m.instanceColor.needsUpdate = true; } }
+    words(dt);
+  };
+  Folk.reset = function () {
+    for (const d of [...Folk.live, ...Folk.dead]) if (dummies.includes(d)) d.remove(); Folk.live.clear(); Folk.dead.length = Folk.corpses.length = 0; for (const r in Folk.pool) Folk.pool[r].length = 0; Folk.down = 0; Folk.panicT = -99; trips = 0;
+    for (const f of L) { const h = f.home; f.d = null; f.st0 = null; f.hid = false; f.trip = f.cone = f.scared = false; f.x = h.x; f.z = h.z; f.yaw = h.yaw; f.st = f.act === 'buyer' ? 'line' : 'home'; f.y = level(f) + h.dy; f.lap = null; f.oT = 0; f.aim = null; if (f.seat && !(f.seat.by && f.seat.by.player)) f.seat.by = f; }
+  };
+  Folk.count = n => L.filter(f => f.B.n === n && !f.hid).length;
+}
 function spawnStart() { player = new Dummy(0, 0, 0, Math.PI + cam.yaw, true); select(null); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + .3; spawnDummy(Math.cos(a) * 5.5, 0, Math.sin(a) * 5.5, a + rand(-.8, .8)); } Gas.spawn(); Lab.spawn(); }
 
 // ================= loop
 const STEP = 1 / 60, chainUp = new THREE.Vector3(0, 1, 0);
 let last = performance.now(), acc = 0, failed = false, scanT = 0;
 const flopBtn = $('#bFlop');
+function crowdEase(f, C, t, W, w) {
+  const r = C.fps * f.rate, L = C.len || 1, o = f._ec;
+  if (o === C) { if (r !== f._er) { const d = (f.ph + t * (f._er - r)) % L; f.ph = d < 0 ? d + L : d; f._er = r; } }
+  else { if (o) { const l = o.len || 1; let F = (f._ep + t * f._er) % l; if (F < 0) F += l; f._eo = o.start + Math.floor(F); f._et = t; } f._ec = C; f._er = r; }
+  f._ep = f.ph; if (!W) return; const k = f._et === undefined ? 0 : 1 - (t - f._et) / .24; W[w] = f._eo || 0; W[w + 1] = k > 0 && k <= 1 ? k : 0;
+}
 function visuals(dt, t) {
-  stepParticles(dt); weaponVisuals(dt); phones(t); jobVisuals(dt, t); Gas.visuals(dt, t); Lab.visuals(dt, t); Stad.visuals(dt, t); Mart.frame(dt, t); AI.frame(dt, t); HUD.frame(dt); HUD2.frame(dt); carVisuals(dt, t); critterVisuals(dt, t); Desert.frame(dt, t); Ocean.frame(dt, t); refreshDrive();
+  stepParticles(dt); weaponVisuals(dt); phones(t); jobVisuals(dt, t); Gas.visuals(dt, t); Lab.visuals(dt, t); Stad.visuals(dt, t); Mart.frame(dt, t); Folk.frame(dt, t); AI.frame(dt, t); HUD.frame(dt); HUD2.frame(dt); carVisuals(dt, t); critterVisuals(dt, t); Desert.frame(dt, t); Ocean.frame(dt, t); refreshDrive();
   for (let i = flashes.length - 1; i >= 0; i--) { const f = flashes[i]; f.t += dt; const k = f.t / .45; if (k >= 1) { scene.remove(f.m); f.m.material.dispose(); flashes.splice(i, 1); continue; } f.m.scale.setScalar(f.R * (.2 + k * .75)); f.m.material.opacity = .9 * (1 - k); }
   boomLight.intensity *= Math.exp(-dt * 9);
   FAN.blades.rotation.z -= dt * 14 * FAN.p;
@@ -18339,18 +18875,22 @@ function visuals(dt, t) {
 }
 // resolution follows the frame rate: on a phone that cannot keep up, the picture gets a little softer instead of choppy,
 // and sharpens again once there is time to spare
-const PR_MAX = Math.min(devicePixelRatio || 1, coarse ? 1.6 : 2), PR_MIN = Math.min(PR_MAX, 1);
-let prNow = coarse ? Math.min(PR_MAX, 1.2) : PR_MAX, frAcc = 0, frN = 0, frCheck = 0, frCalm = 0;
+const PR_MAX = Math.min(devicePixelRatio || 1, 2), PR_MIN = Math.min(PR_MAX, 1);
+let prNow = coarse ? Math.min(PR_MAX, 1.3) : PR_MAX, prTop = PR_MAX, prUp = 99, prWait = 0, frAcc = 0, frN = 0, frCheck = 0, frCalm = 0;
 renderer.setPixelRatio(prNow);
 let prTry = null, prHold = 0;
 function adaptRes(rawDt) {
   if (window.__noAdapt || document.hidden || rawDt > 1) return;
   frAcc += rawDt; frN++; if ((frCheck += rawDt) < 1.5) return;
-  const avg = frAcc / frN; frAcc = frN = frCheck = 0;
+  const avg = frAcc / frN; frAcc = frN = frCheck = 0; prUp++; if (prWait > 0 && --prWait === 0) prTop = PR_MAX;
+  // a picture that is as soft as it goes and still slow: leave out a little more of what is tiny, and the shadows can wait a frame
+  if (avg > 1 / 32 && prNow <= PR_MIN + .16) FAST.low = true; else if (avg < 1 / 50) FAST.low = false;
+  // sharper was too much for it: back down, and don't try that again for a while
+  if (prUp <= 3 && avg > 1 / 50) { prNow = Math.max(PR_MIN, prNow - .2); prTop = prNow; prWait = 60; prUp = 99; prTry = null; renderer.setPixelRatio(prNow); frCalm = 0; return; }
   if (prTry) { const T = prTry; prTry = null; if (avg > T.avg * .93) { prNow = T.pr; renderer.setPixelRatio(prNow); prHold = 14; frCalm = 0; return; } }
   if (prHold > 0) { prHold--; return; }
   if (avg > 1 / 42 && prNow > PR_MIN) { prTry = { pr: prNow, avg }; prNow = Math.max(PR_MIN, prNow - (avg > 1 / 26 ? .3 : .15)); renderer.setPixelRatio(prNow); frCalm = 0; }
-  else if (avg < 1 / 56 && prNow < PR_MAX) { if ((frCalm += 1) >= 4) { prNow = Math.min(PR_MAX, prNow + .1); renderer.setPixelRatio(prNow); frCalm = 0; } }
+  else if (avg < 1 / 56 && prNow < prTop - .01) { if ((frCalm += 1) >= 3) { prNow = Math.min(prTop, prNow + .2); renderer.setPixelRatio(prNow); frCalm = 0; prUp = 0; } }
   else frCalm = 0;
 }
 // ---- smooth motion between physics steps. The world steps exactly 60 times a second, but a screen draws 60, 90, 120 or
