@@ -290,6 +290,7 @@ A really big ocean starts behind the yard: 4.4 km wide and over 3 km out to sea,
   - **Crouch** (Ctrl on a computer) dives. A breath bar shows how long you have left, about 20 seconds, and out of breath you come up by yourself. **Jump** hops you out of the water.
   - Under water it's blue and hazy, with corals, sea grass, starfish and three schools of fish that part around you.
   - People who fall in swim too, and anyone knocked out floats.
+- **Bring people along:** ask someone to follow you, or to go to the beach or the pier. They look out for the train, wait for it to pass, cross the railway and walk or swim after you.
 - **Speedboats:** six of them, three at the pier and one each at Palm Island, Smoke Island and Lost Island. Stand next to one (or swim up to it) and tap **Drive**. They do about 90 km/h, lift their nose, lean into turns, jump off waves and leave a wake. Get out beside the pier and you step onto it. They can be wrecked like the cars, and then they sink.
 - **Cars** splash in, float a moment, flood and sink. You swim out, and **Respawn** puts the car back on the sand.
 - **The islands:** Palm Island (a hut and a treasure chest), Lighthouse Rock (a lighthouse with a turning beam), Pirate Cove (a shipwreck), Turtle Beach, Smoke Island (a volcano with lava that smokes), Far Palms and Lost Island (a ring of old stones). Five **treasure chests** hide on them, with $150 to $500 each. A cargo ship and three sailboats pass by.
