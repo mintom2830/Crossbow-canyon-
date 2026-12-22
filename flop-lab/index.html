@@ -206,6 +206,9 @@ ul.bld span{grid-column:1/-1;opacity:.8}
 #cash{position:absolute;top:calc(var(--st) + 210px * var(--k));left:var(--sl);display:flex;align-items:center;gap:7px;padding:5px 13px 5px 6px;border-radius:999px;background:rgba(23,25,30,.8);border:1px solid var(--line);color:var(--ink);font:800 max(17px,calc(21px * var(--k)))/1 'Barlow Condensed',sans-serif;pointer-events:none;white-space:nowrap}
 #cash .cs{display:grid;place-items:center;width:1.25em;height:1.25em;border-radius:50%;background:#3fae49;color:#fff;font-size:.85em}
 #cash b{color:#9dff9f;font-weight:800}
+#goods{padding:3px 7px;border-radius:999px;background:#2f9a3c;color:#fff;font:800 .78em/1 'Barlow Condensed',sans-serif;font-style:normal;letter-spacing:.02em;white-space:nowrap}
+#goods[hidden]{display:none}
+@media (max-height:380px){body #cash{padding-top:2px;padding-bottom:2px}}
 #wanted{padding:3px 8px;border-radius:999px;background:#e0443a;color:#fff;font:800 .78em/1 'Barlow Condensed',sans-serif;font-style:normal;letter-spacing:.04em;animation:wnt 1s steps(2) infinite}
 @keyframes wnt{50%{background:#2b5fd9}}
 #bRob,#bFill{position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:7px;height:calc(52px * var(--k));padding:0 calc(20px * var(--k)) 0 calc(14px * var(--k));border-radius:999px;font:800 max(15px,calc(19px * var(--k)))/1 'Barlow Condensed',sans-serif;letter-spacing:.02em;box-shadow:0 4px 14px rgba(0,0,0,.3);touch-action:manipulation}
@@ -692,7 +695,7 @@ body.h2 #bSnd{display:none}
   <div id="joy" hidden><i id="knob"></i></div>
   <div id="tip"></div>
   <div id="slotBox"><button id="slot" title="Change tool (T)"></button></div>
-  <div id="cash" hidden role="status" aria-label="Your money"><span class="cs">$</span><b id="cashN">$60.00</b><i id="wanted" hidden></i></div>
+  <div id="cash" hidden role="status" aria-label="Your money"><span class="cs">$</span><b id="cashN">$60.00</b><i id="goods" hidden aria-label="In your trolley"></i><i id="wanted" hidden></i></div>
   <button id="bRob" hidden title="Rob the till (Q)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><path d="M7 9.5c0-3 2.2-5.5 5-5.5s5 2.5 5 5.5V11H7zM5.5 11h13v8.5a1.5 1.5 0 0 1-1.5 1.5H7a1.5 1.5 0 0 1-1.5-1.5zM12 14v3.5M10.3 15.7h3.4"/></svg><span>Rob</span></button>
   <button id="bFill" hidden title="Fill up (G)"><svg viewBox="0 0 24 24" class="ic" stroke-width="2" aria-hidden="true"><path d="M5 20V5.5A1.5 1.5 0 0 1 6.5 4h6A1.5 1.5 0 0 1 14 5.5V20M3.5 20h12M7 7.5h5v3.5H7zM14 9.5h2.2a1.3 1.3 0 0 1 1.3 1.3V16a1.5 1.5 0 0 0 3 0V8.5L18 6"/></svg><span>Fill up</span></button>
   <div id="gasMenu" class="panel pop" hidden role="dialog" aria-labelledby="gmHead">
@@ -1962,7 +1965,7 @@ function seatAt(P, lx, ly, lz, turn = 0) {
 const seatFree = S => !(S.by && S.by.seat === S && !S.by.dead) && !S.tipped;
 function nearSeat(x, z, r, d) {
   let best = null, bd = r * r;
-  for (const S of SEATS) { if (S.lab && d && (!d.player && !d.labStaff || Math.abs(S.floor - d.parts.pelvis.position.y + .9) > 1.8)) continue; if (S.sync) S.sync(); if (!seatFree(S) && S.by !== d) continue; const q = (S.x - x) ** 2 + (S.z - z) ** 2; if (q < bd) { bd = q; best = S; } }
+  for (const S of SEATS) { if (S.mart && !(d && d.player)) continue; if (S.lab && d && (!d.player && !d.labStaff || Math.abs(S.floor - d.parts.pelvis.position.y + .9) > 1.8)) continue; if (S.sync) S.sync(); if (!seatFree(S) && S.by !== d) continue; const q = (S.x - x) ** 2 + (S.z - z) ** 2; if (q < bd) { bd = q; best = S; } }
   return best;
 }
 // loose props remember where they started, so the yard can be put back
@@ -4324,7 +4327,7 @@ Stad.group.visible = false; scene.add(Stad.group); Stad.group.add(Stad.inner);
   // ---- flowers by the window, the service desk
   { LI.push([B(2.9, 7.6, 0, .4, 20.1, 21.1), WOOD], [B(2.9, 7.6, .4, .8, 20.1, 20.55), WOODD]); col(2.9, 7.6, 0, .85, 20.1, 21.1); const FC = [0xf27ab4, 0xffd23a, 0xe8352a, 0xffffff, 0x8a4fe0, 0xff9a4a];
     for (let i = 0; i < 9; i++) for (const [y, v] of [[.4, 20.84], [.8, 20.34]]) { const u = 3.2 + i * .5; LIM.push([CY(.12, y, y + .3, u, v, 10, .09), i % 2 ? 0x8fa8b8 : 0xb8c4cc]); LI.push([place(leafBall(.13, 1, i), X(u), y + .4, Z(v)), 0x4c9a35]); for (let q = 0; q < 7; q++) { const a = q * .9; LI.push([BALL(.055, u + Math.cos(a) * .11, y + .5 + (q % 3) * .05, v + Math.sin(a) * .11, 1, 1, 1, 6), FC[(i + (y > .5 ? 3 : 0)) % 6]]); } }
-    section({ dept: 'flowers', name: 'flowers', u: 5.2, v: 21.75, yaw: Math.PI, w: 3.4, items: [['Roses', 6.5], ['Tulips', 5.2], ['Sunflowers', 4.9]] });
+    section({ dept: 'flowers', name: 'flowers', u: 5.2, v: 21.75, yaw: 0, w: 3.4, items: [['Roses', 6.5], ['Tulips', 5.2], ['Sunflowers', 4.9]] });
     LI.push([B(10.6, 15.6, 0, 1, 21, 21.7), GREEN], [B(10.5, 15.7, 1, 1.07, 20.95, 21.8), WHITE], [B(10.6, 15.6, .1, .2, 21.7, 21.74), LIME]); col(10.5, 15.7, 0, 1.07, 20.95, 21.8); SQ('leaf', .6, .6, 13.1, .58, 21.75, Math.PI); LI.push([B(11.4, 11.9, 1.07, 1.45, 21.2, 21.24), DK], [B(14.2, 14.7, 1.07, 1.45, 21.2, 21.24), DK]); LIM.push([B(10.5, 10.53, 2.6, 5.95, 21.4, 21.43), 0xd0d4d8], [B(15.67, 15.7, 2.6, 5.95, 21.4, 21.43), 0xd0d4d8]); LI.push([B(10.4, 15.8, 2.6, 3.5, 21.37, 21.45), DKG]); SQ('d7', 5, .84, 13.1, 3.05, 21.47, Math.PI); SQ('d7', 5, .84, 13.1, 3.05, 21.35, 0); }
   // ---- the counters along the back: bakery, deli, butcher (a gap to walk through between them)
   const counter = (a, b, dep, c1, c2, cells, items, name) => {
@@ -4369,7 +4372,7 @@ Stad.group.visible = false; scene.add(Stad.group); Stad.group.add(Stad.inner);
   table(5.6, 46.7); table(8.9, 47.6);
   LI.push([B(5, 9.6, 0, .9, 43.5, 44.05), 0xe8e4da], [B(4.95, 9.65, .9, .95, 43.46, 44.1), 0x9a7a5a], [B(5.3, 5.85, .95, 1.3, 43.55, 43.95), DK], [B(6.4, 6.75, .95, 1.4, 43.6, 43.95), 0xc8302a], [B(5, 9.6, 1.7, 2.35, 43.48, 43.85), 0xb9824c]); col(5, 9.6, 0, .95, 43.45, 44.1); LI.push([B(10.4, 11.4, 0, 1.95, 48.9, 49.65), BLUE], [B(11.4, 12.3, 0, 1.8, 49, 49.65), 0xdfe3e8]); ILIT.push([B(10.5, 11.1, .5, 1.75, 48.87, 48.9), 0xbfe4ff]); col(10.4, 12.3, 0, 1.95, 48.88, 49.7); SQ('board', 1.9, 1.2, 12.47, 1.7, 47.6, -Math.PI / 2); SQ('leaf', .9, .9, 7.3, 3, 43.47, Math.PI); SQ('clock', .5, .5, 9.6, 2.7, 43.47, Math.PI); LI.push([B(4.2, 5.6, 2, 2.8, 49.62, 49.68), 0x111216]); ILIT.push([B(4.26, 5.54, 2.06, 2.74, 49.6, 49.62), 0x4aa8e8]);
   // the manager's desk in the corridor
-  LI.push([B(16.6, 18.6, .72, .77, 48.2, 49), 0x9a6a3a], [B(16.6, 16.66, 0, .72, 48.2, 49), 0x6b421f], [B(18.54, 18.6, 0, .72, 48.2, 49), 0x6b421f], [B(16.6, 18.6, .2, .72, 48.95, 49), 0x6b421f], [B(17.3, 17.9, .85, 1.22, 48.8, 48.84), DK]); ILIT.push([B(17.33, 17.87, .88, 1.19, 48.79, 48.8), 0x8fe0ff]); col(16.6, 18.6, 0, .8, 48.2, 49); SQ('board', 1.6, 1, 15, 1.8, 49.68, 0); LI.push([B(17.38, 17.82, .44, .5, 47.4, 47.85), DK], [B(17.38, 17.82, .5, 1.0, 47.36, 47.41), DK]);
+  LI.push([B(16.6, 18.6, .72, .77, 48.2, 49), 0x9a6a3a], [B(16.6, 16.66, 0, .72, 48.2, 49), 0x6b421f], [B(18.54, 18.6, 0, .72, 48.2, 49), 0x6b421f], [B(16.6, 18.6, .2, .72, 48.95, 49), 0x6b421f], [B(17.3, 17.9, .85, 1.22, 48.8, 48.84), DK]); ILIT.push([B(17.33, 17.87, .88, 1.19, 48.79, 48.8), 0x8fe0ff]); col(16.6, 18.6, 0, .8, 48.2, 49); SQ('board', 1.6, 1, 15, 1.8, 49.64, 0); LI.push([B(17.38, 17.82, .44, .5, 47.4, 47.85), DK], [B(17.38, 17.82, .5, 1.0, 47.36, 47.41), DK]);
   { const S = seatAt({ x: X(17.6), z: Z(47.62), ry: Math.PI }, 0, .5, 0); S.mart = true; MART.seats.push(S); MART.deskSeat = S; }
   // tall orange racks with boxes on pallets
   const CARD = [0xc99a62, 0xb98a52, 0xd8aa72]; MART.boxSpots = [];
@@ -4379,7 +4382,7 @@ Stad.group.visible = false; scene.add(Stad.group); Stad.group.add(Stad.inner);
     for (let i = 0; i < n; i++) for (const y of [0, 1.75, 3.5]) for (const h of [-1, 1]) { pallet(u0 + (i + .5) * w + h * w / 4, y, (v0 + v1) / 2, 1.15, v1 - v0 - .1); stack(u0 + (i + .5) * w + h * w / 4, y, (v0 + v1) / 2, y > 3 ? 2 : 3, i * 5 + h + Math.round(y)); } col(u0, u1, 0, 5.4, v0, v1); };
   rack(22, 50.2, 43.55, 44.75); rack(48, 55.4, 48.5, 49.6);
   for (const [u, v, n] of [[22, 48.8, 2], [27.4, 48.8, 3], [30.4, 48.7, 1]]) { pallet(u, 0, v); stack(u, 0, v, n, u); col(u - .6, u + .6, 0, .2 + n * .42, v - .5, v + .5); MART.boxSpots.push([u, v]); }
-  MART.ORDERS = { u: 30.4, v: 47.7 }; SQ('d9', 3, .56, 28, 4.6, 49.67, 0);
+  MART.ORDERS = { u: 30.4, v: 47.7 }; SQ('d9', 3, .56, 28, 4.6, 49.64, 0);
   for (let u = 22; u < 55; u += 5.5) { ILIT.push([B(u - .9, u + .9, 6.2, 6.26, 46.4, 46.7), 0xffffff]); LIM.push([B(u - .95, u + .95, 6.26, 6.36, 46.35, 46.75), 0x8a9096]); } stripe(21, 55, 45.4, 45.5, YEL); stripe(21, 47.5, 48, 48.1, YEL); PAINT.slice(-2).forEach(p => p[0].translate(0, .012, 0));
   // the roller doors
   MART.rollers = DOCKS.map(([a, b]) => { const n = 9, L = []; for (let i = 0; i < n; i++) L.push([bx(b - a, .4, .06, 0, i * .41 + .2, 0), i % 2 ? 0xb8bec4 : 0xc8ced4]); const m = mesh(bake(L), pmat(.5, .3), X((a + b) / 2), 0, Z(V1 - .18), true); const blk = new CANNON.Body({ mass: 0, material: stoneMat }); blk.addShape(new CANNON.Box(new CANNON.Vec3((b - a) / 2, 1.85, .06))); blk.position.set(X((a + b) / 2), 1.85, Z(V1 - .18)); world.addBody(blk); return { m, blk, k: 0, goal: 0, open: false, u: (a + b) / 2 }; });
@@ -4422,8 +4425,8 @@ Stad.group.visible = false; scene.add(Stad.group); Stad.group.add(Stad.inner);
     const m = mesh(bake(L), pmat(.45, .1), 0, 0, 0, true, g), D = []; for (const s of [-1, 1]) D.push([place(quv(new THREE.PlaneGeometry(4.2, 1.6), AR.logo), s * 1.215, 2.5, -1.1, 1, 1, 1, 0, s * Math.PI / 2), 0xffffff]); mesh(bake(D, true), signM(.2, { transparent: false }), 0, 0, 0, false, g); scene.add(g);
     const b = new CANNON.Body({ mass: 0, type: CANNON.Body.KINEMATIC, material: stoneMat }); b.addShape(new CANNON.Box(new CANNON.Vec3(1.2, 1.55, 3.9)), new CANNON.Vec3(0, 1.75, -.1)); m.userData.body = b; world.addBody(b); MART.truck = { g, body: b, st: 'away', t: 0 }; }
   { const g = new THREE.Group(), L = [[bx(1.1, .7, 1.7, 0, .62, -.2), YEL], [bx(1.1, .5, .6, 0, 1.1, -.85), YEL], [bx(.5, .1, .5, 0, 1.0, -.15), DK], [bx(1.0, .06, 1.1, 0, 2.1, -.3), DK]]; for (const x of [-.46, .46]) for (const z of [-.8, .2]) L.push([bx(.06, 1.1, .06, x, 1.55, z), DK]); for (const x of [-.4, .4]) L.push([bx(.1, 2.2, .1, x, 1.2, .78), 0x2a2d31]); for (const [x, z] of [[-.5, .45], [.5, .45], [-.5, -.75], [.5, -.75]]) L.push([place(new THREE.CylinderGeometry(.28, .28, .22, 16), x, .28, z, 1, 1, 1, 0, 0, Math.PI / 2), 0x1c1d20]);
-    mesh(bake(L), pmat(.5, .1), 0, 0, 0, true, g); const f = new THREE.Group(); g.add(f); const F = [[bx(.9, .4, .06, 0, .3, .86), 0x2a2d31]]; for (const x of [-.25, .25]) F.push([bx(.12, .05, 1, x, .12, 1.36), 0x8a9096]); for (const s of [-1, 0, 1]) F.push([bx(1.15, .1, .1, 0, .2, 1.4 + s * .36), WOODD]); F.push([bx(1.15, .04, .9, 0, .27, 1.4), WOOD]); let k = 0; for (const y of [.5, .92]) for (const [a, b] of [[-.28, -.22], [.28, -.22], [-.28, .22], [.28, .22]]) F.push([bx(.52, .41, .42, a, y, 1.4 + b), CARD[k++ % 3]]); mesh(bake(F), pmat(.7), 0, 0, 0, true, f);
-    scene.add(g); const b = new CANNON.Body({ mass: 0, type: CANNON.Body.KINEMATIC, material: stoneMat }); b.addShape(new CANNON.Box(new CANNON.Vec3(.6, .8, 1.3)), new CANNON.Vec3(0, .85, .3)); world.addBody(b); MART.fork = { g, f, body: b, t: 0, i: 0, y: 0 }; }
+    mesh(bake(L), pmat(.5, .1), 0, 0, 0, true, g); const f = new THREE.Group(); g.add(f); const F = [[bx(.9, .4, .06, 0, .3, .86), 0x2a2d31]]; for (const x of [-.25, .25]) F.push([bx(.12, .05, 1, x, .12, 1.36), 0x8a9096]); const P = []; for (const s of [-1, 0, 1]) P.push([bx(1.15, .1, .1, 0, .2, 1.4 + s * .36), WOODD]); P.push([bx(1.15, .04, .9, 0, .27, 1.4), WOOD]); let k = 0; for (const y of [.5, .92]) for (const [a, b] of [[-.28, -.22], [.28, -.22], [-.28, .22], [.28, .22]]) P.push([bx(.52, .41, .42, a, y, 1.4 + b), CARD[k++ % 3]]); mesh(bake(F), pmat(.7), 0, 0, 0, true, f); const load = mesh(bake(P), pmat(.7), 0, 0, 0, true, f);
+    scene.add(g); const b = new CANNON.Body({ mass: 0, type: CANNON.Body.KINEMATIC, material: stoneMat }); b.addShape(new CANNON.Box(new CANNON.Vec3(.6, .8, 1.3)), new CANNON.Vec3(0, .85, .3)); world.addBody(b); MART.fork = { g, f, load, body: b, t: 0, i: 0, y: 0 }; }
   for (const b of MART.bodies) world.addBody(b);
 }
 
@@ -5279,7 +5282,7 @@ class Dummy {
     if (this.inCar) { rideCar(this); return; }
     const P = this.parts, pel = P.pelvis.position;
     if (pel.y < -25 || !STAD.inWorld(pel.x, pel.z)) {
-      if (this.fan) Fans.home(this); else if (this.stadP || this.stadStaff) { this.revive(); Stad.home(this); } else if (this.labStaff) { this.revive(); Lab.home(this, true); } else if (this.staff) { this.revive(); Gas.home(this, true); } else if (this.ko && !this.player) this.gone = true; else { if (this.player) this.revive(); this.teleport(this.player ? 2 : 6); }
+      if (this.fan) (this.fan.mart ? Mart : Fans).home(this); else if (this.stadP || this.stadStaff) { this.revive(); Stad.home(this); } else if (this.labStaff) { this.revive(); Lab.home(this, true); } else if (this.staff) { this.revive(); Gas.home(this, true); } else if (this.ko && !this.player) this.gone = true; else { if (this.player) this.revive(); this.teleport(this.player ? 2 : 6); }
       return;
     }
     this.stateT += dt; this.hurtT += dt; this.pushT = Math.max(0, this.pushT - dt); this.punchT = Math.max(0, this.punchT - dt); this.kickT = Math.max(0, (this.kickT || 0) - dt); this.fightT = Math.max(0, this.fightT - dt); this.landT = Math.max(0, this.landT - dt);
@@ -5977,7 +5980,7 @@ function bubbles(dt) {
   }
 }
 // tell everyone nearby that something happened here
-function alertAll(p, r, kind) { animalsHear(p, r, kind); Fans.hear(p, r, kind); for (const d of dummies) { if (d.player || !d.mind) continue; const q = d.parts.pelvis.position; if ((q.x - p.x) ** 2 + (q.z - p.z) ** 2 < r * r) d.hear(p.x, p.y, p.z, kind); } }
+function alertAll(p, r, kind) { animalsHear(p, r, kind); Fans.hear(p, r, kind); Mart.hear(p, r, kind); for (const d of dummies) { if (d.player || !d.mind) continue; const q = d.parts.pelvis.position; if ((q.x - p.x) ** 2 + (q.z - p.z) ** 2 < r * r) d.hear(p.x, p.y, p.z, kind); } }
 // is there scenery in the way at knee or chest height?
 const avA = new CANNON.Vec3(), avB = new CANNON.Vec3(), avR = new CANNON.RaycastResult(), AVO = { collisionFilterMask: 1 | 16, skipBackfaces: true };
 function blocked(x, y, z, dx, dz, dist) {
@@ -6037,6 +6040,7 @@ const Mind = {
   // where to walk: around scenery and keeping a little room from other people
   steer(d, dx, dz, dt) {
     const M = d.mind, pel = d.parts.pelvis.position;
+    if (Mart.on && M.mode !== 'flee' && M.mode !== 'dodge' && MART.near(pel.x, pel.z, 5)) { const w = Mart.route(d, dx, dz); if (w) { dx = w[0]; dz = w[1]; } }
     let l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
     // (walking to a spot, look ahead only as far as the spot: a seat's bench just past it isn't in the way)
     const reach = /^(seat|job|food|walk|go|chat|gas|lab|stad)$/.test(M.mode) ? Math.min(1.6, Math.max(.5, l + .3)) : 1.6;
@@ -6095,7 +6099,7 @@ const Mind = {
       case 'flee': {
         const dx = pel.x - M.from[0], dz = pel.z - M.from[1];
         if (M.t <= 0 || Math.hypot(dx, dz) > (d.armGone ? 26 : 11)) { M.mode = 'idle'; M.t = rand(1, 3); break; }
-        Mind.steer(d, dx, dz, dt); d.want.speed = dropped(d) || d.sore || d.armGone ? DROP_SPD * (d.armGone ? 1.25 : 1) : 3.4 * P.speed; break;
+        { const w = Mart.on && Mart.fleeDir(d); if (w) Mind.steer(d, w[0], w[1], dt); else Mind.steer(d, dx, dz, dt); } d.want.speed = dropped(d) || d.sore || d.armGone ? DROP_SPD * (d.armGone ? 1.25 : 1) : 3.4 * P.speed; break;
       }
       case 'fight': {
         // after you: close in, square up and throw punches until you go down, get away, or they cool off
@@ -7078,7 +7082,7 @@ async function loadModels() {
     const src = r => new URL(typeof where[r] === 'string' ? where[r] : r + '.glb', base).href;
     await Promise.all([...['hero', ...CAST, 'attendant', ...LAB_ROLES, ...STAD_ROLES].map(r => loader.loadAsync(src(r)).then(g => {
       MODELS[r] = kitFrom(g); for (const d of dummies) if (d.look.role === r) dress(d);
-    }).catch(e => console.warn('model for ' + r + ' not loaded; using the drawn one', e))), loadCritters(loader, src), Fans.load(loader, src).catch(e => console.warn('fan crowd not loaded', e)), loader.loadAsync(src('grass_kit')).then(g => Grass.setKit(g)).catch(e => console.warn('grass kit not loaded', e))]);
+    }).catch(e => console.warn('model for ' + r + ' not loaded; using the drawn one', e))), loadCritters(loader, src), Fans.load(loader, src).catch(e => console.warn('fan crowd not loaded', e)), Mart.load(loader, src), loader.loadAsync(src('grass_kit')).then(g => Grass.setKit(g)).catch(e => console.warn('grass kit not loaded', e))]);
   } catch (e) { console.warn('models not available; using the drawn cast', e); }
   window.__modelsDone = true; warmUp(); // the cast's own shaders and pictures, ready before they come into view
 }
@@ -7139,7 +7143,7 @@ function killProj(p) {
 }
 function explode(p, R = 8, power = 17, dmg = 90) {
   const P = new THREE.Vector3(p.x, p.y, p.z);
-  fxBoom(P, R); sfx.boom(P); Fans.blast(P, R); alertAll(P, 40, 'boom');
+  fxBoom(P, R); sfx.boom(P); Fans.blast(P, R); Mart.blast(P, R); alertAll(P, 40, 'boom');
   const hit = new Map();
   for (const b of world.bodies) {
     if (b.type !== CANNON.Body.DYNAMIC) continue;
@@ -7683,7 +7687,7 @@ function shotRay(o, dir, range, skip) {
     const d = r.body.userData && r.body.userData.dummy; if (!d || d === skip || r.distance >= bd) return;
     bd = r.distance; best = { point: new THREE.Vector3(r.hitPointWorld.x, r.hitPointWorld.y, r.hitPointWorld.z), n: new THREE.Vector3(r.hitNormalWorld.x, r.hitNormalWorld.y, r.hitNormalWorld.z), body: r.body, dist: r.distance };
   });
-  { const fb = Fans.shot(o, dir, range, best); if (fb) best = fb; }
+  { const fb = Fans.shot(o, dir, range, best); if (fb) best = fb; const mb = Mart.shot(o, dir, range, best); if (mb) best = mb; }
   return best;
 }
 const impulse = (b, dir, J, p) => { b.applyImpulse(new CANNON.Vec3(dir.x * J, dir.y * J, dir.z * J), new CANNON.Vec3(p.x - b.position.x, p.y - b.position.y, p.z - b.position.z)); b.wakeUp(); };
@@ -7855,7 +7859,7 @@ function slash(id = 'knife') {
 }
 function slashHit(id = 'knife') {
   if (!player || !player.active) return;
-  const W = WPN[id], c = player.parts.chest.position, fx = Math.sin(wpn.aimYaw), fz = Math.cos(wpn.aimYaw), big = id === 'sword'; Fans.reach(c, fx, fz, W.reach + .7, true);
+  const W = WPN[id], c = player.parts.chest.position, fx = Math.sin(wpn.aimYaw), fz = Math.cos(wpn.aimYaw), big = id === 'sword'; Fans.reach(c, fx, fz, W.reach + .7, true); Mart.reach(c, fx, fz, W.reach + .7, true);
   let best = null, bs = 1e9;
   // the part you tapped; if it has swayed out of reach, only its near neighbours on that person stand in for it
   // (a tap on the body never takes off a limb in its place)
@@ -9218,7 +9222,7 @@ function popBody(d) {
 let simT = 0, focus = new THREE.Vector3(0, 1, 0);
 const now = () => simT;
 function preStep(dt) {
-  stepEnv(dt); tickWeapons(dt); tickGore(dt); tickFight(dt); tickCars(dt); tickAnimals(dt); Feel.tick(dt);
+  stepEnv(dt); Mart.step(dt); tickWeapons(dt); tickGore(dt); tickFight(dt); tickCars(dt); tickAnimals(dt); Feel.tick(dt);
   for (const d of dummies) if (d.hold) carry(d, dt);
   for (let i = releasing.length - 1; i >= 0; i--) { const r = releasing[i]; if ((r.t -= dt) > 0) continue; for (const p of r.list) if (p.heldBy === r.d && !(r.d.hold && r.d.hold.list === r.list)) p.heldBy = null; releasing.splice(i, 1); }
   for (const d of dummies) if (!d.dorm) d.update(dt);
@@ -9960,6 +9964,7 @@ function useContext() {
   if (!player || player.ko || player.inCar) return null;
   if (player.state === 'sit') return { id: 'stand', label: 'Stand', ic: UI_IC.stand, act: () => standUp(player) };
   if (!player.active) return null;
+  { const m = Mart.useCtx(); if (m) return m; }
   if (player.hold) return { id: 'drop', label: 'Drop', ic: UI_IC.drop, act: () => letGo(player) };
   { const st = Stad.useCtx(); if (st) return st; }
   if (!fistMode()) { const l = Lab.useCtx(); if (l) return l; const g = Gas.useCtx(); if (g) return g; }
@@ -9988,7 +9993,7 @@ function punchBag() {
 // in first person you punch where you look, otherwise the way you face
 const punchYaw = () => camBlend > .5 ? cam.yaw + Math.PI : player.yaw;
 function punchTarget() {
-  const c = player.parts.chest.position, yaw = punchYaw(), fx = Math.sin(yaw), fz = Math.cos(yaw); Fans.reach(c, fx, fz, 1.5);
+  const c = player.parts.chest.position, yaw = punchYaw(), fx = Math.sin(yaw), fz = Math.cos(yaw); Fans.reach(c, fx, fz, 1.5); Mart.reach(c, fx, fz, 1.5);
   let best = null, bs = 1e9;
   for (const d of dummies) {
     if (d === player || d.dead || d.ko || d.deceased || !d.mind || d.lost.chest) continue;
@@ -10104,7 +10109,7 @@ const KICKS = {
   leg: { t: .5, hit: .19, dmg: [11, 14], push: 1.1, k: 1 },
 };
 function kickTarget() {
-  const c = player.parts.chest.position, yaw = punchYaw(), fx = Math.sin(yaw), fz = Math.cos(yaw); Fans.reach(c, fx, fz, 1.6);
+  const c = player.parts.chest.position, yaw = punchYaw(), fx = Math.sin(yaw), fz = Math.cos(yaw); Fans.reach(c, fx, fz, 1.6); Mart.reach(c, fx, fz, 1.6);
   let best = null, bs = 1e9;
   for (const d of dummies) {
     if (d === player || d.dead || d.ko || d.deceased || !d.mind || d.lost.chest) continue;
@@ -10305,6 +10310,7 @@ const ouchEl = document.createElement('div'); ouchEl.id = 'ouch'; $('#c').after(
 function ouch() { ouchEl.style.transition = 'none'; ouchEl.style.opacity = '1'; void ouchEl.offsetWidth; ouchEl.style.transition = ''; ouchEl.style.opacity = '0'; }
 function grabOrThrow() {
   if (!player || !player.active) return;
+  if (Mart.grabCart()) return;
   if (player.hold) { player.pushT = .4; letGo(player, true); return; }
   if (!pickUp(player, reachAhead(player))) { if (!player.hold) toast('Nothing in reach', 'small'); }
 }
@@ -10372,7 +10378,7 @@ function resetYard() {
   for (const r of rockets.splice(0)) scene.remove(r.obj);
   for (const b of balloons.slice()) popBalloon(b, true);
   for (const d of dummies.slice()) d.remove();
-  AI.reset(); HUD.toggle(false); Gas.reset(); clearWeaponMess(); clearGore(); buildCrates(); resetLoose(); Lab.reset(); Stad.reset(); Fans.reset(); resetCritters(); Jobs.reset(); spawnStart(); toast('Yard reset', 'small');
+  AI.reset(); HUD.toggle(false); Gas.reset(); clearWeaponMess(); clearGore(); buildCrates(); resetLoose(); Lab.reset(); Stad.reset(); Fans.reset(); Mart.reset(); resetCritters(); Jobs.reset(); spawnStart(); toast('Yard reset', 'small');
 }
 function setIcons(on) { state.icons = on; store.set('icons', on); $('#iconLbl').textContent = on ? 'On' : 'Off'; $('#bIcons').setAttribute('aria-pressed', on); }
 setIcons(state.icons);
@@ -11133,7 +11139,7 @@ function carNear() {
 }
 function enterCar(c) {
   if (!c || !player || player.inCar) return; initAudio();
-  if (player.hold) letGo(player);
+  Mart.stow(); if (player.hold) letGo(player);
   DRIVE.car = c; c.by = player; player.inCar = c; player.fightT = 0; FT.top = null;
   for (const d of dummies) if (d.fighting && d.mind) { d.fighting = false; d.mind.mode = 'idle'; d.mind.t = 1; }
   const pel = player.parts.pelvis.position; player.carOff = player.list.map(b => [b.position.x - pel.x, b.position.y - pel.y, b.position.z - pel.z]);
@@ -11158,7 +11164,7 @@ function exitCar() {
   d.inCar = null; c.by = null; DRIVE.car = null; d.yaw = wrapA(d.yawIn + a); d.setState('up'); d.plantFeet(); if (d.model) d.model.visible = true;
   document.body.classList.remove('driving'); $('#drive').hidden = true; DRIVE.gas = DRIVE.brake = DRIVE.left = DRIVE.right = DRIVE.hand = false;
   for (const k of ['#dGas', '#dBrake', '#dL', '#dR', '#dHand']) $(k).classList.remove('on');
-  cam.yaw = DRIVE.camYaw + Math.PI; cam.pitch = .3; focus.set(pel.x, pel.y + .25, pel.z); engine(false); tone(120, .08, .1, 'square', 80);
+  Mart.unstow(); cam.yaw = DRIVE.camYaw + Math.PI; cam.pitch = .3; focus.set(pel.x, pel.y + .25, pel.z); engine(false); tone(120, .08, .1, 'square', 80);
 }
 // while you're in: your body rides in the seat, out of the way of everything
 const _rq = new CANNON.Quaternion();
@@ -11683,7 +11689,8 @@ const Gas = {
   },
   hud(dt) {
     const p = player && player.parts.pelvis.position, near = p && Math.hypot(p.x - (GAS.x0 + GAS.x1) / 2, p.z - (GAS.z0 + GAS.z1) / 2) < 45;
-    const show = !Gas.menu && !!(near || simT - Gas.cashT < 4 || (player && player.wantedT));
+    const gd = player && player.inCar ? '' : Mart.hudText(), goods = player && player.wantedT > simT ? gd.split(' ')[0] : gd, show = !Gas.menu && !!(near || goods || simT - Gas.cashT < 4 || (player && player.wantedT) || (p && !player.inCar && MART.near(p.x, p.z, 2)));
+    if (Gas.shownG !== goods) { Gas.shownG = goods; const e = $('#goods'); e.hidden = !goods; e.textContent = goods ? '🛒 ' + goods : ''; }
     const el = GAS_EL.cash; if (el.hidden === show) el.hidden = !show;
     if (show) { const s = Gas.money(Gas.cash); if (Gas.shownCash !== s) { Gas.shownCash = s; GAS_EL.cashN.textContent = s; } const w = player && player.wantedT ? Math.ceil(player.wantedT - simT) : 0; const ws = w > 0 ? `WANTED ${w}s` : ''; if (Gas.shownW !== ws) { Gas.shownW = ws; const we = GAS_EL.wanted; we.textContent = ws; we.hidden = !ws; } }
   },
@@ -12027,7 +12034,7 @@ const AI = {
       if (ang > 1.1 && dist > 3) continue;
       const s = dist * (1 + ang * 2.5); if (s < bs) { bs = s; best = d; }
     }
-    if (Fans.ready) { const fd = Fans.nearTalk(q, camera.position, fw, bs); if (fd) best = fd; }
+    if (Fans.ready) { const fd = Fans.nearTalk(q, camera.position, fw, bs); if (fd) best = fd; } if (Mart.ready && !(best && best.fan)) { const md = Mart.nearTalk(q, camera.position, fw, bs); if (md) best = md; }
     return best;
   },
   named(text) {
@@ -12417,7 +12424,7 @@ function aiKind(b) {
   _aiKinds.set(b, k); return k;
 }
 function AI_PLACES() {
-  return AI._places || (AI._places = { ...LAB_PLACES, trampoline: TP, grill: GRILL, seesaw: SEESAW, punching_bag: BAG, launch_pad: LP, target: TARGET, giant_fan: FAN, crate_stack: CR, climbing_tower: TOWER, building_site: WORKSITE, parcels: PARCELS, gas_station: { x: GAS.door.x, z: GAS.shop.z1 + 3 }, lift: LIFT, yard_middle: { x: 0, z: 0 } });
+  return AI._places || (AI._places = { ...LAB_PLACES, trampoline: TP, grill: GRILL, seesaw: SEESAW, punching_bag: BAG, launch_pad: LP, target: TARGET, giant_fan: FAN, crate_stack: CR, climbing_tower: TOWER, building_site: WORKSITE, parcels: PARCELS, gas_station: { x: GAS.door.x, z: GAS.shop.z1 + 3 }, freshway: { x: MART.X(29), z: MART.Z(14) }, lift: LIFT, yard_middle: { x: 0, z: 0 } });
 }
 // ---- the page's parts
 AI.el = { mic: $('#bMic'), key: $('#bKey'), ls: $('#listen'), lsWho: $('#lsWho'), lsTxt: $('#lsTxt'), waves: $('#lsWaves'), bar: $('#talkBar'), inp: $('#tbIn'), barNote: $('#tbNote'), chip: $('#tbChip'), vo: $('#tbVoice'), subs: $('#subs'), subWho: $('#subWho'), subTxt: $('#subTxt') };
@@ -13899,7 +13906,7 @@ const STAD_ROLES = ['fc_red', 'fc_white', 'fc_keeper', 'fc_ref', 'fc_coach', 'fc
   };
   // ---- their brains, while they walk in the physics: to the spot the match gives them, facing the ball
   Stad.think = function (d, dt, walk) {
-    if (d.fan) return Fans.think(d, dt, walk);
+    if (d.fan) return (d.fan.mart ? Mart : Fans).think(d, dt, walk);
     const Mi = d.mind, P = d.stadP, S2 = d.stadStaff; Mi.t = 60;
     if (S2) return Stad.staffThink(d, dt, walk);
     if (!P) { Mi.mode = 'idle'; Mi.t = 1; return; }
@@ -14116,6 +14123,20 @@ const FAN_ANIM = (() => {
     walkPhone: { n: 30, fps: 30, f(f, P) { CLIPS.walk.f(f, P); P.armR = [-.75, 0, -.12]; P.foreR = [-1.35, .4, 0]; P.head = [.25, 0, 0]; } },
     phone: { n: 32, fps: 10, f(f, P) { CLIPS.idle.f(f, P); P.armR = [-1.1, 0, -.1]; P.foreR = [-1.45, .35, 0]; P.head = [.02, 0, 0]; } },
     celebrate: { n: 24, fps: 24, f(f, P) { CLIPS.cheer.f(f, P); const j = S(f * TAU * 2); P.armL = [0, 0, 1.45 + .2 * j]; P.armR = [0, 0, -1.45 - .2 * j]; P.foreL = [0, 0, 0]; P.foreR = [0, 0, 0]; } },
+    // ---- the supermarket's moves: pushing a trolley, a bag in one hand, reaching up to a shelf, reading a packet, scanning, filling shelves
+    push: { n: 30, fps: 30, f(f, P) { CLIPS.walk.f(f, P); P.q = [.07, .04 * S(f * TAU), 0]; P.chest = [.06, 0, 0]; P.armL = [-.52, .06, .02]; P.armR = [-.52, -.06, -.02]; P.foreL = [-.5, -.1, 0]; P.foreR = [-.5, .1, 0]; P.head = [-.04, .05 * S(f * TAU), 0]; } },
+    pushIdle: { n: 48, fps: 12, f(f, P) { CLIPS.idle.f(f, P); P.chest = [.06, 0, 0]; P.armL = [-.52, .06, .02]; P.armR = [-.52, -.06, -.02]; P.foreL = [-.5, -.1, 0]; P.foreR = [-.5, .1, 0]; P.head = [.02, .4 * S(f * TAU), 0]; } },
+    walkBag: { n: 30, fps: 30, f(f, P) { CLIPS.walk.f(f, P); const s = S(f * TAU); P.armR = [-.05 + .05 * s, 0, -.16]; P.foreR = [-.12, 0, 0]; } },
+    idleBag: { n: 48, fps: 12, f(f, P) { CLIPS.idle.f(f, P); P.armR = [-.03, 0, -.16]; P.foreR = [-.12, 0, 0]; } },
+    reach: { n: 40, fps: 14, f(f, P) { CLIPS.idle.f(f, P); const u = Math.min(1, pos(S(f * TAU)) * 1.6), w = pos(-S(f * TAU));
+      P.r = [0, .02 * u, .07 * u]; P.armR = [-.5 - 1.25 * u, 0, -.12]; P.foreR = [-1.15 + .85 * u, .15, 0]; P.armL = [-.35 - .3 * w, .1, .08]; P.foreL = [-.9 - .3 * w, -.25, 0]; P.chest = [.06 * u, .1 * u, 0]; P.head = [-.12 * u + .2 * w, .05, 0]; } },
+    browse: { n: 48, fps: 12, f(f, P) { CLIPS.idle.f(f, P); const s = S(f * TAU);
+      P.armR = [-.55, 0, -.1]; P.foreR = [-1.45 + .06 * s, .35, 0]; P.armL = [-.45, 0, .1]; P.foreL = [-1.2, -.4, 0]; P.chest = [.05, 0, 0]; P.head = [.28 - .2 * pos(S(f * TAU + 2)), .12 * s, 0]; } },
+    scan: { n: 28, fps: 20, f(f, P) { CLIPS.idle.f(f, P); const s = S(f * TAU), c = Cs(f * TAU);
+      P.armR = [-.6 - .15 * pos(c), -.35 * s, -.12]; P.foreR = [-1.0 + .25 * pos(c), .25, 0]; P.armL = [-.6 - .15 * pos(-c), -.35 * s, .12]; P.foreL = [-1.0 + .25 * pos(-c), -.25, 0];
+      P.chest = [.12, -.14 * s, 0]; P.head = [.18, -.16 * s, 0]; } },
+    shelve: { n: 36, fps: 16, f(f, P) { const u = .5 - .5 * Cs(f * TAU), k = pos(S(f * TAU)); P.r = [0, -.16 * u, 0]; P.q = [.1 * u, 0, 0]; legs(P, -.45 * u, -.38 * u, .85 * u, .8 * u, -.35 * u, -.35 * u);
+      P.chest = [.3 * u, .08 * k, 0]; P.armL = [-.75 - .55 * (1 - u), .1, .06]; P.armR = [-.75 - .55 * (1 - u), -.1, -.06]; P.foreL = [-.75 + .3 * k, -.2, 0]; P.foreR = [-.75 + .3 * k, .2, 0]; P.head = [.1, 0, 0]; } },
     // lying still (on the back, on the front, curled on one side)
     deadB: { n: 1, fps: 1, f(f, P) { P.r = [0, -.83, 0]; P.q = [-Math.PI / 2, 0, 0]; legs(P, .08, -.05, .15, .4); P.thighL[2] = .25; P.thighR[2] = -.15; P.armL = [.2, 0, 1.3]; P.armR = [-.4, 0, -.7]; P.foreL = [-.5, 0, 0]; P.foreR = [-.2, 0, 0]; P.head = [0, .5, 0]; } },
     deadF: { n: 1, fps: 1, f(f, P) { P.r = [0, -.82, 0]; P.q = [Math.PI / 2, 0, 0]; legs(P, -.1, .05, .5, .1); P.thighL[2] = .2; P.armL = [-1.2, 0, .6]; P.armR = [.3, 0, -.3]; P.foreL = [-1.2, 0, 0]; P.foreR = [-.3, 0, 0]; P.head = [0, -1.1, 0]; } },
@@ -15845,6 +15866,710 @@ HUD2.place(); HUD2.apply(HUD2.modeNow()); HUD2.subPos();
   const cop = ['Drop the weapon!', 'Put the gun down, now!', "Don't do anything stupid!", 'Gun down! Hands where I can see them!'];
   JOB_LINES.police.copHeld = cop; (JOB_LINES.fc_security = JOB_LINES.fc_security || {}).copHeld = cop;
 }
+// ================= the people of Freshway: twenty staff with a job each and two hundred customers who come in, take a trolley or a
+// basket, walk the aisles, pick things off the shelves, queue at the tills, pay and go home. They are copies drawn by the graphics
+// card (the way the stadium's crowd is); anyone you talk to, hit or run into becomes a real person, and a copy again when all is
+// calm. They find their way by maps of the floor worked out once for each place anyone wants to go.
+{
+  const base = { persona: 'Cheerful', skin: 0xe9b086, hair: 0x1b1a1f, iris: 0x2a1c14, sole: 0xeeeeea, f: 'short_hair short cuffs sneakers' };
+  const G = 0x2f9a3c, K = 0x26282d, LOOK = {
+    fw_manager: { torso: 0x2b2d33, top2: 0x2f9a3c, sleeve: 0x2b2d33, pants: 0x1c1c21, shoe: 0x111111, shoe2: 0x111111, hair: 0x4a2f1c, persona: 'Show-off' },
+    fw_cashier: { torso: G, top2: 0xffffff, sleeve: G, pants: K, shoe: 0x111111, shoe2: 0x111111, hair: 0x5a3520 },
+    fw_stocker: { torso: G, top2: 0xf28a1c, sleeve: G, pants: 0x4a4038, shoe: 0x5a4030, shoe2: 0x111111, hair: 0x2a1c14, persona: 'Curious' },
+    fw_baker: { torso: 0xf6f4ee, top2: 0xf28a1c, sleeve: 0xf6f4ee, pants: 0x3a3a40, shoe: 0x111111, shoe2: 0x111111 },
+    fw_butcher: { torso: 0xf6f4ee, top2: 0xb02a24, sleeve: 0xf6f4ee, pants: 0x2b2d33, shoe: 0x111111, shoe2: 0x111111, persona: 'Grumpy' },
+    fw_florist: { torso: 0xe87ab0, top2: G, sleeve: 0xe87ab0, pants: 0x2f4470, shoe: 0xf2f2f2, shoe2: 0xe87ab0, hair: 0xb8542c },
+    fw_security: { torso: 0x1d2027, top2: 0xf2c230, sleeve: 0x1d2027, pants: 0x1d2027, shoe: 0x111111, shoe2: 0x111111, persona: 'Grumpy' },
+    fw_cleaner: { torso: 0x2f7fd8, top2: 0xf2c230, sleeve: 0x2f7fd8, pants: 0x2b3f6a, shoe: 0xf2f2f2, shoe2: 0x2f7fd8 },
+    fw_driver: { torso: 0xf28a1c, top2: 0x2b2d33, sleeve: 0xf28a1c, pants: 0x2f4470, shoe: 0x5a4030, shoe2: 0x111111 },
+    fw_greeter: { torso: G, top2: 0xf28a1c, sleeve: G, pants: 0xc9a56a, shoe: 0xf2f2f2, shoe2: G, hair: 0xe0b060 },
+    fw_shopper: { torso: 0xe8a23a, top2: 0xffffff, sleeve: 0xe8a23a, pants: 0x2f4470, shoe: 0xf2f2f2, shoe2: 0xe8a23a, hair: 0x5a3520, persona: 'Curious' },
+    fw_senior: { torso: 0x8a6fb0, top2: 0xffffff, sleeve: 0x8a6fb0, pants: 0x7a6a58, shoe: 0x5a4030, shoe2: 0x5a4030, hair: 0xd8d8dc, persona: 'Calm' },
+  };
+  const JL = {
+    fw_manager: { hi: ['Welcome to Freshway! Are you finding everything?', 'Is every till open? Good.', 'Fresh food, friendly faces, that is us.'], work: ['Aisle four needs filling.', 'Those apples look perfect.'], hurt: ['Security!', 'Not in my store!'] },
+    fw_cashier: { hi: ['Hi! Do you need a bag?', 'Did you find everything?', 'Next, please!'], work: ['Beep!', 'That one is on offer.'], hurt: ['Help! Till one!', 'Ow! What are you doing?!'] },
+    fw_stocker: { hi: ['Just filling the shelves.', 'Soup? Aisle three.', 'Fresh delivery came in this morning.'], work: ['One more box.'], hurt: ['Hey! I am working here!'] },
+    fw_baker: { hi: ['Fresh out of the oven!', 'Smell that? Cinnamon rolls.', 'The bread is still warm.'], work: ['Two farm loaves, coming up.'], hurt: ['My bread!'] },
+    fw_butcher: { hi: ['What can I cut for you?', 'Best sausages in town.'], work: ['Next customer!'], hurt: ['You picked the wrong counter, friend.'] },
+    fw_florist: { hi: ['Roses for someone special?', 'The tulips came in today.'], work: ['Every flower needs water.'], hurt: ['Oh! My flowers!'] },
+    fw_security: { hi: ['Keep the aisles clear, please.', 'Everything all right?', 'I am watching the doors.'], work: ['All quiet.'], cop: ['Hey! Stop right there!', 'Security! Stop!'], copWarn: ['Stop!', 'Come back here!'], copDone: ['All clear.'], copHeld: ['Drop the weapon! Now!', 'Put it down! Slowly!'], busted: ['Got you!', 'You are coming with me!'], hurt: ['Backup! I need backup!'] },
+    fw_cleaner: { hi: ['Careful, wet floor.', 'Cleanest store in town.'], work: ['Spill in aisle five. Again.'], hurt: ['Ow! I just mopped here!'] },
+    fw_driver: { hi: ['Got a truck full of milk out back.', 'Traffic was terrible.', 'Sign here, please.'], work: ['Last pallet!'], hurt: ['Hey! Watch it!'] },
+    fw_greeter: { hi: ['Welcome to Freshway!', 'Hello! Trolleys are on your right.', 'Have a wonderful day!'], work: ['Welcome in!'], hurt: ['That is not very welcoming!'] },
+    fw_shopper: { hi: ['Do you know where the rice is?', 'I only came in for milk...', 'The strawberries look good today.'], work: ['Hmm, which one?'], hurt: ['Ow! Hey!', 'Somebody help!'] },
+    fw_senior: { hi: ['Oh, hello dear.', 'Everything was cheaper in my day.', 'Could you reach that for me?'], work: ['Now where did I put my list?'], hurt: ['Oh! My back!', 'Have you no manners?!'] },
+  };
+  const BIO = {
+    fw_manager: 'the manager of the Freshway supermarket: proud of the store, checks the tills and shelves, knows where everything is', fw_cashier: 'a cashier at the Freshway supermarket who scans groceries all day and likes a chat',
+    fw_stocker: 'a stocker at the Freshway supermarket who carries boxes from the warehouse and fills the shelves', fw_baker: 'the baker of the Freshway supermarket, up since four in the morning baking bread and cinnamon rolls',
+    fw_butcher: 'the butcher at the Freshway supermarket meat counter, gruff but fair', fw_florist: 'the florist of the Freshway supermarket who ties bouquets by the front window',
+    fw_security: 'a security guard at the Freshway supermarket who watches the doors for shoplifters', fw_cleaner: 'the cleaner of the Freshway supermarket who keeps the floors shining',
+    fw_driver: 'the delivery driver who brings Freshway its goods by truck and backs up to the loading docks', fw_greeter: 'the greeter at the door of the Freshway supermarket who welcomes everyone',
+    fw_shopper: 'a customer doing the weekly shopping at the Freshway supermarket', fw_senior: 'a retired customer who comes to the Freshway supermarket every day, mostly to talk to people',
+  };
+  const TITLE = { fw_manager: 'Store manager', fw_cashier: 'Cashier', fw_stocker: 'Stocker', fw_baker: 'Baker', fw_butcher: 'Butcher', fw_florist: 'Florist', fw_security: 'Security guard', fw_cleaner: 'Cleaner', fw_driver: 'Delivery driver', fw_greeter: 'Greeter', fw_shopper: 'Customer', fw_senior: 'Customer' };
+  for (const r in LOOK) { ROLES[r] = Object.assign({}, ROLES.varsity, base, LOOK[r]); MF_ROLE[r] = MF_ROLE.attendant || MF_ROLE.varsity; JOBS[r] = { title: TITLE[r] }; JOB_LINES[r] = JL[r]; AI_BIO[r] = BIO[r]; }
+  COP_ROLE.fw_security = 1;
+}
+const Mart = { ready: false, loading: false, list: [], live: new Set(), pool: {}, dead: [], corpses: [], left: [], made: 0, d: 1e9, on: false, panicT: -99, down: 0, bubs: [] };
+{
+  const M = MART, X = M.X, Z = M.Z, TAU = Math.PI * 2, LANES = M.LANES, SECS = M.SECS;
+  const rnd = (a, b) => a + Math.random() * (b - a), pick1 = a => a[Math.floor(Math.random() * a.length)], wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
+  const pp = () => player && player.parts ? player.parts.pelvis.position : null;
+
+  // ================= who works and shops here
+  const T = Mart.types = [
+    { k: 'shopper', r: 'fw_shopper', n: 60, cust: 1, sp: 1.15, title: 'Customer', bio: 'a customer doing the weekly shopping at Freshway' },
+    { k: 'senior', r: 'fw_senior', n: 34, cust: 1, sp: .78, title: 'Customer', bio: 'a retired customer who comes to Freshway every day and takes their time' },
+    { k: 'mum', r: 'fc_mum', n: 34, cust: 1, sp: 1.12, title: 'Parent shopping', bio: 'a parent doing the family shopping at Freshway, often with a child along' },
+    { k: 'kid', r: 'fc_kid', n: 22, cust: 1, kid: 1, sc: .8, sp: 1.2, title: 'Child', bio: 'a child shopping with a parent who wants sweets' },
+    { k: 'student', r: 'fc_student', n: 30, cust: 1, sp: 1.32, title: 'Student', bio: 'a student buying noodles, snacks and energy drinks at Freshway on a small budget' },
+    { k: 'tourist', r: 'fc_tourist', n: 20, cust: 1, sp: 1.02, title: 'Tourist', bio: 'a tourist who finds foreign supermarkets fascinating and takes pictures of the shelves' },
+    { k: 'manager', r: 'fw_manager', n: 1, sp: 1.25 }, { k: 'cashier', r: 'fw_cashier', n: 6, sp: 1.2 }, { k: 'stocker', r: 'fw_stocker', n: 4, sp: 1.35 }, { k: 'baker', r: 'fw_baker', n: 2, sp: 1.1 },
+    { k: 'butcher', r: 'fw_butcher', n: 1, sp: 1.1 }, { k: 'florist', r: 'fw_florist', n: 1, sp: 1.05 }, { k: 'security', r: 'fw_security', n: 2, sp: 1.2 }, { k: 'cleaner', r: 'fw_cleaner', n: 1, sp: .9 },
+    { k: 'driver', r: 'fw_driver', n: 1, sp: 1.2 }, { k: 'greeter', r: 'fw_greeter', n: 1, sp: 1.1 },
+  ];
+  const TI = {}; T.forEach((t, i) => { TI[t.k] = i; t.i = i; if (!t.title) t.title = JOBS[t.r].title; if (!t.bio) t.bio = AI_BIO[t.r]; });
+  Mart.TI = TI;
+
+  // ================= finding the way: a grid of the floor (35 cm squares), and for each destination a map of which way to step
+  const GS = .35, GU0 = -6, GV0 = -4.2, GW = Math.ceil(70 / GS), GH = Math.ceil(68 / GS), NN = GW * GH, FREE = new Uint8Array(NN), EXC = new Uint8Array(NN); // FREE: 0 blocked, 1 staff only, 3 everyone
+  const cu = i => GU0 + (i % GW + .5) * GS, cv = i => GV0 + (Math.floor(i / GW) + .5) * GS;
+  const cell = (u, v) => { const a = Math.floor((u - GU0) / GS), b = Math.floor((v - GV0) / GS); return a < 0 || b < 0 || a >= GW || b >= GH ? -1 : b * GW + a; };
+  {
+    const R = .27, rects = M.colList.filter(c => c[2] < 1.5 && c[3] > .2).map(c => [c[0] - R, c[1] + R, c[4] - R, c[5] + R]); rects.push([32.6, 46.9, 49.4, 50.4]);
+    for (let i = 0; i < NN; i++) {
+      const u = cu(i), v = cv(i), a = i % GW, b = Math.floor(i / GW); let ok = a > 0 && b > 0 && a < GW - 1 && b < GH - 1; if (ok) for (const r of rects) if (u > r[0] && u < r[1] && v > r[2] && v < r[3]) { ok = false; break; }
+      // (customers keep out of the back rooms, from behind the counters and the service desk, and out of the yard)
+      const staff = v > 43 || (v > 39.7 && u < 28.6) || (u > 10.2 && u < 16 && v > 19.4 && v < 21.6) || (v > 19.6 && v < 25 && LANES.some(L => u > L.u + .3 && u < L.u + 1.2)); FREE[i] = ok ? staff ? 1 : 3 : 0;
+    }
+    for (let i = 0; i < NN; i++) { const u = cu(i), v = cv(i); if (v > 21.2 && v < 30 && LANES.some(l => Math.abs(u - l.lane) < .3)) FREE[i] = 3; }
+    const D = new Uint8Array(NN).fill(9); for (let i = 0; i < NN; i++) if (!FREE[i]) D[i] = 0;
+    for (let p = 0; p < 4; p++) for (let i = GW + 1; i < NN - GW - 1; i++) { const m = Math.min(D[i - 1], D[i + 1], D[i - GW], D[i + GW], D[i - GW - 1], D[i + GW + 1], D[i - GW + 1], D[i + GW - 1]) + 1; if (m < D[i]) D[i] = m; }
+    for (let i = 0; i < NN; i++) EXC[i] = D[i] <= 1 ? 9 : D[i] === 2 ? 3 : D[i] === 3 ? 1 : 0;
+  }
+  const OK = (i, st) => i >= 0 && (FREE[i] & (st ? 1 : 2)) !== 0, walkable = (u, v, st) => OK(cell(u, v), st);
+  const NBR = [1, -1, GW, -GW, GW + 1, GW - 1, -GW + 1, -GW - 1], BACK = [1, 0, 3, 2, 7, 6, 5, 4];
+  const nearFree = (u, v, st) => { const c0 = cell(u, v); if (OK(c0, st)) return c0; let best = -1, bd = 1e9; for (let r = 1; r < 9 && best < 0; r++) for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) { if (Math.max(Math.abs(a), Math.abs(b)) !== r) continue; const q = cell(u + a * GS, v + b * GS); if (!OK(q, st)) continue; const d = a * a + b * b; if (d < bd) { bd = d; best = q; } } return best; };
+  const FIELDS = new Map(), WANT = new Map(), DIST = new Int32Array(NN); let fieldN = 0;
+  function solve(tc, st) {
+    const dir = new Uint8Array(NN).fill(255), B = []; for (let i = 0; i < 32; i++) B.push([]); DIST.fill(1 << 29); DIST[tc] = 0; dir[tc] = 254; B[0].push(tc); let left = 1, d = 0; const m = st ? 1 : 2;
+    while (left > 0) {
+      const q = B[d & 31]; while (q.length) {
+        const c = q.pop(); left--; if (DIST[c] !== d) continue;
+        for (let k = 0; k < 8; k++) {
+          const n = c + NBR[k]; if (n < 0 || n >= NN || !(FREE[n] & m)) continue; if (k > 3) { const h = k === 4 || k === 6 ? 1 : -1, w = k < 6 ? GW : -GW; if (!(FREE[c + h] & m) || !(FREE[c + w] & m)) continue; }
+          const nd = d + (k > 3 ? 14 : 10) + EXC[n]; if (nd < DIST[n]) { DIST[n] = nd; dir[n] = BACK[k]; B[nd & 31].push(n); left++; }
+        }
+      } d++;
+    }
+    fieldN++; return dir;
+  }
+  // the map for a place (null until it is worked out: one or two a frame)
+  const field = (u, v, st) => { const c = nearFree(u, v, st); if (c < 0) return null; const k = c * 2 + (st ? 1 : 0), f = FIELDS.get(k); if (f) return f; WANT.set(k, [c, st]); return null; };
+  const solveSome = n => { for (const [k, [c, st]] of WANT) { if (n-- <= 0) return; WANT.delete(k); if (FIELDS.size > 330) FIELDS.delete(FIELDS.keys().next().value); FIELDS.set(k, solve(c, st)); } };
+  const los = (u0, v0, u1, v1, st) => { const du = u1 - u0, dv = v1 - v0, l = Math.hypot(du, dv), n = Math.ceil(l / .16); for (let i = 1; i <= n; i++) if (!walkable(u0 + du * i / n, v0 + dv * i / n, st)) return false; return true; };
+  // the farthest point along the map that can be walked to in a straight line
+  function ahead(F, u, v, st) {
+    let c = cell(u, v); if (!OK(c, st) || F[c] === 255) { c = nearFree(u, v, st); return c < 0 ? null : [cu(c), cv(c)]; }
+    let b = null; for (let i = 1; i <= 15; i++) { const k = F[c]; if (k > 7) { if (!b) b = c; break; } c += NBR[k]; if (i === 1 || i === 3 || i === 6 || i === 10 || i === 15) { if (i === 1 || los(u, v, cu(c), cv(c), st)) b = c; else break; } }
+    return b == null ? null : [cu(b), cv(b)];
+  }
+  Mart.near = nearFree; Mart.nav = { FREE, cell, cu, cv, walkable, field, solve, ahead, los, FIELDS, GW, GH, GS, GU0, GV0, get fieldN() { return fieldN; }, solveAll: () => solveSome(1e9) };
+
+  // ================= everyone's own record
+  const L = Mart.list, TINTS = [0, 0, .5, -.5, 1.1, -1.1, 1.9, 2.6, -1.9, 3.1], PALE = [[1, 1, 1], [1, 1, 1], [.98, .86, .74], [.76, .88, 1], [.8, .96, .8], [1, .82, .86], [.62, .64, .7], [.95, .92, .7]];
+  const newLook = f => { if (T[f.ty].cust) { const p = pick1(PALE); f.tint = [pick1(TINTS) * (T[f.ty].k === 'student' ? .28 : 1) + rnd(-.18, .18), p[0], p[1], p[2]]; f.sc = (T[f.ty].sc || 1) * rnd(.94, 1.06); } else { f.tint = [0, 1, 1, 1]; f.sc = rnd(.98, 1.03); } f.name = null; f.keen = Math.random(); };
+  const make = (k, o) => { const f = Object.assign({ mart: true, ty: TI[k], i: L.length, u: 0, v: 0, y: 0, yaw: 0, st: 'post', clip: 'idle', ph: Math.random() * 48, rate: 1, T: 0, ct: 0, wt: 0, wp: null, su: 0, sv: 0, gh: 0, pt: 0, pu: 0, pv: 0, mv: 0, sp: T[TI[k]].sp * rnd(.9, 1.1), d: null, hid: false, park: true, cu: 0, cv: 0, cy: 0 }, o); newLook(f); L.push(f); return f; };
+  for (const t of T) if (t.cust && !t.kid) for (let i = 0; i < t.n; i++) make(t.k, { kind: 0, st: 'new' });
+  const mums = L.filter(f => f.ty === TI.mum); for (let i = 0; i < T[TI.kid].n; i++) make('kid', { kind: 0, kid: true, st: 'tag', lead: mums[i], sd: i % 2 ? 1 : -1 });
+  const CUST = L.filter(f => f.kind === 0 && !f.kid);
+  // the staff: [u, v, facing, what they do there, for how long]
+  const E = Math.PI / 2, S = Math.PI, W = -Math.PI / 2, post = (k, pts, o = {}) => make(k, Object.assign({ kind: 1, st: 'post', pts, pi: 0, u: pts[0][0], v: pts[0][1], yaw: pts[0][2] }, o));
+  LANES.forEach((l, k) => { if (k < 5) l.f = post('cashier', [[l.u + .84, 22.9, W, ['scan'], 1e9]], { lane: l, job: `Cashier, till ${k + 1}`, where: `scanning groceries at till ${k + 1}` }); });
+  post('cashier', [[12.4, 20.45, S, ['idle', 'type', 'talk'], 30], [14.2, 20.45, S, ['phone', 'type', 'idle'], 20]], { job: 'Customer service', where: 'at the customer service desk by the front windows' });
+  post('greeter', [[24.6, 22.7, .5, ['wave', 'idle', 'talk', 'wave'], 40], [23.9, 24.6, .7, ['wave', 'idle', 'point'], 25]], { job: 'Greeter', where: 'welcoming people at the entrance' });
+  post('security', [[33.9, 20.7, -.6, ['guard', 'idle', 'guard'], 50], [29, 22.4, 0, ['guard', 'idle'], 30]], { job: 'Security guard', where: 'watching the doors' });
+  post('security', [[22, 39, 0, ['guard', 'idle'], 12], [38, 38.9, 0, ['guard'], 9], [52, 40.6, -.6, ['guard', 'phone'], 12], [46, 28.3, 0, ['guard'], 8], [30, 28.3, 0, ['idle', 'guard'], 10], [10.5, 36.6, 0, ['guard'], 10]], { job: 'Security guard', where: 'on a round of the store' });
+  post('baker', [[7, 41.5, 0, ['serve', 'talk', 'serve'], 24], [4.6, 41.6, S, ['shelve', 'reach'], 14], [10, 41.5, 0, ['serve', 'idle'], 18]], { job: 'Baker', where: 'at the bakery counter' });
+  post('baker', [[17, 41.5, 0, ['serve', 'talk', 'type'], 26], [19.4, 41.6, S, ['serve', 'shelve'], 12], [15, 41.5, 0, ['serve', 'idle'], 16]], { job: 'Deli clerk', where: 'at the deli counter' });
+  post('butcher', [[24.8, 41.5, 0, ['serve', 'idle', 'serve'], 26], [26.6, 41.6, S, ['serve'], 14], [23, 41.5, 0, ['talk', 'serve'], 16]], { job: 'Butcher', where: 'at the meat counter' });
+  post('florist', [[4.4, 21.9, 0, ['serve', 'shelve', 'idle'], 22], [6.6, 21.9, 0, ['serve', 'browse'], 18], [8.4, 21.4, -.4, ['wave', 'talk', 'idle'], 12]], { job: 'Florist', where: 'at the flower stand by the front window' });
+  post('manager', [[17.6, 47.4, S, ['type', 'phone'], 30], [25, 39.2, 0, ['point', 'talk', 'phone'], 14], [33.8, 25.7, 0, ['type', 'point', 'idle'], 18], [11.5, 23.2, S, ['talk', 'idle'], 12], [46, 39.4, S, ['type', 'browse'], 12]], { job: 'Store manager', where: 'checking the store' });
+  post('cleaner', [[8, 37, 0, ['sweep'], 9], [18, 28.3, 0, ['sweep'], 9], [30, 34, E, ['sweep'], 9], [42, 32, E, ['sweep'], 9], [50, 25.7, 0, ['sweep'], 10], [53.3, 41, 0, ['sweep'], 9], [26, 25.7, 0, ['sweep'], 9]], { job: 'Cleaner', where: 'sweeping the floors', broom: true });
+  for (let i = 0; i < 3; i++) make('stocker', { kind: 1, st: 'stock', stage: 'look', u: 26 + i * 6, v: 46.6, job: 'Stocker', where: 'filling the shelves' });
+  Mart.forkman = make('stocker', { kind: 1, st: 'ride', u: 30, v: 47, job: 'Forklift driver', where: 'driving the forklift in the warehouse' });
+  Mart.driver = make('driver', { kind: 1, st: 'hid', hid: true, u: 40, v: 52, job: 'Delivery driver', where: 'unloading the truck at the loading docks' });
+  Mart.total = CUST.length + T[TI.kid].n;
+
+  // ================= moving about
+  const setClip = (f, c, rate = 1) => { if (f.clip !== c) { f.clip = c; f.ph = Math.random() * (CL && CL[c] ? CL[c].len : 8); } f.rate = rate; };
+  const cartU = f => f.u + Math.sin(f.yaw) * .92, cartV = f => f.v - Math.cos(f.yaw) * .92;
+  function walkClip(f, sp) { const c = f.has === 'cart' ? 'push' : f.box ? 'walkTray' : f.has ? 'walkBag' : f.keen > .93 ? 'walkPhone' : 'walk'; setClip(f, c, Math.max(.5, sp / 1.2)); }
+  function step(f, du, dv, dd, sp, face = true) {
+    const l = Math.hypot(du, dv) || 1; let mu = du / l * sp, mv = dv / l * sp; if (f.gh <= 0) { mu += f.su; mv += f.sv; const m = Math.hypot(mu, mv), lim = sp * 1.25; if (m > lim) { mu *= lim / m; mv *= lim / m; } }
+    const st = f.kind === 1, u = f.u + mu * dd, v = f.v + mv * dd;
+    if (walkable(u, v, st) || !walkable(f.u, f.v, st)) { f.u = u; f.v = v; } else if (walkable(u, f.v, st)) f.u = u; else if (walkable(f.u, v, st)) f.v = v; else { const g = f.gh > 0 ? 1 : 0; if (!g) f.gh = .5; if (walkable(f.u + du / l * sp * dd, f.v + dv / l * sp * dd, st)) { f.u += du / l * sp * dd; f.v += dv / l * sp * dd; } }
+    if (face) { const w = Math.atan2(du, -dv), k = Math.min(1, dd * 7); f.yaw = wrapA(f.yaw + wrapA(w - f.yaw) * k); }
+    f.mv = sp; f.park = false;
+  }
+  // walk to (tu, tv); true once there
+  function go(f, tu, tv, dd, sp = f.sp, tol = .28) {
+    const du = tu - f.u, dv = tv - f.v, l = Math.hypot(du, dv); if (l < tol) { f.wp = null; return true; }
+    const st = f.kind === 1; f.gh -= dd;
+    if ((f.wt -= dd) <= 0 || !f.wp || f.gu !== tu || f.gv !== tv) {
+      f.wt = .18 + Math.random() * .12; f.gu = tu; f.gv = tv;
+      if (l < 1.5 && los(f.u, f.v, tu, tv, st)) f.wp = [tu, tv]; else { const F = field(tu, tv, st); if (!F) { setClip(f, f.has === 'cart' ? 'pushIdle' : f.has ? 'idleBag' : 'idle'); f.wp = null; return false; } f.wp = ahead(F, f.u, f.v, st) || [tu, tv];
+        // (each keeps to their own side of the way, so nobody walks in single file)
+        const du = f.wp[0] - f.u, dv = f.wp[1] - f.v, d = Math.hypot(du, dv); if (d > 1.6 && l > 3) { const o = (f.keen - .5) * 2, a = f.wp[0] - dv / d * o, b = f.wp[1] + du / d * o; if (los(f.u, f.v, a, b, st)) f.wp = [a, b]; } }
+    }
+    if ((f.pt += dd) > 1.3) { if (Math.hypot(f.u - f.pu, f.v - f.pv) < .25) f.gh = 1.6; f.pt = 0; f.pu = f.u; f.pv = f.v; }
+    walkClip(f, sp); step(f, f.wp[0] - f.u, f.wp[1] - f.v, dd, Math.min(sp, .5 + l * 1.4)); return false;
+  }
+  // stand at a spot (and come back to it when someone made you step aside)
+  function stand(f, u, v, yaw, clip, dd, rate = 1) {
+    const du = u - f.u, dv = v - f.v, l = Math.hypot(du, dv);
+    if (l > .34) { if (!f.hold) { walkClip(f, .8); step(f, du, dv, dd, .8); return false; } } else if (l > .02 && !f.hold) { const k = Math.min(1, dd * 4); f.u += du * k; f.v += dv * k; }
+    f.yaw = wrapA(f.yaw + wrapA(yaw - f.yaw) * Math.min(1, dd * 6)); setClip(f, clip, rate); f.mv = 0; return true;
+  }
+  // people keep clear of each other and of you
+  const HC = new Map(), key = (a, b) => a * 512 + b;
+  function spread(dd, OB) {
+    HC.clear(); const seen = f => !(f.hid || f.st === 'gone' || f.st === 'ride' || f.st === 'new');
+    for (const f of L) { f.su = f.sv = 0; f.hold = false; if (!seen(f)) continue; const k = key(Math.floor((f.u + 10) / .9), Math.floor((f.v + 10) / .9)); let c = HC.get(k); if (!c) HC.set(k, c = []); c.push(f); }
+    for (const f of L) {
+      if (!seen(f) || f.st === 'live') continue;
+      if (f.mv > 0) {
+        const a = Math.floor((f.u + 10) / .9), b = Math.floor((f.v + 10) / .9), hu = Math.sin(f.yaw), hv = -Math.cos(f.yaw), R0 = f.has === 'cart' ? .82 : .66;
+        for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) { const c = HC.get(key(a + i, b + j)); if (c) for (const o of c) {
+          if (o === f || o === f.lead || o.lead === f) continue; const x = f.u - o.u, y = f.v - o.v, l = Math.hypot(x, y) || .01; if (l > R0) continue;
+          if (x * hu + y * hv > .12) continue; // (someone behind you is not in your way)
+          const k = (R0 - l) / R0 * 1.7; f.su += x / l * k - hv * k * .55; f.sv += y / l * k + hu * k * .55; } }
+      }
+      for (const o of OB) { // you, the trolley you push, the forklift
+        const x = f.u - o[0], y = f.v - o[1], l = Math.hypot(x, y) || .01, R0 = o[2]; if (l > R0 + .45) continue; if (l < R0 + .2) f.hold = true;
+        if (l < R0) { const st = f.kind === 1, k = Math.min(1, dd * 9) * (R0 - l), u = f.u + x / l * k, v = f.v + y / l * k; if (walkable(u, v, st)) { f.u = u; f.v = v; } else if (walkable(f.u - y / l * k * 1.5, f.v + x / l * k * 1.5, st)) { f.u -= y / l * k * 1.5; f.v += x / l * k * 1.5; } else if (walkable(f.u + y / l * k * 1.5, f.v - x / l * k * 1.5, st)) { f.u += y / l * k * 1.5; f.v -= x / l * k * 1.5; } }
+      }
+    }
+  }
+
+  // ================= a customer's trip
+  const SIDE = M.CARS.map(c => [[1.4, .3], [-1.4, .3], [1.4, -1.2], [-1.4, -1.2], [1.4, 1.6], [-1.4, 1.6]].map(o => [c[0] + o[0], c[1] + o[1]]).find(q => walkable(q[0], q[1], false)) || [c[0], c[1] - 3]), IN = [26.8, 17.3], IN2 = [26.8, 21.5], OUT = [31.2, 21.0], OUT2 = [31.2, 17.2], EDGE = [[-3.6, -2.4], [61.6, -2.4], [-3.6, -2.4], [29, -3.2], [61.6, -2.4]];
+  const SHOP = Mart.SHOP = SECS.filter(s => s.dept !== 'none' && s.dept !== 'till' && s.dept !== 'stand'), WGT = { aisle: 1, end: .7, produce: 1.7, flowers: .5, bakery: 1.4, deli: 1.4, butcher: 1.2, dairy: 1.5, frozen: 1.3 };
+  for (const s of SECS) s.n = 0;
+  const inside = f => f.v > 19.8 && f.u > 1.8 && f.u < 56.2 && f.v < 50.2;
+  function nextSection(f) {
+    let best = null, bs = -1e9; for (let i = 0; i < 9; i++) { const s = pick1(SHOP); if (s === f.sec || s.n >= 3 || s.stock < .08) continue; const sc = WGT[s.dept] * 6 + rnd(0, 10) - Math.hypot(s.u - f.u, s.v - f.v) * .32 - s.n * 5; if (sc > bs) { bs = sc; best = s; } }
+    const s = best || pick1(SHOP); if (f.sec) f.sec.n--; f.sec = s; s.n++; const w = (s.w || 2) * .36, o = rnd(-w, w), al = Math.abs(Math.sin(s.yaw)) > .7; f.tu = s.u + (al ? 0 : o); f.tv = s.v + (al ? o : 0); const c = nearFree(f.tu, f.tv, false); if (c >= 0 && !walkable(f.tu, f.tv, false)) { f.tu = cu(c); f.tv = cv(c); } f.st = 'shop'; f.wp = null;
+  }
+  const dropSec = f => { if (f.sec) { f.sec.n--; f.sec = null; } }, dropLane = f => { if (f.ln) { const i = f.ln.q.indexOf(f); if (i >= 0) f.ln.q.splice(i, 1); if (f.ln.busy === f) f.ln.busy = null; f.ln = null; } };
+  function comeIn(f) { newLook(f); f.has = null; f.want = Math.random() < (f.ty === TI.student || f.ty === TI.tourist ? .22 : .62) ? 'cart' : Math.random() < .8 ? 'basket' : null; f.todo = f.want === 'cart' ? 5 + Math.floor(Math.random() * 6) : 2 + Math.floor(Math.random() * 4); f.n = 0; f.paid = false; f.hid = false; f.st = 'come'; f.wp = null; f.gh = 0; }
+  // where they are when you first arrive: most inside, some in the queues, a few outside
+  Mart.seed = function () {
+    for (const s of SECS) s.n = 0; for (const l of LANES) { l.q.length = 0; l.busy = null; }
+    CUST.forEach((f, i) => {
+      comeIn(f); const k = i % 20; f.has = f.want; f.d = null;
+      if (k < 15) { nextSection(f); f.u = f.tu; f.v = f.tv; f.yaw = f.sec.yaw; f.st = 'browse'; f.T = rnd(1, 12); f.todo = Math.max(1, f.todo - Math.floor(Math.random() * 4)); f.n = f.todo; f.cy = f.sec.yaw + E; f.cu = f.u + Math.sin(f.cy) * .9; f.cv = f.v - Math.cos(f.cy) * .9; if (!walkable(f.cu, f.cv, true)) { f.cy = f.sec.yaw - E; f.cu = f.u + Math.sin(f.cy) * .9; f.cv = f.v - Math.cos(f.cy) * .9; } f.park = true; f.clip = 'browse'; }
+      else if (k < 17) { f.n = f.todo; f.todo = 0; f.u = rnd(33, 52); f.v = 27.2; toLine(f); if (f.ln) { const j = f.ln.q.indexOf(f); f.u = f.ln.lane; f.v = slotV(j); f.yaw = 0; f.cy = 0; f.cu = f.u; f.cv = f.v - .92; f.park = false; } }
+      else { f.has = null; const c = pick1(SIDE); f.u = c[0]; f.v = c[1] + rnd(-1, 1); f.st = 'come'; if (k === 19) { f.st = 'gone'; f.hid = true; f.T = rnd(2, 25); } }
+    });
+    for (const f of L) if (f.kid) { f.st = 'tag'; f.hid = false; f.u = f.lead.u + .5; f.v = f.lead.v; }
+    Mart.seeded = true;
+  };
+  const slotV = i => i === 0 ? 22.95 : 23.1 + i * 1.62;
+  const laneReady = l => { const f = l.f; if (l.mine) return true; if (!l.open || !f) return false; if (f.st === 'post') return Math.hypot(f.u - l.u - .84, f.v - 22.9) < .6; if (f.st === 'live' && f.d) { const d = f.d; return d.active && !d.ko && !d.deceased && d.state === 'up' && d.mind && d.mind.mode === 'stad' && Math.hypot(f.u - l.u - .84, f.v - 22.9) < 1.1; } return false; };
+  Mart.laneReady = laneReady; Mart.slotV = slotV;
+  function toLine(f) { let best = null, bs = 1e9; for (const l of LANES) { if (!l.open || l.q.length >= 4) continue; const s = l.q.length * 3 + Math.abs(l.lane - f.u) * .16 + Math.random() + (l.mine ? -5 : laneReady(l) ? 0 : 6); if (s < bs) { bs = s; best = l; } } if (!best) return false; dropSec(f); f.ln = best; best.q.push(f); f.st = 'line'; f.wp = null; f.inl = false; return true; }
+  Mart.toLine = toLine;
+  function away(f) { dropSec(f); dropLane(f); f.st = 'gone'; f.hid = true; f.has = null; f.T = Mart.panicT > simT - 60 ? rnd(25, 60) : rnd(2, 14); }
+  function customer(f, dd, t) {
+    switch (f.st) {
+      case 'gone': f.T -= dd; if (f.T <= 0) { const p = Math.random() < .6 ? pick1(SIDE) : pick1(EDGE); const q = pp(); if (q && Math.hypot(q.x - X(p[0]), q.z - Z(p[1])) < 5) { f.T = 2; return; } f.u = p[0] + rnd(-.15, .15); f.v = p[1] + rnd(-.3, .3); comeIn(f); f.yaw = S; } return;
+      case 'come': if (go(f, IN[0] + (f.keen - .5) * 1.6, IN[1], dd)) f.st = 'in'; return;
+      case 'in': if (go(f, IN2[0] + (f.keen - .5) * 1.4, IN2[1] + f.keen, dd)) { if (f.want === 'cart') f.st = 'cart'; else { f.has = f.want; nextSection(f); } } return;
+      case 'cart': if (go(f, 19.6 + f.keen * 3.2, 21.9, dd)) { if (stand(f, f.u, f.v, 0, 'shelve', dd)) { if ((f.T += dd) > 1.4) { f.T = 0; f.has = 'cart'; f.cu = f.u; f.cv = f.v - .92; f.cy = 0; nextSection(f); } } } else f.T = 0; return;
+      case 'shop': if (!f.sec) { nextSection(f); return; } if (go(f, f.tu, f.tv, dd, f.sp, .22)) { f.st = 'browse'; f.T = rnd(5, 12) * (f.ty === TI.senior ? 1.4 : 1); f.ct = 0; f.park = true; f.clipB = 'browse'; } return;
+      case 'browse': {
+        if ((f.ct -= dd) <= 0) { f.ct = rnd(2.2, 4.5); const r = Math.random(); f.clipB = r < .42 ? 'reach' : r < .78 ? 'browse' : r < .86 ? 'phone' : f.ty === TI.tourist ? 'photo' : f.ty === TI.senior ? 'talk' : 'idle'; if (f.has !== 'cart' && f.clipB === 'reach' && f.sec && f.sec.dept === 'produce') f.clipB = 'serve'; }
+        stand(f, f.tu, f.tv, f.sec ? f.sec.yaw : f.yaw, f.clipB, dd); f.park = true;
+        if ((f.T -= dd) <= 0) { const s = f.sec; if (s && s.stock > .05) { const a = Math.ceil(s.stock * Math.max(s.units.length, s.fr.length)); s.stock = Math.max(0, s.stock - (s.units.length > 4 ? .02 : .012)); if (Math.ceil(s.stock * Math.max(s.units.length, s.fr.length)) !== a) Mart.dirty.add(s); f.n++; }
+          if (--f.todo <= 0) { if (!toLine(f)) { f.todo = 1; nextSection(f); } } else nextSection(f); }
+        return;
+      }
+      case 'line': {
+        const l = f.ln; if (!l || !l.open) { dropLane(f); f.todo = 0; if (!toLine(f)) { f.todo = 1; nextSection(f); } return; }
+        const i = l.q.indexOf(f), tv = slotV(i), tu = l.lane;
+        if (!f.inl) { if (go(f, tu, Math.max(tv, 25.4), dd, f.sp, .4)) { f.inl = true; l.q.splice(i, 1); l.q.splice(l.q.filter(o => o.inl && o !== f).length, 0, f); } return; } // (first come, first served)
+        const dv = tv - f.v; if (Math.abs(dv) > .2 || Math.abs(tu - f.u) > .2) { if (Math.hypot(tu - f.u, dv) > 3.5) { f.inl = false; return; } walkClip(f, .9); const l3 = Math.hypot(tu - f.u, dv), k3 = Math.min(1, .95 * dd / l3); f.u += (tu - f.u) * k3; f.v += dv * k3; f.yaw = wrapA(f.yaw - wrapA(f.yaw) * Math.min(1, dd * 6)); f.mv = .95; f.park = false; return; }
+        if (i > 0) { stand(f, tu, tv, 0, f.has === 'cart' ? 'pushIdle' : f.keen > .6 ? 'phone' : 'idleBag', dd); f.park = f.has !== 'cart'; f.gh = 1; return; }
+        // first in the queue: things on the belt, scanned one by one, paid for
+        if (l.busy !== f) { l.busy = f; l.left = l.tot = Math.min(14, Math.max(2, f.n)); l.st = .8; }
+        stand(f, tu, tv, l.left > 0 ? E * .55 : E * .8, l.left > l.tot * .6 ? 'serve' : l.left > 0 ? 'idle' : 'phone', dd); f.park = true;
+        if (l.wait > simT) return; // (you are paying)
+        if (!l.mine && laneReady(l)) { if ((l.st -= dd) <= 0) { if (l.left > 0) { l.left--; l.st = rnd(.45, .8); l.bt = simT; if (Mart.hearing(l.u, 22.9) < 9) tone(1240, .05, .03 * (1 - Mart.hearing(l.u, 22.9) / 9), 'square', 1240); } else { f.paid = true; } } }
+        if (f.paid) { dropLane(f); f.st = 'leave'; f.wp = null; if (f.has !== 'cart') f.has = 'bag'; }
+        return;
+      }
+      case 'leave': if (go(f, OUT[0] + (f.keen - .5) * 1.4, OUT[1], dd, f.sp, .5)) f.st = 'out'; return;
+      case 'out': if (go(f, OUT2[0] + (f.keen - .5) * 1.4, OUT2[1], dd, f.sp, .5)) { f.st = f.has === 'cart' ? 'back' : 'home'; f.go = Math.random() < .6 ? pick1(SIDE) : pick1(EDGE); } return;
+      case 'back': if (go(f, 36.7, 12.2 + f.keen * 3, dd, f.sp, .5)) { f.has = 'bag'; f.st = 'home'; } return;
+      case 'home': if (go(f, f.go[0], f.go[1], dd, f.sp, .5)) away(f); return;
+      case 'watch': f.T -= dd; if (f.look) stand(f, f.u, f.v, Math.atan2(f.look[0] - f.u, f.v - f.look[1]), f.clipB, dd); if (f.T <= 0) { f.st = f.was || 'shop'; f.was = null; f.wp = null; } return;
+      case 'cower': f.T -= dd; setClip(f, 'cower'); f.mv = 0; if (f.T <= 0) flee(f, f.fu, f.fv, true); return;
+      case 'flee': {
+        const Q = f.run, a = Q && Q[0]; if (!a) { away(f); f.T = rnd(30, 70); return; }
+        f.T += dd; if (go(f, a[0], a[1], dd, 3.6 * (f.ty === TI.senior ? .6 : 1) * (.85 + f.keen * .3), .7)) Q.shift(); setClip(f, f.keen > .35 ? 'panic' : 'run', f.ty === TI.senior ? .75 : 1.05); return;
+      }
+    }
+  }
+  // the children stay by their parent
+  function kid(f, dd) {
+    const p = f.lead; if (!p || p.st === 'gone' || p.hid) { f.hid = true; f.u = p ? p.u : f.u; f.v = p ? p.v : f.v; f.mv = 0; return; } if (f.hid) { f.hid = false; f.u = p.u; f.v = p.v; }
+    const s = Math.sin(p.yaw), c = Math.cos(p.yaw), mv = p.mv > .3; let tu = p.u - s * (mv ? .55 : .15) + c * .62 * f.sd, tv = p.v + c * (mv ? .55 : .15) + s * .62 * f.sd; if (!walkable(tu, tv, true)) { tu = p.u - s * .75; tv = p.v + c * .75; }
+    let l = Math.hypot(tu - f.u, tv - f.v); f.gh = 1; const run = p.st === 'flee', tr = p.tr || (p.tr = []);
+    if (!tr.length || Math.hypot(tr[tr.length - 1][0] - p.u, tr[tr.length - 1][1] - p.v) > .5) { tr.push([p.u, p.v]); if (tr.length > 14) tr.shift(); }
+    if (l > .7 && !los(f.u, f.v, tu, tv, true)) { let k = tr.length - 1; while (k > 0 && !los(f.u, f.v, tr[k][0], tr[k][1], true)) k--; tu = tr[k][0]; tv = tr[k][1]; l = Math.max(.4, Math.hypot(tu - f.u, tv - f.v)); }
+    if (l > 6) { f.u = tu; f.v = tv; return; }
+    if (l > .35) { const sp = Math.min(run ? 4 : 2.4, .6 + l * 1.8); setClip(f, run ? 'panic' : sp > 2 ? 'jog' : 'walk', Math.max(.8, Math.min(1.5, sp / 1.1))); const u = f.u + (tu - f.u) / l * sp * dd, v = f.v + (tv - f.v) / l * sp * dd; f.u = u; f.v = v; f.yaw = wrapA(f.yaw + wrapA(Math.atan2(tu - f.u, f.v - tv) - f.yaw) * Math.min(1, dd * 8)); f.mv = sp; }
+    else { f.mv = 0; if ((f.ct -= dd) <= 0) { f.ct = rnd(2, 5); const r = Math.random(); f.clipB = r < .3 ? 'point' : r < .5 ? 'talk' : r < .6 ? 'wave' : 'idle'; f.ky = p.yaw + rnd(-1.2, 1.2); } setClip(f, p.st === 'cower' ? 'cower' : f.clipB || 'idle'); f.yaw = wrapA(f.yaw + wrapA((f.ky || 0) - f.yaw) * Math.min(1, dd * 4)); }
+  }
+  // run for the nearer door, then for the street
+  function flee(f, u, v, now) {
+    if (f.kid || f.hid || f.st === 'gone' || f.st === 'flee') return; dropSec(f); dropLane(f); f.fu = u; f.fv = v;
+    if (!now && inside(f) && Math.random() < .28) { f.st = 'cower'; f.T = rnd(3, 9); return; }
+    if (f.has === 'cart') { Mart.left.push([f.cu, f.cv, f.cy, simT + 50, f.n]); if (Mart.left.length > 40) Mart.left.shift(); } f.has = null;
+    const a = Math.abs(f.u - 26.8) + Math.hypot(26.8 - u, 20 - v) * -.35, b = Math.abs(f.u - 31.2) + Math.hypot(31.2 - u, 20 - v) * -.35, o = (f.keen - .5) * 1.8; const far = EDGE.slice().sort((p, q) => (Math.hypot(p[0] - f.u, p[1] - f.v) - Math.hypot(p[0] - u, p[1] - v) * 1.2) - (Math.hypot(q[0] - f.u, q[1] - f.v) - Math.hypot(q[0] - u, q[1] - v) * 1.2))[0];
+    const e = [far[0] + rnd(-1, 1), far[1] + rnd(-.8, .8)], du = a < b ? 26.8 : 31.2; f.run = inside(f) ? [[du + o, 21.1], [du + o, 16.9], e] : [e]; f.st = 'flee'; f.T = 0; f.wp = null; f.gh = 0;
+  }
+  Mart.flee = flee;
+
+  // ================= the staff at work
+  Mart.dirty = new Set();
+  const spotNear = s => { const c = nearFree(s.u, s.v, true); return walkable(s.u, s.v, true) ? [s.u, s.v] : [cu(c), cv(c)]; };
+  function staff(f, dd, t) {
+    if (f.st === 'hid' || f.st === 'ride') return;
+    if (f.st === 'gone') { if ((f.T -= dd) <= 0) { f.hid = false; f.st = f.pts ? 'post' : 'stock'; f.stage = 'look'; f.box = false; newLook(f); f.u = 15; f.v = 46; f.wp = null; } return; }
+    if (f.st === 'cower') { f.T -= dd; setClip(f, 'cower'); f.mv = 0; if (f.T <= 0) { f.st = f.pts ? 'post' : 'stock'; f.wp = null; } return; }
+    if (f.st === 'watch') { f.T -= dd; stand(f, f.u, f.v, Math.atan2(f.look[0] - f.u, f.v - f.look[1]), f.clipB || 'idle', dd); if (f.T <= 0) { f.st = f.pts ? 'post' : 'stock'; f.wp = null; } return; }
+    if (f.st === 'resp') { f.T -= dd; const q = f.chase && pp(), a = q ? [q.x - M.X0, M.Z0 - q.z] : f.goal; if (f.T <= 0) { f.st = 'post'; f.chase = false; return; } if (go(f, a[0], a[1], dd, 3.3, 1.9)) { if (f.chase) { const d = Mart.promote(f); if (d) { d.mind.mode = 'respond'; d.mind.goal = [q.x, q.z]; d.mind.t = 20; d.mind.alertT = simT + 3; say(d, 'cop', true); } f.chase = false; } else stand(f, f.u, f.v, Math.atan2(a[0] - f.u, f.v - a[1]), 'point', dd); } else setClip(f, 'run', 1); return; }
+    if (f.st === 'post') {
+      const P = f.pts[f.pi]; if (!f.there) { const l = Math.hypot(P[0] - f.u, P[1] - f.v), near = l < 6 && los(f.u, f.v, P[0], P[1], true); if (l > .3) { if (near && l < 3) { walkClip(f, f.sp); step(f, P[0] - f.u, P[1] - f.v, dd, Math.min(f.sp, .4 + l * 1.5)); f.gh = 1; } else go(f, P[0], P[1], dd, f.sp, .3); return; } f.there = true; f.T = P[4] * rnd(.7, 1.3); f.ct = 0; f.clipB = P[3][0]; }
+      if (Math.hypot(P[0] - f.u, P[1] - f.v) > 1.6) { f.there = false; return; }
+      if (f.lane) { const l = f.lane; stand(f, P[0], P[1], P[2], l.busy && l.left > 0 ? 'scan' : l.busy ? 'type' : l.q.length ? 'idle' : 'idle', dd); return; }
+      if ((f.ct -= dd) <= 0) { f.ct = rnd(3, 7); f.clipB = pick1(P[3]); }
+      if (P[3][0] === 'sweep') { f.yaw += dd * .25; f.u += Math.sin(t * .4 + f.i) * dd * .12; stand(f, f.u, f.v, f.yaw, 'sweep', dd); } else stand(f, P[0], P[1], P[2], f.clipB, dd);
+      if ((f.T -= dd) <= 0 && f.pts.length > 1) { f.pi = (f.pi + 1) % f.pts.length; f.there = false; f.wp = null; }
+      return;
+    }
+    if (f.st === 'stock') {
+      if (f.stage === 'look') { let best = null, bs = .72; for (const s of SHOP) if (s.units.length + s.fr.length && s.stock < bs && !s.by) { bs = s.stock; best = s; } if (!best && Math.random() < .3) best = pick1(SHOP.filter(s => !s.by && s.units.length)); if (!best) return; f.sec2 = best; best.by = f; f.stage = 'fetch'; const b = pick1(M.boxSpots); f.src = [b[0] + rnd(-.5, .5), 47.6 + f.keen * .5]; f.T = 0; }
+      if (f.stage === 'fetch') { if (go(f, f.src[0], f.src[1], dd, f.sp * 1.1, .4)) { stand(f, f.u, f.v, S, 'shelve', dd); if ((f.T += dd) > 2) { f.box = true; f.stage = 'carry'; f.dst = spotNear(f.sec2); f.T = 0; } } return; }
+      if (f.stage === 'carry') { if (go(f, f.dst[0], f.dst[1], dd, f.sp, .5)) { f.stage = 'fill'; f.T = 0; f.box = false; f.floor = [f.u + Math.sin(f.sec2.yaw + E) * .55, f.v - Math.cos(f.sec2.yaw + E) * .55]; } return; }
+      if (f.stage === 'fill') { const s = f.sec2; stand(f, f.dst[0], f.dst[1], s.yaw, 'shelve', dd); f.T += dd; const n = Math.max(s.units.length, s.fr.length), a = Math.ceil(s.stock * n); s.stock = Math.min(1, s.stock + dd / 9); if (Math.ceil(s.stock * n) !== a) Mart.dirty.add(s); if (f.T > 10) { s.by = null; f.sec2 = null; f.floor = null; f.stage = 'look'; } }
+    }
+  }
+  function dropJob(f) { if (f.sec2) { f.sec2.by = null; f.sec2 = null; } f.floor = null; f.box = false; if (!f.pts) f.stage = 'look'; f.there = false; }
+
+  // ================= what they hear: shots and screams send the customers running and the staff to the floor; security comes
+  Mart.hear = function (p, r, kind) {
+    if (!Mart.ready || !Mart.on || !p) return; const u = p.x - M.X0, v = M.Z0 - p.z; if (u < -40 || u > 98 || v < -40 || v > 98) return;
+    const panic = /shot|boom|bang|scream/.test(kind), R = panic ? Math.max(r, kind === 'boom' ? 60 : kind === 'shot' ? 44 : 26) : Math.min(14, r * 1.1), src = u > 1.8 && u < 56.2 && v > 19.8 && v < 50.2;
+    if (panic && src) Mart.panicT = simT;
+    for (const f of L) {
+      if (f.hid || f.kid || f.st === 'live' || f.st === 'flee' || f.st === 'gone' || f.st === 'resp' || f.st === 'ride' || f.st === 'hid') continue; const l = Math.hypot(f.u - u, f.v - v), R1 = inside(f) !== src ? R * .5 : R; if (l > R1) continue;
+      if (f.kind === 0) { if (panic) flee(f, u, v); else if (l < 9 && f.st !== 'line' && f.st !== 'cower' && f.st !== 'watch') { f.was = f.st; f.st = 'watch'; f.T = rnd(3, 6); f.look = [u, v]; f.clipB = Math.random() < .4 ? 'film' : 'idle'; } }
+      else if (panic || (/fight|ko/.test(kind) && l < 16)) { if (f.ty === TI.security) { f.st = 'resp'; f.goal = [u + rnd(-1, 1), v + rnd(-1, 1)]; f.T = 14; f.chase = !!(player && (player.fightT > 0 || simT < (player.wantedT || 0) || heldWpn())); f.wp = null; } else if (panic && l < R1 * .8) { dropJob(f); f.st = 'cower'; f.T = rnd(7, 15); } }
+      else if (l < 8 && f.st === 'post' && !f.lane) { f.st = 'watch'; f.T = rnd(2, 5); f.look = [u, v]; f.clipB = 'idle'; f.there = false; }
+    }
+  };
+  Mart.hearing = (u, v) => { const c = camera.position; return Math.hypot(c.x - X(u), c.z - Z(v)); };
+
+  // ================= a copy becomes a real person, and a copy again
+  const awake = d => { for (const b of d.list) world.addBody(b); for (const j of d.joints) world.addConstraint(j); for (const c of d.noHit) world.addConstraint(c); d.dorm = false; d.far = false; if (d.model) d.model.visible = true; };
+  const whole = d => !d.cuts.length && !PART_NAMES.some(n => d.lost[n]);
+  function evict() { const q = pp(); if (!q) return false; let best = null, bs = 2.5; for (const d of Mart.live) { if (d.deceased || d.dead || !d.active || !whole(d) || (grab && grab.d === d) || d.hold || (d.ai && d.ai.order)) continue; const p = d.parts.pelvis.position, l = Math.hypot(p.x - q.x, p.z - q.z); if (l > bs) { bs = l; best = d; } } if (!best) return false; Mart.demote(best); return true; }
+  // each person's own clothes colours on the real one too
+  const RECOL = `vec3 fwCol(vec3 c, vec4 t) { float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)), s = (mx - mn) / max(mx, 1e-4);
+    float skin = step(c.g, c.r) * step(c.b, c.g) * smoothstep(.012, .03, mx) * smoothstep(1.08, 1.3, c.r / max(c.g, 1e-4)) * smoothstep(.18, .3, s), k = (1. - skin) * smoothstep(.02, .05, mx), a = cos(t.x), b = sin(t.x);
+    vec3 ax = vec3(.57735), h = max(c * a + cross(ax, c) * b + ax * dot(ax, c) * (1. - a), 0.); h = mix(h, h * t.yzw, 1. - smoothstep(.15, .3, s)); return mix(c, h, k); }`;
+  function dressAs(d, f) {
+    const m = d.model; if (!m) return; const K0 = MODELS[d.look.role]; if (!K0) return;
+    if (!d.fwKit) { const mat = K0.mat.clone(); mat.side = K0.mat.side; groundAO(mat, .3); const o = mat.onBeforeCompile, U1 = { value: new THREE.Vector4(0, 1, 1, 1) }; mat.onBeforeCompile = sh => { o(sh); sh.uniforms.fwT = U1; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 fwT; ' + RECOL).replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb = fwCol(diffuseColor.rgb, fwT);'); }; mat.customProgramCacheKey = () => 'gaofw'; const K = Object.create(K0); K.mat = mat; d.fwKit = { K, U1 }; }
+    d.fwKit.U1.value.set(f.tint[0], f.tint[1], f.tint[2], f.tint[3]); m.userData.kit = d.fwKit.K; m.material = d.fwKit.K.mat;
+  }
+  Mart.promote = function (f) {
+    if (f.d) return f.d; if (!Mart.ready || f.hid || f.kid || f.st === 'gone' || f.st === 'ride') return null; const t = T[f.ty]; if (!MODELS[t.r]) return null;
+    if (Mart.live.size >= 9 && !evict() && Mart.live.size >= 16) return null;
+    const pool = Mart.pool[t.r] || (Mart.pool[t.r] = []), wx = X(f.u), wz = Z(f.v), run = f.st === 'flee' || f.st === 'resp', cow = f.st === 'cower'; let d = pool.pop(); while (d && (!dummies.includes(d) || d.dead || d.deceased)) d = pool.pop();
+    if (!d) { NEXT_ROLE.r = t.r; try { d = new Dummy(wx, 0, wz, f.yaw); } finally { NEXT_ROLE.r = null; } d.crowdMade = true; Mart.made++; } else { awake(d); if (d.ko || !d.active || d.avg() < 95 || d.blood < 100) d.revive(); }
+    if (d.model) dressAs(d, f);
+    const A = AI.of(d); if (!f.name) f.name = pick1(CROWD_FIRST) + ' ' + pick1(CROWD_LAST); A.name = f.name; A.voice = AI_VOICES[Math.floor(f.keen * 97) % AI_VOICES.length]; A.pitch = (f.ty === TI.senior ? .86 : 1) + (f.keen - .5) * .3; A.rate = (f.ty === TI.senior ? .88 : .95) + f.keen * .12;
+    const doing = f.kind === 1 ? f.where : f.st === 'line' ? 'queueing at the till' : f.st === 'browse' && f.sec ? `picking ${f.sec.name}` : f.st === 'flee' || cow ? 'scared by what just happened' : f.paid ? 'on the way home with the shopping' : 'shopping';
+    f.doing = `at the Freshway supermarket, ${doing}`; f.bio = `${t.bio}; right now ${doing}`; if (!f.job) f.job = t.title;
+    dropLane(f); if (f.kind === 1) { if (f.sec2) dropJob(f); }
+    d.fan = f; f.d = d; f.st0 = f.st; f.st = 'live'; f.mv = 0; Mart.live.add(d); d.mind.mode = 'stad'; d.mind.t = 60; d.mind.stuckT = 0; d.lp = null; d.job = f.ty === TI.cashier || f.ty === TI.manager ? { def: { act: 'type', tool: null }, carry: false, spot: null } : null;
+    Lab.put(d, wx, 0, wz, f.yaw); d.setState('up'); d.plantFeet && d.plantFeet(); if (run || cow) Mind.flee(d, wx - Math.sin(f.yaw) * 5, wz - Math.cos(f.yaw) * 5, 6);
+    return d;
+  };
+  Mart.demote = function (d) {
+    const f = d.fan; Mart.live.delete(d); if (!f) return; const p = d.parts.pelvis.position, fl = d.mind && d.mind.mode === 'flee'; Stad.rest(d); d.fan = null; f.d = null; (Mart.pool[T[f.ty].r] || (Mart.pool[T[f.ty].r] = [])).push(d);
+    f.u = p.x - M.X0; f.v = M.Z0 - p.z; f.wp = null; f.gh = 0; const was = f.st0; f.st0 = null; if (!walkable(f.u, f.v, true)) { const c = nearFree(f.u, f.v, true); if (c >= 0) { f.u = cu(c); f.v = cv(c); } else { f.u = 29; f.v = 23; } }
+    if (f.kind === 1) { f.st = f.pts ? 'post' : 'stock'; if (!f.pts) f.stage = 'look'; f.there = false; return; }
+    if (fl || was === 'flee' || was === 'cower') { f.st = 'shop'; flee(f, f.u + rnd(-3, 3), f.v + 3, true); return; }
+    if (was === 'line') { f.todo = 0; if (!toLine(f)) { f.todo = 1; nextSection(f); } } else if (was === 'browse' || was === 'shop' || was === 'watch' || !was) { if (f.sec) f.st = 'shop'; else nextSection(f); } else f.st = was;
+  };
+  // the real ones' own minds: stay at work or by the shelf, look at you when you are close; security deals with trouble
+  Mart.think = function (d, dt) {
+    const f = d.fan, Mi = d.mind, q = pp(), pel = d.parts.pelvis.position; Mi.t = 60; d.want.speed = 0; if (!f) { Mi.mode = 'idle'; return; } Mi.working = false;
+    const dist = q ? Math.hypot(q.x - pel.x, q.z - pel.z) : 1e9;
+    if (f.ty === TI.security && player && !player.dead && (player.fightT > 0 || simT < (player.wantedT || 0)) && dist < 30) { Mi.mode = 'respond'; Mi.goal = [q.x, q.z]; Mi.t = 12; Mi.alertT = simT + 3; d.sayT = 0; say(d, 'cop', true); return; }
+    if (f.kind === 1 && f.pts) { const P = f.pts[f.pi], du = P[0] - f.u, dv = P[1] - f.v, l = Math.hypot(du, dv); if (l > .7) { const w = Mart.way(d, P[0], P[1]); if (w) { Mind.steer(d, w[0], w[1], dt); d.want.speed = Math.min(1.5, .5 + l); return; } } d.faceTo = P[2]; Mi.working = !!(f.lane && f.lane.busy && f.lane.left > 0) || f.ty === TI.manager; if (f.lane && f.lane.busy) { if (dist < 3 && Mi.lookT <= 0 && Math.random() < .02) { const h = player.parts.head.position; Mind.glance(d, h.x, h.y, h.z, 1); } return; } }
+    if (dist < 4) { const h = player.parts.head.position; if (Mi.lookT <= 0) Mind.glance(d, h.x, h.y, h.z, .5); d.faceTo = Math.atan2(q.x - pel.x, q.z - pel.z); }
+  };
+  // which way a real person should step to get to (u, v)
+  Mart.way = function (d, u, v) { const p = d.parts.pelvis.position, a = p.x - M.X0, b = M.Z0 - p.z; if (Math.hypot(u - a, v - b) < 1.4) return [u - a, b - v]; const F = field(u, v, true); if (!F) return null; const w = ahead(F, a, b, true); return w ? [w[0] - a, b - w[1]] : null; };
+  // anyone real who walks in here (the police, someone following you) goes round the shelves instead of into them
+  Mart.route = function (d, dx, dz) {
+    const p = d.parts.pelvis.position, a = p.x - M.X0, b = M.Z0 - p.z; let u = a + dx, v = b - dz; if (!Mart.on || dx * dx + dz * dz < 2.2 || cell(a, b) < 0 || los(a, b, u, v, true)) return null;
+    u = clamp(Math.round(u / 1.05) * 1.05, -5, 63); v = clamp(Math.round(v / 1.05) * 1.05, -3.4, 62); const F = field(u, v, true), w = F && ahead(F, a, b, true); return w ? [w[0] - a, b - w[1]] : null;
+  };
+  Mart.fleeDir = function (d) { const p = d.parts.pelvis.position, a = p.x - M.X0, b = M.Z0 - p.z; if (!(a > 1.8 && a < 56.2 && b > 19.5 && b < 50.2)) return null; const du = Math.abs(a - 26.8) < Math.abs(a - 31.2) ? 26.8 : 31.2; return Mart.way(d, du, 16.6); };
+  Mart.home = function (d) { const f = d.fan; d.revive(); Lab.put(d, X(f.u), 0, Z(f.v), f.yaw); d.mind.mode = 'stad'; d.mind.t = 60; };
+  function downed() { Mart.down++; toast(`☠ People down: ${Mart.down + Fans.down}`); }
+  // someone new takes the place of anyone who died
+  const replaced = f => { dropSec(f); dropLane(f); dropJob(f); f.d = null; f.st0 = null; f.st = 'gone'; f.hid = true; f.has = null; f.T = rnd(60, 120); f.name = null; };
+  Mart.kill = function (f, au, av) { if (f.hid || f.kid) return; const yaw = au != null ? Math.atan2(f.u - au, av - f.v) + Math.PI : Math.random() * TAU; Mart.corpses.push({ ty: f.ty, u: f.u, v: f.v, y: 0, yaw, clip: pick1(['deadB', 'deadF', 'deadS']), sc: f.sc, tint: f.tint, ph: 0, rate: 1 }); if (Mart.corpses.length > 60) Mart.corpses.shift(); replaced(f); downed(); };
+  Mart.lay = function (d) { const pel = d.parts.pelvis.position, hd = d.parts.head.position, w = d.parts.chest.quaternion.vmult(new CANNON.Vec3(0, 0, 1)), hx = hd.x - pel.x, hz = hd.z - pel.z, f = d.fan; let clip, yaw; if (w.y > .5) { clip = 'deadB'; yaw = Math.atan2(-hx, -hz); } else if (w.y < -.5) { clip = 'deadF'; yaw = Math.atan2(hx, hz); } else { clip = 'deadS'; yaw = Math.atan2(hz, -hx); } Mart.corpses.push({ ty: f.ty, u: pel.x - M.X0, v: M.Z0 - pel.z, y: Math.max(0, pel.y - .16), yaw, clip, sc: f.sc, tint: f.tint, ph: 0, rate: 1 }); if (Mart.corpses.length > 60) Mart.corpses.shift(); };
+  Mart.bodies = function () {
+    const q = pp();
+    for (const d of [...Mart.live]) {
+      const f = d.fan; if (!dummies.includes(d) || d.dead) { Mart.live.delete(d); if (f) replaced(f); continue; }
+      if (d.deceased) { Mart.live.delete(d); d.fanDied = simT; d.fan = Object.assign({}, f, { st: 'empty', d: null }); Mart.dead.push(d); replaced(f); downed(); continue; }
+      const p = d.parts.pelvis.position, l = q ? Math.hypot(p.x - q.x, p.z - q.z) : 1e9; if (d.mind.mode === 'idle' && d.active && !d.ko) { d.mind.mode = 'stad'; d.mind.t = 60; }
+      const calm = d.mind.mode === 'stad' && d.state === 'up' && whole(d) && d.avg() > 92 && !(d.ai && (d.ai.order || d.ai.busy)) && !(grab && grab.d === d) && !d.hold, gone = d.mind.mode === 'flee' && l > 20 && d.active;
+      if ((calm && l > 4.2) || gone || (l > 70 && d.active && whole(d))) Mart.demote(d);
+    }
+    while (Mart.dead.length > 8) { const i = Mart.dead.findIndex(d => simT - d.fanDied > 6 && !(grab && grab.d === d) && whole(d)); if (i < 0) { if (Mart.dead.length > 16) { const d = Mart.dead.shift(); d.remove(); continue; } break; } const d = Mart.dead.splice(i, 1)[0]; if (dummies.includes(d)) { Mart.lay(d); d.remove(); } }
+    for (let i = Mart.left.length - 1; i >= 0; i--) if (Mart.left[i][3] < simT) Mart.left.splice(i, 1);
+  };
+  // ---- talking, bullets, fists and blades, blasts: the ones they reach become real first
+  Mart.nearTalk = function (q, cp, fw, bs) {
+    if (!Mart.on) return null; const fl = Math.hypot(fw.x, fw.z) || 1; let best = null, bsc = bs;
+    for (const f of L) { if (f.hid || f.kid || f.d || f.st === 'gone' || f.st === 'ride') continue; const x = X(f.u), z = Z(f.v), dist = Math.hypot(x - q.x, z - q.z); if (dist > AI_RANGE || Math.abs(q.y - .95) > 2.2) continue; const vx = x - cp.x, vz = z - cp.z, vl = Math.hypot(vx, vz) || 1, ang = Math.acos(Math.max(-1, Math.min(1, (vx * fw.x + vz * fw.z) / (vl * fl)))); if (ang > 1.1 && dist > 3) continue; const sc = dist * (1 + ang * 2.5); if (sc < bsc) { bsc = sc; best = f; } }
+    return best ? Mart.promote(best) : null;
+  };
+  Mart.shot = function (o, dir, range, best) {
+    if (!Mart.on) return null; const lim = best ? best.dist : range, ox = o.x, oy = o.y, oz = o.z, ux = dir.x, uy = dir.y, uz = dir.z; let hit = null, hs = lim;
+    for (const f of L) { if (f.hid || f.d || f.st === 'gone' || f.st === 'ride') continue; const x = X(f.u), z = Z(f.v), h = (f.st === 'cower' ? 1 : 1.6) * f.sc, rx = ox - x, ry = oy - .1, rz = oz - z, b = uy * h, c = h * h, dd = ux * rx + uy * ry + uz * rz, e = h * ry, den = c - b * b; let w = den > 1e-6 ? (e - b * dd) / den : 0; w = Math.max(0, Math.min(1, w)); const s = b * w - dd; if (s < 0 || s > hs) continue; const a = rx + s * ux, g = ry + s * uy - w * h, k = rz + s * uz; if (a * a + g * g + k * k < .078) { hs = s; hit = f; } }
+    if (!hit || hit.kid) return null; const d = Mart.promote(hit); if (!d) { Mart.kill(hit, ox - M.X0, M.Z0 - oz); return null; }
+    let pb = null, pd = 1e9, ps = hs; for (const n of PART_NAMES) { const b2 = d.parts[n]; if (!b2 || b2.lost) continue; const p = b2.position, vx = p.x - ox, vy = p.y - oy, vz = p.z - oz, s = vx * ux + vy * uy + vz * uz; if (s <= 0) continue; const q2 = (vx - s * ux) ** 2 + (vy - s * uy) ** 2 + (vz - s * uz) ** 2; if (q2 < pd) { pd = q2; pb = b2; ps = s; } }
+    if (!pb) return null; ps = Math.max(.05, ps - .08); return { point: new THREE.Vector3(ox + ux * ps, oy + uy * ps, oz + uz * ps), n: dir.clone().negate(), body: pb, dist: ps };
+  };
+  let rT = -1, rX = 0, rZ = 0;
+  Mart.reach = function (c, fx, fz, r, force) {
+    if (!Mart.on || (!force && Fans.armed !== simT)) return; if (simT - rT < .12 && Math.abs(c.x - rX) + Math.abs(c.z - rZ) < .2) return; rT = simT; rX = c.x; rZ = c.z; if (!M.near(c.x, c.z, 8)) return; const C = [];
+    for (const f of L) { if (f.hid || f.kid || f.d || f.st === 'gone' || f.st === 'ride') continue; const dx = X(f.u) - c.x, dz = Z(f.v) - c.z, al = dx * fx + dz * fz, sd = Math.abs(dx * fz - dz * fx); if (al < -.1 || al > r || sd > .75 || Math.abs(1.4 - c.y) > 1.4) continue; C.push([al + sd, f]); }
+    C.sort((a, b) => a[0] - b[0]); for (let i = 0; i < Math.min(2, C.length); i++) Mart.promote(C[i][1]);
+  };
+  Mart.blast = function (p, R) { if (!Mart.on || !M.near(p.x, p.z, 30)) return; const near = []; for (const f of L) { if (f.hid || f.kid || f.d || f.st === 'gone' || f.st === 'ride') continue; const l = Math.hypot(X(f.u) - p.x, Z(f.v) - p.z); if (l < R) near.push([l, f]); } near.sort((a, b) => a[0] - b[0]); near.forEach(([l, f], i) => { if (i < 7) Mart.promote(f); else if (l < R * .7) Mart.kill(f, p.x - M.X0, M.Z0 - p.z); }); };
+
+  // ================= drawing
+  const WARM = [], MESH = [], U = { t: { value: 0 }, bones: { value: null } }; let CL = null;
+  const grp = Mart.group = new THREE.Group(); scene.add(grp); grp.visible = false;
+  Mart.load = function (loader, src) { Mart.loader = loader; Mart.src = src; };
+  Mart.want = function () { if (Mart.loading || Mart.ready || !Mart.loader) return; Mart.loading = true; Mart.loader.loadAsync(Mart.src('mart')).then(g => Mart.build(g)).catch(e => { console.warn('the supermarket people are not loaded', e); Mart.failed = true; }); };
+  const tinted = m => { const o = m.onBeforeCompile, k = m.customProgramCacheKey; m.onBeforeCompile = sh => { o(sh); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 fanTint; varying vec4 vFwT;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vFwT = fanTint;'); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vFwT; ' + RECOL).replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = fwCol(diffuseColor.rgb, vFwT);'); }; m.customProgramCacheKey = () => k() + 't'; return m; };
+  Mart.build = function (g) {
+    const sc = {}; for (const s of g.scenes) sc[s.name] = s;
+    for (const t of T) if (sc[t.r + '|full'] && !MODELS[t.r]) { try { sc[t.r + '|full'].traverse(o => { if (o.isBone) o.name = o.name.replace(/_\d+$/, ''); }); MODELS[t.r] = kitFrom({ scene: sc[t.r + '|full'] }); for (const d of dummies) if (d.look.role === t.r) dress(d); } catch (e) { console.warn('supermarket model', t.r, e); } }
+    const K = MODELS.fw_shopper || MODELS.varsity, A = FAN_ANIM.build(THREE, K); CL = Mart.CL = A.clips; U.bones.value = A.tex;
+    T.forEach((t, ty) => {
+      MESH[ty] = []; ['l0', 'l1', 'l2c', 'l3p'].forEach((lod, i) => {
+        const s = t.k === 'cashier' && i === 1 ? null : sc[t.r + '|' + lod]; let sk = null; // (the cashier's second one has a broken skin: the first is used in its place)
+        if (s) s.traverse(o => { if (o.isSkinnedMesh && !sk) sk = o; }); if (!sk) { MESH[ty].push(null); return; }
+        const geo = FAN_ANIM.prep(THREE, sk), rigid = i > 1; if (rigid) FAN_ANIM.rigidify(THREE, geo); for (const nm of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv', 'color', 'skinIndex', 'skinWeight', 'fanBone'].includes(nm)) geo.deleteAttribute(nm);
+        const cap = Math.min(t.n + 6, i === 0 ? 6 : i === 1 ? 30 : t.n + 6) + (i === 2 ? 14 : 0), ia = () => new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(THREE.DynamicDrawUsage); geo.setAttribute('fanAnim', ia()); geo.setAttribute('fanTint', ia());
+        const bm = rigid || sk.material.map ? sk.material : MODELS[t.r] ? MODELS[t.r].mat : sk.material, m = new THREE.InstancedMesh(geo, tinted(FAN_ANIM.material(THREE, bm, U, rigid, rigid, rigid)), cap);
+        m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.castShadow = m.receiveShadow = false; m.count = 0; m.visible = false; m.cap = cap; m.name = 'mart_' + t.k + i; grp.add(m); MESH[ty].push(m);
+      });
+    });
+    for (const f of L) f.ph = Math.random() * 40; Mart.ready = true; Mart.loading = false;
+    // everything the store needs is made ready before you see it, a little each frame
+    const seenM = new Set(), vis = []; for (const g2 of [grp, M.inner]) g2.traverse(o => { if (o.isMesh) { if (!o.visible) { vis.push(o); o.visible = true; } for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (!seenM.has(m)) { seenM.add(m); if (m.map && !WARM.includes(m.map)) WARM.push(m.map); } } });
+    const v0 = grp.visible, v1 = M.inner.visible; grp.visible = M.inner.visible = true; try { for (const g2 of [grp, M.inner]) { const p = renderer.compileAsync && renderer.extensions.has('KHR_parallel_shader_compile') ? renderer.compileAsync(g2, camera, scene) : renderer.compile(g2, camera, scene); if (p && p.catch) p.catch(() => {}); } } catch (e) {} grp.visible = v0; M.inner.visible = v1; for (const o of vis) o.visible = false; if (U.bones.value) WARM.push(U.bones.value);
+  };
+  // trolleys, baskets, bags and boxes: one mesh each, copied
+  const things = Mart.things = {};
+  {
+    const wire = ctex(128, 128, (g, w) => { g.clearRect(0, 0, w, w); g.fillStyle = 'rgba(214,220,226,1)'; for (let i = 0; i < 8; i++) { g.fillRect(i * 16, 0, 4, w); g.fillRect(0, i * 16, w, 4); } g.fillStyle = '#fff'; g.fillRect(112, 112, 16, 16); });
+    const solid = g => { const a = g.attributes.uv; for (let i = 0; i < a.count; i++) a.setXY(i, .945, .055); return g; }, b = (w, h, d, x, y, z, rx = 0, ry = 0, rz = 0) => solid(bx(w, h, d, x, y, z, rx, ry, rz));
+    const pl = (w, h, x, y, z, rx, ry) => { const g = place(new THREE.PlaneGeometry(w, h), x, y, z, 1, 1, 1, rx, ry); const a = g.attributes.uv; for (let i = 0; i < a.count; i++) a.setXY(i, a.getX(i) * .84, .13 + a.getY(i) * Math.min(.84, h * 1.3)); return g; };
+    const lm = (o, k) => { const m = new THREE.MeshLambertMaterial(o); m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * .32;'); }; m.customProgramCacheKey = () => 'fwthing' + k; return m; };
+    const CH = 0xd4dae0, OR = 0xf07a1a, GR = 0x2f9a3c, cart = [];
+    // (front is +z, the handle is at the back)
+    for (const s of [-1, 1]) cart.push([b(.03, .03, .98, s * .27, .95, .02), CH], [b(.028, .62, .028, s * .26, .64, -.44, .12), CH], [b(.03, .03, .95, s * .25, .24, 0), CH], [b(.028, .3, .028, s * .22, .38, .34, -.3), CH], [pl(.92, .44, s * .27, .73, .02, 0, s * Math.PI / 2), 0xffffff]);
+    cart.push([b(.62, .045, .045, 0, 1.03, -.53), OR], [b(.62, .05, .05, 0, 1.03, -.53), GR], [b(.56, .03, .03, 0, .95, .5), CH], [b(.54, .02, .03, 0, .95, -.45), CH], [pl(.54, .44, 0, .73, .5, 0, 0), 0xffffff], [pl(.54, .4, 0, .72, -.45, 0, 0), 0xffffff], [pl(.54, .94, 0, .52, .02, -Math.PI / 2, 0), 0xffffff], [pl(.48, .9, 0, .25, .02, -Math.PI / 2, 0), 0xffffff], [b(.4, .16, .012, 0, .75, .515), GR], [b(.3, .06, .014, 0, .75, .518), 0xf6f6f0]);
+    for (const s of [-1, 1]) cart.push([b(.028, .1, .028, s * .27, .99, -.49, .5), CH]); for (const [x, z] of [[-.24, .42], [.24, .42], [-.24, -.42], [.24, -.42]]) cart.push([solid(place(new THREE.CylinderGeometry(.06, .06, .035, 10), x, .06, z, 1, 1, 1, 0, 0, Math.PI / 2)), 0x2a2d31], [b(.03, .14, .05, x, .16, z), 0x7a8288]);
+    const far = [[pl(.92, .44, .27, .73, .02, 0, Math.PI / 2), 0xffffff], [pl(.92, .44, -.27, .73, .02, 0, -Math.PI / 2), 0xffffff], [pl(.54, .44, 0, .73, .5, 0, 0), 0xffffff], [pl(.54, .94, 0, .52, .02, -Math.PI / 2, 0), 0xffffff], [b(.62, .05, .05, 0, 1.03, -.53), GR], [b(.5, .03, .9, 0, .22, 0), CH], [b(.4, .16, .012, 0, .75, .515), GR]]; for (const s of [-1, 1]) far.push([b(.03, .6, .03, s * .26, .64, -.44, .12), CH], [b(.05, .12, .05, s * .24, .06, .42), 0x2a2d31], [b(.05, .12, .05, s * .24, .06, -.42), 0x2a2d31]);
+    const load = [], C = [0xe8352a, 0xf2c230, 0x3f9a3a, 0x2f7fd8, 0xf28a1c, 0xf7f2e4, 0x7a4fc0, 0xd8a86a, 0x8cd03a]; [[-.14, .2, .16, .3, .2], [.12, .24, .2, .22, .18], [-.12, -.08, .18, .36, .16], [.13, -.05, .14, .26, .2], [-.13, -.3, .2, .24, .16], [.12, -.3, .18, .3, .18], [0, .38, .3, .16, .12], [.02, .08, .1, .4, .1]].forEach(([x, z, w, h, d], i) => load.push([b(w, h, d, x, h / 2, z, 0, i * .3), C[i % 9]])); load.push([solid(place(new THREE.SphereGeometry(.09, 8, 6), .16, .3, .1)), 0x5fae3c], [solid(place(new THREE.CylinderGeometry(.035, .035, .3, 8), -.02, .28, -.18)), 0xe8f2ff]);
+    const bask = [[b(.4, .02, .28, 0, .01, 0), GR], [b(.42, .2, .02, 0, .1, .14), GR], [b(.42, .2, .02, 0, .1, -.14), GR], [b(.02, .2, .28, .2, .1, 0), GR], [b(.02, .2, .28, -.2, .1, 0), GR], [b(.44, .025, .32, 0, .2, 0), 0x1f7a2c], [b(.02, .2, .02, .19, .3, 0), 0x2a2d31], [b(.02, .2, .02, -.19, .3, 0), 0x2a2d31], [b(.4, .025, .03, 0, .4, 0), 0x2a2d31], [b(.12, .16, .1, -.1, .2, 0), 0xf2c230], [b(.1, .12, .16, .08, .19, .02), 0xe8352a]];
+    const bag = [[b(.28, .34, .17, 0, .17, 0), 0xc99a62], [b(.285, .1, .175, 0, .2, 0), GR], [b(.06, .16, .06, -.06, .4, 0, .2), 0xe0b070], [solid(place(new THREE.SphereGeometry(.07, 7, 5), .06, .37, .02)), 0x5fae3c], [b(.02, .1, .02, .1, .38, 0), 0xc99a62]];
+    const box = [[b(.5, .36, .38, 0, .18, 0), 0xc99a62], [b(.07, .364, .384, 0, .18, 0), 0xe8d0a0], [b(.2, .1, .388, .12, .2, 0), GR]], broom = [[b(.03, 1.35, .03, 0, .75, 0), 0xd8a860], [b(.34, .14, .07, 0, .08, 0), 0x2f7fd8], [b(.32, .05, .06, 0, .02, 0), 0x23262b]], pack = [[b(.12, .2, .09, 0, .1, 0), 0xffffff]];
+    const mk = (n, list, cap, o = {}) => { const m = new THREE.InstancedMesh(bake(list, true), lm(Object.assign({ vertexColors: true }, o), n), cap); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.count = 0; m.visible = false; grp.add(m); things[n] = { m, n: 0, cap, a: m.instanceMatrix.array }; };
+    mk('cart', cart, 170, { map: wire, alphaTest: .4, side: THREE.DoubleSide }); mk('cartF', far, 170, { map: wire, alphaTest: .4, side: THREE.DoubleSide }); mk('load', load, 130); mk('basket', bask, 70); mk('bag', bag, 60); mk('box', box, 16); mk('broom', broom, 1);
+    mk('pack', pack, 40); const pc = new THREE.InstancedBufferAttribute(new Float32Array(120), 3); things.pack.m.instanceColor = pc; things.pack.C = [0xe8352a, 0xf2c230, 0x3f9a3a, 0x2f7fd8, 0xf28a1c, 0xf7f2e4, 0x7a4fc0].map(c => new THREE.Color(c)); for (let i = 0; i < 40; i++) things.pack.m.setColorAt(i, things.pack.C[i % 7]);
+    Mart.cartGeo = things.cart.m.geometry; Mart.boxGeo = things.box.m.geometry; Mart.thingMat = things.box.m.material;
+  }
+  const thing = (n, x, y, z, yaw, sy = 1) => { const q = things[n]; if (q.n >= q.cap) return; const b = q.n++ * 16, A = q.a, c = Math.cos(yaw), s = Math.sin(yaw); A[b] = c; A[b + 1] = 0; A[b + 2] = -s; A[b + 3] = 0; A[b + 4] = 0; A[b + 5] = sy; A[b + 6] = 0; A[b + 7] = 0; A[b + 8] = s; A[b + 9] = 0; A[b + 10] = c; A[b + 11] = 0; A[b + 12] = x; A[b + 13] = y; A[b + 14] = z; A[b + 15] = 1; };
+  const thingM = (n, M4) => { const q = things[n]; if (q.n >= q.cap) return; q.a.set(M4.elements, q.n++ * 16); };
+  Mart.thing = thing; Mart.thingM = thingM;
+
+  // a word now and then from someone near you, over their head
+  const TALK = [['Where did they put the soup?', 'Two for one, not bad!', 'I forgot my list again.', 'Do we still have milk?', 'These avocados are never ripe.', 'Just one more thing...'], ['In my day this was half the price.', 'Is this one low in salt?', 'Such nice young people here.'], ['No, we are not buying that.', 'Stay close, sweetie.', 'Dinner at six, so... pasta?'], ['Can we get sweets? Please?', 'I want the dinosaur ones!', 'Are we done yet?'], ['Noodles again. Fine.', 'My card better work today.', 'Snacks count as dinner, right?'], ['Look at all this cheese!', 'We do not have this at home!', 'How do you say "butter" here?']];
+  Mart.word = function (f, text, T1 = 2.6) { if (Mart.bubs.length > 2 || Mart.bubs.some(b => b.f === f)) return; const el = document.createElement('div'); el.className = 'bub'; el.textContent = text; bubbleBox.append(el); requestAnimationFrame(() => el.classList.add('on')); Mart.bubs.push({ f, el, t: T1 }); };
+  let wordT = 4;
+  function words(dt) {
+    if ((wordT -= dt) < 0 && !(simT - Mart.panicT < 12)) { wordT = rnd(4, 8); const C = []; for (const f of L) { if (f.hid || f.d || f.st === 'gone' || f.st === 'flee') continue; const l = Mart.hearing(f.u, f.v); if (l < 8 && l > 1.2) C.push(f); } const f = C.length && pick1(C); if (f) Mart.word(f, f.kind ? pick1((JOB_LINES[T[f.ty].r] || {}).hi || ['Hello!']) : pick1(TALK[f.ty])); }
+    for (let i = Mart.bubs.length - 1; i >= 0; i--) { const b = Mart.bubs[i]; b.t -= dt; if (b.t < 0 || b.f.d || b.f.hid || !Mart.on) { b.el.classList.remove('on'); if (b.t < -.4 || b.f.d || !Mart.on) { b.el.remove(); Mart.bubs.splice(i, 1); } continue; } V3.set(X(b.f.u), 1.95 * b.f.sc - (b.f.st === 'cower' ? .7 : 0), Z(b.f.v)).project(camera); if (V3.z > 1 || Math.abs(V3.x) > 1.05 || Math.abs(V3.y) > 1.05) { b.el.style.visibility = 'hidden'; continue; } b.el.style.visibility = ''; b.el.style.transform = `translate(${((V3.x + 1) / 2 * innerWidth).toFixed(1)}px,${((1 - V3.y) / 2 * innerHeight).toFixed(1)}px) translate(-50%,-100%)`; }
+  }
+
+  const FR = new THREE.Frustum(), PM = new THREE.Matrix4(), PL = new Float32Array(24); let bodT = 0, doorT = 0, frN = 0, acc = 0, bumpT = 0, spareT = 3; const OB = [];
+  Mart.frame = function (dt, t) {
+    const c = camera.position, au = c.x - M.X0, av = M.Z0 - c.z, D = Mart.d = Math.hypot(Math.max(0, -au, au - 58), Math.max(0, -av, av - 58)), near = D < (coarse ? 50 : 70);
+    if (M.inner.visible !== near) M.inner.visible = near; const mid = D < 130; if (M.fruit.visible !== mid) { M.fruit.visible = mid; M.lines.visible = mid; }
+    if (!Mart.ready) { if (D < 320 && window.__modelsDone && !Mart.failed) Mart.want(); return; }
+    Mart.on = D < 190; if (!Mart.on) { if (grp.visible) { grp.visible = false; Mart.sleep(); } if (D < 320 && WANT.size) solveSome(1); return; } grp.visible = true; U.t.value = t;
+    if (!Mart.seeded) { Mart.seed(); for (const f of CUST) if (f.sec) field(f.tu, f.tv, false); for (const p of [IN, IN2, OUT, OUT2]) field(p[0], p[1], false); }
+    if (WARM.length) { try { renderer.initTexture(WARM.pop()); } catch (e) {} } solveSome(coarse ? 1 : 2);
+    const q = pp(), qu = q ? q.x - M.X0 : 1e9, qv = q ? M.Z0 - q.z : 1e9, onF = q && !player.inCar && q.y < 2.2 && q.y > 0 && player.state === 'up';
+    if ((bodT -= dt) < 0) { bodT = .5; Mart.bodies(); }
+    for (const d of Mart.live) { const f = d.fan, p = d.parts.pelvis.position; if (f) { f.u = p.x - M.X0; f.v = M.Z0 - p.z; f.yaw = d.yaw; } }
+    // everyone's own business (further away, every third frame with the time saved up)
+    frN++; acc += dt; if (D < 45 || frN % 3 === 0) {
+      const dd = Math.min(.12, acc); acc = 0; OB.length = 0; if (onF) OB.push([qu, qv, .62]); if (Mart.solid) Mart.solid(OB); spread(dd, OB);
+      for (const f of L) { if (f.st === 'live') continue; f.mv = f.mv > 0 ? .001 : 0; if (f.kid) kid(f, dd); else if (f.kind === 0) customer(f, dd, t); else staff(f, dd, t);
+        // the trolley goes ahead of them, and waits beside them while they look at the shelf
+        if (f.has === 'cart' && !f.park) { const k = Math.min(1, dd * 9), tu = cartU(f), tv = cartV(f); f.cu += (tu - f.cu) * k; f.cv += (tv - f.cv) * k; f.cy = wrapA(f.cy + wrapA(f.yaw - f.cy) * k); } }
+      // you run into someone: they are a real person at once
+      if ((bumpT -= dd) < 0 && onF) { const v = player.parts.pelvis.velocity, sp = Math.hypot(v.x, v.z); if (sp > 4.2) for (const f of L) { if (f.hid || f.kid || f.d || f.st === 'gone' || f.st === 'ride') continue; const x = f.u - qu, y = f.v - qv; if (x * x + y * y < .5 && x * v.x - y * v.z > 0) { bumpT = .35; Mart.promote(f); break; } } }
+      if ((spareT -= dd) < 0 && D < 20 && Mart.live.size < 5) { spareT = .8; for (const r of ['fw_shopper', 'fw_cashier', 'fw_shopper', 'fw_security', 'fc_mum']) { const P = Mart.pool[r] || (Mart.pool[r] = []); if (MODELS[r] && P.length < (r === 'fw_shopper' ? 2 : 1)) { NEXT_ROLE.r = r; let d; try { d = new Dummy(X(-3), 0, Z(-3), 0); } finally { NEXT_ROLE.r = null; } d.crowdMade = true; Mart.made++; d.mind.mode = 'stad'; Stad.rest(d); P.push(d); break; } } }
+    }
+    for (const s of Mart.dirty) { M.show(s); Mart.dirty.delete(s); break; }
+    if ((doorT -= dt) < 0) { doorT = .12; for (const Dr of M.doors) { let g = 0; if (onF && Math.abs(qu - Dr.u) < 2 && Math.abs(qv - 19.8) < 2.6) g = 1; if (!g) for (const f of L) if (!f.hid && f.st !== 'gone' && f.st !== 'post' && Math.abs(f.u - Dr.u) < 1.9 && Math.abs(f.v - 19.8) < 2.3) { g = 1; break; } if (!g) for (const d of dummies) { if (d.dorm || d.player) continue; const p = d.parts.pelvis.position; if (Math.abs(p.x - X(Dr.u)) < 1.9 && Math.abs(p.z - Z(19.8)) < 2.3) { g = 1; break; } } if (g) Dr.hold = simT + .9; const was = Dr.goal; Dr.goal = simT < Dr.hold ? 1 : 0; if (was !== Dr.goal && Mart.hearing(Dr.u, 19.8) < 16) noise(.35, 'bandpass', 500, 900, .05, 1.2); } }
+    if (Mart.day) Mart.day(dt, t, qu, qv, onF);
+    // ---- the copies you can see
+    for (const n in things) things[n].n = 0;
+    PM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); FR.setFromProjectionMatrix(PM); FR.planes.forEach((P, i) => { PL[i * 4] = P.normal.x; PL[i * 4 + 1] = P.normal.y; PL[i * 4 + 2] = P.normal.z; PL[i * 4 + 3] = P.constant; });
+    const cin = au > 1.9 && au < 56.1 && av > 19.4 && av < 50.1 && c.y < 7.2, cback = cin && av > 43.3, r0 = coarse ? 9 : 22, r1 = coarse ? 90 : 170, r2 = coarse ? 900 : 2600, CNT = T.map(() => [0, 0, 0, 0]);
+    const seen = (u, v) => { const x = X(u), z = Z(v); for (let i = 0; i < 24; i += 4) if (PL[i] * x + PL[i + 1] * .9 + PL[i + 2] * z + PL[i + 3] < -1.15) return -1; const du = u - au, dv = v - av, l2 = du * du + dv * dv, pin = u > 1.9 && u < 56.1 && v > 19.5 && v < 50.2;
+      if (pin) { if (!cin && (av > 19.4 || l2 > 2600 || v > 40)) return -1; if (cin && (v > 43.3) !== cback && l2 > 260) return -1; } else if (cin ? l2 > 2000 || v > 50 : l2 > 22000) return -1; return l2; };
+    const put = (ty, f, y, clip) => {
+      const l2 = seen(f.u, f.v) + (c.y - .9) ** 2; if (l2 < (c.y - .9) ** 2) return -1; const ms = MESH[ty], cnt = CNT[ty]; let lv = l2 < r0 ? 0 : l2 < r1 ? 1 : l2 < r2 ? 2 : 3; if (lv === 1 && !ms[1] && cnt[0] < ms[0].cap) lv = 0; while (lv < 4 && (!ms[lv] || cnt[lv] >= ms[lv].cap)) lv++; if (lv > 3) return -1;
+      const m = ms[lv], o = cnt[lv]++, A = m.instanceMatrix.array, N = m.geometry.attributes.fanAnim.array, K = m.geometry.attributes.fanTint.array, s = f.sc, co = Math.cos(f.yaw) * s, si = Math.sin(f.yaw) * s, b = o * 16, C = CL[clip] || CL.idle;
+      A[b] = co; A[b + 1] = 0; A[b + 2] = -si; A[b + 3] = 0; A[b + 4] = 0; A[b + 5] = s; A[b + 6] = 0; A[b + 7] = 0; A[b + 8] = si; A[b + 9] = 0; A[b + 10] = co; A[b + 11] = 0; A[b + 12] = X(f.u); A[b + 13] = y; A[b + 14] = Z(f.v); A[b + 15] = 1;
+      const e = o * 4, I = f.tint; N[e] = C.start; N[e + 1] = C.len; N[e + 2] = f.ph; N[e + 3] = C.fps * f.rate; K[e] = I[0]; K[e + 1] = I[1]; K[e + 2] = I[2]; K[e + 3] = I[3]; return l2;
+    };
+    let vis = 0;
+    for (const f of L) {
+      if (f.hid || f.st === 'gone') continue; const l2 = f.st === 'live' ? seen(f.u, f.v) : put(f.ty, f, f.y + .03, f.clip); if (f.has === 'cart') { const s2 = seen(f.cu, f.cv); if (s2 >= 0 && s2 < 1700) { thing(s2 > 110 ? 'cartF' : 'cart', X(f.cu), .03, Z(f.cv), f.cy); if (s2 < 700 && (f.n > 0 || f.paid)) thing('load', X(f.cu), .54, Z(f.cv), f.cy, Math.min(1.15, .3 + f.n * .09)); } }
+      if (l2 < 0) continue; vis++; if (l2 > 900 || f.st === 'live') continue; const s = Math.sin(f.yaw), co = Math.cos(f.yaw), x = X(f.u), z = Z(f.v);
+      if (f.has === 'basket' || f.has === 'bag') { const dn = f.st === 'browse' || f.st === 'cower'; thing(f.has, x - co * (dn ? .42 : .3) + s * .06, dn ? .03 : f.has === 'bag' ? .34 : .3, z + s * (dn ? .42 : .3) + co * .06, f.yaw + E); }
+      if (f.box) thing('box', x + s * .42, .92, z + co * .42, f.yaw); if (f.floor) thing('box', X(f.floor[0]), .03, Z(f.floor[1]), f.yaw + .4); if (f.broom && f.clip === 'sweep') thing('broom', x + s * .5 + co * .1, .03, z + co * .5 - s * .1, f.yaw);
+    }
+    for (const b of Mart.corpses) put(b.ty, b, b.y, b.clip);
+    for (const b of Mart.left) if (seen(b[0], b[1]) >= 0) { thing(D > 14 ? 'cartF' : 'cart', X(b[0]), .03, Z(b[1]), b[2]); if (b[4]) thing('load', X(b[0]), .54, Z(b[1]), b[2], .3 + b[4] * .08); }
+    if (near) { const bd = Math.hypot(au - 21, av - 20.5) > 12 ? 'cartF' : 'cart', sd = Math.hypot(au - 39, av - 13.5) > 12 ? 'cartF' : 'cart'; for (let i = 0; i < 13; i++) thing(bd, X(23 - i * .3), .03, Z(20.55), W); if (D < 40) for (let i = 0; i < 9; i++) thing(sd, X(39.4), .03, Z(12.1 + i * .3), S); for (let i = 0; i < 9; i++) thing(sd, X(38.3), .03, Z(12.3 + i * .3), S); }
+    // what is on the belts
+    if (near) for (const l of LANES) if (l.busy && l.tot) { const n = Math.min(5, l.left); for (let i = 0; i < n; i++) thing('pack', X(l.u + (i % 2 ? .1 : -.1)), .9, Z(23.35 + i * .26), i * .7 + l.k); if (simT - (l.bt || -9) < .4) { const k = (simT - l.bt) / .4; thing('pack', X(l.u + .02), .92 + Math.sin(k * Math.PI) * .06, Z(23.2 - k * 1.1), l.left); } if (l.tot > l.left) thing('bag', X(l.u), .88, Z(21.9), .3); }
+    if (Mart.draw) Mart.draw(dt, t);
+    Mart.seenN = vis;
+    T.forEach((_, ty) => MESH[ty].forEach((m, i) => { if (!m) return; const n = CNT[ty][i]; m.count = n; m.visible = n > 0; if (!n) return; for (const [a, k] of [[m.instanceMatrix, 16], [m.geometry.attributes.fanAnim, 4], [m.geometry.attributes.fanTint, 4]]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * k); a.needsUpdate = true; } }));
+    for (const n in things) { const q2 = things[n], m = q2.m; m.count = q2.n; m.visible = q2.n > 0; if (q2.n) { m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, q2.n * 16); m.instanceMatrix.needsUpdate = true; } }
+    words(dt);
+  };
+  // the sliding doors (every step of the world, so they stop you while shut)
+  Mart.step = function (dt) {
+    for (const Dr of M.doors) { if (Dr.k !== Dr.goal) { Dr.k += clamp(Dr.goal - Dr.k, -dt * 1.8, dt * 2.6); const e = Dr.k * Dr.k * (3 - 2 * Dr.k); for (const [g, u, s] of Dr.panels) g.position.x = X(u + s * e * (Dr.hw * 2 - .14)); } const op = Dr.k > .4; if (op !== !!Dr.open) { Dr.open = op; Dr.blk.collisionFilterGroup = op ? 0 : 1; Dr.blk.collisionFilterMask = op ? 0 : -1; } }
+    if (Mart.work) Mart.work(dt);
+  };
+  Mart.sleep = function () { for (const d of [...Mart.live]) if (!d.deceased && d.active && whole(d)) Mart.demote(d); for (const d of Mart.dead.splice(0)) if (dummies.includes(d)) { if (whole(d)) Mart.lay(d); d.remove(); } for (const b of Mart.bubs.splice(0)) b.el.remove(); };
+  Mart.reset = function () {
+    for (const d of [...Mart.live, ...Mart.dead]) if (dummies.includes(d)) d.remove(); Mart.live.clear(); Mart.dead.length = 0; Mart.corpses.length = 0; Mart.left.length = 0; Mart.down = 0; for (const r in Mart.pool) Mart.pool[r].length = 0; Mart.panicT = -99;
+    for (const f of L) { f.d = null; f.st0 = null; f.hid = f === Mart.driver; dropJob(f); f.ln = null; f.sec = null; if (f.kind === 1) { f.st = f === Mart.forkman ? 'ride' : f === Mart.driver ? 'hid' : f.pts ? 'post' : 'stock'; if (f.pts) { f.pi = 0; f.u = f.pts[0][0]; f.v = f.pts[0][1]; } else if (f.st === 'stock') { f.u = 30; f.v = 46.6; } } }
+    for (const s of SECS) { s.stock = 1; s.by = null; M.show(s); } Mart.seeded = false; if (Mart.reset2) Mart.reset2();
+  };
+  Mart.census = () => { const o = {}; for (const f of L) o[T[f.ty].k] = (o[T[f.ty].k] || 0) + 1; return o; };
+  Mart.count = () => L.filter(f => f.kind === 0 && !f.hid && f.st !== 'gone').length;
+}
+
+// ================= Freshway and you: push a trolley, take things off the shelves, pay at the till (or don't, and security comes),
+// fill the shelves from the warehouse, run till six yourself, and take orders round the town. Also the truck and the forklift.
+{
+  const M = MART, X = M.X, Z = M.Z, E = Math.PI / 2, LANES = M.LANES, money = n => Gas.money(n), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), one = a => a[Math.floor(Math.random() * a.length)];
+  const IC = Mart.IC = {
+    cart: '<path d="M3 4h2.4l2.2 10.5h9.8L20 7.5H6.4"/><circle cx="9.2" cy="18.6" r="1.5"/><circle cx="16.2" cy="18.6" r="1.5"/>',
+    take: '<path d="M12 4v9M8.5 9.5 12 13l3.5-3.5M5 15v4h14v-4"/>', pay: '<path d="M3.5 6.5h17v11h-17zM3.5 10.5h17M7 14.5h3"/>', box: '<path d="M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8"/>',
+    shelf: '<path d="M5 4v16M19 4v16M5 9h14M5 16h14M8 6v3M11 5v4M9 12.5V16M14 12v4"/>', scan: '<path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M8 9v6M11 9v6M13.5 9v6M16 9v6"/>', eat: '<path d="M12 8c-3-2.4-7-.6-7 4 0 4 3 8 5 8 1 0 1.2-.6 2-.6s1 .6 2 .6c2 0 5-4 5-8 0-4.6-4-6.4-7-4zM12 8c0-2 1-4 3-4.5"/>', give: '<path d="M4 9h16v10H4zM4 9l2-4h12l2 4M12 5v14"/>',
+  };
+  const FOOD = { produce: ['🍎', 14], bakery: ['🥐', 16], deli: ['🥪', 22], dairy: ['🥛', 12], aisle: ['🍪', 10], end: ['🍪', 10], frozen: ['🍦', 9], butcher: ['🌭', 16], stand: ['🍓', 12], till: ['🍬', 6] };
+  Object.assign(Mart, { hand: [], bag: [], carts: [], cart: null, boxes: [], order: null, stowed: null, job: null, unpaid: 0, alarmT: -99, sold: 0 });
+  const pp = () => player.parts.pelvis.position, U = p => p.x - M.X0, V = p => M.Z0 - p.z;
+
+  // ---- a trolley you can push: a body that keeps upright and rolls
+  const cartMat = new CANNON.Material('trolley'); for (const m of [groundMat, stoneMat, partMat, woodMat, metalMat, cartMat]) world.addContactMaterial(new CANNON.ContactMaterial(cartMat, m, { friction: 0, restitution: .15 }));
+  Mart.newCart = function (x, z, yaw, items = []) {
+    const b = new CANNON.Body({ mass: 60, material: cartMat, linearDamping: .35, angularDamping: .85 }); b.addShape(new CANNON.Box(new CANNON.Vec3(.29, .42, .5)), new CANNON.Vec3(0, 0, 0)); b.angularFactor.set(0, 1, 0); b.position.set(x, .47, z); b.quaternion.setFromAxisAngle(new CANNON.Vec3(0, 1, 0), yaw); b.updateMassProperties(); b.sleepSpeedLimit = .12; b.sleepTimeLimit = 1; world.addBody(b);
+    const c = { b, items, yaw }; Mart.carts.push(c); while (Mart.carts.length > 7) { const o = Mart.carts.find(k => k !== Mart.cart && k !== c); world.removeBody(o.b); Mart.carts.splice(Mart.carts.indexOf(o), 1); } return c;
+  };
+  const cyaw = b => { const q = b.quaternion; return 2 * Math.atan2(q.y, q.w); };
+  Mart.push = function (c) { if (!c || player.hold) return; Mart.cart = c; c.off = 0; c.b.heldBy = player; c.b.wakeUp(); sfx.parcel(c.b.position); if (Mart.hand.length) { c.items.push(...Mart.hand.splice(0)); } };
+  Mart.leave = function () { const c = Mart.cart; if (!c) return; Mart.cart = null; c.b.heldBy = null; };
+  const cartNear = r => { const p = pp(); let best = null, bd = r; for (const c of Mart.carts) { const l = Math.hypot(c.b.position.x - p.x, c.b.position.z - p.z); if (l < bd && Math.abs(c.b.position.y - p.y) < 1.4) { bd = l; best = c; } } return best; };
+  // a trolley a customer let go of, or one from the rows by the door and outside
+  function freeCart() { const p = pp(), u = U(p), v = V(p); let i = Mart.left.findIndex(b => Math.hypot(b[0] - u, b[1] - v) < 1.3); if (i >= 0) return () => { const b = Mart.left.splice(i, 1)[0]; Mart.push(Mart.newCart(X(b[0]), Z(b[1]), b[2])); };
+    if ((u > 18.6 && u < 23.8 && v > 20.9 && v < 22.4) || (u > 36.2 && u < 41.4 && v > 11 && v < 16.2)) return () => { const y = player.yaw; Mart.push(Mart.newCart(p.x + Math.sin(y) * .95, p.z + Math.cos(y) * .95, y)); if (!store.get('cartTip', 0)) { store.set('cartTip', 1); toast('🛒 Walk to push it. Press Use by a shelf to take things, then pay at a till', 'small'); } }; return null; }
+  Mart.grabCart = function () { if (!player || player.hold || player.inCar) return false; if (Mart.cart) { Mart.leave(); return true; } const c = cartNear(1.45); if (c) { Mart.push(c); return true; } const f = freeCart(); if (f) { f(); return true; } return false; };
+
+  // ---- shelves
+  const goods = () => [...Mart.hand, ...(Mart.cart || cartNear(2.2) || { items: [] }).items], sum = L => L.reduce((a, i) => a + i.p, 0);
+  Mart.goods = goods;
+  function shelfHere() { const p = pp(), u = U(p), v = V(p); let best = null, bd = 9; for (const s of M.SECS) { if (s.dept === 'none' || !s.items || !s.items.length) continue; const du = u - s.u, dv = v - s.v; if (Math.abs(du) > 3 || Math.abs(dv) > 3) continue; const fx = Math.sin(s.yaw), fv = -Math.cos(s.yaw), out = -(du * fx + dv * fv), al = Math.abs(du * fv - dv * fx), lim = (s.w || 2) / 2 + .35; if (out < -.75 || out > (Mart.cart ? 1.25 : .85) || al > lim) continue; if (Math.cos(player.yaw - s.yaw) < .25) continue; const d = Math.abs(out) + al; if (d < bd) { bd = d; best = s; } } return best; }
+  Mart.shelfHere = shelfHere;
+  function take(s) {
+    if (s.stock < .03) { toast('This shelf is empty. The stockers are on their way', 'small'); return; }
+    const c = Mart.cart || cartNear(2.2); if (!c && Mart.hand.length >= 3) { toast('Your hands are full. Get a trolley by the entrance', 'small'); return; } if (c && c.items.length >= 30) { toast('The trolley is full', 'small'); return; }
+    s.pick = (s.pick || 0) + 1; const it = s.items[s.pick % s.items.length], o = { n: it[0], p: it[1], d: s.dept }; (c ? c.items : Mart.hand).push(o); s.stock = Math.max(0, s.stock - .02); Mart.dirty.add(s); player.pushT = .4; sfx.parcel(player.parts.chest.position); toast(`${(FOOD[s.dept] || ['🛍️'])[0]} ${o.n}  ${money(o.p)}`, 'small');
+  }
+  // ---- the till
+  const laneHere = () => { const p = pp(), u = U(p), v = V(p); if (v < 21.6 || v > 25.2) return null; for (const l of LANES) if (u > l.u - 1.75 && u < l.u - .3) return l; return null; };
+  function pay(l) {
+    const L = goods(), t = sum(L); if (!L.length || Mart.paying) return; if (!Mart.laneReady(l)) { toast('Nobody is at this till. Try another one', 'small'); return; } if (Gas.cash < t) { toast(`That is ${money(t)} and you have ${money(Gas.cash)}`, 'small'); return; }
+    const n = Math.min(12, L.length); Mart.paying = { l, L, t, k: 0, n, T: .2 }; l.wait = simT + n * .28 + 1.4; if (l.f && l.f.d) say(l.f.d, 'hi', true); else if (l.f) Mart.word(l.f, one(['Hi! Did you find everything?', 'Hello! Got a bag?', 'Nice choice!']), 2.2);
+  }
+  function paying(dt) {
+    const P = Mart.paying; if (!P) return; const l = P.l; if (laneHere() !== l) { Mart.paying = null; l.wait = 0; toast('You walked off before paying', 'small'); return; }
+    if ((P.T -= dt) > 0) return; if (P.k < P.n) { P.k++; P.T = .28; l.bt = simT; tone(1240, .06, .06, 'square', 1240); return; }
+    Mart.paying = null; Gas.pay(P.t); tone(1320, .06, .08, 'square', 1320); tone(1760, .08, .08, 'square', 1760, .07); const c = Mart.cart || cartNear(2.2); for (const i of P.L) if (FOOD[i.d]) Mart.bag.push(i); while (Mart.bag.length > 12) Mart.bag.shift(); Mart.hand.length = 0; if (c) { c.paid = (c.paid || 0) + c.items.length; c.items.length = 0; }
+    toast(`Paid ${money(P.t)}. ${Mart.bag.length ? 'Your food is in your bag' : 'Thank you!'}`, 'small'); if (l.f && !l.f.d) Mart.word(l.f, one(['Thank you! Bye!', 'Have a nice day!', 'See you soon!']), 2.4);
+  }
+  function eat() { const i = Mart.bag.shift(); if (!i) return; const f = FOOD[i.d]; Gas.eat({ name: i.n, heal: f[1], stam: 20, ic: f[0] }); }
+  // ---- out of the door without paying
+  let wasIn = false;
+  function gate(u, v) {
+    const inside = v > 19.6 && v < 43.3 && u > 1.8 && u < 56.2; if (wasIn && !inside && v < 19.6 && v > 12) {
+      const c = Mart.cart || cartNear(1.6), L = [...Mart.hand, ...(c ? c.items : [])]; if (L.length) {
+        const t = sum(L); for (const i of L) if (FOOD[i.d]) Mart.bag.push(i); Mart.hand.length = 0; if (c) { c.paid = (c.paid || 0) + c.items.length; c.items.length = 0; } Mart.alarmT = simT; player.wantedT = Math.max(player.wantedT || 0, simT + 40); toast(`🚨 You did not pay ${money(t)}! Security is after you`, 'small');
+        for (const f of Mart.list) if (Mart.types[f.ty].k === 'security' && f.st !== 'live' && !f.hid) { f.st = 'resp'; f.goal = [u, v]; f.chase = true; f.T = 16; f.wp = null; } alertAll(pp(), 12, 'fight');
+      }
+    } wasIn = inside;
+  }
+  // ---- filling the shelves: a box from the warehouse to the shelf that needs it most
+  const arrow = Mart.arrow = new THREE.Group(); { const m = new THREE.MeshBasicMaterial({ color: 0x35e06a, toneMapped: false, depthTest: false, transparent: true }), a = new THREE.Mesh(new THREE.ConeGeometry(.24, .5, 4), m), b = new THREE.Mesh(new THREE.BoxGeometry(.16, .4, .16), m); a.rotation.x = Math.PI; b.position.y = .42; a.renderOrder = b.renderOrder = 30; arrow.add(a, b); arrow.visible = false; scene.add(arrow); }
+  const boxGeo = Mart.boxGeo.clone().translate(0, -.18, 0);
+  function makeBox(x, y, z, info) { const b = new CANNON.Body({ mass: 7, material: woodMat, shape: new CANNON.Box(new CANNON.Vec3(.25, .18, .19)), angularDamping: .2 }); b.position.set(x, y, z); const m = new THREE.Mesh(boxGeo, Mart.thingMat); m.castShadow = true; scene.add(m); world.addBody(b); link(m, b); pickables.push(m); const o = Object.assign({ b, m, t: simT }, info); b.fw = o; Mart.boxes.push(o); while (Mart.boxes.length > 6) { const k = Mart.boxes.find(q => q !== o && !q.b.heldBy); if (!k) break; dropBox(k); } return o; }
+  function dropBox(o) { const i = Mart.boxes.indexOf(o); if (i >= 0) Mart.boxes.splice(i, 1); if (player && player.hold && player.hold.body === o.b) letGo(player); if (world.bodies.includes(o.b)) world.removeBody(o.b); const l = links.findIndex(q => q.body === o.b); if (l >= 0) links.splice(l, 1); const p = pickables.indexOf(o.m); if (p >= 0) pickables.splice(p, 1); o.m.removeFromParent(); }
+  const nearBoxes = () => { const p = pp(), u = U(p), v = V(p); return M.boxSpots.slice(0, 2).some(b => Math.hypot(b[0] - u, b[1] - v) < 1.5); }, nearOrders = () => { const p = pp(); return Math.hypot(U(p) - M.ORDERS.u, V(p) - M.ORDERS.v) < 1.35; };
+  function takeBox() { let s = null, bs = 9; for (const k of Mart.SHOP) { if (k.by || !(k.units.length + k.fr.length)) continue; const q = k.stock + Math.random() * .04; if (q < bs) { bs = q; s = k; } } if (!s) return; Mart.leave(); const p = pp(), y = player.yaw, o = makeBox(p.x + Math.sin(y) * .5, p.y + .3, p.z + Math.cos(y) * .5, { sec: s }); s.by = o; pickUp(player, o.b); toast(`📦 ${s.items && s.items[0] ? s.items[0][0] : s.name}: take it to the green arrow${s.aisle ? ' in aisle ' + s.aisle : ''}`, 'small'); }
+  function restock(o) { const s = o.sec; if (!s) return; s.stock = 1; s.by = null; Mart.dirty.add(s); dropBox(o); Gas.earn(8); Mart.filled = (Mart.filled || 0) + 1; toast(`Shelf filled! +${money(8)}`, 'small'); sfx.ding(); }
+  // ---- orders to take round the town, on foot or by car
+  const DEST = [['the gas station', GAS.door.x, GAS.shop.z1 + 3], ['the research lab', LAB.X0 + LAB.W / 2, LAB.Z0 + 5], ['the grill in the yard', GRILL.x, GRILL.z + 2.4], ['the building site', WORKSITE.x + 5, WORKSITE.z + 6], ['the middle of the plaza', 0, 0]];
+  let lastD = -1;
+  function takeOrder() { if (Mart.order) { toast(`You already have an order for ${Mart.order.name}`, 'small'); return; } let i; do i = Math.floor(Math.random() * DEST.length); while (i === lastD); lastD = i; const D = DEST[i], p = pp(), y = player.yaw, l = Math.hypot(D[1] - p.x, D[2] - p.z); Mart.leave(); const o = makeBox(p.x + Math.sin(y) * .5, p.y + .3, p.z + Math.cos(y) * .5, { order: true }); Mart.order = { name: D[0], x: D[1], z: D[2], pay: Math.round(14 + l * .11), t0: simT, due: simT + 40 + l * .9, o }; pickUp(player, o.b); Mart.pin0 = MAP.pin ? { ...MAP.pin } : null; MAP.setPin(D[1], D[2]); toast(`🚚 Take this to ${D[0]}. It is marked on your map (${money(Mart.order.pay)})`, 'small'); }
+  function deliver() { const O = Mart.order; if (!O) return; const quick = simT < O.due, n = O.pay + (quick ? 6 : 0); dropBox(O.o); Mart.order = null; Mart.stowed = null; MAP.setPin(Mart.pin0 ? Mart.pin0.x : null, Mart.pin0 && Mart.pin0.z); Gas.earn(n); Mart.done = (Mart.done || 0) + 1; toast(`Delivered! +${money(n)}${quick ? ' with a tip for being quick' : ''}`, 'small'); sfx.ding(); let best = null, bd = 9; const p = pp(); for (const d of dummies) { if (d.player || d.dorm || !d.mind || !d.active) continue; const q = d.parts.pelvis.position, l = Math.hypot(q.x - p.x, q.z - p.z); if (l < bd) { bd = l; best = d; } } if (best) say(best, 'hi', true); }
+  // the box rides in the car with you
+  Mart.stow = function () { const O = Mart.order; if (O && player.hold && player.hold.body === O.o.b) { letGo(player); O.o.b.heldBy = null; if (world.bodies.includes(O.o.b)) world.removeBody(O.o.b); O.o.m.visible = false; Mart.stowed = O; toast('📦 The order is in the car', 'small'); } Mart.leave(); };
+  Mart.unstow = function () { const O = Mart.stowed; Mart.stowed = null; if (!O || Mart.order !== O) return; const p = pp(), y = player.yaw, b = O.o.b; b.position.set(p.x + Math.sin(y) * .5, p.y + .3, p.z + Math.cos(y) * .5); b.velocity.setZero(); b.angularVelocity.setZero(); b.quaternion.set(0, 0, 0, 1); world.addBody(b); O.o.m.visible = true; b.wakeUp(); pickUp(player, b); };
+  // ---- till six is yours: stand behind it and scan
+  const six = LANES[5], atSix = () => { const p = pp(); return Math.hypot(U(p) - six.seat, V(p) - 22.9) < 1; }, atTill = () => { const p = pp(), u = U(p), v = V(p); return LANES.find(l => Math.hypot(u - l.seat, v - 22.9) < .9); };
+  function openSix(on) { if (!!six.mine === on) return; six.mine = on; six.open = on; const L = M.laneLights && M.laneLights[5]; if (L && L.material) { if (!L.fwOff) L.fwOff = L.material; L.material = on && M.laneLights[0].material || L.fwOff; } if (on) { toast('Till 6 is open. Scan what people put on the belt', 'small'); } }
+  function scanOne() { const f = six.busy; if (!f) return; if (six.left > 0) { six.left--; six.bt = simT; player.pushT = .3; tone(1240, .06, .07, 'square', 1240); } if (six.left <= 0 && !f.paid) { f.paid = true; const n = 3 + Math.round(six.tot * .3 * 100) / 100; Gas.earn(n); Mart.sold++; toast(`Next, please! +${money(n)}`, 'small'); tone(1760, .08, .08, 'square', 1760, .07); } }
+
+  // ---- what the Use button does here
+  Mart.useCtx = function () {
+    if (!player || player.inCar || !player.active) return null; const p = pp();
+    if (player.hold) { const o = player.hold.body.fw; if (!o) return null; if (o.order) { const O = Mart.order; return O && Math.hypot(O.x - p.x, O.z - p.z) < 4.5 ? { id: 'fwdel', label: 'Deliver', ic: IC.give, act: deliver } : null; } const s = o.sec; if (s && s.by === o && Math.hypot(U(p) - s.u, V(p) - s.v) < 1.9) return { id: 'fwfill', label: 'Fill shelf', ic: IC.shelf, act: () => restock(o) }; return null; }
+    if (fistMode() || heldWpn()) return null; const on = Mart.on && M.near(p.x, p.z, 6);
+    if (on) {
+      const got = goods().length, l = laneHere(); if (l && got) return Mart.paying ? { id: 'fwpaying', label: 'Paying', ic: IC.pay, act: () => {} } : { id: 'fwpay' + Math.round(sum(goods()) * 100), label: 'Pay', ic: IC.pay, act: () => pay(l) };
+      const s = shelfHere(); if (s) return { id: 'fwtake' + s.i, label: 'Take', ic: IC.take, act: () => take(s) };
+      if (!Mart.cart) {
+        if (atSix() && six.mine) return six.busy && (six.left > 0 || !six.busy.paid) ? { id: 'fwscan' + six.left, label: 'Scan', ic: IC.scan, act: scanOne } : { id: 'fwwait', label: 'Waiting', ic: IC.scan, act: () => toast('Someone will be here in a moment', 'small') };
+        if (atSix()) return { id: 'fwsix', label: 'Open till', ic: IC.scan, act: () => openSix(true) };
+        const T = atTill(); if (T && T !== six && !Mart.laneReady(T) && !(T.robT > simT)) return { id: 'fwrob', label: 'Take cash', ic: IC.pay, act: () => { const n = Math.round(rand(60, 180) * 100) / 100; T.robT = simT + 180; Gas.earn(n); player.loot = (player.loot || 0) + n; player.wantedT = Math.max(player.wantedT || 0, simT + 60); toast(`You took ${money(n)} from the till! Run!`, 'small'); Mart.alarmT = simT; alertAll(p, 14, 'fight'); } };
+        if (nearOrders()) return { id: 'fword', label: 'Take order', ic: IC.give, act: takeOrder }; if (nearBoxes()) return { id: 'fwbox', label: 'Take box', ic: IC.box, act: takeBox };
+      }
+    }
+    if (Mart.cart) return { id: 'fwgo', label: 'Let go', ic: IC.cart, act: Mart.leave }; const c = cartNear(1.35); if (c) return { id: 'fwpush', label: 'Push', ic: IC.cart, act: () => Mart.push(c) };
+    if (on) { const f = freeCart(); if (f) return { id: 'fwcart', label: 'Trolley', ic: IC.cart, act: f }; }
+    if (Mart.bag.length && !player.eat && (player.avg() < 97 || player.stamina < 55)) return { id: 'fweat', label: 'Eat', ic: IC.eat, act: eat };
+    return null;
+  };
+
+  // ================= the truck: along the back street, backwards to the dock, unloaded, and off again
+  const T = M.truck, K = M.fork, DK = 34.75, NOSE = new CANNON.Vec3(); T.g.visible = false; T.body.position.y = -60; Object.assign(T, { st: 'away', t: 12, u: 0, v: 0, yaw: E, k: 0, sp: 0 });
+  const bez = k => { const q = 1 - k; return [DK + (46 - DK) * q * q, 69 - 14.5 * k * k]; }, bezYaw = k => { const q = 1 - k; return Math.atan2(-(46 - DK) * 2 * q, 29 * k) + Math.PI; }; // (backing up: it faces away from where it is going)
+  function clear(u, v, du, dv, L) { // nobody just ahead
+    const pts = []; if (player) pts.push(player.inCar && DRIVE.car ? DRIVE.car.body.position : pp()); for (const d of dummies) if (!d.dorm && !d.player) pts.push(d.parts.pelvis.position);
+    for (const p of pts) { const a = U(p) - u, b = V(p) - v, al = a * du + b * dv, sd = Math.abs(a * dv - b * du); if (al > 0 && al < L && sd < 1.9 && p.y < 3) return false; } return true;
+  }
+  function truck(dt) {
+    const hear = Mart.hearing(T.u, T.v); T.t -= dt; const go = (du, dv, max, L = 7.5) => { const ok = clear(T.u, T.v, du, dv, L); T.sp += clamp((ok ? max : 0) - T.sp, -9 * dt, 3 * dt); if (!ok && (T.hk = (T.hk || 0) - dt) <= 0) { T.hk = 3; if (hear < 50) { tone(330, .5, .1, 'sawtooth', 326); tone(415, .5, .08, 'sawtooth', 410); } } return T.sp * dt; };
+    switch (T.st) {
+      case 'away': if (T.t <= 0) { T.st = 'in'; T.u = -70; T.v = 69; T.yaw = E; T.sp = 8; T.g.visible = true; } else return; break;
+      case 'in': T.u += go(1, 0, Math.min(9, 1 + Math.sqrt(Math.max(0, 46 - T.u)) * 2.2)); if (T.u >= 45.95) { T.st = 'wait'; T.t = 1; T.sp = 0; T.k = 0; } break;
+      case 'wait': if (T.t <= 0) { T.st = 'rev'; T.bp = 0; } break;
+      case 'rev': { const y = bezYaw(T.k); T.k = Math.min(1, T.k + go(-Math.sin(y), Math.cos(y), T.k > .85 ? .8 : 2.1, 6) / 19.5); [T.u, T.v] = bez(T.k); T.yaw = bezYaw(T.k); if ((T.bp -= dt) <= 0) { T.bp = .9; if (hear < 45) tone(1080, .35, .05 * (1 - hear / 45), 'square', 1080); } if (T.k >= 1) { T.st = 'dock'; T.t = 46; T.sp = 0; M.rollers[0].goal = 1; const f = Mart.driver; if (f.st === 'hid') { f.hid = false; f.st = 'post'; f.pts = [[36.9, 53.2, -E, ['serve', 'type', 'talk'], 9], [37, 51.6, -E, ['shelve', 'serve'], 7]]; f.pi = 0; f.there = false; f.u = 37; f.v = 57; f.wp = null; } } break; }
+      case 'dock': if (T.t <= 0 && !K.busy) { T.st = 'shut'; T.t = 6; M.rollers[0].goal = 0; const f = Mart.driver; if (f.st === 'post') { f.pts = [[36.9, 57.4, -E, ['idle'], 99]]; f.pi = 0; f.there = false; } } break;
+      case 'shut': if (T.t <= 0) { const f = Mart.driver; if (f.st === 'post') { f.st = 'hid'; f.hid = true; } T.st = 'out'; } break;
+      case 'out': { const y = bezYaw(T.k); T.k = Math.max(0, T.k - go(Math.sin(y), -Math.cos(y), 2.8) / 19.5); [T.u, T.v] = bez(T.k); T.yaw = bezYaw(T.k); if (T.k <= 0) T.st = 'off'; break; }
+      case 'off': T.u += go(1, 0, 9); T.v = 69; T.yaw = E; if (T.u > 150) { T.st = 'away'; T.t = 70 + Math.random() * 50; T.g.visible = false; T.body.position.y = -60; T.body.velocity.setZero(); return; } break;
+    }
+    const x = X(T.u), z = Z(T.v), b = T.body; b.velocity.set(clamp((x - b.position.x) / dt, -12, 12), 0, clamp((z - b.position.z) / dt, -12, 12)); if (Math.abs(b.position.y) > 1) b.velocity.setZero(); b.position.set(x, 0, z); b.quaternion.setFromAxisAngle(new CANNON.Vec3(0, 1, 0), T.yaw); b.aabbNeedsUpdate = true; T.g.position.set(x, .02, z); T.g.rotation.y = T.yaw;
+  }
+  // the forklift: from the truck to the racks and back; between trucks it moves pallets along the racks
+  const RACK = [24.5, 28.5, 40, 44, 47.5]; Object.assign(K, { u: 30, v: 46.2, yaw: E, y: .1, plan: [], T: 0 }); K.load.visible = false;
+  function plan() {
+    const to = RACK[Math.floor(Math.random() * RACK.length)], truckIn = T.st === 'dock' && T.t > 9; K.busy = truckIn; let a; if (truckIn) a = [['go', DK, 46.3], ['turn', 0], ['lift', .1], ['go', DK, 48.35, 1], ['wait', .5], ['load', 1], ['lift', .5], ['go', DK, 46.3, -1], ['free']]; else { let f; do f = RACK[Math.floor(Math.random() * RACK.length)]; while (f === to); a = [['go', f, 46.5], ['turn', Math.PI * 0 + Math.PI], ['lift', 1.55], ['wait', .4], ['load', 1], ['lift', .4]]; a = a.map(q => q[0] === 'turn' ? ['turn', 0, 1] : q); }
+    K.plan = [...a, ['go', to, 46.5], ['turn', 0, 1], ['lift', 1.55], ['wait', .5], ['load', 0], ['lift', .15], ['wait', truckIn ? .3 : 2 + Math.random() * 5]];
+  }
+  function fork(dt) {
+    if (!K.plan.length) plan(); const s = K.plan[0], next = () => { K.plan.shift(); K.T = 0; }; K.T += dt; let mv = 0;
+    switch (s[0]) {
+      case 'go': { const du = s[1] - K.u, dv = s[2] - K.v, l = Math.hypot(du, dv); if (l < .04) { next(); break; } const back = s[3] === -1, want = s[3] ? 0 + Math.PI * 1 : Math.atan2(du, -dv), face = s[3] ? Math.PI : want, dy = wrap(face - K.yaw); if (Math.abs(dy) > .05) { K.yaw = wrap(K.yaw + clamp(dy, -1.7 * dt, 1.7 * dt)); break; }
+        if (!forkClear(du / l, dv / l)) { if ((K.hk = (K.hk || 0) - dt) <= 0) { K.hk = 2.2; const h = Mart.hearing(K.u, K.v); if (h < 18) tone(520, .16, .07 * (1 - h / 18), 'square', 520); } break; } const sp = Math.min(back || s[3] ? .9 : 1.9, .25 + l * 1.2) * dt, k = Math.min(1, sp / l); K.u += du * k; K.v += dv * k; mv = 1; break; }
+      case 'turn': { const face = s[2] ? 0 : Math.PI, dy = wrap(face - K.yaw); if (Math.abs(dy) < .03) next(); else K.yaw = wrap(K.yaw + clamp(dy, -1.5 * dt, 1.5 * dt)); break; }
+      case 'lift': { const d = s[1] - K.y; if (Math.abs(d) < .02) next(); else K.y += clamp(d, -.7 * dt, .7 * dt); break; }
+      case 'load': K.load.visible = !!s[1]; next(); break; case 'free': K.busy = T.st === 'dock' && T.t > 9; next(); break; default: if (K.T > s[1]) next();
+    }
+    const x = X(K.u), z = Z(K.v), b = K.body; b.velocity.set(mv ? (x - b.position.x) / dt : 0, 0, mv ? (z - b.position.z) / dt : 0); if (b.velocity.length() > 4) b.velocity.setZero(); b.position.set(x, 0, z); b.quaternion.setFromAxisAngle(new CANNON.Vec3(0, 1, 0), K.yaw); b.aabbNeedsUpdate = true; K.g.position.set(x, .03, z); K.g.rotation.y = K.yaw; K.f.position.y = K.y;
+    const f = Mart.forkman; if (f.st === 'ride') { f.u = K.u - Math.sin(K.yaw) * .28; f.v = K.v + Math.cos(K.yaw) * .28; f.yaw = K.yaw; f.y = .6; f.clip = 'sitType'; f.rate = mv ? 1 : .4; }
+  }
+  function forkClear(du, dv) { const P = []; if (player && !player.inCar) { const p = pp(); P.push([U(p), V(p)]); } for (const d of dummies) { if (d.dorm || d.player) continue; const p = d.parts.pelvis.position; P.push([U(p), V(p)]); } for (const f of Mart.list) if (f.kind === 1 && !f.hid && f !== Mart.forkman && f.v > 43.4 && f.st !== 'live') P.push([f.u, f.v]); for (const [u, v] of P) { const a = u - K.u, b = v - K.v, al = a * du + b * dv; if (al > 0 && al < 2.5 && Math.abs(a * dv - b * du) < .9) return false; } return true; }
+  Mart.solid = OB => { if (Mart.cart) { const p = Mart.cart.b.position; OB.push([U(p), V(p), .75]); } OB.push([K.u, K.v, 1.1]); for (const c of Mart.carts) if (c !== Mart.cart) { const p = c.b.position; OB.push([U(p), V(p), .6]); } };
+
+  // every step of the world: your trolley, the truck, the forklift, the dock doors
+  Mart.work = function (dt) {
+    const c = Mart.cart; if (c) {
+      const p = pp(), y = player.yaw, tx = p.x + Math.sin(y) * .95, tz = p.z + Math.cos(y) * .95, b = c.b, dx = tx - b.position.x, dz = tz - b.position.z, l = Math.hypot(dx, dz), v = player.parts.pelvis.velocity;
+      if (!player.active || player.inCar || player.hold || heldWpn() || player.fightT > 0 || Math.abs(p.y - b.position.y) > 1.5) Mart.leave(); else { c.off = l > .75 ? c.off + dt : 0; if (c.off > .5 || l > 2) Mart.leave(); else { b.wakeUp(); let vx = v.x + dx * 9, vz = v.z + dz * 9; const m = Math.hypot(vx, vz); if (m > 8) { vx *= 8 / m; vz *= 8 / m; } b.velocity.x += (vx - b.velocity.x) * Math.min(1, dt * 16); b.velocity.z += (vz - b.velocity.z) * Math.min(1, dt * 16); b.angularVelocity.set(0, clamp(wrap(y - cyaw(b)) * 11, -9, 9), 0); player.pushT = .2 + dt; } }
+    }
+    if (Mart.on) { truck(dt); fork(dt); for (const r of M.rollers) if (r.k !== r.goal) { r.k += clamp(r.goal - r.k, -.45 * dt, .45 * dt); r.m.position.y = r.k * 3.1; const op = r.k > .6; if (op !== !!r.open) { r.open = op; r.blk.collisionFilterGroup = op ? 0 : 1; r.blk.collisionFilterMask = op ? 0 : -1; } } }
+  };
+  Mart.day = function (dt, t, u, v, onF) {
+    paying(dt); if (onF) gate(u, v); if (six.mine && (!onF || !atSix())) openSix(false);
+    const h = player && player.hold && player.hold.body.fw, s = h && h.sec && h.sec.by === h ? h.sec : null; arrow.visible = !!s; if (s) { arrow.position.set(X(s.u + Math.sin(s.yaw) * .5), 2.35 + Math.sin(t * 4) * .12, Z(s.v - Math.cos(s.yaw) * .5)); arrow.rotation.y = t * 2; }
+    for (const o of [...Mart.boxes]) if (o.sec && !o.b.heldBy && simT - o.t > 60) { if (o.sec.by === o) o.sec.by = null; dropBox(o); } else if (o.b.heldBy) o.t = simT;
+    if (simT - Mart.alarmT < 6 && (Mart.beep = (Mart.beep || 0) - dt) <= 0) { Mart.beep = .45; const d = Mart.hearing(29, 19.6); if (d < 60) { tone(940, .2, .09 * (1 - d / 60), 'square', 940); tone(700, .2, .09 * (1 - d / 60), 'square', 700, .22); } }
+    if (Mart.order && !Mart.stowed && !Mart.boxes.includes(Mart.order.o)) Mart.order = null;
+  };
+  // the ones you moved, drawn with the rest
+  Mart.draw = function () { for (const c of Mart.carts) { const p = c.b.position, y = cyaw(c.b), n = c.items.length + (c.paid || 0); Mart.thing('cart', p.x, p.y - .45, p.z, y); if (n) Mart.thing('load', p.x, p.y + .07, p.z, y, Math.min(1.15, .25 + n * .09)); } };
+  // far from the store your trolley still has to be seen
+  Mart.reset2 = function () { Mart.leave(); for (const c of Mart.carts.splice(0)) world.removeBody(c.b); for (const o of [...Mart.boxes]) dropBox(o); if (Mart.order) { Mart.order = null; MAP.setPin(null); } Mart.stowed = null; Mart.hand.length = Mart.bag.length = 0; Mart.paying = null; six.mine = six.open = false; T.st = 'away'; T.t = 12; T.g.visible = false; T.body.position.y = -60; M.rollers[0].goal = 0; K.plan.length = 0; K.busy = false; wasIn = false; for (const l of LANES) l.robT = 0; };
+  Mart.hudText = function () { if (!player || !Mart.on) return ''; const L = Mart.hand.length || Mart.carts.length ? goods() : []; return L.length ? `${L.length} · ${money(sum(L))}` : ''; };
+}
+
 function spawnStart() { player = new Dummy(0, 0, 0, Math.PI + cam.yaw, true); select(null); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + .3; spawnDummy(Math.cos(a) * 5.5, 0, Math.sin(a) * 5.5, a + rand(-.8, .8)); } Gas.spawn(); Lab.spawn(); }
 
 // ================= loop
@@ -15852,7 +16577,7 @@ const STEP = 1 / 60, chainUp = new THREE.Vector3(0, 1, 0);
 let last = performance.now(), acc = 0, failed = false, scanT = 0;
 const flopBtn = $('#bFlop');
 function visuals(dt, t) {
-  stepParticles(dt); weaponVisuals(dt); phones(t); jobVisuals(dt, t); Gas.visuals(dt, t); Lab.visuals(dt, t); Stad.visuals(dt, t); AI.frame(dt, t); HUD.frame(dt); HUD2.frame(dt); carVisuals(dt, t); critterVisuals(dt, t); refreshDrive();
+  stepParticles(dt); weaponVisuals(dt); phones(t); jobVisuals(dt, t); Gas.visuals(dt, t); Lab.visuals(dt, t); Stad.visuals(dt, t); Mart.frame(dt, t); AI.frame(dt, t); HUD.frame(dt); HUD2.frame(dt); carVisuals(dt, t); critterVisuals(dt, t); refreshDrive();
   for (let i = flashes.length - 1; i >= 0; i--) { const f = flashes[i]; f.t += dt; const k = f.t / .45; if (k >= 1) { scene.remove(f.m); f.m.material.dispose(); flashes.splice(i, 1); continue; } f.m.scale.setScalar(f.R * (.2 + k * .75)); f.m.material.opacity = .9 * (1 - k); }
   boomLight.intensity *= Math.exp(-dt * 9);
   FAN.blades.rotation.z -= dt * 14 * FAN.p;
@@ -15986,6 +16711,7 @@ MAP.area = (x, z) => {
   if (x > 900) return 'Secret lab (underground)';
   if (x > LAB.X0 && x < LAB.X0 + LAB.W && z < LAB.Z0 && z > LAB.Z0 - LAB.D) return 'Research lab';
   if (x > -158 && x < -131 && z > -128 && z < -101) return 'Gas station';
+  if (MART.near(x, z)) { const v = MART.Z0 - z; return v < 19.5 ? 'Freshway car park' : v < 43.3 ? 'Freshway supermarket' : v < 50 ? 'Freshway warehouse' : 'Freshway yard'; }
   if (STAD.near(x, z)) return Math.abs(x - STAD.X) < STAD.A + STAD.OUT && Math.abs(z - STAD.Z) < STAD.B + STAD.OUT ? 'World Cup stadium' : 'Stadium grounds';
   if (STAD.onRoad(x, z, 6)) return 'Stadium road';
   if (x > CITY.x0 && x < CITY.x1 && z > CITY.z0 && z < CITY.z1) return 'Town';
@@ -16078,6 +16804,9 @@ MAP.drawStatic = () => {
   R(-158, -128, -131, -101, '#bdbab2'); R(-157.5, -127.5, -141.5, -118, '#e8e3d6');
   g.fillStyle = 'rgba(214,40,40,.82)'; g.fillRect(-153, -112.5, 18, 10.9);
   if (s > 1.4) { g.fillStyle = '#fff'; for (const x of [-149, -144, -139]) { g.beginPath(); g.arc(x, -106.8, .7, 0, 7); g.fill(); } }
+  // Freshway: its car park, the store and the yard behind it
+  R(-109, -239, -51, -181, '#8b8e93'); R(-107, -231, -53, -200.5, '#eef0ea'); g.fillStyle = '#2f9a3c'; g.fillRect(-107, -203, 54, 2.6); g.fillStyle = '#f28a1c'; g.fillRect(-107, -203.9, 54, .9);
+  if (s > 1.4) { g.fillStyle = 'rgba(47,154,60,.35)'; for (const G of MART.GOND) g.fillRect(MART.X(G[0]) - .5, MART.Z(G[2]), 1, G[2] - G[1]); g.fillStyle = 'rgba(255,255,255,.8)'; for (const c of MART.CARS) g.fillRect(MART.X(c[0]) - .9, MART.Z(c[1]) - 2, 1.8, 4); }
   // the research lab
   rr(LAB.X0, LAB.Z0 - LAB.D, LAB.W, LAB.D, 1.2, '#e9f3fb', '#3aa0e0', 2);
   // the stadium: its grounds, car parks, the outside of the stands, the stands and the pitch
@@ -16109,6 +16838,7 @@ MAP.LABELS = [
   { t: 'Town', x: 0, z: -250, min: 0, max: .55, big: 1 },
   { t: 'Plaza', x: 18, z: -20, min: 0, max: 99, big: 1 },
   { t: 'Gas station', x: -144.5, z: -97, min: .5, max: 99, icon: '⛽' },
+  { t: 'Freshway', x: -80, z: -216, min: .5, max: 99, icon: '🛒' },
   { t: 'Research lab', x: -15.5, z: -103, min: .5, max: 99, icon: '⚛' },
   { t: 'World Cup stadium', x: STAD.X, z: STAD.Z, min: 0, max: 99, big: 1, icon: '🏆' },
   { t: 'Stadium road', x: STAD.X + 26, z: -2000, min: 0, max: 2.5, side: 1 },
