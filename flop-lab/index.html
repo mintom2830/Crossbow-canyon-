@@ -3906,7 +3906,7 @@ Stad.group.visible = false; scene.add(Stad.group); Stad.group.add(Stad.inner);
     // the crowd's noise while you're in the bowl or near it
     if ((Stad.sndT -= dt) < 0) {
       Stad.sndT = rand(.35, .6); const pp = player && player.parts.pelvis.position, near = pp ? Math.max(0, 1 - Math.max(0, S.dOf(...L(pp)) - 20) / 90) : 0;
-      if (near > .02 && !muted) noise(rand(.5, .9), 'bandpass', rand(380, 720), rand(500, 900), (.012 + .03 * Stad.excite) * near, .6);
+      if (near > .02) { const v = (.1 + .22 * Stad.excite) * near; SND.bed('crowd', rand(430, 620), .7, v * rand(.8, 1.2)); SND.bed('crowd2', rand(850, 1200), .9, v * .45 * rand(.7, 1.3)); }
       if (near > .02 && M && M.on && Math.random() < .04 + Stad.excite * .1) Stad.chant(near);
     }
     // the menu's travel button says where it will take you
@@ -4034,7 +4034,7 @@ Stad.group.visible = false; scene.add(Stad.group); Stad.group.add(Stad.inner);
     else toast('🏆 A little gold cup for the shelf at home', 'small');
   };
   Stad.bought = [];
-  Stad.honk = function () { if (!player) return; const p = player.parts.chest.position, v = near(p); for (let k = 0; k < 3; k++) { tone(466, .5, .07 * v, 'sawtooth', 470, k * .65); tone(587, .5, .05 * v, 'sawtooth', 590, k * .65); } alertAll(p, 25, 'horn'); };
+  Stad.honk = function () { if (!player) return; const p = player.parts.chest.position, v = loud(p); for (let k = 0; k < 3; k++) { tone(466, .5, .07 * v, 'sawtooth', 470, k * .65); tone(587, .5, .05 * v, 'sawtooth', 590, k * .65); } alertAll(p, 25, 'horn'); };
 
   // ---- the medical centre: lie on a bed, or just stand in the room, and the medic sees to you
   Stad.treat = function (dt) {
@@ -4581,45 +4581,117 @@ function fxPow(x, y, z, v) {
 
 // ================= audio
 let ac = null, master = null, noiseBuf = null, muted = store.get('muted', false), lastThud = 0;
+// SND.live: sounds playing now; beds: sounds that go on (the stadium's crowd)
+const SND = { live: 0, beds: new Map(), last: {}, t: 0, gain: .5 };
 function initAudio() {
-  if (ac) { if (ac.state === 'suspended') ac.resume().catch(() => {}); return; }
+  // a phone stops the sound for a call, another app or the lock screen: any touch brings it back
+  if (ac) { if (ac.state !== 'running' && ac.state !== 'closed' && !document.hidden) ac.resume().catch(() => {}); return; }
   try {
     ac = new (window.AudioContext || window.webkitAudioContext)();
-    master = ac.createGain(); master.gain.value = muted ? 0 : .7; master.connect(ac.destination);
-    noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = noiseBuf.getChannelData(0);
+    master = ac.createGain(); master.gain.value = muted ? 0 : SND.gain;
+    // many sounds at once are pressed together here instead of crackling
+    const lim = ac.createDynamicsCompressor(); lim.threshold.value = -16; lim.knee.value = 14; lim.ratio.value = 10; lim.attack.value = .002; lim.release.value = .16;
+    master.connect(lim).connect(ac.destination);
+    noiseBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    if (ac.state !== 'running') ac.resume().catch(() => {});
   } catch (e) { ac = null; }
 }
-const near = p => p ? 1 / (1 + camera.position.distanceTo(p) / 22) : 1;
-function noise(dur, type, f0, f1, vol, q = .7) {
-  if (!ac || muted || vol < .01) return; const t = ac.currentTime;
-  const s = ac.createBufferSource(); s.buffer = noiseBuf; s.playbackRate.value = rand(.8, 1.2);
-  const f = ac.createBiquadFilter(); f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur);
-  const g = ac.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
-  s.connect(f).connect(g).connect(master); s.start(t); s.stop(t + dur + .05);
+for (const e of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, () => { if (ac && ac.state !== 'running') initAudio(); }, { capture: true, passive: true });
+document.addEventListener('visibilitychange', () => { if (!ac || ac.state === 'closed') return; (document.hidden ? ac.suspend() : ac.resume()).catch(() => {}); });
+// how loud something at p is from here: full right by you, half at 12 m, nothing past 90 m. Bangs and horns carry to 300 m
+const near = p => { if (!p) return 1; const d = camera.position.distanceTo(p); return d > 90 ? 0 : clamp((90 - d) / 30, 0, 1) / (1 + (d / 12) ** 1.4); };
+const loud = p => { if (!p) return 1; const d = camera.position.distanceTo(p); return d > 300 ? 0 : clamp((300 - d) / 120, 0, 1) / (1 + d / 34); };
+// (sounds asked for while the sound is stopped would all play at once when it comes back, so they are left out)
+const canPlay = vol => ac && !muted && ac.state === 'running' && vol > .004 && !(SND.live > 26 && vol < .12) && SND.live < 44;
+const voice = (src, t, end) => { SND.live++; src.onended = () => { SND.live--; }; src.stop(end); };
+function noise(dur, type, f0, f1, vol, q = .7, delay = 0) {
+  if (!canPlay(vol)) return;
+  try {
+    const t = ac.currentTime + delay, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), a = Math.min(.004, dur * .15);
+    s.buffer = noiseBuf; s.loop = true; s.playbackRate.value = rand(.85, 1.15);
+    f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + a); g.gain.exponentialRampToValueAtTime(vol * .002, t + dur); g.gain.linearRampToValueAtTime(0, t + dur + .01);
+    s.connect(f).connect(g).connect(master); s.start(t, Math.random() * 1.9); voice(s, t, t + dur + .03);
+  } catch (e) {}
 }
 function tone(f0, dur, vol, type = 'sine', f1 = f0, delay = 0) {
-  if (!ac || muted) return; const t = ac.currentTime + delay;
-  const o = ac.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
-  const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .02); g.gain.exponentialRampToValueAtTime(.001, t + dur);
-  o.connect(g).connect(master); o.start(t); o.stop(t + dur + .05);
+  if (!canPlay(vol)) return;
+  try {
+    const t = ac.currentTime + delay, o = ac.createOscillator(), g = ac.createGain(), a = Math.min(.015, dur * .3); let n = o;
+    o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + a); g.gain.exponentialRampToValueAtTime(vol * .003, t + dur); g.gain.linearRampToValueAtTime(0, t + dur + .01);
+    // the buzz taken off square and saw waves
+    if (type === 'square' || type === 'sawtooth') { n = ac.createBiquadFilter(); n.type = 'lowpass'; n.frequency.value = 1300 + Math.max(f0, f1) * 1.6; n.Q.value = .4; o.connect(n); }
+    n.connect(g).connect(master); o.start(t); voice(o, t, t + dur + .03);
+  } catch (e) {}
+}
+// a sound that goes on for as long as it is asked for, at least every second, and fades out by itself after that
+SND.bed = (id, f, q, vol) => {
+  let b = SND.beds.get(id);
+  if (!b) {
+    if (vol < .002 || !ac || ac.state !== 'running') return;
+    const s = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noiseBuf; s.loop = true; s.playbackRate.value = rand(.9, 1.1);
+    fl.type = 'bandpass'; fl.frequency.value = f; fl.Q.value = q; g.gain.value = 0; s.connect(fl).connect(g).connect(master); s.start(0, Math.random() * 1.9); b = { s, fl, g }; SND.beds.set(id, b);
+  }
+  b.at = performance.now(); b.fl.frequency.setTargetAtTime(f, ac.currentTime, .5); b.g.gain.setTargetAtTime(vol, ac.currentTime, .45); b.vol = vol;
+};
+SND.tick = () => {
+  const now = performance.now(); if (!ac || now - SND.t < 500) return; SND.t = now;
+  if (ac.state !== 'running') { if (ac.state !== 'closed' && !document.hidden) ac.resume().catch(() => {}); return; }
+  for (const [id, b] of SND.beds) {
+    if (now - b.at > 1500 && b.vol) { b.vol = 0; b.off = now; b.g.gain.setTargetAtTime(0, ac.currentTime, .4); }
+    if (!b.vol && now - Math.max(b.at, b.off || 0) > 4000) { try { b.s.stop(); b.g.disconnect(); } catch (e) {} SND.beds.delete(id); }
+  }
+  if (DRIVE.eng && !DRIVE.car) engine(false);
+};
+// ---- footsteps: one each time a foot of yours comes down, by what is under it
+const FOOT = { up: [false, false], t: -9 };
+function footfall(d, i, h, spd) {
+  if (h > .035) { FOOT.up[i] = true; return; }
+  if (!FOOT.up[i] || h > .018) return; FOOT.up[i] = false;
+  if (spd < .5 || simT - FOOT.t < .12) return; FOOT.t = simT;
+  sfx.step(d.parts[i ? 'footR' : 'footL'].position, groundKind(d), (.6 + .4 * clamp((spd - 1.5) / 6, 0, 1)) * (1 - .6 * (d.crouch || 0)), i);
+}
+function groundKind(d) {
+  const p = d.parts.pelvis.position, m = d.ground && d.ground.material, x = p.x, z = p.z;
+  if (m === woodMat) return 'wood'; if (m === metalMat) return 'metal'; if (m === rubberMat) return 'soft';
+  const u = x - MART.X0, v = MART.Z0 - z, g = GAS.shop;
+  if (Lab.inside(p) || (u > .5 && u < MART.W - .5 && v > 19.8 && v < MART.D) || (x > g.x0 && x < g.x1 && z > g.z0 && z < g.z1)) return 'tile';
+  if (d.gy > .12) return 'hard';
+  if (Math.abs(x - STAD.X) < STAD.A - 1 && Math.abs(z - STAD.Z) < STAD.B - 1) return 'grass';
+  return Grass.open(x, z) ? 'grass' : 'hard';
 }
 const sfx = {
-  thud(v, p) { const now = performance.now(); if (now - lastThud < 55) return; lastThud = now; noise(.2, 'lowpass', 300 + v * 40, 70, Math.min(.9, .08 + v * .035) * near(p)); },
+  thud(v, p) { const now = performance.now(), gap = now - lastThud; if (gap < 90) return; lastThud = now; noise(.2, 'lowpass', 300 + Math.min(30, v) * 40, 70, Math.min(.9, .08 + v * .035) * near(p) * (gap < 450 ? .5 : 1)); },
+  // your shoes on the ground: a soft knock of the heel and the scrape of the sole
+  step(p, kind, k, foot) {
+    // (mostly in the middle of what can be heard: a phone's speaker plays nothing below about 300 Hz)
+    const v = .6 * k * near(p) * rand(.85, 1.15), r = rand(.93, 1.07) * (foot ? 1.05 : .96);
+    if (kind === 'grass') { noise(.1, 'lowpass', 520 * r, 200, .8 * v); noise(.14, 'bandpass', 2300 * r, 1300, .3 * v, .8); }
+    else if (kind === 'wood') { noise(.11, 'bandpass', 420 * r, 240, 2.6 * v, 2.6); noise(.035, 'bandpass', 1500 * r, 800, .5 * v, 1.2); }
+    else if (kind === 'metal') { noise(.09, 'bandpass', 640 * r, 400, 1.5 * v, 3); tone(760 * r, .13, .05 * v, 'triangle', 700 * r); noise(.03, 'bandpass', 2600 * r, 1500, .4 * v, 1.5); }
+    else if (kind === 'soft') noise(.13, 'lowpass', 420 * r, 160, 1.1 * v);
+    else if (kind === 'tile') { noise(.07, 'lowpass', 700 * r, 260, .8 * v); noise(.04, 'bandpass', 2400 * r, 1400, .55 * v, 1.5); }
+    else { noise(.08, 'lowpass', 620 * r, 220, .95 * v); noise(.055, 'bandpass', 1500 * r, 800, .55 * v, 1.1); }
+  },
+  land(p, kind, k) { FOOT.t = simT; FOOT.up[0] = FOOT.up[1] = false; noise(.17, 'lowpass', 600, 140, (.7 + .9 * k) * near(p)); noise(.09, 'bandpass', kind === 'grass' ? 1900 : 1300, 700, (.3 + .4 * k) * near(p), 1); },
+  // walking into someone: cloth on cloth, not a bang
+  bump(p, v) { noise(.13, 'lowpass', 520, 180, Math.min(.7, .2 + v * .09) * near(p)); noise(.1, 'bandpass', 1100, 600, .2 * near(p), 1); },
   smack(p) { noise(.14, 'bandpass', 2200, 500, .9 * near(p), .9); },
-  boom(p) { const k = near(p); noise(1.6, 'lowpass', 1400, 50, 1 * k); tone(70, 1, .7 * k, 'sine', 28); },
+  boom(p) { const k = loud(p); noise(1.6, 'lowpass', 1400, 50, 1 * k); tone(70, 1, .7 * k, 'sine', 28); },
   whoosh(p) { noise(.55, 'bandpass', 300, 2600, .55 * near(p), 1.3); },
   pop(p) { noise(.07, 'highpass', 1800, 4000, .7 * near(p)); },
   grab(p) { noise(.1, 'bandpass', 700, 320, .4 * near(p), 1.4); },
   boing(p) { tone(150, .35, .35 * near(p), 'triangle', 480); },
-  jump(p) { tone(260, .16, .18 * near(p), 'triangle', 520); },
+  jump(p) { noise(.09, 'lowpass', 600, 200, .7 * near(p)); noise(.2, 'bandpass', 600, 1500, .28 * near(p), 1.1); },
   ding() { tone(880, .3, .25); tone(1320, .45, .25, 'sine', 1320, .11); },
   crack(p) { const k = near(p); noise(.08, 'highpass', 2400, 5200, .75 * k); noise(.16, 'bandpass', 1100, 260, .55 * k, 2.2); tone(190, .07, .14 * k, 'square', 80); },
   ko(p) { tone(520, .5, .22 * near(p), 'square', 130); },
   scream(p) { const k = near(p), f = rand(560, 760); tone(f, 1.2, .2 * k, 'sawtooth', f * .6); tone(f * 1.5, 1, .09 * k, 'square', f * .88, .05); noise(1, 'bandpass', 2300, 1300, .16 * k, 2.5); },
   yelp(p) { const k = near(p), f = rand(620, 820); tone(f, .34, .15 * k, 'sawtooth', f * .68); },
   whimper(p) { const k = near(p), f = rand(380, 470); tone(f, .5, .07 * k, 'triangle', f * .78); tone(f * 1.02, .45, .05 * k, 'sawtooth', f * .8, .55); },
-  horn(p) { const k = near(p); tone(311, 1.1, .2 * k, 'sawtooth'); tone(392, 1.1, .16 * k, 'sawtooth'); },
+  horn(p) { const k = loud(p); tone(311, 1.1, .2 * k, 'sawtooth'); tone(392, 1.1, .16 * k, 'sawtooth'); },
 };
 
 // ================= people
@@ -4839,7 +4911,7 @@ function bumpPeople(a, b) {
     if (d.mind) d.mind.pushed = simT;
     if (you) d.bumpT = simT;
   }
-  sfx.thud(Math.min(9, close + 2), a.parts.chest.position);
+  sfx.bump(a.parts.chest.position, close);
 }
 function onPartHit(e) {
   const b = e.target, o = e.body, d = b.userData.dummy, od = o.userData && o.userData.dummy;
@@ -5520,7 +5592,7 @@ class Dummy {
         const L = LEGS[i], T = A.T[i], a = T.copy(L.a).applyQuaternion(Q[L.sh]).add(X[L.sh]);
         let lift = Math.max(L.ank.y, a.y + low + A.drop - A.rg); const gF = this.groundAt(a.x, a.z);
         if (hob && L.s === bad) lift = L.ank.y + (lift - L.ank.y) * .35; // the shot leg hardly leaves the ground
-        a.y = gF + lift;
+        a.y = gF + lift; if (this.player) footfall(this, i, lift - L.ank.y, spd);
         const hip = _va.copy(PTREE[L.th][1]).applyQuaternion(Q[0]).add(X[0]), hd = Math.hypot(a.x - hip.x, a.z - hip.z), R = L.l1 + L.l2 - .006;
         if (hd < R) need = Math.max(need, hip.y - a.y - Math.sqrt(R * R - hd * hd));
       }
@@ -5638,6 +5710,7 @@ class Dummy {
   land(vy) {
     if (this.player) vy /= Math.sqrt(PJ.g / -world.gravity.y);
     this.air = false; this.landT = Math.min(.25, .08 + -vy * .025); this.plantFeet();
+    if (this.player && vy < -1.5) sfx.land(this.parts.pelvis.position, groundKind(this), clamp(-vy / 10, 0, 1));
     if (vy < -4.5 && !this.far) { const p = this.parts.pelvis.position; dust(p.x, this.gy, p.z, Math.min(8, 3 + (-vy - 4.5) | 0), .3, 1.1); }
     if (vy < -8) { this.balance -= (-vy - 8) * 16 / this.sturdy; if (this.player) sfx.thud(-vy, this.parts.pelvis.position); }
     if (vy < -13) this.fall(1);
@@ -7274,8 +7347,8 @@ for (const [n, l] of Object.entries({ Cheerful: ['Whoa, is that real?!', 'Hey, c
 Object.assign(sfx, {
   gush(p) { const k = near(p); noise(.35, 'lowpass', 1400, 160, 1.1 * k, 1.2); noise(.22, 'bandpass', 900, 300, .8 * k, 2); tone(90, .18, .5 * k, 'sine', 40); },
   splat(p) { const k = near(p); noise(.2, 'bandpass', 1500, 260, .8 * k, 2.4); noise(.09, 'lowpass', 520, 110, .55 * k); },
-  shot(p) { const k = near(p); noise(.24, 'lowpass', 5200, 240, 1.1 * k, .9); noise(.05, 'highpass', 2600, 5200, .7 * k); tone(150, .12, .45 * k, 'sine', 45); },
-  blast(p) { const k = near(p); noise(.55, 'lowpass', 3200, 110, 1.25 * k, .8); noise(.08, 'highpass', 1800, 4500, .8 * k); tone(95, .3, .6 * k, 'sine', 32); },
+  shot(p) { const k = loud(p); noise(.24, 'lowpass', 5200, 240, 1.1 * k, .9); noise(.05, 'highpass', 2600, 5200, .7 * k); tone(150, .12, .45 * k, 'sine', 45); },
+  blast(p) { const k = loud(p); noise(.55, 'lowpass', 3200, 110, 1.25 * k, .8); noise(.08, 'highpass', 1800, 4500, .8 * k); tone(95, .3, .6 * k, 'sine', 32); },
   swish(p) { noise(.17, 'bandpass', 900, 3800, .4 * near(p), 2.2); },
   whoosh(p) { const k = near(p); noise(.28, 'bandpass', 520, 2600, .55 * k, 1.7); noise(.12, 'highpass', 2400, 5200, .18 * k); },
   spin(p) { const k = near(p); noise(.62, 'bandpass', 380, 1900, .6 * k, 1.4); noise(.3, 'bandpass', 900, 3400, .3 * k, 2); tone(170, .3, .12 * k, 'triangle', 95); },
@@ -10466,7 +10539,7 @@ onPress($('#bAim'), () => { initAudio(); hideHint(); setAim(!VM.aim); });
   B.addEventListener('pointerdown', e => { initAudio(); hideHint(); FV.btn = true; try { B.setPointerCapture(e.pointerId); } catch (er) {} });
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) B.addEventListener(ev, up); }
 onPress($('#bGrab'), () => { initAudio(); hideHint(); grabOrThrow(); });
-function setMute(m) { muted = m; store.set('muted', m); if (master) master.gain.value = m ? 0 : .7; $('#sndLbl').textContent = m ? 'Off' : 'On'; $('#bSnd').setAttribute('aria-pressed', !m); }
+function setMute(m) { muted = m; store.set('muted', m); if (master) master.gain.setTargetAtTime(m ? 0 : SND.gain, ac.currentTime, .02); $('#sndLbl').textContent = m ? 'Off' : 'On'; $('#bSnd').setAttribute('aria-pressed', !m); }
 setMute(muted);
 addEventListener('keydown', e => {
   if (e.target && e.target.closest && e.target.closest('input,textarea')) return;
@@ -10636,6 +10709,9 @@ function knockAnimal(a, fx, fz, v, from) {
   a.body.velocity.set(fx * v, Math.min(5, 1.5 + v * .35), fz * v);
   animalSound(a, 'hurt'); a.from = from ? { x: from.x, z: from.z } : null; a.friendT = 0;
 }
+for (const [n, gap] of Object.entries({ step: 60, bump: 260, crack: 160, scream: 220, yelp: 160, whimper: 260, smack: 45, splat: 60, gush: 80, wood: 45, ping: 45, thump: 60, scribble: 140, hammer: 60, parcel: 80, pop: 40, splinter: 70, ko: 150, boom: 60, horn: 300 })) {
+  const f = sfx[n]; if (f) sfx[n] = (...a) => { const now = performance.now(); if (now - (SND.last[n] || -1e9) < gap) return; SND.last[n] = now; f.apply(sfx, a); };
+}
 // a noise somewhere: a shot, a bang, someone screaming or a fight
 function animalsHear(p, r, kind) {
   const loud = kind === 'shot' || kind === 'boom' || kind === 'bang' || kind === 'scream', rr = (loud ? r * 1.25 : r * .9) ** 2;
@@ -10653,7 +10729,8 @@ function animalFlee(a, x, z, t) {
   a.mode = 'flee'; a.t = t; a.gx = q.x + dx / l * 14 + rand(-3, 3); a.gz = q.z + dz / l * 14 + rand(-3, 3); a.friendT = 0;
 }
 function animalSound(a, what) {
-  const p = a.body.position, k = near(p);
+  const p = a.body.position, k = near(p), now = performance.now(), gap = what === 'coo' ? 4500 : what === 'flap' ? 260 : what === 'meow' || what === 'purr' ? 1500 : 180;
+  if (k < .2 || now - (SND.last['a' + what] || -1e9) < gap) return; SND.last['a' + what] = now;
   if (a.kind === 'dog') {
     if (what === 'bark') { const f = rand(300, 380); tone(f, .11, .22 * k, 'sawtooth', f * .55); noise(.09, 'bandpass', 900, 500, .2 * k, 1.5); }
     else if (what === 'hurt' || what === 'scared') { const f = rand(900, 1100); tone(f, .32, .16 * k, 'sawtooth', f * .6); tone(f * .8, .4, .1 * k, 'triangle', f * .5, .2); }
@@ -11262,14 +11339,16 @@ function carVisuals(dt, t) {
     const g = $('#dGear'); if (g.textContent !== DRIVE.gear) g.textContent = DRIVE.gear || 'D';
     const fu = Math.round((c.fuel ?? 0) * 100) + '%', fe = $('#dFuel'); if (fe.textContent !== fu) { fe.textContent = fu; fe.parentNode.classList.toggle('bad', (c.fuel ?? 1) < .15); }
     const dm = Math.round(c.dmg) + '%'; const de = $('#dDmg'); if (de.textContent !== dm) { de.textContent = dm; de.parentNode.classList.toggle('bad', c.dmg > 60); }
-    if (DRIVE.eng) { const f = 46 + Math.min(DRIVE.speed || 0, 45) * 3.4 + (DRIVE.gas || keys.KeyW || keys.ArrowUp ? 18 : 0); DRIVE.eng.o.frequency.setTargetAtTime(c.dead ? 25 : f, ac.currentTime, .08); DRIVE.eng.g.gain.setTargetAtTime(c.dead ? 0 : .045, ac.currentTime, .2); }
+    if (!DRIVE.eng) engine(true);
+    if (DRIVE.eng) { const E = DRIVE.eng, on = DRIVE.gas || keys.KeyW || keys.ArrowUp, f = c.dead ? 25 : 46 + Math.min(DRIVE.speed || 0, 45) * 3.4 + (on ? 18 : 0), T = ac.currentTime;
+      E.o.frequency.setTargetAtTime(f, T, .08); E.o2.frequency.setTargetAtTime(f * .503, T, .08); E.f.frequency.setTargetAtTime(260 + f * (on ? 3.4 : 2.2), T, .1); E.g.gain.setTargetAtTime(c.dead ? 0 : on ? .06 : .04, T, .15); }
   }
 }
 function engine(on) {
-  if (on && ac && !muted && !DRIVE.eng) {
-    const o = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain(); o.type = 'sawtooth'; o.frequency.value = 46; f.type = 'lowpass'; f.frequency.value = 520; g.gain.value = 0;
-    o.connect(f).connect(g).connect(master); o.start(); DRIVE.eng = { o, g };
-  } else if (!on && DRIVE.eng) { const E = DRIVE.eng; DRIVE.eng = null; E.g.gain.setTargetAtTime(0, ac.currentTime, .05); setTimeout(() => E.o.stop(), 300); }
+  if (on && ac && ac.state === 'running' && !DRIVE.eng) {
+    const o = ac.createOscillator(), o2 = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain(); o.type = 'sawtooth'; o2.type = 'triangle'; o.frequency.value = 46; o2.frequency.value = 23; f.type = 'lowpass'; f.frequency.value = 360; f.Q.value = .6; g.gain.value = 0;
+    o.connect(f); o2.connect(f); f.connect(g).connect(master); o.start(); o2.start(); DRIVE.eng = { o, o2, f, g };
+  } else if (!on && DRIVE.eng) { const E = DRIVE.eng, T = ac.currentTime; DRIVE.eng = null; E.g.gain.setTargetAtTime(0, T, .06); E.o.stop(T + .5); E.o2.stop(T + .5); }
 }
 // the camera, while you drive: behind the car (far or close), or on the bonnet
 const CARCAM = [{ d: 7, h: 2.5, look: 1.1 }, { d: 4.8, h: 1.75, look: .95 }];
@@ -12890,7 +12969,7 @@ Lab.gravBtn = function () {
 Lab.coffee = function (d) { if (d.stamina != null) d.stamina = 100; noise(1.2, 'bandpass', 900, 400, .05); toast('Coffee! Wide awake now.', 'small'); };
 Lab.snack = function () {
   if (typeof Gas !== 'undefined' && Gas.cash < 1.5) { toast('Snacks cost $1.50', 'small'); return; } if (typeof Gas !== 'undefined') Gas.pay(1.5);
-  tone(300, .1, .08, 'square', 200); noise(.3, 'lowpass', 600, 200, .1, .15); const T = ['Space crisps', 'A glowing candy bar', 'Atomic gummies', 'Freeze-dried ice cream'];
+  tone(300, .1, .08, 'square', 200); noise(.3, 'lowpass', 600, 200, .1, .7, .15); const T = ['Space crisps', 'A glowing candy bar', 'Atomic gummies', 'Freeze-dried ice cream'];
   toast(T[Math.floor(Math.random() * T.length)] + ': yum', 'small'); for (const n of PART_NAMES) player.cond[n] = Math.min(100, player.cond[n] + 15); scanDirty = true;
 };
 // the mixer: a few seconds of bubbling, then it works, foams over, or goes bang
@@ -13841,7 +13920,7 @@ const STAD_ROLES = ['fc_red', 'fc_white', 'fc_keeper', 'fc_ref', 'fc_coach', 'fc
   M.kickBall = function (P, vx, vy, vz) {
     const b = M.ball; b.wakeUp(); b.velocity.set(vx, vy, vz); b.angularVelocity.set(rand(-6, 6), rand(-2, 2), rand(-6, 6)); P.cd = .55; M.last = P.team; M.lastP = P; M.touchT = simT;
     const d = P.d; if (d && !d.dorm) { d.kickT = d.kickDur = .42; d.kickZone = 'leg'; d.faceTo = Math.atan2(vx, vz); }
-    const pp = player && player.parts.pelvis.position; if (pp && Math.hypot(b.position.x - pp.x, b.position.z - pp.z) < 60) { const v = near(b.position); tone(95, .08, .2 * v, 'sine', 52); noise(.05, 'lowpass', 1300, 300, .16 * v); }
+    const pp = player && player.parts.pelvis.position; if (pp && Math.hypot(b.position.x - pp.x, b.position.z - pp.z) < 60) { const v = loud(b.position); tone(95, .08, .2 * v, 'sine', 52); noise(.05, 'lowpass', 1300, 300, .16 * v); }
   };
   Stad.touched = (b, by) => { if (b === M.ball) { M.last = by.stadP ? by.stadP.team : M.last; M.lastP = by.stadP || null; if (M.phase === 'restart' || M.phase === 'kickoff') { M.phase = 'play'; M.rs = null; } } };
   // the decision at the ball
@@ -16730,7 +16809,7 @@ function frame(t) {
     ipApply(acc / STEP);
     try {
       for (const l of links) { l.obj.position.copy(l.body.position); l.obj.quaternion.copy(l.body.quaternion); }
-      visuals(dt, t / 1000); MAP.tick(dt);
+      visuals(dt, t / 1000); MAP.tick(dt); SND.tick();
       drawPeople(); goreVisuals();
       placeCamera(dt);
       renderView();

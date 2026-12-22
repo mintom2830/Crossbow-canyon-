@@ -14,6 +14,8 @@ The people's 3D models are in `flop-lab/models/`, so serve the `flop-lab` folder
     - You jog at 5.9 m/s and sprint at about 8.6 m/s with Run (or Shift).
     - You reach full speed and stop in about a tenth of a second, and turn to face a new way in about a sixth of a second.
     - On stairs and ramps you walk straight. A swinging leg used to flip over there for a moment and throw the hips sideways, off the edge; now the knee always bends the way the walk does. This goes for everybody.
+    - Your footsteps are heard: one for each foot as it comes down, faster when you sprint, quieter when you crouch, and different on grass, street, shop floor, wood and metal. Jumping and landing sound like shoes, not a beep.
+    - Sounds fade with distance (nothing past 90 m; bangs and horns carry 300 m), long ones play to their end, and many at once are pressed together so they don't crackle. The sound comes back by itself after a call or a locked phone.
     - Only sprinting uses stamina; jogging never tires you.
   - **Jumping:**
     - The jump goes about 1.3 m up and lasts about 0.6 s, with no stamina cost.
