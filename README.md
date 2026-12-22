@@ -11,7 +11,7 @@ The people's 3D models are in `flop-lab/models/`, so serve the `flop-lab` folder
 
 - You play as the kid in the blue hoodie, blue cap and backpack. Move with WASD or the on-screen stick on phones. Drag to look around, and pinch or scroll to zoom.
   - Moving is quick and direct, like a classic block-building game hero:
-    - You jog at 5 m/s and sprint at about 7.2 m/s with Run (or Shift).
+    - You jog at 5.9 m/s and sprint at about 8.6 m/s with Run (or Shift).
     - You reach full speed and stop in about a tenth of a second, and turn to face a new way in about a sixth of a second.
     - Only sprinting uses stamina; jogging never tires you.
   - **Jumping:**
@@ -46,7 +46,7 @@ The people's 3D models are in `flop-lab/models/`, so serve the `flop-lab` folder
   - Drag to move it, pinch or scroll to zoom, the target button to come back to yourself and ALL to see everything at once. The box at the top says where you are.
   - Tap anywhere to set a marker. A tall red beam then stands there in the world, showing through buildings, and the minimap shows how far it is. It goes away when you get there, or when you tap the marker on the map. Escape or N closes the map.
   - The game keeps going while the map is open, but the 3D view isn't drawn behind it, which saves a phone's battery.
-- The game fills the screen on any phone, tablet or computer. The buttons, stick and bars scale with the screen: smaller on phones (about three quarters of their size on a phone held sideways), as before on tablets and laptops, a little larger on big monitors. On a tall, narrow screen the camera keeps a wider view across. **Full screen** in the Menu hides the browser's bars where the browser and the page's frame allow it; iPhones don't, so it isn't offered there.
+- The game fills the screen on any phone, tablet or computer. The buttons, stick and bars scale with the screen: smaller on phones (about three quarters of their size on a phone held sideways), as before on tablets and laptops, a little larger on big monitors. On very low screens (a phone held sideways with the browser's bars showing), the view and lie-down buttons sit in a row beside Crouch, and they step aside while you talk or type. On a tall, narrow screen the camera keeps a wider view across. **Full screen** in the Menu hides the browser's bars where the browser and the page's frame allow it; iPhones don't, so it isn't offered there.
 - The tools: Grab, Smack, Spawn, Cannon, Anvil, Bomb, Rocket, Balloon, Knife, Pistol, Shotgun, Sword. Pick one in the Shop or on the weapon bar (or press T). Tap a person or a prop to use it there, or press the big button to use it on what's ahead.
 - Knock people out (KO) to unlock the bigger tools. The bar at the top shows the next tool and how many KOs it needs. Your KO count is saved in the browser.
 - Four weapons are free from the start: **Knife**, **Pistol**, **Shotgun** and **Sword**. You hold the one you pick in your hand, in third and first person.
@@ -249,7 +249,7 @@ The first building on the left as you walk into town from the plaza is a two-sto
 Freshway fills a whole block in the west of the town, where two glass towers used to stand: a supermarket with a car park in front and loading docks behind. It's on the map.
 
 - **The building:** an arched sign over sliding glass doors, striped awnings, fruit stands outside and a trolley shelter. Inside are nine rows of shelves with numbered aisles, a produce market, a bakery, a deli, a butcher, dairy and frozen walls, flowers, a service desk and six tills. Behind the staff doors are a staff room, the manager's desk and a warehouse with racks and three dock doors.
-- **200 customers** (shoppers, seniors, parents, children, students and tourists) in different clothes and heights:
+- **100 customers** (shoppers, seniors, parents, children, students and tourists) in different clothes and heights:
   - They walk in from the street or the car park, take a trolley or a basket, pick things off the shelves, queue, pay, bring the trolley back and go home. Then someone new comes in.
   - Children stay close to their parent.
   - They find their way round the shelves, keep clear of each other and step aside for you.
@@ -396,6 +396,7 @@ npm start             # then open http://localhost:8080
 ### How it looks and runs
 
 - Natural sunlight with soft shadows that don't flicker, plus soft light from the sky.
+- The town is bright at street level: more light from the sky, lighter asphalt, glass and shop fronts. The tall towers cast no shadow, because theirs only reached the ground near you and slid along the street as you walked.
 - Things darken where they meet the ground, and there are contact shadows under feet and props.
 - Rounded trees that sway in the wind, drifting clouds, and dust from running feet and falls.
 - **Cartoon grass**, built from the two grass models in `flop-lab/models/grass_kit.glb`:
@@ -415,5 +416,8 @@ npm start             # then open http://localhost:8080
   - A person next to a big building used to be tested against every one of the building's boxes on every step (the stadium's stands are up to 91 boxes). Now only the boxes near them are tested. This gives exactly the same contacts, and each physics step takes about a quarter less time in town, about a third less in the lab and about half at the stadium.
   - Everyone used to be drawn twice a frame (once for the picture and once for its shadow), even far behind the camera. Now people out of view are skipped. In town that halves the triangles drawn.
   - The stadium's crowd of walkers only casts shadows when you're near it.
+  - **People far from you move without the body physics.** Anyone calmly walking or sitting more than about 20 to 26 m away still walks, turns and works, but skips the ragdoll sums. They turn solid again when you come near, or when a shot, a blast, a car or anything fast comes their way. Each person in the town and on the plaza rests completely beyond 130 m, and dogs, cats and pigeons beyond 75 m.
+  - Fruit, goods, trees, railway sleepers and street lamps out of view or far away aren't drawn, and far-off fruit uses a simpler shape.
+  - The store works out its customers' walking routes a little at a time.
   - With a computer's processor slowed four times to act like a phone, the game used to fall into slow motion in the lab and at the stadium (it ran at 73 to 81% speed). Now it keeps up (98 to 99%).
-- Phones use a smaller shadow map. On slow devices the resolution steps down to keep the frame rate up, then sharpens again when there's time to spare.
+- Phones use a smaller shadow map. On slow devices the resolution steps down to keep the frame rate up, then sharpens again when there's time to spare. It never goes below one dot per screen point, and if a step down doesn't make the game faster, the sharper picture comes back.
