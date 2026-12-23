@@ -18521,7 +18521,7 @@ const Folk = { list: [], live: new Set(), pool: {}, dead: [], corpses: [], bubs:
   const TOW = [], COOL = [];
 
   // eighteen in the loungers under the umbrellas (the others are free for you)
-  { const S = SEATS.filter(s => s.sea).filter((s, i) => i % 4 !== 3).slice(0, 18); S.forEach((s, i) => { const f = make(BEACH, who(i * 3 + 1), 'lounge', s.x, s.z - .4, 0, { seat: s, dy: .4, side: i % 2 ? 1 : -1 }); s.by = f; }); }
+  { const S = SEATS.filter(s => s.sea).filter((s, i) => i % 4 !== 3).slice(0, 18); S.forEach((s, i) => { const f = make(BEACH, who(i * 3 + 1), 'lounge', s.x, s.z - .4, 0, { seat: s, dy: .4, side: O.SPOTS.some(q => Math.abs(q[1] - s.z) < 1 && s.x - q[0] > .5 && s.x - q[0] < 1.6) ? 1 : -1 }); s.by = f; }); }
   // sixteen on towels, two by two
   for (let i = 0; i < 8; i++) { const p = spotFor(1.6, 'tw' + i); if (!p) continue; const a = (sr() - .5) * .5; for (const s of [-1, 1]) { const x = p[0] + Math.cos(a) * .72 * s, z = p[1] - Math.sin(a) * .72 * s, fr = sr() < .4; TOW.push([x, z, a, Math.floor(sr() * 8)]); make(BEACH, who(i * 2 + (s > 0 ? 5 : 0)), fr ? 'front' : sr() < .35 ? 'sit' : 'back', x, z + (fr ? 0 : .06), fr ? a + Math.PI : a, { g: 'tw' + i }); } }
   // three circles of four on a blanket
@@ -18552,6 +18552,8 @@ const Folk = { list: [], live: new Set(), pool: {}, dead: [], corpses: [], bubs:
   const HIKE = [[D.CAMP.x - 4, D.CAMP.z - 11], [D.px - 21, D.pz + 9], [D.BONES.x + 9, D.BONES.z + 12], [D.PATH[3][0], D.PATH[3][1]], [D.COLONY.x + 10, D.COLONY.z - 4], [D.PATH[4][0], D.PATH[4][1] + 5]];
   Folk.HIKE = HIKE; Folk.LINE = LINE;
 
+  // the gap between an umbrella's pole and the loungers beside it is too narrow to walk through: people go round the lot
+  for (const q of BEACH.OB) if (O.SPOTS.some(p => p[0] === q[0] && p[1] === q[1])) q[2] = .75;
   // ================= moving about
   let CL = null, now = 0;
   const setClip = (f, c, rate = 1) => { if (f.clip !== c) { f.clip = c; f.ph = Math.random() * (CL && CL[c] ? CL[c].len : 8); } f.rate = rate; };
@@ -18567,9 +18569,17 @@ const Folk = { list: [], live: new Set(), pool: {}, dead: [], corpses: [], bubs:
   function go(f, tx, tz, sp, dd, tol = .3) {
     const dx = tx - f.x, dz = tz - f.z, l = Math.hypot(dx, dz); if (l < tol) return true;
     if ((f.bt -= dd) <= 0) {
-      f.bt = .2 + Math.random() * .1; f.turn = 0; const ux = dx / l, uz = dz / l, R = Math.min(l + .3, 2 + sp * 1.6); let bd = 1e9;
-      if (!(f.gh > 0)) for (const o of f.B.OB) { if (o[3] && o[3] === f.g) continue; const ox = o[0] - f.x, oz = o[1] - f.z, r = o[2] + .42; if (ox * ox + oz * oz > (R + r) ** 2) continue; const al = ox * ux + oz * uz; if (al < -r * .3 || al > R + r) continue; const cr = ox * uz - oz * ux, d = Math.hypot(ox, oz) || .01; if (Math.abs(cr) >= r || d - r > bd || Math.hypot(tx - o[0], tz - o[1]) < o[2]) continue; bd = d - r; f.turn = -(cr >= 0 ? 1 : -1) * (d <= r ? 1.6 : Math.asin(clamp(r / d, 0, 1)) - Math.asin(clamp(Math.abs(cr) / d, 0, 1)) + .08); }
-      if ((f.pt += .25) > 2) { if (Math.hypot(f.x - f.px, f.z - f.pz) < .35) f.gh = 1.4; f.pt = 0; f.px = f.x; f.pz = f.z; }
+      f.bt = .2 + Math.random() * .1; f.turn = 0; const h0 = Math.atan2(dx, dz), R = Math.min(l + .3, 2 + sp * 1.6);
+      // turn away from the nearest thing in the way, then from whatever that turn runs into, always round the same side: with two
+      // or three things in a row they used to change their mind between left and right and sway on the spot
+      if (!(f.gh > 0)) for (let n = 0; n < 4; n++) {
+        const ux = Math.sin(h0 + f.turn), uz = Math.cos(h0 + f.turn); let bd = 1e9, B0 = null, bs = 0;
+        for (const o of f.B.OB) { if (o[3] && o[3] === f.g) continue; const ox = o[0] - f.x, oz = o[1] - f.z, r = o[2] + .42; if (ox * ox + oz * oz > (R + r) ** 2) continue; const al = ox * ux + oz * uz; if (al < -r * .3 || al > R + r) continue; const cr = ox * uz - oz * ux, d = Math.hypot(ox, oz) || .01; if (Math.abs(cr) >= r - .02 || d - r > bd || Math.hypot(tx - o[0], tz - o[1]) < o[2]) continue; bd = d - r; B0 = d <= r ? 1.6 : Math.asin(clamp(r / d, 0, 1)) + .08; bs = Math.atan2(cr, al); }
+        if (B0 === null) break; if (!(f.sgT > now)) { f.sg = bs >= 0 ? -1 : 1; f.sgT = now + 2.5; }
+        f.turn += bs + f.sg * B0; if (Math.abs(f.turn) > 2.4) { f.turn = f.sg * 2.4; break; }
+      }
+      // getting nowhere: standing still for two seconds, or swaying to and fro in a gap for four; then they squeeze through
+      if ((f.pt += .25) > 2) { if (now - f.pT > 3.5) f.qx = undefined; if (Math.hypot(f.x - f.px, f.z - f.pz) < .35 || Math.hypot(f.x - f.qx, f.z - f.qz) < .8) f.gh = 1.4; f.pt = 0; f.pT = now; f.qx = f.px; f.qz = f.pz; f.px = f.x; f.pz = f.z; }
     }
     const w = Math.atan2(dx, dz) + f.turn, D1 = f.wd == null ? -9 : f.wd, sw = D1 > 1.2, v = Math.min(sw ? Math.min(sp, 1.15) : D1 > .15 ? sp * clamp(1.05 - D1 * .6, .4, 1) : sp, .4 + l * 1.7); f.yaw = wrapA(f.yaw + wrapA(w - f.yaw) * Math.min(1, dd * 7));
     step(f, w, v, dd); if (sw) setClip(f, 'swim', clamp(v, .7, 1.3)); else if (v > 3) setClip(f, f.scared && f.keen > .35 ? 'panic' : 'run', v / 3.8); else if (v > 2) setClip(f, 'jog', v / 2.6); else setClip(f, f.cone ? 'walkPhone' : 'walk', Math.max(.5, v / 1.2)); return false;
