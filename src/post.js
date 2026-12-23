@@ -5,7 +5,9 @@
 //  - a warm haze toward the sun that grows with distance (light scattered in the air),
 //  - a colour grade that follows the area and the round's mood (warm days, purple dusks, blue nights, grey storms),
 //  - a gentle highlight roll-off instead of hard clipping, a soft vignette and a little dither against banding.
-// Quality steps down by itself on slow devices (lower resolution, then no bloom or rays) and remembers the choice.
+//  - a light sharpening that keeps edges crisp (stronger when the picture is drawn below the screen's own resolution).
+// Quality adjusts itself to the device. The effects go first (sun rays, then bloom and shadow detail) and the
+// resolution only at the last steps, so the picture stays sharp; when frames are fast again it climbs back up.
 import * as THREE from 'three';
 
 const VERT = 'varying vec2 vUv; void main(){ vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }';
@@ -25,13 +27,19 @@ const MOODS = {
   night: { sat: 0.88, con: 1.05, exp: 1.14, sh: [0.86, 0.93, 1.2], hi: [0.96, 1.0, 1.08], rays: 0.22, haze: 0.25, bloom: 1.5, lime: 0 },
   storm: { sat: 0.82, con: 1.1, exp: 1.0, sh: [0.96, 1.0, 1.05], hi: [0.98, 1.0, 1.03], rays: 0.06, haze: 0.12, bloom: 0.8, lime: 0.3 },
 };
+// pr: the most pixels per screen point (capped by the screen's own); samples: anti-aliasing; shadow: shadow map size
+// (ultra: the screen's full sharpness on phones; it's only reached by climbing, when the device keeps up easily)
 const QUALITY = {
-  high: { pr: 2, samples: 4, bloom: true, rays: true },
-  med: { pr: 1.5, samples: 4, bloom: true, rays: true },
-  low: { pr: 1, samples: 2, bloom: false, rays: false },
+  ultra: { pr: 3, samples: 4, bloom: true, rays: true, shadow: 2048 },
+  high: { pr: 2, samples: 4, bloom: true, rays: true, shadow: 2048 },
+  med: { pr: 2, samples: 4, bloom: true, rays: false, shadow: 2048 },
+  low: { pr: 1.5, samples: 2, bloom: false, rays: false, shadow: 1024 },
+  min: { pr: 1.25, samples: 2, bloom: false, rays: false, shadow: 1024 },
 };
-const ORDER = ['high', 'med', 'low'];
-const KEY = 'tossTycoonGfx';
+const ORDER = ['ultra', 'high', 'med', 'low', 'min'];
+const KEY = 'tossTycoonGfx', MODE_KEY = 'tossTycoonGfxMode';
+// the player's choice in the shop: auto (adjusts itself), sharp (always the best picture), fast (always the smoothest)
+const MODES = { auto: null, sharp: 'ultra', fast: 'low' };
 
 export function createPost(renderer) {
   const gl = renderer.getContext(), ext = renderer.extensions;
@@ -112,10 +120,10 @@ export function createPost(renderer) {
     uBloom: { value: 0 }, uRays: { value: 0 }, uHaze: { value: 0 }, uExp: { value: 1 }, uSat: { value: 1 }, uCon: { value: 1 },
     uSh: { value: new THREE.Vector3(1, 1, 1) }, uHi: { value: new THREE.Vector3(1, 1, 1) }, uSunCol: { value: new THREE.Color(1, 0.9, 0.7) },
     uVig: { value: 0.07 }, uLime: { value: 0 }, uAspect: { value: 1 }, uTime: { value: 0 },
-    uPx: { value: new THREE.Vector2(1 / 1024, 1 / 1024) }, uLineW: { value: 4 }, uCute: { value: 1 },
+    uPx: { value: new THREE.Vector2(1 / 1024, 1 / 1024) }, uLineW: { value: 4 }, uCute: { value: 1 }, uSharp: { value: 0.25 },
   };
   const finalM = pass(`uniform sampler2D tScene, tDepth, tBloom, tRays; varying vec2 vUv; ${GEOM} ${LUMA}
-    uniform float uBloom, uRays, uHaze, uExp, uSat, uCon, uVig, uAspect, uTime, uLime; uniform vec3 uSh, uHi, uSunCol; uniform vec2 uPx; uniform float uLineW, uCute;
+    uniform float uBloom, uRays, uHaze, uExp, uSat, uCon, uVig, uAspect, uTime, uLime; uniform vec3 uSh, uHi, uSunCol; uniform vec2 uPx; uniform float uLineW, uCute, uSharp;
     vec3 toSRGB(vec3 c){ return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
     vec3 shoulder(vec3 x){ const float k = 0.82; return min(x, vec3(k)) + (1.0 - k) * (1.0 - exp(-max(x - k, 0.0) / (1.0 - k))); }
     // ---- soft coloured outlines and a gentle pastel grade ----
@@ -126,6 +134,14 @@ export function createPost(renderer) {
     // screen point wide, and fades away with distance so far hills and mountains have none.
     // The scene's alpha says what may have one: grass, flowers, coins and rings write 0 (none), clouds 0.5 (a very
     // thin line at any distance), everything else 1.
+    // Sharpening: a pixel is pushed away from the average of its four neighbours, but never past the darkest or the
+    // brightest of them, so edges get crisper without bright or dark halos round them.
+    vec3 sharpen(vec3 c){
+      vec3 l = texture2D(tScene, vUv - vec2(uPx.x, 0.0)).rgb, r = texture2D(tScene, vUv + vec2(uPx.x, 0.0)).rgb;
+      vec3 d = texture2D(tScene, vUv - vec2(0.0, uPx.y)).rgb, u = texture2D(tScene, vUv + vec2(0.0, uPx.y)).rgb;
+      vec3 lo = min(c, min(min(l, r), min(d, u))), hi = max(c, max(max(l, r), max(d, u)));
+      return clamp(c + (c - (l + r + d + u) * 0.25) * uSharp, lo, hi);
+    }
     float invD(vec2 uv){ return 1.0 / max(eyeDepth(texture2D(tDepth, uv).x), 0.05); }
     // c: this pixel's 1/depth, n: its four neighbours' (left, right, down, up)
     float lineK(float c, vec4 n, float dist, float cls){
@@ -152,7 +168,7 @@ export function createPost(renderer) {
       return mix(p, deep, k * 0.9 * uCute);
     }
     void main(){
-      vec4 scene = texture2D(tScene, vUv); vec3 col = scene.rgb;
+      vec4 scene = texture2D(tScene, vUv); vec3 col = uSharp > 0.0 ? sharpen(scene.rgb) : scene.rgb;
       vec3 r = ray(vUv);
       vec2 o = uPx * uLineW;
       float zc = invD(vUv);
@@ -185,15 +201,18 @@ export function createPost(renderer) {
 
   // ---------- quality ----------
   const params = new URLSearchParams(location.search);
-  let stored = null;
-  try { stored = localStorage.getItem(KEY); } catch (e) { /* storage blocked (private mode, some embedded pages): use the default */ }
-  let qName = QUALITY[params.get('gfx')] ? params.get('gfx') : (QUALITY[stored] ? stored : 'high');
-  let locked = !!QUALITY[params.get('gfx')], W = 1, H = 1;
-  const perf = { n: 0, sum: 0, sq: 0, warm: 6 };
+  const read = k => { try { return localStorage.getItem(k); } catch (e) { return null; } }; // (storage blocked: private mode, some embedded pages)
+  const write = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } };
+  let mode = MODES[read(MODE_KEY)] !== undefined ? read(MODE_KEY) : 'auto';
+  let qName = QUALITY[params.get('gfx')] ? params.get('gfx') : MODES[mode] || (QUALITY[read(KEY)] ? read(KEY) : 'high');
+  let locked = !!QUALITY[params.get('gfx')] || mode !== 'auto', W = 1, H = 1;
+  // frame timing: sum and spread of frame times; good: seconds of fast frames in a row; ceiling: the best level
+  // this device managed to hold this session (a step up that soon had to come back down isn't tried again)
+  const perf = { n: 0, sum: 0, sq: 0, warm: 6, good: 0, ceiling: 0, upAt: -1e9, clock: 0 };
   function setSize(w, h) {
     W = w; H = h;
-    const Q = QUALITY[qName];
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, Q.pr));
+    const Q = QUALITY[qName], dpr = window.devicePixelRatio || 1;
+    renderer.setPixelRatio(Math.min(dpr, Q.pr));
     renderer.setSize(w, h, false);
     const pw = renderer.domElement.width, ph = renderer.domElement.height;
     const ns = Math.min(Q.samples, maxSamples);
@@ -205,26 +224,48 @@ export function createPost(renderer) {
     finalU.uAspect.value = w / h;
     finalU.uPx.value.set(1 / pw, 1 / ph);
     finalU.uLineW.value = Math.min(2.4, Math.max(1, renderer.getPixelRatio())); // about one screen point, whatever the pixel density
+    // a little sharpening always (anti-aliasing softens edges a touch), more when the screen stretches the picture
+    const stretch = dpr / renderer.getPixelRatio();
+    finalU.uSharp.value = 0.3 + Math.min(0.4, Math.max(0, stretch - 1) * 0.5);
   }
   function setQuality(q, lock) {
     if (!QUALITY[q]) return qName;
+    const changed = q !== qName;
     qName = q; if (lock != null) locked = lock;
-    try { localStorage.setItem(KEY, q); } catch (e) { /* private mode */ }
-    setSize(W, H);
-    if (onResize) onResize();
+    if (mode === 'auto') write(KEY, q);
+    if (changed) { setSize(W, H); if (onResize) onResize(); }
     return qName;
   }
-  // slow device? step down one level after a few seconds of low frame rate (only ever downwards)
+  // the shop's Graphics button: auto, sharp or fast
+  function setMode(m) {
+    if (MODES[m] === undefined) return mode;
+    mode = m; write(MODE_KEY, m);
+    perf.ceiling = 0; perf.good = 0; perf.warm = 3; perf.sum = perf.sq = perf.n = 0;
+    setQuality(MODES[m] || 'high', m !== 'auto');
+    perf.clock = 0; perf.upAt = -1e9;
+    return mode;
+  }
+  // Watches the frame rate. Below 40 fps for a few seconds: one level down. Above 54 fps for about ten seconds while
+  // below the best level: one level back up (a device that only had a slow moment, such as a busy start, gets its
+  // sharp picture back). If a step up has to come back down within half a minute, that level is left alone.
   function watch(realDt) {
     if (locked || document.hidden) return;
+    perf.clock += realDt;
     if (perf.warm > 0) { perf.warm -= realDt; return; }
     perf.sum += realDt; perf.sq += realDt * realDt; perf.n++;
     if (perf.sum < 3) return;
-    const avg = perf.sum / perf.n, sd = Math.sqrt(Math.max(0, perf.sq / perf.n - avg * avg));
+    const avg = perf.sum / perf.n, sd = Math.sqrt(Math.max(0, perf.sq / perf.n - avg * avg)), span = perf.sum;
     perf.sum = perf.sq = perf.n = 0;
+    const i = ORDER.indexOf(qName);
     // (a steady ~30 fps is a capped display, such as a phone's battery saver, not an overloaded one)
     const capped = avg > 0.03 && avg < 0.037 && sd < 0.003;
-    if (avg > 1 / 40 && !capped && qName !== 'low') { setQuality(ORDER[ORDER.indexOf(qName) + 1]); perf.warm = 2; }
+    if (avg > 1 / 40 && !capped && i < ORDER.length - 1) {
+      if (perf.clock - perf.upAt < 30) perf.ceiling = Math.max(perf.ceiling, i + 1);
+      setQuality(ORDER[i + 1]); perf.warm = 2; perf.good = 0;
+    } else if (avg < 1 / 54 && i > Math.max(perf.ceiling, (window.devicePixelRatio || 1) > 2.05 ? 0 : 1)) { // (ultra only adds pixels on screens sharper than 2x)
+      perf.good += span;
+      if (perf.good >= 9) { setQuality(ORDER[i - 1]); perf.upAt = perf.clock; perf.warm = 2; perf.good = 0; }
+    } else perf.good = 0;
   }
 
   // ---------- grade ----------
@@ -308,9 +349,10 @@ export function createPost(renderer) {
   }
 
   return {
-    render, setSize, watch, setQuality,
+    render, setSize, watch, setQuality, setMode,
     set onResize(f) { onResize = f; },
-    get quality() { return qName; }, get hdr() { return hdr; }, get samples() { return sceneRT.samples; },
+    get quality() { return qName; }, get mode() { return mode; }, get shadowSize() { return QUALITY[qName].shadow; },
+    get hdr() { return hdr; }, get samples() { return sceneRT.samples; }, get sharp() { return finalU.uSharp.value; },
     grade: () => ({ ...g }),
   };
 }

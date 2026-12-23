@@ -55,11 +55,12 @@ The buttons look like a cartoon mobile game and keep moving a little, so the scr
 - **Record slow motion:** when your throw flies past your BEST flag, time slows right down, cinema bars slide in,
   **NEW RECORD!** flashes up and confetti bursts from the flag.
 - **Wind trails grow with speed:** the faster your throw goes, the longer, wider and brighter its wind trail, with more
-  swirls of air. Very fast throws turn icy blue and set off a sonic-boom ring.
+  swirls of air. The trail is slim and fades out before it reaches the camera, so it never hazes over the view. Very fast throws turn icy blue and set off a sonic-boom ring.
 - **Bounce combos:** every bounce in a row (off the ground, off obstacles, or skipping on water) builds a combo shown on
   the right of the screen. Each bounce after the first adds +15% to the throw's money, up to x3.
 - **Boost zones:** glowing gold **boost rings** float over the field: fly through one to get shot forward. Each ring
-  is a smooth glowing hoop with soft edges and pulses of energy racing round it, ringed by twinkling sparks. Swirling **updrafts**
+  is a smooth gold hoop with soft edges and pulses of energy racing round it, ringed by twinkling sparks. It stays gold
+  even against a bright sky, and rings far down the field glow less, so a row of them never melts into a white blur. Swirling **updrafts**
   (columns of wind) lift anything that flies or rolls into them. They move around every throw and reach further as your
   record grows.
 - **Cinematic landings:** a hard first landing sends a shockwave ring over the ground and throws up a crown of dust with a
@@ -287,10 +288,16 @@ and stretch.
   desert, cool snow, rich Fantasy World). Each mood adds its own on top: golden-purple dusk, blue night and grey storm.
   Bright greens are toned from acid lime to a richer grass green. Highlights roll off softly instead of clipping, and
   a soft vignette frames the view.
-- **Fits the device:** the game draws at full quality (4x anti-aliasing, glow and sun rays) and steps down by itself
-  if the frame rate stays low. First it lowers the resolution, then it turns off the glow and the rays. It remembers
-  the setting. A phone capped at 30 fps in battery-saver mode isn't mistaken for a slow one. Add `?gfx=high`, `?gfx=med`
-  or `?gfx=low` to the address to choose a level yourself.
+- **Fits the device, and stays sharp:** the game starts at high quality (4x anti-aliasing, glow, sun rays) and adjusts
+  itself to the frame rate. When frames are slow it turns off the sun rays first, then the glow and some shadow detail,
+  and only then lowers the resolution, so the picture stays sharp for as long as it can. When frames are fast again it
+  climbs back up, and a phone that keeps up easily goes up to its screen's full sharpness. A step up that the device
+  can't hold isn't tried again that session. It remembers the level. A phone capped at 30 fps in battery-saver mode
+  isn't mistaken for a slow one. **Graphics** at the bottom of the shop picks Auto (fits your device), Sharp (always the
+  best picture) or Smooth (always the fastest). Add `?gfx=ultra`, `?gfx=high`, `?gfx=med`, `?gfx=low` or `?gfx=min` to
+  the address to fix a level for testing.
+- **Sharpening:** a light sharpening keeps edges crisp. It is stronger when the picture is drawn below the screen's own
+  resolution, and it never adds bright or dark halos round edges.
 
 ### Camera and feel
 The camera runs itself through four stages on every throw:
@@ -384,7 +391,11 @@ Debris uses simple collision shapes (a few points per piece), comes from fixed p
 goes to sleep once it settles and is only simulated near the action. Pebbles and dandelions are only placed near the camera.
 New land, rivers and grass are built a slice at a time (a few milliseconds a frame), and models are built ahead of
 time while you aim, so reaching a new area doesn't stutter (see [Smoother and steadier](#smoother-and-steadier)).
-The glow and sun rays are drawn at half and quarter size, and the picture quality steps down by itself on slow devices.
+Land left behind is taken down a chunk or two a frame, farthest first, instead of all at once: after a long throw the
+next round used to start with a tenth-of-a-second freeze on phones while the whole stretch round the landing was
+freed. The rivers and distance signs round the start are kept, like its land, since every round begins there.
+The glow and sun rays are drawn at half and quarter size, and the picture quality adjusts itself to the device (effects
+go before resolution, and it climbs back up when frames are fast).
 
 **Big smashes stay smooth.** A hard landing can set off dozens of things at once: fences and crates breaking, rocks
 shattering, trees shaking their leaves loose, craters, clods and pebbles flying, dandelions bursting, and a sound for
@@ -475,8 +486,10 @@ your discoveries and your records. There's no save button.
   Shop button after a throw.
 - It keeps a second copy (a backup), never more than half a minute older. If the main copy is ever damaged, the
   backup loads instead. Each copy is stamped with when it was written, and the newest good one is used.
-- On CrazyGames it also saves to the player's CrazyGames account, so a signed-in player has their progress on any
-  device. Elsewhere it saves in the browser on that device.
+- On CrazyGames it saves only through CrazyGames' own save (their "Data module", as their rules ask): a guest's
+  progress stays on that device and moves to their account when they sign in, a signed-in player has it on any
+  device, and two players sharing one computer never mix up their progress. If that save is switched off for the
+  game, it falls back to the browser. Elsewhere it saves in the browser on that device.
 - If the browser won't keep anything (some private-browsing modes), the game still runs, and the bottom of the shop
   says progress only lasts until the page is closed. Otherwise it says where progress is saved.
 - Saves from older versions of the game load fine; their records start counting from then (your best throw is kept).
@@ -697,40 +710,82 @@ together 12% of a phone screen instead of 26%. The words get a soft white glow s
 at night and in rain. Every label (Angle, Power with its tip, Skip) still fits, and tapping anywhere on the
 scene still does the same as tapping the button. Checked on 11 screen sizes.
 
+## Sharp picture
+
+The game used to look blurry, mostly on phones. These were the causes, and what changed:
+- **Phones were drawn at a low resolution and stayed there.** When the frame rate dipped, even for a moment (such as
+  while the game was starting), the game lowered its resolution and remembered that forever. On a phone it could end
+  up drawing only a third of the screen's pixels and stretching them. Now the effects are turned down before the
+  resolution, the lowest resolution is higher than before, and the game climbs back up when frames are fast again. A
+  phone that keeps up easily now gets its screen's full sharpness.
+- **Boost rings melted into a white blur.** Seen from behind the thrower, the rings line up one behind the other, and
+  their glows added up into a big white smudge in the middle of the screen (the rare rainbow ring could be lost inside
+  it). Now each hoop is painted gold, the middle of a ring is clear, and far rings glow less.
+- **Wind trails hazed over the view.** The trail behind a fast throw ran right up to the camera, where it became a wide
+  soft band over half the screen. It is slimmer now and fades out well before the camera. The speed streaks fade
+  earlier too.
+- **A light sharpening** keeps edges crisp, a little more when the picture is drawn below the screen's resolution.
+- **The picture is never stretched.** The game drew at the window's size but showed the picture at a size that, on
+  phones, could include the space behind the browser's toolbars, so it was stretched a little. It now draws at exactly
+  the size it is shown.
+- **The shop's 3D pictures** are drawn at the screen's own sharpness (they were drawn at 256 pixels and stretched to
+  about 450 on phones).
+- **Graphics** at the bottom of the shop: Auto (fits your device), Sharp (always the best picture) or Smooth (always the
+  fastest).
+
 ## Publishing on CrazyGames
-The game is ready for [CrazyGames](https://developer.crazygames.com) with their HTML5 SDK (v3), in the same single
-`index.html`. On CrazyGames (or its sister site 1001Juegos) the game loads the SDK by itself; anywhere else it doesn't
-load it at all and plays exactly as before. All of this is in `src/platform.js`.
+The game is ready for [CrazyGames](https://developer.crazygames.com) with their HTML5 SDK (v3, tested with 3.8.2), in
+the same single `index.html`. On CrazyGames (or its sister site 1001Juegos, or the CrazyGames app) the game loads the
+SDK by itself; anywhere else it doesn't load it at all and plays exactly as before. All of this is in
+`src/platform.js`. It follows CrazyGames' requirements pages (technical, gameplay, ads, quality, covers) as of
+December 2026.
 
 What it does there:
 - **Loading and play events:** `loadingStart` / `loadingStop` around the start, `gameplayStart` while you play and
-  `gameplayStop` in the shop and during ads.
+  `gameplayStop` in the shop and during ads. The first throw can start about a second after the page opens.
 - **Happy time** when you beat your best throw, reach a new area or hit a x10 (or bigger) jackpot.
-- **Break ads (midgame)** only between throws, when you press **Throw again**: never in the first 2 minutes, and at
-  most one every 3 minutes.
-- **Rewarded ad:** after a throw, a **📺 Double it!** button pays that throw's money again if you watch an ad to the end
-  (once per throw). It only shows when ads can play (not with an ad blocker).
+- **Break ads (midgame)** are asked for only between throws, when you press **Throw again**, never from the shop or
+  other menus, and not in the first 2 minutes. CrazyGames decides whether one actually plays (at most one in 3
+  minutes). If none plays ("no ad", "too soon"), the next throw starts at once.
+- **Rewarded ad, 📺 Double it!:** after a throw it pays that throw's money again if you watch an ad to the end.
+  - It sits beside **Throw again** and is exactly the same size, font and colour, so skipping it is just as easy.
+  - The 📺 shows it's a video ad. When the ad ends, a "📺 Doubled!" note and a chime show the reward was paid.
+  - It is never offered when it can't work: with an ad blocker, when ads are switched off for the game (Basic
+    Launch, kids mode, offline play), or while another ad is loading.
+  - After one is watched, it isn't offered again for 2 minutes, and that throw gets no break ad either.
+  - If the ad fails or isn't watched, nothing is paid. "No ad available right now. Try again later!" shows when
+    there's no ad to show.
+- **While an ad is being loaded** the result buttons wait (dimmed, 📺 …) until it plays or fails.
+- **During any ad** the game stands still and is silent (only once the ad really starts), and it ignores taps.
+- **Sound:** it follows CrazyGames' own mute setting, including when the game starts muted.
+- **Saving** goes only through CrazyGames' save (see Saving).
+- **Bug reports:** the game tells CrazyGames where the player is (best throw, money, area, item, hero and level,
+  throws), so a player's bug report shows it.
+- **The page around the game:** arrow keys, Space, the mouse wheel and right-clicks stay inside the game, so the
+  CrazyGames page doesn't scroll or open its menu while you play (the shop still scrolls). Text can't be selected.
+- **Phone notches:** buttons stay clear of notches and rounded corners, also in the CrazyGames app, which tells the
+  game the safe edges of the screen.
 - **No banner ads:** they would cover the game, which fills the whole screen.
-- **During any ad** the game stands still and is silent, and it ignores taps. It also follows CrazyGames' own mute
-  setting.
-- **Saving** goes to the player's account as well (see Saving).
+- **Fonts are inside the game** (Fredoka and Gaegu, SIL Open Font License): nothing is loaded from other websites,
+  so the game also looks right offline in the CrazyGames app.
+- **Any screen:** checked at all the sizes CrazyGames tests (907×510, 1216×684, 1077×606, 821×462, 1366×768,
+  1920×1080, 1536×864, 1280×720, 800×450, 1080×607) and on phones, upright and sideways.
+- **144 and 165 Hz screens:** the physics runs in fixed steps of 1/240 s, so a throw flies the same at any frame rate.
 - If the SDK can't load, or never answers, the game still starts (within about 6 seconds at most) and plays
   normally, just without ads.
 
-To upload: in the CrazyGames developer portal, submit `index.html` as an HTML5 game. It's one file of about 4.2 MB
-with nothing else to upload. It works on phones and desktop, upright or sideways, and needs no keyboard (Space or
-Enter also throw). Test it there with their QA tool. To try the SDK part elsewhere, add `?portal=crazygames` to the page
-address (or set `PORTAL` at the top of `src/platform.js`); `?portal=off` turns it off.
+To upload, in the CrazyGames developer portal:
+1. Submit `index.html` as an HTML5 game. It's one file of about 4.3 MB with nothing else to upload, far under
+   their limits (50 MB, 20 MB for phones).
+2. **Switch on "Progress Save"** in the submission form. Without it CrazyGames' save is off and the game saves in
+   the browser instead.
+3. Add the cover pictures (1920×1080, 800×1200, 800×800) and the two preview videos (landscape 1920×1080 and
+   portrait 1080×1620, 17 seconds, no sound). They were made from the game itself and are kept outside this
+   repository.
+4. Test it there with their QA tool.
 
-Before a full launch, check on CrazyGames' side:
-- They want cover images (their portal lists the sizes) and a short description.
-- CrazyGames' documentation and SDK couldn't be reached while this was built (the build machine's network blocked
-  them), so the SDK calls follow their v3 API as published: `SDK.init`, `SDK.environment`,
-  `SDK.game.loadingStart/loadingStop/gameplayStart/gameplayStop/happytime`, `SDK.game.settings.muteAudio` with
-  `addSettingsChangeListener`, `SDK.ad.requestAd('midgame' | 'rewarded', { adStarted, adFinished, adError })`,
-  `SDK.ad.hasAdblock` and `SDK.data.getItem/setItem/removeItem`. Every call is guarded, so if one has changed, that
-  feature turns off instead of breaking the game. Their QA tool will show whether each one works.
-- The game uses the Fredoka and Gaegu fonts from Google Fonts. Without them it falls back to the system font.
+To try the SDK part elsewhere, add `?portal=crazygames` to the page address (or set `PORTAL` at the top of
+`src/platform.js`); `?portal=off` turns it off. On `localhost` the SDK runs in its own test mode, with stand-in ads.
 
 ## Development
 The game source is in `src/` (it uses [three.js](https://threejs.org)). `index.html` is generated from it:
@@ -759,12 +814,12 @@ npm run build   # bundles src/boot.js, src/main.js, the 3D models and three.js i
 | `synth.js` | Sound synthesis: footsteps, impacts by surface, knocks, breaking wood, coins, birdsong and wings, each rendered in code from thumps, filtered noise, swarms of tiny clicks, ringing partials and gliding tones |
 | `sound.js` | The sound engine: one mix with a limiter and an outdoor reverb, sounds placed where they happen (pan, distance), banks of variations rendered ahead of time |
 | `ambience.js` | Ambient sound for each area: the wind (two turbulent streams, a rumble, a whistle in the gusts), leaves, water, insects, birds singing from around you |
-| `post.js` | Post-processing: the multisampled HDR scene target, glow, sun rays, haze toward the sun, the thin coloured outlines, colour grade per area and mood, vignette, and the automatic quality levels |
+| `post.js` | Post-processing: the multisampled HDR scene target, glow, sun rays, haze toward the sun, the thin coloured outlines, sharpening, colour grade per area and mood, vignette, the automatic quality levels and the Graphics setting |
 | `look.js` | The cartoon rim light, patched into three.js's built-in shaders, and the helper that keeps a material free of outlines (grass, leaves, coins) |
 | `noise.js`, `geo.js` | Noise functions and mesh-building helpers |
 | `boot.js` | Starting point: unpacks the 3D models (and on CrazyGames starts its SDK alongside), then starts the game |
-| `store.js` | Saving: where the save lives (this browser, a backup copy, the CrazyGames account), saving soon after changes and right away on leaving, picking the newest good copy, reset |
-| `platform.js` | CrazyGames: loads its SDK only there, game events, break and rewarded ads (pausing and muting the game), its mute setting, saving to the account; does nothing anywhere else |
+| `store.js` | Saving: where the save lives (CrazyGames' save there, else this browser; plus a backup copy), saving soon after changes and right away on leaving, picking the newest good copy, reset |
+| `platform.js` | CrazyGames: loads its SDK only there, game events, break and rewarded ads with their rules (pausing and muting the game, never offering an ad that can't play), its mute setting, its save, bug-report context; does nothing anywhere else |
 | `heroes.js` | The five heroes: their looks, powers (numbers by level), Level 5 and 10 powers, prices |
 | `shopview.js` | The 3D pictures in the shop: a small renderer of its own draws each thing to throw once as a picture, and turns the chosen one on its own canvas |
 | `meshy.js` | Loads the Meshy-made 3D models (`assets/models/*.glb`) and hands them to the world: sizes, collision boxes, windmill sails, the waterfall's water spots. If they fail to load, the game uses its own simple models |
@@ -784,7 +839,7 @@ camera anywhere in the world (call `__toss.look()` to go back), `__toss.debug.po
 moment (set it before `__toss.startSwing()`, `null` to let it run) and `__toss.pose()` shows the body's pose, `__toss.simulate(...)` runs a whole throw instantly,
 `__toss.world` / `__toss.wildlife` expose stats, `__toss.camStage()` shows the camera's shot and how far it is drawn in
 (`pull`), lifted over the land (`lift`) and raised over low things (`rise`), `__toss.debug.paused = true` with
-`__toss.step(1 / 60, n)` steps the game by hand (for filming and camera tests; `__toss.simTime` is the game clock), `__toss.gfx('low' | 'med' | 'high', lock)` sets the picture quality, `__toss.fx.level` is the speed-effect strength, and
+`__toss.step(1 / 60, n)` steps the game by hand (for filming and camera tests; `__toss.simTime` is the game clock), `__toss.gfx('min' | 'low' | 'med' | 'high' | 'ultra', lock)` sets the picture quality (`__toss.post.setMode('auto' | 'sharp' | 'fast')` is the shop's Graphics button), `__toss.fx.level` is the speed-effect strength, and
 `__toss.audioState()` shows the ambient sound levels, `__toss.snd.stats()` the sound engine's (voices playing, banks
 rendered), `__toss.snd.impact('snow', 0.8)` / `.woodBreak('barrel')` / `.coin()` / `.step('mud', 1, 'plant')` play one sound,
 `__toss.ambience.test('trill')` has a bird sing, `__toss.world.dustDevil(x, z)` starts a dust devil,

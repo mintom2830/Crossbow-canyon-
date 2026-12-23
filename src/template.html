@@ -6,14 +6,17 @@
 <title>Toss Tycoon 3D</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body { height: 100%; overflow: hidden; background: #9cc9ef; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; user-select: none; -webkit-user-select: none; touch-action: none; }
-  #game { display: block; position: fixed; inset: 0; width: 100vw; height: 100vh; }
+  /* the screen's safe edges (notches, rounded corners): CrazyGames' app sets --safe-area-inset-*, elsewhere the browser's own */
+  :root { --sat: var(--safe-area-inset-top, env(safe-area-inset-top, 0px)); --sab: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+    --sal: var(--safe-area-inset-left, env(safe-area-inset-left, 0px)); --sar: var(--safe-area-inset-right, env(safe-area-inset-right, 0px)); }
+  html, body { height: 100%; overflow: hidden; overscroll-behavior: none; background: #9cc9ef; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; touch-action: none; }
+  #game { display: block; position: fixed; inset: 0; width: 100%; height: 100%; }
   .dim { opacity: .45; }
-  #result { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: rgba(20,20,30,.9); color: #fff; padding: 22px 30px; border-radius: 18px; text-align: center; display: none; min-width: 260px; }
+  #result { position: fixed; bottom: max(24px, calc(var(--sab) + 8px)); left: 50%; transform: translateX(-50%); background: rgba(20,20,30,.9); color: #fff; padding: 22px 30px; border-radius: 18px; text-align: center; display: none; min-width: 260px; }
   #result h2 { font-size: 34px; margin-bottom: 6px; }
   #result .earn { color: #ffd84a; font-size: 28px; font-weight: 800; margin: 8px 0; }
   #result .best { color: #7fe39a; font-weight: 700; }
-  #shop { position: fixed; inset: 0; z-index: 10; background: rgba(10,10,20,.97); display: none; overflow-y: auto; padding: 20px; color: #fff; touch-action: pan-y; }
+  #shop { position: fixed; inset: 0; z-index: 10; background: rgba(10,10,20,.97); display: none; overflow-y: auto; overscroll-behavior: contain; padding: max(20px, var(--sat)) max(20px, var(--sar)) max(20px, var(--sab)) max(20px, var(--sal)); color: #fff; touch-action: pan-y; }
   #shop .inner { max-width: 560px; margin: 0 auto; }
   #shop h2 { font-size: 28px; margin-bottom: 4px; }
   #shop h3 { margin: 18px 0 8px; color: #9ecbff; }
@@ -76,7 +79,7 @@
   #toasts div { color: #fff; font-weight: 900; font-size: 18px; text-shadow: 0 2px 0 rgba(0,0,0,.45), 0 4px 10px rgba(0,0,0,.35); white-space: nowrap; animation: toast 1.5s ease-out forwards; }
   #toasts div b { color: #ffd84a; }
   /* the upgrade ticker: a chip pops up on the left each time one of your upgrades does its thing during a throw */
-  #upTick { position: fixed; left: 8px; top: 36%; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; pointer-events: none; z-index: 5; }
+  #upTick { position: fixed; left: max(8px, var(--sal)); top: 36%; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; pointer-events: none; z-index: 5; }
   .uchip { --c: #ffb36b; display: flex; align-items: center; gap: 6px; padding: 3px 10px 3px 3px; border-radius: 999px; background: rgba(18, 22, 36, .74);
     border: 2px solid var(--c); color: #fff; font-weight: 800; font-size: 13px; white-space: nowrap; box-shadow: 0 3px 10px rgba(0,0,0,.3);
     animation: uIn .38s cubic-bezier(.2, 1.7, .4, 1) both; }
@@ -108,7 +111,7 @@
   #timing.great .t { color: #8ff3ff; text-shadow: 0 3px 0 #1d6b8a, 0 0 18px rgba(80,220,255,.8); }
   #timing .s { font-size: 15px; color: #fff; text-shadow: 0 2px 4px rgba(0,0,0,.7); margin-top: 2px; }
   @keyframes tpop { 0% { transform: translateX(-50%) scale(.3); opacity: 0 } 12% { transform: translateX(-50%) scale(1.18); opacity: 1 } 22% { transform: translateX(-50%) scale(1) } 75% { opacity: 1 } 100% { transform: translateX(-50%) translateY(-34px); opacity: 0 } }
-  #combo { position: fixed; right: 14px; top: 36%; text-align: right; pointer-events: none; display: none; --c: #fff; z-index: 5; }
+  #combo { position: fixed; right: max(14px, var(--sar)); top: 36%; text-align: right; pointer-events: none; display: none; --c: #fff; z-index: 5; }
   #combo.on { display: block; }
   #comboN { font-size: 50px; font-weight: 900; line-height: 1; color: var(--c); text-shadow: 0 3px 0 rgba(0,0,0,.45), 0 0 18px var(--c); transform-origin: right center; }
   #comboL { font-size: 13px; font-weight: 900; letter-spacing: 1.5px; color: #fff; text-shadow: 0 2px 4px rgba(0,0,0,.7); }
@@ -262,7 +265,7 @@
   @keyframes plusUp { 0% { transform: translateY(8px) scale(.6); opacity: 0 } 15% { transform: none; opacity: 1 } 70% { opacity: 1 } 100% { transform: translateY(-18px); opacity: 0 } }
   @keyframes chipIn { from { opacity: 0; transform: translateY(16px) scale(.5); } to { opacity: 1; transform: none; } }
   @keyframes chipPop { 50% { transform: scale(1.18); } }
-  #result.compact { padding: 12px 24px 14px; bottom: 18px; }
+  #result.compact { padding: 12px 24px 14px; bottom: max(18px, calc(var(--sab) + 6px)); }
   #result.compact h2, #result.compact .earn, #result.compact .extras { display: none !important; }
   #result .extras { font-size: 14px; color: #ffe9a0; font-weight: 800; margin: -2px 0 6px; line-height: 1.45; }
 
@@ -297,7 +300,7 @@
      Navy pills with gold rims, a wooden Shop sign under a striped awning, a metal gauge panel and a big gold
      tap button. Every moving part animates only transform and opacity (cheap on phones), and none of it
      moves for players who ask their device for less motion. */
-  #hud { position: fixed; top: max(10px, env(safe-area-inset-top)); left: 10px; right: 10px; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; }
+  #hud { position: fixed; top: max(10px, var(--sat)); left: max(10px, var(--sal)); right: max(10px, var(--sar)); display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; }
   #hudL { display: flex; flex-direction: column; align-items: flex-start; gap: 7px; }
   .pill { position: relative; display: inline-flex; align-items: center; gap: 7px; height: 40px; padding: 0 15px 0 6px; border-radius: 999px;
     color: #fff; font-weight: 900; font-size: 18px; line-height: 1; white-space: nowrap; letter-spacing: .2px;
@@ -364,7 +367,7 @@
   #shopBtn .gl { --d: 2.4s; }
   #shopBtn:active .board { transform: translateY(3px); box-shadow: 0 1px 0 #4a2508, 0 4px 8px rgba(0,0,0,.3); }
   /* the bottom: a metal gauge panel and the big gold tap button */
-  #bottom { position: fixed; bottom: max(14px, env(safe-area-inset-bottom)); left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 10px; pointer-events: none; }
+  #bottom { position: fixed; bottom: max(14px, var(--sab)); left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 10px; pointer-events: none; }
   #aim { position: relative; display: flex; align-items: flex-end; gap: 10px; width: min(372px, calc(100vw - 18px)); padding: 9px 14px 12px 10px; border-radius: 22px;
     background: radial-gradient(circle at 11px 11px, #e6edf5 0 2px, #5a6678 2.6px, rgba(0,0,0,0) 3.4px), radial-gradient(circle at calc(100% - 11px) 11px, #e6edf5 0 2px, #5a6678 2.6px, rgba(0,0,0,0) 3.4px),
       radial-gradient(circle at 11px calc(100% - 11px), #e6edf5 0 2px, #5a6678 2.6px, rgba(0,0,0,0) 3.4px), radial-gradient(circle at calc(100% - 11px) calc(100% - 11px), #e6edf5 0 2px, #5a6678 2.6px, rgba(0,0,0,0) 3.4px),
@@ -428,7 +431,7 @@
   #result #replayBtn { background: linear-gradient(180deg, #34508a 0%, #1b2c58 52%, #101b3a 100%) padding-box, linear-gradient(180deg, #fff1b0, #e2ae2a 45%, #9a6510) border-box;
     box-shadow: inset 0 2px 0 rgba(255,255,255,.25), inset 0 -3px 0 rgba(0,0,0,.3), 0 4px 0 rgba(0,0,0,.45), 0 8px 12px rgba(0,0,0,.25); text-shadow: 0 2px 0 rgba(0,0,0,.6); }
   #result.compact button { margin-top: 8px; }
-  #boostBtn { position: fixed; left: 50%; bottom: max(22px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: none; z-index: 4; cursor: pointer; color: #fff; font-weight: 900; font-size: 21px; font-style: italic;
+  #boostBtn { position: fixed; left: 50%; bottom: max(22px, var(--sab)); transform: translateX(-50%); display: none; z-index: 4; cursor: pointer; color: #fff; font-weight: 900; font-size: 21px; font-style: italic;
     padding: 10px 26px 9px; border-radius: 999px; text-align: center; line-height: 1.1;
     background: linear-gradient(180deg, #ffd0a0 0%, #ff8a2a 30%, #f2541c 52%, #c8360e 100%) padding-box, linear-gradient(180deg, #ffe7a0, #a83a00) border-box; border: 3px solid transparent;
     box-shadow: inset 0 3px 0 rgba(255,255,255,.55), inset 0 -4px 0 rgba(120,20,0,.45), 0 4px 0 #7a2a08, 0 0 22px rgba(255,140,40,.75); animation: boostPulse 1s ease-in-out infinite;
@@ -498,8 +501,7 @@
 </style>
 </head>
 <body>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Gaegu:wght@700&display=swap">
+<!--FONTS-->
 <style id="cuteStyle">
 /* ===== Cute pastel look: cream, pink, mint and sky fills. Each panel has a thin border in a deeper shade of its own
    colour and a soft shadow (no heavy black ink); text stays dark and clear; big words are white with a thin outline. ===== */
@@ -667,6 +669,8 @@ html,body{font-family:"Fredoka",ui-rounded,system-ui,sans-serif;background:var(-
 .item .tag{color:var(--rose)}
 #shop h3{color:var(--rose)}
 #reset{color:#a8928a!important}
+#gfxBtn{color:var(--ink);font-weight:700;text-decoration:none;display:inline-block;padding:6px 2px}
+#gfxBtn i{font-style:normal;font-weight:600;color:#a8928a}
 @keyframes upFlash{from{background:#fff1c2}to{background:#fff}}
 
 /* heroes: the pill on the field (tap: the Heroes tab), and the Heroes tab */
@@ -714,9 +718,20 @@ html,body{font-family:"Fredoka",ui-rounded,system-ui,sans-serif;background:var(-
 #records .rb{background:var(--cream);border:1.5px solid var(--lCream);border-radius:999px;padding:3px 10px;font-size:13px;color:var(--ink);font-weight:600}
 #records .rb b{color:var(--rose)}
 /* after a throw, on CrazyGames: watch an ad to double the money */
-#result #adBtn{display:block;margin:2px auto 0;background:var(--lemon);border-color:var(--lLemon);box-shadow:0 3px 0 var(--lLemon),var(--soft-sh);font-size:23px;white-space:nowrap;animation:none}
-#result #adBtn b{color:var(--rose);font:700 17px "Fredoka",sans-serif}
-#result #adBtn:disabled{opacity:.55}
+/* "Double it!" (an ad) sits beside "Throw again" (no ad) and looks exactly like it: same size, font and colour
+   (CrazyGames' rule: skipping the ad must be as easy to see as watching it). Replay moves below them. */
+#result.hasAd{width:min(340px,calc(100vw - 20px))}
+#result.hasAd .btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:stretch}
+#result.hasAd #adBtn{grid-column:1;grid-row:1}
+#result.hasAd #again{grid-column:2;grid-row:1}
+#result.hasAd #adBtn,#result.hasAd #again{white-space:normal;margin-top:8px;padding:9px 6px 10px;line-height:1.05;letter-spacing:0}
+#result.hasAd #replayBtn{grid-column:1/span 2;grid-row:2;justify-self:center;margin-top:2px;font-size:19px;padding:6px 16px 7px}
+#result #adBtn .lab{white-space:nowrap}
+#result #adBtn b{display:block;margin-top:4px;font:700 16px/1 "Fredoka",sans-serif;color:var(--rose);white-space:nowrap}
+/* while an ad is being asked for: the buttons wait */
+body.adWait #result button{pointer-events:none;opacity:.6}
+body.adWait #result .btns{flex-wrap:wrap}
+body.adWait #result .btns::after{content:'📺 …';grid-column:1/span 2;flex-basis:100%;font:700 15px "Fredoka",sans-serif;color:var(--soft);margin-top:4px}
 </style>
 <canvas id="game"></canvas>
 <div id="letterbox"></div>
@@ -795,8 +810,7 @@ html,body{font-family:"Fredoka",ui-rounded,system-ui,sans-serif;background:var(-
   <div class="earn" id="rEarn">+$0</div>
   <div class="extras" id="rExtras"></div>
   <div class="best" id="rBest"></div>
-  <button id="adBtn" style="display:none">📺 Double it!</button>
-  <div class="btns"><button id="replayBtn" title="Watch this throw again">🎬 Replay</button><button id="again">Throw again</button></div>
+  <div class="btns"><button id="adBtn" style="display:none">📺 Double it!</button><button id="replayBtn" title="Watch this throw again">🎬 Replay</button><button id="again">Throw again</button></div>
 </div>
 <div id="shop"><div class="inner">
   <div class="shopTop">
@@ -817,7 +831,7 @@ html,body{font-family:"Fredoka",ui-rounded,system-ui,sans-serif;background:var(-
   <button class="close" id="closeShop">Back to throwing</button>
   <div style="margin-top:18px;font-size:12px;color:#777">
     <div id="saveNote"></div>
-    <a href="#" id="reset" style="color:#777">Reset progress</a>
+    <a href="#" id="gfxBtn">🖼️ Graphics: Auto</a> · <a href="#" id="reset" style="color:#777">Reset progress</a>
   </div>
 </div></div>
 <div id="saved">✓ Saved</div>

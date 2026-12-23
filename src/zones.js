@@ -7,6 +7,8 @@ import * as THREE from 'three';
 const RING_R = 4.2;        // ring radius (m)
 const DRAFT_R = 6;         // updraft radius
 const DRAFT_H = 70;        // updraft height
+// Rings farther than about 35 m glow less (fully calmed by 110 m): seen from behind the thrower they line up one
+// behind the other, and their added-up glows would melt into one big white smear over the lane.
 // Fog for additive glows: fade them out with distance (mixing toward the fog colour would make them brighter).
 const FOG_FADE = `#ifdef USE_FOG
   #ifdef FOG_EXP2
@@ -17,40 +19,44 @@ const FOG_FADE = `#ifdef USE_FOG
   gl_FragColor.rgb *= 1.0 - fogFactor;
 #endif`;
 
+// The same for a see-through (not glowing-on-top) surface: it fades out instead of darkening.
+const FOG_FADE_A = FOG_FADE.replace('gl_FragColor.rgb *= 1.0 - fogFactor;', 'gl_FragColor.a *= 1.0 - fogFactor;');
+
 export function createZones({ scene, world }) {
   const group = new THREE.Group();
   scene.add(group);
 
   // ---- rings: a gold torus, a shimmering disc inside it and chevrons pointing down the lane ----
-  // The hoop: a smooth tube whose core burns brighter than white (so it glows) and fades out softly at its edges,
+  // The hoop: a smooth gold tube, painted over what is behind it (so it stays gold even against a bright sky instead
+  // of washing out to white), whose core burns brighter than white (so it glows) and whose edges fade out softly,
   // with pulses of energy racing round it. A soft halo in the ring's plane spreads the glow around it.
   const torusGeo = new THREE.TorusGeometry(RING_R, 0.3, 16, 96);
   const ringU = { uTime: { value: 0 }, uFlash: { value: 0 } };
   // (rainbow: the rare rainbow ring, one of the discoveries: its colours run round it)
   const torusMaterial = rainbow => new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: true, defines: rainbow ? { RAINBOW: '' } : {},
+    transparent: true, depthWrite: false, fog: true, defines: rainbow ? { RAINBOW: '' } : {},
     uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...ringU },
-    vertexShader: `varying vec2 vUv; varying float vFace;
+    vertexShader: `varying vec2 vUv; varying float vFace; varying float vFar;
       #include <fog_pars_vertex>
       void main(){ vUv = uv; vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-        vFace = abs(dot(normalize(normalMatrix * normal), normalize(-mvPosition.xyz)));
+        vFace = abs(dot(normalize(normalMatrix * normal), normalize(-mvPosition.xyz))); vFar = smoothstep(35.0, 110.0, -mvPosition.z);
         gl_Position = projectionMatrix * mvPosition;
         #include <fog_vertex>
       }`,
-    fragmentShader: `uniform float uTime, uFlash; varying vec2 vUv; varying float vFace;
+    fragmentShader: `uniform float uTime, uFlash; varying vec2 vUv; varying float vFace; varying float vFar;
       #include <fog_pars_fragment>
       void main(){
         float core = pow(vFace, 1.6);
         float pulse = pow(0.5 + 0.5 * sin((vUv.x * 5.0 - uTime * 1.4) * 6.2832), 10.0) + pow(0.5 + 0.5 * sin((vUv.x * 3.0 + uTime * 0.9) * 6.2832), 16.0) * 0.6;
-        vec3 col = mix(vec3(1.0, 0.55, 0.08), vec3(1.0, 0.85, 0.35), core);
-        float k = 0.35 + 0.75 * core + 1.1 * pulse * core + 1.5 * uFlash;
+        vec3 col = mix(vec3(1.0, 0.6, 0.1), vec3(1.0, 0.86, 0.36), core);
+        float k = 0.9 + 0.45 * core + 1.0 * pulse * core + 1.5 * uFlash;
         #ifdef RAINBOW
           // strong colours, kept below white so the glow doesn't wash them out
-          col = pow(0.5 + 0.5 * cos(6.2832 * (vUv.x * 3.0 - uTime * 0.35 + vec3(0.0, 0.33, 0.67))), vec3(2.0)); k *= 0.55;
+          col = 0.25 + 0.75 * pow(0.5 + 0.5 * cos(6.2832 * (vUv.x * 3.0 - uTime * 0.35 + vec3(0.0, 0.33, 0.67))), vec3(2.0)); k *= 0.8;
         #endif
-        col *= k;
-        gl_FragColor = vec4(col * smoothstep(0.0, 0.4, vFace), 1.0);
-        ${FOG_FADE}
+        col *= k * (1.0 - 0.3 * vFar);
+        gl_FragColor = vec4(col, smoothstep(0.0, 0.35, vFace));
+        ${FOG_FADE_A}
       }`,
   });
   const torusMat = torusMaterial(false), rainbowMat = torusMaterial(true);
@@ -58,22 +64,22 @@ export function createZones({ scene, world }) {
   const haloMaterial = rainbow => new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: true, defines: rainbow ? { RAINBOW: '' } : {},
     uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...ringU },
-    vertexShader: `varying vec2 vP;
+    vertexShader: `varying vec2 vP; varying float vFar;
       #include <fog_pars_vertex>
-      void main(){ vP = position.xy; vec4 mvPosition = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mvPosition;
+      void main(){ vP = position.xy; vec4 mvPosition = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mvPosition; vFar = smoothstep(35.0, 110.0, -mvPosition.z);
         #include <fog_vertex>
       }`,
-    fragmentShader: `uniform float uTime, uFlash; varying vec2 vP;
+    fragmentShader: `uniform float uTime, uFlash; varying vec2 vP; varying float vFar;
       #include <fog_pars_fragment>
       void main(){
         float d = length(vP) - ${RING_R.toFixed(2)};
-        float g = exp(-d * d / 0.4) * 0.14 + exp(-d * d / 3.0) * 0.05;
+        float g = exp(-d * d / 0.4) * 0.11 + exp(-d * d / 3.0) * 0.035;
         g *= 0.85 + 0.15 * sin(atan(vP.y, vP.x) * 6.0 - uTime * 3.0);
         vec3 hc = vec3(1.0, 0.75, 0.3);
         #ifdef RAINBOW
           hc = 0.5 + 0.5 * cos(6.2832 * (atan(vP.y, vP.x) / 6.2832 * 3.0 + uTime * 0.1 + vec3(0.0, 0.33, 0.67))); g *= 1.4;
         #endif
-        gl_FragColor = vec4(hc * g * (1.0 + 2.0 * uFlash), 1.0);
+        gl_FragColor = vec4(hc * g * (1.0 - 0.9 * vFar + 2.0 * uFlash), 1.0);
         ${FOG_FADE}
       }`,
   });
@@ -99,7 +105,7 @@ export function createZones({ scene, world }) {
         float r = ${RING_R.toFixed(2)} + sin(uTime * (1.3 + aSeed.z) + aSeed.z * 20.0) * (0.5 + aSeed.z * 0.9);
         vec3 p = vec3(cos(a) * r, sin(a) * r, sin(uTime * 2.0 + aSeed.z * 30.0) * 0.6);
         vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);
-        vA = 0.55 + 0.45 * sin(uTime * (5.0 + aSeed.z * 6.0) + aSeed.x * 7.0); vH = aSeed.z;
+        vA = (0.55 + 0.45 * sin(uTime * (5.0 + aSeed.z * 6.0) + aSeed.x * 7.0)) * (1.0 - 0.75 * smoothstep(35.0, 110.0, -mvPosition.z)); vH = aSeed.z;
         gl_PointSize = min((0.16 + 0.14 * aSeed.z) * (1.0 + uFlash) * uScale / max(-mvPosition.z, 0.5), 28.0);
         gl_Position = projectionMatrix * mvPosition;
         #include <fog_vertex>
@@ -122,15 +128,16 @@ export function createZones({ scene, world }) {
   const discMat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: true,
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTime: { value: 0 }, uFlash: { value: 0 } }]),
-    vertexShader: `varying vec2 vUv; #include <fog_pars_vertex>
-      void main(){ vUv = uv; vec4 mvPosition = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mvPosition; #include <fog_vertex> }`
+    vertexShader: `varying vec2 vUv; varying float vFar; #include <fog_pars_vertex>
+      void main(){ vUv = uv; vec4 mvPosition = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mvPosition; vFar = smoothstep(35.0, 110.0, -mvPosition.z); #include <fog_vertex> }`
       .replace('#include <fog_pars_vertex>', '\n#include <fog_pars_vertex>\n').replace('#include <fog_vertex>', '\n#include <fog_vertex>\n'),
-    fragmentShader: `uniform float uTime; uniform float uFlash; varying vec2 vUv;
+    fragmentShader: `uniform float uTime; uniform float uFlash; varying vec2 vUv; varying float vFar;
       #include <fog_pars_fragment>
       void main(){
         vec2 c = vUv * 2.0 - 1.0; float r = length(c);
         float wave = 0.5 + 0.5 * sin(r * 14.0 - uTime * 6.0);
-        float a = (0.05 + 0.12 * wave * r + smoothstep(0.75, 1.0, r) * 0.3) + uFlash;
+        // (only a faint shimmer in the middle, so what lies beyond the ring stays clear)
+        float a = (0.015 + 0.06 * wave * r * r + smoothstep(0.8, 1.0, r) * 0.16) * (1.0 - 0.85 * vFar) + uFlash;
         gl_FragColor = vec4(vec3(1.0, 0.82, 0.35) * a, 1.0);
         ${FOG_FADE}
       }`,

@@ -728,8 +728,17 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
   function stream(cz, budgetMs, cy = 0) {
     const t0 = performance.now();
     const lo = Math.floor((cz - 280) / CH), hi = Math.floor((cz + 660 + Math.min(450, Math.max(0, cy - 10) * 2.2)) / CH); // see further ahead when high up
-    // (the start area is kept: every round begins there)
-    for (const ch of [...chunks.values()]) if ((ch.ci < lo - 1 || ch.ci > hi + 1) && (ch.ci < -6 || ch.ci > 13) && !(cur && cur.ch === ch)) freeChunk(ch);
+    // Land left out of range is taken down a little at a time, farthest first: freeing many chunks in one frame (as
+    // when a round starts again after a long throw, and the whole stretch round the landing goes at once) stalled
+    // phones for a tenth of a second. What waits is out of sight. (The start area is kept: every round begins there.)
+    let gone = null;
+    for (const ch of chunks.values()) if ((ch.ci < lo - 1 || ch.ci > hi + 1) && (ch.ci < -6 || ch.ci > 13) && !(cur && cur.ch === ch)) (gone || (gone = [])).push(ch);
+    if (gone) {
+      const mid = (lo + hi) / 2;
+      gone.sort((a, b) => Math.abs(b.ci - mid) - Math.abs(a.ci - mid));
+      const n = gone.length > 30 ? 3 : gone.length > 12 ? 2 : 1; // (more at once only if a lot has piled up)
+      for (let i = 0; i < n && i < gone.length; i++) freeChunk(gone[i]);
+    }
     const jobs = []; // [priority, kind, ci, chunk, lod, near, urgent]
     let curUrgent = false;
     for (let ci = lo; ci <= hi; ci++) {
@@ -1001,6 +1010,9 @@ export function createWorld({ scene, camera, renderer, emit, burst, spawnShard, 
   let rcur = null; // the river being built over several frames ({ r, gen })
   function streamRivers(cz, all, budgetMs = 2.5) {
     const want = T.riversBetween(cz - 300, cz + 700), keep = new Set(want.map(r => r.k));
+    // (the rivers round the start are kept, like its land: every round begins there, and building them again all at
+    // once when a round starts after a long throw was a stall)
+    for (const r of T.riversBetween(-300, 700)) keep.add(r.k);
     for (const vis of [...riverVis.values()]) if (!keep.has(vis.r.k)) freeRiver(vis);
     want.sort((a, b) => Math.abs(a.z0 - cz) - Math.abs(b.z0 - cz)); // nearest first
     // a river right in view (or everything, when loading) is built at once; the rest a slice at a time

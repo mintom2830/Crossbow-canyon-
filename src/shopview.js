@@ -12,7 +12,8 @@ const POSE = {
 };
 
 export function createShopView(buildModel) {
-  const S = 256;
+  // (the pictures are shown up to 150 points wide: drawn at the screen's own sharpness, so they aren't stretched)
+  const S = Math.min(450, Math.max(256, Math.round(152 * Math.min(window.devicePixelRatio || 1, 3))));
   let r = null, scene, cam, ok = null, shown = null, raf = 0, last = 0, spin = 0;
   const models = {}, thumbs = {};
 

@@ -214,6 +214,7 @@ const snd = createSound();
 let adHold = false;
 platform.onMute(m => snd.mute(m));
 platform.onPause(on => { adHold = on; snd.hold(on); document.body.classList.toggle('adPlaying', on); });
+platform.onBusy(on => { adWait = on; document.body.classList.toggle('adWait', on); });
 snd.setListener(camera);
 
 // ---------- The living world (terrain, plants, rivers, sky, weather, props) ----------
@@ -317,8 +318,10 @@ function distLabel(n) {
   let t = labelCache.get(n);
   if (t) { labelCache.delete(n); labelCache.set(n, t); return t; } // (now the most recently used)
   t = labelTexture(n + ' m'); labelCache.set(n, t);
+  // (the first 750 m are always kept: every round starts there, and drawing all fifteen again in one frame after a
+  // long throw was a stall)
   if (labelCache.size > 48) {
-    for (const [k, old] of labelCache) if (!markers.some(m => m.userData.n === k)) { labelCache.delete(k); old.dispose(); break; }
+    for (const [k, old] of labelCache) if (k > 750 && !markers.some(m => m.userData.n === k)) { labelCache.delete(k); old.dispose(); break; }
   }
   return t;
 }
@@ -2024,6 +2027,8 @@ function updateHud() {
 function newRound(calm) {
   calm = calm === true; // (also called as a click handler)
   lastEarn = 0;
+  // (CrazyGames attaches this to a player's bug report, so it's clear where they were)
+  platform.context({ best: save.best, money: Math.floor(save.money), area: save.area || 0, item: save.equipped, hero: save.hero, heroLevel: heroLv(), throws: save.rec.throws || 0 });
   stopReplay(true); rec.stop();
   phase = 'angle'; meterT = 0; power = 0;
   document.body.classList.remove('throwing');
@@ -2273,7 +2278,7 @@ $('hint').addEventListener('animationend', e => { if (e.animationName === 'tap')
 // the meter panel and the button rise into place at the start of each round
 function riseBottom() { const b = $('bottom'); b.classList.remove('enter'); void b.offsetWidth; b.classList.add('enter'); }
 function input() {
-  if ($('shop').style.display === 'block' || adHold) return;
+  if ($('shop').style.display === 'block' || adHold || adWait) return;
   if (phase === 'angle' || phase === 'power') pressHint();
   if (flex.t >= 0) { endFlex(); return; }
   if (rp.active) { stopReplay(); return; }
@@ -2288,11 +2293,18 @@ function input() {
 }
 canvas.addEventListener('pointerdown', e => { e.preventDefault(); input(); });
 $('hint').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); input(); });
+// Keep the keys, the mouse wheel and right-clicks inside the game: on a portal the page around the game
+// would scroll (arrow keys, space, the wheel) or open its menu (right-click). The shop still scrolls.
+const SCROLL_KEYS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End'];
+window.addEventListener('keydown', e => { if (SCROLL_KEYS.includes(e.code) && $('shop').style.display !== 'block') e.preventDefault(); });
+window.addEventListener('wheel', e => { if (!(e.target.closest && e.target.closest('#shop'))) e.preventDefault(); }, { passive: false });
+window.addEventListener('contextmenu', e => e.preventDefault());
 window.addEventListener('keydown', e => {
   if (e.code !== 'Space' && e.code !== 'Enter') return;
+  if ($('shop').style.display === 'block' && e.target.closest && e.target.closest('#shop button, #shop a')) return; // (a shop button picked with the keyboard: let the key press it)
   e.preventDefault();
   if (e.repeat) return; // (holding the key down: one press, not a stream of them)
-  if ($('shop').style.display === 'block' || adHold) return;
+  if ($('shop').style.display === 'block' || adHold || adWait) return;
   if (rp.active) stopReplay();
   else if (jpShow.active) jackpotTap();
   else if (cine.active) endCinematic();
@@ -2925,8 +2937,7 @@ function showResult(r) {
   $('result').style.display = 'block';
   $('replayBtn').style.display = rec.ready ? '' : 'none';
   lastEarn = r.earned;
-  $('adBtn').style.display = platform.canReward && r.earned > 0 ? '' : 'none';
-  $('adBtn').innerHTML = `📺 Double it! <b>+${fmt(r.earned)}</b>`;
+  offerDouble(platform.canReward && r.earned > 0);
   $('result').classList.add('compact'); // the distance and the money float over the object instead
   showRewards(r);
   if (r.newBest) {
@@ -3878,16 +3889,29 @@ function nextThrow() {
   adWait = true;
   platform.midgame().then(() => { adWait = false; if (phase === 'done' && $('shop').style.display !== 'block') newRound(); });
 }
-// After a throw, on CrazyGames: watch an ad to double that throw's money (once per throw).
+// After a throw, on CrazyGames: watch an ad to double that throw's money. Offered only when an ad can
+// actually play, never twice for one throw, and not again for two minutes after one was watched.
+function offerDouble(on) {
+  $('adBtn').style.display = on ? '' : 'none';
+  $('result').classList.toggle('hasAd', on);
+  if (on) $('adBtn').innerHTML = `<span class="lab">Double it!</span><b>📺 +${fmt(lastEarn)}</b>`; // (📺: it's a video ad)
+}
+const AD_SAYS = {
+  unfilled: '📺 No ad available right now. Try again later!',
+  adblock: '📺 Ads are blocked, so this bonus is off',
+  adsDisabled: '📺 Ads are off here, so this bonus is too',
+};
 $('adBtn').addEventListener('click', () => {
   const amt = lastEarn;
-  if (!amt || adWait) return;
-  adWait = true; $('adBtn').disabled = true;
-  platform.rewarded().then(ok => {
-    adWait = false; $('adBtn').disabled = false;
-    if (!ok) { toast('📺 No ad right now, try again later'); return; }
+  if (!amt || adWait || adHold) return;
+  platform.rewarded().then(({ ok, code }) => {
+    if (!ok) {
+      toast(AD_SAYS[code] || '📺 No ad right now. Try again later!');
+      if (!platform.canReward && code !== 'unfilled' && code !== 'timeout' && code !== 'other') offerDouble(false);
+      return; // (no ad watched: no reward)
+    }
     if (lastEarn !== amt) return; // (a new throw started meanwhile)
-    lastEarn = 0; $('adBtn').style.display = 'none';
+    lastEarn = 0; offerDouble(false);
     save.money += amt; save.rec.earned += amt; save.rec.bigPay = Math.max(save.rec.bigPay, amt * 2); persist();
     toast(`📺 Doubled! <b>+${fmt(amt)}</b>`);
     [988, 1175, 1568].forEach((f, i) => setTimeout(() => beep(f, 0.12, 'triangle', 0.05), i * 80));
@@ -3916,9 +3940,11 @@ $('reset').addEventListener('click', e => {
 // Loop
 // =====================================================================
 function resize() {
-  const w = window.innerWidth, h = window.innerHeight;
+  // (the canvas's own size on the page, so the picture is never stretched to fit it: on phones 100vh and the
+  // window's height can differ by the browser's toolbars)
+  const w = canvas.clientWidth || window.innerWidth, h = canvas.clientHeight || window.innerHeight;
   post.setSize(w, h);
-  const sm = post.quality === 'low' ? 1024 : 2048; // sharper, softer-edged shadows unless the device is slow
+  const sm = post.shadowSize; // sharper, softer-edged shadows unless the device is slow
   if (world.sun.shadow.mapSize.x !== sm) { world.sun.shadow.mapSize.set(sm, sm); if (world.sun.shadow.map) { world.sun.shadow.map.dispose(); world.sun.shadow.map = null; } }
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
@@ -3929,7 +3955,19 @@ function resize() {
   events.setPixelRatio(renderer.getPixelRatio());
 }
 window.addEventListener('resize', resize);
+if (window.visualViewport) window.visualViewport.addEventListener('resize', resize); // (phone toolbars sliding in and out)
 post.onResize = resize; // (the quality can change the resolution)
+// The shop's Graphics button: Auto (adjusts itself to the device), Sharp (always the best picture), Smooth (always the
+// fastest). Shown next to Reset progress.
+const GFX_MODES = ['auto', 'sharp', 'fast'];
+const GFX_SAYS = { auto: 'Auto <i>(fits your device)</i>', sharp: 'Sharp <i>(best picture)</i>', fast: 'Smooth <i>(fastest)</i>' };
+function showGfx() { $('gfxBtn').innerHTML = '🖼️ Graphics: ' + GFX_SAYS[post.mode]; }
+$('gfxBtn').addEventListener('click', e => {
+  e.preventDefault();
+  post.setMode(GFX_MODES[(GFX_MODES.indexOf(post.mode) + 1) % GFX_MODES.length]);
+  showGfx();
+});
+showGfx();
 resize();
 
 // Debug/testing hooks: slow motion and a fixed camera (used to film animations).
@@ -3940,6 +3978,11 @@ function loop(now) {
   if (debug.paused || adHold) { last = now; post.render(scene, camera, { bw: world.bw, mood: world.mood, sunDir: world.skySun, sunCol: world.sunCol }); requestAnimationFrame(loop); return; } // (tests: only __toss.step moves time)
   post.watch(Math.min(0.25, (now - last) / 1000));
   const real = Math.min(0.05, (now - last) / 1000); last = now;
+  tick(real);
+  requestAnimationFrame(loop);
+}
+// One frame of the game: real seconds since the last one (also driven by __toss.frame, to record videos).
+function tick(real) {
   if (!document.hidden) save.rec.play += real; // (time played, for the records)
   let dt = real * debug.timeScale;
   if (rp.active) dt = replayStep(dt); // (a replay runs at its own pace: slow motion, fast-forward)
@@ -3951,7 +3994,6 @@ function loop(now) {
   update(dt, simTime);
   refreshEnv(real);
   post.render(scene, camera, { bw: world.bw, mood: world.mood, sunDir: world.skySun, sunCol: world.sunCol });
-  requestAnimationFrame(loop);
 }
 world.prime(0);
 newRound();
@@ -3975,6 +4017,7 @@ window.__toss = {
     shots: rp.plan ? rp.plan.shots.map(s => ({ kind: s.kind, a: +s.a.toFixed(2), b: +s.b.toFixed(2), base: +s.base.toFixed(2), jump: !!s.jump, cap: s.cap })) : [], total: rp.plan ? +rp.plan.total.toFixed(2) : 0 }),
   camStage: () => ({ stage: camDir.stage, t: +camDir.t.toFixed(2), low: +camDir.low.toFixed(2), fov: +camera.fov.toFixed(1), y: +(camera.position.y - groundOrWater(camera.position.x, camera.position.z)).toFixed(2), pull: +camPull.toFixed(2), lift: +camLift.toFixed(2), rise: +camRise.toFixed(2) }),
   set: (a, p) => { angle = a; power = p; }, startSwing, newRound, persist,
+  frame: real => tick(real), // (videos: one whole frame of the game, drawn, with the loop stopped)
   saveInfo: () => ({ from: loadedFrom, where: saveWhere(), writes: saver.writes, dirty: saver.dirty, adHold, muted: snd.muted }), saveNow: () => saver.now(), platform,
   get power() { return power; }, tap: () => input(), zones, chest: () => chests[0] || null, chests: () => chests, disc, discSlots: slotsIn, picks: () => coins, slowMo: () => slowMo.t >= 0, cine: () => cine.active,
   events, round, setNext: o => { nextRound = o; },

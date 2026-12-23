@@ -25,10 +25,10 @@ function ribbon(color, opacity) {
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
     uniforms: { uColor: { value: new THREE.Color(color) }, uOp: { value: opacity } },
     vertexShader: `attribute float aA; attribute float aV; varying float vA; varying float vV;
-      void main(){ vA = aA * smoothstep(2.0, 9.0, distance(cameraPosition, position)); vV = aV; // fades out right by the camera
+      void main(){ vA = aA * smoothstep(5.0, 16.0, distance(cameraPosition, position)); vV = aV; // fades out well before the camera (close up it would be a wide soft smear over the view)
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: `uniform vec3 uColor; uniform float uOp; varying float vA; varying float vV;
-      void main(){ float e = 1.0 - pow(abs(vV * 2.0 - 1.0), 2.0); gl_FragColor = vec4(uColor, vA * e * uOp);
+      void main(){ float e = 1.0 - smoothstep(0.5, 1.0, abs(vV * 2.0 - 1.0)); gl_FragColor = vec4(uColor, vA * e * uOp); // (a clean band with soft edges)
         #include <colorspace_fragment>
       }`,
   });
@@ -76,7 +76,7 @@ export function createSpeedFx({ scene, camera, screenEl }) {
         vec3 side = normalize(cross(uDir, toCam));
         float d = distance(cameraPosition, aPos);
         vec3 p = aPos - uDir * ((position.y + 0.5) * aLen) + side * (position.x * uW * (1.0 + d * 0.04));
-        vA = aA * smoothstep(1.5, 5.0, d); vP = position.xy;
+        vA = aA * smoothstep(3.0, 8.0, d); vP = position.xy;
         gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
       }`,
     fragmentShader: `varying float vA; varying vec2 vP;
@@ -183,7 +183,7 @@ export function createSpeedFx({ scene, camera, screenEl }) {
       W.crossVectors(V, U).normalize(); U.crossVectors(W, V).normalize();
       swirlPh += dt * (9 + sp * 0.08);
       const rad = ctx.R * 2.2 + 0.25 + hyper * 0.7, p = ctx.pos, sw = 0.09 * level * (1 + hyper * 1.2);
-      push(core, p.x, p.y, p.z, Math.max(0.12, ctx.R * 1.1) * level * (1 + hyper * 1.6));
+      push(core, p.x, p.y, p.z, Math.max(0.08, ctx.R * 0.6) * level * (1 + hyper * 1.4)); // (a slim trail: a wide one hazes over half the view)
       const c = Math.cos(swirlPh), s = Math.sin(swirlPh);
       push(swirlA, p.x + (U.x * c + W.x * s) * rad, p.y + (U.y * c + W.y * s) * rad, p.z + (U.z * c + W.z * s) * rad, sw);
       push(swirlB, p.x - (U.x * c + W.x * s) * rad, p.y - (U.y * c + W.y * s) * rad, p.z - (U.z * c + W.z * s) * rad, sw);
