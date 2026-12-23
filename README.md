@@ -14,6 +14,14 @@ The people's 3D models are in `flop-lab/models/`, so serve the `flop-lab` folder
   - Someone who punches you finds it's like hitting a rock, and a shark that bites you breaks a tooth.
   - You never run out of breath or stamina. The Fall button still works, because that one is up to you.
   - **Menu > Can't get hurt** turns it off, and then everything below about you getting hurt or knocked down applies. Your choice is remembered.
+- **X-ray slow motion.** Land a hard punch, kick, shot, cut or car hit and time almost stops. The view goes in close from the side, the person turns see-through, and you see inside them: a full skeleton with teeth, brain, eyes, heart (beating), lungs, liver, stomach, intestines, kidneys, bladder and the main blood vessels, all moving with their body.
+  - The bone you hit breaks right there, in real pieces: a jab cracks it, a punch, kick or bullet breaks it, and a shotgun, a car or a second hit on the same bone shatters it. The skull cracks along its plates, the jaw loses teeth, ribs snap next to each other, arm and leg bones break and bend at the joint.
+  - A bullet flies in with its trail, goes through and comes out the other side. It breaks what it meets on the way (breastbone, then the backbone behind it), and the soft organs swell out from its path.
+  - The name of the bone, what happened to it and any organ hit stand next to it with a line to the spot.
+  - It lasts about 2 to 3 seconds. **Skip** (or Esc) ends it early. After one, hits play normally for about 6 seconds, and lighter hits don't always start it.
+  - **Menu > X-ray slow motion** switches between On, Every hit and Off. Your choice is remembered.
+  - Broken bones stay broken: you see them again in the next X-ray, and the scanner lists them. They mend when that part of the body has healed, or with Revive.
+  - Children and animals never get hurt, so they are never shown this way.
 - You play as the kid in the blue hoodie, blue cap and backpack. Move with WASD or the on-screen stick on phones. Drag to look around, and pinch or scroll to zoom.
   - Moving is quick and direct, like a classic block-building game hero:
     - You jog at 5.9 m/s and sprint at about 8.6 m/s with Run (or Shift).

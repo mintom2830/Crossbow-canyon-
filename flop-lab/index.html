@@ -623,6 +623,18 @@ body.hudEdit #invBox{opacity:var(--ha)!important;visibility:visible!important;tr
 #editNote{position:absolute;left:50%;top:calc(var(--st) + var(--P) + var(--gap) * 2 + 48px);transform:translateX(-50%);width:max-content;max-width:calc(100vw - 40px);padding:6px 12px;border-radius:12px;background:var(--panel);color:#fff;font:600 14px/1.25 Barlow,sans-serif;text-align:center;pointer-events:none}
 #editNote[hidden]{display:none}
 body.h2 #bSnd{display:none}
+/* the X-ray slow motion: bars above and below, the bone's name with a line to it */
+#xr{position:fixed;inset:0;z-index:60;pointer-events:none;overflow:hidden;color:#fff;font-family:'Barlow Condensed',Barlow,sans-serif}#xr[hidden]{display:none}
+#xr .xb{position:absolute;left:0;right:0;height:max(26px,8.5vh);background:#03060c;animation:xrT .22s ease-out both}#xr .xb.t{top:0}#xr .xb.b{bottom:0;animation-name:xrB}
+@keyframes xrT{from{transform:translateY(-100%)}}@keyframes xrB{from{transform:translateY(100%)}}
+#xr .xn,#xr .xl,#xr .xd{position:absolute;left:0;top:0;opacity:0;transition:opacity .16s}#xr.hit .xn,#xr.hit .xl,#xr.hit .xd{opacity:1}
+#xr .xn{white-space:nowrap;text-shadow:0 2px 10px rgba(0,8,24,.9)}#xr .xn b{display:block;font-weight:800;font-size:clamp(26px,7.4vmin,60px);line-height:.95}
+#xr .xn span{display:block;font-weight:800;font-size:clamp(17px,4.4vmin,34px);line-height:1.15;color:#ffc21a}#xr .xn em{display:block;font-style:normal;font-weight:700;font-size:clamp(14px,3.1vmin,22px);line-height:1.25;color:#a9d6ff}#xr .xn em:empty{display:none}
+#xr .xl{height:2px;margin-top:-1px;background:rgba(190,228,255,.85);transform-origin:0 50%}#xr .xd{width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;border:2px solid #cfeaff;box-sizing:border-box}
+#xrSkip{position:absolute;right:max(12px,env(safe-area-inset-right));bottom:max(0px,env(safe-area-inset-bottom));height:max(26px,8.5vh);min-width:72px;padding:0 16px;border:0;background:none;color:#fff;font:700 17px/1 'Barlow Condensed',Barlow,sans-serif;pointer-events:auto;cursor:pointer}
+#hud{transition:opacity .15s}body.xr #hud{opacity:0}body.xr .bub,body.xr #fistTgt,body.xr .dmgN,body.xr #hitmk,body.xr #xh{visibility:hidden}
+@media (prefers-reduced-motion:reduce){#xr .xb{animation:none}}
+@media (orientation:portrait){#xr .xb{height:max(88px,11vh)}#xrSkip{height:max(88px,11vh)}#xr .xn b{font-size:28px}#xr .xn span{font-size:18px}#xr .xn em{font-size:14px}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","cannon-es":"https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
@@ -679,6 +691,7 @@ body.h2 #bSnd{display:none}
       <button data-ev="sound" id="bSnd">Sound <b id="sndLbl">On</b></button>
       <button data-ev="god" id="bGod">Can't get hurt <b id="godLbl">On</b></button>
       <button data-ev="gore" id="bGore">Blood and gore <b id="goreLbl">On</b></button>
+      <button data-ev="xray" id="bXray">X-ray slow motion <b id="xrLbl">On</b></button>
       <button data-ev="icons" id="bIcons">Head icons <b id="iconLbl">On</b></button>
       <button data-ev="full" id="bFull" hidden>Full screen <b id="fullLbl">Off</b></button>
       <button data-ev="help">How to play</button>
@@ -778,6 +791,7 @@ body.h2 #bSnd{display:none}
       <li>Everyone has something to do. The builder hammers away at the brick wall on the building site south of the plaza, the cook grills burgers in the park, the scientist goes round the test machines with a clipboard, the courier carries parcels from the pile by the door, and the police officer walks the yard and comes running when there's a fight or a gunshot. People get hungry and queue at the grill for a burger, then eat it at the picnic table or the cafe table, and nap on a bench when they're tired. The icon over a head shows what they're up to: ! alert, ? confused, Zzz resting, a gear working, a fork and knife eating or cooking, a heart happy and an anger mark fighting. The scanner names their job and mood, and Head icons in the Lab menu turns the icons off.</li>
       <li>Dogs, cats and pigeons live in the yard and the town. Dogs come over and follow you, cats keep their distance, and pigeons fly off when you get close. With empty hands, Use turns into Pet next to a dog or a cat</li>
       <li><b>Nothing can hurt you.</b> Punches, bullets, bombs, cars, long drops, sharks and snakes all bounce off, you never fall over, and you never run out of breath. To play it the hard way, open the Menu and turn off Can't get hurt</li>
+      <li><b>X-ray slow motion.</b> Land a hard punch, kick, shot, cut or car hit and time slows down: you see inside the person, and the bone you hit breaks. Tap Skip to end it early. In the Menu you can have it on every hit, or turn it off</li>
       <li><b>The ocean</b> is just over the railway behind the yard: walk down the boards to the beach, or tap Menu and Go to the beach. Walk in and you swim. Hold Crouch to dive, and watch your breath. Jump hops you out</li>
       <li><b>A hundred people</b> are at the beach: they sunbathe, picnic, swim, play volleyball, build sandcastles and queue for ice cream. Ten more are out in the desert, round the camp fire, by the oasis and at the giant bones. You can talk to any of them</li>
       <li><b>Speedboats</b> wait at the pier and on some islands. Stand next to one and tap Drive. There are seven islands with a lighthouse, a shipwreck, a smoking volcano and hidden treasure chests. Dolphins race your boat, and a whale comes up to breathe. If you swim far out for long, a shark comes: get out, or punch it when it is close</li>
@@ -5097,6 +5111,7 @@ function onPartHit(e) {
   if (v > dm && !posed && !wallStop && !(simT - (d.dropT ?? -99) < 1.8)) {
     d.hurt(part, (v - dm) * 5.5 * (simT - (d.bumpT ?? -99) < 1.6 ? .3 : 1));
     const c = e.contact; fxPow(c.bi.position.x + c.ri.x, c.bi.position.y + c.ri.y, c.bi.position.z + c.ri.z, v);
+    if (o.userData && o.userData.car && o.userData.car === DRIVE.car && v > 7) XR.hit(d, part, null, o.velocity, 'car', { k: 2 });
     sfx.thud(v, b.position);
   }
 }
@@ -5489,7 +5504,7 @@ class Dummy {
     this.express('dizzy', 3.5); this.setState(this.noLegs ? 'crawl' : 'getup');
     if (this.player) toast('Back on your feet', 'small');
   }
-  revive() {
+  revive() { this.xb = null;
     if (this.cuts.length) mend(this);
     this.deceased = false; this.bleeds = null; this.pool = null; this.noPool = null; this.popped = {}; this.over = { head: 0, body: 0 }; clearWounds(this); clearBruises(this);
     this.legShot = { L: false, R: false }; this.legsOut = false; this.legGone = false; this.armGone = false; this.blood = 100; this.fading = false;
@@ -7337,7 +7352,7 @@ async function loadModels() {
       MODELS[r] = kitFrom(g); for (const d of dummies) if (d.look.role === r) dress(d);
     }).catch(e => console.warn('model for ' + r + ' not loaded; using the drawn one', e))), loadCritters(loader, src), Fans.load(loader, src).catch(e => console.warn('fan crowd not loaded', e)), Mart.load(loader, src), loader.loadAsync(src('grass_kit')).then(g => Grass.setKit(g)).catch(e => console.warn('grass kit not loaded', e))]);
   } catch (e) { console.warn('models not available; using the drawn cast', e); }
-  window.__modelsDone = true; warmUp(); // the cast's own shaders and pictures, ready before they come into view
+  window.__modelsDone = true; warmUp(); XR.load(); // the cast's own shaders and pictures, ready before they come into view
 }
 // faces: blinking, the mood of the person's personality, and quick expressions when something happens
 function faceTick(d, dt, t) {
@@ -8034,7 +8049,7 @@ function bulletHit(h, dir, W, dist) {
     else if (d.state === 'crawl') { d.fall(.7); if (Math.random() < .5) sfx.yelp(d.parts.head.position); }
     if (d.mind) d.mind.pushed = simT;
     const red = goreOn(d); fxHit(p, dir, red); if (red) bloodSpray(d, p, dir, W.pellets > 1 ? 3 : 7);
-    sfx.thump(p); return;
+    sfx.thump(p); XR.hit(d, wpart, wp, dir, 'shot', { k: W.pellets > 1 || W.dmg > 34 ? 1.5 : 1.2, pellets: W.pellets > 1 }); return;
   }
   if (b.labJar) Lab.breakQ.push(b.labJar);
   if (Wreck.bullet(b, p, dir, W, fall, h.n)) return;
@@ -8198,7 +8213,7 @@ function bladeOn(d, b, dir, ac, W) {
   sfx.thump(p); sfx.smack(p);
   // what it did, over where it landed, and the person flashes white; in first person the blade jars on them for a moment
   if (dealt >= 1) dmgPop(p, dealt, d.deceased || !!off || !!through);
-  hitFlash(d); bvHit();
+  hitFlash(d); bvHit(); XR.hit(d, part, at, { x: dir.x * .7 + ac.x * .7, y: -.1, z: dir.z * .7 + ac.z * .7 }, 'cut', { k: 1.4 });
 }
 
 // ---- the sword's skill, Spin: the body whirls round once with the blade held out level, and everyone it passes through
@@ -8882,7 +8897,7 @@ const FAST = { on: true, now: false, mat: true, px: 1.4, every: coarse ? 2 : 1, 
 function renderView() {
   if (MAP.open) return; // the map covers the whole screen
   FAST.begin(); try { renderer.render(scene, camera); } finally { FAST.end(); }
-  if (VM.on || FV.on || BV.on) { renderer.autoClear = false; renderer.clearDepth(); renderer.render(VM.scene, VM.cam); renderer.autoClear = true; }
+  if (XR.on) XR.draw(); else if (VM.on || FV.on || BV.on) { renderer.autoClear = false; renderer.clearDepth(); renderer.render(VM.scene, VM.cam); renderer.autoClear = true; }
 }
 // aim down the sights (the Aim button or the right mouse button); it takes you into first person, and back out after if
 // that is where you were
@@ -9928,7 +9943,7 @@ function renderScan() {
   $('#scHeart').textContent = d.deceased ? 'Heart stopped' : `Heart rate ${Math.round(d.bpm)} bpm`;
   for (const el of scParts) { const n = el.dataset.p, c = d.cond[n]; el.setAttribute('fill', hpCol(c)); el.firstChild.textContent = d.lost[n] ? `${PART_LABEL[n]}: lost` : `${PART_LABEL[n]}: ${hpTxt(c, n)} ${Math.round(c)}%`; }
   const fx = d.effects(), chip = ([t, w, why]) => `<span title="${why}">${t}${w ? ' · ' + w : ''}</span>`;
-  $('#scFx').innerHTML = Jobs.scanFx(d).map(chip).join('') + (fx.length ? fx.map(chip).join('') : '<span class="ok">Feeling fine</span>');
+  $('#scFx').innerHTML = Jobs.scanFx(d).map(chip).join('') + (fx.length ? fx.map(chip).join('') : XR.broken(d).length ? '' : '<span class="ok">Feeling fine</span>') + XR.broken(d).map(b => chip([b[0].toUpperCase() + b.slice(1), '', 'Seen on the X-ray'])).join('');
   const inj = PART_NAMES.filter(n => d.cond[n] <= 70).sort((a, b) => d.cond[a] - d.cond[b]), more = inj.length - 5;
   $('#scList').innerHTML = inj.length ? inj.slice(0, more > 0 ? 4 : 5).map(n => { const c = d.cond[n], t = d.healIn(n); const lab = PART_LABEL[n];
     return `<li><i style="background:${hpCol(c)}"></i><span>${lab[0].toUpperCase() + lab.slice(1)} · ${d.lost[n] ? 'Lost' : hpTxt(c, n)}</span><b>${d.deceased ? 'with Revive' : d.ko ? 'after waking' : t < 1 ? 'nearly fine' : `fine in ${Math.ceil(t)} s`}</b></li>`; }).join('') + (more > 0 ? `<li class="none">+${more + 1} more bruised parts</li>` : '') : '<li class="none">No injuries.</li>';
@@ -10455,7 +10470,7 @@ function landPunch(by, d, kind = 'jab') {
     else { b.velocity.x += fx * (1.4 + P.push * .55); b.velocity.z += fz * (1.4 + P.push * .55); b.velocity.y += .4 + (P.lift || 0); }
     if (!d.ko) { d.express('hurt', 1.2); if (d.mind) Mind.provoke(d); }
     shake(.06 * P.k);
-    if (by.player) { FV.stop = .06; hitMark(d.ko); fistNote(d.ko ? 'Knockout' : part === 'head' ? 'Head' : 'Body'); }
+    if (by.player) { FV.stop = .06; hitMark(d.ko); fistNote(d.ko ? 'Knockout' : part === 'head' ? 'Head' : 'Body'); XR.hit(d, part, null, { x: fx, y: kind === 'upper' ? .7 : kind === 'gnp' ? -1.1 : 0, z: fz }, kind === 'jab' ? 'jab' : 'punch', { k: P.k, up: kind === 'upper' || (part === 'head' && Math.random() < .4) }); }
   }
   // a small flash where it lands (smaller when it's right in front of your eyes)
   V3.set(b.position.x - fx * .12, b.position.y, b.position.z - fz * .12); sfx.smack(V3);
@@ -10562,7 +10577,7 @@ function landKick(by, d, zone) {
     }
     if (!d.ko) { d.express('hurt', 1.4); if (d.mind) Mind.provoke(d); }
     shake(.09 * K.k);
-    if (by.player) { FV.stop = .07; hitMark(d.ko); fistNote(d.ko ? 'Knockout' : down ? 'Knockdown' : zone === 'head' ? 'Head kick' : zone === 'leg' ? 'Leg kick' : 'Body kick'); }
+    if (by.player) { FV.stop = .07; hitMark(d.ko); fistNote(d.ko ? 'Knockout' : down ? 'Knockdown' : zone === 'head' ? 'Head kick' : zone === 'leg' ? 'Leg kick' : 'Body kick'); XR.hit(d, part, null, { x: fx, y: .08, z: fz }, 'kick', { k: 1.4 }); }
   }
   V3.set(b.position.x - fx * .12, b.position.y, b.position.z - fz * .12); sfx.smack(V3); sfx.thump(V3);
   emit(V3, { color: 0xfff1b8, add: true, star: true, life: .16, size: clamp(camera.position.distanceTo(V3) * .16, .12, .4), drag: 0 });
@@ -10752,6 +10767,7 @@ $('#labMenu').addEventListener('click', e => {
   if (id === 'sound') return setMute(!muted);
   if (id === 'god') { setGod(!state.god); toast(state.god ? 'Nothing can hurt you' : 'You can get hurt again', 'small'); return; }
   if (id === 'gore') { setGore(!state.gore); toast(state.gore ? 'Blood and gore on' : 'Blood and gore off', 'small'); return; }
+  if (id === 'xray') { XR.cycle(); return; }
   if (id === 'icons') { setIcons(!state.icons); toast(state.icons ? 'Head icons on' : 'Head icons off', 'small'); return; }
   if (id === 'full') return toggleFull();
   openMenu(null);
@@ -18970,11 +18986,303 @@ function warmUp() {
   } catch (e) { console.warn('warm-up skipped', e); }
   for (const o of later) scene.add(o);
 }
+// ================= X-ray slow motion: a hard punch, kick, shot, cut or car stops time for a moment. The view goes in close,
+// the person turns see-through, and inside are their skeleton and organs (models/anatomy.glb), moving with them. The bone
+// that was hit cracks, breaks or shatters there, and stays broken for the next time you look. It is drawn as a second
+// picture on top of the darkened game, only while it runs. Children and animals are never shown like this.
+const XR = (() => {
+  const E = { on: false, mode: store.get('xray', 'on'), ready: false, d: null, q: null, t: 0, T: 0, next: 0, n: 0, away: [] };
+  const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), scn = new THREE.Scene(), a1 = V(), a2 = V(), a3 = V(), a4 = V(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), m1 = new THREE.Matrix4(), m2 = new THREE.Matrix4(), ONE = V(1, 1, 1);
+  const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  // ---- how it is drawn: lit from the camera, with a blue edge; soft things swell away from a bullet's path
+  const U = { uA: { value: V() }, uD: { value: V(0, 0, 1) }, uK: { value: 0 }, uRad: { value: .06 }, uHit: { value: V() }, uSee: { value: 0 }, uDim: { value: 0 }, uFlash: { value: 0 } };
+  const swell = 'vec3 rl = w.xyz - uA; float al = dot(rl, uD); vec3 pr = rl - uD * al; float pq = length(pr); w.xyz += pr / max(pq, 1e-4) * uK * uSoft * exp(-pq * pq / (uRad * uRad)) * smoothstep(-.1, .02, al);';
+  const solid = (soft = 0, wet = .5) => new THREE.ShaderMaterial({ vertexColors: true, uniforms: { ...U, uSoft: { value: soft }, uWet: { value: wet }, uHot: { value: 0 } },
+    vertexShader: `uniform vec3 uA, uD; uniform float uK, uRad, uSoft; varying vec3 vC, vN, vV, vW;
+      void main() { vec3 n = normal; vec4 p = vec4(position, 1.); vC = vec3(1.);
+      #ifdef USE_COLOR_ALPHA
+        vC = color.rgb * color.rgb;
+      #endif
+      #ifdef USE_INSTANCING
+        p = instanceMatrix * p; n = mat3(instanceMatrix) * n;
+      #endif
+      #ifdef USE_INSTANCING_COLOR
+        vC *= instanceColor;
+      #endif
+      vec4 w = modelMatrix * p; if (uSoft > 0.) { ${swell} }
+      vW = w.xyz; vec4 mv = viewMatrix * w; vV = -mv.xyz; vN = normalMatrix * n; gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `uniform float uWet, uHot, uSee; uniform vec3 uHit; varying vec3 vC, vN, vV, vW;
+      void main() { if (distance(vW, uHit) > uSee) discard; vec3 n = normalize(vN), v = normalize(vV), L = normalize(vec3(-.5, .62, .72)); if (dot(n, v) < -.15) n = -n;
+      float k = max(dot(n, L), 0.), b = max(dot(n, normalize(vec3(.85, .1, -.45))), 0.), r = pow(1. - clamp(dot(n, v), 0., 1.), 3.), s = pow(max(dot(n, normalize(v + L)), 0.), 38.);
+      vec3 c = vC * (mix(vec3(.06, .08, .15), vec3(.2, .23, .3), .5 + .5 * n.y) + k * vec3(.62, .57, .5) + b * vec3(.08, .2, .38)) + s * .16 * uWet + r * vec3(.06, .2, .42) * .7 + vC * uHot * vec3(.75, .26, .1);
+      gl_FragColor = vec4(c, 1.);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+      }` });
+  const boneM = solid(0, .35), hotM = solid(0, .35), softM = solid(1, 1), bitM = solid(0, .3);
+  // the body itself: its own clothes until the X-ray reaches it (a ring that runs out from where the hit landed), then a thin blue shell
+  const shellM = () => new THREE.ShaderMaterial({ transparent: true, premultipliedAlpha: true, depthWrite: false, uniforms: { ...U, map: { value: null }, uMT: { value: new THREE.Matrix3() }, uSoft: { value: .8 } },
+    vertexShader: `#include <common>
+      #include <skinning_pars_vertex>
+      uniform mat3 uMT; uniform vec3 uA, uD; uniform float uK, uRad, uSoft; varying vec2 vT; varying vec3 vN, vV, vW;
+      void main() { vT = (uMT * vec3(uv, 1.)).xy;
+      #include <beginnormal_vertex>
+      #include <skinbase_vertex>
+      #include <skinnormal_vertex>
+      #include <begin_vertex>
+      #include <skinning_vertex>
+      vec4 w = modelMatrix * vec4(transformed, 1.); vW = w.xyz; ${swell}
+      vec4 mv = viewMatrix * w; vV = -mv.xyz; vN = normalMatrix * objectNormal; gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `uniform sampler2D map; uniform vec3 uHit; uniform float uSee; varying vec2 vT; varying vec3 vN, vV, vW;
+      void main() { vec3 n = normalize(vN), v = normalize(vV), t = texture2D(map, vT).rgb; float q = distance(vW, uHit), f = 1. - smoothstep(uSee - .16, uSee, q), e = smoothstep(uSee - .16, uSee - .02, q) * (1. - smoothstep(uSee - .02, uSee + .03, q)), r = pow(1. - abs(dot(n, v)), 2.1);
+      vec3 lit = t * (.3 + .5 * max(dot(n, normalize(vec3(-.5, .62, .72))), 0.)), x = vec3(.05, .2, .46) * r + t * .012; float a = mix(1., .02 + r * .16, f);
+      gl_FragColor = vec4(mix(lit, x, f) + e * vec3(.1, .34, .6), a);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+      }` });
+  // the game behind goes dark blue
+  const dim = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: U, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, vertexShader: 'varying vec2 p; void main() { p = position.xy; gl_Position = vec4(position.xy, 0., 1.); }',
+    fragmentShader: 'uniform float uDim, uFlash; varying vec2 p; void main() { float v = dot(p, p); gl_FragColor = vec4(mix(vec3(.012, .035, .085) * (1.3 - v * .45), vec3(.75, .9, 1.), uFlash), max(uDim * (.8 + .1 * v), uFlash)); }' }));
+  dim.frustumCulled = false; dim.renderOrder = -10; scn.add(dim);
+  // ---- the bones and organs, one set, dressed onto whoever was hit
+  const G = {}, H = {}, B = [], O = [], HP = {}; for (const n of PART_NAMES) { const g = G[n] = new THREE.Group(); g.matrixAutoUpdate = false; scn.add(g); const h = H[n] = new THREE.Group(); h.matrixAutoUpdate = false; g.add(h); }
+  let geo = {};
+  // a mesh's own shape as plain numbers, in its part's space, about its middle
+  function own(name) {
+    const o = geo[name]; if (!o || o.isBufferGeometry) return o; const g = new THREE.BufferGeometry(), s = o.geometry; for (const k of ['position', 'normal', 'color']) { const a = s.attributes[k]; if (!a) continue; const n = a.itemSize, f = new Float32Array(a.count * n); for (let i = 0; i < a.count; i++) { f[i * n] = a.getX(i); f[i * n + 1] = a.getY(i); f[i * n + 2] = a.getZ(i); if (n > 3) f[i * n + 3] = a.getW(i); } g.setAttribute(k, new THREE.BufferAttribute(f, n)); }
+    g.setIndex(s.index); o.updateWorldMatrix(true, false); g.applyMatrix4(o.matrixWorld); g.computeBoundingSphere(); return geo[name] = g;
+  }
+  const piece = (name, hold, mat) => { const g = own(name); if (!g) return null; if (!g.userData.c) { const c = g.userData.c = g.boundingSphere.center.clone(); g.translate(-c.x, -c.y, -c.z); g.computeBoundingSphere(); } const m = new THREE.Mesh(g, mat); m.position.copy(g.userData.c); m.userData.c = g.userData.c; m.userData.r = g.boundingSphere.radius; hold.add(m); return m; };
+  function hold(part, side, x = 0, y = 0, z = 0, k = 1) { const h = new THREE.Group(); h.position.set(x, y, z); h.scale.set(side < 0 ? -k : k, k, k); h.updateMatrix(); h.matrixAutoUpdate = false; H[part].add(h); return h; }
+  function addBone(id, part, label, src, h, long) {
+    const b = { id, part, label, h, long, whole: null, P: [] }; const same = Array.isArray(src);
+    if (same) b.P = src.map(n => piece(n, h, boneM)).filter(Boolean); else { b.whole = piece(src, h, boneM); for (let i = 0; geo[src + '.' + i]; i++) { const m = piece(src + '.' + i, h, boneM); m.visible = false; b.P.push(m); } }
+    B.push(b); return b;
+  }
+  const org = (name, part, label, r = .8) => { const m = piece(name, H[part], softM); if (m) O.push({ m, part, label, r }); return m; };
+  function vessels(part, side, L) { // red and blue lines: [colour, thickness, points...]
+    const gs = []; for (const [c, r, ...P] of L) { const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P.map(p => V(...p))), 18, r, 6), n = g.attributes.position.count, a = new Float32Array(n * 4), k = new THREE.Color(c); for (let i = 0; i < n; i++) a.set([Math.sqrt(k.r), Math.sqrt(k.g), Math.sqrt(k.b), 1], i * 4); g.setAttribute('color', new THREE.BufferAttribute(a, 4)); g.deleteAttribute('uv'); gs.push(g); }
+    for (const g of gs) { const m = new THREE.Mesh(g, softM); (side < 0 ? hold(part, -1) : H[part]).add(m); }
+  }
+  function build() {
+    const teethU = piece('teethU', H.head, boneM), tint = (g, f) => { const n = g.attributes.position.count, c = new Float32Array(n * 4); for (let i = 0; i < n; i++) c.set([...f(g.attributes.position.getZ(i)), 1], i * 4); g.setAttribute('color', new THREE.BufferAttribute(c, 4)); return g; };
+    const eye = tint(new THREE.SphereGeometry(.034, 28, 40).rotateX(Math.PI / 2), z => (z /= .034) > .952 ? [.03, .03, .05] : z > .935 ? [.2, .3, .4] : z > .84 ? [.34, .62, .8] : z > .815 ? [.16, .26, .36] : [.93, .92, .9]), back0 = tint(new THREE.SphereGeometry(.043, 16, 12), () => [.42, .16, .14]);
+    for (const x of [1, -1]) { const m = new THREE.Mesh(eye, softM), l = new THREE.Mesh(back0, softM); m.position.set(.054 * x, .003, .091); m.rotation.y = .06 * x; l.position.set(.054 * x, .003, .072); l.scale.z = .7; H.head.add(m, l); }
+    addBone('skull', 'head', 'Skull', 'skull', H.head).teeth = teethU; addBone('jaw', 'head', 'Jaw', 'jaw', H.head).teeth = piece('teethL', H.head, boneM);
+    addBone('sternum', 'chest', 'Breastbone', 'sternum', H.chest);
+    const back = (part, id, label, L) => L.forEach(([y, z, k], i) => { const h = hold(part, 1, 0, y - PART_DEF[part].c[1], z - PART_DEF[part].c[2], k); addBone(id + i, part, label, 'vert', h); const m = new THREE.Mesh(own('disc'), boneM); m.position.y = -.0145; h.add(m); });
+    back('head', 'neckA', 'Neck', [[1.592, -.026, .7], [1.57, -.032, .72], [1.548, -.038, .74]]); back('chest', 'neckB', 'Neck', [[1.526, -.044, .77], [1.503, -.05, .8]]);
+    back('chest', 'spine', 'Backbone', Array.from({ length: 9 }, (_, i) => [1.477 - i * .0276, -.06 - .026 * Math.sin((i + 1) / 10 * Math.PI), .86 + i * .012])); back('belly', 'lumbar', 'Backbone', Array.from({ length: 5 }, (_, i) => [1.226 - i * .0335, -.06 + .012 * Math.sin(i / 4 * 3.1), 1.02 + i * .035]));
+    addBone('pelvis', 'pelvis', 'Hip bone', 'pelvis', H.pelvis);
+    for (const [s, x] of [['L', 1], ['R', -1]]) {
+      const c = x > 0 ? H.chest : hold('chest', -1); addBone('clav' + s, 'chest', 'Collarbone', 'clavicle', c, true); addBone('scap' + s, 'chest', 'Shoulder blade', 'scapula', c);
+      for (let i = 0; i < 9; i++) { addBone('rib' + i + s, 'chest', 'Rib', [0, 1, 2].map(p => `rib${i}.${p}`), c, true); if (geo['cart' + i]) piece('cart' + i, c, boneM); }
+      const limb = p => HP[p + s] = hold(p + s, x); addBone('humerus' + s, 'arm' + s, 'Upper arm bone', 'humerus', limb('arm'), true); const f = limb('fore'); addBone('ulna' + s, 'fore' + s, 'Forearm bone', 'ulna', f, true); addBone('radius' + s, 'fore' + s, 'Forearm bone', 'radius', f, true); addBone('hand' + s, 'fore' + s, 'Hand', 'hand', f);
+      const t = limb('thigh'); addBone('femur' + s, 'thigh' + s, 'Thigh bone', 'femur', t, true); const k = new THREE.Group(); k.position.set(0, -.392, .04); k.updateMatrix(); k.matrixAutoUpdate = false; t.add(k); addBone('patella' + s, 'thigh' + s, 'Kneecap', 'patella', k);
+      const g = limb('shin'); addBone('tibia' + s, 'shin' + s, 'Shin bone', 'tibia', g, true); addBone('fibula' + s, 'shin' + s, 'Shin bone', 'fibula', g, true); addBone('foot' + s, 'foot' + s, 'Foot', 'foot', limb('foot'));
+      const R = 0xc02020, W = 0x2f45b4, tube = (h, L) => { const n = H[h + s].children.length; vessels(h + s, 1, L); for (const m of H[h + s].children.slice(n)) HP[h + s].add(m); };
+      tube('arm', [[R, .0036, [-.012, .0, .026], [-.012, -.1, .02], [-.004, -.235, .02]], [W, .0036, [-.02, -.0, .012], [-.02, -.1, .008], [-.014, -.235, .012]]]); tube('fore', [[R, .003, [-.002, 0, .02], [-.008, -.1, .028], [-.008, -.24, .02], [-.006, -.3, .008]], [R, .0028, [-.004, -.02, .01], [-.01, -.12, -.016], [-.008, -.25, -.016]], [W, .003, [.01, 0, .016], [.012, -.12, .024], [.01, -.25, .012], [.01, -.31, 0]]]);
+      tube('thigh', [[R, .0046, [-.012, .01, .04], [-.016, -.16, .03], [-.016, -.3, -.012], [0, -.4, -.03]], [W, .0046, [-.024, .0, .034], [-.028, -.16, .02], [-.026, -.3, -.018], [-.012, -.4, -.032]]]); tube('shin', [[R, .0034, [0, 0, -.03], [.008, -.1, -.022], [.008, -.28, -.014], [-.012, -.4, -.014]], [W, .0034, [-.012, 0, -.03], [-.022, -.12, -.016], [-.024, -.3, -.006], [-.02, -.4, .012]]]);
+      vessels('head', x, [[R, .0042, [.024, -.2, .005], [.036, -.13, -.004], [.05, -.085, -.022]], [W, .0046, [.036, -.2, -.004], [.052, -.13, -.012], [.066, -.08, -.03]]]); vessels('pelvis', x, [[R, .005, [.004, .1, -.034], [.03, .04, -.03], [.07, -.03, .03], [.09, -.06, .04]], [W, .005, [-.004, .1, -.036], [.022, .035, -.036], [.058, -.036, .026], [.078, -.066, .034]]]);
+    }
+    vessels('belly', 1, [[0xc02020, .0072, [.008, .13, -.036], [.007, .03, -.026], [.004, -.07, -.03]], [0x2f45b4, .0078, [-.014, .13, -.034], [-.013, .03, -.024], [-.008, -.07, -.032]]]);
+    org('brain', 'head', 'Brain'); E.heart = org('heart', 'chest', 'Heart', .85); org('aorta', 'chest', 'Heart', 0); org('veins', 'chest', 'Heart', 0); org('lungL', 'chest', 'Left lung', .7); org('lungR', 'chest', 'Right lung', .7); org('trachea', 'chest', 'Windpipe', 0);
+    org('liver', 'belly', 'Liver', .72); org('gall', 'belly', 'Liver', 0); org('stomach', 'belly', 'Stomach', .7); org('kidneys', 'belly', 'Kidneys', 0); org('gutA', 'belly', 'Intestines', .8); org('colon', 'belly', 'Intestines', 0); org('gutB', 'pelvis', 'Intestines', .7); org('bladder', 'pelvis', 'Bladder', .8);
+  }
+  // ---- how long and wide this person's own body is, measured once from their model, so the bones sit inside it
+  function fitOf(K) {
+    if (K.xr) return K.xr;
+    const P = K.geo.attributes.position, SI = K.geo.attributes.skinIndex, SW = K.geo.attributes.skinWeight, S = {}; for (const n of PART_NAMES) S[n] = [];
+    for (let i = 0; i < P.count; i++) { let b = 0, w = -1; for (let k = 0; k < 4; k++) { const q = SW.getComponent(i, k); if (q > w) { w = q; b = SI.getComponent(i, k); } } a1.fromBufferAttribute(P, i).applyMatrix4(K.inv[b]); S[K.names[b]].push(a1.x, a1.y, a1.z); }
+    const box = n => { const s = S[n]; let a = [9, 9, 9], b = [-9, -9, -9]; for (let i = 0; i < s.length; i += 3) for (let k = 0; k < 3; k++) { a[k] = Math.min(a[k], s[i + k]); b[k] = Math.max(b[k], s[i + k]); } return [a, b]; };
+    const mid = (n, lo, hi) => { const s = S[n], [a, b] = box(n), h = b[1] - a[1], o = V(); let c = 0; for (let i = 0; i < s.length; i += 3) { const u = (s[i + 1] - a[1]) / h; if (u < lo || u > hi) continue; o.x += s[i]; o.y += s[i + 1]; o.z += s[i + 2]; c++; } return c > 5 ? o.multiplyScalar(1 / c) : null; };
+    const wide = (n, y0, y1, k, q, f = x => Math.abs(x)) => { const s = S[n], L = []; for (let i = 0; i < s.length; i += 3) if (s[i + 1] > y0 && s[i + 1] < y1) L.push(f(s[i + k])); L.sort((a, b) => a - b); return L.length > 8 ? L[Math.floor((L.length - 1) * q)] : null; };
+    // from a to b, as a frame whose -y runs along the limb; nominal length L, mirrored for the right side
+    const along = (a, b, L, w, side) => { const y = a.clone().sub(b), l = y.length() || 1; y.multiplyScalar(1 / l); const x = V(1, 0, 0).addScaledVector(y, -y.x).normalize(), z = x.clone().cross(y); return new THREE.Matrix4().makeBasis(x.multiplyScalar(w * side), y.multiplyScalar(l / L), z.multiplyScalar(w)).setPosition(a); };
+    const F = {}, C = K.C, cw = wide('chest', -.09, .05, 0, .8) || .14, kx = clamp(cw * .95 / .137, .86, 1.32), kz = 1 + (kx - 1) * .6;
+    for (const n of ['chest', 'belly', 'pelvis']) F[n] = new THREE.Matrix4().makeScale(kx, 1, kz);
+    { const hw = wide('head', -.09, -.02, 0, .75) || .16, zf = wide('head', -.14, -.05, 2, .97, z => z) || .16, k = clamp(Math.min(hw * .95 / .128, 1.12), .88, 1.12); F.head = new THREE.Matrix4().makeScale(k, k, k).setPosition(0, 0, clamp(zf - .022 - .124 * k, -.03, .05)); }
+    for (const [s, x] of [['L', 1], ['R', -1]]) {
+      const cA = C['arm' + s], cF = C['fore' + s], cT = C['thigh' + s], cS = C['shin' + s], cO = C['foot' + s], sh = K.piv['shoulder' + s] || V(.215 * x, 1.4, 0), el = K.piv['elbow' + s] || V(.232 * x, 1.17, 0);
+      F['arm' + s] = along(sh.clone().sub(cA), el.clone().sub(cA), .228, 1, x);
+      { const o = el.clone().sub(cF), h = mid('fore' + s, 0, .4) || V(0, -.25, 0), [a] = box('fore' + s), dir = h.clone().sub(o).normalize(), L = (o.y - a[1]) / Math.max(.5, -dir.y) * .965; F['fore' + s] = along(o, o.clone().addScaledVector(dir, L), .425, clamp(L / .425, .85, 1.1), x); }
+      // the knee and the ankle are in the middle of the model's own leg there
+      const k1 = mid('thigh' + s, 0, .16), k2 = mid('shin' + s, .84, 1), knee = V(.1 * x, .515, 0); { let n = 0, X = 0, Z = 0; for (const [q, c] of [[k1, cT], [k2, cS]]) if (q) { X += q.x + c.x; Z += q.z + c.z; n++; } if (n) { knee.x = X / n; knee.z = Z / n; } }
+      const a = mid('shin' + s, 0, .16), ank = V(a ? a.x + cS.x : .1 * x, .105, a ? a.z + cS.z : 0), hip = V(.092 * x * kx, .915, 0);
+      F['thigh' + s] = along(hip.clone().sub(cT), knee.clone().sub(cT), .4, 1, x); F['shin' + s] = along(knee.clone().sub(cS), ank.clone().sub(cS), .405, 1, x);
+      { const [a, b] = box('foot' + s), ok = b[2] > a[2], w = ok ? clamp((b[2] - a[2]) * .86 / .252, .8, 1.25) : 1; F['foot' + s] = new THREE.Matrix4().makeScale(clamp(w, .85, 1.1) * x, 1, w).setPosition(ok ? (a[0] + b[0]) / 2 : 0, ok ? Math.max(0, a[1] + .044) : 0, ok ? (a[2] + b[2]) / 2 - .013 * w : 0); }
+    }
+    return K.xr = F;
+  }
+  // a part that is well again has whole bones again
+  const healed = d => { for (const id in d.xb || {}) { const b = B.find(q => q.id === id); if (b && !d.deceased && Math.min(d.cond[b.part], d.cond[d.xb[id].part]) > 98) delete d.xb[id]; } };
+  function wear(d) {
+    const F = fitOf(d.model.userData.kit); for (const n of PART_NAMES) { const h = HP[n] || H[n]; if (HP[n]) H[n].matrix.identity(); h.matrix.copy(F[n]); }
+    scn.updateMatrixWorld(true);
+    healed(d); for (const b of B) { const X = d.xb && d.xb[b.id]; if (b.whole) b.whole.visible = !X; for (const m of b.P) { m.visible = !b.whole || !!X; m.material = boneM; m.position.copy(m.userData.c); m.quaternion.identity(); } b.now = null; if (X) lay(b, X, 1); }
+  }
+  // the bones follow the body
+  function pose(d) {
+    const K = d.model.userData.kit, S = d.model.skeleton.bones;
+    for (const n of PART_NAMES) { const b = d.parts[n]; if (n === 'head' || K.idx[n] === undefined) G[n].matrix.compose(a1.copy(b.position), q1.copy(b.quaternion), ONE); else G[n].matrix.copy(S[K.idx[n]].matrixWorld); G[n].matrixWorldNeedsUpdate = true; }
+    let i = 0; for (const o of [d.model, ...(d.limbs || [])]) { let s = shells[i]; if (!s) { s = shells[i] = new THREE.SkinnedMesh(o.geometry, shellM()); s.frustumCulled = false; s.matrixAutoUpdate = false; s.renderOrder = 5; scn.add(s); } if (s.geometry !== o.geometry) s.geometry = o.geometry; if (s.skeleton !== o.skeleton) s.bind(o.skeleton, ID4); const t = K.mat.map; s.material.uniforms.map.value = t; if (t) { if (t.matrixAutoUpdate) t.updateMatrix(); s.material.uniforms.uMT.value.copy(t.matrix); } s.visible = i === 0 || !(d.cuts[i - 1] && d.cuts[i - 1].gone); i++; }
+    for (; i < shells.length; i++) shells[i].visible = false;
+  }
+  const shells = [];
+  // ---- breaking: every piece near the hit is pushed along it and turned; the ends of a long bone stay at their joints and bend
+  const AMT = [0, .0045, .02, .044], TURN = [0, .05, .32, .85], BEND = [0, .05, .24, .38];
+  function plan(b, lvl, p, dir, all) {
+    const out = b.id === 'skull' && E.kind === 'shot';
+    m1.copy(b.h.matrixWorld).invert(); const q = p.clone().applyMatrix4(m1), u = dir.clone().transformDirection(m1), R = b.long ? .09 : b.id === 'skull' ? [0, .1, .12, .17][lvl] : .08, T = [], A = AMT[lvl] * (all ? 2.6 : 1);
+    let lo = 0, hi = 0; if (b.long) b.P.forEach((m, i) => { const c = m.userData.c, l = b.P[lo].userData.c, h = b.P[hi].userData.c; if (b.id.startsWith('rib')) { lo = 0; hi = 2; } else if (b.id.startsWith('clav')) { if (c.x < l.x) lo = i; if (c.x > h.x) hi = i; } else { if (c.y > l.y) lo = i; if (c.y < h.y) hi = i; } });
+    b.P.forEach((m, i) => { const c = m.userData.c, end = b.long && b.P.length > 1 && (i === lo || i === hi), rel = c.clone().sub(q), l = rel.length(), near = all ? 1 : Math.exp(-(l * l) / (R * R)), rn = () => Math.random() * 2 - 1, o = V(), w = new THREE.Quaternion();
+      if (end) { // about its far end
+        const pos = m.geometry.attributes.position, pv = V(); let far = -1; for (let j = 0; j < pos.count; j += 3) { a1.fromBufferAttribute(pos, j).add(c); const s = a1.distanceToSquared(b.id.startsWith('rib') ? b.P[1].userData.c : q); if (s > far) { far = s; pv.copy(a1); } }
+        a2.copy(q).sub(pv); const ax = a2.cross(u); if (ax.lengthSq() > 1e-8) { w.setFromAxisAngle(ax.normalize(), BEND[lvl] * (.7 + Math.random() * .5)); o.copy(c).sub(pv).applyQuaternion(w).add(pv).sub(c); } }
+      else { let g = b.long ? 1 : near; if (out) { const e = a2.copy(c).sub(q).addScaledVector(u, -.24).length(); g = Math.max(near * .55, 1.5 * Math.exp(-(e * e) / .0105)); } o.copy(u).multiplyScalar(A * g * (.5 + Math.random() * .8)).addScaledVector(rel.normalize(), A * g * (.5 + .7 * Math.random())).add(a1.set(rn(), rn(), rn()).multiplyScalar(A * .35 * g)); if (lvl > 1 || g > .3) o.addScaledVector(c.clone().sub(b.whole ? b.whole.userData.c : c), .012 * lvl * Math.max(g, .25)); w.setFromAxisAngle(a1.set(rn(), rn(), rn()).normalize(), TURN[lvl] * g * (.4 + Math.random() * .6)); }
+      T.push([o, w]); });
+    return { lvl, T };
+  }
+  function lay(b, X, k) { b.P.forEach((m, i) => { const t = X.T[i]; if (!t) return; m.position.copy(m.userData.c).addScaledVector(t[0], k); m.quaternion.identity().slerp(t[1], Math.min(1, k)); }); if (b.teeth) { b.teeth.position.copy(b.teeth.userData.c).addScaledVector(X.T[b.id === 'jaw' ? 1 : 0][0], k * .7); } }
+  function snap(h) { // the moment it goes
+    const d = E.d; d.xb = d.xb || {}; const old = d.xb[h.b.id], X = plan(h.b, h.lvl, h.at, h.dir, h.all); X.part = E.part; d.xb[h.b.id] = X; h.X = X; h.t0 = E.t; if (h.b.whole) h.b.whole.visible = false; for (const m of h.b.P) { m.visible = true; if (h.main) m.material = hotM; } if (old) h.b.now = old;
+  }
+  // ---- which bone is in the way: the first one the line of the hit meets inside that part of the body
+  function find(d, part, p, dir, kind, skip) {
+    let best = null, bs = 9; for (const b of B) { if (b.part !== part || (skip && skip.includes(b))) continue; for (const m of b.P) { a1.copy(m.userData.c).applyMatrix4(b.h.matrixWorld); a2.copy(a1).sub(p); const t = a2.dot(dir), l = Math.sqrt(Math.max(0, a2.lengthSq() - t * t)), r = m.userData.r; if (t < -.08 || t > .42) continue;
+      let s = Math.max(0, l - r * (b.id === 'skull' ? .9 : .55)) * 3 + Math.max(0, t) * .5; if (kind !== 'shot' && b.id === 'skull') s += .02; if (skip) { if (l > r * .7 + .006) continue; } if (s < bs) { bs = s; best = b; } } }
+    return best && (bs < (kind === 'shot' ? .2 : .6)) ? best : null;
+  }
+  const lowRib = p => { let o = null, bs = 9; for (const b of B) { if (!/^rib[5-7]/.test(b.id)) continue; const m = b.P[1], l = a1.copy(m.userData.c).applyMatrix4(b.h.matrixWorld).distanceTo(p); if (l < bs) { bs = l; o = b; } } return o; };
+  const organ = (part, p, dir) => { let best = null, bs = 9; for (const o of O) { if (o.part !== part || !o.r) continue; o.m.getWorldPosition(a1); a2.copy(a1).sub(p); const t = a2.dot(dir), l = Math.sqrt(Math.max(0, a2.lengthSq() - t * t)); if (l < o.m.userData.r * o.r && t > -.05 && l < bs) { bs = l; best = o; } } return best; };
+  // ---- flying bits, mist, the bullet, the ring of the blow
+  const NB = coarse ? 34 : 60, bits = new THREE.InstancedMesh(new THREE.TetrahedronGeometry(1, 0), bitM, NB), bit = []; bits.frustumCulled = false; bits.count = 0; { const c = new Float32Array(bits.geometry.attributes.position.count * 4).fill(1); bits.geometry.setAttribute('color', new THREE.BufferAttribute(c, 4)); bits.setColorAt(0, new THREE.Color(1, 1, 1)); } scn.add(bits);
+  const NM = coarse ? 26 : 44, mistG = new THREE.BufferGeometry(), mist = []; mistG.setAttribute('position', new THREE.BufferAttribute(new Float32Array(NM * 3), 3)); mistG.setAttribute('inf', new THREE.BufferAttribute(new Float32Array(NM * 2), 2)); mistG.setAttribute('col', new THREE.BufferAttribute(new Float32Array(NM * 3), 3));
+  const mistP = new THREE.Points(mistG, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uH: { value: 600 } }, vertexShader: 'attribute vec2 inf; attribute vec3 col; uniform float uH; varying float a; varying vec3 c; void main() { a = inf.y; c = col; vec4 m = viewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * m; gl_PointSize = inf.x * uH / max(.05, -m.z); }', fragmentShader: 'varying float a; varying vec3 c; void main() { float r = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(c, a * pow(max(0., 1. - r), 1.4));\n#include <colorspace_fragment>\n}' })); mistP.frustumCulled = false; mistP.renderOrder = 4; scn.add(mistP);
+  const slugM = new THREE.ShaderMaterial({ vertexShader: 'varying vec3 n, v; void main() { vec4 m = modelViewMatrix * vec4(position, 1.); v = -m.xyz; n = normalMatrix * normal; gl_Position = projectionMatrix * m; }', fragmentShader: 'varying vec3 n, v; void main() { vec3 N = normalize(n), W = normalize(v), L = normalize(vec3(-.5, .62, .72)); float k = max(dot(N, L), 0.), s = pow(max(dot(N, normalize(W + L)), 0.), 60.); gl_FragColor = vec4(vec3(.62, .3, .1) * (.3 + k * 1.1) + s * vec3(1.4, 1.1, .8) + pow(1. - max(dot(N, W), 0.), 3.) * vec3(.3, .5, .8), 1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' });
+  const slugG = new THREE.LatheGeometry([[0, .03], [.0025, .0285], [.0055, .023], [.0078, .014], [.0084, .005], [.0084, -.012], [.0076, -.0145], [0, -.0145]].map(p => new THREE.Vector2(...p)).reverse(), 18).rotateX(Math.PI / 2), slugs = Array.from({ length: 6 }, () => { const m = new THREE.Mesh(slugG, slugM); m.visible = false; scn.add(m); return m; });
+  const glow = (c, o = 1) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }), trailG = new THREE.CylinderGeometry(.0085, .001, 1, 10, 1, true).rotateX(Math.PI / 2).translate(0, 0, -.5), trail = new THREE.Mesh(trailG, glow(0x7fb8ff, .35)), rings = Array.from({ length: 4 }, () => { const m = new THREE.Mesh(new THREE.RingGeometry(.86, 1, 40), glow(0x8fd0ff, 0)); m.visible = false; scn.add(m); return m; }); trail.visible = false; scn.add(trail);
+  const IVORY = [[.9, .82, .62], [.82, .7, .48], [.95, .9, .75]];
+  function shards(p, dir, n, sp, tooth) { for (let i = 0; i < n && bit.length < NB; i++) { const v = dir.clone().multiplyScalar(sp * (.25 + Math.random())).add(a1.set(Math.random() - .5, Math.random() - .4, Math.random() - .5).multiplyScalar(sp * 1.25)), s = tooth ? .0065 : .0022 + Math.random() ** 2 * .0085; bit.push({ p: p.clone().add(a1.set(Math.random() - .5, Math.random() - .5, Math.random() - .5).multiplyScalar(.03)), v, s: tooth ? [s * .8, s * 1.3, s * .7] : [s * (.5 + Math.random()), s * (.6 + Math.random() * 1.6), s * .45], a: V(Math.random() - .5, Math.random() - .5, Math.random() - .5).normalize(), w: 2 + Math.random() * 7, r: Math.random() * 6, c: tooth ? [.96, .94, .86] : IVORY[i % 3] }); } }
+  function puff(p, dir, n, sp) { if (!goreOn(E.d)) return; for (let i = 0; i < n && mist.length < NM; i++) { const k = new THREE.Color(BLOOD[i % 3]); mist.push({ p: p.clone(), v: dir.clone().multiplyScalar(sp * (.2 + Math.random())).add(a1.set(Math.random() - .5, Math.random() - .5, Math.random() - .5).multiplyScalar(sp * .55)), s: .012 + Math.random() * .026, l: 0, T: .7 + Math.random() * .8, c: k }); } }
+  // ---- the words
+  const el = document.createElement('div'); el.id = 'xr'; el.hidden = true; el.innerHTML = '<i class="xb t"></i><i class="xb b"></i><i class="xl"></i><i class="xd"></i><div class="xn"><b></b><span></span><em></em></div><button id="xrSkip">Skip</button>'; document.body.appendChild(el);
+  const $x = s => el.querySelector(s), barEl = $x('.xb.b'), nameEl = $x('.xn'), lineEl = $x('.xl'), dotEl = $x('.xd');
+  $x('#xrSkip').addEventListener('pointerdown', e => { e.stopPropagation(); E.skip(); }); addEventListener('keydown', e => { if (E.on && e.code === 'Escape') E.skip(); });
+  // ================= a hit: told from wherever people get hurt; it starts with the next picture
+  E.hit = (d, part, p, dir, kind, o = {}) => {
+    if (E.mode === 'off' || !E.ready || !d || d.player || d.dead || d.dorm || d.inCar || !d.model || d.kid || /kid/.test(d.look.role) || MAP.open || !player) return;
+    const h = { d, part, p: p ? V(p.x, p.y, p.z) : null, dir: V(dir.x, dir.y, dir.z).normalize(), kind, o, at: simT, more: [] };
+    if (E.q) { if (E.q.d === d && E.q.at === simT && E.q.more.length < 5 && kind === 'shot') E.q.more.push(h); return; }
+    if (E.on || performance.now() < E.next) return;
+    if (E.mode !== 'every' && !(o.k > 1.15 || d.ko || d.deceased || d.cond[part] < 45 || !E.n) && Math.random() > .4) return;
+    E.q = h;
+  };
+  const LV = ['', 'Cracked', 'Broken', 'Shattered'];
+  function begin() {
+    const h = E.q, d = h.d; E.q = null; if (d.dead || !d.model || !world.bodies.includes(d.parts[h.part])) return;
+    const shot = h.kind === 'shot', dir = h.dir; Object.assign(E, { on: true, d, h, t: 0, n: E.n + 1, kind: h.kind, tH: shot ? .72 : .3, hits: [], cut: shot, part: h.part }); E.T = E.tH + (shot ? 2.15 : 1.75);
+    // the person as they are at the moment of the hit
+    poseModel(d, false); pose(d); wear(d); scn.updateMatrixWorld(true);
+    // where it lands: for a fist, the front of that part on the line of the blow
+    const at = (q, part, u) => { if (q) return q.clone(); const b = d.parts[part].position, r = (PART_DEF[part].sph ? Math.max(...PART_DEF[part].sph.map(s => s[3])) : .06) * .85; return V(b.x, b.y, b.z).add(part === 'head' ? V(0, h.o.up ? -.12 : -.05, 0).applyQuaternion(q1.copy(d.parts.head.quaternion)) : V()).addScaledVector(u, -r); };
+    h.p = at(h.p, h.part, dir); E.p = h.p.clone(); E.m0 = G[h.part].matrix.clone().invert(); E.lp = h.p.clone().applyMatrix4(m1.copy(G[h.part].matrix).invert());
+    const main = pickBone(h, true); for (const m of h.more) { m.p = at(m.p, m.part, m.dir); pickBone(m, false); }
+    const org = shot || h.kind === 'cut' || h.part === 'belly' ? organ(h.part, h.p, dir) : null; E.org = org; if (org) E.op = org.m.getWorldPosition(V());
+    const X = E.hits.find(q => q.main), b = main; nameEl.querySelector('b').textContent = b ? b.label : org ? org.label : PART_LABEL[h.part].replace(/^./, c => c.toUpperCase());
+    nameEl.querySelector('span').textContent = b ? (h.kind === 'cut' ? (d.lost[h.part] || d.cuts.length ? 'Cut through' : 'Cut') : LV[X.lvl]) : shot ? 'Shot' : 'Hit'; const extra = [...new Set([org && b ? org.label + (shot ? ' hit' : ' cut') : null, ...E.hits.filter(q => !q.main && (!b || q.b.label !== b.label)).map(q => q.b.label + ' ' + LV[q.lvl].toLowerCase())].filter(Boolean))].slice(0, 2); nameEl.querySelector('em').textContent = extra.join(' · ');
+    U.uHit.value.copy(h.p); U.uA.value.copy(h.p); U.uD.value.copy(dir); U.uK.value = 0; U.uRad.value = shot ? .055 : .09; bit.length = mist.length = 0; hotM.uniforms.uHot.value = 0; E.done = false; E.look = null; aimCam(d, h); E.from = camera.position.clone(); E.fromQ = camera.quaternion.clone(); E.fromF = camera.fov;
+    el.hidden = false; el.classList.remove('hit'); document.body.classList.add('xr'); if (shot) flash(.5);
+    for (const q of live) if (q.star) q.life = 0.001; noise(.5, 'lowpass', 1400, 120, .4, .8); tone(150, .5, .16, 'sine', 48); if (shot) noise(E.tH, 'bandpass', 500, 2600, .16, 3);
+  }
+  function flash(k) { if (!calm) U.uFlash.value = Math.max(U.uFlash.value, k); }
+  function pickBone(h, main) {
+    const d = E.d, dir = h.dir, shot = h.kind === 'shot'; let b = h.o.up && h.part === 'head' ? B.find(q => q.id === 'jaw') : h.part === 'belly' && !shot ? (h.kind === 'cut' ? null : lowRib(h.p)) : find(d, h.part, h.p, dir, h.kind); if (!b) return null; if (E.hits.some(q => q.b === b)) return b;
+    const was = d.xb && d.xb[b.id], gone = h.part === 'head' && d.popped.head; let lvl = h.kind === 'jab' ? 1 : h.kind === 'car' ? 3 : 2; if (shot && (h.o.k > 1.3 || gone)) lvl = 3; if (was) lvl = Math.min(3, Math.max(lvl, was.lvl + 1)); if (d.ko && h.kind !== 'cut' && !shot && lvl < 2) lvl = 2;
+    // where along the bone: the point on it nearest the line of the hit
+    let at = null, bs = 9; for (const m of b.P) { a1.copy(m.userData.c).applyMatrix4(b.h.matrixWorld); const t = clamp(a2.copy(a1).sub(h.p).dot(dir), 0, .4), l = a2.copy(h.p).addScaledVector(dir, t).distanceTo(a1), q = l + t * (b.long ? .3 : 1.1); if (q < bs) { bs = q; at = a2.clone().lerp(a1, clamp((l - .03) / Math.max(l, .001), 0, 1)); if (b.id === 'skull') at.copy(h.p).addScaledVector(dir, .03); } }
+    E.hits.push({ b, lvl, at, dir, main, all: gone, t: main ? 0 : .04 + Math.random() * .05 });
+    // the ribs next to it crack too, and a bullet goes on to whatever is behind
+    if (/^rib/.test(b.id) && lvl > 1) { const i = +b.id[3], s = b.id[4]; for (const j of [i - 1, i + 1]) { const n = B.find(q => q.id === 'rib' + j + s); if (n && !E.hits.some(q => q.b === n)) { const c = a1.copy(n.P[1].userData.c).applyMatrix4(n.h.matrixWorld).clone(); E.hits.push({ b: n, lvl: lvl - 1, at: c.lerp(at, .4), dir, t: .06 }); } } }
+    if (shot && main) { const n = find(d, h.part, h.p.clone().addScaledVector(dir, .09), dir, 'shot', E.hits.map(q => q.b)); if (n && n.id !== 'jaw') { const c = a1.copy(n.P[0].userData.c).applyMatrix4(n.h.matrixWorld).clone(); E.hits.push({ b: n, lvl: 2, at: c, dir, t: .16 }); } }
+    return b;
+  }
+  // ---- the view: from the side of the hit, on the side their face is, where nothing is in the way
+  const cRay = new CANNON.RaycastResult(), cA = new CANNON.Vec3(), cB = new CANNON.Vec3();
+  function aimCam(d, h) {
+    const big = /chest|belly|pelvis/.test(h.part), D = (h.part === 'head' ? .86 : big ? 1.02 : .92) * (innerWidth < innerHeight ? 1.45 : 1) * (h.kind === 'shot' ? 1.08 : h.kind === 'car' ? 1.6 : 1), f = a3.set(-h.dir.x, 0, -h.dir.z); if (f.lengthSq() < .02) f.set(Math.sin(d.yaw), 0, Math.cos(d.yaw)); f.normalize(); const base = Math.atan2(f.x, f.z), face = V(0, 0, 1).applyQuaternion(q1.copy(d.parts[h.part === 'head' ? 'head' : 'chest'].quaternion)); let best = -99;
+    const c0 = d.parts[/shin|foot|thigh/.test(h.part) ? 'pelvis' : 'chest'].position, away = /^(arm|fore|thigh|shin|foot)/.test(h.part) ? V(h.p.x - c0.x, 0, h.p.z - c0.z).normalize() : null;
+    const lying = Math.abs(V(0, 1, 0).applyQuaternion(q1.copy(d.parts.chest.quaternion)).y) < .5;
+    for (const a of [68, -68, 90, -90, 48, -48, 115, -115, 30, -30, 145, -145]) for (const up of lying ? [.7, 1.05] : [.12, .42]) { const y = base + a * Math.PI / 180, o = V(Math.sin(y) * Math.cos(up), Math.sin(up), Math.cos(y) * Math.cos(up)); cA.set(h.p.x, h.p.y, h.p.z); cB.set(h.p.x + o.x * (D + .25), h.p.y + o.y * (D + .25), h.p.z + o.z * (D + .25)); cRay.reset(); world.raycastClosest(cA, cB, CAMO, cRay);
+      let s = o.dot(face) * .7 + (away ? o.dot(away) * .9 : 0) - Math.abs(Math.abs(a) - 72) / 60 - (up > .3 ? .35 : 0) - (cRay.hasHit ? 3 + (D - cRay.distance) * 4 : 0); for (const q of dummies) { if (q === d || q.dead) continue; const c = q.parts.chest.position; a1.set(c.x - h.p.x, c.y - h.p.y, c.z - h.p.z); const t = clamp(a1.dot(o), 0, D + .1), l = a1.addScaledVector(o, -t).length(); if (l < .42) s -= (.42 - l) * 7 * (t > .15 ? 1 : .3); }
+      if (s > best) { best = s; E.o = o; E.D = cRay.hasHit ? Math.max(.45, cRay.distance - .2) : D; } }
+    // (the way it slowly turns: toward their face)
+    E.turn = Math.sign(V(-E.o.z, 0, E.o.x).dot(face)) || 1;
+  }
+  E.cam = () => {
+    if (!E.on) return; const t = E.t, h = E.h, m = G[E.part].matrix; a1.copy(E.lp).applyMatrix4(m); if (!E.look) E.look = a1.clone(); E.look.lerp(a1, 1 - Math.exp(-9 * (E.dt || .016)));
+    const k = clamp(t / E.T, 0, 1), an = (k - .35) * .5 * E.turn, o = a2.copy(E.o).applyAxisAngle(UPV, an), D = E.D * (1.14 - .26 * smooth(clamp(t / E.tH, 0, 1)) + .1 * smooth(clamp((t - E.tH - .4) / 1.4, 0, 1))), tg = a3.copy(E.look).addScaledVector(h.dir, E.part === 'head' ? .1 : .04);
+    if (E.cut && t < E.tH) tg.lerp(slugs[0].position, .5 * (1 - smooth(t / E.tH)));
+    camera.position.copy(tg).addScaledVector(o, D); if (!calm && t > E.tH) { const s = .02 * Math.exp(-(t - E.tH) * 6); camera.position.x += rand(-s, s); camera.position.y += rand(-s, s); } camera.lookAt(tg); let fov = innerWidth < innerHeight ? 50 : 42;
+    // a fist: the view slides over from where you were, and back
+    if (!E.cut) { const w = E.from.distanceTo(camera.position) < 7 ? 1 - smooth(clamp(t / .24, 0, 1)) : 0; if (w > 0) { camera.position.lerp(E.from, w); camera.quaternion.slerp(E.fromQ, w); fov += (E.fromF - fov) * w; } }
+    { const p = camera.position, g = groundY(p.x, p.z, p.y); if (g > -50 && p.y < g + .12) p.y = g + .12; }
+    if (Math.abs(camera.fov - fov) > .01) { camera.fov = fov; camera.updateProjectionMatrix(); } sky.position.copy(camera.position); camera.updateMatrixWorld(); clear();
+  };
+  // ================= each picture while it runs. Gives back how much game time passes: almost none until the hit lands
+  E.time = (rdt, dt) => {
+    if (E.q && !E.on) try { begin(); } catch (e) { console.warn('x-ray skipped', e); E.stop(); }
+    if (!E.on) return dt; const h = clamp(rdt, 0, .1); E.dt = h; E.t += h; const d = E.d; if (E.t >= E.T || d.dead || !d.model || !player || MAP.open) { E.stop(); return dt; }
+    const t = E.t - E.tH, left = E.T - E.t; return h * (t < 0 ? .012 : Math.max(.02 + .075 * smooth(clamp(t / .5, 0, 1)), left < .3 ? smooth(1 - left / .3) : 0));
+  };
+  E.people = draw => { if (!E.on) return draw(); const d = E.d, cb = camBlend, s = d.slot; camBlend = 0; d.slot = -1; try { draw(); } finally { camBlend = cb; d.slot = s; } if (d.model) { d.model.visible = false; for (const l of d.limbs || []) { if (l.visible) (E.hid = E.hid || new Set()).add(l); l.visible = false; } } };
+  function clear() { // (they come back as soon as they are out of the way)
+    for (const m of E.away) m.visible = true; E.away.length = 0; if (!E.look) return; const c = camera.position, o = a1.copy(E.look).sub(c), L = o.length(); o.multiplyScalar(1 / L);
+    for (const q of dummies) { if (q === E.d || q.dead || !q.model || !q.model.visible) continue; let hit = false; for (const n of ['head', 'chest', 'pelvis', 'foreL', 'foreR', 'shinL', 'shinR']) { const b = q.parts[n].position; a2.set(b.x - c.x, b.y - c.y, b.z - c.z); const t = clamp(a2.dot(o), 0, L + .1), l = a2.addScaledVector(o, -t).length(); if (l < (t < .6 ? .62 : .3) && t < L - .12 || a2.set(b.x - c.x, b.y - c.y, b.z - c.z).length() < .7) { hit = true; break; } } if (hit) for (const m of [q.model, ...(q.limbs || [])]) if (m.visible) { m.visible = false; E.away.push(m); } }
+  }
+  function step() {
+    const d = E.d, dt = E.dt || 0, t = E.t, u = t - E.tH, dir = E.h.dir, left = E.T - t; pose(d); scn.updateMatrixWorld();
+    U.uHit.value.copy(a1.copy(E.lp).applyMatrix4(G[E.part].matrix)); const inn = clamp(t / .42, 0, 1), out = clamp(left / .28, 0, 1); U.uSee.value = Math.min(inn * inn * 2.6 + inn * .2, out * 2.8); U.uDim.value = Math.min(smooth(clamp(t / .2, 0, 1)), smooth(out)); U.uFlash.value = Math.max(0, U.uFlash.value - dt * 5);
+    // the bullet comes in, goes through and slows down
+    const sh = E.kind === 'shot'; if (sh) { const L = [E.h, ...E.h.more]; slugs.forEach((m, i) => { const q = L[i]; m.visible = !!q && left > .25; if (!q) return; const s = u < 0 ? -2.3 * (1 - t / E.tH) ** 1.15 : (E.h.o.pellets ? .16 : .75) * (1 - Math.exp(-u * 1.5)) * (1 + i * .1); m.position.copy(q.p).addScaledVector(q.dir, s); m.quaternion.setFromUnitVectors(a1.set(0, 0, 1), q.dir).multiply(q1.setFromAxisAngle(a2.set(0, 0, 1), t * 26)); m.scale.setScalar(E.h.o.pellets ? .55 : 1.15); });
+      trail.visible = slugs[0].visible; trail.position.copy(slugs[0].position); trail.quaternion.setFromUnitVectors(a1.set(0, 0, 1), dir); trail.scale.set(1, 1, u < 0 ? .6 : .32); trail.material.opacity = u < 0 ? .4 : .28 * Math.exp(-u);
+      rings.forEach((m, i) => { const k = ((t * 1.6 + i / 4) % 1); m.visible = u < 0 && t > .1; m.position.copy(slugs[0].position).addScaledVector(dir, -.03 - k * .3); m.quaternion.copy(trail.quaternion); m.scale.setScalar(.008 + k * .045); m.material.opacity = (1 - k) * .5; }); }
+    if (u >= 0 && !E.done) { E.done = true; const p = a4.copy(E.lp).applyMatrix4(G[E.part].matrix).clone(), b = E.hits.find(q => q.main), n = b ? [0, 7, 16, 32][b.lvl] : 0; E.p.copy(p); el.classList.add('hit'); flash(sh ? .16 : .22);
+      shards(b ? b.at : p, dir, n, sh ? .3 : .2); if (b && (b.b.id === 'jaw' || b.b.id === 'skull') && !sh && b.lvl > 1) shards(p, dir, 5, .26, true); puff(p, dir, sh ? 12 : 5, .12); if (sh) puff(p, a1.copy(dir).negate().clone(), 6, .1);
+      noise(.16, 'highpass', 1700, 5200, b ? .85 : .3); if (b) { noise(.3, 'bandpass', 900, 200, .7, 2.2); for (let i = 1; i < 2 + b.lvl * 2; i++) noise(.05, 'bandpass', rand(1200, 3200), 500, .4, 3, i * rand(.03, .08)); } tone(78, .8, .5, 'sine', 30); for (const q of [.55, .8, 1.35, 1.6]) tone(58, .16, .3, 'sine', 40, q); }
+    if (u >= 0) for (const q of E.hits) { if (!q.X) { if (u >= q.t) snap(q); else continue; } const s = E.t - q.t0, k = (1 - Math.exp(-s * 9)) * .82 + Math.min(.18, s * .12); lay(q.b, q.X, k); if (q.main) hotM.uniforms.uHot.value = 1.1 * Math.exp(-s * 1.7) + .05; }
+    U.uA.value.copy(U.uHit.value); U.uK.value = u < 0 ? 0 : (sh ? .03 : .014) * Math.exp(-u * 2.2) * Math.sin(Math.min(1.57, u * 9)) * (1 + .5 * Math.sin(u * 16) * Math.exp(-u * 2));
+    if (!sh) rings.forEach((m, i) => { const k = clamp((u - i * .06) / .55, 0, 1); m.visible = u > i * .06 && k < 1; m.position.copy(E.p); m.quaternion.setFromUnitVectors(a1.set(0, 0, 1), dir); m.scale.setScalar(.03 + smooth(k) * (.2 + i * .05)); m.material.opacity = (1 - k) * (1 - k) * .75; });
+    if (E.heart) { const b = d.deceased && t > E.tH + .5 ? 0 : 1, k = 1 + .09 * b * Math.max(0, Math.sin(t * 7.5)) ** 3; E.heart.scale.setScalar(k); }
+    // bits and mist drift in slow motion
+    const sl = dt * (.35 + .65 * Math.exp(-Math.max(0, u) * 3)); bits.count = 0; for (const q of bit) { q.v.y -= .12 * sl; q.p.addScaledVector(q.v, sl); q.r += q.w * sl; const i = bits.count++; m2.compose(q.p, q1.setFromAxisAngle(q.a, q.r), a1.set(...q.s)); bits.setMatrixAt(i, m2); bits.instanceColor.setXYZ(i, ...q.c); } bits.instanceMatrix.needsUpdate = true; bits.instanceColor.needsUpdate = true; bits.visible = bit.length > 0;
+    { const P = mistG.attributes.position, I = mistG.attributes.inf, C = mistG.attributes.col; let i = 0; for (const q of mist) { q.l += sl; q.p.addScaledVector(q.v, sl); q.v.multiplyScalar(1 - sl * .8); P.setXYZ(i, q.p.x, q.p.y, q.p.z); I.setXY(i, q.s * (1 + q.l * 2.2), .42 * Math.max(0, 1 - q.l / q.T)); C.setXYZ(i, q.c.r, q.c.g, q.c.b); i++; } mistG.setDrawRange(0, i); P.needsUpdate = I.needsUpdate = C.needsUpdate = true; mistP.visible = i > 0; mistP.material.uniforms.uH.value = innerHeight * renderer.getPixelRatio() / 2 / Math.tan(camera.fov * Math.PI / 360) * 2; }
+    // the name beside the bone, on whichever side has more room
+    const b = E.hits.find(q => q.main); a1.copy(b ? b.at : E.org ? E.op : E.p); if (b || E.org) a1.applyMatrix4(m1.copy(G[E.part].matrix).multiply(m2.copy(E.m0))); a1.project(camera); const W = innerWidth, Hh = innerHeight, x = (a1.x * .5 + .5) * W, y = (.5 - a1.y * .5) * Hh, w = nameEl.offsetWidth, hh = nameEl.offsetHeight; if (E.side == null) { let bx = 0; for (const n of ['head', 'chest', 'pelvis']) { const c = d.parts[n].position; bx += (a2.set(c.x, c.y, c.z).project(camera).x * .5 + .5) * W / 3; } if (Math.abs(bx - x) < W * .05) { a2.copy(E.p).addScaledVector(dir, -.3).project(camera); bx = x * 2 - (a2.x * .5 + .5) * W; } E.side = bx < x ? 1 : -1; } const bar = Math.max(26, Hh * .085), tall = W < Hh, tx = tall ? 18 : E.side > 0 ? Math.min(W - w - 18, W * .69) : Math.max(18, W * .29 - w), ty = tall ? Hh - barEl.offsetHeight + (barEl.offsetHeight - hh) * .5 : clamp(y - Hh * .16 - hh * .5, bar + 10, Hh - bar - hh - 10); nameEl.style.transform = `translate(${tx.toFixed(1)}px,${ty.toFixed(1)}px)`; const lx = tall ? clamp(x, tx + 12, tx + w) : E.side > 0 ? tx - 8 : tx + w + 8, ly = tall ? Hh - barEl.offsetHeight - 2 : ty + hh * .3, L = Math.hypot(lx - x, ly - y); lineEl.style.width = L.toFixed(1) + 'px'; lineEl.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${Math.atan2(ly - y, lx - x).toFixed(4)}rad)`; dotEl.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; if (left < .3) el.classList.remove('hit');
+  }
+  E.draw = () => { step(); renderer.autoClear = false; renderer.clearDepth(); renderer.render(scn, camera); renderer.autoClear = true; };
+  E.skip = () => { if (E.on) { E.t = Math.max(E.t, E.T - .28); if (!E.done) { E.done = true; for (const q of E.hits) if (!q.X) snap(q); } } };
+  E.stop = () => { const d = E.d, was = E.on; E.on = false; E.q = null; E.side = null; el.hidden = true; el.classList.remove('hit'); document.body.classList.remove('xr'); if (!was) return; for (const q of E.hits || []) if (!q.X && d && !d.dead && d.model) snap(q); if (d && d.model) d.model.visible = true; if (E.hid) { for (const l of E.hid) l.visible = true; E.hid = null; } for (const m of E.away) m.visible = true; E.away.length = 0; camera.fov = E.fromF; camera.updateProjectionMatrix(); E.d = null; E.next = performance.now() + (E.mode === 'every' ? 350 : 5500); };
+  E.set = m => { E.mode = m; store.set('xray', m); const b = $('#xrLbl'); if (b) b.textContent = m === 'on' ? 'On' : m === 'every' ? 'Every hit' : 'Off'; if (m === 'off') E.stop(); };
+  E.cycle = () => { E.set(E.mode === 'on' ? 'every' : E.mode === 'every' ? 'off' : 'on'); toast(E.mode === 'on' ? 'X-ray slow motion on hard hits' : E.mode === 'every' ? 'X-ray slow motion on every hit' : 'X-ray slow motion off', 'small'); };
+  // what is broken in someone, for the body scan
+  E.broken = d => { healed(d); const n = {}; for (const id in d.xb || {}) { const b = B.find(q => q.id === id); if (!b) continue; const k = b.label; n[k] = n[k] || [0, 0]; n[k][0]++; n[k][1] = Math.max(n[k][1], d.xb[id].lvl); } return Object.entries(n).map(([k, [c, l]]) => (c > 1 && !/^(Skull|Jaw|Breastbone|Backbone|Neck|Hip bone)$/.test(k) ? c + ' ' + (k === 'Rib' ? 'ribs' : k === 'Foot' ? 'feet' : k.toLowerCase() + 's') : k.toLowerCase()) + ' ' + LV[l].toLowerCase()); };
+  E.load = async () => {
+    if (E.ready || location.protocol === 'file:' || window.__noModels) return;
+    try {
+      const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('three/addons/libs/meshopt_decoder.module.js')]), base = new URL('models/', location.href); let where = {}; try { const r = await fetch(new URL('index.json', base)); if (r.ok) where = await r.json(); } catch (e) {}
+      const g = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(new URL(typeof where.anatomy === 'string' ? where.anatomy : 'anatomy.glb', base).href); g.scene.updateMatrixWorld(true); g.scene.traverse(o => { if (o.isMesh) geo[o.userData.name || o.name] = o; });
+      build(); for (const m of slugs) m.visible = true; renderer.compile(scn, camera); for (const m of slugs) m.visible = false; E.ready = true;
+    } catch (e) { console.warn('x-ray view not available', e); }
+    window.__xrReady = true;
+  };
+  E.dbg = { B, O, G, H, scn, U, bit, el }; return E;
+})();
 function frame(t) {
   requestAnimationFrame(frame);
   if (failed) return;
   try {
-    const t0 = performance.now(), rdt = (t - last) / 1000, dt = Math.min(.05, rdt); last = t; adaptRes(rdt);
+    const t0 = performance.now(), rdt = (t - last) / 1000, dt = XR.time(rdt, Math.min(.05, rdt)); last = t; adaptRes(rdt);
     moveCam(dt);
     if (grab) updateGrab();
     acc += dt; let n = 0;
@@ -18984,13 +19292,14 @@ function frame(t) {
     try {
       for (const l of links) { l.obj.position.copy(l.body.position); l.obj.quaternion.copy(l.body.quaternion); }
       visuals(dt, t / 1000); MAP.tick(dt); SND.tick();
-      drawPeople(); goreVisuals();
-      placeCamera(dt);
+      XR.people(drawPeople); goreVisuals();
+      placeCamera(dt); XR.cam();
       renderView();
     } finally { ipRestore(); }
     frWork += (performance.now() - t0) / 1000;
   } catch (err) { failed = true; console.error(err); toast('Something broke. Reload to keep playing.', 'small'); }
 }
+XR.set(XR.mode);
 // bodies built with a shape keep the bounding box of where they were made; refresh them so ground rays can find the fixed scenery
 for (const b of world.bodies) b.aabbNeedsUpdate = true;
 { // ground contact darkening on everything that stands on the ground; people get a lighter touch so faces and clothes keep their colour
