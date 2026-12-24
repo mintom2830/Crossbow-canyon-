@@ -1,6 +1,6 @@
 // Everything solid: build pieces, props, collision, ray casts, and the towns that use them.
 import * as THREE from './vendor/three.module.min.js';
-import { Geo, box, rbox, cyl, ico, cone, sph } from './geo.js';
+import { Geo, box, rbox, cyl, ico, cone, sph, detail } from './geo.js';
 import { clamp, makeRng, noise2, smooth, TAU, rand } from './util.js';
 import { heightAt, normalAt, POIS, ROADS, BRIDGES, HALF, SIZE, riverDist, roadAt, grassAt, clearGrass, uTime } from './terrain.js';
 
@@ -22,7 +22,10 @@ leafMat.onBeforeCompile = (s) => {
 };
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 let scene = null;
-const batches = new Map();
+const batches = new Map(), farGeo = new Map(); // geometry -> cheaper version, or null to hide it far away
+const twice = (make) => { const a = make(); detail.low = true; farGeo.set(a, make()); detail.low = false; return a; };
+// Swaps whole map squares between near and far models as the camera moves.
+export function stepDetail(cam, range) { for (const b of batches.values()) { const c = b.sphere.center, d = Math.hypot(c.x - cam.x, c.z - cam.z), f = d > range ? farGeo.get(b.geo) : undefined; b.mesh.visible = !(f === null && d > range * 1.9); b.mesh.geometry = f || b.geo; } }
 class Batch {
   constructor(geo, mat, rx, rz, cast, cap = 16) {
     this.geo = geo; this.mat = mat; this.cast = cast; this.n = 0; this.items = [];
@@ -191,7 +194,7 @@ function makePiece(kind, style) {
   return g.build();
 }
 function copyColors(g, f) { g.col.length = 0; for (const c of f.col) g.col.push(c); }
-export function pieceGeometry(kind, style) { const k = kind + style; return pieceGeo[k] || (pieceGeo[k] = makePiece(kind, style)); }
+export function pieceGeometry(kind, style) { const k = kind + style; return pieceGeo[k] || (pieceGeo[k] = twice(() => makePiece(kind, style))); }
 
 export const pieces = new Set();
 const slots = new Map(), edges = new Map();
@@ -319,7 +322,7 @@ const P = {};
 function defProps() {
   const trunk = (g, h, r0, r1, c, bend = 0.15) => g.loft([0, 0.25, 0.5, 0.75, 1].map((t) => ({ y: t * h, x: Math.sin(t * 3) * bend, z: Math.cos(t * 2.2) * bend - bend, rx: (r0 + (r1 - r0) * t) * (t === 0 ? 1.5 : 1), rz: (r0 + (r1 - r0) * t) * (t === 0 ? 1.4 : 1), c })), 7);
   const lit = (lo, hi, y0, y1) => { const a = new THREE.Color(lo), b = new THREE.Color(hi); return (x, y, z, c, n) => c.copy(a).lerp(b, clamp((y - y0) / (y1 - y0) * 0.75 + n.y * 0.3 - (Math.abs(Math.sin(x * 7 + z * 9)) * 0.12), 0, 1)); };
-  const def = (name, geo, o) => { P[name] = { name, geo: geo.build(), hp: 100, mat: 'wood', give: 8, r: 0.4, h: 3, cast: true, leaf: false, ...o }; };
+  const def = (name, geo, o) => { const b = geo.build(); if (detail.low) { farGeo.set(P[name].geo, P[name].r || P[name].box ? b : null); return; } P[name] = { name, geo: b, hp: 100, mat: 'wood', give: 8, r: 0.4, h: 3, cast: true, leaf: false, ...o }; };
   let g = new Geo(); trunk(g, 2.4, 0.3, 0.16, '#6b4329');
   [[2.0, 1.7, 1.9], [3.1, 1.4, 1.8], [4.2, 1.05, 1.7], [5.2, 0.66, 1.5]].forEach(([y, r, h], n) => g.add(new THREE.ConeGeometry(r, h, 9, 2), '#fff', { p: [0.05 * n, y + h * 0.35, 0], r: [0.05, n * 1.3, 0.04], jag: 0.22, fn: lit('#1c4a30', '#5f9a4a', 1.4, 6.6) }));
   def('pine', g, { leaf: true, r: 0.42, h: 6.5, hp: 150, give: 12 });
@@ -330,7 +333,7 @@ function defProps() {
   [[0.2, 3.0, 0, 1.4], [1.15, 2.65, 0.4, 1.0], [-1.05, 2.8, -0.3, 1.1], [0.2, 2.7, -1.05, 0.95], [-0.2, 2.75, 1.05, 0.95]].forEach(([x, y, z, r]) => g.add(ico(r, 1), '#fff', { p: [x, y, z], s: [1, 0.68, 1], jag: 0.3, fn: lit('#2e5526', '#a4b84a', 1.9, 3.8) }));
   def('juniper', g, { leaf: true, r: 0.5, h: 4, hp: 170, give: 14 });
   g = new Geo();
-  const limb = (pts, r) => { for (let i = 0; i < pts.length - 1; i++) { const a = new THREE.Vector3(...pts[i]), b = new THREE.Vector3(...pts[i + 1]), d = b.clone().sub(a), q = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, d.clone().normalize())); const L = d.length(); g.add(new THREE.CapsuleGeometry(r, L, 4, 11), '#fff', { p: a.add(b).multiplyScalar(0.5).toArray(), r: [q.x, q.y, q.z], fn: (x, y, z, c, n) => c.set('#2f6b3f').lerp(_c2.set('#8dbb5c'), clamp(0.35 + 0.4 * Math.sin(Math.atan2(n.z, n.x) * 11) + n.y * 0.4, 0, 1)) }); } };
+  const limb = (pts, r) => { for (let i = 0; i < pts.length - 1; i++) { const a = new THREE.Vector3(...pts[i]), b = new THREE.Vector3(...pts[i + 1]), d = b.clone().sub(a), q = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, d.clone().normalize())); const L = d.length(); g.add(new THREE.CapsuleGeometry(r, L, detail.low ? 1 : 4, detail.low ? 5 : 11), '#fff', { p: a.add(b).multiplyScalar(0.5).toArray(), r: [q.x, q.y, q.z], fn: (x, y, z, c, n) => c.set('#2f6b3f').lerp(_c2.set('#8dbb5c'), clamp(0.35 + 0.4 * Math.sin(Math.atan2(n.z, n.x) * 11) + n.y * 0.4, 0, 1)) }); } };
   limb([[0, 0, 0], [0, 3.6, 0]], 0.3); limb([[0, 1.5, 0], [0.85, 1.7, 0], [0.9, 2.9, 0]], 0.19); limb([[0, 2.0, 0], [-0.72, 2.15, 0.1], [-0.75, 3.1, 0.1]], 0.17);
   for (const [x, y, z] of [[0, 3.95, 0], [0.9, 3.12, 0], [-0.75, 3.3, 0.1]]) g.add(ico(0.13, 0), '#f06a8a', { p: [x, y, z] });
   def('saguaro', g, { r: 0.42, h: 3.9, hp: 90, give: 7 });
@@ -569,7 +572,7 @@ export function castWorld(o, d, max, skip = null) {
           }
         }
       }
-      if (h >= 0 && h < best) { best = h; kind = c.ref?.piece ? 'piece' : 'prop'; ref = c.ref; nrm.set(nx, ny, nz); }
+      if (h >= 0 && h < best) { best = h; kind = !c.ref ? 'solid' : c.ref.piece ? 'piece' : 'prop'; ref = c.ref; nrm.set(nx, ny, nz); }
     }
     if (tx < tz) { enter = tx; tx += ix; i += si; } else { enter = tz; tz += iz; k += sk; }
   }
@@ -628,8 +631,9 @@ function house(r, ci, ck_, level, w, d, floors, { style = 'plaster', tint, roof,
 }
 const T = (v) => Math.round(v / 4);
 
+let postGeo = null;
 export function buildWorld(sc, seed = 4242) {
-  scene = sc; defProps();
+  scene = sc; if (!postGeo) { defProps(); detail.low = true; defProps(); detail.low = false; }
   const r = makeRng(seed), by = Object.fromEntries(POIS.map((p) => [p.id, p]));
   const at = (p) => [T(p.x), T(p.z)];
   const chest = (x, z, y, ry = 0) => chestSpots.push({ x, y: y ?? heightAt(x, z), z, ry });
@@ -710,7 +714,7 @@ export function buildWorld(sc, seed = 4242) {
       placePiece('fence', 'wood', b.i + n, q, kk === b.k ? b.k + 1 : b.k - 1, 0);
     }
   }
-  const pg = new Geo(); pg.add(rbox(0.6, 1, 0.6, 0.05), '#6b4329', { p: [0, 0.5, 0] }); const pgeo = pg.build();
+  if (!postGeo) { const pg = new Geo(); pg.add(rbox(0.6, 1, 0.6, 0.05), '#6b4329', { p: [0, 0.5, 0] }); postGeo = pg.build(); } const pgeo = postGeo;
   for (const [x, z, y] of pillars) { const y0 = Math.max(-4, heightAt(x, z) - 1), h = y - y0 - 0.12; _m.compose(_v.set(x, y0, z), _q.identity(), _s.set(1, h, 1)); instance(pgeo, worldMat, x, z, _m, null); addCol(boxCol(x - 0.3, y0, z - 0.3, x + 0.3, y0 + h, z + 0.3, null)); }
 
   // Wild growth

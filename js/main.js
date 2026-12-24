@@ -5,6 +5,7 @@ import { clamp, damp, lerp, rand, pick, store } from './util.js';
 import * as TR from './terrain.js';
 import * as W from './world.js';
 import * as R from './rules.js';
+import { buildNav, refill } from './nav.js';
 import { Avatar, SKINS, skinById } from './avatar.js';
 import { renderIcons, icon, rollWeapon, rollUse, makeAmmo, AMMO, snap } from './items.js';
 import { FX } from './fx.js';
@@ -20,7 +21,7 @@ if (matchMedia('(pointer: coarse)').matches || new URLSearchParams(location.sear
 addEventListener('touchstart', () => { if (!isTouch()) { root.classList.add('touch'); if (G.phase === 'match') $('#touch').hidden = false; } }, { passive: true, once: true });
 
 let renderer, scene, camera, sun, hemi, sky, grass, pilot = null, model, mapImg, viewer = null;
-const Q = { low: { pr: 1, sh: 1024, grass: 3500, fx: 0.5, far: 420 }, medium: { pr: 1.5, sh: 1536, grass: 9000, fx: 0.8, far: 620 }, high: { pr: 2, sh: 2048, grass: 17000, fx: 1, far: 700 } };
+const Q = { low: { pr: 1, sh: 1024, grass: 3500, fx: 0.5, far: 420, lod: 85 }, medium: { pr: 1.5, sh: 1536, grass: 9000, fx: 0.8, far: 620, lod: 115 }, high: { pr: 2, sh: 2048, grass: 17000, fx: 1, far: 700, lod: 165 } };
 let level = 'high', scale = 1;
 
 function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, Q[level].pr) * scale); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
@@ -38,6 +39,7 @@ async function boot() {
   await step('Carving the canyon', 12); TR.generate();
   await step('Raising the towns', 40); W.buildWorld(scene);
   await step('Filling the river', 58); sky = TR.buildSky(scene); TR.buildTerrain(scene); TR.buildWater(scene); grass = TR.buildGrass(scene, 17000); mapImg = TR.paintMap(640); W.drawBuildings(mapImg.getContext('2d'), 640);
+  buildNav();
   await step('Stringing the crossbows', 74); renderIcons(renderer);
   await step('Waking the locals', 86); portraits(); G.fx = new FX(scene); G.cam = new Cam(camera); G.hud = new Hud(mapImg); G.ship = R.makeShip(); G.ship.visible = false; scene.add(G.ship); R.initStorm();
   setQuality(); bindInput($('#view'), ui); buildUI(); addEventListener('resize', resize); window.visualViewport?.addEventListener('resize', resize);
@@ -56,7 +58,7 @@ function buildUI() {
   for (const b of document.querySelectorAll('#skins button')) b.onclick = () => { snd.unlock(); const s = skinById(b.dataset.id); if (s.level > levelOf(save.xp)) { snd.play('empty'); $('#skinname').textContent = `${s.name}: reach level ${s.level}`; return; } save.skin = s.id; store.set('save', save); snd.play('click'); model.setSkin(s); model.cheer = 1.5; lobbyInfo(); };
   $('#diff').innerHTML = Object.entries(DIFF).map(([k, d]) => `<button role="radio" data-k="${k}">${d.name}</button>`).join(''); for (const b of document.querySelectorAll('#diff button')) b.onclick = () => { opts.diff = b.dataset.k; saveOpts(); snd.unlock(); snd.play('click'); lobbyInfo(); };
   $('#play').onclick = () => startMatch(); $('#gear').onclick = () => { snd.unlock(); openMenu(); }; $('#how').onclick = () => { snd.unlock(); $('#help').hidden = false; }; $('#resume').onclick = resume; $('#quit').onclick = () => { $('#menu').hidden = true; toLobby(); };
-  $('#again').onclick = () => startMatch(); $('#tolobby').onclick = () => toLobby(); $('#watch').onclick = () => { $('#over').hidden = true; watching = true; }; for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => { const p = b.closest('.panel'); if (p.id === 'map') { G.hud.toggleMap(false); if (!isTouch()) ui.lock(); } else p.hidden = true; };
+  $('#again').onclick = () => startMatch(); $('#tolobby').onclick = () => toLobby(); $('#watch').onclick = () => { $('#over').hidden = true; $('#hud').hidden = false; $('#leave').hidden = false; watching = true; }; $('#leave').onclick = () => toLobby(); for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => { const p = b.closest('.panel'); if (p.id === 'map') { G.hud.toggleMap(false); if (!isTouch()) ui.lock(); } else p.hidden = true; };
   const F = [['sens', 'Mouse and controller speed', 'range', 0.2, 3], ['touchSens', 'Touch look speed', 'range', 0.2, 3], ['invert', 'Invert vertical look', 'checkbox'], ['autofire', 'Fire automatically on touch', 'checkbox'], ['shake', 'Camera shake', 'checkbox'], ['vol', 'Sound effects', 'range', 0, 1], ['music', 'Music', 'range', 0, 1], ['quality', 'Graphics', 'select']];
   $('#fields').innerHTML = F.map(([k, n, t, a, b]) => `<label for="o-${k}">${n}${t === 'select' ? `<select id="o-${k}"><option value="auto">Automatic</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select>` : `<input id="o-${k}" type="${t}" ${t === 'range' ? `min="${a}" max="${b}" step="0.05"` : ''}>`}</label>`).join('');
   for (const [k, , t] of F) { const e = $('#o-' + k); if (t === 'checkbox') e.checked = opts[k]; else e.value = opts[k]; e.oninput = () => { opts[k] = t === 'checkbox' ? e.checked : t === 'range' ? +e.value : e.value; saveOpts(); if (k === 'vol' || k === 'music') { snd.unlock(); snd.setVolume(opts.vol, opts.music); } if (k === 'quality') setQuality(); }; }
@@ -69,8 +71,8 @@ function lobbyInfo() {
   const l = levelOf(save.xp), a = xpFor(l), b = xpFor(l + 1); $('#lvl').textContent = 'Level ' + l; $('#xpbar').style.width = ((save.xp - a) / (b - a)) * 100 + '%'; $('#xptxt').textContent = `${b - save.xp} XP to level ${l + 1}`; $('#skinname').textContent = skinById(save.skin).name; $('#record').textContent = save.games ? `${save.wins} ${save.wins === 1 ? 'win' : 'wins'}, ${save.kills} eliminations, ${save.games} matches` : 'No matches yet. Your record will show up here.';
   for (const e of document.querySelectorAll('#skins button')) { const s = skinById(e.dataset.id), lock = s.level > l; e.setAttribute('aria-selected', s.id === save.skin); e.classList.toggle('lock', lock); e.innerHTML = lock ? `<span>Level ${s.level}</span>` : ''; } for (const e of document.querySelectorAll('#diff button')) e.setAttribute('aria-checked', e.dataset.k === opts.diff);
 }
-const CAMP = { x: -38, z: -6, yaw: -2.35 };
-function clearMatch() { for (const f of G.fighters) f.remove(); G.fighters = []; for (const L of G.loot) scene.remove(L.g); for (const c of G.chests) scene.remove(c.g); for (const s of G.shots) scene.remove(s.m); G.loot = []; G.chests = []; G.shots = []; G.fx.clear(); G.player = null; pilot = null; viewer = null; }
+const CAMP = { x: -58, z: -5, yaw: -1.3 };
+function clearMatch() { for (const f of G.fighters) f.remove(); G.fighters = []; for (const L of G.loot) scene.remove(L.g); for (const c of G.chests) scene.remove(c.g); for (const s of G.shots) scene.remove(s.m); G.loot = []; G.chests = []; G.shots = []; G.fx.clear(); G.player = null; pilot = null; viewer = G.watch = null; $('#leave').hidden = true; }
 let dirty = false;
 function toLobby() {
   clearMatch(); G.phase = 'lobby'; G.paused = false; G.slow = 1; if (dirty) { W.resetWorld(); W.buildWorld(scene); dirty = false; } R.initStorm(); G.ship.visible = false;
@@ -85,7 +87,7 @@ function startMatch() {
   G.phase = 'match'; G.time = 0; G.diff = opts.diff; G.paused = false; G.slow = 1; watching = false; overT = 0; G.over = null; G.stats = { built: 0 }; clearInput(); inp.crouchT = inp.aimT = false; for (const b of document.querySelectorAll('#touch .on')) b.classList.remove('on'); R.initStorm(); R.launchShip(); G.hud.reset();
   for (const s of W.chestSpots) if (Math.random() < 0.8) R.addChest(s);
   for (const s of W.lootSpots) { const u = Math.random(); if (u < 0.36) { const w = rollWeapon(); R.dropItem(w, s.x, s.y, s.z); R.dropItem(makeAmmo(ammoOf(w)), s.x + 0.9, s.y, s.z + 0.3); } else if (u < 0.5) R.dropItem(rollUse(), s.x, s.y, s.z); else if (u < 0.6) R.dropItem(makeAmmo(pick(Object.keys(AMMO))), s.x, s.y, s.z); }
-  const me = new R.Fighter('You', skinById(save.skin)); G.player = me; G.fighters.push(me); for (const n of botNames(PLAYERS - 1)) { const b = new R.Fighter(n, pick(SKINS), true); new Brain(b); b.mats.wood = 20 + (rand(50) | 0); G.fighters.push(b); } G.alive = PLAYERS; pilot = new Pilot(me); G.cam.yaw = G.ship.rotation.y; G.cam.pitch = -0.22; G.cam.dist = 34; viewer = me;
+  const me = new R.Fighter('You', skinById(save.skin)); G.player = me; G.fighters.push(me); for (const n of botNames(PLAYERS - 1)) { const b = new R.Fighter(n, pick(SKINS), true); new Brain(b); b.mats.wood = 20 + (rand(50) | 0); G.fighters.push(b); } G.alive = PLAYERS; pilot = new Pilot(me); G.cam.yaw = G.ship.rotation.y; G.cam.pitch = -0.36; G.cam.dist = 40; viewer = me;
   for (const f of G.fighters) f.step(0); G.cam.follow(me, 0.016, true); for (const id of ['#lobby', '#over', '#menu', '#help', '#map']) $(id).hidden = true; $('#hud').hidden = false; $('#touch').hidden = !isTouch(); G.hud.banner('Choose your landing', 'The sky ferry is crossing the canyon'); if (!isTouch()) ui.lock();
 }
 const ammoOf = (w) => ({ crossbow: 'bolts', boom: 'bolts', rifle: 'medium', sniper: 'medium', smg: 'light', pistol: 'light', shotgun: 'shells' })[w.id];
@@ -102,7 +104,7 @@ function showOver() {
 }
 
 function sim(dt) {
-  G.time += dt; TR.uTime.value += dt; const me = G.player, cp = camera.position;
+  G.time += dt; TR.uTime.value += dt; refill(); const me = G.player, cp = camera.position;
   R.stepShip(dt, G.time); if (G.storm.i < 0 && G.storm.state === 'hold' && G.ship.t > 30) R.nextRing(); R.stepStorm(dt);
   for (const f of G.fighters) f.near = f === me || (f.pos.x - cp.x) ** 2 + (f.pos.z - cp.z) ** 2 < 6400;
   if (inp.tap.map) { inp.tap.map = false; G.hud.toggleMap(); } if (inp.tap.pause) { inp.tap.pause = false; openMenu(); }
@@ -119,16 +121,17 @@ function animate(dt) {
   if (G.phase === 'match') {
     const cp = camera.position, d = camera.getWorldDirection(off); for (const f of G.fighters) { if (f.mode === 'ship') continue; if (!f.alive) { f.av.group.position.copy(f.pos); continue; } const x = f.pos.x - cp.x, z = f.pos.z - cp.z, q = x * x + z * z, vis = f === G.player || (q < 62500 && (q < 200 || x * d.x + z * d.z > -4)); f.av.group.visible = vis; if (!vis) continue; f.anT = (f.anT || 0) + dt; if (q > 4900 && (++f.anN || (f.anN = 1)) % 3) { f.av.group.position.copy(f.pos); f.av.group.rotation.y = f.yaw; continue; } f.animate(Math.min(0.1, f.anT)); f.anT = 0; }
     const who = G.player.alive ? G.player : viewer?.alive ? viewer : (viewer = G.fighters.find((f) => f.alive && f.mode === 'ground') || G.player);
-    if (!G.player.alive || (G.over && G.over.win)) { G.cam.yaw += dt * (G.over.win ? 0.35 : 0.12); G.cam.pitch = damp(G.cam.pitch, -0.16, 2, dt); if (G.over.win) { G.player.dance = 'jig'; G.player.crouch = G.player.sprint = G.player.aim = false; } inp.dx = inp.dy = 0; } G.cam.follow(who, dt); light(who.pos); const p = who.pos; grass.uCam.value.copy(p); grass.uPush.value.copy(p); snd.setEar(camera.position, G.cam.yaw);
+    G.watch = who === G.player ? null : who; if (!G.player.alive || (G.over && G.over.win)) { G.cam.yaw += dt * (G.over.win ? 0.35 : 0.12); G.cam.pitch = damp(G.cam.pitch, -0.16, 2, dt); if (G.over.win) { G.player.dance = 'jig'; G.player.crouch = G.player.sprint = G.player.aim = false; } inp.dx = inp.dy = 0; } G.cam.follow(who, dt); light(who.pos); const p = who.pos; grass.uCam.value.copy(p); grass.uPush.value.copy(p); snd.setEar(camera.position, G.cam.yaw);
     const m = G.player.mode, st = G.player.alive && R.inStorm(p.x, p.z) && m !== 'ship'; stormK = damp(stormK, st ? 1 : 0, 2.5, dt); snd.setWind(m === 'sky' ? 0.34 : m === 'glide' ? 0.2 : m === 'ship' ? 0.12 : 0.03 + stormK * 0.3, m === 'sky' ? 760 : 420 - stormK * 160);
   } else { // camp by the bridge
     const t = performance.now() / 1000, a = camera.aspect, por = a < 1; TR.uTime.value += dt; W.stepSpinners(t); model.cheer = Math.max(0, (model.cheer || 0) - dt); model.group.rotation.y = CAMP.yaw + 0.12 * Math.sin(t * 0.3); model.update(dt, { grounded: true, dance: model.cheer > 0 ? 'jig' : 'idle' }); const y = model.group.position.y, D = por ? 5.4 : 4.6, sx = Math.sin(CAMP.yaw), cz = Math.cos(CAMP.yaw); camera.fov = por ? 46 : 38; camera.updateProjectionMatrix(); camera.up.set(0, 1, 0); const w = Math.sin(t * 0.22) * 0.1;
     camera.position.set(CAMP.x + sx * D + cz * w, y + 1.35 + 0.04 * Math.sin(t * 0.5), CAMP.z + cz * D - sx * w); camera.lookAt(CAMP.x, y + (por ? 0.62 : 1.12), CAMP.z); light(model.group.position); grass.uCam.value.copy(model.group.position); grass.uPush.value.copy(model.group.position); stormK = 0;
   }
   scene.fog.near = lerp(50, 5, stormK); scene.fog.far = lerp(Q[level].far, 130, stormK); scene.fog.color.setHex(TR.FOG).lerp(PURPLE, stormK * 0.8); hemi.intensity = lerp(1.2, 0.95, stormK); sun.intensity = lerp(3.3, 1.7, stormK);
+  if (++detT % 8 === 1) W.stepDetail(camera.position, Q[level].lod);
   G.fx.step(dt, camera, renderer.domElement.height); renderer.render(scene, camera);
 }
-let stormK = 0; const PURPLE = new THREE.Color('#8a3a78');
+let stormK = 0, detT = 0; const PURPLE = new THREE.Color('#8a3a78');
 function frame(now) {
   requestAnimationFrame(frame); const raw = Math.min(0.1, (now - last) / 1000 || 0.016); last = now; if (document.hidden) return;
   // Automatic resolution: drop when frames run long, creep back when there is room.
@@ -137,5 +140,5 @@ function frame(now) {
   if (G.phase === 'match') { const n = Math.ceil(dt / 0.034); for (let i = 0; i < n && G.phase === 'match'; i++) sim(dt / n); if (G.phase === 'match') { if (!G.paused) G.hud.update(raw, pilot); if (G.over && overT > 0 && (overT -= raw) <= 0) { G.slow = 1; showOver(); } if (watching && G.alive <= 1) { watching = false; toLobby(); } } }
   animate(dt);
 }
-window.__cc = { G, W, R, TR, sim, animate, startMatch, toLobby, inp, opts, save, get pilot() { return pilot; } };
+window.__cc = { get info() { return renderer.info.render; }, get mem() { return renderer.info.memory; }, camp([x, z, yaw]) { Object.assign(CAMP, { x, z, yaw }); model.group.position.set(x, TR.heightAt(x, z), z); }, G, W, R, TR, sim, animate, startMatch, toLobby, inp, opts, save, get pilot() { return pilot; } };
 boot();

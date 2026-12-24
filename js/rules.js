@@ -136,12 +136,15 @@ export function castAll(o, d, max, shooter) {
 function sphereHit(o, d, x, y, z, r) { const a = o.x - x, b = o.y - y, c = o.z - z, B = a * d.x + b * d.y + c * d.z, D = B * B - (a * a + b * b + c * c - r * r); if (D < 0) return 1e9; const s = -B - Math.sqrt(D); return s > 0 ? s : 1e9; }
 
 let batch = null;
+// Computer players hurt each other more or less to keep the field thinning at a steady rate.
+const FIELD = [[0, 40], [30, 38], [60, 33], [120, 25], [180, 19], [240, 14], [300, 9], [360, 5.5], [420, 3], [480, 1]];
+function pace() { const t = G.time; let want = 1; for (let i = 1; i < FIELD.length; i++) if (t < FIELD[i][0]) { const [a, x] = FIELD[i - 1], [b, y] = FIELD[i]; want = x + ((y - x) * (t - a)) / (b - a); break; } return clamp(0.34 + (G.alive - want) * 0.09, 0.05, 0.9); }
 export function hurt(f, dmg, src, o = {}) {
   if (!f.alive || G.phase !== 'match') return;
-  if (src && src.bot && !f.bot) dmg *= DIFF[G.diff].dmg; else if (src && src.bot && f.bot) dmg *= 0.72;
+  if (src && src.bot && !f.bot) dmg *= DIFF[G.diff].dmg; else if (src && src.bot && f.bot) dmg *= pace();
   dmg = Math.max(1, Math.round(dmg)); let sh = 0;
   if (!o.storm && !o.fall) { sh = Math.min(f.shield, dmg); f.shield -= sh; if (sh > 0) { f.shieldFlash = 1; if (f.shield <= 0) { play('crack', f.bot ? f.pos : null, f.bot && src !== G.player ? 0.4 : 1); if (f.near) G.fx.burst(v1.set(f.pos.x, f.pos.y + 1.2, f.pos.z), 14, { glow: 1, c: '#7fdcff', v: 5, s0: 0.12, s1: 0.03, g: 9, life: 0.5, a: 1, k: 1 }); } } }
-  f.hp -= dmg - sh; f.hurtT = 0; f.useT = 0; if (src) { f.lastHit = src; f.lastHitT = G.time; src.dealt += dmg; }
+  if (src) { f.lastHit = src; f.lastHitT = G.time; src.dealt += sh + Math.min(f.hp, dmg - sh); } f.hp -= dmg - sh; f.hurtT = 0; f.useT = 0;
   if (src === G.player && f !== G.player) {
     if (o.batch) { if (!batch || batch.f !== f || G.time - batch.t > 0.02) { if (batch) flushBatch(); batch = { f, t: G.time, n: 0, at: new THREE.Vector3() }; queueMicrotask(flushBatch); } batch.n += dmg; batch.head ||= o.head; batch.sh ||= sh > 0; batch.at.copy(o.at); }
     else { G.hud.number(o.at || f.pos, dmg, o.head, sh > 0); play(o.head ? 'head' : 'hit'); G.hud.hitmark(o.head, f.hp <= 0); }
@@ -286,9 +289,9 @@ export function initStorm() {
     wall = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 96, 1, true).translate(0, 0.5, 0), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, uniforms: { uNoise: { value: getNoiseTex() }, uTime, uR: { value: 100 } },
       vertexShader: 'varying vec3 vW; varying vec2 vU; void main(){ vU = uv; vec4 w = modelMatrix * vec4( position, 1.0 ); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
       fragmentShader: `varying vec3 vW; varying vec2 vU; uniform sampler2D uNoise; uniform float uTime, uR; void main(){ float a = vU.x * max( 4.0, floor( uR * 0.12 ) ), y = vW.y * 0.012;
-        float n = texture2D( uNoise, vec2( a * 0.5 + uTime * 0.05, y - uTime * 0.05 ) ).r * 0.6 + texture2D( uNoise, vec2( a * 1.7 - uTime * 0.11, y * 2.6 - uTime * 0.09 ) ).g * 0.4;
-        vec3 c = mix( vec3( 0.32, 0.10, 0.36 ), vec3( 0.98, 0.42, 0.55 ), smoothstep( 0.3, 0.75, n ) ); c += vec3( 1.0, 0.75, 0.7 ) * smoothstep( 0.68, 0.8, n ) * 0.6;
-        float d = distance( cameraPosition, vW ), al = ( 0.34 + 0.5 * smoothstep( 0.35, 0.75, n ) ) * smoothstep( 1.0, 0.35, vU.y ) * smoothstep( 1.0, 9.0, d ); al += smoothstep( 5.0, 0.0, vW.y - 1.0 ) * 0.12; gl_FragColor = vec4( c, clamp( al, 0.0, 0.92 ) ); }` }));
+        float n = texture2D( uNoise, vec2( a * 0.16 + uTime * 0.012, y * 0.22 - uTime * 0.014 ) ).r * 0.7 + texture2D( uNoise, vec2( a * 0.37 - uTime * 0.02, y * 0.6 - uTime * 0.03 ) ).g * 0.3;
+        vec3 c = mix( vec3( 0.32, 0.10, 0.36 ), vec3( 0.98, 0.42, 0.55 ), smoothstep( 0.3, 0.75, n ) ); c += vec3( 1.0, 0.7, 0.6 ) * smoothstep( 0.62, 0.95, n ) * 0.3;
+        float d = distance( cameraPosition, vW ), al = ( 0.46 + 0.32 * smoothstep( 0.3, 0.8, n ) ) * smoothstep( 1.0, 0.35, vU.y ) * smoothstep( 1.0, 9.0, d ); al += smoothstep( 5.0, 0.0, vW.y - 1.0 ) * 0.12; gl_FragColor = vec4( c, clamp( al, 0.0, 0.92 ) ); }` }));
     wall.renderOrder = 4; wall.frustumCulled = false;
   }
   G.scene.add(wall); G.storm = { x: 0, z: 0, r: 520, nx: 0, nz: 0, nr: 520, i: -1, state: 'hold', t: 0, dps: 1, tick: 0 }; wall.visible = false;

@@ -24,12 +24,12 @@ export class Cam {
   follow(f, dt, snap = false) {
     const it = f.item, w = it && it.kind === 'weapon' ? WEAPONS[it.id] : null, ads = f.aim && w && f.mode === 'ground', scoped = ads && w.scope, air = f.mode === 'sky' || f.mode === 'glide', ship = f.mode === 'ship', b = !!f.building;
     this.scope = damp(this.scope, scoped && f.reloadT <= 0 ? 1 : 0, 16, dt); const k = snap ? 1 : 1 - Math.exp(-12 * dt), por = this.c.aspect < 1 ? 1.12 : 1;
-    const D = (ship ? 30 : f.mode === 'sky' ? 6.5 : f.mode === 'glide' ? 8 : ads ? (w.zoom > 1.6 ? 1.35 : 1.75) : b ? 4.9 : 3.7) * por, S = ship || air ? 0 : ads ? 0.46 : b ? 0.7 : 0.62, U = ship ? 6 : air ? 1.5 : (f.crouch ? 1.18 : 1.6) + (ads ? 0.02 : 0.12) + (b ? 0.25 : 0);
+    const D = (ship ? 40 : f.mode === 'sky' ? 6.5 : f.mode === 'glide' ? 8 : ads ? (w.zoom > 1.6 ? 1.35 : 1.75) : b ? 4.9 : 3.7) * por, S = ship || air ? 0 : ads ? 0.46 : b ? 0.7 : 0.62, U = ship ? 19 : air ? 1.5 : (f.crouch ? 1.18 : 1.6) + (ads ? 0.02 : 0.12) + (b ? 0.25 : 0);
     this.dist = lerp(this.dist, D, ship ? 1 - Math.exp(-3 * dt) : air ? 1 - Math.exp(-3.5 * dt) : k); this.side = lerp(this.side, S, k); this.up = lerp(this.up, U, k);
     const sp = Math.hypot(f.vel.x, f.vel.z); this.fovK = damp(this.fovK, f.sprint && sp > 7 && f.mode === 'ground' ? 6 : f.mode === 'sky' ? 9 + f.wish.dive * 12 : 0, 5, dt);
     const base = this.baseFov() + this.fovK, tf = ads ? THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(base) / 2) / (scoped ? lerp(1.5, w.zoom, this.scope) : w.zoom))) : base; this.fov = lerp(this.fov, tf, snap ? 1 : 1 - Math.exp(-14 * dt));
     // Recoil springs up and settles back.
-    this.kickV += (-this.kick * 190 - this.kickV * 21) * dt; this.kick += this.kickV * dt; this.tr = Math.max(0, this.tr - dt * 1.9);
+    for (let n = Math.ceil(dt / 0.012), h = dt / n; n > 0; n--) { this.kickV += (-this.kick * 190 - this.kickV * 21) * h; this.kick += this.kickV * h; } this.tr = Math.max(0, this.tr - dt * 1.9);
     const s2 = this.tr * this.tr, t = G.time * 31, yaw = this.yaw + s2 * 0.045 * Math.sin(t * 1.1), pit = clamp(this.pitch + this.kick + s2 * 0.045 * Math.sin(t * 1.37 + 2), -1.4, 1.4);
     // Smooth the step-ups and ramps, but keep up with real falls.
     const P = this.pivot; if (snap || P.distanceToSquared(f.pos) > 400) P.copy(f.pos); P.x = f.pos.x; P.z = f.pos.z; P.y = f.mode === 'ground' && f.grounded ? damp(P.y, f.pos.y, 17, dt) : damp(P.y, f.pos.y, 45, dt);
@@ -129,7 +129,7 @@ export class Pilot {
       if (d < 1.9 && !fresh) { const w = k === 'ammo' || k === 'mat' || f.inv.includes(null) || (k === 'use' && f.inv.some((s) => s?.id === L.item.id && s.n < USES[s.id].stack)); if (w) { const n = L.item.n, nm = itemName(L.item), id = L.item.id; if (f.take(L.item)) { takeLoot(L); play(k === 'ammo' ? 'ammo' : 'pickup'); if (k === 'ammo' || k === 'mat') G.hud.gain(id, n); else G.hud.picked(L.item); void nm; continue; } } }
       const face = (dx * Math.sin(G.cam.yaw) + dz * Math.cos(G.cam.yaw)) / (d || 1), sc = d - face * 0.7; if (sc < bd) { bd = sc; best = { L, label: itemName(L.item), item: L.item, verb: 'Swap for' }; } }
     for (const c of G.chests) if (!c.open && !c.falling) { const d = Math.hypot(c.pos.x - p.x, c.pos.z - p.z); if (d < 2.5 && Math.abs(c.pos.y - p.y) < 2.2 && d - 1.2 < bd) { bd = d - 1.2; best = { c, label: c.luck > 1 ? 'supply crate' : 'chest', verb: 'Open' }; } }
-    if (!best && this.aimD) { const h = W.castWorld(f.eye(v3), this.aimD, 3.4); if (h.kind === 'piece' && h.ref.owner === f && ['wall', 'window', 'door'].includes(h.ref.kind)) best = { e: h.ref, verb: { wall: 'Cut a', window: 'Cut a', door: 'Close the' }[h.ref.kind], label: { wall: 'window', window: 'doorway', door: 'wall' }[h.ref.kind] }; }
+    if (!best && this.aimD && !f.building) { const h = W.castWorld(f.eye(v3), this.aimD, 3.4); if (h.kind === 'piece' && h.ref.owner === f && ['wall', 'window', 'door'].includes(h.ref.kind)) best = { e: h.ref, verb: { wall: 'Cut a', window: 'Cut a', door: 'Close the' }[h.ref.kind], label: { wall: 'window', window: 'doorway', door: 'wall' }[h.ref.kind] }; }
     this.prompt = best; if (once('use') && best) { if (best.c) openChest(best.c, f); else if (best.e) cutDoor(best.e); else { takeLoot(best.L); const old = f.item; if (!f.sel) f.sel = 1; f.take(best.L.item, true); void old; const L = G.loot[G.loot.length - 1]; if (L) L.by = f; play('pickup'); } }
   }
 }

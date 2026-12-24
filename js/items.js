@@ -83,10 +83,10 @@ export function snap(renderer, sc, cam, S) {
 // Renders each model once to a small picture for the HUD.
 export function renderIcons(renderer) {
   const sc = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 20);
-  sc.add(new THREE.HemisphereLight(0xffffff, 0x9a7c6a, 2)); const d = new THREE.DirectionalLight(0xfff0d8, 2.4); d.position.set(-2, 3, 3); sc.add(d);
+  sc.add(new THREE.HemisphereLight(0xffffff, 0xb79a88, 3.2)); const d = new THREE.DirectionalLight(0xfff0d8, 3.4); d.position.set(-2, 3, 3); sc.add(d);
   for (const id of [...Object.keys(WEAPONS), ...Object.keys(USES), ...Object.keys(AMMO), ...Object.keys(MATS), 'pick']) {
     const m = new THREE.Mesh(itemGeo(id, 0), itemMat); sc.add(m);
-    if (WEAPONS[id]) m.rotation.set(0.1, -Math.PI / 2 + (id === 'crossbow' || id === 'boom' ? 0.55 : 0.18), 0.32, 'ZYX'); else if (id === 'pick') m.rotation.set(0, -Math.PI / 2, -0.7); else m.rotation.set(0.25, 0.4, 0);
+    if (WEAPONS[id]) m.rotation.set(0.1, -Math.PI / 2 + (id === 'crossbow' || id === 'boom' ? 0.55 : 0.18), 0.62, 'ZYX'); else if (id === 'pick') m.rotation.set(0, -Math.PI / 2, -0.7); else m.rotation.set(0.25, 0.4, 0);
     const bb = new THREE.Box3().setFromObject(m, true), ce = bb.getCenter(new THREE.Vector3()), sz = bb.getSize(new THREE.Vector3()), h = Math.max(sz.x, sz.y) * 0.54;
     cam.left = -h; cam.right = h; cam.top = h; cam.bottom = -h; cam.position.set(ce.x, ce.y, 8); cam.updateProjectionMatrix(); icons[id] = snap(renderer, sc, cam, 128); sc.remove(m);
   }

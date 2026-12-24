@@ -9,7 +9,6 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="css/style.css">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap" media="print" onload="this.media='all'">
 </head>
 <body>
 <canvas id="view" aria-label="Game view"></canvas>
@@ -30,7 +29,7 @@
     <div id="skins" role="listbox" aria-label="Choose a character"></div>
     <p id="record"></p>
   </aside>
-  <div class="go">
+  <div class="start">
     <div class="seg" id="diff" role="radiogroup" aria-label="Opponents"></div>
     <div class="row"><button id="play" class="big">Play</button><button id="how" class="alt">How to play</button><button id="gear" class="alt">Settings</button></div>
     <p>Solo match against 39 computer players</p>
@@ -60,6 +59,7 @@
   <div id="ammo"><b></b><span></span></div>
   <div id="buildbar" hidden></div>
   <div id="hint"></div>
+  <button id="leave" class="alt" hidden>Back to camp</button>
 </div>
 <div id="vig"></div><div id="stormv"></div>
 

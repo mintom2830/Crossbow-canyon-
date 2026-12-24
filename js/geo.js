@@ -5,8 +5,11 @@ const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Eule
 const _p = new THREE.Vector3(), _s = new THREE.Vector3(), _v = new THREE.Vector3(), _n = new THREE.Vector3();
 const _nm = new THREE.Matrix3(), _c = new THREE.Color();
 
+// While low is on, the helpers below give cheap shapes, for models seen from far away.
+export const detail = { low: false };
 // Box with softened edges. b is the edge size.
 export function rbox(w, h, d, b = 0.02) {
+  if (detail.low) return new THREE.BoxGeometry(w, h, d);
   const g = new THREE.BoxGeometry(1, 1, 1, 3, 3, 3);
   const p = g.attributes.position, n = g.attributes.normal;
   const half = [w / 2, h / 2, d / 2];
@@ -25,11 +28,11 @@ export function rbox(w, h, d, b = 0.02) {
   return g;
 }
 export const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
-export const cyl = (rt, rb, h, s = 10, open = false) => new THREE.CylinderGeometry(rt, rb, h, s, 1, open);
-export const sph = (r, a = 12, b = 9) => new THREE.SphereGeometry(r, a, b);
-export const ico = (r, d = 1) => new THREE.IcosahedronGeometry(r, d);
+export const cyl = (rt, rb, h, s = 10, open = false) => new THREE.CylinderGeometry(rt, rb, h, detail.low ? Math.max(4, s >> 1) : s, 1, open);
+export const sph = (r, a = 12, b = 9) => new THREE.SphereGeometry(r, detail.low ? 6 : a, detail.low ? 4 : b);
+export const ico = (r, d = 1) => new THREE.IcosahedronGeometry(detail.low && d ? r * 1.07 : r, detail.low ? 0 : d);
 export const cone = (r, h, s = 8) => new THREE.ConeGeometry(r, h, s);
-export const torus = (r, t, a = 6, b = 16, arc) => new THREE.TorusGeometry(r, t, a, b, arc);
+export const torus = (r, t, a = 6, b = 16, arc) => new THREE.TorusGeometry(r, t, detail.low ? 3 : a, detail.low ? 8 : b, arc);
 
 export class Geo {
   constructor(skinned = false) {
