@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Crossbow Canyon</title>
+<meta name="claude:search" content="Crossbow Canyon is a third-person 3D battle royale game played against 39 computer opponents. You drop from an airship onto a red-rock canyon island, loot weapons, harvest wood, stone and metal, build walls and ramps, and outlast a shrinking storm. Cartoon western look at golden hour. Plays with keyboard and mouse, touch or a controller.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#2a1620">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap" media="print" onload="this.media='all'">
+</head>
+<body>
+<canvas id="view" aria-label="Game view"></canvas>
+
+<section id="loading">
+  <h1>Crossbow Canyon</h1>
+  <p id="loadmsg">Carving the canyon</p>
+  <div class="track"><i id="loadbar"></i></div>
+</section>
+
+<section id="lobby" hidden>
+  <header>
+    <h1>Crossbow<br>Canyon</h1>
+    <div class="rank"><b id="lvl">Level 1</b><div class="track"><i id="xpbar"></i></div><span id="xptxt"></span></div>
+  </header>
+  <aside class="locker">
+    <h2 id="skinname">Juno Quill</h2>
+    <div id="skins" role="listbox" aria-label="Choose a character"></div>
+    <p id="record"></p>
+  </aside>
+  <div class="go">
+    <div class="seg" id="diff" role="radiogroup" aria-label="Opponents"></div>
+    <div class="row"><button id="play" class="big">Play</button><button id="how" class="alt">How to play</button><button id="gear" class="alt">Settings</button></div>
+    <p>Solo match against 39 computer players</p>
+  </div>
+</section>
+
+<div id="hud" hidden>
+  <canvas id="compass" width="640" height="56"></canvas>
+  <div id="corner"><canvas id="mini" width="320" height="320"></canvas>
+    <div id="tally"><span id="stormt"><svg viewBox="0 0 20 20"><path d="M10 1a9 9 0 1 0 0 18 9 9 0 0 0 0-18m1 4v4.6l3 2-1.1 1.6L9 10.6V5z"/></svg><b></b></span><span id="alive"><svg viewBox="0 0 20 20"><path d="M10 2a4 4 0 1 1 0 8 4 4 0 0 1 0-8m-8 16c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5z"/></svg><b>40</b></span><span id="kills"><svg viewBox="0 0 20 20"><path d="M9 0h2v4.1A6 6 0 0 1 15.9 9H20v2h-4.1A6 6 0 0 1 11 15.9V20H9v-4.1A6 6 0 0 1 4.1 11H0V9h4.1A6 6 0 0 1 9 4.1zm1 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6"/></svg><b>0</b></span></div></div>
+  <div id="feed"></div>
+  <div id="cross"><i></i><i></i><i></i><i></i><u></u></div>
+  <div id="hitm"><i></i><i></i><i></i><i></i></div>
+  <div id="scope" hidden></div>
+  <div id="dirs"></div>
+  <div id="nums"></div>
+  <div id="banner"><b></b><span></span></div>
+  <div id="toast"></div>
+  <div id="timer" hidden><b></b><div class="track"><i></i></div></div>
+  <button id="prompt" hidden><kbd>E</kbd><span></span></button>
+  <div id="gains"></div>
+  <div id="vitals">
+    <div class="bar shield"><i></i><b>0</b></div>
+    <div class="bar hp"><u></u><i></i><b>100</b></div>
+  </div>
+  <div id="right"><div id="mats"></div><div id="slots"></div></div>
+  <div id="ammo"><b></b><span></span></div>
+  <div id="buildbar" hidden></div>
+  <div id="hint"></div>
+</div>
+<div id="vig"></div><div id="stormv"></div>
+
+<div id="touch" hidden>
+  <div id="stick"><i></i></div>
+  <button data-a="fire" class="t-fire" aria-label="Fire"><svg viewBox="0 0 40 40"><path d="M18 2h4v7.2A11 11 0 0 1 30.8 18H38v4h-7.2A11 11 0 0 1 22 30.8V38h-4v-7.2A11 11 0 0 1 9.2 22H2v-4h7.2A11 11 0 0 1 18 9.2zM20 13a7 7 0 1 0 0 14 7 7 0 0 0 0-14m0 4a3 3 0 1 1 0 6 3 3 0 0 1 0-6"/></svg></button>
+  <button data-a="fire" class="t-fire2" aria-label="Fire, left side"><svg viewBox="0 0 40 40"><path d="M18 2h4v7.2A11 11 0 0 1 30.8 18H38v4h-7.2A11 11 0 0 1 22 30.8V38h-4v-7.2A11 11 0 0 1 9.2 22H2v-4h7.2A11 11 0 0 1 18 9.2zM20 13a7 7 0 1 0 0 14 7 7 0 0 0 0-14"/></svg></button>
+  <button data-a="jump" class="t-jump" aria-label="Jump"><svg viewBox="0 0 40 40"><path d="M20 5 35 20l-4 4-8-8v19h-6V16l-8 8-4-4z"/></svg></button>
+  <button data-a="aim" class="t-aim" aria-label="Aim"><svg viewBox="0 0 40 40"><path d="M20 4a16 16 0 1 0 0 32 16 16 0 0 0 0-32m0 4a12 12 0 1 1 0 24 12 12 0 0 1 0-24m-1.5 4h3v6.5H28v3h-6.5V28h-3v-6.5H12v-3h6.5z"/></svg></button>
+  <button data-a="reload" class="t-reload" aria-label="Reload"><svg viewBox="0 0 40 40"><path d="M20 6a14 14 0 0 1 11.5 6L35 8.5V20H23.5l4.6-4.6A9.5 9.5 0 1 0 29 23h4.7A14 14 0 1 1 20 6"/></svg></button>
+  <button data-a="crouch" class="t-crouch" aria-label="Crouch"><svg viewBox="0 0 40 40"><path d="M5 20l4-4 8 8V5h6v19l8-8 4 4-15 15z"/></svg></button>
+  <button data-a="build" class="t-build" aria-label="Build mode"><svg viewBox="0 0 40 40"><path d="M5 9h13v9H5zm17 0h13v9H22zM5 22h6v9H5zm10 0h13v9H15zm17 0h3v9h-3z"/></svg></button>
+  <button data-a="map" class="t-map" aria-label="Map"></button>
+  <button data-a="pause" class="t-pause" aria-label="Pause"><svg viewBox="0 0 40 40"><path d="M11 8h6v24h-6zm12 0h6v24h-6z"/></svg></button>
+  <div id="tbuild"></div>
+</div>
+
+<section id="map" class="panel" hidden><canvas id="mapc" width="900" height="900"></canvas><p>Tap the map to set a marker</p><button class="alt" data-close>Close map</button></section>
+
+<section id="menu" class="sheet panel" hidden><div class="card">
+  <h2 id="menut">Settings</h2>
+  <div id="fields"></div>
+  <div class="row"><button id="resume" class="big">Done</button><button id="quit" class="alt">Leave match</button></div>
+</div></section>
+
+<section id="help" class="sheet panel" hidden><div class="card">
+  <h2>How to play</h2>
+  <ol>
+    <li><b>Drop.</b> Pick a town on the map and jump from the sky ferry. Look down to dive. Your glider opens by itself.</li>
+    <li><b>Loot.</b> Glowing chests hold the best weapons. Walk over ammo and materials to collect them.</li>
+    <li><b>Harvest.</b> Swing your pick at trees, rocks and scrap for wood, stone and metal.</li>
+    <li><b>Build.</b> Each piece costs 10. Wood goes up fastest, metal lasts longest. Knock out the bottom and the rest falls.</li>
+    <li><b>Outlast.</b> The storm closes in rings. Be the last one standing.</li>
+  </ol>
+  <div id="keys"></div>
+  <div class="row"><button class="big" data-close>Got it</button></div>
+</div></section>
+
+<section id="over" hidden><h1></h1><p id="ovsub"></p><div id="ovstats"></div><div class="xp"><b id="ovlvl"></b><div class="track"><i id="ovbar"></i></div><span id="ovxp"></span></div><div class="row"><button id="again" class="big">Play again</button><button id="tolobby" class="alt">Back to camp</button><button id="watch" class="alt">Keep watching</button></div></section>
+
+<noscript>Crossbow Canyon needs JavaScript to run.</noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
