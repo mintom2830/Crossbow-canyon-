@@ -256,7 +256,7 @@ export function stepFallers(dt) { for (let i = fallers.length - 1; i >= 0; i--) 
 // ---------- things on the ground ----------
 const glowGeo = new THREE.CircleGeometry(0.62, 20).rotateX(-Math.PI / 2), beamGeo = (() => { const g = new THREE.CylinderGeometry(0.16, 0.3, 5, 10, 1, true).translate(0, 2.5, 0), c = []; const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const k = p.getY(i) > 1 ? 0 : 0.75; c.push(k, k, k); } g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); return g; })();
 { const p = glowGeo.attributes.position, c = []; for (let i = 0; i < p.count; i++) { const k = i === 0 ? 1 : 0; c.push(k, k, k); } glowGeo.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); }
-const glowMats = RARITY.map((r) => new THREE.MeshBasicMaterial({ color: r.color, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false, toneMapped: false }));
+const glowMats = RARITY.map((r) => new THREE.MeshBasicMaterial({ color: r.color, vertexColors: true, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false, toneMapped: false }));
 export function dropItem(item, x, y, z, toss = 0, n = 0) {
   const g = new THREE.Group(), m = new THREE.Mesh(itemGeo(item.id, item.kind === 'weapon' ? item.rarity : 0), itemMat); m.castShadow = true; m.scale.setScalar(item.kind === 'weapon' ? 1.35 : 1.25); g.add(m);
   const gl = new THREE.Mesh(glowGeo, glowMats[item.rarity]); gl.position.y = 0.05; gl.renderOrder = 3; g.add(gl); if (item.rarity >= 2 && item.kind === 'weapon') { const b = new THREE.Mesh(beamGeo, glowMats[item.rarity]); b.renderOrder = 3; g.add(b); }

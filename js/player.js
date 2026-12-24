@@ -47,18 +47,20 @@ export class Cam {
 // ---------- input ----------
 export const inp = { k: new Set(), dx: 0, dy: 0, fire: false, aim: false, mx: 0, mz: 0, tap: {}, pad: null, touchFire: false, stickSprint: false };
 const once = (k) => { const v = inp.tap[k]; inp.tap[k] = false; return v; };
-export function clearInput() { inp.k.clear(); inp.fire = inp.aim = inp.touchFire = false; inp.mx = inp.mz = inp.dx = inp.dy = 0; inp.tap = {}; inp.stickSprint = false; }
+export function clearInput() { inp.k.clear(); inp.fire = inp.aim = inp.touchFire = false; inp.mx = inp.mz = inp.dx = inp.dy = 0; inp.tap = {}; inp.stickSprint = false; inp.edgeX = inp.edgeY = 0; }
 export function bindInput(canvas, ui) {
   const KEY = { KeyR: 'reload', KeyE: 'use', KeyQ: 'build', KeyZ: 'b0', KeyX: 'b1', KeyC: 'b2', KeyV: 'b3', KeyF: 'mat', KeyG: 'drop', KeyM: 'map', Tab: 'map', Space: 'jump', KeyT: 'dance', Backquote: 's0', Digit1: 's1', Digit2: 's2', Digit3: 's3', Digit4: 's4', Digit5: 's5', Digit0: 's0', Digit6: 's0' };
-  addEventListener('keydown', (e) => { if (e.target.closest?.('input,select,button') && G.phase !== 'match') return; if (e.code === 'Escape') { ui.esc(); return; } if (G.phase !== 'match') return; if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); if (e.repeat) return; inp.k.add(e.code); if (KEY[e.code]) inp.tap[KEY[e.code]] = true; });
+  addEventListener('keydown', (e) => { if (e.target.closest?.('input,select,button') && G.phase !== 'match') return; if (e.code === 'Escape') { if (performance.now() - lostAt > 250) ui.esc(); return; } if (G.phase !== 'match') return; if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); if (e.repeat) return; inp.k.add(e.code); if (KEY[e.code]) inp.tap[KEY[e.code]] = true; });
   addEventListener('keyup', (e) => inp.k.delete(e.code)); addEventListener('blur', clearInput); addEventListener('contextmenu', (e) => e.preventDefault());
   // Pointer lock where it is allowed; otherwise drag to look.
-  let drag = false, noLock = false;
-  const lock = () => { if (noLock || document.pointerLockElement) return; try { const p = canvas.requestPointerLock({ unadjustedMovement: true }); p?.catch?.(() => { try { canvas.requestPointerLock()?.catch?.(() => { noLock = true; }); } catch { noLock = true; } }); } catch { noLock = true; } };
-  ui.lock = lock; document.addEventListener('pointerlockerror', () => { noLock = true; }); document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement) { inp.fire = inp.aim = false; if (G.phase === 'match' && !G.paused && !G.hud.mapOpen && !isTouch()) ui.esc(true); } });
+  let drag = false, noLock = false, had = false, lostAt = 0, gotAt = 0; const refused = () => { if (!had) noLock = true; };
+  const lock = () => { if (noLock || document.pointerLockElement) return; try { const p = canvas.requestPointerLock({ unadjustedMovement: true }); p?.catch?.(() => { try { canvas.requestPointerLock()?.catch?.(refused); } catch { refused(); } }); } catch { refused(); } };
+  ui.lock = lock; document.addEventListener('pointerlockerror', () => {}); document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement) { had = true; noLock = false; gotAt = performance.now(); inp.dx = inp.dy = inp.edgeX = inp.edgeY = 0; } else { lostAt = performance.now(); inp.fire = inp.aim = false; if (G.phase === 'match' && !G.paused && !G.hud.mapOpen && !isTouch()) ui.esc(true); } });
   canvas.addEventListener('mousedown', (e) => { if (isTouch() || G.phase !== 'match' || G.paused) return; if (!document.pointerLockElement && !noLock) { lock(); if (e.button === 0) return; } drag = true; if (e.button === 0) inp.fire = true; if (e.button === 2) inp.aim = true; });
   addEventListener('mouseup', (e) => { if (e.button === 0) inp.fire = false; if (e.button === 2) inp.aim = false; drag = false; });
-  addEventListener('mousemove', (e) => { if (isTouch() || G.phase !== 'match') return; if (document.pointerLockElement || noLock || drag) { const k = 0.0021 * opts.sens; if (Math.abs(e.movementX) < 400) { inp.dx += e.movementX * k; inp.dy += e.movementY * k; } } });
+  addEventListener('mousemove', (e) => { if (isTouch() || G.phase !== 'match') return; if (noLock) { const u = e.clientX / innerWidth, w = e.clientY / innerHeight, E = (t) => (t > 0.96 ? 1 : t < 0.04 ? -1 : 0); inp.edgeX = E(u); inp.edgeY = E(w); } // no lock: keep turning at the edges
+    if (document.pointerLockElement || noLock || drag) { const k = 0.0021 * opts.sens; if (Math.abs(e.movementX) < 400 && performance.now() - gotAt > 120) { // browsers can report a jump just after locking
+        inp.dx += e.movementX * k; inp.dy += e.movementY * k; } } });
   canvas.addEventListener('wheel', (e) => { if (G.phase === 'match') inp.tap[e.deltaY > 0 ? 'next' : 'prev'] = true; }, { passive: true });
 
   // Touch: left side is a stick, right side looks, buttons sit on top.
@@ -89,7 +91,7 @@ export class Pilot {
   setBuild(kind) { const f = this.f; if (kind === f.building) return; if (kind && !f.building) { this.lastSel = f.sel; f.select(0); play('swap'); } if (!kind && f.building) { f.select(this.lastSel); play('swap'); } f.building = kind; f.useT = 0; }
   update(dt) {
     const f = this.f, cam = G.cam, w = f.wish, pad = readPad(dt), k = inp.k, held = (...c) => c.some((x) => k.has(x)); const it = f.item, W0 = it?.kind === 'weapon' ? WEAPONS[it.id] : null;
-    let slow = f.aim && W0 ? 1 / lerp(1, W0.zoom, 0.8) : 1; if ((isTouch() || pad) && this.assist && !f.building) slow *= 0.55; cam.look(inp.dx, inp.dy, slow); inp.dx = inp.dy = 0;
+    let slow = f.aim && W0 ? 1 / lerp(1, W0.zoom, 0.8) : 1; if ((isTouch() || pad) && this.assist && !f.building) slow *= 0.55; if (inp.edgeX || inp.edgeY) { inp.dx += inp.edgeX * 2.2 * dt; inp.dy += inp.edgeY * 1.2 * dt; } cam.look(inp.dx, inp.dy, slow); inp.dx = inp.dy = 0;
     let mx = (held('KeyD', 'ArrowRight') ? 1 : 0) - (held('KeyA', 'ArrowLeft') ? 1 : 0) + inp.mx + (pad?.mx || 0), mz = (held('KeyW', 'ArrowUp') ? 1 : 0) - (held('KeyS', 'ArrowDown') ? 1 : 0) + inp.mz + (pad?.mz || 0); const l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; }
     const c = Math.cos(cam.yaw), s = Math.sin(cam.yaw); w.x = s * mz - c * mx; w.z = c * mz + s * mx; const fire = inp.fire || inp.touchFire || !!pad?.fire;
     if (f.mode === 'ship') { if (once('jump') || (G.ship.t * G.ship.speed > 760)) f.jumpShip(); return; }
@@ -127,7 +129,7 @@ export class Pilot {
     const f = this.f, p = f.pos; let best = null, bd = 2.4;
     for (let i = G.loot.length - 1; i >= 0; i--) { const L = G.loot[i], dx = L.pos.x - p.x, dz = L.pos.z - p.z, d = Math.hypot(dx, dz); if (d > 2.6 || Math.abs(L.pos.y - p.y) > 2.2 || !L.rest) continue; const fresh = L.by === f && G.time - L.born < 2.5, k = L.item.kind;
       if (d < 1.9 && !fresh) { const w = k === 'ammo' || k === 'mat' || f.inv.includes(null) || (k === 'use' && f.inv.some((s) => s?.id === L.item.id && s.n < USES[s.id].stack)); if (w) { const n = L.item.n, nm = itemName(L.item), id = L.item.id; if (f.take(L.item)) { takeLoot(L); play(k === 'ammo' ? 'ammo' : 'pickup'); if (k === 'ammo' || k === 'mat') G.hud.gain(id, n); else G.hud.picked(L.item); void nm; continue; } } }
-      const face = (dx * Math.sin(G.cam.yaw) + dz * Math.cos(G.cam.yaw)) / (d || 1), sc = d - face * 0.7; if (sc < bd) { bd = sc; best = { L, label: itemName(L.item), item: L.item, verb: 'Swap for' }; } }
+      if (k === 'ammo' || k === 'mat') continue; const face = (dx * Math.sin(G.cam.yaw) + dz * Math.cos(G.cam.yaw)) / (d || 1), sc = d - face * 0.7; if (sc < bd) { bd = sc; best = { L, label: itemName(L.item), item: L.item, verb: f.inv.includes(null) ? 'Take' : 'Swap for' }; } }
     for (const c of G.chests) if (!c.open && !c.falling) { const d = Math.hypot(c.pos.x - p.x, c.pos.z - p.z); if (d < 2.5 && Math.abs(c.pos.y - p.y) < 2.2 && d - 1.2 < bd) { bd = d - 1.2; best = { c, label: c.luck > 1 ? 'supply crate' : 'chest', verb: 'Open' }; } }
     if (!best && this.aimD && !f.building) { const h = W.castWorld(f.eye(v3), this.aimD, 3.4); if (h.kind === 'piece' && h.ref.owner === f && ['wall', 'window', 'door'].includes(h.ref.kind)) best = { e: h.ref, verb: { wall: 'Cut a', window: 'Cut a', door: 'Close the' }[h.ref.kind], label: { wall: 'window', window: 'doorway', door: 'wall' }[h.ref.kind] }; }
     this.prompt = best; if (once('use') && best) { if (best.c) openChest(best.c, f); else if (best.e) cutDoor(best.e); else { takeLoot(best.L); const old = f.item; if (!f.sel) f.sel = 1; f.take(best.L.item, true); void old; const L = G.loot[G.loot.length - 1]; if (L) L.by = f; play('pickup'); } }
