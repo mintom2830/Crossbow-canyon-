@@ -23,7 +23,7 @@ class Pool {
 }
 // --- model shop --------------------------------------------------------------
 export function initCritters(scene, fx, Q) {
-  CH = toon({ kind: 'chitin', vc: 1, dyn: 1, det: 0.12, bump: 0.35, spec: 1.1, gloss: 34, rim: 0.9, trans: 0.25, snow: false }); FUZ = toon({ kind: 'fur', vc: 1, dyn: 1, det: 0.14, bump: 0.6, spec: 0.1, rim: 1.1, side: THREE.DoubleSide, snow: false }); SOFT = toon({ kind: 'plain', vc: 1, dyn: 1, det: 0.1, spec: 0.75, gloss: 26, rim: 0.7, trans: 0.4, side: THREE.DoubleSide, snow: false }); BFLY = toon({ kind: 'petal', vc: 1, dyn: 1, det: 0.05, trans: 0.75, spec: 0.15, rim: 0.4, side: THREE.DoubleSide, snow: false }); WING = wingMat();
+  CH = toon({ kind: 'chitin', vc: 1, dyn: 1, cam: 1, det: 0.12, bump: 0.35, spec: 1.1, gloss: 34, rim: 0.9, trans: 0.25, snow: false }); FUZ = toon({ kind: 'fur', vc: 1, dyn: 1, cam: 1, det: 0.14, bump: 0.6, spec: 0.1, rim: 1.1, side: THREE.DoubleSide, snow: false }); SOFT = toon({ kind: 'plain', vc: 1, dyn: 1, cam: 1, det: 0.1, spec: 0.75, gloss: 26, rim: 0.7, trans: 0.4, side: THREE.DoubleSide, snow: false }); BFLY = toon({ kind: 'petal', vc: 1, dyn: 1, cam: 1, det: 0.05, trans: 0.75, spec: 0.15, rim: 0.4, side: THREE.DoubleSide, snow: false }); WING = wingMat();
   const P = (g, m, cap, cast) => new Pool(m.isShaderMaterial ? fx : scene, g, m, cap, cast);
   const def = (id, o) => { MODEL[id] = { id, h: 4, parts: [], legs: [], ant: [], ...o }; };
   // ANT --------------------------------------------------------------------

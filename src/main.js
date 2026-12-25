@@ -10,6 +10,7 @@ import { waterMat, waterMeshes, airLayers, airU, floodU, Bursts } from './fx.js'
 import { initMats, initFlora } from './flora.js';
 import { Scatter } from './scatter.js';
 import { height, START, WET } from './layout.js';
+import { dist as _d, march as _m } from './physics.js'; import { ROOMS } from './caves.js';
 import { PRESETS } from './quality.js';
 import { initKit, LIGHTS, Builder } from './kit.js';
 import { buildLandmarks } from './landmarks.js';
@@ -24,7 +25,7 @@ import { Actions } from './actions.js';
 import { Director } from './events.js';
 import { Audio } from './audio.js';
 import { UI } from './ui.js';
-import { loadSave, applySave, autosave, saveNow } from './save.js';
+import { pack, loadSave, applySave, autosave, saveNow } from './save.js';
 import { initInput, pollInput, endInput, I } from './input.js';
 import { clamp, damp, hyp, smooth, sat } from './util.js';
 
@@ -47,7 +48,7 @@ export async function boot(hot) {
   await P(0.88, 'Watering the lawn'); G.pl.camera(cam, 1); ter.settle(cam.position); await P(0.94, 'Polishing the dew'); sct.settle(cam.position); G.pl.settle(); G.mode = 'title'; G.ready = true; Builder.eager = true; { const t0 = performance.now(); Builder.lod = Q.lodLand; for (const k of land.list) k.update(cam.position, 0, 0); G.lodMs = performance.now() - t0; } Builder.eager = false; step(0.016); step(0.016); await P(1, 'Ready'); ui.title(!!saved); window.G = G; requestAnimationFrame(loop);
 }
 const LINES = ['Planting daisies', 'Stacking the ant hill', 'Painting the fence', 'Mowing, carefully', 'Setting the table', 'Filling the pond', 'Waking the bees', 'Inflating mushrooms', 'Oiling the swings', 'Losing some rubbish', 'Spinning webs', 'Ripening pumpkins', 'Hanging rope bridges', 'Parking cars', 'Drawing the horizon', 'Lighting the caves'];
-function rig() { const s = sun.shadow; if (s.mapSize.x !== Q.shadow) { s.mapSize.set(Q.shadow, Q.shadow); s.map?.dispose(); s.map = null; } const c = s.camera; c.left = c.bottom = -Q.shadowR; c.right = c.top = Q.shadowR; c.near = 1; c.far = 700; c.updateProjectionMatrix(); }
+function rig() { const s = sun.shadow; U.uShR.value = Q.shadowR; if (s.mapSize.x !== Q.shadow) { s.mapSize.set(Q.shadow, Q.shadow); s.map?.dispose(); s.map = null; } const c = s.camera; c.left = c.bottom = -Q.shadowR; c.right = c.top = Q.shadowR; c.near = 1; c.far = 700; c.updateProjectionMatrix(); }
 let W = 0, H = 0, dyn = 1;
 export function size() { W = innerWidth; H = innerHeight; G.portrait = H > W; const d = Math.min(devicePixelRatio || 1, Q.maxDpr) * Q.scale * dyn; r.setPixelRatio(1); r.setSize(Math.round(W * d), Math.round(H * d), false); cam.aspect = W / H; cam.updateProjectionMatrix(); pipe.size(Math.round(W * d), Math.round(H * d)); }
 export function setQuality(k) { G.set.quality = k; Q = { ...PRESETS[k] }; rig(); ter.Q = Q; sct.setQ(Q); pipe.setQ(Q); G.eco.Q = Q; const old = G.air.all; for (const m of old) { fx.remove(m); m.geometry.dispose(); } G.air = airLayers(Q); for (const m of G.air.all) fx.add(m); size(); }
@@ -64,6 +65,8 @@ export function step(dt) {
   pl.camera(cam, live ? dt : 0.0001); if (G.shotCam) G.shotCam(cam); endInput(); flush();
   U.uTime.value = G.t; const cl = cam.position, sub = cl.y < waterLevel(cl.x, cl.y, cl.z); U.uUnder.value = damp(U.uUnder.value, pl.under, 4, dt); ter.under = pl.under > 0.02; airU.uShaft.value = (1 - pl.under) * (1 - U.uNight.value) * (1 - env.rain); airU.uRainK.value = env.rain * (U.uSeason.value.y > 0.6 ? 0.75 : 1); airU.uSnow.value = U.uSeason.value.y > 0.6 ? 1 : 0; airU.uLeafK.value = clamp((env.wind - 1.4) * 0.8 + U.uSeason.value.x * 0.25, 0, 1); floodU.value = WET.flood; lamps(pl.p);
   const PF = pipe.final.uniforms; PF.uWater.value = sub ? 1 : 0; PF.uHurt.value = pl.hurtT * 0.7 + (pl.hp <= 2 && pl.state !== 'ko' ? 0.22 + 0.1 * Math.sin(G.t * 5) : 0) + (pl.breath < 25 ? 0.25 : 0); PF.uFocus.value = pl.cam.fp ? 1.2 : clamp(pl.cam.cur, 2, 14); PF.uSat.value = 1.1; PF.uWarm.value = (1 - env.night) * (1 - pl.under) * (1 - env.rain); PF.uRay.value = 0.95; PF.uInk.value = G.set.outline ? 0.5 : 0; Builder.made = 0; Builder.lod = Q.lodLand; for (const k of land.list) k.update(cam.position, dt, G.t);
+  // far below ground nothing on the surface can be seen, so none of it is drawn
+  { const c = cam.position; let deep = pl.under > 0.98 && c.y < height(c.x, c.z) - 34; if (deep) for (const k in ROOMS) { const m = ROOMS[k]; if (Array.isArray(m) && Math.hypot(m[0] - c.x, m[1] - c.y, m[2] - c.z) < 150) { deep = false; break; } } G.deep = deep; ter.group.visible = !deep; sct.show(!deep); for (const k of land.list) if (deep && k.name !== 'underground') k.group.visible = false; if (env.dome) env.dome.visible = !deep; }
   ter.update(cam.position, G.budget || 3); sct.update(cam.position, G.budget || 3);
   cam.getWorldDirection(F); sun.color.copy(env.lightCol).multiplyScalar(1 - pl.under); sun.castShadow = pl.under < 0.95; C.copy(pl.p).addScaledVector(F, Q.shadowR * 0.55); const tx = 2 * Q.shadowR / Q.shadow * 4; C.x = Math.round(C.x / tx) * tx; C.y = Math.round(C.y / tx) * tx; C.z = Math.round(C.z / tx) * tx; sun.target.position.copy(C); sun.position.copy(C).addScaledVector(env.lightDir, 350);
   SP.copy(cam.position).addScaledVector(env.lightDir, 1000).project(cam); sunS.k = Math.max(0, env.lightDir.dot(F)) * (1 - env.night) * (1 - pl.under) * (1 - env.rain * 0.9); sunS.p.set(SP.x * 0.5 + 0.5, SP.y * 0.5 + 0.5); if (G.frame % (Q.shN || 1) === 0 || G.manual) r.shadowMap.needsUpdate = true; pipe.render(scene, fx, cam, sunS); G.ui.update(dt);
@@ -73,6 +76,6 @@ let last = 0, slow = 0, acc = 0, cnt = 0;
 function loop(now) { requestAnimationFrame(loop); if (document.hidden) { last = now; return; } const raw = (now - last) / 1000; last = now; if (raw <= 0) return; if (G.manual) return; step(Math.min(raw, 0.05)); acc += raw; cnt++; if (acc > 1.6) { G.fps = cnt / acc; if (G.set.auto && G.mode === 'play' && G.t > 5) tune(G.fps); acc = cnt = 0; } }
 function tune(f) { // resolution first, then the preset, always slowly enough not to flicker
   if (f < 41) { slow++; if (slow >= 2) { slow = 0; if (dyn > 0.66) { dyn = Math.max(0.62, dyn - 0.13); size(); } else { const o = ['ultra', 'high', 'medium', 'low'], i = o.indexOf(G.set.quality); if (i < 3) { dyn = 0.88; setQuality(o[i + 1]); } } } } else { slow = Math.max(0, slow - 1); if (f > 57 && dyn < 1) { G.up = (G.up || 0) + 1; if (G.up > 8) { G.up = 0; dyn = Math.min(1, dyn + 0.08); size(); } } else G.up = 0; } }
-G.step = step;
+G.step = step; G.saveNow = saveNow; G.hgt = height; G.dst = _d; G.mch = _m; G.rooms = ROOMS;
 const start = (d) => boot(d || {}).catch((e) => { console.error(e); G.ui?.fail?.('Something went wrong while starting: ' + (e?.message || e)); });
-const hot = window.claude?.hot; if (hot?.ready) hot.ready(start); else start(hot?.data);
+const hot = window.claude?.hot; try { hot?.snapshot?.(() => (G.ready && pack()) || {}); } catch (e) { console.warn(e); } if (hot?.ready) hot.ready(start); else start(hot?.data);

@@ -32,6 +32,7 @@ export const KIND = { // hp, speed, diet, how it treats strangers, what it drops
   aphid: { n: 'Aphid', hp: 1, sp: 1.6, food: [], drop: { sap: 1 }, note: 'Sips sap all day. Ants farm them, ladybugs eat them.' },
   gurgle: { n: 'Old Gurgle', hp: 90, sp: 20, food: ['crumb'], drop: { crystal: 6, pearl: 3, golden: 0 }, def: 1, dmg: 4, note: 'Something enormous lives in the drains. Fond of crumbs, if you can get close enough.' },
 };
+const COAT = { beetle: [[0.05, 0.12, 0.09], [0.16, 0.06, 0.03], [0.06, 0.05, 0.13]], spider: [[0.16, 0.1, 0.07], [0.09, 0.075, 0.085], [0.22, 0.13, 0.06]] };
 const TEAM = { amber: [0.44, 0.115, 0.03], obsidian: [0.035, 0.035, 0.05] }, NAMES = ['Rusty', 'Pip', 'Clover', 'Bramble', 'Juno', 'Moss', 'Button', 'Acorn', 'Fern', 'Biscuit', 'Tansy', 'Sorrel', 'Nettle', 'Pebble', 'Marlow', 'Thimble', 'Hazel', 'Dot', 'Barley', 'Wren', 'Otto', 'Mallow', 'Ziggy', 'Plum'];
 const FLOW = /^(daisy|dandelion|tulip|rose|lavender|sunflower)/, SHORT = (s) => (s.item ? thin(s) || s.item.sp === 'dry' : s.nocam);
 // amber supply line: meadow → bridge trail → spiral ledge → top hole
@@ -46,7 +47,7 @@ export class Eco {
   constructor(scene, fx, Q) {
     this.Q = Q; this.l = []; this.by = new Map(); this.id = 0; this.colony = { amber: { n: 0, food: 60, trust: 0 }, obsidian: { n: 0, food: 50, trust: -0.05 } }; this.seen = {}; this.names = 0; this.war = null; this.flow = []; this.flT = 0; this.r = rng(4242); this.gifts = []; this.k = Q.creatures / 360; this.populate();
   }
-  add(kind, x, z, o = {}) { const K = KIND[kind], r = this.r; const c = { id: o.key || kind + this.id++, kind, x, y: o.y ?? height(x, z), z, yaw: r() * TAU, pitch: 0, ux: 0, uy: 1, uz: 0, hv: V(0, 0, 1), phase: r() * 9, seed: r(), scale: 0.88 + r() * 0.24, hp: K.hp, hunger: r() * 0.6, energy: 0.5 + r() * 0.5, trust: 0, st: 'idle', t: r() * 4, spd: 0, home: [x, z, o.r || 90], lv: 2, acc: r() * 0.2, open: 0, look: 0, nod: 0, att: 0, curl: 0, pollen: 0, age: 1, ...o }; if (c.team) { c.tint = TEAM[c.team].slice(); c.tint[0] *= 0.85 + r() * 0.3; } if (o.r) c.home[2] = o.r; if (kind === 'gurgle') { c.model = 'worm'; } this.l.push(c); this.by.set(c.id, c); return c; }
+  add(kind, x, z, o = {}) { const K = KIND[kind], r = this.r; const c = { id: o.key || kind + this.id++, kind, x, y: o.y ?? height(x, z), z, yaw: r() * TAU, pitch: 0, ux: 0, uy: 1, uz: 0, hv: V(0, 0, 1), phase: r() * 9, seed: r(), scale: 0.88 + r() * 0.24, hp: K.hp, hunger: r() * 0.6, energy: 0.5 + r() * 0.5, trust: 0, st: 'idle', t: r() * 4, spd: 0, home: [x, z, o.r || 90], lv: 2, acc: r() * 0.2, open: 0, look: 0, nod: 0, att: 0, curl: 0, pollen: 0, age: 1, ...o }; if (c.team) { c.tint = TEAM[c.team].slice(); c.tint[0] *= 0.85 + r() * 0.3; } if (!c.tint && COAT[kind]) { const T = COAT[kind], q = T[Math.floor(c.seed * T.length)], v = 0.85 + r() * 0.3; c.tint = q.map((a) => a * v); } if (o.r) c.home[2] = o.r; if (kind === 'gurgle') { c.model = 'worm'; } this.l.push(c); this.by.set(c.id, c); return c; }
   populate() {
     const k = this.k, n = (a) => Math.max(1, Math.round(a * Math.min(1.25, Math.max(0.55, k)))), r = this.r, ring = (q, rad) => { const a = r() * TAU, d = Math.sqrt(r()) * rad; return [q.x + Math.cos(a) * d, q.z + Math.sin(a) * d]; };
     // Amber colony

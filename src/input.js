@@ -8,14 +8,14 @@ export const press = (a) => { if (!I.down[a]) I.hit[a] = true; I.down[a] = true;
 const keys = {}; const typing = (e) => /INPUT|TEXTAREA|SELECT/.test(e.target.tagName || '');
 let cv, sens = 1, inv = 1; export const setSens = (s, i) => { sens = s; inv = i ? -1 : 1; };
 export const clearInput = () => { for (const k in I.down) I.down[k] = false; for (const k in keys) keys[k] = false; I.mx = I.mz = 0; joy.id = null; };
-export function lock() { if (I.touch || !cv) return; try { const p = cv.requestPointerLock?.(); if (p && p.catch) p.catch(() => { I.noLock = true; }); } catch { I.noLock = true; } }
+export function lock() { if (I.touch || !cv) return; try { const p = cv.requestPointerLock?.(); if (p && p.catch) p.catch(() => { I.noLock = !I.hadLock; }); } catch { I.noLock = !I.hadLock; } }
 export const unlock = () => { try { if (document.pointerLockElement) document.exitPointerLock(); } catch { /* not locked */ } };
 const joy = { id: null, x: 0, y: 0 }, look = { id: null, x: 0, y: 0 };
 export function initInput(canvas) {
   cv = canvas; const nav = (e) => ['Space', 'Tab', 'ArrowUp', 'ArrowDown'].includes(e.code);
   addEventListener('keydown', (e) => { if (typing(e)) return; if (G.mode === 'play' && !e.ctrlKey && !e.metaKey && nav(e)) e.preventDefault(); if (e.repeat) return; if (G.mode !== 'play') { emit('key', e.code, e); return; } keys[e.code] = true; for (const a of code2[e.code] || []) press(a); });
   addEventListener('keyup', (e) => { keys[e.code] = false; for (const a of code2[e.code] || []) release(a); });
-  addEventListener('blur', clearInput); document.addEventListener('pointerlockchange', () => { const was = I.locked; I.locked = document.pointerLockElement === cv; if (was && !I.locked && G.mode === 'play') { clearInput(); emit('unlocked'); } }); document.addEventListener('pointerlockerror', () => { I.noLock = true; });
+  addEventListener('blur', clearInput); document.addEventListener('pointerlockchange', () => { const was = I.locked; I.locked = document.pointerLockElement === cv; if (I.locked) { I.hadLock = true; I.noLock = false; } if (was && !I.locked && G.mode === 'play') { clearInput(); emit('unlocked'); } }); document.addEventListener('pointerlockerror', () => { I.noLock = !I.hadLock; });
   let drag = null; cv.addEventListener('contextmenu', (e) => e.preventDefault());
   cv.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') { I.touch = true; document.body.classList.add('touch'); emit('touchmode'); return; } if (G.mode !== 'play') return; if (!I.locked && !I.noLock) { lock(); return; } if (I.noLock && e.button === 0) { drag = { x: e.clientX, y: e.clientY, m: 0 }; return; } for (const a of code2['Mouse' + e.button] || []) press(a); });
   addEventListener('pointermove', (e) => { if (e.pointerType === 'touch') return; if (I.locked) { I.lx += clamp(e.movementX, -160, 160) * 0.0023 * sens; I.ly += clamp(e.movementY, -160, 160) * 0.0023 * sens * inv; } else if (drag) { I.lx += (e.clientX - drag.x) * 0.005 * sens; I.ly += (e.clientY - drag.y) * 0.005 * sens * inv; drag.m += Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y); drag.x = e.clientX; drag.y = e.clientY; } });

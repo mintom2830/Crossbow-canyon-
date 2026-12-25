@@ -91,5 +91,5 @@ export class Terrain {
     for (const n of this.queue) { if (!n.mesh) this.build(n); if (performance.now() - t > ms) break; }
     if (performance.now() - t < ms) this.updateCaves(cam, ms); this.pending = this.queue.length;
   }
-  settle(cam, prog) { for (let i = 0; i < 40; i++) { this.select(cam); if (!this.queue.length) break; for (const n of this.queue) if (!n.mesh) this.build(n); } let c = 0; while (this.updateCaves(cam) && c++ < 500); }
+  settle(cam, prog) { const u = this.under; if (cam.y < height(cam.x, cam.z) - 20) this.under = true; for (let i = 0; i < 40; i++) { this.select(cam); if (!this.queue.length) break; for (const n of this.queue) if (!n.mesh) this.build(n); } let c = 0; while (this.updateCaves(cam) && c++ < 500); this.under = u; }
 }

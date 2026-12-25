@@ -27,7 +27,7 @@ function giant(e, r, put) {
   if (e.pd > -26 && e.pd < 9 && e.pd < 160) { if (r() < 0.16) put('cattail', x, z, 70 + r() * 60); if (r() < 0.14) put('rock' + (r() * 4 | 0), x, z, 5 + r() * 14, 1); return; }
   if (e.sd < 12 && e.sd > -5) { if (r() < 0.62) put('rock' + (r() * 4 | 0), x, z, 3 + r() * r() * 13, 1); return; }
   if (e.hd < 1.12) { if (e.hd > 0.95 && r() < 0.3) put('rock' + (r() * 4 | 0), x, z, 3 + r() * 8, 1); return; }
-  if (e.mush > 0.35) { if (e.td < 12) return; if (a < 0.42 * e.mush) { const b = r(); put(['shA', 'shB', 'shC', 'shD', 'shE'][(hash2(x / 90, z / 90) + (r() < 0.25 ? 1 : 0)) % 5], x, z, b < 0.2 ? 110 + r() * 90 : 24 + r() * 60, 0); } else if (a < 0.6) put('rock' + (r() * 4 | 0), x, z, 5 + r() * 16, 1); else if (a > 0.86) blades(e, r, put, 0.8, 40); return; }
+  if (e.mush > 0.35) { if (e.td < 12) return; const big = a < 0.006 * e.mush, ring = n2(x * 0.018 + 40, z * 0.018); if (big || a < (ring > 0.1 ? 0.13 : 0.02) * e.mush) { put(['shA', 'shB', 'shC', 'shD', 'shE'][(hash2(x / 90, z / 90) + (r() < 0.25 ? 1 : 0)) % 5], x, z, big ? 105 + r() * 95 : 14 + r() * r() * 58, 0); } else if (a > 0.5 && a < 0.6) put('rock' + (r() * 4 | 0), x, z, 5 + r() * 16, 1); else if (a > 0.93) blades(e, r, put, 0.8, 40); return; }
   if (e.spider > 0.4) { if (a < 0.22) put('rock' + (r() * 4 | 0), x, z, 6 + r() * 26, 1); else if (a > 0.9) blades(e, r, put, 0.6, 46, 2); return; }
   if (e.lawn > 0.5) { if (e.play > 0.5 ? a < 0.1 : a < 0.022) put(r() < 0.6 ? 'dandelion' : r() < 0.5 ? 'daisy' : 'puff', x, z, 26 + r() * 22); else if (e.play > 0.5 && a > 0.88 && e.td > 12) blades(e, r, put, 0.5, 34); return; }
   if (e.trash > 0.4) { if (a < 0.1) put('rock' + (r() * 4 | 0), x, z, 3 + r() * 10, 1); else if (a > 0.86 && e.td > 14) blades(e, r, put, 0.6, 50, 2); return; }
@@ -46,11 +46,11 @@ function mid(e, r, put) {
   if (e.sd < 2.5) { if (e.sd > -9 && a < 0.4) put('peb' + (r() * 4 | 0), x, z, 0.6 + r() * 2.6, 1); return; } if (e.pd < 4) { if (a < 0.14) put('peb' + (r() * 4 | 0), x, z, 1 + r() * 4, 1); return; }
   if (e.td < 7) { if (a < 0.16) put('peb' + (r() * 4 | 0), x, z, 0.25 + r() * r() * 1.5, 1); return; }
   if (e.lawn > 0.5) { if (e.bed > 0.3) { if (a < 0.2) put('clover', x, z, 3 + r() * 3); return; } if (e.play > 0.5 && c > 0) { if (a < 0.4) put('tufM', x, z, 4 + r() * 8); return; } if (a < 0.93) put('lawn', x, z, 6.5 + r() * 2.6, 0, null, r() * TAU); else if (a < 0.95) put('clover', x, z, 4 + r() * 4); return; }
-  if (e.mush > 0.35) { if (a < 0.2) put('shS', x, z, 3 + r() * 9); else if (a < 0.36) put('fern', x, z, 12 + r() * 20); else if (a < 0.44) put('dry', x, z, 12 + r() * 14); else if (a < 0.5) put('twig' + (r() * 2 | 0), x, z, 22 + r() * 30); else if (a < 0.66) put('clover', x, z, 2 + r() * 4); return; }
+  if (e.mush > 0.35) { if (a < 0.12) put('shS', x, z, 3 + r() * 9); else if (a < 0.155) put('fern', x, z, 10 + r() * 20); else if (a < 0.19) put('dry', x, z, 12 + r() * 14); else if (a > 0.44 && a < 0.5) put('twig' + (r() * 2 | 0), x, z, 22 + r() * 30); else if (a < 0.66) put('clover', x, z, 2 + r() * 4); return; }
   if (e.spider > 0.4) { if (a < 0.1) put('twig' + (r() * 2 | 0), x, z, 24 + r() * 40); else if (a < 0.2) put('dry', x, z, 10 + r() * 14); else if (a < 0.3) put('peb' + (r() * 4 | 0), x, z, 1 + r() * 4, 1); return; }
   if (e.farm > 0.5) { if (a < 0.1) put('tufM', x, z, 3 + r() * 6); else if (a < 0.2) put('peb' + (r() * 4 | 0), x, z, 0.6 + r() * 2.5, 1); return; }
   if (e.trash > 0.5) { if (a < 0.14) put('tufM', x, z, 3 + r() * 8); else if (a < 0.26) put('peb' + (r() * 4 | 0), x, z, 0.6 + r() * 3, 1); else if (a < 0.31) put('dry', x, z, 10 + r() * 10); return; }
-  if (e.tree > 0.35) { if (a < 0.12) put('dry', x, z, 14 + r() * 16); else if (a < 0.2) put('fern', x, z, 14 + r() * 22); else if (a < 0.26) put('twig' + (r() * 2 | 0), x, z, 24 + r() * 40); else if (a < 0.5) put('tufM', x, z, 3 + r() * 9); else if (a < 0.56) put('shS', x, z, 3 + r() * 7); return; }
+  if (e.tree > 0.35) { const g = n2(x * 0.011 + 7, z * 0.011 - 3) * 0.5 + 0.5; if (a < 0.03 + g * 0.05) put('dry', x, z, 10 + r() * 14); else if (a > 0.9 && g > 0.42) put('fern', x, z, 12 + r() * 20); else if (a > 0.2 && a < 0.225) put('twig' + (r() * 2 | 0), x, z, 22 + r() * 36); else if (a > 0.3 && a < 0.5) put('tufM', x, z, 3 + r() * 8); else if (a > 0.5 && a < 0.55) put('shS', x, z, 3 + r() * 7); return; }
   const v = n2(x * 0.045 - 20, z * 0.045); if (v > 0.32 && a < 0.42) { put('violet', x, z, 4.2 + r() * 4); return; } if (v < -0.34 && a < 0.45) { put('clover', x, z, 2 + r() * 5); return; }
   if (c > 0.3 && a < 0.35) { put('white', x, z, 1.7 + r() * 1.9); return; }
   if (a < 0.38) put('tufM', x, z, 2.4 + r() * r() * 11); else if (a < 0.45) put('clover', x, z, 1.4 + r() * 3.4); else if (a < 0.485) put('white', x, z, 1.6 + r() * 1.8); else if (a < 0.505) put('peb' + (r() * 4 | 0), x, z, 0.7 + r() * 2.8, 1); else if (a < 0.514) put('shS', x, z, 2.6 + r() * 6); else if (a < 0.52) put('dry', x, z, 10 + r() * 13); else if (a < 0.524) put('twig' + (r() * 2 | 0), x, z, 18 + r() * 24);
@@ -78,7 +78,7 @@ class Layer {
     else if (S.col === 'flower' || S.col === 'stem') { let p = at(0, 0); for (const t2 of [0.5, 0.94]) { const k = stemC(t2), q = at(k[0], k[1], k[2]); L.push(capsule(p, q, Math.max(0.45, s * 0.014), Math.max(0.4, s * 0.011), md)); p = q; } if (S.hr) L.push(ellipsoid(p[0], p[1] + s * 0.01, p[2], s * S.hr * 0.9, s * 0.035, s * S.hr * 0.9, 0, md)); }
     else if (S.col === 'rock' || S.col === 'peb') { if (s > 0.8) L.push(ellipsoid(x, y, z, s * 0.93, s * 0.72, s * 0.93, 0, md)); }
     else if (S.col === 'shroom') { const q = S.prof === 0 ? [0.42, 0.8, 0.17] : S.prof === 1 ? [0.31, 0.74, 0.25] : [0.55, 0.86, 0.075]; L.push(capsule(at(0, 0), at(0, 0.66), s * 0.1, s * 0.08, md)); const p = at(0, q[1]); L.push(ellipsoid(p[0], p[1], p[2], s * q[0], s * q[2], s * q[0], 0, { ...md, bounce: 1 })); }
-    else if (S.col === 'twig') L.push(capsule(at(-0.5, 0.02), at(0.5, 0.02), s * 0.026, s * 0.016, md)); else if (S.col === 'pump') L.push(ellipsoid(x, y + s * 0.37, z, s * 0.52, s * 0.38, s * 0.52, 0, md)); else if (S.col === 'cab') L.push(ellipsoid(x, y + s * 0.32, z, s * 0.4, s * 0.32, s * 0.4, 0, md));
+    else if (S.col === 'twig') L.push(capsule(at(-0.5, 0.02), at(0.5, 0.02), s * 0.026, s * 0.016, md)); else if (S.col === 'pump') L.push(ellipsoid(x, y + s * 0.37, z, s * 0.52, s * 0.38, s * 0.52, 0, md)); else if (S.col === 'cab') L.push(ellipsoid(x, y + s * 0.32, z, s * 0.5, s * 0.34, s * 0.5, 0, md)); if (it.sp === 'tomato') for (let i = 0; i < 6; i++) { const a = i * 2.1, p = at(Math.cos(a) * 0.16, 0.25 + i * 0.1, Math.sin(a) * 0.16); L.push(ellipsoid(p[0], p[1], p[2], s * 0.095, s * 0.082, s * 0.095, 0, md)); }
     it.sh = L; for (const a of L) t.shapes.push(addShape(a));
   }
   remove(it, t) { it.gone = true; if (it.m) { it.m.setMatrixAt(it.i, M.makeScale(0, 0, 0)); it.m.instanceMatrix.needsUpdate = true; } if (it.sh) for (const s of it.sh) removeShape(s); }
@@ -92,10 +92,11 @@ class Layer {
   }
 }
 export class Scatter {
-  constructor(scene, Q) {
-    this.removed = new Map(); this.big = new Layer(scene, 'g', 128, 620, 104, giant, 230); this.mid = new Layer(scene, 'm', 64, 215, 267, mid, 70); this.carpet = new Layer(scene, 'c', 16, 60, 1, null, 0); this.big.col = 190; this.mid.col = 90; this.layers = [this.big, this.mid, this.carpet]; for (const l of this.layers) l.dead = (id) => this.removed.has(id);
+  constructor(world, Q) {
+    const scene = this.root = new THREE.Group(); world.add(scene); this.removed = new Map(); this.big = new Layer(scene, 'g', 128, 620, 104, giant, 230); this.mid = new Layer(scene, 'm', 64, 215, 267, mid, 70); this.carpet = new Layer(scene, 'c', 16, 60, 1, null, 0); this.big.col = 190; this.mid.col = 90; this.layers = [this.big, this.mid, this.carpet]; for (const l of this.layers) l.dead = (id) => this.removed.has(id);
     this.carpet.gen = (tx, tz) => this.genCarpet(tx, tz); this.setQ(Q);
   }
+  show(v) { this.root.visible = v; }
   setQ(Q) { this.Q = Q; this.big.rad = Q.rBig; this.big.lod = Q.lodBig; this.mid.rad = Q.rMid; this.mid.cand = Math.round(267 * Q.dMid); this.mid.lod = Q.lodMid; this.carpet.rad = Q.rCarpet; this.big.shadow = this.mid.shadow = Q.shadow > 0; const f = (m, r) => m.forEach((k) => MAT[k].userData.u.uFadeR.value.set(r * 0.8, r)); f(['blade', 'bloom', 'rock', 'shroom', 'veg'], Q.rBig); f(['mid', 'leafMid', 'tuftMid', 'lawn', 'pebble', 'shroomS', 'twig'], Q.rMid); f(['tuft'], Q.rCarpet); for (const l of this.layers) { for (const t of l.tiles.values()) { l.shapes(t, false); for (const m of t.meshes) { m.parent?.remove(m); m.dispose(); } } l.tiles.clear(); l.re = true; } }
   genCarpet(tx, tz) { // tiny ground cover; heights interpolated from a small grid
     const s = 16, t = new Tile(tx, tz), ox = t.x = tx * s, oz = t.z = tz * s, r = rng(hash2(tx, tz, 991)), n = Math.round(s * s * this.Q.dCarpet), G = 9, st = s / (G - 1), H = new Float32Array(G * G); for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) H[j * G + i] = height(ox + i * st, oz + j * st);

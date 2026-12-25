@@ -34,12 +34,12 @@ export const U = {
   uSunDir: { value: new THREE.Vector3(-0.5, 0.6, -0.5) }, uSunCol: { value: new THREE.Color(1, 1, 1) },
   uAmbSky: { value: new THREE.Color() }, uAmbGnd: { value: new THREE.Color() },
   uFogCol: { value: new THREE.Color() }, uFogSun: { value: new THREE.Color() }, uFog: { value: new THREE.Vector4(0.00032, 0.00042, 60, 0) },
-  uWind: { value: new THREE.Vector4(0.8, 0.6, 1, 0) }, uPlayer: { value: new THREE.Vector3() }, uCamT: { value: new THREE.Vector4(0, 0, -6, 0) }, uUnder: { value: 0 },
+  uWind: { value: new THREE.Vector4(0.8, 0.6, 1, 0) }, uPlayer: { value: new THREE.Vector3() }, uShR: { value: 95 }, uCamT: { value: new THREE.Vector4(0, 0, -6, 0) }, uUnder: { value: 0 },
   uSeason: { value: new THREE.Vector4() }, uWet: { value: 0 }, uNight: { value: 0 }, uClouds: { value: 0.4 },
   uPLp: { value: Array.from({ length: NPL }, () => new THREE.Vector4()) }, uPLc: { value: Array.from({ length: NPL }, () => new THREE.Vector3()) }, uPLn: { value: 0 },
 };
 export const GLSL_COMMON = /* glsl */`
-uniform float uTime, uUnder, uWet, uNight, uClouds; uniform sampler2D uNoise, uRelief; uniform vec3 uSunDir, uSunCol, uAmbSky, uAmbGnd, uFogCol, uFogSun, uPlayer; uniform vec4 uFog, uWind, uSeason;
+uniform float uTime, uUnder, uWet, uNight, uClouds, uShR; uniform sampler2D uNoise, uRelief; uniform vec3 uSunDir, uSunCol, uAmbSky, uAmbGnd, uFogCol, uFogSun, uPlayer; uniform vec4 uFog, uWind, uSeason;
 `;
 export const GLSL_FOG = /* glsl */`
 vec3 hazeCol(vec3 dir){ float s=max(dot(dir,uSunDir),0.); return mix(uFogCol*.86,uFogSun,pow(s,6.)*.6)+uFogSun*pow(s,32.)*.15; }
@@ -85,6 +85,7 @@ vec3 meadow(vec2 p){ float a=tex(p*.0043).r, b=tex(p*.021+.3).r, c=tex(p*.0011+.
   vec3 g=mix(${gv('#47771f')},${gv('#74a02c')},smoothstep(.25,.75,a)); g=mix(g,${gv('#aeb93f')},smoothstep(.52,.95,b)*.5); g=mix(g,${gv('#3d7a38')},smoothstep(.55,.9,c)*.45);
   g=mix(g,mix(${gv('#c98a2b')},${gv('#b9a13a')},b),uSeason.x*smoothstep(.2,.8,a+b*.4)*.75); g=mix(g,${gv('#8b8f55')},uSeason.y*.5); return g; }
 vec3 autumn(vec3 c, float r){ vec3 a=mix(${gv('#d98a24')},${gv('#b94a1f')},r); float l=dot(c,vec3(.3,.6,.1)); return mix(c,a*(l*2.2+.25),uSeason.x*smoothstep(.15,.6,r+uSeason.x*.35)*.8); }
+float indoors(vec3 p){ return step(abs(p.x),699.)*step(abs(p.z+2430.),429.)*step(p.y,432.)*step(17.,p.y+2.); }
 float dapple(vec3 wp){ vec2 p=wp.xz-uSunDir.xz/max(uSunDir.y,.25)*wp.y; float cl=tex(p*.00038+uTime*.0011).r; float c=1.-uClouds*.75*smoothstep(.42,.7,cl);
   ${o.dapple ? 'float n=tex(p*.0062+vec2(uTime*.0009,0.)).r*.65+tex(p*.017-vec2(uTime*.0014)).r*.35; c*=mix(1.,smoothstep(.36,.56,n),.42);' : ''} return c; }
 `;
@@ -136,7 +137,8 @@ const K = {
   tile: `vec2 u=abs(vONor.y)>.5?vOPos.xz:vec2(vOPos.x+vOPos.z,vOPos.y); vec2 g=abs(fract(u*uDet)-.5); float ln=smoothstep(.488,.476,max(g.x,g.y)); vec4 n=tri(vOPos*.01,vONor); float id=fract(sin(dot(floor(u*uDet),vec2(12.9,78.2)))*43758.5); diffuseColor.rgb*=mix(.55,1.,ln)*(.9+.12*id)*(.92+.14*n.r);`,
   plank: `vec2 u=abs(vONor.y)>.5?vOPos.xz:vec2(vOPos.x+vOPos.z,vOPos.y); float c=u.y*uDet; float id=floor(c); vec2 q=vec2(u.x*uDet*.16+id*.37,fract(c)); float ln=smoothstep(0.,.03,q.y)*smoothstep(1.,.97,q.y)*smoothstep(0.,.006,abs(fract(q.x)-.5)); vec4 n=tex(vec2(u.x*.0016,u.y*.02)+id*.17); diffuseColor.rgb*=mix(.4,1.,ln)*(.78+.3*fract(sin(id*91.7+floor(q.x-.5)*7.)*437.))*(.8+.35*n.a);`,
   brick: `vec2 u=vec2(vOPos.x+vOPos.z,vOPos.y)*uDet; u.x*=.45; u.x+=step(1.,mod(u.y,2.))*.5; vec2 f=fract(u); float ln=smoothstep(0.,.05,f.x)*smoothstep(1.,.95,f.x)*smoothstep(0.,.1,f.y)*smoothstep(1.,.9,f.y); vec4 n=tri(vOPos*.02,vONor); float id=fract(sin(dot(floor(u),vec2(12.9,78.2)))*43758.5); diffuseColor.rgb=mix(vec3(.55,.5,.43),diffuseColor.rgb*(.75+.45*id),ln)*(.8+.3*n.r); relief(vOPos*.03,vONor,uBump);`,
-  siding: `float c=vOPos.y*uDet; float f=fract(c); vec4 n=tri(vOPos*.008,vONor); diffuseColor.rgb*=mix(.6,1.,smoothstep(0.,.1,f))*(.94+.1*f)*(.92+.12*n.r);`,
+  shroom: `float up=abs(WN.y), sd=1.-smoothstep(.35,.7,up); vec4 n=tri(vWPos*vec3(.07,.006,.07),WN), m=tri(vWPos*.035,WN), f=tri(vWPos*.16,WN); diffuseColor.rgb*=mix((.84+.2*m.r)*(.93+.1*f.r),mix(.62,1.12,smoothstep(.25,.75,n.r))*(.92+.12*f.g),sd); diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.62,.72,.46),smoothstep(.55,.8,m.r)*sd*.55); relief(vWPos*vec3(.07,.006,.07),WN,.5*sd); relief(vWPos*.035,WN,.28); gTrans=diffuseColor.rgb*.75;`,
+  siding: `if(indoors(vWPos)>.5){ float u=(abs(WN.x)>.5?vWPos.z:vWPos.x), v=vWPos.y-16.; vec4 n=tri(vWPos*.02,vONor); vec3 w=vWPos.z>-2430.?vec3(.80,.66,.42):vec3(.42,.58,.62); w*=mix(1.,.9,smoothstep(.44,.5,abs(fract(u/24.)-.5))); float dado=step(v,92.); w=mix(w,vec3(.82,.78,.68)*mix(.72,1.,smoothstep(0.,.05,abs(fract(u/16.)-.5))),dado); w*=mix(.55,1.,smoothstep(0.,2.5,abs(v-92.))); diffuseColor.rgb=w*(.93+.1*n.r); } else { float c=vOPos.y*uDet; float f=fract(c); vec4 n=tri(vOPos*.008,vONor); diffuseColor.rgb*=mix(.6,1.,smoothstep(0.,.1,f))*(.94+.1*f)*(.92+.12*n.r); }`,
   cavewall: ``, ground: ``,
 };
 const GROUND = /* glsl */`
@@ -167,11 +169,11 @@ const CAVEWALL = /* glsl */`
   if(vAbove>.05) discard;
   vec4 n=tri(vWPos*.011,vONor), m=tri(vWPos*.05+.2,vONor), f=tri(vWPos*.2,vONor); float strat=sin(vWPos.y*.35+n.r*5.)*.5+.5;
   vec3 dirt=mix(${gv('#6b4226')},${gv('#b37a45')},n.r*.55+m.r*.45); dirt*=mix(.8,1.08,strat)*(.84+.3*f.r); dirt=mix(dirt,${gv('#cbb08a')},smoothstep(.5,.62,f.g)*.35*step(.55,m.r));
-  vec3 rock=mix(${gv('#3c4760')},${gv('#77809a')},n.r*.5+m.a*.5)*mix(.65,1.,smoothstep(0.,.2,m.g)); rock=mix(rock,${gv('#57b7c9')},smoothstep(.72,.9,m.a)*.35);
+  vec3 rock=mix(${gv('#3c4760')},${gv('#77809a')},n.r*.5+m.a*.5)*mix(.65,1.,smoothstep(0.,.2,m.g)); rock=mix(rock,${gv('#57b7c9')},smoothstep(.9,.985,m.a)*.4);
   vec3 webs=mix(${gv('#3a3340')},${gv('#6d6272')},n.r*.5+m.r*.5); vec3 conc=mix(${gv('#5f665c')},${gv('#959a88')},n.r*.6+m.r*.4)*mix(.6,1.,smoothstep(.0,.03,abs(fract(vWPos.z/120.)-.5))); conc=mix(conc,${gv('#4f6b35')},smoothstep(.45,.75,m.r)*step(vWPos.y,-88.)*.8);
   vec3 col=dirt; col=mix(col,rock,vZone.x); col=mix(col,webs,vZone.y); col=mix(col,conc,vZone.z); diffuseColor.rgb=col; relief(vWPos*.011,vONor,mix(.8,.2,vZone.z)); relief(vWPos*.05+.2,vONor,mix(.7,.35,vZone.z)); relief(vWPos*.2,vONor,.35);
   gUnder=smoothstep(-1.,-26.,vAbove); gSun=1.-smoothstep(-2.,-16.,vAbove); gAO=.75+.35*n.r; gSpec=vZone.x*.8+vZone.z*.5;
-  gEmis+=vZone.x*vec3(.03,.16,.2)*smoothstep(.78,.95,m.a)*1.4;
+  gEmis+=vZone.x*vec3(.03,.16,.2)*smoothstep(.92,.99,m.a)*1.5;
 `;
 
 const D = { kind: 'plain', color: '#ffffff', trans: 0, rim: 0.35, spec: 0.12, gloss: 24, det: 0.05, bump: 0.4, moss: 0, wind: 0, side: THREE.FrontSide };
@@ -190,16 +192,16 @@ export function toon(opt = {}) {
         #ifdef HAS_UV\n vTUv=uv;\n #else\n vTUv=vec2(.5,1.);\n #endif
         ${o.ground ? 'vW1=aW1; vW2=aW2; vHole=aHole; vWater=aWater;' : ''}${o.cave ? 'vAbove=aAbove; vZone=aZone;' : ''}`);
     const look = o.ground ? GROUND : o.cave ? CAVEWALL : K[o.kind] || K.plain;
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uDet,uBump,uMoss,uHoleOn;${o.fade ? ' uniform vec4 uCamT;' : ''}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uDet,uBump,uMoss,uHoleOn;${o.fade || o.cam ? ' uniform vec4 uCamT;' : ''}`)
       .replace('#include <lights_lambert_pars_fragment>', FRAG_PARS(o) + GLSL_FOG + LAMBERT)
-      .replace('#include <color_fragment>', `#include <color_fragment>\n ${o.fade ? 'if(uCamT.w>.01){ vec3 cp=-vViewPosition; float ct=clamp(dot(cp,uCamT.xyz)/dot(uCamT.xyz,uCamT.xyz),0.,1.); float cd=length(cp-uCamT.xyz*ct); float ck=(1.-smoothstep(.35,1.25,cd))*(1.-smoothstep(.72,.92,ct))+(1.-smoothstep(.5,2.2,length(cp))); float bn=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); if(bn<ck*uCamT.w*.94) discard; }' : ''} gAO*=vAO; gUnder=${o.under ? '1.' : o.dyn ? 'uUnder' : '0.'}; gSun=1.-gUnder; vec3 WN=inverseTransformDirection(normalize(vNormal),viewMatrix); { ${look} } gAO*=vAO; if(gUnder<.5) gSun*=dapple(vWPos);
+      .replace('#include <color_fragment>', `#include <color_fragment>\n ${o.fade || o.cam ? 'if(uCamT.w>.01){ vec3 cp=-vViewPosition; float ct=clamp(dot(cp,uCamT.xyz)/dot(uCamT.xyz,uCamT.xyz),0.,1.); float cd=length(cp-uCamT.xyz*ct); float ck=(1.-smoothstep(.35,1.25,cd))*(1.-smoothstep(.72,.92,ct))+(1.-smoothstep(.5,2.2,length(cp))); float bn=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); if(bn<ck*uCamT.w*.94) discard; }' : ''} gAO*=vAO; gUnder=${o.under ? '1.' : o.dyn ? 'uUnder' : '0.'}; gSun=1.-gUnder; vec3 WN=inverseTransformDirection(normalize(vNormal),viewMatrix); { ${look} } gAO*=vAO; if(gUnder<.5){ float ih=indoors(vWPos); gSun*=mix(dapple(vWPos),mix(1.,.16,smoothstep(uShR*.5,uShR*.95,distance(vWPos,uPlayer))),ih); }
         ${o.snow !== false && !o.ground && !o.cave ? 'if(uSeason.y>.01){ float sn=smoothstep(.35,.75,abs(WN.y)*(.55+tex(vWPos.xz*.03).r*.7))*uSeason.y*(1.-gUnder); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.84,.9,.98),sn*.85); }' : ''}`)
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n { vec3 wn0=inverseTransformDirection(normal,viewMatrix); gGrad-=wn0*dot(gGrad,wn0); normal=normalize(normal-(viewMatrix*vec4(gGrad,0.)).xyz); }')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance+=gEmis+uEmis;')
       .replace('#include <fog_fragment>', `gl_FragColor.rgb=applyHaze(gl_FragColor.rgb,vWPos);`);
   };
   m.defines = { ...(m.defines || {}), ...(o.nouv ? {} : { HAS_UV: 1 }) };
-  m.customProgramCacheKey = () => JSON.stringify([o.kind, o.wind, o.windY, o.push, o.ao, o.dapple, o.under, o.dyn, o.nouv, o.snow, !!o.fade]);
+  m.customProgramCacheKey = () => JSON.stringify([o.kind, o.wind, o.windY, o.push, o.ao, o.dapple, o.under, o.dyn, o.nouv, o.snow, !!o.fade, !!o.cam]);
   return m;
 }
 // shadow pass that moves with the wind

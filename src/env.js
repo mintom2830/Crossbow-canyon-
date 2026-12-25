@@ -6,8 +6,8 @@ import { lerp, smooth, sat, clamp } from './util.js';
 const c = (h) => new THREE.Color(h);
 // keyed by sun height: night, dusk, golden, day
 const PAL = {
-  sun: [c('#7fa0ff'), c('#ff7a3c'), c('#ffc06a'), c('#ffe7b4')], sunI: [1.05, 1.2, 3.5, 4.5],
-  sky: [c('#223a78'), c('#7a6cae'), c('#9fc0e8'), c('#a6d2f6')], gnd: [c('#141d33'), c('#4b3c4c'), c('#7d7440'), c('#8a9a52')], ambI: [1.0, 0.85, 1.0, 1.2],
+  sun: [c('#7fa0ff'), c('#ff7a3c'), c('#ffc06a'), c('#ffe7b4')], sunI: [1.05, 2.7, 3.6, 4.5],
+  sky: [c('#223a78'), c('#7a6cae'), c('#9fc0e8'), c('#a6d2f6')], gnd: [c('#141d33'), c('#4b3c4c'), c('#7d7440'), c('#8a9a52')], ambI: [1.0, 1.05, 1.05, 1.2],
   fog: [c('#1b2f5e'), c('#c98a8c'), c('#d9d7b0'), c('#c4e2ea')], fogSun: [c('#3a5aa8'), c('#ff9a58'), c('#ffdf9a'), c('#ffedb8')],
   zen: [c('#070d26'), c('#3b4a8f'), c('#3f8fe0'), c('#2f8ff0')], hor: [c('#24407c'), c('#ff9e76'), c('#ffe0a6'), c('#c9ecfb')],
 };
@@ -54,5 +54,5 @@ vec3 skyFull(vec3 d){ vec3 c=skyBase(d); float s=max(dot(d,uSunDir),0.);
 `;
 export function skyMesh(env, GLSL_FOG) {
   const m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { ...U, ...env.skyU }, vertexShader: 'varying vec3 vD; void main(){ vD=position; vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.); gl_Position=p.xyww; }', fragmentShader: GLSL_COMMON + GLSL_FOG + GLSL_SKY + 'varying vec3 vD; void main(){ gl_FragColor=vec4(min(skyFull(normalize(vD))*(1.-uUnder),vec3(24.)),1.); }' });
-  const s = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), m); s.frustumCulled = false; s.renderOrder = 50; return s;
+  const s = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), m); s.frustumCulled = false; s.renderOrder = 50; env.dome = s; return s;
 }
