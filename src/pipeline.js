@@ -43,7 +43,7 @@ export class Pipeline {
   setQ(Q) { this.Q = Q; this.final.defines = {}; if (Q.dof) this.final.defines.DOF = 1; if (Q.ink) this.final.defines.INK = '1.0'; this.final.needsUpdate = true; this.size(this.w || 2, this.h || 2, true); }
   size(w, h, force) {
     w = Math.max(2, Math.round(w)); h = Math.max(2, Math.round(h)); if (!force && w === this.w && h === this.h) return; this.w = w; this.h = h; this.all?.forEach((t) => t.dispose());
-    const T = THREE.HalfFloatType, rt = (a, b, o = {}) => new THREE.WebGLRenderTarget(Math.max(1, a | 0), Math.max(1, b | 0), { type: T, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, ...o });
+    const small = this.small ??= !!this.r.getContext().getExtension('EXT_color_buffer_float'), rt = (a, b, o = {}) => new THREE.WebGLRenderTarget(Math.max(1, a | 0), Math.max(1, b | 0), { type: THREE.HalfFloatType, ...(small ? { format: THREE.RGBFormat, internalFormat: 'R11F_G11F_B10F' } : {}), depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, ...o }); // half the memory traffic of RGBA16F
     const dt = new THREE.DepthTexture(w, h, THREE.UnsignedIntType); this.main = rt(w, h, { depthBuffer: true, depthTexture: dt, samples: this.Q.msaa || 0 }); this.fx = rt(w, h, { depthBuffer: true });
     this.half = this.Q.dof ? rt(w / 2, h / 2) : null; this.half2 = this.Q.dof ? rt(w / 4, h / 4) : null; this.dn = []; this.upT = []; for (let i = 1; i <= this.Q.bloomN; i++) { this.dn.push(rt(w >> i, h >> i)); this.upT.push(rt(w >> i, h >> i)); }
     this.ra = rt(w / 4, h / 4); this.rb = rt(w / 4, h / 4); this.all = [this.main, this.fx, this.half, this.half2, ...this.dn, ...this.upT, this.ra, this.rb].filter(Boolean);

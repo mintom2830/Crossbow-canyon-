@@ -2,7 +2,7 @@
 // Near ones crawl on real surfaces, distant ones run a cheap plan so the world keeps going without you.
 import * as THREE from 'three';
 import { G, emit, toast, sfx } from './g.js';
-import { MODEL, draw, seatPos, setFar } from './critters.js';
+import { MODEL, draw, seatPos, setFar, crowd } from './critters.js';
 import { SP, stemC, bladeCurve } from './flora.js';
 import { height, hillPath, TRAILS, HILL, NEST2, POND, pondR, R, streamAt, waterAt, BEDS, TREES } from './layout.js';
 import { ROOMS, ANT_NAV } from './caves.js';
@@ -116,7 +116,7 @@ export class Eco {
     if (this.war) this.warTick(dt);
   }
   show(c, cam, und) {
-    if (c.gone || c.hidden) return; if (c.cave ? !und && c.kind !== 'ant' : und && c.y > height(c.x, c.z) - 1) { if (c.pd > 60) return; } const d = Math.hypot(c.x - cam.x, c.y - cam.y, c.z - cam.z), sz = MODEL[c.model || c.kind].len * c.scale, lim = 60 + sz * 26; if (d > lim) return; { const q = this.Q?.critK ?? 1; setFar(d > (66 + sz * 3.6) * q); } const m = c.model ? { ...c, kind: c.model } : c; if (c.model) { c.proxy = c.proxy || {}; Object.assign(c.proxy, c, { kind: c.model, hist: c.proxy.hist }); draw(c.proxy, d, G.t, GY); if (d < 300) this.gurgleFace(c); return; } if (c.flash > 0) { c.flash -= c.dt * 5; const t = c.tint; c.tint = [1.8, 1.4, 1.1]; draw(c, d, G.t, GY); c.tint = t; } else draw(m, d, G.t, GY);
+    if (c.gone || c.hidden) return; if (c.cave ? !und && c.kind !== 'ant' : und && c.y > height(c.x, c.z) - 1) { if (c.pd > 60) return; } const d = Math.hypot(c.x - cam.x, c.y - cam.y, c.z - cam.z), sz = MODEL[c.model || c.kind].len * c.scale, lim = 60 + sz * 26; if (d > lim) return; { const q = this.Q?.critK ?? 1; setFar(d > (66 + sz * 3.6) * q); if (d > (95 + sz * 5) * q && !c.model && !c.carry && !(c.flash > 0) && crowd(c)) return; } const m = c.model ? { ...c, kind: c.model } : c; if (c.model) { c.proxy = c.proxy || {}; Object.assign(c.proxy, c, { kind: c.model, hist: c.proxy.hist }); draw(c.proxy, d, G.t, GY); if (d < 300) this.gurgleFace(c); return; } if (c.flash > 0) { c.flash -= c.dt * 5; const t = c.tint; c.tint = [1.8, 1.4, 1.1]; draw(c, d, G.t, GY); c.tint = t; } else draw(m, d, G.t, GY);
     if (c.pal && c.pd < 60 && Math.random() < 0.002) this.heart(c, 1);
   }
   gurgleFace(c) { const s = c.scale, h = c.hv; for (const q of [-1, 1]) { const x = c.x + h.x * 3.4 * s + h.z * q * 1.5 * s, z = c.z + h.z * 3.4 * s - h.x * q * 1.5 * s; G.props.star(x, c.y + 5.4 * s, z, 5, [0.75, 0.7, 0.12]); } }

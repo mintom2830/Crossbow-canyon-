@@ -1,7 +1,7 @@
 // Streams vegetation tiles in rings around the camera and gives nearby plants real collision.
 import * as THREE from 'three';
 import { SP, MAT, bladeCurve, stemC } from './flora.js';
-import { windDepth } from './materials.js';
+import { windDepth, toon } from './materials.js';
 import { height, trailDist, streamAt, pondR, regW, boxW, R, POND, HILL, HOUSE, ST, BEDS, POT, TREES, FENCE_Z } from './layout.js';
 import { hasCave, cave } from './caves.js';
 import { addShape, removeShape, capsule, ellipsoid, sphere } from './physics.js';
@@ -56,18 +56,43 @@ function mid(e, r, put) {
   if (a < 0.38) put('tufM', x, z, 2.4 + r() * r() * 11); else if (a < 0.45) put('clover', x, z, 1.4 + r() * 3.4); else if (a < 0.485) put('white', x, z, 1.6 + r() * 1.8); else if (a < 0.505) put('peb' + (r() * 4 | 0), x, z, 0.7 + r() * 2.8, 1); else if (a < 0.514) put('shS', x, z, 2.6 + r() * 6); else if (a < 0.52) put('dry', x, z, 10 + r() * 13); else if (a < 0.524) put('twig' + (r() * 2 | 0), x, z, 18 + r() * 24);
 }
 
-class Tile { constructor(tx, tz) { this.tx = tx; this.tz = tz; this.items = []; this.meshes = []; this.lod = -1; this.shapes = null; } }
+// One draw call per plant shape: nearby tiles pour their ready-made matrices into it whenever the view changes.
+const DUMMY = new THREE.Sphere(new THREE.Vector3(), 1e9);
+class Batch {
+  constructor(parent, geo, mat, cap, depth) { const m = this.m = new THREE.InstancedMesh(geo, mat, cap); m.count = 0; m.visible = false; m.frustumCulled = false; m.boundingSphere = DUMMY; m.matrixAutoUpdate = false; m.receiveShadow = !depth; m.castShadow = !!depth; if (depth && depth !== 1) m.customDepthMaterial = depth; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); parent.add(m); this.cap = cap; this.n = 0; }
+  add(a, n) { if (!n) return; if (this.n + n > this.cap) { this.cap = Math.ceil((this.n + n) * 1.5); const o = this.m.instanceMatrix, q = new THREE.InstancedBufferAttribute(new Float32Array(this.cap * 16), 16); q.array.set(o.array.subarray(0, this.n * 16)); q.setUsage(THREE.DynamicDrawUsage); this.m.dispose(); this.m.instanceMatrix = q; } this.m.instanceMatrix.array.set(n * 16 === a.length ? a : a.subarray(0, n * 16), this.n * 16); this.n += n; }
+  end() { const m = this.m; m.count = this.n; m.visible = this.n > 0; if (this.n) { m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, this.n * 16); m.instanceMatrix.needsUpdate = true; } this.n = 0; }
+}
+// plants away from the camera never need the see-through dither, which lets the graphics card skip hidden pixels
+const plainMat = (m) => { if (m.userData.far) return m.userData.far; const f = toon({ ...m.userData.o, nocam: 1, far: 1 }); f.userData.u.uFadeR = m.userData.u.uFadeR; return (m.userData.far = f); };
+const depthMat = (m) => (m.userData.o.wind ? m.userData.dm || (m.userData.dm = windDepth(m)) : 1);
+
+class Tile { constructor(tx, tz) { this.tx = tx; this.tz = tz; this.items = []; this.sets = []; this.shapes = null; } }
+const FR = new THREE.Frustum(), WC = new THREE.PerspectiveCamera(), PM = new THREE.Matrix4(), DIR = new THREE.Vector3(), BS = new THREE.Sphere();
 class Layer {
-  constructor(scene, name, size, rad, cand, rule, lod) { Object.assign(this, { scene, name, size, rad, cand, rule, lod }); this.tiles = new Map(); this.q = []; this.ox = 1e9; }
-  gen(tx, tz) {
-    const t = new Tile(tx, tz), s = this.size, r = rng(hash2(tx, tz, this.name.charCodeAt(0) * 77)), ox = tx * s, oz = tz * s; let n = 0; const seen = new Set();
+  constructor(scene, shade, name, size, rad, cand, rule, lod) { Object.assign(this, { scene, shade, name, size, rad, cand, rule, lod }); this.tiles = new Map(); this.q = []; this.ox = 1e9; this.B = new Map(); this.lp = new THREE.Vector3(1e9, 0, 0); this.ld = new THREE.Vector3(); this.dirty = true; this.job = null; }
+  begin(tx, tz) {
+    const t = new Tile(tx, tz), s = this.size, r = rng(hash2(tx, tz, this.name.charCodeAt(0) * 77)); let n = 0; const seen = new Set(); t.x = tx * s; t.z = tz * s;
     const put = (sp, x, z, sc, sink, key, yaw, lean) => { const id = `${this.name}${tx},${tz},${key || n++}`; if (key) { if (seen.has(key)) return; seen.add(key); } if (this.dead(id)) return; const y = height(x, z); if (hasCave(x, y, z) && cave(x, y - 2, z) < 3) return; t.items.push({ sp, x, y: y - (sink ? sc * 0.22 : sp[0] === 'b' ? 1.2 : 0.12), z, s: sc, yaw: yaw ?? r() * TAU, lean: lean ?? (sink ? (r() - 0.5) * 0.5 : (r() - 0.5) * 0.16), id, hp: SP[sp].hp }); };
-    for (let i = 0; i < this.cand; i++) { const x = ox + r() * s, z = oz + r() * s; this.rule(envAt(x, z), r, put); } t.x = ox; t.z = oz; return t;
+    return { t, i: 0, r, put };
   }
-  mat(it, t) { QY.setFromEuler(EU.set(0, it.yaw, 0)); Q.setFromEuler(EU.set(it.sp === 'dry' ? it.lean * 2 : 0, 0, -it.lean)); QY.multiply(Q); P.set(it.x - t.x, it.y - t.y, it.z - t.z); SC.setScalar(it.s); return M.compose(P, QY, SC); }
-  mesh(t, lod) {
-    for (const m of t.meshes) { this.scene.remove(m); m.dispose(); } t.meshes.length = 0; t.lod = lod; if (!t.items.length) return; const by = new Map(); let lo = 1e9, hi = -1e9; for (const it of t.items) { it.m = null; if (it.gone || (lod && this.name === 'm' && it.s < 2.6)) continue; let l = by.get(it.sp); if (!l) by.set(it.sp, l = []); l.push(it); lo = Math.min(lo, it.y); hi = Math.max(hi, it.y + it.s); }
-    t.y = t.items[0].y; for (const [sp, l] of by) { const S = SP[sp], m = new THREE.InstancedMesh(lod && S.lo ? S.lo : S.geo, S.mat, l.length); l.forEach((it, i) => { m.setMatrixAt(i, this.mat(it, t)); it.i = i; it.m = m; }); m.position.set(t.x, t.y, t.z); m.updateMatrix(); m.matrixAutoUpdate = false; m.boundingSphere = new THREE.Sphere(new THREE.Vector3(this.size / 2, (lo + hi) / 2 - t.y, this.size / 2), Math.hypot(this.size * 0.75, (hi - lo) / 2) + (hi - lo) * 0.3); m.castShadow = S.cast && !lod && this.shadow; m.receiveShadow = true; if (S.mat.userData.o.wind) m.customDepthMaterial = S.mat.userData.dm || (S.mat.userData.dm = windDepth(S.mat)); this.scene.add(m); t.meshes.push(m); }
+  work(j, until) { const s = this.size, { t, r, put } = j; while (j.i < this.cand) { const x = t.x + r() * s, z = t.z + r() * s; this.rule(envAt(x, z), r, put); if (!(++j.i & 7) && performance.now() > until) return j.i >= this.cand; } return true; }
+  mat(it) { QY.setFromEuler(EU.set(0, it.yaw, 0)); Q.setFromEuler(EU.set(it.sp === 'dry' ? it.lean * 2 : 0, 0, -it.lean)); QY.multiply(Q); P.set(it.x, it.y, it.z); SC.setScalar(it.s); return M.compose(P, QY, SC); }
+  pack(t) {
+    const by = new Map(); let lo = 1e9, hi = -1e9; t.sets.length = 0; for (const it of t.items) { it.set = null; if (it.gone) continue; let l = by.get(it.sp); if (!l) by.set(it.sp, l = []); l.push(it); if (it.y < lo) lo = it.y; if (it.y + it.s > hi) hi = it.y + it.s; }
+    for (const [sp, l] of by) { if (this.name === 'm') l.sort((a, b) => b.s - a.s); const set = { sp, n: l.length, far: l.length, a: new Float32Array(l.length * 16) }; l.forEach((it, i) => { this.mat(it).toArray(set.a, i * 16); it.set = set; it.i = i; }); if (this.name === 'm') { let k = l.length; while (k && l[k - 1].s < 2.6) k--; set.far = k; } t.sets.push(set); }
+    if (lo > hi) lo = hi = 0; t.cx = t.x + this.size / 2; t.cz = t.z + this.size / 2; t.cy = (lo + hi) / 2; t.br = Math.hypot(this.size * 0.75, (hi - lo) / 2) + (hi - lo) * 0.3; this.dirty = true;
+  }
+  batch(sp, k) { const id = sp + k; let b = this.B.get(id); if (!b) { const S = SP[sp], cap = this.name === 'c' ? 4096 : 128; b = k === 'n' ? new Batch(this.scene, S.geo, S.mat, cap) : k === 'h' ? new Batch(this.scene, S.geo, plainMat(S.mat), cap) : k === 'l' ? new Batch(this.scene, S.lo || S.geo, plainMat(S.mat), cap) : new Batch(this.shade, S.sh || S.lo || S.geo, S.mat, cap, depthMat(S.mat)); this.B.set(id, b); } return b; }
+  // refill the draw calls from the tiles in view (plus a margin, so small turns cost nothing)
+  fill(cam, sc) {
+    const c = cam.position; cam.getWorldDirection(DIR); const mv = this.name === 'g' ? 8 : this.name === 'm' ? 4 : 2; if (!this.dirty && c.distanceToSquared(this.lp) < mv * mv && DIR.dot(this.ld) > 0.9965) return false; this.dirty = false; this.lp.copy(c); this.ld.copy(DIR);
+    WC.fov = Math.min(150, cam.fov + 12); WC.aspect = cam.aspect * 1.06; WC.near = 0.1; WC.far = 5000; WC.updateProjectionMatrix(); FR.setFromProjectionMatrix(PM.multiplyMatrices(WC.projectionMatrix, cam.matrixWorldInverse));
+    const L = this.vis || (this.vis = []); L.length = 0; for (const t of this.tiles.values()) if (t.sets.length) { t.vd = hyp(t.cx - c.x, t.cz - c.z); L.push(t); } L.sort((a, b) => a.vd - b.vd); const half = this.size * 0.71, nr = this.near, lo = this.lod;
+    for (const t of L) {
+      BS.center.set(t.cx, t.cy, t.cz); BS.radius = t.br + mv; if (FR.intersectsSphere(BS)) { const k = t.vd - half < nr ? 'n' : lo && t.vd > lo ? 'l' : 'h'; for (const s of t.sets) this.batch(s.sp, k).add(s.a, k === 'l' ? s.far : s.n); }
+      if (sc && this.shadow && hyp(t.cx - sc.x, t.cz - sc.z) < (this.name === 'm' ? sc.r * 0.5 : sc.r + half)) for (const s of t.sets) if (SP[s.sp].cast) this.batch(s.sp, 's').add(s.a, s.far); }
+    for (const b of this.B.values()) b.end(); return true;
   }
   shapes(t, on) {
     if (on && !t.shapes) { t.shapes = []; for (const it of t.items) if (!it.gone) this.shape(t, it); } else if (!on && t.shapes) { for (const s of t.shapes) removeShape(s); t.shapes = null; for (const it of t.items) it.sh = null; }
@@ -81,29 +106,31 @@ class Layer {
     else if (S.col === 'twig') L.push(capsule(at(-0.5, 0.02), at(0.5, 0.02), s * 0.026, s * 0.016, md)); else if (S.col === 'pump') L.push(ellipsoid(x, y + s * 0.37, z, s * 0.52, s * 0.38, s * 0.52, 0, md)); else if (S.col === 'cab') L.push(ellipsoid(x, y + s * 0.32, z, s * 0.5, s * 0.34, s * 0.5, 0, md)); if (it.sp === 'tomato') for (let i = 0; i < 6; i++) { const a = i * 2.1, p = at(Math.cos(a) * 0.16, 0.25 + i * 0.1, Math.sin(a) * 0.16); L.push(ellipsoid(p[0], p[1], p[2], s * 0.095, s * 0.082, s * 0.095, 0, md)); }
     it.sh = L; for (const a of L) t.shapes.push(addShape(a));
   }
-  remove(it, t) { it.gone = true; if (it.m) { it.m.setMatrixAt(it.i, M.makeScale(0, 0, 0)); it.m.instanceMatrix.needsUpdate = true; } if (it.sh) for (const s of it.sh) removeShape(s); }
+  remove(it, t) { it.gone = true; if (it.set) { it.set.a.fill(0, it.i * 16, it.i * 16 + 16); this.dirty = true; } if (it.sh) for (const s of it.sh) removeShape(s); }
   dead() { return false; }
   update(c, budget) {
     const s = this.size, R0 = this.rad, tx = Math.floor(c.x / s), tz = Math.floor(c.z / s), k = Math.ceil(R0 / s);
-    if (tx !== this.ox || tz !== this.oz || this.re) { this.ox = tx; this.oz = tz; this.re = false; this.q.length = 0; for (let i = -k; i <= k; i++) for (let j = -k; j <= k; j++) { const X = tx + i, Z = tz + j, d = hyp((X + 0.5) * s - c.x, (Z + 0.5) * s - c.z); if (d < R0 + s * 0.7 && !this.tiles.has(X + ',' + Z)) this.q.push([d, X, Z]); } this.q.sort((a, b) => b[0] - a[0]);
-      for (const [key, t] of this.tiles) { const d = hyp((t.tx + 0.5) * s - c.x, (t.tz + 0.5) * s - c.z); t.d = d; if (d > R0 + s * 1.7) { this.shapes(t, false); for (const m of t.meshes) { this.scene.remove(m); m.dispose(); } this.tiles.delete(key); } } }
-    const t0 = performance.now(); while (this.q.length && performance.now() - t0 < budget) { const [d, X, Z] = this.q.pop(), t = this.gen(X, Z); t.d = d; this.tiles.set(X + ',' + Z, t); this.mesh(t, this.lod && d > this.lod ? 1 : 0); }
-    if (this.lod || this.col) for (const t of this.tiles.values()) { const d = hyp((t.tx + 0.5) * s - c.x, (t.tz + 0.5) * s - c.z); if (this.col) { if (!t.shapes && d < this.col) this.shapes(t, true); else if (t.shapes && d > this.col * 1.3) this.shapes(t, false); } if (this.lod) { const want = d > this.lod * (t.lod ? 0.92 : 1.08) ? 1 : 0; if (want !== t.lod && performance.now() - t0 < budget * 2) this.mesh(t, want); } }
+    if (tx !== this.ox || tz !== this.oz || this.re) { this.ox = tx; this.oz = tz; this.re = false; this.q.length = 0; const jt = this.job?.t; for (let i = -k; i <= k; i++) for (let j = -k; j <= k; j++) { const X = tx + i, Z = tz + j, d = hyp((X + 0.5) * s - c.x, (Z + 0.5) * s - c.z); if (d < R0 + s * 0.7 && !this.tiles.has(X + ',' + Z) && !(jt && jt.tx === X && jt.tz === Z)) this.q.push([d, X, Z]); } this.q.sort((a, b) => b[0] - a[0]);
+      for (const [key, t] of this.tiles) { const d = hyp((t.tx + 0.5) * s - c.x, (t.tz + 0.5) * s - c.z); t.d = d; if (d > R0 + s * 1.7) { this.shapes(t, false); this.tiles.delete(key); this.dirty = true; } } }
+    const until = performance.now() + budget; while ((this.job || this.q.length) && performance.now() < until) { if (!this.job) { const [, X, Z] = this.q.pop(); this.job = this.begin(X, Z); } const j = this.job; if (!this.work(j, until)) break; this.job = null; const t = j.t; t.d = hyp((t.tx + 0.5) * s - c.x, (t.tz + 0.5) * s - c.z); this.tiles.set(t.tx + ',' + t.tz, t); this.pack(t); }
+    if (this.col) for (const t of this.tiles.values()) { const d = t.d = hyp((t.tx + 0.5) * s - c.x, (t.tz + 0.5) * s - c.z); if (!t.shapes && d < this.col) { this.shapes(t, true); if (d > s && performance.now() > until) break; } else if (t.shapes && d > this.col * 1.3) this.shapes(t, false); }
   }
 }
 export class Scatter {
-  constructor(world, Q) {
-    const scene = this.root = new THREE.Group(); world.add(scene); this.removed = new Map(); this.big = new Layer(scene, 'g', 128, 620, 104, giant, 230); this.mid = new Layer(scene, 'm', 64, 215, 267, mid, 70); this.carpet = new Layer(scene, 'c', 16, 60, 1, null, 0); this.big.col = 190; this.mid.col = 90; this.layers = [this.big, this.mid, this.carpet]; for (const l of this.layers) l.dead = (id) => this.removed.has(id);
-    this.carpet.gen = (tx, tz) => this.genCarpet(tx, tz); this.setQ(Q);
+  constructor(world, shade, Q) {
+    const scene = this.root = new THREE.Group(); world.add(scene); this.removed = new Map(); this.big = new Layer(scene, shade, 'g', 128, 620, 104, giant, 230); this.mid = new Layer(scene, shade, 'm', 64, 215, 267, mid, 70); this.carpet = new Layer(scene, shade, 'c', 16, 60, 1, null, 0); this.big.col = 190; this.mid.col = 90; this.big.near = 24; this.mid.near = 4; this.carpet.near = 6; this.layers = [this.big, this.mid, this.carpet]; for (const l of this.layers) l.dead = (id) => this.removed.has(id);
+    this.carpet.begin = (tx, tz) => ({ t: this.genCarpet(tx, tz) }); this.carpet.work = () => true; this.setQ(Q);
   }
   show(v) { this.root.visible = v; }
-  setQ(Q) { this.Q = Q; this.big.rad = Q.rBig; this.big.lod = Q.lodBig; this.mid.rad = Q.rMid; this.mid.cand = Math.round(267 * Q.dMid); this.mid.lod = Q.lodMid; this.carpet.rad = Q.rCarpet; this.big.shadow = this.mid.shadow = Q.shadow > 0; const f = (m, r) => m.forEach((k) => MAT[k].userData.u.uFadeR.value.set(r * 0.8, r)); f(['blade', 'bloom', 'rock', 'shroom', 'veg'], Q.rBig); f(['mid', 'leafMid', 'tuftMid', 'lawn', 'pebble', 'shroomS', 'twig'], Q.rMid); f(['tuft'], Q.rCarpet); for (const l of this.layers) { for (const t of l.tiles.values()) { l.shapes(t, false); for (const m of t.meshes) { m.parent?.remove(m); m.dispose(); } } l.tiles.clear(); l.re = true; } }
+  setQ(Q) { const O = this.Q; this.Q = Q; this.big.rad = Q.rBig; this.big.lod = Q.lodBig; this.mid.rad = Q.rMid; this.mid.cand = Math.round(267 * Q.dMid); this.mid.lod = Q.lodMid; this.carpet.rad = Q.rCarpet; this.big.shadow = this.mid.shadow = Q.shadow > 0; const f = (m, r) => m.forEach((k) => MAT[k].userData.u.uFadeR.value.set(r * 0.8, r)); f(['blade', 'bloom', 'rock', 'shroom', 'veg'], Q.rBig); f(['mid', 'leafMid', 'tuftMid', 'lawn', 'pebble', 'shroomS', 'twig'], Q.rMid); f(['tuft'], Q.rCarpet);
+    // tiles stay where they are when the settings change; only the ones whose density changed grow again
+    for (const l of this.layers) { l.re = l.dirty = true; if (O && ((l === this.mid && O.dMid !== Q.dMid) || (l === this.carpet && O.dCarpet !== Q.dCarpet))) { for (const t of l.tiles.values()) l.shapes(t, false); l.tiles.clear(); l.job = null; } } }
   genCarpet(tx, tz) { // tiny ground cover; heights interpolated from a small grid
     const s = 16, t = new Tile(tx, tz), ox = t.x = tx * s, oz = t.z = tz * s, r = rng(hash2(tx, tz, 991)), n = Math.round(s * s * this.Q.dCarpet), G = 9, st = s / (G - 1), H = new Float32Array(G * G); for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) H[j * G + i] = height(ox + i * st, oz + j * st);
     const e = envAt(ox + 8, oz + 8), flat = e.lawn > 0.5, bare = e.no || blocked(ox + 8, oz + 8, -4) ? 0 : e.hd < 0.98 ? 0.03 : e.spider > 0.4 ? 0.12 : e.farm > 0.5 ? 0.14 : e.mush > 0.4 ? 0.45 : e.tree > 0.4 ? 0.5 : e.trash > 0.5 ? 0.2 : flat ? 0.55 : 1; if (bare) for (let i = 0; i < n; i++) { const u = r() * s, v = r() * s, x = ox + u, z = oz + v, q = r(); if (q > bare) continue; const td = trailDist(x, z); if (td < 6.4 + q * 3.5) continue; const sm = streamAt(x, z); if (sm.d < sm.w + 0.8 + q * 2) continue; if (e.pd < 30 && hyp(x - POND.x, z - POND.z) < pondR(x, z) + 1.5) continue; const gi = Math.min(G - 2, u / st | 0), gj = Math.min(G - 2, v / st | 0), fu = u / st - gi, fv = v / st - gj, k = gj * G + gi; const y = lerp(lerp(H[k], H[k + 1], fu), lerp(H[k + G], H[k + G + 1], fu), fv); const cl = 0.75 + n2(x * 0.16, z * 0.16) * 0.55; t.items.push({ sp: i & 1 ? 'tuft' : 'tuft2', x, y: y - 0.08, z, s: (0.55 + r() * 0.95) * cl, yaw: r() * TAU, lean: (r() - 0.5) * 0.3 }); }
     return t;
   }
-  update(c, ms) { this.big.update(c, ms); this.mid.update(c, ms); this.carpet.update(c, ms * 0.7); }
-  settle(c) { for (const l of this.layers) { l.update(c, 1e6); } }
+  update(cam, ms, sc) { const c = cam.position; this.big.update(c, ms * 0.6); this.mid.update(c, ms * 0.6); this.carpet.update(c, ms * 0.5); let n = 0; const o = this.turn = (this.turn + 1) % 3 || 0; for (let i = 0; i < 3; i++) { const l = this.layers[(i + o) % 3]; if (n < 2 || l.lp.x > 1e8) n += l.fill(cam, sc) ? 1 : 0; } }
+  settle(cam, sc) { for (const l of this.layers) { l.update(cam.position, 1e6); l.dirty = true; l.fill(cam, sc); } }
   get pending() { return this.big.q.length + this.mid.q.length; }
 }

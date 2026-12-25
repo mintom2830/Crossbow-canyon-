@@ -10,6 +10,9 @@ const DN = new THREE.Vector3(0, -1, 0), TV = new THREE.Vector3();
 const C = { skin: '#eda878', hair: '#6a3d20', cap: '#5c9a34', cap2: '#4b8229', scarf: '#cf3a2c', coat: '#eeb42e', coat2: '#c98a1c', short: '#7d5433', boot: '#5b3a22', sole: '#3a2415', pack: '#8d5b30', roll: '#3f9e96', sock: '#efe2c4' };
 const L = Object.fromEntries(Object.entries(C).map(([k, v]) => [k, LIN(v)]));
 const g3 = (f, a, b, c, col) => sdfGeo(f, a, b, c, { col });
+class Bones extends THREE.Skeleton { // hidden pieces shrink to nothing
+  update() { super.update(); for (let i = 0; i < this.bones.length; i++) { let o = this.bones[i], v = true; while (o && v) { v = o.visible; if (o === this.top) break; o = o.parent; } if (!v) this.boneMatrices.fill(0, i * 16, i * 16 + 16); } }
+}
 export class Hero {
   constructor(scene) {
     this.root = new THREE.Group(); this.root.scale.x = -1; scene.add(this.root); const cl = toon({ kind: 'fabric', vc: 1, dyn: 1, det: 1.6, bump: 0.22, spec: 0.08, rim: 0.7, snow: false }), sk = toon({ kind: 'plain', vc: 1, dyn: 1, det: 1, spec: 0.12, rim: 0.75, trans: 0.12, snow: false }), sh = toon({ kind: 'plain', vc: 1, dyn: 1, det: 1, spec: 1.4, gloss: 60, rim: 0.4, snow: false }), lf = toon({ kind: 'leaf', vc: 1, dyn: 1, det: 2, trans: 0.8, spec: 0.3, side: THREE.DoubleSide, snow: false }); this.mats = { cl, sk, sh, lf };
@@ -42,7 +45,16 @@ export class Hero {
     const thigh = () => g3((x, y, z) => S.cap(x, y, z, 0, 0, 0, 0, 0.2, 0, 0.1, y > 0.13 ? 0.06 : 0.088), [-0.13, -0.12, -0.13], [0.13, 0.3, 0.13], 0.022, (x, y) => (y > 0.135 ? L.skin : L.short)), shin = () => g3((x, y, z) => { let d = S.cap(x, y, z, 0, 0, 0, 0, 0.22, 0, 0.066, 0.06); return smin(d, S.cap(x, y, z, 0, 0.1, 0, 0, 0.2, 0, 0.083, 0.078), 0.012); }, [-0.11, -0.1, -0.11], [0.11, 0.31, 0.11], 0.021, (x, y) => (y > 0.085 ? L.boot : y > 0.04 ? L.sock : L.skin)), boot = () => g3((x, y, z) => { let d = smin(S.ell(x, y, z, 0, 0.01, 0.055, 0.088, 0.082, 0.155), S.ell(x, y, z, 0, 0.04, -0.01, 0.08, 0.09, 0.085), 0.04); return Math.max(d, -y - 0.05); }, [-0.12, -0.08, -0.14], [0.12, 0.17, 0.24], 0.021, (x, y) => (y < -0.022 ? L.sole : L.boot));
     this.limb = {}; for (const s of ['L', 'R']) { this.limb['a' + s] = mk(arm(), cl); this.limb['f' + s] = mk(fore(), cl); this.limb['t' + s] = mk(thigh(), cl); this.limb['s' + s] = mk(shin(), cl); this.limb['b' + s] = mk(boot(), cl); }
     this.grip = new THREE.Group(); this.root.add(this.grip); this.held = null; this.over = new THREE.Group(); this.root.add(this.over); this.models = {}; this.belt = new THREE.Group(); this.belt.position.set(0.2, 0.04, -0.05); this.hips.add(this.belt);
-    this.P = this.blank(); this.T = this.blank(); this.phase = 0; this.blink = 2; this.foot = [{ x: 0, y: 0, z: 0, on: 0 }, { x: 0, y: 0, z: 0, on: 0 }]; this.q = new THREE.Quaternion(); this.swing = 0; this.gear = {};
+    this.P = this.blank(); this.T = this.blank(); this.phase = 0; this.blink = 2; this.foot = [{ x: 0, y: 0, z: 0, on: 0 }, { x: 0, y: 0, z: 0, on: 0 }]; this.q = new THREE.Quaternion(); this.swing = 0; this.gear = {}; this.bake(scene);
+  }
+  // Every rigid piece becomes one bone of a few skinned meshes, so the whole explorer costs a handful of draw calls.
+  bake(scene) {
+    const by = new Map(), bones = [], skip = new Set([this.limb.bL, this.limb.bR]); this.root.traverse((o) => { if (!o.isMesh || skip.has(o)) return; let l = by.get(o.material); if (!l) by.set(o.material, l = []); l.push([o, bones.length]); bones.push(o); });
+    const sk = new Bones(bones, bones.map(() => new THREE.Matrix4())); sk.top = this.root; this.skins = []; for (const [m, l] of by) {
+      const g = merge(l.map(([o]) => o.geometry)), n = g.attributes.position.count, si = new Uint8Array(n * 4), sw = new Uint8Array(n * 4), x = g.index.array; let v = 0; for (const [o, i] of l) { const q = merge([o.geometry]).attributes.position.count; for (let k = 0; k < q; k++, v++) { si[v * 4] = i; sw[v * 4] = 255; } o.layers.disableAll(); }
+      for (let i = 0; i < x.length; i += 3) { const t = x[i + 1]; x[i + 1] = x[i + 2]; x[i + 2] = t; } // the body is mirrored, so its triangles wind the other way
+      g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4, true)); const s = new THREE.SkinnedMesh(g, m); s.bindMode = 'detached'; s.bind(sk, new THREE.Matrix4()); s.frustumCulled = false; s.castShadow = s.receiveShadow = true; scene.add(s); this.skins.push(s);
+    }
   }
   blank() { return { hy: 0, hx: 0, hz: 0, hp: 0, hr: 0, hw: 0, cx: 0, cy: 0, cz: 0, nx: 0, ny: 0, hL: V(-0.3, 0.6, 0.05), hR: V(0.3, 0.6, 0.05), fL: V(-0.11, 0, 0), fR: V(0.11, 0, 0), pL: 0, pR: 0, eL: V(-0.5, -0.4, -0.7), eR: V(0.5, -0.4, -0.7), kL: V(-0.1, 0, 1), kR: V(0.1, 0, 1), gx: 0, gy: 0, gz: 0 }; }
   model(id) { let m = this.models[id]; if (!m) { const g = ITEMS[id].m(), lit = id === 'lantern'; m = this.models[id] = new THREE.Mesh(g, lit ? toon({ kind: 'plain', vc: 1, dyn: 1, emis: '#a85a10', emisK: 0.7, side: THREE.DoubleSide, snow: false }) : ['glider', 'puffseed', 'leaf'].includes(id) ? this.mats.lf : toon({ kind: 'plain', vc: 1, dyn: 1, side: THREE.DoubleSide, det: 1.2, spec: 0.35, rim: 0.6, snow: false })); m.castShadow = true; } return m; }

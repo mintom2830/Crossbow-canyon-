@@ -12,7 +12,7 @@ import { n2, n3, smin, smooth, sat } from './util.js';
 
 const H = height, block = (x, z, r) => BLOCKS.push({ x, z, r }), blockBox = (x0, x1, z0, z1) => BLOCKS.push({ x0, x1, z0, z1 });
 const ivy = (len, w) => leafGeo({ len, w, seg: 6, cols: 4, cup: 0.12, droop: 0.22, curl: 0.12, shape: (t) => (t < 0.32 ? Math.sin(t * 4.6) : 1.0 * Math.pow(1 - (t - 0.32) / 0.68, 0.85)) });
-const rock = (b, x, z, rx, ry, rz, seed, mat = 'mossrock', sink = 0.25, yaw = 0) => { const y = H(x, z) + ry * (0.72 - sink * 1.4) * 0.72; b.add(mat, rockGeo(seed, rx > 14 ? 5 : 4), '#ffffff', [x, y, z], [0, yaw, 0], [rx, ry, rz]); addShape(ellipsoid(x, y, z, rx * 0.95, ry * 0.7, rz * 0.95, yaw)); return y + ry * 0.7; };
+const rock = (b, x, z, rx, ry, rz, seed, mat = 'mossrock', sink = 0.25, yaw = 0) => { const y = H(x, z) + ry * (0.72 - sink * 1.4) * 0.72; b.add(mat, rockGeo(seed, rx > 20 ? 5 : rx > 9 && mat !== 'stone' ? 4 : 3), '#ffffff', [x, y, z], [0, yaw, 0], [rx, ry, rz]); addShape(ellipsoid(x, y, z, rx * 0.95, ry * 0.7, rz * 0.95, yaw)); return y + ry * 0.7; };
 
 // --- 1 · Grassland ----------------------------------------------------------
 function grassland(b) {
@@ -230,7 +230,7 @@ function treeKingdom(b) {
   puffInst(b, puffs, leafPuff(110, 3, 0.36)); b.spot('view', TREES[0].x, 0, TREES[0].z, 40, { name: 'Crown' });
 }
 function puffInst(b, list, geo, far) { // leaf clusters, split into cells so they cull, with a light version for distance
-  const lo = decimate(geo, 7), D = new THREE.Object3D(), cells = new Map(); for (const p of list) { const k = Math.floor(p[0] / 520) + ',' + Math.floor(p[2] / 520); let l = cells.get(k); if (!l) cells.set(k, l = []); l.push(p); }
+  const CS = far ? 1700 : 520;  const lo = decimate(geo, far ? 5 : 7), D = new THREE.Object3D(), cells = new Map(); for (const p of list) { const k = Math.floor(p[0] / CS) + ',' + Math.floor(p[2] / CS); let l = cells.get(k); if (!l) cells.set(k, l = []); l.push(p); }
   const L = [...cells.values()].map((l) => { const g = new THREE.Group(), cx = l.reduce((a, p) => a + p[0], 0) / l.length, cz = l.reduce((a, p) => a + p[2], 0) / l.length; const mk = (q) => { const m = new THREE.InstancedMesh(q, LM.foliage, l.length); l.forEach((p, i) => { D.position.set(p[0], p[1], p[2]); D.rotation.set(0, p[4], 0); D.scale.setScalar(p[3]); D.updateMatrix(); m.setMatrixAt(i, D.matrix); }); m.computeBoundingSphere(); m.receiveShadow = !far; m.castShadow = !far && q === geo; m.visible = q === lo; g.add(m); return m; }; const L0 = mk(lo), H0 = far ? null : mk(geo); b.group.add(g); return { cx, cz, L0, H0 }; });
   if (!far) b.onUpdate(() => { const c = G.cam.position; for (const q of L) { const n = Math.hypot(c.x - q.cx, c.z - q.cz) < 620; q.H0.visible = n; q.L0.visible = !n; } });
 }
@@ -251,7 +251,7 @@ export function carGeo(c) {
   const ty = [], tr = []; for (const [u, w] of [[-80, 170], [80, 170], [-80, -170], [80, -170]]) { ty.push(xf(paint(cyl(37, 37, 28, 32), '#232327'), [u, 36, w], [0, 0, Math.PI / 2])); tr.push(xf(paint(cyl(20, 20, 30, 20), '#cfd4d8'), [u, 36, w], [0, 0, Math.PI / 2])); } for (const s of [-1, 1]) { tr.push(xf(paint(ball(15, 16, 12), '#fff4cf'), [s * 62, 84, 262], [0, 0, 0], [1, 1, 0.5])); tr.push(xf(paint(box(30, 14, 8, 3), '#d8322c'), [s * 62, 88, -266])); } tr.push(xf(paint(box(170, 14, 14, 5), '#aeb7bc'), [0, 46, 268]), xf(paint(box(170, 14, 14, 5), '#aeb7bc'), [0, 46, -268])); return { body, tyre: merge(ty), trim: merge(tr) };
 }
 function skyline(b) {
-  const r = rng(404), puffs = []; const spots = []; for (let i = 0; i < 70; i++) { const a = i / 70 * TAU, d = 3000 + r() * 1400; let x = Math.cos(a) * d + 300, z = Math.sin(a) * d * 0.95 - 300; if (x > 2200 && x < 3300) x += 1100; spots.push([x, z, 1]); } for (const [x, z] of [[-1500, -2050], [-1150, -2300], [1250, -2150], [1650, -2350], [1000, -2700], [-1950, -1500], [-2050, -900], [1850, -1950], [-1000, -2900], [2050, -900], [-2250, -200], [-2300, 500], [1950, 1000], [2000, 1900]]) spots.push([x, z, 0.8]);
+  b.cell = 1700;  const r = rng(404), puffs = []; const spots = []; for (let i = 0; i < 70; i++) { const a = i / 70 * TAU, d = 3000 + r() * 1400; let x = Math.cos(a) * d + 300, z = Math.sin(a) * d * 0.95 - 300; if (x > 2200 && x < 3300) x += 1100; spots.push([x, z, 1]); } for (const [x, z] of [[-1500, -2050], [-1150, -2300], [1250, -2150], [1650, -2350], [1000, -2700], [-1950, -1500], [-2050, -900], [1850, -1950], [-1000, -2900], [2050, -900], [-2250, -200], [-2300, 500], [1950, 1000], [2000, 1900]]) spots.push([x, z, 0.8]);
   for (const [x, z, k] of spots) { const y = H(x, z), h = (420 + r() * 380) * k, t = 26 + r() * 16; b.tube('bark', '#8a6a50', [[x, y - 10, z], [x + 10, y + h * 0.4, z], [x, y + h * 0.75, z + 8]], t, { seg: 8, sides: 9, taper: (q) => 1.3 - q * 0.8, cs: 3 }); for (let i = 0; i < 9; i++) { const a = r() * TAU, d = r() * h * 0.26, s = h * (0.17 + r() * 0.13); puffs.push([x + Math.cos(a) * d, y + h * (0.6 + r() * 0.42), z + Math.sin(a) * d, s, a]); } }
   for (let i = 0; i < 60; i++) { const x = -1720 + i * 62 + (r() - 0.5) * 30, z = -1905 - r() * 60; if (Math.abs(x) < 980) continue; puffs.push([x, H(x, z) + 60 + r() * 40, z, 70 + r() * 50, r() * 6]); }
   puffInst(b, puffs, leafPuff(46, 8, 0.5), 1);

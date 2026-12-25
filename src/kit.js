@@ -1,4 +1,5 @@
 // Landmark construction kit: merges geometry per material, registers colliders, lights and interaction points.
+import { G } from './g.js';
 import { THREE, merge, paint, xf, box, cyl, ball, cone, torus, tube, lathe, leafGeo, decimate } from './geo.js';
 import { toon, LIN } from './materials.js';
 import { addShape, boxS, sphere, ellipsoid, capsule, cylS, tubeS, custom } from './physics.js';
@@ -18,7 +19,8 @@ export function initKit() {
     glow: toon({ kind: 'plain', vc: 1, color: '#ffc45a', emis: '#ff9d2e', emisK: 1.3, side: DS, snow: false }), lamp: toon({ kind: 'plain', color: '#ffe9b0', emis: '#ffc870', emisK: 2.2, side: DS, snow: false }), dark: toon({ kind: 'plain', color: '#20140c', side: DS, spec: 0, rim: 0, snow: false }),
     crystal: toon({ kind: 'plain', vc: 1, side: DS, under: 1, trans: 1.4, spec: 1.8, gloss: 50, rim: 1.4, det: 0.06, emis: '#1c5f74', emisK: 0.55, snow: false }), uclay: toon({ kind: 'clay', vc: 1, under: 1, det: 0.05, side: DS, rim: 0.3, snow: false }), ushroom: toon({ kind: 'petal', vc: 1, under: 1, side: DS, emis: '#0d5a5c', emisK: 0.9, rim: 0.8, det: 0.2, snow: false }), uplastic: toon({ kind: 'plain', vc: 1, under: 1, side: DS, spec: 0.7, gloss: 30, rim: 0.7, det: 0.05, trans: 0.4, snow: false }), ubark: toon({ kind: 'bark', vc: 1, under: 1, det: 0.05, side: DS, snow: false }),
   });
-  LM.glass = glassMat(); LM.window = glassMat('#a9d2ea', 0.36);
+  LM.far = toon({ kind: 'plain', vc: 1, side: DS, det: 0.03, spec: 0.15, rim: 0.3, trans: 0.12, dapple: 1, far: 1 });
+  G.farMat = LM.far; LM.glass = glassMat(); LM.window = glassMat('#a9d2ea', 0.36);
   LM.web = fxMat({ vs: 'varying vec2 vU; varying vec3 vW; void main(){ vU=uv*2.-1.; mat4 mm=modelMatrix;\n#ifdef USE_INSTANCING\n mm=mm*instanceMatrix;\n#endif\n vec4 w=mm*vec4(position,1.); w.xyz+=vec3(uWind.x,0.,uWind.y)*sin(uTime*1.4+w.x*.05)*uWind.z*.5*(1.-dot(vU,vU)); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }',
     fs: 'varying vec2 vU; varying vec3 vW; void main(){ float r=length(vU); if(r>1.) discard; FX_DEPTH float a=atan(vU.y,vU.x)/6.28318*15.; float fa=abs(fract(a)-.5); float sag=1.-.10*cos((fract(a)-.5)*6.283)*-1.; float k=r*13.*(1.+.09*(fa*2.)); float px=fwidth(r)*13.; float ring=smoothstep(.055+px,.0,abs(fract(k)-.5))*step(.1,r)*step(r,.93); float sp=smoothstep(.035/max(r,.08)*.3+fwidth(vU.x)*3./max(r,.06),.0,.5-fa>.25?fract(a+.0)*0.+min(fract(a),1.-fract(a)):9.); float l=max(ring*.7,sp); float dew=step(.965,fract(sin(dot(floor(vec2(a*6.,k)),vec2(12.9,78.2)))*43758.5))*ring; vec3 c=vec3(.9,.95,1.)*(uAmbSky*.8+uSunCol*.35)*(1.-uUnder*.4)+.05; c+=dew*uSunCol*1.5; float al=l*.72+dew; if(al<.02) discard; gl_FragColor=vec4(applyHaze(c,vW),min(al,1.)); }' });
 }
@@ -39,12 +41,32 @@ export class Builder {
   light(x, y, z, r, c = [2.2, 1.3, 0.5], night = 0) { LIGHTS.push({ x, y, z, r, c, night }); return this; }
   spot(type, x, y, z, r, data = {}) { SPOTS.push({ type, x, y, z, r, ...data }); return this; }
   onUpdate(f) { this.updates.push(f); return this; }
+  // Parts are merged per material and per map cell. Each cell also gets one plain stand-in mesh for when it is far away.
   finish(scene, fxScene) {
-    const parts = []; for (const [k, l] of this.parts) { const cell = new Map(); for (const g of l) { g.computeBoundingBox(); const b = g.boundingBox, q = b.max.x - b.min.x > 700 || b.max.z - b.min.z > 700 ? 'w' : Math.floor((b.min.x + b.max.x) / 2 / 440) + ',' + Math.floor((b.min.z + b.max.z) / 2 / 440); let c = cell.get(q); if (!c) cell.set(q, c = []); c.push(g); } for (const c of cell.values()) parts.push([k, c]); }
-    for (const [k, l] of parts) { const m = LM[k], fx = m.isShaderMaterial; const M = new THREE.Mesh(merge(l), m); M.castShadow = !fx && k !== 'glow' && k !== 'lamp'; M.receiveShadow = !fx; if (fx) { const g = this.fxGroup || (this.fxGroup = new THREE.Group()); g.add(M); M.renderOrder = k === 'web' ? 6 : 4; } else { this.group.add(M); const n = M.geometry.index ? M.geometry.index.count : M.geometry.attributes.position.count; M.geometry.computeBoundingSphere(); if (n > 5400 && k !== 'glow') this.lods.push({ M, L: null, c: M.geometry.boundingSphere.center, r: M.geometry.boundingSphere.radius }); } }
+    const C = this.cell || 440, cells = new Map(), PAT = /^(siding|brick|roof)$/; for (const [k, l] of this.parts) for (const g of l) { g.computeBoundingBox(); const b = g.boundingBox, q = PAT.test(k) || k === 'glow' || k === 'lamp' ? 'p' : b.max.x - b.min.x > C * 1.6 || b.max.z - b.min.z > C * 1.6 ? 'w' : Math.floor((b.min.x + b.max.x) / 2 / C) + ',' + Math.floor((b.min.z + b.max.z) / 2 / C); let c = cells.get(q); if (!c) cells.set(q, c = new Map()); let m = c.get(k); if (!m) c.set(k, m = []); m.push(g); }
+    for (const [q, c] of cells) {
+      const near = new THREE.Group(), P = [], bs = new THREE.Box3(); near.matrixAutoUpdate = false; let n = 0;
+      for (const [k, l] of c) { const m = LM[k], fx = m.isShaderMaterial, M = new THREE.Mesh(merge(l), m); M.matrixAutoUpdate = false; M.castShadow = !fx && k !== 'glow' && k !== 'lamp'; M.receiveShadow = !fx; if (fx) { (this.fxGroup || (this.fxGroup = new THREE.Group())).add(M); M.renderOrder = k === 'web' ? 6 : 4; continue; } M.geometry.computeBoundingBox(); M.geometry.computeBoundingSphere(); bs.union(M.geometry.boundingBox); if (k === 'glow' || k === 'lamp' || q === 'p') this.group.add(M); else { near.add(M); P.push(M); n += M.geometry.index.count; } }
+      if (!P.length) continue; this.group.add(near); const S = bs.getBoundingSphere(new THREE.Sphere()); this.lods.push({ near, P, F: null, small: P.length === 1 && n < 3000, c: S.center, r: S.radius, on: false });
+    }
+    { const m = new Map(); for (const l of this.lods) { const k = Math.floor(l.c.x / 1300) + ',' + Math.floor(l.c.z / 1300); let q = m.get(k); if (!q) m.set(k, q = { l: [], b: new THREE.Box3(), V: null, on: false }); q.l.push(l); q.b.union(new THREE.Box3().setFromCenterAndSize(l.c, new THREE.Vector3(1, 1, 1).multiplyScalar(l.r * 1.3))); } this.sup = [...m.values()]; for (const q of this.sup) { const S = q.b.getBoundingSphere(new THREE.Sphere()); q.c = S.center; q.r = S.radius * 0.8; } }
     this.parts.clear(); scene.add(this.group); if (this.fxGroup) fxScene.add(this.fxGroup); const b = new THREE.Box3().setFromObject(this.group), c = b.getCenter(new THREE.Vector3()); this.cx = c.x; this.cz = c.z; this.rad = Math.hypot(b.max.x - b.min.x, b.max.z - b.min.z) / 2; return this;
   }
-  update(cam, dt, t) { const d = Math.hypot(cam.x - this.cx, cam.z - this.cz) - this.rad; const v = d < this.vis; this.group.visible = v; if (this.fxGroup) this.fxGroup.visible = v && d < 900; if (!v) return; for (const f of this.updates) f(dt, t, d); const R = Builder.lod; for (const l of this.lods) { const q = Math.hypot(cam.x - l.c.x, cam.y - l.c.y, cam.z - l.c.z) - l.r * 0.75, far = q > (l.on ? R * 0.94 : R); if (far && !l.L) { if (Builder.made > 0 && !Builder.eager) continue; Builder.made++; const g = decimate(l.M.geometry, 9, 2.3); l.L = new THREE.Mesh(g, l.M.material); l.L.castShadow = false; l.L.receiveShadow = true; l.L.matrixAutoUpdate = false; this.group.add(l.L); } if (far !== !!l.on || !l.init) { l.on = far; l.init = 1; l.M.visible = !far; if (l.L) l.L.visible = far; } } }
+  proxy(l) { // one draw call for the whole cell: simplified shapes with the material colour baked in
+    const L = l.P.map((M) => { const g = M.geometry, o = g.index.count > 3000 ? decimate(g, 9, 2.3) : g.clone(), k = M.material.color, c = o.attributes.color?.array; if (c && (k.r !== 1 || k.g !== 1 || k.b !== 1)) for (let i = 0; i < c.length; i += 3) { c[i] *= k.r; c[i + 1] *= k.g; c[i + 2] *= k.b; } return o; });
+    const m = (l.F = new THREE.Mesh(merge(L), LM.far)); m.matrixAutoUpdate = false; m.castShadow = false; m.receiveShadow = true; m.visible = false; m.geometry.computeBoundingSphere(); this.group.add(m);
+  }
+  distant(q) { // from across the garden a whole block of the landmark is one very light mesh
+    if (Builder.made > 0 && !Builder.eager) return false; Builder.made++; let N = 0; for (const l of q.l) for (const M of l.P) N += M.geometry.index.count / 3; const cs = N > 90000 ? 15 : N > 40000 ? 10 : 6, J = []; for (const l of q.l) for (const M of l.P) { const g = M.geometry, o = decimate(g, 9, cs), k = M.material.color; if (!o.index.count) continue; const c = o.attributes.color?.array; if (c) for (let i = 0; i < c.length; i += 3) { c[i] *= k.r; c[i + 1] *= k.g; c[i + 2] *= k.b; } J.push(o); }
+    const m = (q.V = new THREE.Mesh(merge(J), LM.far)); m.matrixAutoUpdate = false; m.castShadow = m.receiveShadow = false; m.visible = false; m.geometry.computeBoundingSphere(); this.group.add(m); return true;
+  }
+  update(cam, dt, t) {
+    const d = Math.hypot(cam.x - this.cx, cam.z - this.cz) - this.rad, v = d < this.vis; this.group.visible = v; if (this.fxGroup) this.fxGroup.visible = v && d < 900; if (!v) return; for (const f of this.updates) f(dt, t, d); const R = Builder.lod;
+    if (this.name === 'underground') { const lim = G.pl.under > 0.02 ? G.ter.Q.caveR * 1.25 : 185; for (const l of this.lods) l.near.visible = Math.hypot(cam.x - l.c.x, cam.y - l.c.y, cam.z - l.c.z) - l.r < lim; return; }
+    for (const q of this.sup) {
+      const D = Math.hypot(cam.x - q.c.x, cam.y - q.c.y, cam.z - q.c.z) - q.r, vf = D > (q.on ? 640 : 700) && !!(q.V || this.distant(q)); if (vf !== q.on) { q.on = vf; q.V.visible = vf; for (const l of q.l) { l.near.visible = !vf && !l.on; if (l.F) l.F.visible = !vf && l.on; } } if (vf) continue;
+      for (const l of q.l) { if (l.small) continue; const e = Math.hypot(cam.x - l.c.x, cam.y - l.c.y, cam.z - l.c.z) - l.r * 0.75; let far = e > (l.on ? R * 0.94 : R); if (far && !l.F) { if (Builder.made > 0 && !Builder.eager) far = false; else { Builder.made++; this.proxy(l); } } if (far !== l.on) { l.on = far; l.near.visible = !far; if (l.F) l.F.visible = far; } }
+    }
+  }
 }
-Builder.lod = 420; Builder.made = 0; Builder.eager = false;
 export { THREE, merge, paint, xf, box, cyl, ball, cone, torus, tube, lathe, leafGeo, addShape, boxS, sphere, ellipsoid, capsule, cylS, tubeS, custom, height, rng, TAU, lerp, LIN };
