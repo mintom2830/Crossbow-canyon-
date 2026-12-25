@@ -36,7 +36,7 @@ Add `?q=low`, `medium`, `high` or `ultra` to the address to force a graphics pre
 | `layout.js`, `terrain.js`, `caves.js` | Region map, height field, streamed terrain chunks, tunnels |
 | `scatter.js`, `flora.js`, `landmarks.js`, `farlands.js`, `kit.js` | Instanced plants and rocks, their models, the large hand-placed structures near and far |
 | `physics.js`, `player.js`, `hero.js` | Signed-distance collision, movement and camera, procedural character animation |
-| `eco.js`, `critters.js` | Creature behaviour and memory, models and foot placement |
+| `eco.js`, `critters.js`, `ant.js` | Creature behaviour and memory, models and foot placement, the ant model shared by every ant |
 | `events.js`, `env.js`, `fx.js` | Weather, seasons, humans, dog, bird, colony wars; sky and light; particles |
 | `build.js`, `props.js`, `inv.js`, `items.js`, `quests.js`, `save.js` | Building, vehicles, items, crafting, goals, saving |
 | `materials.js`, `bake.js`, `pipeline.js`, `quality.js`, `warm.js` | Cel shading, detail textures, sharpening and post effects, presets, shader warm-up while loading |
