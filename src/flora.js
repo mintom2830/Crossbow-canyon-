@@ -1,6 +1,6 @@
 // Plant, stone and mushroom library. Every model has height 1 unless noted, and is scaled per instance.
 import { toon, LIN } from './materials.js';
-import { THREE, bladeGeo, bladeCurve, leafGeo, petals, merge, paint, xf, tube, ball, lathe, rockGeo, cyl, cone, sdfGeo, S, torus } from './geo.js';
+import { THREE, bladeGeo, bladeCurve, leafGeo, petals, merge, paint, xf, tube, ball, lathe, rockGeo, cyl, cone, sdfGeo, S, torus, decimate } from './geo.js';
 import { rng, TAU, lerp, smin, n3 } from './util.js';
 
 const DS = THREE.DoubleSide, T = (n) => Math.PI * n;
@@ -76,7 +76,7 @@ const corn = () => { const l = [stem(0.018, 0.012, '#7fa63e')]; for (let i = 0; 
 
 export const SP = {};
 export function initFlora() {
-  const rocks = [1, 2, 3, 4].map((s) => rockGeo(s * 13, 4)), rocksL = [1, 2, 3, 4].map((s) => rockGeo(s * 13, 2)), D = (id, o) => { SP[id] = { id, cast: true, ...o }; };
+  const rocks = [1, 2, 3, 4].map((s) => rockGeo(s * 13, 4)), rocksL = [1, 2, 3, 4].map((s) => rockGeo(s * 13, 2)), tri = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3, D = (id, o) => { if (!o.lo && !/^(tuf|lawn|peb)/.test(id) && tri(o.geo) > 90) { const q = decimate(o.geo, /^(fern|cat|lav|tul)/.test(id) ? 20 : 11); if (tri(q) < tri(o.geo) * 0.75) o.lo = q; } SP[id] = { id, cast: true, ...o }; };
   for (let v = 0; v < 4; v++) D('blade' + v, { geo: bladeGeo(v, 14), lo: bladeGeo(v, 6, 0.056, true), mat: MAT.blade, col: 'blade', v, res: ['fiber', 3], hp: 3, name: 'Grass blade' });
   D('daisy', { geo: daisy(), lo: daisy(1), mat: MAT.bloom, col: 'flower', hr: 0.24, res: ['petal', 3], hp: 3, name: 'Daisy' }); D('dandelion', { geo: dandelion(), lo: dandelion(1), mat: MAT.bloom, col: 'flower', hr: 0.15, res: ['petal', 3], hp: 3, name: 'Dandelion' }); D('puff', { geo: puff(), lo: puff(1), mat: MAT.bloom, col: 'flower', hr: 0.12, res: ['fluff', 2], hp: 2, name: 'Dandelion clock' });
   D('tulipR', { geo: tulip('#c4161c', '#ff5a4a'), mat: MAT.bloom, col: 'flower', hr: 0.1, res: ['petal', 3], hp: 3, name: 'Tulip' }); D('tulipP', { geo: tulip('#d0438f', '#ffb3d9'), mat: MAT.bloom, col: 'flower', hr: 0.1, res: ['petal', 3], hp: 3, name: 'Tulip' }); D('tulipY', { geo: tulip('#eea012', '#ffe46a'), mat: MAT.bloom, col: 'flower', hr: 0.1, res: ['petal', 3], hp: 3, name: 'Tulip' });

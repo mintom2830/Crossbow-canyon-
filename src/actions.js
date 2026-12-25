@@ -8,7 +8,7 @@ import { KIND } from './eco.js';
 import { PIECES, CROPS } from './build.js';
 import { SPOTS } from './kit.js';
 import { dig, prims, hasCave } from './caves.js';
-import { height, waterAt, HOUSE, POND, pondR, SPAWN } from './layout.js';
+import { height, waterAt, HOUSE, POND, pondR, START } from './layout.js';
 import { march, solids, hitShape, hitTerrain, ground, dist, setSkip, normal } from './physics.js';
 import { waterLevel, thin } from './player.js';
 import { toon } from './materials.js';
@@ -18,7 +18,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), A = V(), B = V(),
 export const RES = { fiber: 'fiber', petal: 'petal', stone: 'stone', wood: 'wood', leaf: 'leaf', fluff: 'fluff', mushroom: 'shroom', seed: 'seed', food: 'berry' };
 export class Actions {
   constructor(scene) {
-    this.used = {}; this.dmg = new Map(); this.t = 0; this.prompts = []; this.home = [SPAWN.x, height(SPAWN.x, SPAWN.z) + 2, SPAWN.z]; this.lamp = { x: 0, y: 0, z: 0, r: 0, c: [2.4, 1.35, 0.5], night: 0, under: 1, prio: 200 }; G.lamps.push(this.lamp); this.rope = null; this.near = {}; const m = toon({ kind: 'plain', color: '#f3efe2', emis: '#7a7466', emisK: 0.4, snow: false }); this.line = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 1, 6), m); this.line.visible = false; this.line.frustumCulled = false; scene.add(this.line); this.aimT = null;
+    this.used = {}; this.dmg = new Map(); this.t = 0; this.prompts = []; this.home = [START.x, height(START.x, START.z) + 14, START.z]; this.lamp = { x: 0, y: 0, z: 0, r: 0, c: [2.4, 1.35, 0.5], night: 0, under: 1, prio: 200 }; G.lamps.push(this.lamp); this.rope = null; this.near = {}; const m = toon({ kind: 'plain', color: '#f3efe2', emis: '#7a7466', emisK: 0.4, snow: false }); this.line = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 1, 6), m); this.line.visible = false; this.line.frustumCulled = false; scene.add(this.line); this.aimT = null;
     on('ko', (why) => { this.koT = 0; this.why = why; }); on('step', (k, v) => sfx('step', { k, v }));
   }
   update(dt) {

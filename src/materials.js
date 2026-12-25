@@ -115,8 +115,8 @@ void RE_IndirectDiffuse_Lambert(const in vec3 irr,const in vec3 P,const in vec3 
 const K = {
   plain: `vec4 n=tri(vOPos*uDet,vONor); diffuseColor.rgb*=.88+.24*n.r;`,
   rock: `vec3 q=vWPos*uDet; vec4 n=tri(q*.35,WN), m=tri(q*1.7+.3,WN); float cr=mix(1.,smoothstep(.0,.07,n.g),smoothstep(.45,.6,m.r+n.a*.2-.1)); diffuseColor.rgb*=mix(.62,1.,cr)*(.68+.56*n.r)*(.86+.28*m.a);
-    diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.14,.98,.82),smoothstep(.4,.7,m.r)); relief(q*.35,WN,uBump); relief(q*1.7+.3,WN,uBump*.55);
-    float ms=smoothstep(.5,.66,WN.y*.52+n.r*.62+m.r*.28-.2)*uMoss; vec3 mc=mix(${gv('#466f1a')},${gv('#93ad38')},smoothstep(.25,.8,m.r*.7+m.b*.4)); mc=mix(mc,${gv('#c98a2b')},uSeason.x*.4); diffuseColor.rgb=mix(diffuseColor.rgb,mc*(.55+.75*m.b),ms); relief(q*5.,WN,ms*.7); gTrans=mc*ms*.4;`,
+    diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.14,.98,.82),smoothstep(.4,.7,m.r)); relief(q*.35,WN,uBump); relief(q*1.7+.3,WN,uBump*.55); float cd=smoothstep(46.,10.,distance(cameraPosition,vWPos)); if(cd>0.){ vec4 o=tri(q*7.3+.7,WN); float ck=smoothstep(.0,.09,o.g); diffuseColor.rgb*=mix(1.,(.7+.62*o.r)*mix(.74,1.,ck)*(.9+.2*o.a),cd); relief(q*7.3+.7,WN,uBump*.42*cd); }
+    float ma=mix(.98,.5,uMoss), ms=smoothstep(ma,ma+.13,WN.y*.52+n.r*.62+m.r*.28-.2+m.a*.06)*step(.01,uMoss); vec3 mc=mix(${gv('#466f1a')},${gv('#93ad38')},smoothstep(.25,.8,m.r*.7+m.b*.4)); mc=mix(mc,${gv('#c98a2b')},uSeason.x*.4); diffuseColor.rgb=mix(diffuseColor.rgb,mc*(.55+.75*m.b),ms); relief(q*5.,WN,ms*.7); gTrans=mc*ms*.4;`,
   bark: `vec3 q=vWPos*uDet; vec4 n=tri(q*vec3(1.,.22,1.)*.9,WN), m=tri(q*2.3,WN); float g=smoothstep(.2,.8,n.a*.7+n.r*.4); diffuseColor.rgb*=mix(.42,1.12,g)*(.8+.35*m.r); relief(q*vec3(1.,.22,1.)*.9,WN,uBump); relief(q*2.3,WN,uBump*.5);
     float ms=smoothstep(.55,.85,WN.y*.4+n.r*.45+m.r*.35)*uMoss; diffuseColor.rgb=mix(diffuseColor.rgb,mix(${gv('#4f7d1c')},${gv('#94b43a')},m.r)*(.6+.6*m.b),ms*.9);`,
   blade: `float e=abs(vTUv.x*2.-1.); float fw=fwidth(vTUv.x); float st=mix(.5+.5*sin(vTUv.x*75.),.5,smoothstep(.02,.05,fw)); vec4 n=tex(vec2(vTUv.x*.35+vH*3.,vTUv.y*1.6)); float rib=smoothstep(.10+fw,.0,e);

@@ -20,7 +20,7 @@ export class Pipeline {
     this.up = mk(`uniform sampler2D t,t2; uniform vec2 px; uniform float k; void main(){ vec3 c=vec3(0.); for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){ float w=(2.-abs(float(i)))*(2.-abs(float(j)))/16.; c+=texture2D(t,vUv+px*vec2(i,j)*1.3).rgb*w; } gl_FragColor=vec4(c*k+texture2D(t2,vUv).rgb,1.); }`, { t: { value: null }, t2: { value: null }, px: { value: new THREE.Vector2() }, k: { value: 1 } });
     this.rayM = mk(`uniform sampler2D t,tDepth; uniform vec2 sun; uniform float asp; void main(){ float d=texture2D(tDepth,vUv).r; vec3 c=texture2D(t,vUv).rgb; vec2 v=(vUv-sun)*vec2(asp,1.); float g=exp(-dot(v,v)*4.2); gl_FragColor=vec4(d>=.99999?min(c,vec3(3.))*g:vec3(0.),1.); }`, { t: { value: null }, tDepth: { value: null }, sun: { value: new THREE.Vector2() }, asp: { value: 1 } });
     this.rayB = mk(`uniform sampler2D t; uniform vec2 sun; uniform float len; void main(){ vec2 d=(sun-vUv)*len/14.; vec2 p=vUv; vec3 c=vec3(0.); float w=1.,s=0.; p+=d*fract(sin(dot(gl_FragCoord.xy,vec2(12.98,78.2)))*43758.5); for(int i=0;i<14;i++){ vec2 q=clamp(p,0.,1.); c+=texture2D(t,q).rgb*w; s+=w; w*=.94; p+=d; } gl_FragColor=vec4(c/s,1.); }`, { t: { value: null }, sun: { value: new THREE.Vector2() }, len: { value: 0.5 } });
-    this.final = mk(`uniform sampler2D t,tB,tR,tH,tDepth; uniform vec2 px,uNF; uniform float uBloom,uRay,uInk,uExp,uTime,uWater,uDof,uFocus,uHurt,uSat,uVig; uniform vec3 uRayCol,uWCol;
+    this.final = mk(`uniform sampler2D t,tB,tR,tH,tDepth; uniform vec2 px,uNF; uniform float uBloom,uRay,uInk,uExp,uTime,uWater,uDof,uFocus,uHurt,uSat,uVig,uWarm; uniform vec3 uRayCol,uWCol;
       float lz(vec2 u){ float z=texture2D(tDepth,u).r*2.-1.; return 2.*uNF.x*uNF.y/(uNF.y+uNF.x-z*(uNF.y-uNF.x)); }
       vec3 tone(vec3 c){ c*=uExp; vec3 a=c*(2.51*c+.08)/(c*(2.43*c+.62)+.12); float l=dot(c,vec3(.25,.65,.1)); vec3 soft=1.-exp(-c*1.18); return clamp(mix(a,soft,.42),0.,1.); }
       void main(){ vec2 uv=vUv; if(uWater>.5) uv+=vec2(sin(uv.y*22.+uTime*2.1),cos(uv.x*19.+uTime*1.7))*.0022;
@@ -34,10 +34,10 @@ export class Pipeline {
         #endif
         if(uWater>.5){ float f=1.-exp(-z*.011); c*=mix(vec3(1.),vec3(.42,.86,.9),.75); c=mix(c,uWCol,f); }
         c+=texture2D(tB,uv).rgb*uBloom; vec3 r=texture2D(tR,vUv).rgb; c+=r*uRayCol*uRay*(1.-.6*exp(-z*.02));
-        c=tone(c); float l=dot(c,vec3(.3,.59,.11)); c=mix(vec3(l),c,uSat); c=mix(c,c*c*(3.-2.*c),.22); c*=mix(vec3(.985,.99,1.04),vec3(1.035,1.012,.95),smoothstep(.05,.85,l));
+        c=tone(c); float l=dot(c,vec3(.3,.59,.11)); c=mix(vec3(l),c,uSat); c=mix(c,c*c*(3.-2.*c),.22); c*=mix(mix(vec3(.985,.99,1.04),vec3(1.035,1.012,.95),smoothstep(.05,.85,l)),mix(vec3(1.03,1.,.95),vec3(1.075,1.02,.885),smoothstep(.05,.8,l)),uWarm);
         vec2 v=vUv-.5; c*=1.-dot(v,v)*uVig; c=mix(c,vec3(.75,.08,.05),uHurt*smoothstep(.15,.5,dot(v,v)*1.4));
         c=mix(c*12.92,1.055*pow(max(c,1e-5),vec3(1./2.4))-.055,step(.0031308,c)); c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.98,78.2)))*43758.5)-.5)/255.; gl_FragColor=vec4(c,1.); }`,
-      { t: { value: null }, tB: { value: null }, tR: { value: null }, tH: { value: null }, tDepth: FX.tDepth, uNF: FX.uNF, px: { value: new THREE.Vector2() }, uBloom: { value: 0.3 }, uRay: { value: 0.5 }, uInk: { value: 0.5 }, uExp: { value: 0.84 }, uTime: U.uTime, uWater: { value: 0 }, uDof: { value: 0.8 }, uFocus: { value: 6 }, uHurt: { value: 0 }, uSat: { value: 1.08 }, uVig: { value: 0.42 }, uRayCol: { value: new THREE.Color(1, 0.9, 0.65) }, uWCol: { value: new THREE.Color('#1f7f8f') } });
+      { t: { value: null }, tB: { value: null }, tR: { value: null }, tH: { value: null }, tDepth: FX.tDepth, uNF: FX.uNF, px: { value: new THREE.Vector2() }, uBloom: { value: 0.3 }, uRay: { value: 0.5 }, uInk: { value: 0.5 }, uExp: { value: 0.84 }, uTime: U.uTime, uWater: { value: 0 }, uDof: { value: 0.8 }, uFocus: { value: 6 }, uHurt: { value: 0 }, uSat: { value: 1.08 }, uVig: { value: 0.42 }, uWarm: { value: 0 }, uRay2: { value: 0 }, uRayCol: { value: new THREE.Color(1, 0.9, 0.65) }, uWCol: { value: new THREE.Color('#1f7f8f') } });
     this.setQ(Q);
   }
   setQ(Q) { this.Q = Q; this.final.defines = {}; if (Q.dof) this.final.defines.DOF = 1; if (Q.ink) this.final.defines.INK = '1.0'; this.final.needsUpdate = true; this.size(this.w || 2, this.h || 2, true); }

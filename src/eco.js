@@ -2,7 +2,7 @@
 // Near ones crawl on real surfaces, distant ones run a cheap plan so the world keeps going without you.
 import * as THREE from 'three';
 import { G, emit, toast, sfx } from './g.js';
-import { MODEL, draw, seatPos } from './critters.js';
+import { MODEL, draw, seatPos, setFar } from './critters.js';
 import { SP, stemC, bladeCurve } from './flora.js';
 import { height, hillPath, TRAILS, HILL, NEST2, POND, pondR, R, streamAt, waterAt, BEDS, TREES } from './layout.js';
 import { ROOMS, ANT_NAV } from './caves.js';
@@ -60,7 +60,7 @@ export class Eco {
     for (let i = 0; i < n(9); i++) { const [x, z] = ring(NEST2, 120); this.add('ant', x, z, { team: 'obsidian', job: 'guard', scale: 1.15 + r() * 0.2, r: 80, key: 'og' + i, dmgK: 1.3 }); }
     for (let i = 0; i < n(5); i++) this.add('ant', ROOMS.rival.x, ROOMS.rival.z, { team: 'obsidian', job: 'room', room: 'rival', cave: 1, y: ROOMS.rival.floor, key: 'or' + i });
     const put = (kind, reg, num, rad, o = {}) => { for (let i = 0; i < n(num); i++) { const [x, z] = ring(reg, rad); if (hyp(x - POND.x, z - POND.z) < 340 && !o.y && kind !== 'butterfly' && kind !== 'fly') { i -= r() < 0.97 ? 1 : 0; continue; } this.add(kind, x, z, { r: o.hr || 110, key: kind[0] + kind[1] + (reg.id || 'm') + i, ...o }); } }, M = { x: 10, z: -20, id: 'm' };
-    put('ladybug', M, 7, 200); put('ladybug', R.flower, 6, 400); put('ladybug', R.yard, 3, 400); put('ladybug', R.farm, 4, 300);
+    put('ladybug', M, 5, 240); put('ladybug', R.flower, 6, 400); put('ladybug', R.yard, 3, 400); put('ladybug', R.farm, 4, 300);
     for (const [q, a] of [[M, 9], [R.flower, 9], [R.farm, 6]]) for (let i = 0; i < n(a); i++) { const [x, z] = ring(q, q === M ? 130 : 330); this.add('aphid', x, z, { r: 30, key: 'ap' + (q.id) + i, perch: 1 }); }
     put('butterfly', M, 7, 230, { variant: 0, hr: 200 }); put('butterfly', R.flower, 10, 420, { hr: 260 }); put('butterfly', R.pond, 3, 330, { hr: 220 }); put('butterfly', R.tree, 3, 300, { hr: 200 }); for (const c of this.l) if (c.kind === 'butterfly') c.variant = 'ABCD'[(c.seed * 4) | 0];
     const H = G.land?.flowers?.hive || [-1310, 115, -1118]; this.hive = H; for (let i = 0; i < n(16); i++) this.add('bee', H[0] + r() * 60, H[2] + r() * 60, { y: H[1], r: 420, key: 'beF' + i, hive: 1 }); for (let i = 0; i < n(7); i++) { const [x, z] = ring(M, 170); this.add('bee', x, z, { y: height(x, z) + 25, r: 260, key: 'beM' + i }); }
@@ -73,7 +73,8 @@ export class Eco {
     for (const [q, kd, a] of [['crystal', 'pillbug', 5], ['crystal', 'firefly', 5], ['geode', 'beetle', 2], ['farm', 'aphid', 6]]) for (let i = 0; i < a; i++) { const Q = ROOMS[q]; this.add(kd, Q.x + (r() - 0.5) * Q.rx, Q.z + (r() - 0.5) * Q.rx * 0.7, { cave: 1, y: Q.floor + (kd === 'firefly' ? 20 : 0), job: 'room', room: q, key: 'cv' + q + kd + i, tint: q === 'crystal' && kd === 'pillbug' ? [0.12, 0.35, 0.5] : undefined }); }
     this.add('gurgle', 2360, 560, { cave: 1, y: -113, scale: 4.2, key: 'gurgle', name: 'Old Gurgle', tint: [0.07, 0.17, 0.09], job: 'sewer' });
     // the one waiting beside you at the very start
-    { const c = this.rusty = this.add('ant', -8.6, 71, { team: 'amber', job: 'pal', key: 'rusty', name: 'Rusty', trust: 0.3, scale: 0.8, r: 26, seed: 0.31 }); c.yaw = 1.25; c.tint = [0.5, 0.125, 0.035]; c.st = 'pose'; c.t = 9; c.look = 0.6; c.hv.set(Math.sin(c.yaw), 0, Math.cos(c.yaw)); this.names = 1; }
+    { const c = this.rusty = this.add('ant', -7.3, 60.2, { y: 36, team: 'amber', job: 'pal', key: 'rusty', name: 'Rusty', trust: 0.3, scale: 0.52, r: 26, seed: 0.31 }); c.yaw = 1.42; c.tint = [0.36, 0.062, 0.02]; c.st = 'pose'; c.t = 9; c.look = 0.6; c.hv.set(Math.sin(c.yaw), 0, Math.cos(c.yaw)); this.names = 1; }
+    for (const c of this.l) if (c !== this.rusty && !c.cave && !c.job && c.kind !== 'aphid' && hyp(c.home[0] - 6, c.home[1] - 20) < 95) { const big = !/ladybug|butterfly/.test(c.kind), a = Math.atan2(c.home[1] - 20, c.home[0] - 6), d = big ? 150 + r() * 60 : 62; c.home[0] = c.x = 6 + Math.cos(a) * d; c.home[1] = c.z = 20 + Math.sin(a) * d; c.home[2] = Math.min(c.home[2], big ? 80 : 55); c.y = height(c.x, c.z) + (c.kind === 'bee' ? 25 : 0); }
     for (const c of this.l) c.born = [c.x, c.y, c.z]; this.recount();
   }
   recount() { for (const k of ['amber', 'obsidian']) this.colony[k].n = this.l.filter((c) => c.team === k && !c.dead).length; }
@@ -105,7 +106,7 @@ export class Eco {
   landed(c) { c.air = false; c.fly3 = 0; c.roll = 0; c.pitch = 0; c.v?.set(0, 0, 0); c.spd = 0; c.moving = false; c.hv.set(Math.sin(c.yaw), 0, Math.cos(c.yaw)); }
   flower(c, rad) { let b = null; const l = this.flow; if (!l.length) return null; for (let i = 0; i < 6; i++) { const q = l[(Math.random() * l.length) | 0]; const d = hyp(q.x - c.x, q.z - c.z), h = hyp(q.x - c.home[0], q.z - c.home[1]); if (d > rad || h > c.home[2] * 1.6 || (q.busy && q.busy !== c && !q.busy.dead)) continue; if (!b || Math.random() < 0.4) b = q; } return b; }
   gather() { const l = this.flow; for (const f of l) f.busy = null; l.length = 0; for (const t of G.sct.big.tiles.values()) for (const it of t.items) { if (it.gone || !FLOW.test(it.sp)) continue; const k = stemC(0.96), a = Math.sin(it.lean || 0), b = Math.cos(it.lean || 0), X = k[0] * b + k[1] * a, Y = k[1] * b - k[0] * a; l.push({ x: it.x + X * Math.cos(it.yaw) * it.s, y: it.y + Y * it.s + it.s * 0.03, z: it.z - X * Math.sin(it.yaw) * it.s, r: (SP[it.sp].hr || 0.05) * it.s, id: it.id }); } }
-  pick(c, r = c.home[2]) { const a = Math.random() * TAU, d = Math.sqrt(Math.random()) * r; for (let i = 0; i < 5; i++) { c.tx = c.home[0] + Math.cos(a + i) * d; c.tz = c.home[1] + Math.sin(a + i) * d; if (waterAt(c.tx, c.tz) < height(c.tx, c.tz) + 0.5) break; } return c; }
+  pick(c, r = c.home[2]) { const a = Math.random() * TAU, d = Math.sqrt(Math.random()) * r; for (let i = 0; i < 5; i++) { c.tx = c.home[0] + Math.cos(a + i) * d; c.tz = c.home[1] + Math.sin(a + i) * d; const P = G.pl?.p; if (waterAt(c.tx, c.tz) < height(c.tx, c.tz) + 0.5 && (c.pal || !P || hyp(c.tx - P.x, c.tz - P.z) > 38)) break; } return c; }
   prey(c, l, r) { let b = null, bd = r; const arr = c.lv < 2 ? this.close : this.l; if (c.lv === 2 && Math.random() < 0.7) return null; for (const q of arr) { if (q === c || q.dead || q.ko || q.rider || q.pal || !!q.cave !== !!c.cave || !l.includes(q.kind)) continue; const d = Math.hypot(q.x - c.x, (q.y - c.y) * 0.6, q.z - c.z); if (d < bd) { bd = d; b = q; } } return b; }
   // --- frame --------------------------------------------------------------------
   update(dt) {
@@ -114,7 +115,7 @@ export class Eco {
     if (this.war) this.warTick(dt);
   }
   show(c, cam, und) {
-    if (c.gone || c.hidden) return; if (c.cave ? !und && c.kind !== 'ant' : und && c.y > height(c.x, c.z) - 1) { if (c.pd > 60) return; } const d = Math.hypot(c.x - cam.x, c.y - cam.y, c.z - cam.z), sz = MODEL[c.model || c.kind].len * c.scale, lim = 60 + sz * 26; if (d > lim) return; const m = c.model ? { ...c, kind: c.model } : c; if (c.model) { c.proxy = c.proxy || {}; Object.assign(c.proxy, c, { kind: c.model, hist: c.proxy.hist }); draw(c.proxy, d, G.t, GY); if (d < 300) this.gurgleFace(c); return; } if (c.flash > 0) { c.flash -= c.dt * 5; const t = c.tint; c.tint = [1.8, 1.4, 1.1]; draw(c, d, G.t, GY); c.tint = t; } else draw(m, d, G.t, GY);
+    if (c.gone || c.hidden) return; if (c.cave ? !und && c.kind !== 'ant' : und && c.y > height(c.x, c.z) - 1) { if (c.pd > 60) return; } const d = Math.hypot(c.x - cam.x, c.y - cam.y, c.z - cam.z), sz = MODEL[c.model || c.kind].len * c.scale, lim = 60 + sz * 26; if (d > lim) return; setFar(d > 66 + sz * 3.6); const m = c.model ? { ...c, kind: c.model } : c; if (c.model) { c.proxy = c.proxy || {}; Object.assign(c.proxy, c, { kind: c.model, hist: c.proxy.hist }); draw(c.proxy, d, G.t, GY); if (d < 300) this.gurgleFace(c); return; } if (c.flash > 0) { c.flash -= c.dt * 5; const t = c.tint; c.tint = [1.8, 1.4, 1.1]; draw(c, d, G.t, GY); c.tint = t; } else draw(m, d, G.t, GY);
     if (c.pal && c.pd < 60 && Math.random() < 0.002) this.heart(c, 1);
   }
   gurgleFace(c) { const s = c.scale, h = c.hv; for (const q of [-1, 1]) { const x = c.x + h.x * 3.4 * s + h.z * q * 1.5 * s, z = c.z + h.z * 3.4 * s - h.x * q * 1.5 * s; G.props.star(x, c.y + 5.4 * s, z, 5, [0.75, 0.7, 0.12]); } }

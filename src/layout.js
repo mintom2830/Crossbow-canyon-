@@ -20,7 +20,7 @@ export const REGIONS = [
   { id: 'sewer', name: 'Sewer System', x: 2350, z: 430, r: 0, col: '#6f8f6a', sub: 'Something is moving down here' },
 ];
 export const R = Object.fromEntries(REGIONS.map((r) => [r.id, r]));
-export const SPAWN = { x: 0, z: 74 };
+export const SPAWN = { x: 0, z: 74 }, START = { x: 0.5, z: 62.5 };
 export const HILL = { x: 290, z: -270, r: 195, h: 150, turns: 3 };
 export const NEST2 = { x: 720, z: -480, r: 78, h: 46 };
 export const POT = { x: -86, z: -158, r: 33, len: 84, yaw: 0.62 };
@@ -52,7 +52,7 @@ export const trailDist = (x, z) => { const h = trailGrid.near(x, z); return h ? 
 
 // --- stream -----------------------------------------------------------------
 export const STREAM = (() => {
-  const c = catmull([[-330, -640, 34, 7], [-190, -490, 29, 11], [-60, -370, 24, 13], [8, -260, 19.5, 13], [18, -170, 16, 12], [34, -98, 12, 12], [66, -40, 8.5, 13], [124, 6, 6, 14], [230, 64, 3, 15], [360, 130, -1, 16], [500, 220, -5, 18], [640, 306, -8.5, 22], [730, 350, -10, 28]], 4);
+  const c = catmull([[-330, -640, 34, 7], [-190, -490, 29, 11], [-60, -370, 24, 13], [8, -260, 19.5, 13], [18, -170, 16, 12], [34, -98, 12, 12], [50, -62, 10.5, 14], [54, -28, 9, 16], [74, 4, 7.6, 16], [130, 26, 5.8, 16], [230, 64, 3, 15], [360, 130, -1, 16], [500, 220, -5, 18], [640, 306, -8.5, 22], [730, 350, -10, 28]], 4);
   let s = 0; const pts = c.map((p, i) => { if (i) s += Math.hypot(p[0] - c[i - 1][0], p[1] - c[i - 1][1]); return { x: p[0], z: p[1], raw: p[2], w: p[3], s }; });
   // turn a steady slope into flat pools joined by little waterfalls
   const SEC = 58, F = 11, at = (q) => { let i = 1; while (i < pts.length - 1 && pts[i].s < q) i++; const a = pts[i - 1], b = pts[i]; return lerp(a.raw, b.raw, sat((q - a.s) / (b.s - a.s))); };

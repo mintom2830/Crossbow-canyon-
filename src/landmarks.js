@@ -1,12 +1,14 @@
 // Hand-placed places. One neighbourhood, fifteen territories, no seams.
+import { march } from './physics.js';
 import { Builder, LM, LIGHTS, SPOTS, THREE, merge, paint, xf, box, cyl, ball, cone, torus, tube, lathe, leafGeo, addShape, boxS, sphere, ellipsoid, capsule, cylS, tubeS, custom, height, rng, TAU, lerp, LIN } from './kit.js';
-import { rockGeo, sdfGeo, S, petals } from './geo.js';
-import { HILL, NEST2, POT, POND, HOUSE, FENCE_Z, ST, BEDS, TREES, hillPath, R, streamAt, pondR, SPAWN } from './layout.js';
+import { rockGeo, sdfGeo, S, petals, decimate } from './geo.js';
+import { G } from './g.js';
+import { HILL, NEST2, POT, POND, HOUSE, FENCE_Z, ST, BEDS, TREES, hillPath, R, streamAt, pondR, SPAWN, START } from './layout.js';
 import { ROOMS } from './caves.js';
 import { BLOCKS } from './scatter.js';
 import { SP, MAT } from './flora.js';
 import { DEW0 } from './props.js';
-import { n2, n3, smin, smooth } from './util.js';
+import { n2, n3, smin, smooth, sat } from './util.js';
 
 const H = height, block = (x, z, r) => BLOCKS.push({ x, z, r }), blockBox = (x0, x1, z0, z1) => BLOCKS.push({ x0, x1, z0, z1 });
 const ivy = (len, w) => leafGeo({ len, w, seg: 6, cols: 4, cup: 0.12, droop: 0.22, curl: 0.12, shape: (t) => (t < 0.32 ? Math.sin(t * 4.6) : 1.0 * Math.pow(1 - (t - 0.32) / 0.68, 0.85)) });
@@ -15,7 +17,10 @@ const rock = (b, x, z, rx, ry, rz, seed, mat = 'mossrock', sink = 0.25, yaw = 0)
 // --- 1 · Grassland ----------------------------------------------------------
 function grassland(b) {
   // the mossy boulder everyone wakes up on
-  const top = rock(b, SPAWN.x, SPAWN.z + 3, 21, 11.5, 15, 71, 'mossrock', 0.28, 0.3); b.top = top; block(SPAWN.x, SPAWN.z + 3, 22);
+  rock(b, -2, 66.5, 25, 13, 15.5, 71, 'crag', 0.28, 0.1); block(-2, 67, 25); block(8, 42, 15); block(16, 24, 13);
+  { const r = rng(8), tuft = [], M4 = new THREE.Matrix4(), Q4 = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), N3 = new THREE.Vector3(), P = new THREE.Vector3(), base = paint(new THREE.ConeGeometry(0.055, 0.42, 3, 1).translate(0, 0.16, 0), '#ffffff', (x, y) => 0.5 + sat(y / 0.4) * 0.75); // springy moss cushions
+    for (const [cx, cz, rr] of [[-13.4, 55.6, 2.6], [-17.5, 60, 3], [-6.4, 63.6, 2.3], [-10.4, 65.4, 2.2], [5.4, 57.4, 1.9], [8.2, 60.4, 2.3], [11.6, 62, 2.4], [-3.4, 55.2, 1.7], [3.6, 65.6, 1.2], [-13, 69, 3], [9, 68.5, 2.4], [15.5, 65, 2.6], [-20, 68, 3], [2.4, 71.6, 1.8], [-6.5, 73, 2.8], [6, 76, 3]]) for (let i = 0, n = rr * rr * 46; i < n; i++) { const a = r() * TAU, d = Math.sqrt(r()) * rr * (0.72 + 0.28 * Math.sin(a * 3 + cx)), x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d, y = 60 - march(x, 60, z, 0, -1, 0, 50, 0.02), q = 1 - d / rr; N3.set(Math.cos(a) * d / rr * 0.9 + (r() - 0.5) * 0.7, 1, Math.sin(a) * d / rr * 0.9 + (r() - 0.5) * 0.7).normalize(); Q4.setFromUnitVectors(UP, N3); P.set(x, y + q * 0.34 - 0.06, z); const s = 0.8 + r() * 0.7; M4.compose(P, Q4, N3.set(s * 1.25, s, s * 1.25)); const g = base.clone().applyMatrix4(M4), c = g.attributes.color, k = 0.8 + r() * 0.45, ye = r(); for (let j = 0; j < c.count; j++) { const v = c.getX(j) * k; c.setXYZ(j, v * (0.24 + ye * 0.16), v * (0.4 + ye * 0.08), v * 0.035); } tuft.push(g); }
+    b.add('foliage', merge(tuft), null); }
   rock(b, -24, 66, 8, 6, 7, 5); rock(b, 19, 58, 7, 4.5, 6, 9); rock(b, 30, 82, 10, 7, 9, 12); rock(b, -4, 50, 5, 3, 4, 21); block(-24, 66, 8); block(30, 82, 10); block(19, 58, 7);
   // flower-pot home
   const { x, z, r, len, yaw } = POT, gy = H(x, z), cy = gy + r * 0.52, th = 1.5, sy = Math.sin(yaw), cyw = Math.cos(yaw), at = (u, v, w) => [x + u * cyw + w * sy, v, z - u * sy + w * cyw]; block(x, z, r + 16); block(x + sy * 44, z + cyw * 44, 26);
@@ -40,7 +45,7 @@ function grassland(b) {
   // fallen log behind the pot, hollow enough to run through
   { const lx = -8, lz = -214, ly = H(lx, lz) + 9, yw = 1.25; const g3 = lathe([[9.5, -46], [12, -44], [12.6, -20], [11.6, 10], [12.4, 40], [11, 46], [8.8, 45], [9.2, 0], [9.5, -46]], 40), p = g3.attributes.position; for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)), k = 1 + n3(Math.cos(a) * 2, p.getY(i) * 0.05, Math.sin(a) * 2) * 0.09; p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); } g3.computeVertexNormals(); xf(g3, [0, 0, 0], [Math.PI / 2, 0, 0]); b.add('bark', g3, '#a87b55', [lx, ly, lz], [0, yw, 0]); addShape(tubeS(lx, ly, lz, 10.6, 92, yw, 1.5, false)); block(lx, lz, 50); }
   for (const [x2, z2, rx, ry, rz, s] of [[-34, -118, 15, 9, 12, 31], [14, -150, 12, 8, 11, 33], [66, -70, 9, 6, 8, 35], [96, -30, 12, 8, 10, 36], [84, 24, 13, 9, 11, 37], [140, 44, 15, 10, 13, 38], [6, -196, 14, 9, 12, 39], [150, -20, 9, 7, 9, 40], [56, -46, 7, 5, 6, 41], [36, -128, 7, 5, 7, 43], [124, 34, 7, 5, 7, 44], [58, -10, 8, 6, 7, 45]]) { rock(b, x2, z2, rx, ry, rz, s); block(x2, z2, rx); }
-  { const ox = 25, oz = 60, oy = H(ox, oz) - 1, A = [[0, 0], [-1.5, 5], [-4, 9], [-8, 11.4], [-12.5, 11.2], [-16.5, 8.6], [-19, 5]], yw = -0.55, cv = new THREE.CatmullRomCurve3(A.map(([u, h]) => new THREE.Vector3(u, h, 0))); const N = 34, C2 = 12, pos = [], uv = [], ix = [], ca = Math.cos(yw), sa = Math.sin(yw); const P3 = (t, k) => { const q = cv.getPoint(t), w = 4.6 * Math.pow(Math.sin(Math.PI * Math.pow(t * 0.985 + 0.01, 0.8)), 0.75), v = k * w, X = q.x, Z = v; return [ox + X * ca + Z * sa, oy + q.y - (1 - k * k) * w * 0.12 + 0.12 * Math.sin(t * 22 + k * 3), oz - X * sa + Z * ca]; }; for (let i = 0; i <= N; i++) for (let j = 0; j <= C2; j++) { const k = j / C2 * 2 - 1; pos.push(...P3(i / N, k)); uv.push(j / C2, i / N); if (i < N && j < C2) { const a = i * (C2 + 1) + j; ix.push(a, a + 1, a + C2 + 1, a + 1, a + C2 + 2, a + C2 + 1); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); g.computeVertexNormals(); b.add('leaf', g, '#7dbb34'); for (let i = 0; i < 9; i++) { const p = P3(i / 9, 0), q = P3((i + 1) / 9, 0); addShape(capsule(p, q, 0.5, 0.5)); } for (let i = 2; i < 9; i++) for (const k of [-0.55, 0.55]) { const p = P3(i / 9.5, k), q = P3((i + 0.9) / 9.5, k); addShape(capsule(p, q, 0.55, 0.55, { nocam: 1 })); } const d = P3(0.54, -0.1); DEW0.x = d[0]; DEW0.y = d[1] + 1.75; DEW0.z = d[2]; DEW0.small = [[0.36, 0.1, 0.62], [0.72, 0.3, 0.5], [0.44, -0.6, 0.4], [0.68, -0.45, 0.72], [0.3, -0.35, 0.36], [0.8, 0.0, 0.42]].map(([t, k, r]) => { const q = P3(t, k); return [q[0], q[1] + r * 0.62, q[2], r]; }); block(ox - 6, oz, 9); }
+  { const ox = 23.5, oz = 50.5, oy = H(ox, oz) - 1, A = [[0, 0], [-1.5, 5], [-4, 9], [-8, 11.4], [-12.5, 11.2], [-16.5, 8.6], [-19, 5]], yw = -0.55, cv = new THREE.CatmullRomCurve3(A.map(([u, h]) => new THREE.Vector3(u, h, 0))); const N = 34, C2 = 12, pos = [], uv = [], ix = [], ca = Math.cos(yw), sa = Math.sin(yw); const P3 = (t, k) => { const q = cv.getPoint(t), w = 4.6 * Math.pow(Math.sin(Math.PI * Math.pow(t * 0.985 + 0.01, 0.8)), 0.75), v = k * w, X = q.x, Z = v; return [ox + X * ca + Z * sa, oy + q.y - (1 - k * k) * w * 0.12 + 0.12 * Math.sin(t * 22 + k * 3), oz - X * sa + Z * ca]; }; for (let i = 0; i <= N; i++) for (let j = 0; j <= C2; j++) { const k = j / C2 * 2 - 1; pos.push(...P3(i / N, k)); uv.push(j / C2, i / N); if (i < N && j < C2) { const a = i * (C2 + 1) + j; ix.push(a, a + 1, a + C2 + 1, a + 1, a + C2 + 2, a + C2 + 1); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); g.computeVertexNormals(); b.add('leaf', g, '#7dbb34'); for (let i = 0; i < 9; i++) { const p = P3(i / 9, 0), q = P3((i + 1) / 9, 0); addShape(capsule(p, q, 0.5, 0.5)); } for (let i = 2; i < 9; i++) for (const k of [-0.55, 0.55]) { const p = P3(i / 9.5, k), q = P3((i + 0.9) / 9.5, k); addShape(capsule(p, q, 0.55, 0.55, { nocam: 1 })); } const d = P3(0.54, -0.1); DEW0.x = d[0]; DEW0.y = d[1] + 1.75; DEW0.z = d[2]; DEW0.small = [[0.36, 0.1, 0.62], [0.72, 0.3, 0.5], [0.44, -0.6, 0.4], [0.68, -0.45, 0.72], [0.3, -0.35, 0.36], [0.8, 0.0, 0.42]].map(([t, k, r]) => { const q = P3(t, k); return [q[0], q[1] + r * 0.62, q[2], r]; }); block(ox - 6, oz, 9); }
 }
 // --- 2 · Ant hill facade ----------------------------------------------------
 function anthill(b) {
@@ -224,7 +229,11 @@ function treeKingdom(b) {
   br(TREES[0].decks[1], TREES[1].decks[1]); br(TREES[0].decks[2], TREES[2].decks[1]); br(TREES[0].decks[0], TREES[1].decks[0]);
   puffInst(b, puffs, leafPuff(110, 3, 0.36)); b.spot('view', TREES[0].x, 0, TREES[0].z, 40, { name: 'Crown' });
 }
-function puffInst(b, list, geo) { const m = new THREE.InstancedMesh(geo, LM.foliage, list.length), D = new THREE.Object3D(); list.forEach((p, i) => { D.position.set(p[0], p[1], p[2]); D.rotation.set(0, p[4], 0); D.scale.setScalar(p[3]); D.updateMatrix(); m.setMatrixAt(i, D.matrix); }); m.computeBoundingSphere(); m.receiveShadow = true; m.castShadow = true; b.group.add(m); }
+function puffInst(b, list, geo, far) { // leaf clusters, split into cells so they cull, with a light version for distance
+  const lo = decimate(geo, 7), D = new THREE.Object3D(), cells = new Map(); for (const p of list) { const k = Math.floor(p[0] / 520) + ',' + Math.floor(p[2] / 520); let l = cells.get(k); if (!l) cells.set(k, l = []); l.push(p); }
+  const L = [...cells.values()].map((l) => { const g = new THREE.Group(), cx = l.reduce((a, p) => a + p[0], 0) / l.length, cz = l.reduce((a, p) => a + p[2], 0) / l.length; const mk = (q) => { const m = new THREE.InstancedMesh(q, LM.foliage, l.length); l.forEach((p, i) => { D.position.set(p[0], p[1], p[2]); D.rotation.set(0, p[4], 0); D.scale.setScalar(p[3]); D.updateMatrix(); m.setMatrixAt(i, D.matrix); }); m.computeBoundingSphere(); m.receiveShadow = !far; m.castShadow = !far && q === geo; m.visible = q === lo; g.add(m); return m; }; const L0 = mk(lo), H0 = far ? null : mk(geo); b.group.add(g); return { cx, cz, L0, H0 }; });
+  if (!far) b.onUpdate(() => { const c = G.cam.position; for (const q of L) { const n = Math.hypot(c.x - q.cx, c.z - q.cz) < 620; q.H0.visible = n; q.L0.visible = !n; } });
+}
 // --- 13 · Street + skyline --------------------------------------------------
 function street(b) {
   for (let z = -3000; z < 2600; z += 200) b.box('stone', '#c9c4b6', 12, 20, 198, ST.b - 3, 5, z, 0, { r: 2, round: 1 }), b.box('stone', '#c9c4b6', 12, 20, 198, ST.c + 3, 5, z, 0, { r: 2, round: 1 });
@@ -245,7 +254,7 @@ function skyline(b) {
   const r = rng(404), puffs = []; const spots = []; for (let i = 0; i < 70; i++) { const a = i / 70 * TAU, d = 3000 + r() * 1400; let x = Math.cos(a) * d + 300, z = Math.sin(a) * d * 0.95 - 300; if (x > 2200 && x < 3300) x += 1100; spots.push([x, z, 1]); } for (const [x, z] of [[-1500, -2050], [-1150, -2300], [1250, -2150], [1650, -2350], [1000, -2700], [-1950, -1500], [-2050, -900], [1850, -1950], [-1000, -2900], [2050, -900], [-2250, -200], [-2300, 500], [1950, 1000], [2000, 1900]]) spots.push([x, z, 0.8]);
   for (const [x, z, k] of spots) { const y = H(x, z), h = (420 + r() * 380) * k, t = 26 + r() * 16; b.tube('bark', '#8a6a50', [[x, y - 10, z], [x + 10, y + h * 0.4, z], [x, y + h * 0.75, z + 8]], t, { seg: 8, sides: 9, taper: (q) => 1.3 - q * 0.8, cs: 3 }); for (let i = 0; i < 9; i++) { const a = r() * TAU, d = r() * h * 0.26, s = h * (0.17 + r() * 0.13); puffs.push([x + Math.cos(a) * d, y + h * (0.6 + r() * 0.42), z + Math.sin(a) * d, s, a]); } }
   for (let i = 0; i < 60; i++) { const x = -1720 + i * 62 + (r() - 0.5) * 30, z = -1905 - r() * 60; if (Math.abs(x) < 980) continue; puffs.push([x, H(x, z) + 60 + r() * 40, z, 70 + r() * 50, r() * 6]); }
-  puffInst(b, puffs, leafPuff(46, 8, 0.5));
+  puffInst(b, puffs, leafPuff(46, 8, 0.5), 1);
 }
 // --- 14 · Underground dressing ----------------------------------------------
 function underground(b) {
