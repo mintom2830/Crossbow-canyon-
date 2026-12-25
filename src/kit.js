@@ -62,7 +62,7 @@ export class Builder {
   }
   update(cam, dt, t) {
     const d = Math.hypot(cam.x - this.cx, cam.z - this.cz) - this.rad, v = d < this.vis; this.group.visible = v; if (this.fxGroup) this.fxGroup.visible = v && d < 900; if (!v) return; for (const f of this.updates) f(dt, t, d); const R = Builder.lod;
-    if (this.name === 'underground') { const lim = G.pl.under > 0.02 ? G.ter.Q.caveR * 1.25 : 185; for (const l of this.lods) l.near.visible = Math.hypot(cam.x - l.c.x, cam.y - l.c.y, cam.z - l.c.z) - l.r < lim; return; }
+    if (this.name === 'underground') { const lim = G.pl.under > 0.02 ? G.ter.Q.caveR * 1.25 : 120; for (const l of this.lods) l.near.visible = Math.hypot(cam.x - l.c.x, cam.y - l.c.y, cam.z - l.c.z) - l.r < lim; return; }
     for (const q of this.sup) {
       const D = Math.hypot(cam.x - q.c.x, cam.y - q.c.y, cam.z - q.c.z) - q.r, vf = D > (q.on ? 640 : 700) && !!(q.V || this.distant(q)); if (vf !== q.on) { q.on = vf; q.V.visible = vf; for (const l of q.l) { l.near.visible = !vf && !l.on; if (l.F) l.F.visible = !vf && l.on; } } if (vf) continue;
       for (const l of q.l) { if (l.small) continue; const e = Math.hypot(cam.x - l.c.x, cam.y - l.c.y, cam.z - l.c.z) - l.r * 0.75; let far = e > (l.on ? R * 0.94 : R); if (far && !l.F) { if (Builder.made > 0 && !Builder.eager) far = false; else { Builder.made++; this.proxy(l); } } if (far !== l.on) { l.on = far; l.near.visible = !far; if (l.F) l.F.visible = far; } }

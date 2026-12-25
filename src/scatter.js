@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { SP, MAT, bladeCurve, stemC } from './flora.js';
 import { windDepth, toon } from './materials.js';
-import { height, trailDist, streamAt, pondR, regW, boxW, R, POND, HILL, HOUSE, ST, BEDS, POT, TREES, FENCE_Z } from './layout.js';
+import { height, trailDist, streamAt, shore, regW, boxW, R, HILL, CRAG, RAIL, PIT, MOUND, ST, BEDS } from './layout.js';
 import { hasCave, cave } from './caves.js';
 import { addShape, removeShape, capsule, ellipsoid, sphere } from './physics.js';
 import { rng, hash2, n2, smooth, sat, lerp, hyp, TAU } from './util.js';
@@ -11,10 +11,11 @@ const E = {}, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), QY = new THRE
 export const BLOCKS = []; // {x,z,r} landmark footprints with no wild plants
 const blocked = (x, z, p = 0) => { for (const b of BLOCKS) if (b.x0 !== undefined ? x > b.x0 - p && x < b.x1 + p && z > b.z0 - p && z < b.z1 + p : (x - b.x) * (x - b.x) + (z - b.z) * (z - b.z) < (b.r + p) * (b.r + p)) return true; return false; };
 function envAt(x, z) {
-  E.x = x; E.z = z; E.td = trailDist(x, z); const s = streamAt(x, z); E.sd = s.d > 1e8 ? 99 : s.d - s.w; const pd = hyp(x - POND.x, z - POND.z); E.pd = pd < 460 ? pd - pondR(x, z) : 160; E.hd = hyp(x - HILL.x, z - HILL.z) / HILL.r;
+  E.x = x; E.z = z; E.td = trailDist(x, z); const s = streamAt(x, z); E.sd = s.d > 1e8 ? 99 : s.d - s.w; E.pd = Math.min(160, shore(x, z).d); E.hd = hyp(x - HILL.x, z - HILL.z) / HILL.r;
   E.mush = regW(R.mush, x, z); E.spider = regW(R.spider, x, z); E.farm = regW(R.farm, x, z); E.tree = regW(R.tree, x, z); E.trash = regW(R.trash, x, z); E.play = z < -700 ? regW(R.play, x, z) : 0; E.flower = z < -500 ? regW(R.flower, x, z) : 0;
-  E.lawn = z < -780 ? boxW(x, z, -1760, 1960, -1900, -830, 30) : 0; E.bed = 0; if (E.flower) for (const b of BEDS) E.bed = Math.max(E.bed, boxW(x, z, b[0] - b[2] + 8, b[0] + b[2] - 8, b[1] - b[3] + 8, b[1] + b[3] - 8, 3));
-  E.no = (x > ST.a - 14 && x < ST.d + 14) || (x > -900 && x < 900 && z < -1880 && z > -3040) || (Math.max(Math.abs(x - 1250), Math.abs(z + 1500)) < 172); return E;
+  E.lawn = z < -2980 ? boxW(x, z, -800, 800, -4500, -3040, 30) : z < -780 ? boxW(x, z, -1760, 1960, -1900, -830, 30) : 0;
+  E.pine = x < -2300 ? regW(R.pine, x, z) : 0; E.camp = z > 2500 && x < -900 ? regW(R.camp, x, z) : 0; E.picnic = z > 2500 ? regW(R.picnic, x, z) : 0; E.site = x > 3200 ? regW(R.site, x, z) : 0; E.fair = x > 3200 && z > 2000 ? regW(R.fair, x, z) : 0; E.crag = x < -1700 && z < -3000 ? hyp(x - CRAG.x, z - CRAG.z) / CRAG.r : 9; E.rail = x > 5100 ? Math.abs(x - RAIL.x) : 999; E.bed = 0; if (E.flower) for (const b of BEDS) E.bed = Math.max(E.bed, boxW(x, z, b[0] - b[2] + 8, b[0] + b[2] - 8, b[1] - b[3] + 8, b[1] + b[3] - 8, 3));
+  E.no = (x > ST.a - 14 && x < ST.d + 14) || (x > -900 && x < 900 && z < -1880 && z > -3040) || (Math.max(Math.abs(x - 1250), Math.abs(z + 1500)) < 172) || E.rail < 118 || (Math.abs(x) < 74 && z < -2840 && z > -3140) || (x > PIT[0] - 16 && x < PIT[1] + 16 && z > PIT[2] - 16 && z < PIT[3] + 16); return E;
 }
 const pick = (r, l) => { let t = 0; for (let i = 1; i < l.length; i += 2) t += l[i]; r *= t; for (let i = 1; i < l.length; i += 2) { r -= l[i]; if (r <= 0) return l[i - 1]; } return l[0]; };
 
@@ -29,12 +30,18 @@ function giant(e, r, put) {
   if (e.hd < 1.12) { if (e.hd > 0.95 && r() < 0.3) put('rock' + (r() * 4 | 0), x, z, 3 + r() * 8, 1); return; }
   if (e.mush > 0.35) { if (e.td < 12) return; const big = a < 0.006 * e.mush, ring = n2(x * 0.018 + 40, z * 0.018); if (big || a < (ring > 0.1 ? 0.13 : 0.02) * e.mush) { put(['shA', 'shB', 'shC', 'shD', 'shE'][(hash2(x / 90, z / 90) + (r() < 0.25 ? 1 : 0)) % 5], x, z, big ? 105 + r() * 95 : 14 + r() * r() * 58, 0); } else if (a > 0.5 && a < 0.6) put('rock' + (r() * 4 | 0), x, z, 5 + r() * 16, 1); else if (a > 0.975) blades(e, r, put, 0.7, 34, 3); return; }
   if (e.spider > 0.4) { if (a < 0.22) put('rock' + (r() * 4 | 0), x, z, 6 + r() * 26, 1); else if (a > 0.9) blades(e, r, put, 0.6, 46, 2); return; }
+  if (e.crag < 1.25) { if (e.td < 12) return; if (a < 0.09) put(pick(r(), ['daisy', 3, 'lavender', 5, 'tulipP', 2, 'puff', 1]), x, z, 24 + r() * 26); else if (a > 0.9) put('rock' + (r() * 4 | 0), x, z, 4 + r() * 13, 1); return; }
+  if (e.pine > 0.35) { if (e.td < 12) return; if (a < 0.035) put(['shA', 'shC', 'shE'][hash2(x / 70, z / 70) % 3], x, z, 16 + r() * 30); else if (a < 0.13) put('rock' + (r() * 4 | 0), x, z, 4 + r() * r() * 26, 1); else if (a > 0.955) blades(e, r, put, 0.7, 44, 2); return; }
+  if (e.site > 0.35) { if (a < 0.12) put('rock' + (r() * 4 | 0), x, z, 3 + r() * r() * 22, 1); else if (a > 0.965 && e.td > 14 && hyp(x - MOUND.x, z - MOUND.z) > MOUND.r) blades(e, r, put, 0.6, 46, 3); return; }
+  if (e.fair > 0.35) { if (a < 0.03) put('daisy', x, z, 26 + r() * 20); else if (a > 0.955 && e.td > 14) blades(e, r, put, 0.55, 42, 3); return; }
+  if (e.camp > 0.35 && hyp(x - R.camp.x, z - R.camp.z) < 400) { if (a < 0.05) put('rock' + (r() * 4 | 0), x, z, 3 + r() * 12, 1); else if (a > 0.95 && e.td > 14) blades(e, r, put, 0.7, 50, 3); return; }
   if (e.lawn > 0.5) { if (e.play > 0.5 ? a < 0.1 : a < 0.022) put(r() < 0.6 ? 'dandelion' : r() < 0.5 ? 'daisy' : 'puff', x, z, 26 + r() * 22); else if (e.play > 0.5 && a > 0.88 && e.td > 12) blades(e, r, put, 0.5, 34); return; }
   if (e.trash > 0.4) { if (a < 0.1) put('rock' + (r() * 4 | 0), x, z, 3 + r() * 10, 1); else if (a > 0.86 && e.td > 14) blades(e, r, put, 0.6, 50, 2); return; }
   if (clear < 0.25) { if (e.td < 16 && e.td > 8 && a < 0.09) put('rock' + (r() * 4 | 0), x, z, 2 + r() * 5, 1); return; }
   // meadow proper: thickets, glades, flowers
   const open = 1 - smooth(60, 330, hyp(x - 25, (z + 95) * 0.75)), dens = sat(smooth(-0.22, 0.28, c) * (1 - open * 0.72) + 0.1) * clear * (e.tree > 0.4 ? 0.35 : 1) * smooth(1.05, 1.5, e.hd);
   if (a < dens) blades(e, r, put, 1, lerp(66, 46, open));
+  else if (e.picnic > 0.3 && a < dens + 0.2) put(pick(r(), ['daisy', 6, 'tulipR', 2, 'tulipY', 2, 'lavender', 2, 'puff', 1]), x, z, 40 + r() * 46);
   else if (a < dens + 0.085) { if (!sight(x, z) || r() < 0.3) put(pick(r(), ['daisy', 5, 'dandelion', 5, 'puff', 3]), x, z, 44 + r() * 50); }
   else if (a < dens + 0.13) put('rock' + (r() * 4 | 0), x, z, 3 + r() * r() * 16, 1);
 }
@@ -51,6 +58,11 @@ function mid(e, r, put) {
   if (e.farm > 0.5) { if (a < 0.1) put('tufM', x, z, 3 + r() * 6); else if (a < 0.2) put('peb' + (r() * 4 | 0), x, z, 0.6 + r() * 2.5, 1); return; }
   if (e.trash > 0.5) { if (a < 0.14) put('tufM', x, z, 3 + r() * 8); else if (a < 0.26) put('peb' + (r() * 4 | 0), x, z, 0.6 + r() * 3, 1); else if (a < 0.31) put('dry', x, z, 10 + r() * 10); return; }
   if (e.tree > 0.35) { const g = n2(x * 0.011 + 7, z * 0.011 - 3) * 0.5 + 0.5; if (a < 0.008 + g * 0.024) put('dry', x, z, 9 + r() * 13); else if (a > 0.945 && g > 0.45) put('fern', x, z, 12 + r() * 20); else if (a > 0.2 && a < 0.225) put('twig' + (r() * 2 | 0), x, z, 22 + r() * 36); else if (a > 0.3 && a < 0.5) put('tufM', x, z, 3 + r() * 8); else if (a > 0.5 && a < 0.55) put('shS', x, z, 3 + r() * 7); return; }
+  if (e.crag < 1.25) { if (a < 0.16) put('peb' + (r() * 4 | 0), x, z, 0.8 + r() * 4, 1); else if (a < 0.34) put(c > 0 ? 'violet' : 'white', x, z, 2.6 + r() * 3.4); else if (a < 0.5) put('tufM', x, z, 2 + r() * 6); else if (a < 0.53) put('fern', x, z, 7 + r() * 9); return; }
+  if (e.pine > 0.35) { const g = n2(x * 0.013 + 3, z * 0.013) * 0.5 + 0.5; if (a < 0.03 + g * 0.05) put('fern', x, z, 11 + r() * 20); else if (a < 0.13) put('shS', x, z, 2.4 + r() * 7); else if (a < 0.16) put('twig' + (r() * 2 | 0), x, z, 24 + r() * 40); else if (a < 0.18) put('dry', x, z, 8 + r() * 10); else if (a < 0.3) put('tufM', x, z, 3 + r() * 8); else if (a < 0.36) put('peb' + (r() * 4 | 0), x, z, 0.8 + r() * 3, 1); return; }
+  if (e.site > 0.35) { if (a < 0.17) put('peb' + (r() * 4 | 0), x, z, 0.8 + r() * r() * 5, 1); else if (a < 0.24) put('tufM', x, z, 3 + r() * 7); return; }
+  if (e.fair > 0.35) { if (a < 0.3) put('tufM', x, z, 2.2 + r() * 5); else if (a < 0.36) put('clover', x, z, 1.6 + r() * 3); else if (a < 0.4) put('peb' + (r() * 4 | 0), x, z, 0.6 + r() * 2, 1); return; }
+  if (e.camp > 0.35 && hyp(x - R.camp.x, z - R.camp.z) < 330) { if (a < 0.13) put('peb' + (r() * 4 | 0), x, z, 0.7 + r() * 3, 1); else if (a < 0.25) put('tufM', x, z, 3 + r() * 6); else if (a < 0.28) put('twig' + (r() * 2 | 0), x, z, 20 + r() * 30); else if (a < 0.3) put('dry', x, z, 8 + r() * 9); return; }
   const v = n2(x * 0.045 - 20, z * 0.045); if (v > 0.32 && a < 0.42) { put('violet', x, z, 4.2 + r() * 4); return; } if (v < -0.34 && a < 0.45) { put('clover', x, z, 2 + r() * 5); return; }
   if (c > 0.3 && a < 0.35) { put('white', x, z, 1.7 + r() * 1.9); return; }
   if (a < 0.38) put('tufM', x, z, 2.4 + r() * r() * 11); else if (a < 0.45) put('clover', x, z, 1.4 + r() * 3.4); else if (a < 0.485) put('white', x, z, 1.6 + r() * 1.8); else if (a < 0.505) put('peb' + (r() * 4 | 0), x, z, 0.7 + r() * 2.8, 1); else if (a < 0.514) put('shS', x, z, 2.6 + r() * 6); else if (a < 0.52) put('dry', x, z, 10 + r() * 13); else if (a < 0.524) put('twig' + (r() * 2 | 0), x, z, 18 + r() * 24);
@@ -67,6 +79,8 @@ class Batch {
 const plainMat = (m) => { if (m.userData.far) return m.userData.far; const f = toon({ ...m.userData.o, nocam: 1, far: 1 }); f.userData.u.uFadeR = m.userData.u.uFadeR; return (m.userData.far = f); };
 const depthMat = (m) => (m.userData.o.wind ? m.userData.dm || (m.userData.dm = windDepth(m)) : 1);
 
+// both versions of every plant material, plus its shadow, ready before play starts
+export const plantMats = () => { const o = new Set(); for (const k in SP) { const m = SP[k].mat; o.add(m).add(plainMat(m)); if (SP[k].cast && m.userData.o.wind) o.add(depthMat(m)); } return o; };
 class Tile { constructor(tx, tz) { this.tx = tx; this.tz = tz; this.items = []; this.sets = []; this.shapes = null; } }
 const FR = new THREE.Frustum(), WC = new THREE.PerspectiveCamera(), PM = new THREE.Matrix4(), DIR = new THREE.Vector3(), BS = new THREE.Sphere();
 class Layer {
@@ -127,7 +141,7 @@ export class Scatter {
     for (const l of this.layers) { l.re = l.dirty = true; if (O && ((l === this.mid && O.dMid !== Q.dMid) || (l === this.carpet && O.dCarpet !== Q.dCarpet))) { for (const t of l.tiles.values()) l.shapes(t, false); l.tiles.clear(); l.job = null; } } }
   genCarpet(tx, tz) { // tiny ground cover; heights interpolated from a small grid
     const s = 16, t = new Tile(tx, tz), ox = t.x = tx * s, oz = t.z = tz * s, r = rng(hash2(tx, tz, 991)), n = Math.round(s * s * this.Q.dCarpet), G = 9, st = s / (G - 1), H = new Float32Array(G * G); for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) H[j * G + i] = height(ox + i * st, oz + j * st);
-    const e = envAt(ox + 8, oz + 8), flat = e.lawn > 0.5, bare = e.no || blocked(ox + 8, oz + 8, -4) ? 0 : e.hd < 0.98 ? 0.03 : e.spider > 0.4 ? 0.12 : e.farm > 0.5 ? 0.14 : e.mush > 0.4 ? 0.45 : e.tree > 0.4 ? 0.5 : e.trash > 0.5 ? 0.2 : flat ? 0.55 : 1; if (bare) for (let i = 0; i < n; i++) { const u = r() * s, v = r() * s, x = ox + u, z = oz + v, q = r(); if (q > bare) continue; const td = trailDist(x, z); if (td < 6.4 + q * 3.5) continue; const sm = streamAt(x, z); if (sm.d < sm.w + 0.8 + q * 2) continue; if (e.pd < 30 && hyp(x - POND.x, z - POND.z) < pondR(x, z) + 1.5) continue; const gi = Math.min(G - 2, u / st | 0), gj = Math.min(G - 2, v / st | 0), fu = u / st - gi, fv = v / st - gj, k = gj * G + gi; const y = lerp(lerp(H[k], H[k + 1], fu), lerp(H[k + G], H[k + G + 1], fu), fv); const cl = 0.75 + n2(x * 0.16, z * 0.16) * 0.55; t.items.push({ sp: i & 1 ? 'tuft' : 'tuft2', x, y: y - 0.08, z, s: (0.55 + r() * 0.95) * cl, yaw: r() * TAU, lean: (r() - 0.5) * 0.3 }); }
+    const e = envAt(ox + 8, oz + 8), flat = e.lawn > 0.5, bare = e.no || blocked(ox + 8, oz + 8, -4) ? 0 : e.hd < 0.98 ? 0.03 : e.spider > 0.4 ? 0.12 : e.farm > 0.5 ? 0.14 : e.mush > 0.4 ? 0.45 : e.crag < 1.02 ? 0.3 : e.pine > 0.4 ? 0.3 : e.site > 0.4 ? 0.1 : e.fair > 0.4 ? 0.4 : e.camp > 0.4 && hyp(ox - R.camp.x, oz - R.camp.z) < 230 ? 0.15 : e.tree > 0.4 ? 0.5 : e.trash > 0.5 ? 0.2 : flat ? 0.55 : 1; if (bare) for (let i = 0; i < n; i++) { const u = r() * s, v = r() * s, x = ox + u, z = oz + v, q = r(); if (q > bare) continue; const td = trailDist(x, z); if (td < 6.4 + q * 3.5) continue; const sm = streamAt(x, z); if (sm.d < sm.w + 0.8 + q * 2) continue; if (e.pd < 30 && shore(x, z).d < 1.5) continue; const gi = Math.min(G - 2, u / st | 0), gj = Math.min(G - 2, v / st | 0), fu = u / st - gi, fv = v / st - gj, k = gj * G + gi; const y = lerp(lerp(H[k], H[k + 1], fu), lerp(H[k + G], H[k + G + 1], fu), fv); const cl = 0.75 + n2(x * 0.16, z * 0.16) * 0.55; t.items.push({ sp: i & 1 ? 'tuft' : 'tuft2', x, y: y - 0.08, z, s: (0.55 + r() * 0.95) * cl, yaw: r() * TAU, lean: (r() - 0.5) * 0.3 }); }
     return t;
   }
   update(cam, ms, sc) { const c = cam.position; this.big.update(c, ms * 0.6); this.mid.update(c, ms * 0.6); this.carpet.update(c, ms * 0.5); let n = 0; const o = this.turn = (this.turn + 1) % 3 || 0; for (let i = 0; i < 3; i++) { const l = this.layers[(i + o) % 3]; if (n < 2 || l.lp.x > 1e8) n += l.fill(cam, sc) ? 1 : 0; } }

@@ -18,6 +18,18 @@ export const REGIONS = [
   { id: 'street', name: 'Human Street', x: 2740, z: -600, r: 360, col: '#7d8088', sub: 'Listen for footsteps' },
   { id: 'caves', name: 'Underground Caves', x: -650, z: 950, r: 0, col: '#7fd6e8', sub: 'Crystal light, old water' },
   { id: 'sewer', name: 'Sewer System', x: 2350, z: 430, r: 0, col: '#6f8f6a', sub: 'Something is moving down here' },
+  // the wider neighbourhood
+  { id: 'front', name: 'Front Garden', x: 0, z: -3800, r: 640, col: '#7fbf4f', sub: 'A hedge maze with a secret in the middle' },
+  { id: 'gnome', name: 'Gnome Rockery', x: -2300, z: -3700, r: 520, col: '#b08f78', sub: 'They only stand still when you look' },
+  { id: 'glass', name: 'The Greenhouse', x: -3500, z: -900, r: 600, col: '#9fd8c8', sub: 'A desert under glass' },
+  { id: 'pine', name: 'Whispering Pines', x: -3400, z: 950, r: 660, col: '#3f7a52', sub: 'Trunks like towers, needles like rain' },
+  { id: 'camp', name: 'The Campsite', x: -1950, z: 3400, r: 580, col: '#d98a4a', sub: 'Someone left the fire going' },
+  { id: 'picnic', name: 'Picnic Meadow', x: 400, z: 3420, r: 600, col: '#e8736a', sub: 'A feast the size of a village' },
+  { id: 'lake', name: 'Duck Lake', x: 1330, z: 4450, r: 560, col: '#3f93c4', sub: 'The ducks are friendly. The waves are not' },
+  { id: 'shop', name: 'The Corner Shop', x: 4000, z: -900, r: 560, col: '#d95f4a', sub: 'Open all hours, mostly to ants' },
+  { id: 'site', name: 'Building Site', x: 4120, z: 900, r: 620, col: '#e0a53a', sub: 'Hard hats recommended' },
+  { id: 'fair', name: 'The Funfair', x: 4200, z: 2850, r: 580, col: '#c95fb8', sub: 'Lights, music and dropped popcorn' },
+  { id: 'rail', name: 'The Old Railway', x: 5350, z: 600, r: 330, col: '#7a6a5f', sub: 'Feel the rails before you cross' },
 ];
 export const R = Object.fromEntries(REGIONS.map((r) => [r.id, r]));
 export const SPAWN = { x: 0, z: 74 }, START = { x: 0.5, z: 62.5 };
@@ -25,6 +37,10 @@ export const HILL = { x: 290, z: -270, r: 195, h: 150, turns: 3 };
 export const NEST2 = { x: 720, z: -480, r: 78, h: 46 };
 export const POT = { x: -86, z: -158, r: 33, len: 84, yaw: 0.62 };
 export const POND = { x: 950, z: 420, r: 300, level: -10, depth: 78 };
+export const LAKE = { x: 1330, z: 4450, r: 430, level: -14, depth: 96 }, POOLS = [POND, LAKE];
+export const ISLE = { x: 1450, z: 4560, r: 92, h: 12 }, CRAG = { x: -2300, z: -3700, r: 330, h: 240, turns: 2 }, RAIL = { x: 5350, y: 58, w: 105 };
+// levelled ground for the big human things: x0, x1, z0, z1, height, soft edge
+export const PADS = [[-820, 820, -4520, -3000, 11, 60], [-3900, -3100, -1420, -380, 14, 50], [70, 730, 3140, 3700, 16, 40], [-2180, -1700, 3160, 3640, 18, 60], [3480, 4500, -1420, -420, 14, 50], [3820, 4580, 2480, 3220, 14, 60]];
 export const HOUSE = { x0: -700, x1: 700, z0: -2860, z1: -2000, floor: 16, wall: 420 };
 export const FENCE_Z = -790;
 export const ST = { a: 2380, b: 2520, c: 2960, d: 3100 };
@@ -46,6 +62,23 @@ export const TRAILS = [
   [[-10, -1180], [-480, -1170], [-900, -1170], [-1310, -1170]],
   [[-150, -250], [-420, -330], [-860, -700], [-1180, -1010]],
   [[1500, -1300], [1950, -1290], [2390, -1300]],
+  [[-1060, 500], [-1500, 560], [-2050, 560], [-2600, 720], [-3150, 900]],
+  [[-1310, -1170], [-1800, -1150], [-2450, -1080], [-3060, -930]],
+  [[-3480, -400], [-3440, 60], [-3400, 480], [-3300, 900], [-3260, 1500], [-2900, 2250], [-2400, 2950], [-2080, 3180]],
+  [[-3450, -1440], [-3560, -2000], [-3480, -2700], [-3050, -3300], [-2620, -3580]],
+  [[-1960, -3780], [-1500, -3840], [-1100, -3800], [-760, -3780]],
+  [[760, -3560], [1200, -3520], [1750, -3500], [2390, -3480]],
+  [[-1650, 1900], [-1660, 2300], [-1800, 2750], [-1880, 3130]],
+  [[420, 1760], [330, 2150], [230, 2600], [300, 3100]],
+  [[40, 3440], [-500, 3500], [-1100, 3420], [-1640, 3400]],
+  [[740, 3520], [900, 3700], [1020, 3900], [1060, 4060]],
+  [[1720, 4120], [2000, 3900], [2390, 3700]],
+  [[3110, -900], [3300, -880], [3480, -860]],
+  [[4020, -420], [4060, -40], [3960, 260], [3900, 480]],
+  [[4180, 1500], [4240, 1900], [4220, 2440]],
+  [[4500, -760], [4850, -640], [5200, -520]],
+  [[3110, 3300], [3400, 3200], [3800, 3000]],
+  [[4740, 1000], [5000, 900], [5210, 840]],
 ].map((p) => catmull(p, 14));
 const trailGrid = new LineGrid(46); TRAILS.forEach((p, i) => trailGrid.add(p, i));
 export const trailDist = (x, z) => { const h = trailGrid.near(x, z); return h ? h.d : 99; };
@@ -66,12 +99,14 @@ export function streamAt(x, z) {
   const a = STREAM[h.seg.i], b = STREAM[h.seg.i + 1], t = h.t;
   SQ.d = h.d; SQ.y = lerp(a.y, b.y, t); SQ.w = lerp(a.w, b.w, t) + n2(x * 0.09, z * 0.09) * 2.2; SQ.s = lerp(a.s, b.s, t); SQ.i = h.seg.i; return SQ;
 }
-export function pondR(x, z) { const a = Math.atan2(z - POND.z, x - POND.x); return POND.r + 34 * Math.sin(a * 3 + 1) + 20 * Math.sin(a * 5 + 2.4) + 8 * n2(x * 0.03, z * 0.03); }
+export function poolR(P, x, z) { const a = Math.atan2(z - P.z, x - P.x), k = P.r / 300; return P.r + k * (34 * Math.sin(a * 3 + 1) + 20 * Math.sin(a * 5 + 2.4)) + 8 * n2(x * 0.03, z * 0.03); }
+export const pondR = (x, z) => poolR(POND, x, z);
+const PQ = { d: 1e9, P: POND };
+export function shore(x, z) { PQ.d = 1e9; for (const P of POOLS) { const d = hyp(x - P.x, z - P.z); if (d < P.r * 1.6) { PQ.d = d - poolR(P, x, z); PQ.P = P; break; } } return PQ; } // signed distance to the nearest shoreline
 export const WET = { flood: 0 };
 // water surface height (or -1e9 where there is none)
 export function waterAt(x, z) {
-  const dp = hyp(x - POND.x, z - POND.z);
-  if (dp < 372 && dp < pondR(x, z) + 6 + WET.flood * 9) return POND.level + WET.flood;
+  const q = shore(x, z); if (q.d < 6 + WET.flood * 9) return q.P.level + WET.flood;
   const s = streamAt(x, z); if (s.d < s.w + 1.5 + WET.flood * 4) return s.y - 0.45 + WET.flood;
   return -1e9;
 }
@@ -86,20 +121,51 @@ export const TREES = [
 export function hillT(x, z) { // returns ledge info on the ant hill
   const dx = x - HILL.x, dz = z - HILL.z, d = hyp(dx, dz); return 1 - d / HILL.r;
 }
-function hillH(x, z) {
-  const dx = x - HILL.x, dz = z - HILL.z, d = hyp(dx, dz); if (d > HILL.r + 30) return 0;
-  const th = Math.atan2(dz, dx) / TAU + 0.5, N = HILL.turns, t = 1 - d / HILL.r + n2(x * 0.02, z * 0.02) * 0.035;
+function hillH(x, z, L = HILL) {
+  const dx = x - L.x, dz = z - L.z, d = hyp(dx, dz); if (d > L.r + 30) return 0;
+  const th = Math.atan2(dz, dx) / TAU + 0.5, N = L.turns, t = 1 - d / L.r + n2(x * 0.02, z * 0.02) * 0.035;
   const u = t * N - th, k = Math.floor(u), f = u - k, g = smooth(0.24, 0.94, f);
   let v = (k + g * 0.86 + 0.14 * f + th) / N; v = clamp(v, -0.2, 1.05);
   const s = v <= 0 ? v * 0.25 : Math.pow(v, 1.22);
-  let h = HILL.h * s; h *= smooth(-0.14, 0.08, t); // melt into the meadow
+  let h = L.h * s; h *= smooth(-0.14, 0.08, t); // melt into the meadow
   const off = smooth(0.24, 0.5, f);
   h += (n2(x * 0.06, z * 0.06) * 3.6 + n2(x * 0.15, z * 0.15) * 1.3) * off * smooth(0, 0.12, t);
-  if (d < 26) h -= 16 * (1 - smooth(6, 24, d));
+  if (d < 26 && L === HILL) h -= 16 * (1 - smooth(6, 24, d));
   return h;
 }
-export function hillPath(phi) { // phi in turns 0..N → position on the spiral ledge
-  const N = HILL.turns, t = (phi + 0.13) / N, r = HILL.r * (1 - t), a = (phi - Math.floor(phi) - 0.5) * TAU; return [HILL.x + Math.cos(a) * r, HILL.z + Math.sin(a) * r];
+export function hillPath(phi, L = HILL) { // phi in turns 0..N → position on the spiral ledge
+  const N = L.turns, t = (phi + 0.13) / N, r = L.r * (1 - t), a = (phi - Math.floor(phi) - 0.5) * TAU; return [L.x + Math.cos(a) * r, L.z + Math.sin(a) * r];
+}
+
+// --- the wider neighbourhood -------------------------------------------------
+const isFar = (x, z) => x < -2250 || x > 3200 || z > 2350 || z < -2900 || (z < -2850 && x < -1700);
+export const PIT = [3700, 4010, 560, 800], MOUND = { x: 4390, z: 1190, r: 210, h: 128 };
+function farHeight(x, z, h, hills) {
+  let w;
+  if (x < -2250 && z > -100) { w = regW(R.pine, x, z); if (w > 0) h += w * (Math.abs(n2(x * 0.0105, z * 0.0105)) * 58 - 12); }
+  if (z > 2350) { w = regW(R.picnic, x, z); if (w > 0) h = lerp(h, 16 + hills * 0.32, w); w = regW(R.camp, x, z); if (w > 0) h = lerp(h, 18 + hills * 0.34, w); }
+  if (x > 3200) {
+    w = regW(R.site, x, z); if (w > 0) { h = lerp(h, 13 + hills * 0.34, w); const d = hyp(x - MOUND.x, z - MOUND.z) / MOUND.r; if (d < 1) h += MOUND.h * (1 - smooth(0, 1, d + n2(x * 0.02, z * 0.02) * 0.07)) * (1 + n2(x * 0.05, z * 0.05) * 0.05); w = boxW(x, z, PIT[0], PIT[1], PIT[2], PIT[3], 26); if (w > 0) h = lerp(h, -62 + n2(x * 0.03, z * 0.03) * 5, w); }
+    w = regW(R.fair, x, z); if (w > 0) h = lerp(h, 14 + hills * 0.25, w);
+    w = 1 - smooth(RAIL.w, RAIL.w + 125, Math.abs(x - RAIL.x)); if (w > 0) h = lerp(h, RAIL.y, w);
+  }
+  if (x < -1700 && z < -3000) { const d = hyp(x - CRAG.x, z - CRAG.z); if (d < CRAG.r * 1.65) h = lerp(16 + hills * 0.25, h, smooth(CRAG.r * 0.78, CRAG.r * 1.62, d)) + hillH(x, z, CRAG); }
+  for (const p of PADS) { if (x < p[0] - p[5] || x > p[1] + p[5] || z < p[2] - p[5] || z > p[3] + p[5]) continue; w = boxW(x, z, p[0], p[1], p[2], p[3], p[5]); h = lerp(h, p[4], w); }
+  return h;
+}
+function farSurface(x, z, o, n, ny) {
+  let w; const M = (i, v) => { if (v > o[i]) o[i] = v; };
+  if (x < -2250) {
+    M(3, regW(R.pine, x, z) * (0.95 + n * 0.5)); w = boxW(x, z, -3900, -3100, -1420, -380, 40); M(7, w); w = boxW(x, z, -3812, -3188, -1342, -458, 3); if (w > 0) { M(5, w); o[7] *= 1 - w; }
+  }
+  if (x < -1700 && z < -3000) { const d = hyp(x - CRAG.x, z - CRAG.z) / CRAG.r; if (d < 1.2) { M(2, smooth(0.9, 0.72, ny) * (1 - smooth(1.02, 1.15, d))); M(0, (1 - smooth(0.9, 1.05, d)) * smooth(0.8, 0.95, ny) * (0.4 + n)); } }
+  if (z > 2350) { const d = hyp(x - R.camp.x, z - R.camp.z); M(0, 1 - smooth(170, 260, d + n * 50)); M(3, regW(R.camp, x, z) * (0.3 + n * 0.8)); }
+  if (z < -2900) { w = boxW(x, z, -900, 900, -4600, -3000, 40); M(7, w); w = boxW(x, z, -64, 64, -3130, -2850, 3); if (w > 0) { M(5, w); o[7] *= 1 - w; } M(0, Math.max(boxW(x, z, -420, 420, -4270, -3430, 8), 0) * 0.9); }
+  if (x > 3200) {
+    w = boxW(x, z, 3490, 4490, -1410, -430, 6); if (w > 0) { M(5, w); o[0] *= 1 - w; } w = boxW(x, z, 3500, 3780, -1400, -440, 4); if (w > 0) { M(6, w); }
+    w = regW(R.site, x, z); if (w > 0) { M(0, w * (0.85 + n * 0.5)); const d = hyp(x - MOUND.x, z - MOUND.z) / MOUND.r; M(1, 1 - smooth(0.92, 1.12, d + n * 0.1)); M(4, boxW(x, z, PIT[0] - 14, PIT[1] + 14, PIT[2] - 14, PIT[3] + 14, 12)); }
+    w = regW(R.fair, x, z); M(7, w); M(0, w * (0.15 + n * 0.9)); w = 1 - smooth(RAIL.w + 4, RAIL.w + 22, Math.abs(x - RAIL.x) + n * 9); if (w > 0) { M(2, w); }
+  }
 }
 
 export function height(x, z) {
@@ -123,6 +189,7 @@ export function height(x, z) {
   if (z < -800 && x < -700) for (let i = 0; i < 4; i++) { const b = BEDS[i]; k = boxW(x, z, b[0] - b[2], b[0] + b[2], b[1] - b[3], b[1] + b[3], 9); if (k > 0) h = lerp(h, 25 + n2(x * 0.05, z * 0.05) * 2.4, k); }
   if (z < -800 && x > 800) { const s = 1 - smooth(150, 172, Math.max(Math.abs(x - 1250), Math.abs(z + 1500))); if (s > 0) h = lerp(h, 17 + n2(x * 0.022, z * 0.022) * 9 + n2(x * 0.06, z * 0.03) * 2, s); }
   if (x > 2200) { k = smooth(2240, 2370, x) * (1 - smooth(3110, 3240, x)); if (k > 0) { const road = smooth(ST.b - 3, ST.b + 5, x) * (1 - smooth(ST.c - 5, ST.c + 3, x)); const crown = 1 - Math.abs(x - 2740) / 220; h = lerp(h, lerp(12, 2 + crown * 2.5, road), k); } }
+  if (isFar(x, z)) h = farHeight(x, z, h, hills);
   // ant hill
   { const dx = x - HILL.x, dz = z - HILL.z; if (dx * dx + dz * dz < 330 * 330) { const d = hyp(dx, dz); h = lerp(15 + hills * 0.2, h, smooth(150, 320, d)); h += hillH(x, z); } }
   if (x > 600 && x < 840 && z < -360 && z > -600) { const d = hyp(x - NEST2.x, z - NEST2.z) + n2(x * 0.05, z * 0.05) * 7; h += NEST2.h * smooth(NEST2.r, 8, d); }
@@ -138,12 +205,13 @@ export function height(x, z) {
     if (s.d < s.w) { const q = s.d / s.w; hs = s.y + 0.15 - dep * (1 - q * q * q) + n2(x * 0.16, z * 0.16) * 0.8 * (1 - q); }
     else { const q = smooth(0, 52, s.d - s.w); hs = lerp(s.y + 0.15 + (s.d - s.w) * 0.16, Math.max(h, s.y + 2.6), q); }
   }
-  // pond
-  const pd = hyp(x - POND.x, z - POND.z);
-  if (pd < 470) {
-    const pr = pondR(x, z); let hp = h;
-    if (pd < pr) { const q = 1 - pd / pr; hp = POND.level + 0.2 - POND.depth * smooth(0, 0.72, q) * (0.9 + 0.18 * n2(x * 0.013, z * 0.013)) - 3.4 * sat(q * 12) + n2(x * 0.05, z * 0.05) * 3 * sat(q * 5); }
-    else hp = lerp(POND.level + 0.3 + (pd - pr) * 0.1, Math.max(h, POND.level + 4), smooth(0, 90, pd - pr));
+  // pond and lake
+  for (const P of POOLS) {
+    const pd = hyp(x - P.x, z - P.z); if (pd > P.r * 1.57) continue;
+    const pr = poolR(P, x, z); let hp = h;
+    if (pd < pr) { const q = 1 - pd / pr; hp = P.level + 0.2 - P.depth * smooth(0, 0.72, q) * (0.9 + 0.18 * n2(x * 0.013, z * 0.013)) - 3.4 * sat(q * 12) + n2(x * 0.05, z * 0.05) * 3 * sat(q * 5); }
+    else hp = lerp(P.level + 0.3 + (pd - pr) * 0.1, Math.max(h, P.level + 4), smooth(0, 90, pd - pr));
+    if (P === LAKE) hp = Math.max(hp, ISLE.h - Math.pow(hyp(x - ISLE.x, z - ISLE.z) / ISLE.r, 2) * 34);
     return act ? Math.min(hs, hp) : hp;
   }
   return act ? hs : h;
@@ -157,7 +225,7 @@ export function surface(x, z, y, ny, o) {
   o[0] = 1 - smooth(5.5, 10.5, td + n * 2.5);
   const s = streamAt(x, z);
   if (s.d < s.w + 14) { const q = smooth(s.w + 6, s.w - 3, s.d + n * 3); o[1] = Math.max(o[1], q * 0.85); }
-  const pd = hyp(x - POND.x, z - POND.z); if (pd < 420) { const pr = pondR(x, z); o[1] = Math.max(o[1], smooth(pr + 22, pr - 4, pd + n * 8)); }
+  const pq = shore(x, z).d; if (pq < 40) o[1] = Math.max(o[1], smooth(22, -4, pq + n * 8));
   const hd = hyp(x - HILL.x, z - HILL.z); o[2] = smooth(0.8, 0.62, ny) * 0.9 * smooth(190, 230, hd); if (hd < 280) o[4] = Math.max(o[4], 1 - smooth(168, 212, hd + n * 26));
   if (x > 600 && x < 840 && z < -360 && z > -600) o[4] = Math.max(o[4], 1 - smooth(60, 92, hyp(x - NEST2.x, z - NEST2.z) + n * 10));
   if (x < -600 && z > -200) { o[3] = Math.max(o[3], regW(R.mush, x, z) * (0.42 + n * 0.5)); o[4] = Math.max(o[4], regW(R.spider, x, z) * (0.75 + n * 0.3)); }
@@ -169,12 +237,13 @@ export function surface(x, z, y, ny, o) {
     const pa = boxW(x, z, -330, 330, -2010, -1840, 3); if (pa > 0) { o[5] = Math.max(o[5], pa); o[0] *= 1 - pa; }
     if (x > 900) o[0] = Math.max(o[0], regW(R.play, x, z) * (0.35 + n * 0.8));
   }
-  if (x > 1500) { o[0] = Math.max(o[0], regW(R.trash, x, z) * (0.6 + n * 0.6)); if (x > ST.a) { const side = x < ST.b - 1 || (x > ST.c && x < ST.d) ? 1 : 0, road = x >= ST.b - 1 && x <= ST.c ? 1 : 0; o[5] = side; o[6] = road; if (side || road) { o[0] = o[1] = o[2] = o[3] = o[4] = o[7] = 0; } } }
+  if (isFar(x, z)) farSurface(x, z, o, n, ny);
+  if (x > 1500) { o[0] = Math.max(o[0], regW(R.trash, x, z) * (0.6 + n * 0.6)); if (x > ST.a) { const side = x < ST.b - 1 || (x > ST.c && x < ST.d) ? 1 : 0, road = x >= ST.b - 1 && x <= ST.c ? 1 : 0; if (side || road) { o[5] = side; o[6] = road; o[0] = o[1] = o[2] = o[3] = o[4] = o[7] = 0; } } }
 }
 
 export function regionAt(x, y, z, zone) {
   if (zone === 'ants') return R.ants; if (zone === 'caves') return R.caves; if (zone === 'sewer') return R.sewer; if (zone === 'spider') return R.spider;
-  if (x > 2230 && x < 3240) return R.street;
+  if (x > 2230 && x < 3240) return R.street; if (x > 5130) return R.rail;
   if (x > -900 && x < 900 && z < -1880 && z > -3040) return R.house;
   let best = null, bd = 1.12;
   for (const r of REGIONS) { if (!r.r) continue; const d = hyp(x - r.x, z - r.z) / r.r; if (d < bd) { bd = d; best = r; } }

@@ -1,5 +1,5 @@
 // The Tiny: a hand-modelled explorer posed entirely by code. Feet and hands find real surfaces through two-bone IK.
-import { THREE, sdfGeo, S, merge, paint, xf, ball, box, cyl, torus, tube, leafGeo } from './geo.js';
+import { THREE, slimShadow, sdfGeo, S, merge, paint, xf, ball, box, cyl, torus, tube, leafGeo } from './geo.js';
 import { toon, LIN, U } from './materials.js';
 import { ITEMS } from './items.js';
 import { smin, lerp, clamp, sat, TAU } from './util.js';
@@ -53,7 +53,7 @@ export class Hero {
     const sk = new Bones(bones, bones.map(() => new THREE.Matrix4())); sk.top = this.root; this.skins = []; for (const [m, l] of by) {
       const g = merge(l.map(([o]) => o.geometry)), n = g.attributes.position.count, si = new Uint8Array(n * 4), sw = new Uint8Array(n * 4), x = g.index.array; let v = 0; for (const [o, i] of l) { const q = merge([o.geometry]).attributes.position.count; for (let k = 0; k < q; k++, v++) { si[v * 4] = i; sw[v * 4] = 255; } o.layers.disableAll(); }
       for (let i = 0; i < x.length; i += 3) { const t = x[i + 1]; x[i + 1] = x[i + 2]; x[i + 2] = t; } // the body is mirrored, so its triangles wind the other way
-      g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4, true)); const s = new THREE.SkinnedMesh(g, m); s.bindMode = 'detached'; s.bind(sk, new THREE.Matrix4()); s.frustumCulled = false; s.castShadow = s.receiveShadow = true; scene.add(s); this.skins.push(s);
+      g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4, true)); const s = new THREE.SkinnedMesh(g, m); s.bindMode = 'detached'; s.bind(sk, new THREE.Matrix4()); s.frustumCulled = false; s.castShadow = s.receiveShadow = true; slimShadow(s, 0.07); scene.add(s); this.skins.push(s);
     }
   }
   blank() { return { hy: 0, hx: 0, hz: 0, hp: 0, hr: 0, hw: 0, cx: 0, cy: 0, cz: 0, nx: 0, ny: 0, hL: V(-0.3, 0.6, 0.05), hR: V(0.3, 0.6, 0.05), fL: V(-0.11, 0, 0), fR: V(0.11, 0, 0), pL: 0, pR: 0, eL: V(-0.5, -0.4, -0.7), eR: V(0.5, -0.4, -0.7), kL: V(-0.1, 0, 1), kR: V(0.1, 0, 1), gx: 0, gy: 0, gz: 0 }; }

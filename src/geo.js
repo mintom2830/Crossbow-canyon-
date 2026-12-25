@@ -47,12 +47,13 @@ export function paint(g, hex, fn) {
   g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g;
 }
 // Joins geometries into one indexed mesh. Loose triangles are welded with a small integer hash; indexed parts keep their indices.
+const full = (g) => (g.userData.slim ? g.userData.slim[0] : g.index.count); // skip the shadow-only triangles
 export function merge(list) {
-  const l = list.filter(Boolean); let N = 0, I = 0; for (const g of l) { const n = g.attributes.position.count; N += n; I += g.index ? g.index.count : n; }
+  const l = list.filter(Boolean); let N = 0, I = 0; for (const g of l) { const n = g.attributes.position.count; N += n; I += g.index ? full(g) : n; }
   const P = new Float32Array(N * 3), O = new Float32Array(N * 3), C = new Float32Array(N * 3), T = new Float32Array(N * 2), X = new Uint32Array(I), F = new Float32Array(11), K = new Int32Array(11); let v = 0, w = 0;
   for (const g of l) {
     const A = g.attributes, n = A.position.count, p = A.position.array, o = A.normal.array, c = A.color?.array, t = A.uv?.array, base = v;
-    if (g.index) { const x = g.index.array; P.set(p.subarray(0, n * 3), v * 3); O.set(o.subarray(0, n * 3), v * 3); if (c) C.set(c.subarray(0, n * 3), v * 3); else C.fill(1, v * 3, (v + n) * 3); if (t) T.set(t.subarray(0, n * 2), v * 2); else T.fill(0.5, v * 2, (v + n) * 2); for (let i = 0; i < g.index.count; i++) X[w++] = x[i] + base; v += n; continue; }
+    if (g.index) { const x = g.index.array; P.set(p.subarray(0, n * 3), v * 3); O.set(o.subarray(0, n * 3), v * 3); if (c) C.set(c.subarray(0, n * 3), v * 3); else C.fill(1, v * 3, (v + n) * 3); if (t) T.set(t.subarray(0, n * 2), v * 2); else T.fill(0.5, v * 2, (v + n) * 2); for (let i = 0, e = full(g); i < e; i++) X[w++] = x[i] + base; v += n; continue; }
     let cap = 16; while (cap < n * 2) cap *= 2; const tab = new Int32Array(cap).fill(-1), keys = new Int32Array(n * 11); let m = 0;
     for (let i = 0; i < n; i++) {
       const a = i * 3, b = i * 2; for (let k = 0; k < 3; k++) { F[k] = p[a + k]; F[3 + k] = o[a + k]; F[6 + k] = c ? c[a + k] : 1; } F[9] = t ? t[b] : 0.5; F[10] = t ? t[b + 1] : 0.5; let h = 2166136261; for (let k = 0; k < 11; k++) { K[k] = Math.round(F[k] * 1e4); h = Math.imul(h ^ K[k], 16777619); h ^= h >>> 13; }
@@ -105,9 +106,21 @@ export { mergeVertices, THREE };
 
 // Vertex-clustering simplifier: snaps vertices to a coarse grid and drops the triangles that collapse. Used for every distance LOD.
 export function decimate(geo, cells = 9, abs = 0) {
-  const P = geo.attributes.position, N = geo.attributes.normal, C = geo.attributes.color, U = geo.attributes.uv, ix = geo.index, n = ix ? ix.count : P.count; geo.computeBoundingBox(); const b = geo.boundingBox, s = abs || Math.max(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z) / cells || 1, map = new Map(), of = new Int32Array(P.count), A = []; const cs = C ? C.itemSize : 3;
+  const P = geo.attributes.position, N = geo.attributes.normal, C = geo.attributes.color, U = geo.attributes.uv, ix = geo.index, n = ix ? full(geo) : P.count; geo.computeBoundingBox(); const b = geo.boundingBox, s = abs || Math.max(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z) / cells || 1, map = new Map(), of = new Int32Array(P.count), A = []; const cs = C ? C.itemSize : 3;
   for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), k = Math.round((x - b.min.x) / s) + Math.round((y - b.min.y) / s) * 8192 + Math.round((z - b.min.z) / s) * 67108864; let j = map.get(k); if (j === undefined) { map.set(k, j = A.length); A.push([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, U ? U.getX(i) : 0, U ? U.getY(i) : 0]); } const a = A[j]; a[0]++; a[1] += x; a[2] += y; a[3] += z; if (N) { a[4] += N.getX(i); a[5] += N.getY(i); a[6] += N.getZ(i); } if (C) { a[7] += C.getX(i); a[8] += C.getY(i); a[9] += C.getZ(i); } of[i] = j; }
   const T = [], seen = new Set(); for (let i = 0; i < n; i += 3) { const a = of[ix ? ix.getX(i) : i], c = of[ix ? ix.getX(i + 1) : i + 1], d = of[ix ? ix.getX(i + 2) : i + 2]; if (a === c || c === d || a === d) continue; const lo = Math.min(a, c, d), hi = Math.max(a, c, d), k = lo * 4294967296 + (a + c + d - lo - hi) * 65536 + hi; if (A.length < 65536) { if (seen.has(k)) continue; seen.add(k); } T.push(a, c, d); }
   const o = new THREE.BufferGeometry(), f = (k, w) => { const r = new Float32Array(A.length * w); A.forEach((a, i) => { for (let j = 0; j < w; j++) r[i * w + j] = a[k + j]; }); return new THREE.BufferAttribute(r, w); }; for (const a of A) { for (let j = 1; j < 4; j++) a[j] /= a[0]; for (let j = 7; j < 10; j++) a[j] /= a[0]; const l = Math.hypot(a[4], a[5], a[6]) || 1; a[4] /= l; a[5] /= l; a[6] /= l; }
   o.setAttribute('position', f(1, 3)); if (N) o.setAttribute('normal', f(4, 3)); if (C) o.setAttribute('color', f(7, 3)); if (U) o.setAttribute('uv', f(10, 2)); o.setIndex(T); return o;
+}
+// Lets a mesh cast its shadow from a much lighter triangle list. The light list reuses the same vertices (so skinning,
+// instancing and colours are untouched) and simply sits after the full one in the index buffer.
+export function slimShadow(mesh, cell) {
+  const g = mesh.geometry, ix = g.index; if (!ix || g.userData.slim === 0) return mesh; let q = g.userData.slim;
+  if (!q) {
+    const P = g.attributes.position.array, S = g.attributes.skinIndex?.array, n = ix.count, src = ix.array, rep = new Int32Array(P.length / 3), map = new Map(), T = [];
+    for (let i = 0; i < rep.length; i++) { const k = Math.round(P[i * 3] / cell) + 900 + (Math.round(P[i * 3 + 1] / cell) + 900) * 2000 + (Math.round(P[i * 3 + 2] / cell) + 900) * 4e6 + (S ? S[i * 4] * 8e9 : 0); let j = map.get(k); if (j === undefined) map.set(k, (j = i)); rep[i] = j; }
+    for (let i = 0; i < n; i += 3) { const a = rep[src[i]], b = rep[src[i + 1]], c = rep[src[i + 2]]; if (a !== b && b !== c && a !== c) T.push(a, b, c); }
+    if (T.length > n * 0.7 || T.length < 24) { g.userData.slim = 0; return mesh; } const all = new (P.length / 3 > 65535 ? Uint32Array : Uint16Array)(n + T.length); all.set(src); all.set(T, n); g.setIndex(new THREE.BufferAttribute(all, 1)); g.setDrawRange(0, n); q = g.userData.slim = [n, T.length];
+  }
+  mesh.onBeforeShadow = () => { g.drawRange.start = q[0]; g.drawRange.count = q[1]; }; mesh.onAfterShadow = () => { g.drawRange.start = 0; g.drawRange.count = q[0]; }; return mesh;
 }

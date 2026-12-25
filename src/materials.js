@@ -159,8 +159,8 @@ const K = {
 };
 const GROUND = /* glsl */`
   if(vHole<0.&&uHoleOn>.5) discard;
-  vec2 p=vWPos.xz; float dist=camD(), near=1.-smoothstep(16.,74.,dist), mid=1.-smoothstep(70.,420.,dist); vec4 b=tex(p*.05+.37);
-  vec4 d=mix(vec4(.5),texture2D(uPaint,p*.0271+.4),mid*.9+.1); if(near>0.) d=mix(d,texture2D(uPaint,p*.118)*.86+d*.14,near); float a=b.a;
+  vec2 p=vWPos.xz; float dist=camD(), near=1.-smoothstep(16.,74.,dist), mid=1.-smoothstep(70.,360.,dist); float fr=smoothstep(110.,300.,dist); vec4 b=fr<1.?tex(p*.05+.37):vec4(.5); if(fr>0.) b=mix(b,tex(mat2(.8,.6,-.6,.8)*p*.0059+.2),fr);
+  vec4 d=mix(vec4(.5),texture2D(uPaint,p*.0271+.4),mid*.9+.1); if(near>0.) d=mix(d,texture2D(uPaint,p*.118)*.86+d*.14,near); else d=mix(d,mix(vec4(.5),texture2D(uPaint,mat2(.8,.6,-.6,.8)*p*.0083),.6),smoothstep(74.,190.,dist)); float a=b.a;
   vec3 g=meadow(p); g*=mix(1.,.36+1.5*d.g,.45+.4*mid); g=mix(g,g*vec3(1.35,1.2,.65),smoothstep(.55,.9,b.r)*.35);
   vec3 col=g; float hgt=d.g; float nz=(b.r*.6+a*.4)-.5+(d.r-.5)*.3;
   #define LAY(w,k,H) { float ww=smoothstep(.4,.6,(w)+nz*.75*step(.001,w)*step((w),.999)); col=mix(col,k,ww); hgt=mix(hgt,H,ww); grs*=1.-ww; }
@@ -201,6 +201,7 @@ const SHADOW = THREE.ShaderChunk.shadowmap_pars_fragment.replace(/float getShado
 `);
 
 const D = { kind: 'plain', color: '#ffffff', trans: 0, rim: 0.35, spec: 0.12, gloss: 24, det: 0.05, bump: 0.4, moss: 0, wind: 0, side: THREE.FrontSide };
+export const ALL = []; // every surface material made so far
 export function toon(opt = {}) {
   const o = { ...D, ...opt }; o.ground = o.kind === 'ground'; o.cave = o.kind === 'cavewall';
   const m = new THREE.MeshLambertMaterial({ color: o.color, side: o.side, vertexColors: !!o.vc, transparent: !!o.transparent, map: o.map || null, alphaTest: o.alphaTest || 0 });
@@ -225,8 +226,8 @@ export function toon(opt = {}) {
       .replace('#include <fog_fragment>', `gl_FragColor.rgb=applyHaze(gl_FragColor.rgb,vWPos);`);
   };
   m.defines = { ...(m.defines || {}), ...(o.nouv ? {} : { HAS_UV: 1 }) };
-  m.customProgramCacheKey = () => JSON.stringify([o.kind, o.wind, o.windY, o.push, o.ao, o.dapple, o.under, o.dyn, o.nouv, o.snow, !!o.fade, !!o.cam, !!o.nocam, !!o.far, !!o.walk]);
-  return m;
+  m.customProgramCacheKey = () => JSON.stringify([o.kind, o.wind, o.windY, o.push, o.ao, o.dapple, o.under, o.dyn, o.nouv, o.snow, !!o.fade, !!o.cam, !!o.nocam, !!o.far, !!o.walk].map((v) => v ?? 0));
+  ALL.push(m); return m;
 }
 // shadow pass that moves with the wind
 export function windDepth(mat) {

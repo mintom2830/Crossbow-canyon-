@@ -88,6 +88,8 @@ export function buildCaves() {
   tunnel([2360, -88, -1900], [2360, -88, 1500], 40, W); tunnel([2360, -88, 1200], [2900, -88, 1200], 34, W); tunnel([2360, -88, -900], [2960, -88, -900], 34, W);
   room(2360, -84, 500, 95, 62, W); ROOMS.junction = { id: 'junction', name: 'The Junction', x: 2360, y: -84, z: 500, rx: 95, ry: 62, floor: -115, zone: W };
   for (const z of [100, -1300, 900]) { tunnel([2508, 20, z], [2508, -30, z], 13, W); tunnel([2508, -30, z], [2380, -78, z], 14, W); }
+  // the far ends of the crossing drains come up on the other side of the road
+  tunnel([2900, -88, 1200], [3300, -44, 1190], 17, W); ROOMS.gateX = mouth(3440, 1170, [3300, -44, 1190], 13, W, 4); tunnel([2960, -88, -900], [3260, -42, -930], 17, W); ROOMS.gateX2 = mouth(3400, -960, [3260, -42, -930], 13, W, 4);
   // sewer -> garbage back door
   tunnel([2340, -80, 250], [2100, -30, 240], 12, W); ROOMS.gateG = mouth(1990, 236, [2100, -30, 240], 12, W, 4);
 }

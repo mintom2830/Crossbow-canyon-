@@ -3,7 +3,7 @@ It about towel defense
 
 ## Tinyverse
 
-A seamless 3D cartoon open world set around one ordinary house and garden. You are ten times smaller than an ant: a puddle is an ocean, a tree is a mountain, and the house is a country. Fifteen places share one map with no loading screens, and almost anything solid can be climbed.
+A seamless 3D cartoon open world set around one ordinary house and garden. You are ten times smaller than an ant: a puddle is an ocean, a tree is a mountain, and the house is a country. Twenty-six places share one map with no loading screens, and almost anything solid can be climbed.
 
 ### Play
 
@@ -13,7 +13,7 @@ Open `dist/index.html` in a browser with WebGL 2, or run a local server:
 npm install
 npm run dev      # http://localhost:8080, rebuilds on change
 npm run build    # writes dist/index.html and dist/game.js
-npm test         # plays the built game in a headless browser (needs Playwright)
+npm test         # plays the built game in a headless browser (needs Playwright); add -- <pattern> for some checks only
 ```
 
 | Key | Action | Key | Action |
@@ -34,12 +34,12 @@ Add `?q=low`, `medium`, `high` or `ultra` to the address to force a graphics pre
 | Files | Job |
 | --- | --- |
 | `layout.js`, `terrain.js`, `caves.js` | Region map, height field, streamed terrain chunks, tunnels |
-| `scatter.js`, `flora.js`, `landmarks.js`, `kit.js` | Instanced plants and rocks, their models, the large hand-placed structures |
+| `scatter.js`, `flora.js`, `landmarks.js`, `farlands.js`, `kit.js` | Instanced plants and rocks, their models, the large hand-placed structures near and far |
 | `physics.js`, `player.js`, `hero.js` | Signed-distance collision, movement and camera, procedural character animation |
 | `eco.js`, `critters.js` | Creature behaviour and memory, models and foot placement |
 | `events.js`, `env.js`, `fx.js` | Weather, seasons, humans, dog, bird, colony wars; sky and light; particles |
 | `build.js`, `props.js`, `inv.js`, `items.js`, `quests.js`, `save.js` | Building, vehicles, items, crafting, goals, saving |
-| `materials.js`, `pipeline.js`, `quality.js` | Cel shading, outlines and post effects, presets |
+| `materials.js`, `bake.js`, `pipeline.js`, `quality.js`, `warm.js` | Cel shading, detail textures, sharpening and post effects, presets, shader warm-up while loading |
 | `ui.js`, `map.js`, `icons.js`, `input.js`, `audio.js` | HUD and menus, map, rendered icons, controls, synthesised sound |
 
 Every model, texture and sound is generated in code. The only bundled asset is the Fredoka typeface.

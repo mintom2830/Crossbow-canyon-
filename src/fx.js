@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { U, GLSL_COMMON, GLSL_FOG } from './materials.js';
 import { FX, GLSL_FX } from './pipeline.js';
 import { GLSL_SKY } from './env.js';
-import { STREAM, POND, pondR, WET } from './layout.js';
+import { STREAM, POOLS, poolR, WET } from './layout.js';
 import { rng, TAU, lerp } from './util.js';
 
 export const floodU = { value: 0 };
@@ -38,7 +38,7 @@ export function waterMeshes(mat) {
   const out = []; { const pos = [], fl = [], fo = [], idx = [], K = 9, n = STREAM.length; const foamB = STREAM.map((p, i) => { let f = 0; for (let j = -3; j <= 0; j++) f = Math.max(f, (STREAM[i + j]?.fall || 0) * (1 + j / 4)); return f; });
     for (let i = 0; i < n; i++) { const p = STREAM[i], a = STREAM[Math.max(0, i - 1)], b = STREAM[Math.min(n - 1, i + 1)]; let tx = b.x - a.x, tz = b.z - a.z; const l = Math.hypot(tx, tz); tx /= l; tz /= l; for (let j = 0; j < K; j++) { const u = (j / (K - 1) * 2 - 1) * (p.w + 7); pos.push(p.x - tz * u, p.y - 0.45, p.z + tx * u); const sp = 1.1 + p.fall * 1.6 - Math.abs(u) / (p.w + 7) * 0.5; fl.push(tx * sp, tz * sp); fo.push(foamB[i]); } }
     for (let i = 0; i < n - 1; i++) for (let j = 0; j < K - 1; j++) { const a = i * K + j, b = a + K; idx.push(a, a + 1, b, a + 1, b + 1, b); } const m = new THREE.Mesh(geoFrom(pos, fl, fo, idx), mat); out.push(m); }
-  { const pos = [POND.x, POND.level, POND.z], fl = [0.05, 0], fo = [0], idx = [], A = 96, Rn = 14; for (let r = 1; r <= Rn; r++) for (let i = 0; i < A; i++) { const a = i / A * TAU, R = (pondR(POND.x + Math.cos(a) * 300, POND.z + Math.sin(a) * 300) + 16) * r / Rn; pos.push(POND.x + Math.cos(a) * R, POND.level, POND.z + Math.sin(a) * R); fl.push(0.06, 0.03); fo.push(0); }
+  for (const P of POOLS) { const pos = [P.x, P.level, P.z], fl = [0.05, 0], fo = [0], idx = [], A = 96, Rn = 14; for (let r = 1; r <= Rn; r++) for (let i = 0; i < A; i++) { const a = i / A * TAU, R = (poolR(P, P.x + Math.cos(a) * P.r, P.z + Math.sin(a) * P.r) + 16) * r / Rn; pos.push(P.x + Math.cos(a) * R, P.level, P.z + Math.sin(a) * R); fl.push(0.06, 0.03); fo.push(0); }
     for (let i = 0; i < A; i++) { idx.push(0, 1 + (i + 1) % A, 1 + i); for (let r = 1; r < Rn; r++) { const a = 1 + (r - 1) * A + i, b = 1 + (r - 1) * A + (i + 1) % A, c = a + A, d = b + A; idx.push(a, b, c, b, d, c); } } out.push(new THREE.Mesh(geoFrom(pos, fl, fo, idx), mat)); }
   const quad = (x0, z0, x1, z1, y, fx, fz) => { const pos = [], fl = [], fo = [], idx = [], nx = Math.ceil((x1 - x0) / 60), nz = Math.ceil((z1 - z0) / 60); for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { pos.push(lerp(x0, x1, i / nx), y, lerp(z0, z1, j / nz)); fl.push(fx, fz); fo.push(0); } for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, b = a + nx + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); } const un = mat.uniforms; mat.uniforms = {}; const m = new THREE.Mesh(geoFrom(pos, fl, fo, idx), mat.clone()); mat.uniforms = un; m.material.uniforms = { ...un, uFlood: { value: 0 } }; out.push(m); return m; };
   quad(2324, -1940, 2396, 1540, -112, 0, 0.8); quad(2265, 405, 2455, 595, -111.9, 0.3, 0.3); quad(-1070, 1050, -790, 1330, -236, 0.04, 0.02); quad(-760, 880, -540, 1050, -209, 0.03, 0.04);
