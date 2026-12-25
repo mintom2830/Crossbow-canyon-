@@ -1,2 +1,45 @@
 # Crossbow-canyon-
 It about towel defense
+
+## Tinyverse
+
+A seamless 3D cartoon open world set around one ordinary house and garden. You are ten times smaller than an ant: a puddle is an ocean, a tree is a mountain, and the house is a country. Fifteen places share one map with no loading screens, and almost anything solid can be climbed.
+
+### Play
+
+Open `dist/index.html` in a browser with WebGL 2, or run a local server:
+
+```sh
+npm install
+npm run dev      # http://localhost:8080, rebuilds on change
+npm run build    # writes dist/index.html and dist/game.js
+npm test         # plays the built game in a headless browser (needs Playwright)
+```
+
+| Key | Action | Key | Action |
+| --- | --- | --- | --- |
+| WASD, Shift | Walk, sprint | E | Ride, drink, open |
+| Space | Jump; in the air, open the leaf parachute | R / T | Feed / follow me or give a job |
+| Walk into a surface | Climb it | G | Pick up, put down |
+| C, Q | Slide or dive, dodge roll | B | Build |
+| Click, right click | Use held item, block | V | First or third person |
+| 1 to 5 | Quick items | Tab, M, J | Bag, map, goals |
+
+Phones and tablets get a joystick and buttons that can be moved and resized in Settings. Gamepads work too.
+
+Add `?q=low`, `medium`, `high` or `ultra` to the address to force a graphics preset. The world saves itself in the browser every few seconds; Settings can export it as a code to move to another device.
+
+### How it fits together
+
+| Files | Job |
+| --- | --- |
+| `layout.js`, `terrain.js`, `caves.js` | Region map, height field, streamed terrain chunks, tunnels |
+| `scatter.js`, `flora.js`, `landmarks.js`, `kit.js` | Instanced plants and rocks, their models, the large hand-placed structures |
+| `physics.js`, `player.js`, `hero.js` | Signed-distance collision, movement and camera, procedural character animation |
+| `eco.js`, `critters.js` | Creature behaviour and memory, models and foot placement |
+| `events.js`, `env.js`, `fx.js` | Weather, seasons, humans, dog, bird, colony wars; sky and light; particles |
+| `build.js`, `props.js`, `inv.js`, `items.js`, `quests.js`, `save.js` | Building, vehicles, items, crafting, goals, saving |
+| `materials.js`, `pipeline.js`, `quality.js` | Cel shading, outlines and post effects, presets |
+| `ui.js`, `map.js`, `icons.js`, `input.js`, `audio.js` | HUD and menus, map, rendered icons, controls, synthesised sound |
+
+Every model, texture and sound is generated in code. The only bundled asset is the Fredoka typeface.

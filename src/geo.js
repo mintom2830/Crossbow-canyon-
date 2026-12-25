@@ -1,6 +1,6 @@
 // Modelling toolkit. Smooth creatures are sculpted as distance fields and skinned with surface nets.
 import * as THREE from 'three';
-import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { LIN } from './materials.js';
 import { rng, n3, lerp, TAU } from './util.js';
@@ -46,9 +46,22 @@ export function paint(g, hex, fn) {
   for (let i = 0; i < n; i++) { const k = fn ? fn(p.getX(i), p.getY(i), p.getZ(i), i) : 1; if (Array.isArray(k)) { a[i * 3] = k[0]; a[i * 3 + 1] = k[1]; a[i * 3 + 2] = k[2]; } else { a[i * 3] = c[0] * k; a[i * 3 + 1] = c[1] * k; a[i * 3 + 2] = c[2] * k; } }
   g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g;
 }
+// Joins geometries into one indexed mesh. Loose triangles are welded with a small integer hash; indexed parts keep their indices.
 export function merge(list) {
-  const l = list.filter(Boolean).map((g) => { g = g.index ? g.toNonIndexed() : g; const n = g.attributes.position.count; for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(k)) g.deleteAttribute(k); if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2).fill(0.5), 2)); if (!g.attributes.color) g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3)); g.morphAttributes = {}; return g; });
-  return mergeVertices(mergeGeometries(l, false), 1e-4);
+  const l = list.filter(Boolean); let N = 0, I = 0; for (const g of l) { const n = g.attributes.position.count; N += n; I += g.index ? g.index.count : n; }
+  const P = new Float32Array(N * 3), O = new Float32Array(N * 3), C = new Float32Array(N * 3), T = new Float32Array(N * 2), X = new Uint32Array(I), F = new Float32Array(11), K = new Int32Array(11); let v = 0, w = 0;
+  for (const g of l) {
+    const A = g.attributes, n = A.position.count, p = A.position.array, o = A.normal.array, c = A.color?.array, t = A.uv?.array, base = v;
+    if (g.index) { const x = g.index.array; P.set(p.subarray(0, n * 3), v * 3); O.set(o.subarray(0, n * 3), v * 3); if (c) C.set(c.subarray(0, n * 3), v * 3); else C.fill(1, v * 3, (v + n) * 3); if (t) T.set(t.subarray(0, n * 2), v * 2); else T.fill(0.5, v * 2, (v + n) * 2); for (let i = 0; i < g.index.count; i++) X[w++] = x[i] + base; v += n; continue; }
+    let cap = 16; while (cap < n * 2) cap *= 2; const tab = new Int32Array(cap).fill(-1), keys = new Int32Array(n * 11); let m = 0;
+    for (let i = 0; i < n; i++) {
+      const a = i * 3, b = i * 2; for (let k = 0; k < 3; k++) { F[k] = p[a + k]; F[3 + k] = o[a + k]; F[6 + k] = c ? c[a + k] : 1; } F[9] = t ? t[b] : 0.5; F[10] = t ? t[b + 1] : 0.5; let h = 2166136261; for (let k = 0; k < 11; k++) { K[k] = Math.round(F[k] * 1e4); h = Math.imul(h ^ K[k], 16777619); h ^= h >>> 13; }
+      let q = h & (cap - 1), hit = -1; for (;;) { const e = tab[q]; if (e < 0) break; let same = true; const eo = e * 11; for (let k = 0; k < 11; k++) if (keys[eo + k] !== K[k]) { same = false; break; } if (same) { hit = e; break; } q = (q + 1) & (cap - 1); }
+      if (hit < 0) { hit = tab[q] = m++; keys.set(K, hit * 11); const z = base + hit; for (let k = 0; k < 3; k++) { P[z * 3 + k] = F[k]; O[z * 3 + k] = F[3 + k]; C[z * 3 + k] = F[6 + k]; } T[z * 2] = F[9]; T[z * 2 + 1] = F[10]; } X[w++] = base + hit;
+    }
+    v += m;
+  }
+  const g = new THREE.BufferGeometry(), at = (a, s) => new THREE.BufferAttribute(v < N ? a.slice(0, v * s) : a, s); g.setAttribute('position', at(P, 3)); g.setAttribute('normal', at(O, 3)); g.setAttribute('uv', at(T, 2)); g.setAttribute('color', at(C, 3)); g.setIndex(new THREE.BufferAttribute(v < 65536 ? new Uint16Array(X) : X, 1)); return g;
 }
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), EU = new THREE.Euler(), V1 = new THREE.Vector3(), V2 = new THREE.Vector3();
 export const xf = (g, p = [0, 0, 0], r = [0, 0, 0], s = 1) => { g.applyMatrix4(M.compose(V1.set(...p), Q.setFromEuler(EU.set(...r)), Array.isArray(s) ? V2.set(...s) : V2.set(s, s, s))); return g; };
