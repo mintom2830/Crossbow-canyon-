@@ -14,10 +14,11 @@ const seg = (r0, r1, hex, knob = 1.25) => { const g = lathe([[0.001, -r0 * 0.9],
 const leg = (r0, r1, hex) => seg(r0, r1, hex);
 const wing = (len, w, sweep = 0) => { const g = leafGeo({ len, w, seg: 8, cols: 4, cup: 0.03, droop: 0, shape: (t) => Math.pow(Math.sin(Math.PI * Math.pow(t, 0.75)), 0.55) * (0.55 + 0.55 * t) }); xf(g, [0, 0, 0], [0, Math.PI / 2 + sweep, 0]); return g; };
 
+let REC = null;
 export const MODEL = {}, POOLS = [];
 class Pool {
   constructor(scene, geo, mat, cap, cast = true) { this.m = new THREE.InstancedMesh(geo, mat, cap); this.m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3); this.m.frustumCulled = false; this.m.castShadow = cast && !mat.isShaderMaterial; this.m.receiveShadow = true; this.m.count = 0; this.cap = cap; this.n = 0; scene.add(this.m); POOLS.push(this); }
-  put(M, c) { if (this.n >= this.cap) return; M.toArray(this.m.instanceMatrix.array, this.n * 16); const a = this.m.instanceColor.array, k = this.n * 3; if (c) { a[k] = c[0]; a[k + 1] = c[1]; a[k + 2] = c[2]; } else a[k] = a[k + 1] = a[k + 2] = 1; this.n++; }
+  put(M, c) { if (REC) { REC.push([this.m, M.clone(), c]); return; } if (this.n >= this.cap) return; M.toArray(this.m.instanceMatrix.array, this.n * 16); const a = this.m.instanceColor.array, k = this.n * 3; if (c) { a[k] = c[0]; a[k + 1] = c[1]; a[k + 2] = c[2]; } else a[k] = a[k + 1] = a[k + 2] = 1; this.n++; }
   flush() { this.m.count = this.n; this.m.visible = this.n > 0; if (this.n) { this.m.instanceMatrix.clearUpdateRanges(); this.m.instanceMatrix.addUpdateRange(0, this.n * 16); this.m.instanceMatrix.needsUpdate = true; this.m.instanceColor.needsUpdate = true; } this.n = 0; }
 }
 // --- model shop --------------------------------------------------------------
@@ -88,7 +89,7 @@ export function initCritters(scene, fx, Q) {
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), X = V(), Y = V(), Z = V(), T1 = V(), T2 = V(), T3 = V(), A = V(), B = V(), D = V(), PO = V(), M = new THREE.Matrix4(), M2 = new THREE.Matrix4(), M3 = new THREE.Matrix4(), QQ = new THREE.Quaternion(), EE = new THREE.Euler(), ONE = V(1, 1, 1), UP = V(0, 1, 0);
 export const bodyM = new THREE.Matrix4();
 export function basis(c, out) { // body frame from heading + up vector
-  Y.set(c.ux, c.uy, c.uz); Z.set(Math.sin(c.yaw) * Math.cos(c.pitch || 0), Math.sin(c.pitch || 0), Math.cos(c.yaw) * Math.cos(c.pitch || 0)); X.crossVectors(Y, Z).normalize(); if (c.fly3) Y.crossVectors(Z, X).normalize(); else Z.crossVectors(X, Y).normalize(); if (c.roll) { X.applyAxisAngle(Z, c.roll); Y.applyAxisAngle(Z, c.roll); } return out.makeBasis(X, Y, Z);
+  Y.set(c.ux, c.uy, c.uz); if (c.hv && !c.air) Z.copy(c.hv); else Z.set(Math.sin(c.yaw) * Math.cos(c.pitch || 0), Math.sin(c.pitch || 0), Math.cos(c.yaw) * Math.cos(c.pitch || 0)); X.crossVectors(Y, Z).normalize(); if (c.fly3) Y.crossVectors(Z, X).normalize(); else Z.crossVectors(X, Y).normalize(); if (c.roll) { X.applyAxisAngle(Z, c.roll); Y.applyAxisAngle(Z, c.roll); } return out.makeBasis(X, Y, Z);
 }
 function rod(pool, a, b, len, thick, c) { D.subVectors(b, a); const l = D.length() || 1e-4; QQ.setFromUnitVectors(UP, D.multiplyScalar(1 / l)); M3.compose(a, QQ, T3.set(thick, l, thick)); pool.put(M3, c); }
 // two-bone solve with a pole direction
@@ -130,3 +131,6 @@ export function draw(c, dist, t, groundY, tint) {
 const TIP = V(), KN = V();
 export function flush() { for (const p of POOLS) p.flush(); }
 export function seatPos(c, out) { const m = MODEL[c.kind], s = c.scale || 1; basis(c, M); const e = M.elements, q = m.seat || [0, 4, 0], h = m.h + q[1]; return out.set(c.x + (e[4] * h + e[8] * q[2]) * s, c.y + (e[5] * h + e[9] * q[2]) * s, c.z + (e[6] * h + e[10] * q[2]) * s); }
+
+// A posed, merged copy of any creature, used for the encyclopedia pictures.
+export function critterGeo(kind, tint, variant) { REC = []; draw({ kind, x: 0, y: 0, z: 0, yaw: 0.5, pitch: 0, ux: 0, uy: 1, uz: 0, phase: 0.6, seed: 0.3, scale: 1, open: kind === 'butterfly' || kind === 'bee' ? 1 : 0, variant, tint, snap: 1, dt: 1, hv: new THREE.Vector3(Math.sin(0.5), 0, Math.cos(0.5)) }, 1, 0.4, null); const L = REC; REC = null; return merge(L.map(([m, M, c]) => { const g = m.geometry.clone(); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'color', 'uv'].includes(k)) g.deleteAttribute(k); const n = g.attributes.position.count; let a = g.attributes.color; if (!a) { const w = m.material.isShaderMaterial; a = new THREE.BufferAttribute(new Float32Array(n * 3).fill(w ? 0.75 : 0.5), 3); g.setAttribute('color', a); } else { a = a.clone(); g.setAttribute('color', a); } if (c) for (let i = 0; i < n; i++) a.setXYZ(i, a.getX(i) * c[0], a.getY(i) * c[1], a.getZ(i) * c[2]); g.applyMatrix4(M); return g; })); }

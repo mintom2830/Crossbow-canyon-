@@ -28,7 +28,7 @@ function makeNoise(S = 512) {
 }
 
 const [NOISE, RELIEF] = makeNoise();
-const NPL = 6;
+export const NPL = 6;
 export const U = {
   uTime: { value: 0 }, uNoise: { value: NOISE }, uRelief: { value: RELIEF },
   uSunDir: { value: new THREE.Vector3(-0.5, 0.6, -0.5) }, uSunCol: { value: new THREE.Color(1, 1, 1) },

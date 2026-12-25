@@ -14,7 +14,7 @@ export function initMats() {
   MAT.tuftMid = toon({ kind: 'tuft', side: DS, wind: 0.1, trans: 1.2, rim: 0.15, push: 2.4, dapple: 1, fade: m });
   MAT.lawn = toon({ kind: 'tuft', color: '#eaf6d8', side: DS, wind: 0.07, trans: 1.15, rim: 0.15, push: 2.4, dapple: 1, fade: m });
   MAT.tuft = toon({ kind: 'tuft', side: DS, wind: 0.2, trans: 1.1, rim: 0.1, push: 1.7, dapple: 1, fade: c });
-  MAT.rock = toon({ kind: 'rock', color: '#b8a48c', det: 0.1, moss: 0.95, bump: 0.95, rim: 0.3, spec: 0.12, dapple: 1, nouv: 1, fade: g });
+  MAT.rock = toon({ kind: 'rock', color: '#a98d78', det: 0.1, moss: 0.95, bump: 0.95, rim: 0.3, spec: 0.12, dapple: 1, nouv: 1, fade: g });
   MAT.pebble = toon({ kind: 'rock', color: '#cdb799', det: 0.3, moss: 0.2, bump: 0.5, rim: 0.3, dapple: 1, nouv: 1, fade: m });
   MAT.shroom = toon({ kind: 'petal', side: DS, vc: 1, trans: 0.35, spec: 0.3, gloss: 18, rim: 0.5, det: 0.5, bump: 0.3, dapple: 1, fade: g });
   MAT.shroomS = toon({ kind: 'petal', side: DS, vc: 1, trans: 0.35, spec: 0.3, gloss: 18, rim: 0.5, det: 0.5, bump: 0.3, dapple: 1, fade: m });
