@@ -32,11 +32,35 @@ export const cylS = (x, y0, y1, z, r0, r1 = r0, m) => { const R = Math.max(r0, r
 export const tubeS = (x, y, z, r, len, yaw, th, shut, m, taper = 0) => { const c = Math.cos(yaw), s = Math.sin(yaw), h = len / 2, E = Math.hypot(r + th, h) + 1; return { ...m, min: [x - E, y - r - th, z - E], max: [x + E, y + r + th, z + E], f: (a, b, d) => { const X = a - x, Z = d - z, u = X * c - Z * s, w = X * s + Z * c, k = Math.sqrt(u * u + (b - y) * (b - y)), rr = r + taper * w / h; const wall = Math.max(Math.abs(k - rr) - th, Math.abs(w) - h); if (!shut) return wall; const cap = Math.max(k - rr, Math.abs(w + h - th) - th); return Math.min(wall, cap); } }; };
 export const custom = (min, max, f, m) => ({ ...m, min, max, f });
 
+// --- blocks knocked out of the hand-made things ---------------------------------------------------
+// The world is cut into cubes of side B. A cube in `holes` has had everything solid taken out of it.
+export const B = 2, holes = new Map(), bkey = (x, y, z) => (x + 4096) * 33554432 + (y + 1024) * 8192 + (z + 4096); const full = new Map();
+export let rawShape = null;
+export function raw(x, y, z, far = PAD) { // distance to the hand-made shapes as they were first built
+  rawShape = null; const l = grid.get(key(Math.floor(x / C), Math.floor(y / C), Math.floor(z / C))); let d = far;
+  if (l) for (let i = 0; i < l.length; i++) { const s = l[i]; if (s.item || s.build || s.off || x < s.min[0] - d || x > s.max[0] + d || y < s.min[1] - d || y > s.max[1] + d || z < s.min[2] - d || z > s.max[2] + d) continue; const v = s.f(x, y, z); if (v < d) { d = v; rawShape = s; } } return d;
+}
+export function filled(ix, iy, iz) { // does this cube hold anything solid?
+  const k = bkey(ix, iy, iz); let f = full.get(k); if (f !== undefined) return f; const x = (ix + 0.5) * B, y = (iy + 0.5) * B, z = (iz + 0.5) * B, d = raw(x, y, z); f = d < 0;
+  if (!f && d < B * 0.88) for (let i = 0; i < 27 && !f; i++) f = raw(x + (i % 3 - 1) * B * 0.48, y + ((i / 3 | 0) % 3 - 1) * B * 0.48, z + ((i / 9 | 0) - 1) * B * 0.48) < 0.03;
+  if (full.size > 60000) full.clear(); full.set(k, f); return f;
+}
+export function addHole(ix, iy, iz, v) { holes.set(bkey(ix, iy, iz), v); for (let i = 0; i < 8; i++) { const l = grid.get(key(Math.floor((ix * B + (i & 1 ? 2 * B : -B)) / C), Math.floor((iy * B + (i & 2 ? 2 * B : -B)) / C), Math.floor((iz * B + (i & 4 ? 2 * B : -B)) / C))); if (l) l.cut = true; } }
+function room(x, y, z) { // how far to the nearest cube that still stands
+  const ix = Math.floor(x / B), iy = Math.floor(y / B), iz = Math.floor(z / B); if (!holes.has(bkey(ix, iy, iz)) && filled(ix, iy, iz)) return 0; let m = B * B;
+  for (let a = -1; a < 2; a++) { const u = a < 0 ? x - ix * B : a > 0 ? (ix + 1) * B - x : 0; for (let b = -1; b < 2; b++) { const v = b < 0 ? y - iy * B : b > 0 ? (iy + 1) * B - y : 0; for (let c = -1; c < 2; c++) { const w = c < 0 ? z - iz * B : c > 0 ? (iz + 1) * B - z : 0, e = u * u + v * v + w * w; if (e < m && (a || b || c) && !holes.has(bkey(ix + a, iy + b, iz + c)) && filled(ix + a, iy + b, iz + c)) m = e; } } } return Math.sqrt(m);
+}
+function broken(l, x, y, z, far) { // the same search, where something has been broken
+  let d = far, ds = far, hs = null; hitShape = null;
+  for (let i = 0; i < l.length; i++) { const s = l[i], own = s.item || s.build, e = own ? d : ds; if (x < s.min[0] - e || x > s.max[0] + e || y < s.min[1] - e || y > s.max[1] + e || z < s.min[2] - e || z > s.max[2] + e) continue; if (s.off || (skip && skip(s))) continue; const v = s.f(x, y, z); if (v >= e) continue; if (own) { d = v; hitShape = s; } else { ds = v; hs = s; } }
+  if (hs && ds < B) ds = Math.max(ds, room(x, y, z)); if (ds < d) { d = ds; hitShape = hs; } return d;
+}
+
 export let hitShape = null;
 export let skip = null; export const setSkip = (f) => { skip = f; };
 export function solids(x, y, z, far = PAD) {
   hitShape = null; const l = grid.get(key(Math.floor(x / C), Math.floor(y / C), Math.floor(z / C))); let d = far;
-  if (l) for (let i = 0; i < l.length; i++) { const s = l[i]; if (x < s.min[0] - d || x > s.max[0] + d || y < s.min[1] - d || y > s.max[1] + d || z < s.min[2] - d || z > s.max[2] + d) continue; if (s.off || (skip && skip(s))) continue; const v = s.f(x, y, z); if (v < d) { d = v; hitShape = s; } }
+  if (l && l.cut) d = broken(l, x, y, z, far); else if (l) for (let i = 0; i < l.length; i++) { const s = l[i]; if (x < s.min[0] - d || x > s.max[0] + d || y < s.min[1] - d || y > s.max[1] + d || z < s.min[2] - d || z > s.max[2] + d) continue; if (s.off || (skip && skip(s))) continue; const v = s.f(x, y, z); if (v < d) { d = v; hitShape = s; } }
   for (let i = 0; i < dyn.length; i++) { const q = dyn[i]; if (skip && skip(q)) continue; const v = q.f(x, y, z); if (v < d) { d = v; hitShape = dyn[i]; } }
   return d;
 }

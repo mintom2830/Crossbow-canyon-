@@ -180,7 +180,7 @@ const K = {
   cavewall: ``, ground: ``,
 };
 const GROUND = /* glsl */`
-  if(vHole<0.&&uHoleOn>.5) discard;
+  if(vHole<-.2&&uHoleOn>.5) discard;
   vec2 p=vWPos.xz,dx=dFdx(p),dy=dFdy(p); float dist=camD(), far=smoothstep(60.,240.,dist); gFlat=FINE>.5?smoothstep(160.,300.,dist):FINE<-.5?smoothstep(22.,50.,dist):smoothstep(55.,125.,dist); vec4 b=tex(p*.0061+.2), e=tex(p*.043+.37); float nz=b.r*.5+e.r*.5-.5;
   vec3 col=vec3(0.), D=vec3(0.,0.,1.), s; float H=.5, grs=1., ro=.8; vec4 c;
   // forest floor: star moss giving way to needles and old leaves
@@ -204,9 +204,9 @@ const GROUND = /* glsl */`
   diffuseColor.rgb*=mix(1.,.72,uWet*(1.-grs*.6)); gRough*=mix(1.,.6,uWet*(1.-grs*.5));
 `;
 const CAVEWALL = /* glsl */`
-  if(vAbove>.05) discard;
+  if(vAbove>.4) discard;
   vec3 w=pw(vONor); float nr=1.-smoothstep(40.,160.,camD()); vec2 a=rk(vWPos*.0125,w,.75-.5*vZone.z); vec4 d=pt(vWPos*.055,w); vec4 n=sk(vWPos*.05); if(nr>0.){ vec2 c=rk(vWPos*.06+.3,w,(.5-.2*vZone.z)*nr); a.x=mix(a.x,a.x*.5+c.x*.5,nr); a.y*=mix(1.,c.y,.5*nr); }
-  float strat=sin(vWPos.y*.35+a.x*5.)*.5+.5; vec3 dirt=mix(${gv('#6b4226')},${gv('#b37a45')},a.x)*mix(.82,1.08,strat)*(.45+1.*d.r);
+  float strat=sin(vWPos.y*.35+a.x*5.)*.5+.5; vec3 dirt=mix(${gv('#6b4226')},${gv('#b37a45')},a.x)*mix(.82,1.08,strat)*(.45+1.*d.r); dirt=mix(dirt*mix(.6,1.,smoothstep(-3.,-18.,vAbove)),${gv('#3b2a1d')}*(.35+1.1*d.r)*(.75+.5*a.x),smoothstep(-2.6,-.5,vAbove+a.x*1.2-.6)*.85); // dark topsoil over paler earth
   vec3 rock=mix(${gv('#3c4760')},${gv('#77809a')},a.x)*mix(.5,1.,a.y)*(.8+.4*d.a); rock=mix(rock,${gv('#57b7c9')},smoothstep(.9,.985,n.a)*.4);
   vec3 webs=mix(${gv('#3a3340')},${gv('#6d6272')},a.x)*mix(.6,1.,a.y)*(.7+.6*d.r); vec3 conc=mix(${gv('#5f665c')},${gv('#959a88')},a.x)*(.7+.6*d.a)*mix(.6,1.,smoothstep(.0,.03,abs(fract(vWPos.z/120.)-.5))); conc=mix(conc,${gv('#4f6b35')}*(.5+d.g),smoothstep(.45,.75,n.r)*step(vWPos.y,-88.)*.8);
   vec3 col=dirt; col=mix(col,rock,vZone.x); col=mix(col,webs,vZone.y); col=mix(col,conc,vZone.z); diffuseColor.rgb=col;

@@ -5,6 +5,7 @@ import { U, GLSL_FOG, NPL } from './materials.js';
 import { buildCaves } from './caves.js';
 import { bakeSheets } from './bake.js';
 import { loadSheets } from './sheets.js';
+import { Blocks } from './blocks.js';
 import { Terrain } from './terrain.js';
 import { Env, skyMesh } from './env.js';
 import { Pipeline } from './pipeline.js';
@@ -50,8 +51,8 @@ export async function boot(hot) {
   await P(0.05, 'Digging tunnels'); buildCaves(); initMats(); await P(0.1, 'Growing grass'); initFlora(); ter = G.ter = new Terrain(scene, Q); sct = G.sct = new Scatter(scene, shade, Q); pipe = G.pipe = new Pipeline(r, Q);
   water = waterMat(env, Q); G.water = waterMeshes(water); for (const m of G.water) fx.add(m); G.air = airLayers(Q); for (const m of G.air.all) fx.add(m); G.fx = new Bursts(fx);
   await P(0.16, 'Hatching insects'); initCritters(scene, fx, Q); await P(0.24, 'Moving in the furniture'); initKit(); land = G.land = buildLandmarks(scene, fx); const N = land.names; for (let i = 0; i < N.length; i++) { await P(0.26 + 0.5 * i / N.length, LINES[i % LINES.length]); land.build(N[i]); }
-  initDoors(); await P(0.78, 'Packing your bag'); G.inv = new Inv(); G.pl = new Player(scene); G.van = new Van(scene, fx); G.props = new Props(scene, fx); G.build = new Builds(scene, fx); G.eco = new Eco(scene, fx, Q); G.act = new Actions(scene, fx); G.dir = new Director(scene, fx); G.audio = new Audio();
-  initInput(cv); G.pl.spawn(START.x, height(START.x, START.z) + 14, START.z, Math.PI); G.pl.cam.pitch = 0.17; G.initQuests(); if (saved) applySave(saved); else { G.van.start(); G.van.board(true); } await P(0.84, 'Raising the sun'); ui.init(); size(); addEventListener('resize', size); env.update(0.01, true);
+  initDoors(); await P(0.78, 'Packing your bag'); G.inv = new Inv(); G.pl = new Player(scene); G.van = new Van(scene, fx); G.props = new Props(scene, fx); G.build = new Builds(scene, fx); G.eco = new Eco(scene, fx, Q); G.act = new Actions(scene, fx); G.blocks = new Blocks(scene, fx); G.dir = new Director(scene, fx); G.audio = new Audio();
+  initInput(cv); G.pl.spawn(START.x, height(START.x, START.z) + 14, START.z, Math.PI); G.pl.cam.pitch = 0.17; G.initQuests(); if (saved) applySave(saved); else { G.van.start(); G.van.board(true); } if (!saved?.blk) G.inv.add('boom', 5, true); await P(0.84, 'Raising the sun'); ui.init(); size(); addEventListener('resize', size); env.update(0.01, true);
   await P(0.88, 'Watering the lawn'); G.pl.camera(cam, 1); G.van.update(0); ter.settle(cam.position); await P(0.94, 'Polishing the dew'); SC.x = cam.position.x; SC.z = cam.position.z; SC.r = Q.shadowR * 1.5; sct.settle(cam, SC); if (!G.pl.van) G.pl.settle(); G.mode = 'title'; G.ready = true; Builder.eager = true; { const t0 = performance.now(); Builder.lod = Q.lodLand; for (const k of land.list) k.update(cam.position, 0, 0); G.lodMs = performance.now() - t0; } Builder.eager = false; await P(0.96, 'Sharpening the pencils'); G.dir.ready(); const done = await warm(r, scene, fx, cam, plantMats()); step(0.016); done(); step(0.016); await P(1, 'Ready'); ui.title(!!saved); window.G = G; requestAnimationFrame(loop);
 }
 const LINES = ['Planting daisies', 'Stacking the ant hill', 'Painting the fence', 'Mowing, carefully', 'Setting the table', 'Filling the pond', 'Waking the bees', 'Inflating mushrooms', 'Oiling the swings', 'Losing some rubbish', 'Spinning webs', 'Ripening pumpkins', 'Hanging rope bridges', 'Parking cars', 'Drawing the horizon', 'Lighting the caves'];

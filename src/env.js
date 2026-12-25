@@ -53,6 +53,6 @@ vec3 skyFull(vec3 d){ vec3 c=skyBase(d); float s=max(dot(d,uSunDir),0.);
   return c; }
 `;
 export function skyMesh(env, GLSL_FOG) {
-  const m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { ...U, ...env.skyU }, vertexShader: 'varying vec3 vD; void main(){ vD=position; vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.); gl_Position=p.xyww; }', fragmentShader: GLSL_COMMON + GLSL_FOG + GLSL_SKY + 'varying vec3 vD; void main(){ gl_FragColor=vec4(min(skyFull(normalize(vD))*(1.-uUnder),vec3(24.)),1.); }' });
+  const m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { ...U, ...env.skyU }, vertexShader: 'varying vec3 vD; void main(){ vD=position; vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.); gl_Position=p.xyww; }', fragmentShader: GLSL_COMMON + GLSL_FOG + GLSL_SKY + 'varying vec3 vD; void main(){ vec3 d=normalize(vD); vec3 c=min(skyFull(d)*(1.-uUnder),vec3(24.)); gl_FragColor=vec4(mix(c,vec3(.035,.022,.013),smoothstep(-.14,-.26,d.y)),1.); /* straight down is earth, so a crack at the rim of a dug hole never shows sky */ }' });
   const s = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), m); s.frustumCulled = false; s.renderOrder = 50; env.dome = s; return s;
 }

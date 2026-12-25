@@ -139,6 +139,9 @@ class Layer {
     it.sh = L; for (const a of L) t.shapes.push(addShape(a));
   }
   remove(it, t) { it.gone = true; if (it.set) { it.set.a.fill(0, it.i * 16, it.i * 16 + 16); this.dirty = true; } if (it.sh) for (const s of it.sh) removeShape(s); }
+  sink(p) { // the ground has gone from under these
+    for (const t of this.tiles.values()) { if (p.min[0] > t.x + this.size + 2 || p.max[0] < t.x - 2 || p.min[2] > t.z + this.size + 2 || p.max[2] < t.z - 2) continue; let hit = false; for (const it of t.items) if (!it.gone && it.x > p.min[0] && it.x < p.max[0] && it.z > p.min[2] && it.z < p.max[2] && hasCave(it.x, it.y, it.z) && cave(it.x, height(it.x, it.z) - 0.35, it.z) < 0) { this.remove(it, t); hit = true; } if (hit) this.pack(t); }
+  }
   dead() { return false; }
   update(c, budget) {
     const s = this.size, R0 = this.rad, tx = Math.floor(c.x / s), tz = Math.floor(c.z / s), k = Math.ceil(R0 / s);

@@ -3,7 +3,7 @@ It about towel defense
 
 ## Tinyverse
 
-A seamless 3D open world set around one ordinary house and garden, lit like a macro photograph. You are ten times smaller than an ant: a puddle is an ocean, a tree is a mountain, and the house is a country. Twenty-six places share one map with no loading screens, and almost anything solid can be climbed. You start at the wheel of a wind-up tin van on a muddy woodland track, with acorns on the roof to deliver to the little doors hidden in the rocks.
+A seamless 3D open world set around one ordinary house and garden, lit like a macro photograph. You are ten times smaller than an ant: a puddle is an ocean, a tree is a mountain, and the house is a country. Twenty-six places share one map with no loading screens, almost anything solid can be climbed, and nearly all of it can be broken. You start at the wheel of a wind-up tin van on a muddy woodland track, with acorns on the roof to deliver to the little doors hidden in the rocks.
 
 ### Play
 
@@ -29,8 +29,10 @@ npm test         # plays the built game in a headless browser (needs Playwright)
 | Space | Jump; in the air, open the leaf parachute | R / T | Feed / follow me or give a job |
 | Walk into a surface | Climb it | G | Pick up, put down |
 | C, Q | Slide or dive, dodge roll | B | Build |
-| Click, right click | Use held item, block | V | First or third person |
+| Click, right click | Use held item (hold to break things), block | V | First or third person |
 | 1 to 5 | Quick items | Tab, M, J | Bag, map, goals |
+
+Anything the white dot points at can be broken by holding click or the use button: soil, rocks, plants, fences, furniture, the house, trees and your own pieces. A hammer is quickest on stone, a shovel on soil. Big things come apart in cubes and the holes stay. Throw a lit Pop Nut (three from 2 seeds, 2 stone and 1 sap) to take a bite out of everything at once. Plants grow back after a while; soil under the house, on the street and at the water's edge does not dig.
 
 Phones and tablets get a joystick and buttons that can be moved and resized in Settings. Gamepads work too.
 
@@ -43,6 +45,7 @@ Add `?q=low`, `medium`, `high` or `ultra` to the address to force a graphics pre
 | `layout.js`, `terrain.js`, `caves.js` | Region map, height field, streamed terrain chunks, tunnels |
 | `scatter.js`, `flora.js`, `landmarks.js`, `farlands.js`, `kit.js` | Instanced plants and rocks, their models, the large hand-placed structures near and far |
 | `van.js` | The wind-up van: springs, grip, mud, chase camera, doors and deliveries |
+| `blocks.js` | Breaking things: clips landmark triangles to cubes, fills in the cut faces, remembers every hole |
 | `physics.js`, `player.js`, `hero.js` | Signed-distance collision, movement and camera, procedural character animation |
 | `eco.js`, `critters.js`, `ant.js` | Creature behaviour and memory, models and foot placement, the ant model shared by every ant |
 | `events.js`, `env.js`, `fx.js` | Weather, seasons, humans, dog, bird, colony wars; sky and light; particles |

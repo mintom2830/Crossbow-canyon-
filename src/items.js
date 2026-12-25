@@ -27,6 +27,7 @@ const M = {
   berry: (c = '#d8322c') => merge([at(p(ball(0.3, 20, 14), c), [0, 0.3, 0]), at(leaf(0.24, 0.1), [0, 0.58, 0], [0.2, 0, 0]), at(leaf(0.24, 0.1), [0, 0.58, 0], [0.2, 2.2, 0]), at(leaf(0.24, 0.1), [0, 0.58, 0], [0.2, 4.2, 0])]),
   shroom: (c = '#c98a4e') => merge([p(lathe([[0.001, 0], [0.1, 0], [0.08, 0.3], [0.1, 0.42]], 14), '#f4e8d2'), p(lathe([[0.1, 0.4], [0.34, 0.38], [0.36, 0.44], [0.26, 0.6], [0.12, 0.68], [0.001, 0.7]], 22), c)]),
   puffseed: () => merge([p(cyl(0.02, 0.012, 0.7, 6).translate(0, 0.38, 0), '#b89a5a'), at(p(ball(0.05, 8, 6), '#7a5a2a'), [0, 0.02, 0], [0, 0, 0], [1, 2, 1]), ...Array.from({ length: 18 }, (_, i) => { const a = i / 18 * TAU; return p(tube([[0, 0.72, 0], [Math.cos(a) * 0.2, 0.86, Math.sin(a) * 0.2], [Math.cos(a) * 0.42, 0.93, Math.sin(a) * 0.42]], 0.009, 3, 4), '#ffffff'); })]),
+  boom: () => merge([at(p(ball(0.3, 20, 14), '#b8442c'), [0, 0.3, 0], [0, 0, 0], [1, 1.1, 1]), at(p(torus(0.3, 0.035, 6, 22), '#f0c040'), [0, 0.32, 0], [Math.PI / 2, 0, 0]), at(p(cyl(0.2, 0.24, 0.14, 12), W2), [0, 0.6, 0]), p(tube([[0, 0.66, 0], [0.05, 0.8, 0.02], [0.17, 0.88, 0.05]], 0.022, 8, 5), '#efe2c0')]),
   silk: () => merge([at(p(ball(0.3, 20, 14), '#f2f2f8', (x, y) => 0.88 + 0.12 * Math.sin(y * 46 + x * 18)), [0, 0.3, 0]), p(tube([[0.28, 0.24, 0], [0.42, 0.1, 0.12], [0.3, 0.02, 0.3], [0.5, 0.02, 0.36]], 0.018, 12, 5), '#ffffff')]),
   crystal: (c = '#6fe0f4') => merge([[0, 0, 0, 0.75], [0.2, 0.05, -0.4, 0.5], [-0.18, 0.08, 0.42, 0.46]].map(([x, z, r, h]) => at(p(lathe([[0.001, -0.02], [h * 0.17, 0.05], [h * 0.16, h * 0.72], [0.001, h]], 6).toNonIndexed(), c, (X, y) => 0.65 + y * 0.6), [x, 0, z], [0, 0, r]))),
   plate: (c) => p(sdfGeo((x, y, z) => Math.max(S.ell(x, y, z, 0, 0, 0, 0.4, 0.3, 0.46), -S.ell(x, y, z, 0, -0.07, 0, 0.38, 0.28, 0.44), -y), [-0.44, -0.02, -0.5], [0.44, 0.34, 0.5], 0.036), c),
@@ -46,7 +47,7 @@ export const MODELS = M;
 // k: tool | mat | food | gear | misc
 export const ITEMS = {
   staff: { n: 'Thorn Staff', k: 'tool', d: 'Swing it at blades, bugs and trouble. Hold block to parry.', m: M.staff, dmg: 3, chop: 2, mine: 0.6 },
-  hammer: { n: 'Stone Hammer', k: 'tool', d: 'Breaks rock. Opens the build menu when you swing at nothing.', m: M.hammer, dmg: 2.4, chop: 0.8, mine: 2.2 },
+  hammer: { n: 'Stone Hammer', k: 'tool', d: 'The quickest way through rock, brick and metal. Hold to keep hitting.', m: M.hammer, dmg: 2.4, chop: 0.8, mine: 2.2 },
   rope: { n: 'Silk Rope', k: 'tool', d: 'Aim at anything solid to string a zipline from where you stand.', m: M.rope },
   lantern: { n: 'Firefly Lantern', k: 'tool', d: 'Warm light for tunnels and moonless nights. Stays lit on your belt.', m: M.lantern },
   glider: { n: 'Leaf Parachute', k: 'tool', d: 'Press jump in mid-air to open it. Ride the wind.', m: M.glider },
@@ -54,6 +55,7 @@ export const ITEMS = {
   shovel: { n: 'Shell Shovel', k: 'tool', d: 'Digs real tunnels. Make an underground base wherever you like.', m: M.shovel, dmg: 2, chop: 0.8, mine: 1 },
   cstaff: { n: 'Crystal Staff', k: 'tool', d: 'Humming with cave light. Hits like a beetle.', m: () => M.staff('#6fe0f4'), dmg: 6.5, chop: 5, mine: 3 },
   whistle: { n: 'Acorn Whistle', k: 'tool', d: 'Calls your nearest friend, and your recruits, to your side.', m: M.whistle },
+  boom: { n: 'Pop Nut', k: 'tool', d: 'Light it, throw it, run. Blows a hole in anything: rock, wood, walls or soil.', m: M.boom, stack: 20 },
   puffseed: { n: 'Dandelion Seed', k: 'tool', d: 'Use it to float. Gusts carry you far higher than a leaf can.', m: M.puffseed, stack: 9 },
   fiber: { n: 'Grass Fibre', k: 'mat', d: 'Cut from any blade of grass.', m: M.fiber },
   wood: { n: 'Twig Wood', k: 'mat', d: 'From fallen twigs, roots and stems.', m: M.wood },
@@ -86,7 +88,7 @@ export const ITEMS = {
 };
 // st: null = by hand, bench, kiln
 export const RECIPES = [
-  ['rope', 1, { fiber: 6, silk: 1 }, null], ['dew', 1, { leaf: 1, sap: 1 }, null], ['puffseed', 2, { fluff: 3 }, null], ['bread', 1, { seed: 4, dew: 1 }, 'fire'], ['soup', 1, { shroom: 2, berry: 1 }, 'fire'],
+  ['rope', 1, { fiber: 6, silk: 1 }, null], ['dew', 1, { leaf: 1, sap: 1 }, null], ['puffseed', 2, { fluff: 3 }, null], ['boom', 3, { seed: 2, stone: 2, sap: 1 }, null], ['bread', 1, { seed: 4, dew: 1 }, 'fire'], ['soup', 1, { shroom: 2, berry: 1 }, 'fire'],
   ['axe', 1, { wood: 3, stone: 4, fiber: 3 }, 'bench'], ['shovel', 1, { wood: 3, chitin: 1, fiber: 3 }, 'bench'], ['whistle', 1, { wood: 2, sap: 1 }, 'bench'], ['staff', 1, { wood: 4, fiber: 2 }, 'bench'], ['hammer', 1, { wood: 2, stone: 4 }, 'bench'], ['lantern', 1, { wood: 2, spore: 2 }, 'bench'], ['glider', 1, { leaf: 6, fiber: 6 }, 'bench'],
   ['boots', 1, { chitin: 3, silk: 2, sap: 2 }, 'bench'], ['helm', 1, { wood: 4, sap: 2, fluff: 2 }, 'bench'], ['mask', 1, { sap: 3, scrap: 2, silk: 1 }, 'bench'], ['vest', 1, { chitin: 5, silk: 2 }, 'kiln'], ['cstaff', 1, { staff: 1, crystal: 6, scrap: 2 }, 'kiln'],
 ].map(([id, n, cost, st]) => ({ id, n, cost, st }));
