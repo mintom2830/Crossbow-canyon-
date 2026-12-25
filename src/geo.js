@@ -1,0 +1,91 @@
+// Modelling toolkit. Smooth creatures are sculpted as distance fields and skinned with surface nets.
+import * as THREE from 'three';
+import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { LIN } from './materials.js';
+import { rng, n3, lerp, TAU } from './util.js';
+
+// f(x,y,z) < 0 inside. returns indexed geometry with smooth gradient normals
+export function sdfGeo(f, mn, mx, cell, opt = {}) {
+  const nx = Math.ceil((mx[0] - mn[0]) / cell) + 1, ny = Math.ceil((mx[1] - mn[1]) / cell) + 1, nz = Math.ceil((mx[2] - mn[2]) / cell) + 1;
+  const g = new Float32Array(nx * ny * nz); let k = 0, any = false, all = true;
+  for (let z = 0; z < nz; z++) for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) { const v = f(mn[0] + x * cell, mn[1] + y * cell, mn[2] + z * cell); g[k++] = v; if (v < 0) any = true; else all = false; }
+  if (!any || all) return null;
+  const vid = new Int32Array(nx * ny * nz).fill(-1), pos = [], idx = [], sy = nx, sz = nx * ny, E = [[0, 1], [0, 2], [0, 4], [1, 3], [1, 5], [2, 3], [2, 6], [3, 7], [4, 5], [4, 6], [5, 7], [6, 7]];
+  const c = new Float32Array(8);
+  for (let z = 0; z < nz - 1; z++) for (let y = 0; y < ny - 1; y++) for (let x = 0; x < nx - 1; x++) {
+    const o = x + y * sy + z * sz; let m = 0;
+    for (let i = 0; i < 8; i++) { c[i] = g[o + (i & 1) + ((i >> 1) & 1) * sy + ((i >> 2) & 1) * sz]; if (c[i] < 0) m |= 1 << i; }
+    if (m === 0 || m === 255) continue;
+    let px = 0, py = 0, pz = 0, n = 0;
+    for (const [a, b] of E) { if (((m >> a) & 1) === ((m >> b) & 1)) continue; const t = c[a] / (c[a] - c[b]); px += lerp(a & 1, b & 1, t); py += lerp((a >> 1) & 1, (b >> 1) & 1, t); pz += lerp((a >> 2) & 1, (b >> 2) & 1, t); n++; }
+    vid[o] = pos.length / 3; pos.push(mn[0] + (x + px / n) * cell, mn[1] + (y + py / n) * cell, mn[2] + (z + pz / n) * cell);
+  }
+  const quad = (a, b, d, e, flip) => { if (a < 0 || b < 0 || d < 0 || e < 0) return; if (flip) idx.push(a, d, b, b, d, e); else idx.push(a, b, d, b, e, d); };
+  for (let z = 0; z < nz - 1; z++) for (let y = 0; y < ny - 1; y++) for (let x = 0; x < nx - 1; x++) {
+    const o = x + y * sy + z * sz, s = g[o] < 0;
+    if (y > 0 && z > 0 && s !== g[o + 1] < 0) quad(vid[o - sy - sz], vid[o - sz], vid[o - sy], vid[o], !s);
+    if (x > 0 && z > 0 && s !== g[o + sy] < 0) quad(vid[o - 1 - sz], vid[o - 1], vid[o - sz], vid[o], !s);
+    if (x > 0 && y > 0 && s !== g[o + sz] < 0) quad(vid[o - 1 - sy], vid[o - sy], vid[o - 1], vid[o], !s);
+  }
+  const N = pos.length / 3, nor = new Float32Array(N * 3), e = opt.eps || cell * 0.6, col = opt.col ? new Float32Array(N * 3) : null;
+  for (let i = 0; i < N; i++) {
+    const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2]; let a = f(x + e, y, z) - f(x - e, y, z), b = f(x, y + e, z) - f(x, y - e, z), d = f(x, y, z + e) - f(x, y, z - e); const l = Math.hypot(a, b, d) || 1; a /= l; b /= l; d /= l;
+    nor[i * 3] = a; nor[i * 3 + 1] = b; nor[i * 3 + 2] = d; if (col) { const q = opt.col(x, y, z, a, b, d); col[i * 3] = q[0]; col[i * 3 + 1] = q[1]; col[i * 3 + 2] = q[2]; }
+  }
+  const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); G.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); if (col) G.setAttribute('color', new THREE.BufferAttribute(col, 3)); G.setIndex(idx); return G;
+}
+// distance primitives for sculpting
+export const S = {
+  ell: (x, y, z, cx, cy, cz, rx, ry, rz) => { const a = (x - cx) / rx, b = (y - cy) / ry, c = (z - cz) / rz, k = Math.sqrt(a * a + b * b + c * c); return (k - 1) * Math.min(rx, ry, rz); },
+  cap: (x, y, z, ax, ay, az, bx, by, bz, r0, r1 = r0) => { const dx = bx - ax, dy = by - ay, dz = bz - az; let t = ((x - ax) * dx + (y - ay) * dy + (z - az) * dz) / (dx * dx + dy * dy + dz * dz); t = t < 0 ? 0 : t > 1 ? 1 : t; return Math.hypot(x - ax - dx * t, y - ay - dy * t, z - az - dz * t) - lerp(r0, r1, t); },
+  box: (x, y, z, cx, cy, cz, hx, hy, hz, r) => { const a = Math.abs(x - cx) - hx + r, b = Math.abs(y - cy) - hy + r, c = Math.abs(z - cz) - hz + r; return Math.hypot(Math.max(a, 0), Math.max(b, 0), Math.max(c, 0)) + Math.min(Math.max(a, b, c), 0) - r; },
+};
+export function paint(g, hex, fn) {
+  const c = LIN(hex), n = g.attributes.position.count, a = new Float32Array(n * 3), p = g.attributes.position;
+  for (let i = 0; i < n; i++) { const k = fn ? fn(p.getX(i), p.getY(i), p.getZ(i), i) : 1; if (Array.isArray(k)) { a[i * 3] = k[0]; a[i * 3 + 1] = k[1]; a[i * 3 + 2] = k[2]; } else { a[i * 3] = c[0] * k; a[i * 3 + 1] = c[1] * k; a[i * 3 + 2] = c[2] * k; } }
+  g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g;
+}
+export function merge(list) {
+  const l = list.filter(Boolean).map((g) => { g = g.index ? g.toNonIndexed() : g; const n = g.attributes.position.count; for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(k)) g.deleteAttribute(k); if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2).fill(0.5), 2)); if (!g.attributes.color) g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3)); g.morphAttributes = {}; return g; });
+  return mergeVertices(mergeGeometries(l, false), 1e-4);
+}
+const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), EU = new THREE.Euler(), V1 = new THREE.Vector3(), V2 = new THREE.Vector3();
+export const xf = (g, p = [0, 0, 0], r = [0, 0, 0], s = 1) => { g.applyMatrix4(M.compose(V1.set(...p), Q.setFromEuler(EU.set(...r)), Array.isArray(s) ? V2.set(...s) : V2.set(s, s, s))); return g; };
+export const ball = (r, w = 20, h = 14) => new THREE.SphereGeometry(r, w, h);
+export const box = (x, y, z, r = 0.1, s = 2) => new RoundedBoxGeometry(x, y, z, s, Math.min(r, x / 2, y / 2, z / 2));
+export const cyl = (a, b, h, s = 20, open = false) => new THREE.CylinderGeometry(a, b, h, s, 1, open);
+export const cone = (r, h, s = 16) => new THREE.ConeGeometry(r, h, s);
+export const torus = (r, t, a = 10, b = 28, arc = TAU) => new THREE.TorusGeometry(r, t, a, b, arc);
+export const lathe = (pts, s = 28) => new THREE.LatheGeometry(pts.map((p) => new THREE.Vector2(p[0], p[1])), s);
+export function tube(pts, rad, seg = 24, sides = 8, taper = null) {
+  const c = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))), g = new THREE.TubeGeometry(c, seg, 1, sides, false), p = g.attributes.position, P = new THREE.Vector3();
+  for (let i = 0; i <= seg; i++) { c.getPointAt(i / seg, P); const r = rad * (taper ? taper(i / seg) : 1); for (let j = 0; j <= sides; j++) { const k = i * (sides + 1) + j; p.setXYZ(k, P.x + (p.getX(k) - P.x) * r, P.y + (p.getY(k) - P.y) * r, P.z + (p.getZ(k) - P.z) * r); } }
+  return g;
+}
+export function rockGeo(seed, detail = 3, squash = 0.72) {
+  const g = mergeVertices(new THREE.IcosahedronGeometry(1, detail).deleteAttribute('uv').deleteAttribute('normal')), p = g.attributes.position, r = rng(seed), o = r() * 90, cuts = Array.from({ length: 7 }, () => { const a = r() * TAU, y = r() * 1.6 - 0.8, q = Math.sqrt(1 - Math.min(1, y * y)); return [Math.cos(a) * q, y, Math.sin(a) * q, 0.72 + r() * 0.2]; });
+  for (let i = 0; i < p.count; i++) { let x = p.getX(i), y = p.getY(i), z = p.getZ(i); let s = 1 + n3(x * 1.4 + o, y * 1.4, z * 1.4) * 0.22 + n3(x * 3.2, y * 3.2 + o, z * 3.2) * 0.06; for (const c of cuts) { const d = (x * c[0] + y * c[1] + z * c[2]) * s; if (d > c[3]) s *= 1 - (1 - c[3] / d) * 0.75; } p.setXYZ(i, x * s, y * s * squash, z * s); }
+  g.computeVertexNormals(); return g;
+}
+// a grass blade: curve is shared with the collision code
+export function bladeCurve(v, t) { // returns [out, up] for a blade of height 1
+  const A = [[0.16, 1], [0.42, 0.95], [0.78, 0.86], [1.02, 0.7]][v]; const [reach, top] = A; const o = reach * Math.pow(t, 2.1); const dr = [0.02, 0.09, 0.26, 0.5][v]; return [o, top * (t * (1 + 0.32 * (1 - t)) - dr * t * t * t * t)];
+}
+export function bladeGeo(v, seg, w = 0.052, flat = false) {
+  const pos = [], uv = [], idx = [], cols = flat ? 2 : 3;
+  for (let i = 0; i <= seg; i++) { const t = i / seg, [o, y] = bladeCurve(v, t), ww = w * Math.pow(1 - t, 0.62) * (0.62 + 0.9 * t * (1 - t) * 2) * (t > 0.999 ? 0 : 1);
+    const [o2, y2] = bladeCurve(v, Math.min(1, t + 0.01)), [o1, y1] = bladeCurve(v, Math.max(0, t - 0.01)); const l = Math.hypot(o2 - o1, y2 - y1) || 1, nx = -(y2 - y1) / l, ny = (o2 - o1) / l;
+    for (let j = 0; j < cols; j++) { const u = j / (cols - 1), s = u * 2 - 1, f = cols === 3 && j === 1 ? 0 : 0.34 * ww; pos.push(o + nx * f, y + ny * f, s * ww); uv.push(u, t); } }
+  for (let i = 0; i < seg; i++) for (let j = 0; j < cols - 1; j++) { const a = i * cols + j, b = a + cols; idx.push(a, a + 1, b, a + 1, b + 1, b); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+// leaf / petal: length along +z from origin, cupped and drooping
+export function leafGeo({ len = 1, w = 0.4, seg = 8, cols = 4, cup = 0.12, droop = 0.2, curl = 0, tip = 1, shape = null, wave = 0 } = {}) {
+  const pos = [], uv = [], idx = [], C = cols + 1;
+  for (let i = 0; i <= seg; i++) { const t = i / seg, ww = w * (shape ? shape(t) : Math.pow(Math.sin(Math.PI * Math.pow(t, 0.72)), 0.8) * (1 - (1 - tip) * t)); for (let j = 0; j <= cols; j++) { const s = j / cols * 2 - 1; pos.push(s * ww, cup * len * s * s * Math.sin(Math.PI * t) + curl * len * Math.sin(t * Math.PI) - droop * len * t * t + wave * Math.sin(t * 14 + s * 3) * Math.abs(s) * len, t * len); uv.push(j / cols, t); } }
+  for (let i = 0; i < seg; i++) for (let j = 0; j < cols; j++) { const a = i * C + j, b = a + C; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+export const petals = (n, o, { tilt = 0, r = 0, y = 0, jit = 0, seed = 1, hex = '#fff', tipHex = null } = {}) => { const R = rng(seed), l = []; for (let i = 0; i < n; i++) { const g = leafGeo(o), a = i / n * TAU + (R() - 0.5) * jit; if (tipHex) { const A = LIN(hex), B = LIN(tipHex), L = o.len; paint(g, hex, (x, yy, z) => A.map((v, k) => lerp(v, B[k], Math.min(1, z / L)))); } else paint(g, hex); xf(g, [0, 0, r], [-tilt + (R() - 0.5) * jit, 0, 0]); xf(g, [0, y, 0], [0, a, 0]); l.push(g); } return merge(l); };
+export { mergeVertices, THREE };

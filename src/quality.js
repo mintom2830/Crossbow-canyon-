@@ -1,0 +1,6 @@
+export const PRESETS = {
+  low: { name: 'Low', scale: 0.8, maxDpr: 1, msaa: 0, bloomN: 3, rays: 0, dof: 0, ink: 0, ssr: 0, shadow: 1024, shadowR: 60, terrainK: 1.15, caveR: 230, rBig: 340, lodBig: 90, rMid: 95, dMid: 0.62, rCarpet: 26, dCarpet: 0.7, motes: 120, rain: 350, leaves: 40, shafts: 14, creatures: 180 },
+  medium: { name: 'Medium', scale: 1, maxDpr: 1.25, msaa: 0, bloomN: 4, rays: 1, dof: 0, ink: 1, ssr: 0, shadow: 1536, shadowR: 80, terrainK: 1.35, caveR: 300, rBig: 460, lodBig: 140, rMid: 140, dMid: 0.85, rCarpet: 38, dCarpet: 1, motes: 220, rain: 700, leaves: 90, shafts: 26, creatures: 260 },
+  high: { name: 'High', scale: 1, maxDpr: 1.5, msaa: 4, bloomN: 5, rays: 1, dof: 1, ink: 1, ssr: 16, shadow: 2048, shadowR: 95, terrainK: 1.6, caveR: 380, rBig: 640, lodBig: 210, rMid: 215, dMid: 1, rCarpet: 56, dCarpet: 1.3, motes: 380, rain: 1300, leaves: 150, shafts: 38, creatures: 360 },
+  ultra: { name: 'Ultra', scale: 1, maxDpr: 2, msaa: 4, bloomN: 5, rays: 1, dof: 1, ink: 1, ssr: 26, shadow: 4096, shadowR: 125, terrainK: 1.9, caveR: 440, rBig: 860, lodBig: 330, rMid: 280, dMid: 1.15, rCarpet: 78, dCarpet: 1.55, motes: 560, rain: 2200, leaves: 220, shafts: 54, creatures: 460 },
+};

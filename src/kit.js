@@ -1,0 +1,48 @@
+// Landmark construction kit: merges geometry per material, registers colliders, lights and interaction points.
+import { THREE, merge, paint, xf, box, cyl, ball, cone, torus, tube, lathe, leafGeo } from './geo.js';
+import { toon, LIN } from './materials.js';
+import { addShape, boxS, sphere, ellipsoid, capsule, cylS, tubeS, custom } from './physics.js';
+import { fxMat, glassMat } from './fx.js';
+import { height } from './layout.js';
+import { rng, TAU, lerp } from './util.js';
+
+export const LM = {}, LIGHTS = [], SPOTS = [], ZONES = []; const DS = THREE.DoubleSide;
+export function initKit() {
+  const d = { vc: 1, dapple: 1, side: DS };
+  Object.assign(LM, {
+    clay: toon({ kind: 'clay', vc: 1, side: DS, det: 0.035, bump: 0.7, moss: 0.7, rim: 0.3, spec: 0.1, dapple: 1 }), paint: toon({ kind: 'wood', det: 0.02, bump: 0.35, spec: 0.25, rim: 0.3, ...d }), wood: toon({ kind: 'wood', det: 0.035, bump: 0.7, rim: 0.3, ...d }),
+    plastic: toon({ kind: 'plain', det: 0.01, spec: 0.9, gloss: 60, rim: 0.45, trans: 0.1, ...d }), metal: toon({ kind: 'plain', det: 0.03, spec: 1.6, gloss: 40, rim: 0.7, ...d }), matte: toon({ kind: 'clay', det: 0.02, bump: 0.35, rim: 0.3, ...d }), cloth: toon({ kind: 'fabric', det: 0.02, bump: 0.5, rim: 0.4, ...d }),
+    siding: toon({ kind: 'siding', det: 1 / 26, ...d }), brick: toon({ kind: 'brick', det: 1 / 13, bump: 0.4, ...d }), roof: toon({ kind: 'brick', det: 1 / 22, bump: 0.4, ...d }), plank: toon({ kind: 'plank', det: 1 / 30, spec: 0.35, gloss: 30, ...d }), tile: toon({ kind: 'tile', det: 1 / 60, spec: 0.7, gloss: 50, ...d }),
+    bark: toon({ kind: 'bark', vc: 1, det: 0.02, bump: 1.1, moss: 0.75, dapple: 1, side: DS, rim: 0.25 }), stone: toon({ kind: 'rock', vc: 1, det: 0.1, bump: 0.75, moss: 0.55, dapple: 1, side: DS }), mossrock: toon({ kind: 'rock', color: '#a08a72', det: 0.13, bump: 1, moss: 0.95, dapple: 1, nouv: 1 }),
+    leaf: toon({ kind: 'leaf', vc: 1, side: DS, trans: 0.42, spec: 0.35, gloss: 20, rim: 0.35, det: 0.1, dapple: 1, wind: 0.0 }), foliage: toon({ kind: 'leaf', vc: 1, side: DS, trans: 1.0, spec: 0.2, rim: 0.3, det: 0.2, dapple: 1, wind: 0.02 }), petal: toon({ kind: 'petal', vc: 1, side: DS, trans: 0.8, spec: 0.2, rim: 0.35, det: 0.2, dapple: 1 }),
+    glow: toon({ kind: 'plain', vc: 1, color: '#ffc45a', emis: '#ff9d2e', emisK: 1.3, side: DS, snow: false }), lamp: toon({ kind: 'plain', color: '#ffe9b0', emis: '#ffc870', emisK: 2.2, side: DS, snow: false }), dark: toon({ kind: 'plain', color: '#20140c', side: DS, spec: 0, rim: 0, snow: false }),
+    crystal: toon({ kind: 'plain', vc: 1, side: DS, under: 1, trans: 1.4, spec: 1.8, gloss: 50, rim: 1.4, det: 0.06, emis: '#1c5f74', emisK: 0.55, snow: false }), uclay: toon({ kind: 'clay', vc: 1, under: 1, det: 0.05, side: DS, rim: 0.3, snow: false }), ushroom: toon({ kind: 'petal', vc: 1, under: 1, side: DS, emis: '#0d5a5c', emisK: 0.9, rim: 0.8, det: 0.2, snow: false }), uplastic: toon({ kind: 'plain', vc: 1, under: 1, side: DS, spec: 0.7, gloss: 30, rim: 0.7, det: 0.05, trans: 0.4, snow: false }), ubark: toon({ kind: 'bark', vc: 1, under: 1, det: 0.05, side: DS, snow: false }),
+  });
+  LM.glass = glassMat(); LM.window = glassMat('#a9d2ea', 0.36);
+  LM.web = fxMat({ vs: 'varying vec2 vU; varying vec3 vW; void main(){ vU=uv*2.-1.; mat4 mm=modelMatrix;\n#ifdef USE_INSTANCING\n mm=mm*instanceMatrix;\n#endif\n vec4 w=mm*vec4(position,1.); w.xyz+=vec3(uWind.x,0.,uWind.y)*sin(uTime*1.4+w.x*.05)*uWind.z*.5*(1.-dot(vU,vU)); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }',
+    fs: 'varying vec2 vU; varying vec3 vW; void main(){ float r=length(vU); if(r>1.) discard; FX_DEPTH float a=atan(vU.y,vU.x)/6.28318*15.; float fa=abs(fract(a)-.5); float sag=1.-.10*cos((fract(a)-.5)*6.283)*-1.; float k=r*13.*(1.+.09*(fa*2.)); float px=fwidth(r)*13.; float ring=smoothstep(.055+px,.0,abs(fract(k)-.5))*step(.1,r)*step(r,.93); float sp=smoothstep(.035/max(r,.08)*.3+fwidth(vU.x)*3./max(r,.06),.0,.5-fa>.25?fract(a+.0)*0.+min(fract(a),1.-fract(a)):9.); float l=max(ring*.7,sp); float dew=step(.965,fract(sin(dot(floor(vec2(a*6.,k)),vec2(12.9,78.2)))*43758.5))*ring; vec3 c=vec3(.9,.95,1.)*(uAmbSky*.8+uSunCol*.35)*(1.-uUnder*.4)+.05; c+=dew*uSunCol*1.5; float al=l*.72+dew; if(al<.02) discard; gl_FragColor=vec4(applyHaze(c,vW),min(al,1.)); }' });
+}
+const P = new THREE.Vector3(), Q = new THREE.Quaternion(), E = new THREE.Euler();
+export class Builder {
+  constructor(name, x, z, vis = 2600) { this.name = name; this.x = x; this.z = z; this.vis = vis; this.parts = new Map(); this.group = new THREE.Group(); this.group.name = name; this.updates = []; this.cast = new Set(); }
+  // colour, position, rotation, scale
+  add(mat, geo, hex = '#ffffff', p = [0, 0, 0], r = [0, 0, 0], s = 1, fn) { if (hex) paint(geo, hex, fn); xf(geo, p, r, s); let l = this.parts.get(mat); if (!l) this.parts.set(mat, l = []); l.push(geo); return geo; }
+  box(mat, hex, w, h, d, x, y, z, ry = 0, o = {}) { const rad = o.r ?? 1.2; this.add(mat, w > 60 && h > 60 && d < 30 && !o.round ? new THREE.BoxGeometry(w, h, d) : box(w, h, d, rad), hex, [x, y, z], [o.rx || 0, ry, o.rz || 0], 1, o.fn); if (!o.ghost) addShape(boxS([x, y, z], [w / 2, h / 2, d / 2], [o.rx || 0, ry, o.rz || 0], Math.min(rad, 2), o.meta)); return this; }
+  cyl(mat, hex, r0, r1, h, x, y, z, o = {}) { this.add(mat, cyl(r1, r0, h, o.s || 28), hex, [x, y + h / 2, z]); if (!o.ghost) addShape(cylS(x, y, y + h, z, r0, r1, o.meta)); return this; }
+  ball(mat, hex, r, x, y, z, sc = 1, o = {}) { this.add(mat, ball(r, o.w || 28, o.h || 18), hex, [x, y, z], o.rot || [0, 0, 0], sc, o.fn); if (!o.ghost) { const S = Array.isArray(sc) ? sc : [sc, sc, sc]; addShape(ellipsoid(x, y, z, r * S[0], r * S[1], r * S[2], 0, o.meta)); } return this; }
+  rod(mat, hex, a, b, r0, r1 = r0, o = {}) { const v = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), l = v.length(), g = new THREE.CylinderGeometry(r1, r0, l, o.s || 12, 1); paint(g, hex); g.applyQuaternion(Q.setFromUnitVectors(P.set(0, 1, 0), v.normalize())); g.translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2); this.add(mat, g, null); if (!o.ghost) addShape(capsule(a, b, r0, r1, o.meta)); return this; }
+  tube(mat, hex, pts, r, o = {}) { this.add(mat, tube(pts, r, o.seg || pts.length * 5, o.sides || 9, o.taper), hex); if (!o.ghost) { const c = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))), n = o.cs || pts.length * 2; let q = c.getPointAt(0); for (let i = 1; i <= n; i++) { const w = c.getPointAt(i / n), k0 = o.taper ? o.taper((i - 1) / n) : 1, k1 = o.taper ? o.taper(i / n) : 1; addShape(capsule([q.x, q.y, q.z], [w.x, w.y, w.z], r * k0, r * k1, o.meta)); q = w; } } return this; }
+  window(x, y, z, yaw, s = 5, o = {}) { // little lit window with an arched frame, facing +z before yaw
+    const sh = new THREE.Shape(); sh.moveTo(-0.5, 0); sh.lineTo(-0.5, 0.75); sh.absarc(0, 0.75, 0.5, Math.PI, 0, true); sh.lineTo(0.5, 0); const L = []; const g = new THREE.ShapeGeometry(sh, 10); xf(g, [0, 0, 0.02]); const loc = (q) => { xf(q, [0, 0, 0], [o.pitch || 0, 0, 0], s); xf(q, [x, y, z], [0, yaw, 0]); return q; };
+    this.add(o.under ? 'glow' : 'glow', loc(g), '#ffffff', undefined, undefined, 1, null); const fr = []; const arc = []; for (let i = 0; i <= 12; i++) { const a = Math.PI - i / 12 * Math.PI; arc.push([Math.cos(a) * 0.52, 0.75 + Math.sin(a) * 0.52, 0.05]); } fr.push(tube([[-0.52, -0.02, 0.05], ...arc, [0.52, -0.02, 0.05]], 0.085, 26, 6), xf(box(1.24, 0.16, 0.26, 0.05), [0, -0.03, 0.08]), xf(box(0.07, 1.2, 0.08, 0.02), [0, 0.6, 0.05]), xf(box(1, 0.07, 0.08, 0.02), [0, 0.66, 0.05])); const f = merge(fr); this.add(o.under ? 'uclay' : 'wood', loc(f), o.hex || '#8a5a30'); if (o.light !== 0) LIGHTS.push({ x: x + Math.sin(yaw) * s, y: y + s * 0.6, z: z + Math.cos(yaw) * s, r: s * 5, c: [1.5, 0.75, 0.25], night: 1 }); return this;
+  }
+  light(x, y, z, r, c = [2.2, 1.3, 0.5], night = 0) { LIGHTS.push({ x, y, z, r, c, night }); return this; }
+  spot(type, x, y, z, r, data = {}) { SPOTS.push({ type, x, y, z, r, ...data }); return this; }
+  onUpdate(f) { this.updates.push(f); return this; }
+  finish(scene, fxScene) {
+    for (const [k, l] of this.parts) { const m = LM[k], fx = m.isShaderMaterial; const M = new THREE.Mesh(merge(l), m); M.castShadow = !fx && k !== 'glow' && k !== 'lamp'; M.receiveShadow = !fx; if (fx) { const g = this.fxGroup || (this.fxGroup = new THREE.Group()); g.add(M); M.renderOrder = k === 'web' ? 6 : 4; } else this.group.add(M); }
+    this.parts.clear(); scene.add(this.group); if (this.fxGroup) fxScene.add(this.fxGroup); const b = new THREE.Box3().setFromObject(this.group), c = b.getCenter(new THREE.Vector3()); this.cx = c.x; this.cz = c.z; this.rad = Math.hypot(b.max.x - b.min.x, b.max.z - b.min.z) / 2; return this;
+  }
+  update(cam, dt, t) { const d = Math.hypot(cam.x - this.cx, cam.z - this.cz) - this.rad; const v = d < this.vis; this.group.visible = v; if (this.fxGroup) this.fxGroup.visible = v && d < 900; if (v) for (const f of this.updates) f(dt, t, d); }
+}
+export { THREE, merge, paint, xf, box, cyl, ball, cone, torus, tube, lathe, leafGeo, addShape, boxS, sphere, ellipsoid, capsule, cylS, tubeS, custom, height, rng, TAU, lerp, LIN };
