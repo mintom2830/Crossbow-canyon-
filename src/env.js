@@ -6,9 +6,9 @@ import { lerp, smooth, sat, clamp } from './util.js';
 const c = (h) => new THREE.Color(h);
 // keyed by sun height: night, dusk, golden, day
 const PAL = {
-  sun: [c('#7fa0ff'), c('#ff7a3c'), c('#ffc06a'), c('#ffe7b4')], sunI: [1.05, 2.7, 3.6, 4.5],
-  sky: [c('#223a78'), c('#7a6cae'), c('#9fc0e8'), c('#a6d2f6')], gnd: [c('#141d33'), c('#4b3c4c'), c('#7d7440'), c('#8a9a52')], ambI: [1.0, 1.05, 1.05, 1.2],
-  fog: [c('#1b2f5e'), c('#c98a8c'), c('#d9d7b0'), c('#c4e2ea')], fogSun: [c('#3a5aa8'), c('#ff9a58'), c('#ffdf9a'), c('#ffedb8')],
+  sun: [c('#7fa0ff'), c('#ff9448'), c('#ffc06a'), c('#ffe7b4')], sunI: [1.6, 4.4, 4.2, 4.5],
+  sky: [c('#223a78'), c('#a98fb4'), c('#a9c0e0'), c('#a6d2f6')], gnd: [c('#141d33'), c('#80604a'), c('#85763f'), c('#8a9a52')], ambI: [1.4, 1.35, 1.2, 1.2],
+  fog: [c('#1b2f5e'), c('#e0a184'), c('#d9d7b0'), c('#c4e2ea')], fogSun: [c('#3a5aa8'), c('#ffb062'), c('#ffdf9a'), c('#ffedb8')],
   zen: [c('#070d26'), c('#3b4a8f'), c('#3f8fe0'), c('#2f8ff0')], hor: [c('#24407c'), c('#ff9e76'), c('#ffe0a6'), c('#c9ecfb')],
 };
 export const DAY = 22 * 60; // seconds of play per full day
