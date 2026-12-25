@@ -1,11 +1,11 @@
 // Streaming quadtree terrain plus lazily meshed caves. Nothing is ever "loaded" as a level.
 import * as THREE from 'three';
-import { height, surface, waterAt } from './layout.js';
+import { height, surface, waterAt, X } from './layout.js';
 import { cave, hasCave, prims, hitZone } from './caves.js';
 import { toon } from './materials.js';
 import { sdfGeo } from './geo.js';
 
-const N = 48, V = N + 1, ROOT = 3072, MIN = 96;
+const N = 48, V = N + 1, ROOT = 3072, MIN = 48;
 const grid = (Q) => {
   const a = [], at = (x, z) => z * V + x;
   for (let z = 0; z < N; z += Q) for (let x = 0; x < N; x += Q) { const a0 = at(x, z), b = at(x + Q, z), c = at(x, z + Q), d = at(x + Q, z + Q); if (((x + z) / Q) & 1) a.push(a0, c, b, b, c, d); else a.push(a0, c, d, a0, d, b); }
@@ -27,16 +27,16 @@ export class Terrain {
   }
   // --- surface --------------------------------------------------------------
   // A node is built a few rows at a time, so walking never waits for the ground.
-  begin(nd) { const tot = V * V + N * 4; return { nd, r: 0, H: new Float32Array(B * B), pos: new Float32Array(tot * 3), nor: new Float32Array(tot * 3), w1: new Uint8Array(tot * 4), w2: new Uint8Array(tot * 4), hole: new Float32Array(tot).fill(9), wat: new Float32Array(tot).fill(-9), lo: 1e9, hi: -1e9 }; }
+  begin(nd) { const tot = V * V + N * 4; return { nd, r: 0, H: new Float32Array(B * B), pos: new Float32Array(tot * 3), nor: new Float32Array(tot * 3), w1: new Uint8Array(tot * 4), w2: new Uint8Array(tot * 4), wx: new Uint8Array(tot * 4), hole: new Float32Array(tot).fill(9), wat: new Float32Array(tot).fill(-9), lo: 1e9, hi: -1e9 }; }
   work(q, until) {
-    const { nd, H, pos, nor, w1, w2, hole, wat } = q, { x, z, s } = nd, st = s / N, fine = st <= 4;
+    const { nd, H, pos, nor, w1, w2, wx, hole, wat } = q, { x, z, s } = nd, st = s / N, fine = st <= 4;
     while (q.r < B) { const j = q.r - 1; let k = q.r * B; for (let i = -1; i <= V; i++) H[k++] = height(x + i * st, z + j * st); q.r++; if (performance.now() > until) return false; }
     while (q.r < B + V) {
       const j = q.r - B; let k = j * V;
       for (let i = 0; i < V; i++, k++) {
         const b = (j + 1) * B + i + 1, h = H[b], px = x + i * st, pz = z + j * st; let nx = H[b - 1] - H[b + 1], nz = H[b - B] - H[b + B], ny = 2 * st; const l = Math.sqrt(nx * nx + ny * ny + nz * nz); nx /= l; ny /= l; nz /= l;
         pos[k * 3] = i * st; pos[k * 3 + 1] = h; pos[k * 3 + 2] = j * st; nor[k * 3] = nx; nor[k * 3 + 1] = ny; nor[k * 3 + 2] = nz; if (h < q.lo) q.lo = h; if (h > q.hi) q.hi = h;
-        surface(px, pz, h, ny, W); for (let c = 0; c < 4; c++) { w1[k * 4 + c] = Math.max(0, Math.min(255, W[c] * 255)); w2[k * 4 + c] = Math.max(0, Math.min(255, W[c + 4] * 255)); }
+        surface(px, pz, h, ny, W); for (let c = 0; c < 4; c++) { w1[k * 4 + c] = Math.max(0, Math.min(255, W[c] * 255)); w2[k * 4 + c] = Math.max(0, Math.min(255, W[c + 4] * 255)); wx[k * 4 + c] = X[c] * 255; }
         if (fine && hasCave(px, h, pz)) hole[k] = cave(px, h - 0.3, pz);
         const wl = waterAt(px, pz); wat[k] = wl > -1e8 ? wl - h : -9;
       }
@@ -45,12 +45,12 @@ export class Terrain {
     this.finish(q, st, fine); return true;
   }
   finish(q, st, fine) {
-    const { nd, pos, nor, w1, w2, hole, wat, lo, hi } = q, { x, z, s } = nd;
+    const { nd, pos, nor, w1, w2, wx, hole, wat, lo, hi } = q, { x, z, s } = nd;
     // skirts hide the seams between neighbouring detail levels
-    for (let i = 0; i < IDX_RING.length; i++) { const a = IDX_RING[i], c = V * V + i; pos[c * 3] = pos[a * 3]; pos[c * 3 + 1] = pos[a * 3 + 1] - st * 1.6 - 1; pos[c * 3 + 2] = pos[a * 3 + 2]; for (let q = 0; q < 3; q++) nor[c * 3 + q] = nor[a * 3 + q]; for (let q = 0; q < 4; q++) { w1[c * 4 + q] = w1[a * 4 + q]; w2[c * 4 + q] = w2[a * 4 + q]; } hole[c] = hole[a]; wat[c] = wat[a]; }
-    const g = new THREE.BufferGeometry(); g.setIndex(s >= 3072 ? IDX3 : s >= 768 ? IDX2 : IDX); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('aW1', new THREE.BufferAttribute(w1, 4, true)); g.setAttribute('aW2', new THREE.BufferAttribute(w2, 4, true)); g.setAttribute('aHole', new THREE.BufferAttribute(hole, 1)); g.setAttribute('aWater', new THREE.BufferAttribute(wat, 1));
+    for (let i = 0; i < IDX_RING.length; i++) { const a = IDX_RING[i], c = V * V + i; pos[c * 3] = pos[a * 3]; pos[c * 3 + 1] = pos[a * 3 + 1] - st * 1.6 - 1; pos[c * 3 + 2] = pos[a * 3 + 2]; for (let q = 0; q < 3; q++) nor[c * 3 + q] = nor[a * 3 + q]; for (let q = 0; q < 4; q++) { w1[c * 4 + q] = w1[a * 4 + q]; w2[c * 4 + q] = w2[a * 4 + q]; wx[c * 4 + q] = wx[a * 4 + q]; } hole[c] = hole[a]; wat[c] = wat[a]; }
+    const g = new THREE.BufferGeometry(); g.setIndex(s >= 3072 ? IDX3 : s >= 768 ? IDX2 : IDX); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('aW1', new THREE.BufferAttribute(w1, 4, true)); g.setAttribute('aW2', new THREE.BufferAttribute(w2, 4, true)); g.setAttribute('aX', new THREE.BufferAttribute(wx, 4, true)); g.setAttribute('aHole', new THREE.BufferAttribute(hole, 1)); g.setAttribute('aWater', new THREE.BufferAttribute(wat, 1));
     g.boundingBox = new THREE.Box3(new THREE.Vector3(0, lo, 0), new THREE.Vector3(s, hi, s)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(s / 2, (lo + hi) / 2, s / 2), Math.hypot(s * 0.71, (hi - lo) / 2 + st * 2));
-    nd.mesh = new THREE.Mesh(g, fine ? this.mat : this.matFar); nd.mesh.position.set(x, 0, z); nd.mesh.receiveShadow = true; nd.mesh.castShadow = s <= 192; nd.mesh.matrixAutoUpdate = false; nd.mesh.updateMatrix(); nd.mesh.visible = false; nd.mesh.renderOrder = 2; this.group.add(nd.mesh);
+    nd.mesh = new THREE.Mesh(g, fine ? this.mat : this.matFar); nd.mesh.renderOrder = 2; nd.mesh.position.set(x, 0, z); nd.mesh.receiveShadow = true; nd.mesh.castShadow = s <= 192; nd.mesh.matrixAutoUpdate = false; nd.mesh.updateMatrix(); nd.mesh.visible = false; nd.mesh.renderOrder = 2; this.group.add(nd.mesh);
     nd.lo = lo; nd.hi = hi;
   }
   build(nd) { this.work(this.begin(nd), Infinity); }

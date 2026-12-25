@@ -80,6 +80,15 @@ textarea{width:100%;height:84px;border-radius:10px;background:#1a130b;color:var(
 .title .acts{margin:0;gap:12px}.title .btn{font-size:clamp(17px,2.4vmin,22px);padding:12px 28px;border-radius:16px}.title .btn.q{background:rgba(24,20,10,.55);box-shadow:inset 0 0 0 1.5px rgba(255,243,214,.45)}
 .load{width:min(420px,76vw);margin-top:6px}.load .bar{width:100%;height:22px}.load p{margin-top:8px;font-size:16px;color:#ffeec2}
 .boot{background:radial-gradient(circle at 24% 10%,#e9f3a8,#7fae3e 32%,#2f5a1c 66%,#142a0c)}
+/* driving: nearly nothing */
+.drv{position:absolute;inset:0;opacity:0;visibility:hidden;transition:opacity .4s}.van .drv{opacity:1;visibility:visible}
+.van .vit,.van .mini,.van .clock,.van .goal,.van .hot,.van .dot,.van .prompt,.van .charge,.van .tb{opacity:0!important;visibility:hidden!important;pointer-events:none!important}
+.mark{position:absolute;left:0;top:0;display:flex;align-items:center;gap:7px;margin:-15px 0 0 -15px;color:#fff;font:500 16px/1 Fredoka;opacity:0;transition:opacity .4s;text-shadow:0 1px 4px rgba(0,0,0,.55);will-change:transform}.mark.on{opacity:.95}
+.mark span{position:relative;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;border:1.600px solid #fff;background:rgba(20,16,12,.32)}.mark span:after{content:'';position:absolute;top:33px;left:50%;margin-left:-4px;border:4px solid transparent;border-top-color:#fff}.mark svg{width:20px;height:20px}.mark small{font-size:.72em;opacity:.8}
+.dial{position:absolute;right:calc(34px + var(--sar));bottom:calc(30px + var(--sab));width:86px;height:86px;border-radius:50%;background:rgba(18,14,10,.34);pointer-events:auto;touch-action:none;display:grid;place-items:center}.dial .ring{position:absolute;inset:0;width:100%;height:100%}.dial .ky{width:52%;height:52%;filter:drop-shadow(0 1px 3px rgba(0,0,0,.5))}.dial.dn{background:rgba(243,198,90,.3)}
+.vb{position:absolute;display:none;place-items:center;width:56px;height:56px;border-radius:50%;background:rgba(18,14,10,.3);border:1.600px solid rgba(255,255,255,.55);pointer-events:auto;touch-action:none}.vb svg{width:54%;height:54%;fill:none;stroke:#fff;stroke-width:1.900;stroke-linecap:round;stroke-linejoin:round}.vb.dn{background:rgba(255,255,255,.28)}.touch .vb{display:grid}
+.hop{right:calc(136px + var(--sar));bottom:calc(26px + var(--sab))}.brk{right:calc(116px + var(--sar));bottom:calc(98px + var(--sab))}.out{right:calc(80px + var(--sar));top:calc(16px + var(--sat));width:46px;height:46px}.mnu{right:calc(22px + var(--sar));top:calc(16px + var(--sat));width:46px;height:46px}.touch .dial{width:98px;height:98px;right:calc(26px + var(--sar));bottom:calc(24px + var(--sab))}
+.van .gains{top:auto;bottom:calc(26px + var(--sab))}
 /* touch */
 .touch .bld .toasts{top:calc(12px + var(--sat));left:calc(50% + 100px);width:240px}
 .tpad{position:absolute;inset:0;pointer-events:auto;touch-action:none;display:none}.touch .tpad{display:block}

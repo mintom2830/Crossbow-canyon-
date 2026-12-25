@@ -6,10 +6,10 @@ import { lerp, smooth, sat, clamp } from './util.js';
 const c = (h) => new THREE.Color(h);
 // keyed by sun height: night, dusk, golden, day
 const PAL = {
-  sun: [c('#7fa0ff'), c('#ff9448'), c('#ffc06a'), c('#ffe7b4')], sunI: [1.6, 4.4, 4.2, 4.5],
-  sky: [c('#223a78'), c('#a98fb4'), c('#a9c0e0'), c('#a6d2f6')], gnd: [c('#141d33'), c('#80604a'), c('#85763f'), c('#8a9a52')], ambI: [1.4, 1.35, 1.2, 1.2],
-  fog: [c('#1b2f5e'), c('#e0a184'), c('#d9d7b0'), c('#c4e2ea')], fogSun: [c('#3a5aa8'), c('#ffb062'), c('#ffdf9a'), c('#ffedb8')],
-  zen: [c('#070d26'), c('#3b4a8f'), c('#3f8fe0'), c('#2f8ff0')], hor: [c('#24407c'), c('#ff9e76'), c('#ffe0a6'), c('#c9ecfb')],
+  sun: [c('#7fa0ff'), c('#ff8a3c'), c('#ffb766'), c('#ffd59a')], sunI: [1.5, 6.5, 9.5, 10.5],
+  sky: [c('#1c2f60'), c('#8d7f98'), c('#8f9da6'), c('#9db0bc')], gnd: [c('#0d1322'), c('#4a3626'), c('#4c4222'), c('#565028')], ambI: [1.3, 1.1, 1.05, 1.15],
+  fog: [c('#16264a'), c('#b98a6c'), c('#b3a57c'), c('#b9b496')], fogSun: [c('#3a5aa8'), c('#ff9c4a'), c('#ffcf86'), c('#ffdca0')],
+  zen: [c('#070d26'), c('#3b4a8f'), c('#6f93b8'), c('#6f9cc8')], hor: [c('#1d3466'), c('#f59a6c'), c('#ecd6a4'), c('#e4dfc2')],
 };
 export const DAY = 22 * 60; // seconds of play per full day
 export class Env {
@@ -22,7 +22,7 @@ export class Env {
   update(dt, freeze) {
     if (!freeze) { const sp = this.isNight ? 1.9 : 0.86; this.hour += dt * 24 / DAY * sp; if (this.hour >= 24) { this.hour -= 24; this.day++; } }
     this.rain += clamp(this.rainT - this.rain, -dt * 0.09, dt * 0.09); this.wind += (this.windT - this.wind) * (1 - Math.exp(-dt * 0.5)); this.cloud += (Math.max(this.cloudT, this.rain * 0.95) - this.cloud) * (1 - Math.exp(-dt * 0.4));
-    const h = this.hour, el = Math.sin(Math.PI * (h - 5.4) / 13.8) * 0.98, dayside = h > 4.6 && h < 20.2; const elev = dayside ? el * 0.99 : -0.4;
+    const h = this.hour, el = Math.sin(Math.PI * (h - 5.4) / 13.8) * 0.98, dayside = h > 4.6 && h < 20.2; const elev = dayside ? (el > 0 ? el * 0.62 : el * 0.99) : -0.4;
     const az = lerp(0.35, 3.45, sat(Math.pow(sat((h - 5) / 14.6), 0.36))); const ce = Math.cos(elev); this.sunDir.set(Math.cos(az) * ce, Math.sin(elev), -Math.sin(az) * ce);
     const e = dayside ? Math.sin(elev) : -0.4; const nm = ((h + 24 - 18.6) % 24) / 11; const ma = lerp(0.5, 2.9, nm), me = Math.sin(Math.PI * sat(nm)) * 0.85 + 0.12; this.skyU.uMoon.value.set(Math.cos(ma) * Math.cos(me), Math.sin(me), -Math.sin(ma) * Math.cos(me));
     const night = 1 - smooth(-0.12, 0.05, e); this._night = night; this.elev = e; const wet = this.rain, dim = 1 - wet * 0.62 - Math.max(0, this.cloud - 0.5) * 0.35;
@@ -35,7 +35,7 @@ export class Env {
     this.pal('zen', e, this.skyU.uZen.value).lerp(this.tmp.set('#6e8296').multiplyScalar(lerp(0.8, 0.1, night)), wet * 0.85); this.pal('hor', e, this.skyU.uHor.value).lerp(this.tmp.set('#a9b8c2').multiplyScalar(lerp(0.85, 0.12, night)), wet * 0.85);
     this.skyU.uCloudCol.value.copy(this.lightCol).multiplyScalar(0.3).lerp(this.tmp.set('#ffffff'), 0.25 * (1 - night)); this.skyU.uStar.value = night * (1 - wet); this.skyU.uRain.value = wet;
     U.uSunDir.value.copy(this.lightDir); U.uSunCol.value.copy(this.lightCol); U.uNight.value = night; U.uWet.value += (sat(wet * 1.6) - U.uWet.value) * (1 - Math.exp(-dt * 0.15)); U.uClouds.value = sat(0.25 + this.cloud * 0.7); U.uWind.value.z = 0.55 + this.wind * 0.55;
-    U.uFog.value.x = lerp(0.00003, 0.0011, wet) * lerp(1, 1.5, night); U.uFog.value.y = lerp(0.00029, 0.0011, wet) * lerp(1, 1.15, night);
+    U.uFog.value.x = lerp(0.00034, 0.0014, wet) * lerp(1, 0.6, night); U.uFog.value.y = lerp(0.00082, 0.0013, wet) * lerp(1, 0.75, night);
     const s = this.seasonPos, S = U.uSeason.value; S.x = smooth(1.75, 2.35, s) * (1 - smooth(2.85, 3.05, s)); S.y = smooth(2.92, 3.15, s) * (1 - smooth(3.75, 3.98, s)); S.z = s < 1 ? 1 : 0;
   }
 }

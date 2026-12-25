@@ -3,7 +3,7 @@ It about towel defense
 
 ## Tinyverse
 
-A seamless 3D cartoon open world set around one ordinary house and garden. You are ten times smaller than an ant: a puddle is an ocean, a tree is a mountain, and the house is a country. Twenty-six places share one map with no loading screens, and almost anything solid can be climbed.
+A seamless 3D open world set around one ordinary house and garden, lit like a macro photograph. You are ten times smaller than an ant: a puddle is an ocean, a tree is a mountain, and the house is a country. Twenty-six places share one map with no loading screens, and almost anything solid can be climbed. You start at the wheel of a wind-up tin van on a muddy woodland track, with acorns on the roof to deliver to the little doors hidden in the rocks.
 
 ### Play
 
@@ -16,7 +16,14 @@ npm run build    # writes dist/index.html and dist/game.js
 npm test         # plays the built game in a headless browser (needs Playwright); add -- <pattern> for some checks only
 ```
 
-| Key | Action | Key | Action |
+| Driving | Action | Driving | Action |
+| --- | --- | --- | --- |
+| W, S | Drive, brake and reverse | A, D | Steer |
+| Shift | Race on the wound spring | Space | Hop |
+| C | Handbrake | E | Get out; H whistles the van back |
+| G | Toot | T | Pick another door |
+
+| On foot | Action | On foot | Action |
 | --- | --- | --- | --- |
 | WASD, Shift | Walk, sprint | E | Ride, drink, open |
 | Space | Jump; in the air, open the leaf parachute | R / T | Feed / follow me or give a job |
@@ -35,11 +42,12 @@ Add `?q=low`, `medium`, `high` or `ultra` to the address to force a graphics pre
 | --- | --- |
 | `layout.js`, `terrain.js`, `caves.js` | Region map, height field, streamed terrain chunks, tunnels |
 | `scatter.js`, `flora.js`, `landmarks.js`, `farlands.js`, `kit.js` | Instanced plants and rocks, their models, the large hand-placed structures near and far |
+| `van.js` | The wind-up van: springs, grip, mud, chase camera, doors and deliveries |
 | `physics.js`, `player.js`, `hero.js` | Signed-distance collision, movement and camera, procedural character animation |
 | `eco.js`, `critters.js`, `ant.js` | Creature behaviour and memory, models and foot placement, the ant model shared by every ant |
 | `events.js`, `env.js`, `fx.js` | Weather, seasons, humans, dog, bird, colony wars; sky and light; particles |
 | `build.js`, `props.js`, `inv.js`, `items.js`, `quests.js`, `save.js` | Building, vehicles, items, crafting, goals, saving |
-| `materials.js`, `bake.js`, `pipeline.js`, `quality.js`, `warm.js` | Cel shading, detail textures, sharpening and post effects, presets, shader warm-up while loading |
+| `materials.js`, `sheets.js`, `bake.js`, `pipeline.js`, `quality.js`, `warm.js` | Surface shading, ground and leaf sheets, sharpening, lens blur and other post effects, presets, shader warm-up while loading |
 | `ui.js`, `map.js`, `icons.js`, `input.js`, `audio.js` | HUD and menus, map, rendered icons, controls, synthesised sound |
 
-Every model, texture and sound is generated in code. The only bundled asset is the Fredoka typeface.
+Every model and sound is generated in code. The ground and leaf sheets in `src/tex` are rendered by `tools/textures` and kept in the repository. The only outside asset is the Fredoka typeface.

@@ -50,12 +50,12 @@ export const BEDS = [[-1500, -1330, 150, 110], [-1120, -1330, 150, 110], [-1500,
 export const TRAILS = [
   [[8, 56], [-6, 6], [-26, -52], [-56, -112]],
   [[-6, 6], [4, -44], [26, -78], [60, -112], [108, -146], [160, -176], [214, -196]],
-  [[-60, -112], [-150, -250], [-130, -440], [-70, -680], [-40, -800], [-10, -1150], [0, -1500], [0, -1985]],
+  [[-60, -112], [-118, -104], [-153, -158], [-150, -250], [-130, -440], [-70, -680], [-40, -800], [-10, -1150], [0, -1500], [0, -1985]],
   [[8, 56], [40, 170], [200, 270], [450, 390], [632, 452]],
   [[380, -330], [520, -430], [860, -760], [1120, -1080], [1300, -1260]],
   [[800, 740], [830, 1000], [800, 1300]],
   [[8, 56], [-60, 220], [-300, 400], [-680, 470], [-1060, 500]],
-  [[-1300, 640], [-1500, 900], [-1700, 1230]],
+  [[-1300, 640], [-1338, 752], [-1470, 890], [-1700, 1230]],
   [[-60, 220], [-200, 640], [-400, 1150], [-480, 1600]],
   [[-300, 1900], [100, 1850], [420, 1760]],
   [[1262, 330], [1600, 210], [1850, 150], [2160, 100], [2390, 60]],
@@ -82,6 +82,17 @@ export const TRAILS = [
 ].map((p) => catmull(p, 14));
 const trailGrid = new LineGrid(46); TRAILS.forEach((p, i) => trailGrid.add(p, i));
 export const trailDist = (x, z) => { const h = trailGrid.near(x, z); return h ? h.d : 99; };
+// Every trail is a muddy track: two ruts, a mossy crown, puddles in the low spots and soft banks on both sides.
+export const TRACK = 8.6; // half its width
+TRAILS.forEach((p) => { let s = 0; p.s = p.map((q, i) => (s += i ? Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]) : 0)); p.len = s; });
+const TQ = { d: 99, o: 0, s: 0, id: 0, dx: 0, dz: 1 };
+export function trackAt(x, z) { // d distance, o signed offset (+ right of travel), s distance along, dx dz direction
+  const h = trailGrid.near(x, z); if (!h) { TQ.d = 99; return TQ; } const g = h.seg, l = Math.sqrt(g.l2); TQ.d = h.d; TQ.id = g.id; TQ.s = TRAILS[g.id].s[g.i] + l * h.t; TQ.dx = g.dx / l; TQ.dz = g.dz / l; TQ.o = (x - g.a[0]) * -TQ.dz + (z - g.a[1]) * TQ.dx; return TQ;
+}
+// how deep the standing water is here, 0..1 (the ground you see is the water's surface; wheels sink below it)
+export function puddleAt(x, z, d = trailDist(x, z)) { if (d > TRACK + 1.5) return 0; const n = n2(x * 0.026 + 7.3, z * 0.026 - 2.1) + n2(x * 0.09, z * 0.09) * 0.22, rut = Math.exp(-Math.pow((d - 2.3) / 0.75, 2)); return sat((n + rut * 0.16 - 0.1) * 3.4) * smooth(TRACK + 1, TRACK - 3.5, d + n2(x * 0.16, z * 0.16) * 2.2) * wildAt(x, z); }
+// 1 in the wild, 0 where people keep the ground tidy (lawns, paving, roads, floors)
+export function wildAt(x, z) { if (x > 2210 && x < 3270) return 0; if (z > -4600 && z < -760 && x > -1800 && x < 2000) { if (z < -1900) return 0; return x < -900 && z > -1200 ? 0 : 0.12; } for (const p of PADS) if (x > p[0] - 40 && x < p[1] + 40 && z > p[2] - 40 && z < p[3] + 40) return 0; if (Math.abs(x - RAIL.x) < RAIL.w + 60) return 0; return 1; }
 
 // --- stream -----------------------------------------------------------------
 export const STREAM = (() => {
@@ -195,22 +206,28 @@ export function height(x, z) {
   if (x > 600 && x < 840 && z < -360 && z > -600) { const d = hyp(x - NEST2.x, z - NEST2.z) + n2(x * 0.05, z * 0.05) * 7; h += NEST2.h * smooth(NEST2.r, 8, d); }
   { const dx = x - SPAWN.x, dz = z - SPAWN.z - 6, d2 = dx * dx + dz * dz; if (d2 < 14000) h += 11 * Math.exp(-d2 / 1500); }
   // trails smooth the micro relief and sit a little lower
-  const td = trailDist(x, z), tw = 1 - smooth(5, 13, td);
-  h += micro * (1 - tw) - tw * 0.55;
+  const td = trailDist(x, z), tw = 1 - smooth(TRACK - 2, TRACK + 5, td); let bw = 0;
+  if (td < 46) {
+    const w = wildAt(x, z); bw = w; h += micro * (1 - tw) - tw * (0.4 + 0.5 * w);
+    if (w > 0) { // banks, ruts and a crown between them
+      const k = n2(x * 0.03 + 11, z * 0.03) * 0.5 + 0.5, pd = puddleAt(x, z, td); h += w * smooth(TRACK - 0.5, TRACK + 12, td) * (1 - smooth(TRACK + 17, 46, td)) * (2.6 + 4.6 * k + n2(x * 0.09, z * 0.09) * 1.5);
+      if (td < TRACK + 3) { const q = (td - 2.3) / 0.72, rough = (n2(x * 0.2, z * 0.2) * 0.34 + n2(x * 0.43, z * 0.43) * 0.13) * tw; h += w * ((rough - 0.34 * Math.exp(-q * q) * (0.55 + 0.45 * k) + 0.2 * Math.exp(-td * td * 0.7)) * (1 - pd * 0.92) - pd * 0.42); }
+    }
+  } else h += micro;
   // stream
   const s = streamAt(x, z);
   let hs = h, act = false;
   if (s.d < s.w + 60) {
-    act = true; const dep = 3.4 + s.w * 0.16;
+    act = true; const dep = (3.4 + s.w * 0.16) * lerp(1, 0.3 + 0.7 * smooth(TRACK - 1, TRACK + 9, td), bw); // shallow where a track fords it
     if (s.d < s.w) { const q = s.d / s.w; hs = s.y + 0.15 - dep * (1 - q * q * q) + n2(x * 0.16, z * 0.16) * 0.8 * (1 - q); }
-    else { const q = smooth(0, 52, s.d - s.w); hs = lerp(s.y + 0.15 + (s.d - s.w) * 0.16, Math.max(h, s.y + 2.6), q); }
+    else { const e = s.d - s.w, q = smooth(0, 52, e); hs = lerp(s.y + 0.15 + e * 0.16, Math.max(h, lerp(s.y + 2.6, h, smooth(20, 59, e))), q); }
   }
   // pond and lake
   for (const P of POOLS) {
     const pd = hyp(x - P.x, z - P.z); if (pd > P.r * 1.57) continue;
     const pr = poolR(P, x, z); let hp = h;
     if (pd < pr) { const q = 1 - pd / pr; hp = P.level + 0.2 - P.depth * smooth(0, 0.72, q) * (0.9 + 0.18 * n2(x * 0.013, z * 0.013)) - 3.4 * sat(q * 12) + n2(x * 0.05, z * 0.05) * 3 * sat(q * 5); }
-    else hp = lerp(P.level + 0.3 + (pd - pr) * 0.1, Math.max(h, P.level + 4), smooth(0, 90, pd - pr));
+    else hp = lerp(P.level + 0.3 + (pd - pr) * 0.1, Math.max(h, lerp(P.level + 4, h, smooth(50, P.r * 1.57 - pr - 1, pd - pr))), smooth(0, 90, pd - pr));
     if (P === LAKE) hp = Math.max(hp, ISLE.h - Math.pow(hyp(x - ISLE.x, z - ISLE.z) / ISLE.r, 2) * 34);
     return act ? Math.min(hs, hp) : hp;
   }
@@ -219,10 +236,13 @@ export function height(x, z) {
 
 // --- ground cover -----------------------------------------------------------
 // writes 8 weights: dirt, sand, rock, litter, soil, concrete, asphalt, lawn
+export const X = new Float32Array(4);
 export function surface(x, z, y, ny, o) {
   o.fill(0);
   const td = trailDist(x, z), n = n2(x * 0.05, z * 0.05);
-  o[0] = 1 - smooth(5.5, 10.5, td + n * 2.5);
+  const wl = td < 46 ? wildAt(x, z) : 1; o[0] = (1 - smooth(TRACK - 1.5, TRACK + 2.5, td + n * 3 + n2(x * 0.19, z * 0.19) * 1.6)) * (1 - 0.62 * wl * Math.exp(-td * td * 0.55) * smooth(-0.1, 0.25, n2(x * 0.06 + 3, z * 0.06)));
+  // extras for the ground shader: standing water, how wet the mud is, mossy bank, gloom under the plants
+  X[0] = td < TRACK + 2 ? puddleAt(x, z, td) : 0; X[1] = wl * (0.62 + 0.38 * sat(n2(x * 0.02 + 5, z * 0.02) + 0.6)); X[2] = wl * smooth(TRACK - 2, TRACK + 1, td) * (1 - smooth(TRACK + 9, TRACK + 17, td)); X[3] = wl * smooth(TRACK + 6, TRACK + 24, td) * 0.8;
   const s = streamAt(x, z);
   if (s.d < s.w + 14) { const q = smooth(s.w + 6, s.w - 3, s.d + n * 3); o[1] = Math.max(o[1], q * 0.85); }
   const pq = shore(x, z).d; if (pq < 40) o[1] = Math.max(o[1], smooth(22, -4, pq + n * 8));
