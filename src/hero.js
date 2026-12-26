@@ -3,7 +3,7 @@ import { THREE, slimShadow, coarse, merge } from './geo.js';
 import { toon, U } from './materials.js';
 import { ITEMS } from './items.js';
 import * as KIT from './gear.js';
-import { lerp, clamp, sat, TAU } from './util.js';
+import { lerp, clamp, sat, smooth, TAU } from './util.js';
 import { march } from './physics.js';
 import * as M from './tiny.js';
 
@@ -11,6 +11,22 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), TV = new THREE.Ve
 const { HIP, LEG, ARM, FORE, NECK, SHX, SHY } = M, ANKLE = 0.1, TOE = Math.fround(0.9);
 class Bones extends THREE.Skeleton { // hidden pieces shrink to nothing
   update() { super.update(); for (let i = 0; i < this.bones.length; i++) { let o = this.bones[i], v = true; while (o && v) { v = o.visible; if (o === this.top) break; o = o.parent; } if (!v) this.boneMatrices.fill(0, i * 16, i * 16 + 16); } }
+}
+// One stride at a given speed (units a second): L how far each step carries, d the share of the stride a foot is down,
+// f and b how far it lands ahead of the hips and leaves behind them, r how much of a run it is, k how full the step is.
+const GO = { r: 0, L: 1, d: 0.6, f: 0, b: 0, lift: 0, hs: 0, to: 0, k: 0 };
+export function gait(v) {
+  const r = smooth(2.9, 4.7, v), q = sat((v - 6) / 10), k = sat(v / 1.9), w = Math.max(v, 0.3), L = w / lerp(1.5 + 0.8 * Math.min(w, 3.4), 3.2 + 0.1 * Math.max(0, w - 4), r), D = lerp(lerp(0.62, 0.555, k), lerp(0.18, 0.115, q), r), C = Math.min(lerp(0.8, lerp(0.8, 0.92, q), r), D * 2 * L), d = Math.max(lerp(0.52, 0.1, smooth(0, 0.6, r)), Math.min(D, C / (2 * L))); // a planted foot travels back exactly as fast as he goes forward
+  return Object.assign(GO, { r, L, d, f: C * lerp(0.42, 0.38, r), b: C * lerp(0.58, 0.62, r), lift: lerp(0.05 + 0.03 * k, lerp(0.24, 0.36, q), r), hs: lerp(0.4 * k, 0.08, r), to: lerp(0.95 * k, 1.05, r), k });
+}
+const F = [0, 0, 0], BALL = 0.12, HEEL = 0.05, sole = (p) => { const s = Math.sin(p), c = Math.cos(p); return p > 0 ? [BALL * (1 - c) + ANKLE * s, BALL * s + ANKLE * (c - 1)] : [HEEL * (c - 1) + ANKLE * s, -HEEL * s + ANKLE * (c - 1)]; }; // the ankle moves as the foot rolls over the ball or the heel
+const curve = (w, K) => { let i = 0; const n = K.length / 2 - 1; while (i < n - 1 && w > K[i * 2 + 2]) i++; const x0 = K[i * 2], y0 = K[i * 2 + 1], x1 = K[i * 2 + 2], y1 = K[i * 2 + 3], h = x1 - x0, t = (w - x0) / h, g = (j) => (j <= 0 || j >= n ? 0 : (K[j * 2 + 3] - K[j * 2 - 1]) / (K[j * 2 + 2] - K[j * 2 - 2])), a = i ? g(i) : (y1 - y0) / h, b = i + 1 < n ? g(i + 1) : 0; return ((2 * t - 3) * t * t + 1) * y0 + ((t - 2) * t + 1) * t * h * a + (3 - 2 * t) * t * t * y1 + (t - 1) * t * t * h * b; };
+// where a foot is at point u of its stride: ahead (z), up (y) and tipped (p), from touching down to touching down again
+function footfall(u, g, o) {
+  if (u < g.d) { const s = u / g.d, p = -g.hs * (1 - smooth(0, 0.24, s)) + g.to * Math.pow(smooth(0.45, 1.04, s), 1.25), a = sole(p); o[0] = lerp(g.f, -g.b, s) + a[0]; o[1] = a[1]; o[2] = p; return o; }
+  const w = (u - g.d) / (1 - g.d), pe = g.to * Math.pow(smooth(0.45, 1.04, 1), 1.25), A = sole(pe), Z = sole(-g.hs), z0 = -g.b + A[0], z1 = g.f + Z[0], vs = -(g.f + g.b) / g.d * (1 - g.d) * lerp(0.4, 0.22, g.r), w2 = w * w, w3 = w2 * w;
+  o[2] = lerp(curve(w, [0, pe, 0.2, pe * 0.62, 0.55, 0.02, 0.85, -g.hs * 0.95, 1, -g.hs]), curve(w, [0, pe, 0.28, 1.5, 0.62, 0.55, 0.88, 0.02, 1, -g.hs]), g.r);
+  o[0] = (2 * w3 - 3 * w2 + 1) * z0 + (w3 - 2 * w2 + w) * vs + (3 * w2 - 2 * w3) * z1 + (w3 - w2) * vs; const e = w2 * (3 - 2 * w); o[1] = lerp(A[1], Z[1], e) + g.lift * Math.sin(Math.PI * Math.pow(w, lerp(0.9, 0.8, g.r))); o[1] = Math.max(o[1], sole(o[2])[1] + 0.012 * Math.sin(Math.PI * w)); return o;
 }
 export class Hero {
   constructor(scene) {
@@ -28,7 +44,7 @@ export class Hero {
       this.hand[s] = [false, true].map((fist) => skin(M.armSkin(-k, fist), [[J['a' + s], I()], [J['f' + s], mv(0, -ARM, 0)]])); this.toes[s] = skin(M.legGeo(-k), [[J['t' + s], I()], [J['s' + s], mv(0, -LEG, 0)], [J['b' + s], mv(0, -2 * LEG, 0).premultiply(I().makeRotationZ(Math.PI))]])[2]; }
     skin(M.shortsGeo(), [[this.hips, I()], [this.limb.tL, M.hipBind(-1).invert()], [this.limb.tR, M.hipBind(1).invert()]]);
     this.grip = new THREE.Group(); this.root.add(this.grip); this.held = null; this.over = new THREE.Group(); this.root.add(this.over); this.models = {};
-    this.P = this.blank(); this.T = this.blank(); this.phase = 0; this.blink = 2; this.foot = [{ x: 0, y: 0, z: 0, on: 0 }, { x: 0, y: 0, z: 0, on: 0 }]; this.q = new THREE.Quaternion(); this.curl = { x: 0, z: 0, vx: 0, vz: 0 }; this.gear = {}; this.bake(scene, skins);
+    this.P = this.blank(); this.T = this.blank(); this.phase = 0; this.u = 0.6; this.gv = 0; this.sync = 0; this.dir = [0, 1]; this.blink = 2; this.foot = [{ x: 0, y: 0, z: 0, on: 0 }, { x: 0, y: 0, z: 0, on: 0 }]; this.q = new THREE.Quaternion(); this.curl = { x: 0, z: 0, vx: 0, vz: 0 }; this.gear = {}; this.bake(scene, skins);
   }
   // Every piece hangs on a bone of one skinned mesh, so the whole explorer is a single draw call.
   bake(scene, skins) {
@@ -40,7 +56,7 @@ export class Hero {
     const no = g.attributes.normal, uv = g.attributes.uv, m = x.length, fine = new Set([10, 12]), key = (i) => Math.floor(uv.getX(i)) * 8 + (no.getX(i) > 0) + (no.getY(i) > 0) * 2 + (no.getZ(i) > 0) * 4, l = [coarse(g, 0.0205, m, (i) => (fine.has(Math.floor(uv.getX(i))) || uv.getY(i) === TOE ? -1 : key(i))), coarse(g, 0.043, m, key)], q = g.index.count, a = new g.index.array.constructor(q + l[0].length + l[1].length);
     a.set(g.index.array); a.set(l[0], q); a.set(l[1], q + l[0].length); g.setIndex(new THREE.BufferAttribute(a, 1)); this.near = [[0, m], [q, l[0].length], [q + l[0].length, l[1].length]]; // close; a few steps away, with the small things whole (eyes, lashes, freckles, stitches); far
   }
-  blank() { return { hy: 0, hx: 0, hz: 0, hp: 0, hr: 0, hw: 0, cx: 0, cy: 0, cz: 0, nx: 0, ny: 0, tw: 0.3, hL: V(-0.32, 0.62, 0.04), hR: V(0.32, 0.62, 0.04), fL: V(-0.11, 0, 0), fR: V(0.11, 0, 0), pL: 0, pR: 0, eL: V(-0.5, -0.4, -0.7), eR: V(0.5, -0.4, -0.7), kL: V(-0.1, 0, 1), kR: V(0.1, 0, 1), gx: 0, gy: 0, gz: 0, up: 0.06, fist: 0 }; }
+  blank() { return { hy: 0, hx: 0, hz: 0, hp: 0, hr: 0, hw: 0, cx: 0, cy: 0, cz: 0, nx: 0, ny: 0, nz: 0, tw: 0.3, hL: V(-0.32, 0.62, 0.04), hR: V(0.32, 0.62, 0.04), fL: V(-0.11, 0, 0), fR: V(0.11, 0, 0), pL: 0, pR: 0, eL: V(-0.5, -0.4, -0.7), eR: V(0.5, -0.4, -0.7), kL: V(-0.1, 0, 1), kR: V(0.1, 0, 1), gx: 0, gy: 0, gz: 0, up: 0.06, fist: 0 }; }
   model(id) { let m = this.models[id]; if (!m) { m = this.models[id] = id === 'bow' ? new THREE.Mesh(KIT.bow(), this.mats.kit) : new THREE.Mesh(ITEMS[id].m(), ['puffseed', 'leaf'].includes(id) ? this.mats.lf : this.mats.kit); m.castShadow = true; if (id === 'bow') { const g = new THREE.CylinderGeometry(0.0065, 0.0065, 1, 5).translate(0, 0.5, 0), c = new Float32Array(g.attributes.position.count * 3).fill(0.8); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); m.str = [KIT.BOW.top, KIT.BOW.low].map((p) => { const q = new THREE.Mesh(g, this.mats.kit); q.position.set(...p); m.add(q); return q; }); m.nock = new THREE.Mesh(KIT.arrow(), this.mats.kit); m.add(m.nock); } } return m; }
   // the string runs from both tips to the fingers
   string(m, pull, on) { const z = KIT.BOW.top[2] - 0.4 * pull; for (const q of m.str) { D.set(0, 0, z).sub(q.position); const l = D.length(); q.scale.set(1, l, 1); q.quaternion.setFromUnitVectors(Y.set(0, 1, 0), D.divideScalar(l)); } m.nock.visible = on; m.nock.position.set(0.035, 0, z + 0.49); return z; }
@@ -57,14 +73,10 @@ export class Hero {
 
   // --- posing ---------------------------------------------------------------
   pose(pl, dt, t) {
-    const TN = -pl.turn, T = this.T, s = pl.state, sp = Math.hypot(pl.v.x, pl.v.z), run = sat((sp - 4) / 10), mv = sat(sp / 2.5); Object.assign(T, { hy: 0, hx: 0, hz: 0, hp: 0, hr: 0, hw: 0, cx: 0, cy: 0, cz: 0, nx: 0, ny: clamp(-pl.look, -0.9, 0.9), tw: 0.3 - 0.24 * mv, pL: 0, pR: 0, gx: 0, gy: 0, gz: 0, up: s === 'ground' ? 0.12 : 0.06, fist: 0 }); T.kL.set(-0.12, 0, 1); T.kR.set(0.12, 0, 1); T.eL.set(-0.6, -0.3, -0.7); T.eR.set(0.6, -0.3, -0.7); let k = 16, plant = false; const br = Math.sin(t * 1.9);
+    const TN = -pl.turn, T = this.T, s = pl.state, sp = Math.hypot(pl.v.x, pl.v.z), run = sat((sp - 4) / 10), mv = sat(sp / 2.5); Object.assign(T, { hy: 0, hx: 0, hz: 0, hp: 0, hr: 0, hw: 0, cx: 0, cy: 0, cz: 0, nx: 0, nz: 0, ny: clamp(-pl.look, -0.9, 0.9), tw: 0.3 - 0.24 * mv, pL: 0, pR: 0, gx: 0, gy: 0, gz: 0, up: s === 'ground' ? 0.12 : 0.06, fist: 0 }); T.kL.set(-0.12, 0, 1); T.kR.set(0.12, 0, 1); T.eL.set(-0.6, -0.3, -0.7); T.eR.set(0.6, -0.3, -0.7); let k = 16, plant = false; const br = Math.sin(t * 1.9);
     const tool = this.heldId, long = tool && !['rope', 'lantern', 'whistle', 'puffseed'].includes(tool);
     if (s === 'ground') {
-      const stride = lerp(1.25, 3.3, run); this.phase += (sp * dt) / stride * TAU * 0.5 + dt * 0.0001; const ph = this.phase, c = Math.cos(ph), n = Math.sin(ph); plant = true;
-      T.hy = -0.03 + br * 0.006 - mv * 0.035 - run * 0.05 + mv * Math.abs(c) * lerp(0.03, 0.09, run); T.hp = run * 0.26 + mv * 0.05; T.hw = n * 0.16 * mv; T.hr = -c * 0.05 * mv; T.cy = -n * 0.3 * mv; T.cx = br * 0.015 + run * 0.08; T.cz = -TN * 0.1 * mv; T.hr += -TN * 0.09 * run; T.nx = -T.hp * 0.7 + pl.pitch * 0.35;
-      for (const [q, f, a] of [[-1, T.fL, ph], [1, T.fR, ph + Math.PI]]) { const u = ((a / TAU) % 1 + 1) % 1, st = lerp(0.58, 0.4, run), len = stride * 0.5 * mv * (st / 0.5) * 0.52; let z, y = 0, p = 0; if (u < st) { z = lerp(len, -len, u / st); p = u < 0.08 ? -0.3 * mv : u > st - 0.12 ? 0.5 * mv * (u - st + 0.12) / 0.12 : 0; } else { const w = (u - st) / (1 - st); z = lerp(-len, len, w * w * (3 - 2 * w)); y = Math.sin(w * Math.PI) * lerp(0.12, 0.34, run) * mv; p = lerp(0.8, -0.35, w) * mv; } f.set(q * lerp(0.135 - 0.02 * mv, 0.075, run), y, z); if (q < 0) T.pL = p; else T.pR = p; }
-      const sw = lerp(0.12, 0.34, run) * mv; T.hL.set(-0.315 + run * 0.06, 0.61 + run * 0.16 + n * run * 0.1 + br * 0.008, 0.05 + n * sw + run * 0.06); T.hR.set(0.315 - run * 0.06, 0.61 + run * 0.16 - n * run * 0.1 + br * 0.008, 0.05 - n * sw + run * 0.06);
-      if (long && sp < 6) { T.hR.set(0.33, 0.68, 0.17 - n * 0.05 * mv); T.gx = 0.06; } else if (long) { T.gx = 1.0; T.gz = 0.25; } if (tool === 'lantern') { T.hR.set(0.3, 0.84, 0.3); }
+      plant = true; this.stroll(pl, dt, br, TN, tool, long);
       if (pl.idle > 9) { const u = (pl.idle - 9) % 14; if (u < 3) { T.hL.set(-0.12, 1.32, 0.3); T.eL.set(-0.8, 0.1, -0.2); T.nx = -0.25; T.ny = Math.sin(u * 1.4) * 0.6; } else if (u > 7 && u < 9.5) { const q = Math.sin((u - 7) * 1.26 * 1) ; T.hL.set(-0.36, 1.5 * Math.max(0.5, q), 0); T.hR.set(0.36, 1.5 * Math.max(0.5, q), 0); T.cx = -0.18 * q; T.nx = -0.3 * q; } }
       if (pl.land > 0) { const q = pl.land; T.hy -= 0.2 * q; T.cx += 0.35 * q; T.hL.x -= 0.1 * q; T.hR.x += 0.1 * q; k = 26; }
     } else if (s === 'air') {
@@ -90,14 +102,35 @@ export class Hero {
     if (pl.throwT > 0) { const u = 1 - pl.throwT; T.hR.set(0.3, lerp(1.6, 0.9, u), lerp(-0.2, 0.55, u)); T.cy = lerp(-0.5, 0.4, u); k = 30; }
     if (pl.hurtT > 0) { T.cx -= 0.3 * pl.hurtT; T.nx -= 0.2 * pl.hurtT; }
     // blend
-    const P = this.P, a = 1 - Math.exp(-k * dt); for (const q in T) if (typeof T[q] === 'number') P[q] = lerp(P[q], T[q], a); else P[q].lerp(T[q], plant && q[0] === 'f' ? Math.min(1, a * 1.8) : a);
+    const free = s === 'ground' && this.gv > 0.5 && !(pl.land > 0 || pl.atk > 0 || pl.draw > 0 || pl.block || pl.eat > 0 || pl.throwT > 0 || pl.hurtT > 0), P = this.P, a = 1 - Math.exp(-k * dt); this.sync = free ? Math.min(1, this.sync + dt * 5) : s === 'ground' && !(pl.land > 0) ? Math.max(0, this.sync - dt * 9) : 0;
+    const b = lerp(a, 1, this.sync * this.sync); for (const q in T) { const w = q[0] === 'g' || (long && q === 'hR') || pl.carry && q[0] === 'h' && q.length === 2 && q[1] < 'a' ? a : b; if (typeof T[q] === 'number') P[q] = lerp(P[q], T[q], w); else P[q].lerp(T[q], plant && q[0] === 'f' ? Math.min(1, w * 1.8) : w); }
     this.apply(pl, dt, t, plant, sp);
+  }
+  // How people get about. Walking: one foot is always down, it lands on the heel, rolls flat and leaves from the toes, the hips
+  // ride over it and the arms swing against the legs. Running: a spring from foot to foot with the heels kicking up behind.
+  stroll(pl, dt, br, TN, tool, long) {
+    const T = this.T, sp = Math.hypot(pl.v.x, pl.v.z), v0 = this.gv; const v = (this.gv = lerp(v0, sp, 1 - Math.exp(-9 * dt))), g = gait(v), m = smooth(0.12, 1.2, v), r = g.r, q = sat((v - 6) / 10);
+    // which way the feet go: straight ahead, or sideways and backwards while he faces something
+    if (sp > 0.4) { const s = Math.sin(pl.yaw), c = Math.cos(pl.yaw), k = 1 - Math.exp(-10 * dt); this.dir[0] = lerp(this.dir[0], -(pl.v.x * c - pl.v.z * s) / sp, k); this.dir[1] = lerp(this.dir[1], (pl.v.x * s + pl.v.z * c) / sp, k); } const back = this.dir[1] < -0.3 ? -1 : 1, dx = this.dir[0] * back, dz = Math.max(0.15, Math.abs(this.dir[1]));
+    if (v0 < 0.25 && v >= 0.25 && m < 0.1) this.u = this.u < 0.5 ? 0.1 : 0.6; const o = this.u; this.u = (((o + back * sp * dt / (2 * g.L)) % 1) + 1) % 1; const u = this.u; if (v > 0.6 && ((u < 0.5) !== (o < 0.5))) this.fell = 1;
+    const c1 = Math.cos(u * TAU), c2 = Math.cos((u - 0.28) * TAU), su = (u * 2) % 1, ds = 2 * g.d, fly = r * (su < ds ? -Math.sin(Math.PI * su / ds) * 4 * ds / (Math.PI * (1 - ds)) : 4 * (su - ds) * (1 - su) / ((1 - ds) * (1 - ds))), B = lerp(0.066, 0.062, q), hop = Math.max(0, fly) * B * m;
+    T.hy = lerp(-0.03 + br * 0.006, lerp(-0.03 - 0.018 * g.k - 0.026 * g.k * Math.cos((su - 0.08) * TAU), -0.07 + fly * B, r), m); T.hx = -c2 * lerp(0.026, 0.01, r) * m;
+    T.hw = c1 * lerp(0.13, 0.16, r) * m * dz; T.hr = -c2 * lerp(0.05, 0.035, r) * m - TN * lerp(0.05, 0.17, r) * m; const lean = lerp(0.03, lerp(0.1, 0.2, q), r) * m * this.dir[1]; T.hp = lean; T.cx = br * 0.015 + lean * 0.75; T.cy = -c1 * lerp(0.25, 0.4, r) * m * dz; T.cz = c2 * lerp(0.05, 0.03, r) * m - TN * 0.06 * m;
+    T.nx = -(T.hp + T.cx) * 0.85 + pl.pitch * 0.35; T.ny -= (T.hw + T.cy) * 0.92; T.nz = -(T.hr + T.cz) * 0.7; // the head stays level and looks ahead
+    for (const [k, f, a] of [[-1, T.fL, u], [1, T.fR, (u + 0.5) % 1]]) { footfall(a, g, F); const z = F[0] * m, y = (F[1] + (a > g.d ? hop / Math.max(m, 0.01) : 0)) * m; f.set(k * lerp(0.135, lerp(0.072, 0.045, r), m) + z * dx, y, z * dz); const p = F[2] * m * dz; if (k < 0) T.pL = p; else T.pR = p; const K = k < 0 ? T.kL : T.kR; K.set(k * lerp(0.12, 0.04, m), 0, 1); } T.tw = lerp(0.3, lerp(0.09, 0.03, r), m);
+    // arms: loose and nearly straight for a walk, bent and pumping for a run
+    const by = T.hp + T.cx, bw = T.hw + T.cy, sy = HIP + T.hy + 0.09 * Math.cos(T.hp) + SHY * Math.cos(by), sz = 0.09 * Math.sin(T.hp) + SHY * Math.sin(by), amp = lerp(0.14 + 0.24 * g.k, lerp(0.52, 0.82, q), r) * m;
+    for (const [k, h, e, a] of [[-1, T.hL, T.eL, u], [1, T.hR, T.eR, u + 0.5]]) {
+      const hold = k > 0 && long ? 1 : 0, w = -Math.cos((a - 0.05) * TAU), fw = 0.5 + 0.5 * w, th = lerp(0.01, -0.2, r) + w * amp * (hold ? lerp(0.25, 0.6, r) : 1) * dz, el = lerp(0.2 + 0.16 * fw * m, 1.38 + 0.24 * fw, r), out = lerp(0.2, 0.24, r), inn = r * (0.1 + 0.3 * fw), S = B2.set(k * SHX + T.hx, sy, sz - k * SHX * Math.sin(bw));
+      const E = C1.set(k * out, -Math.cos(th), Math.sin(th)).normalize().multiplyScalar(ARM), H = C2.set(k * (out * 0.6 - inn), -Math.cos(th + el), Math.sin(th + el)).normalize().multiplyScalar(FORE); h.copy(S).add(E).add(H); e.copy(E).sub(TV.copy(E).add(H).multiplyScalar(0.5)).normalize(); if (hold) h.lerp(TV.set(0.33, 0.8, 0.17 + w * 0.045 * m), 1 - r); if (k > 0 && tool === 'lantern') h.set(0.3, 0.96 + T.hy, 0.3 + w * 0.02 * m); h.y -= T.up;
+    }
+    T.fist = r > 0.5 ? 1 : 0; if (long) { T.gx = lerp(0.06, 1, r); T.gz = 0.25 * r; }
   }
   touch(h, off) { // push a local-space target onto whatever surface is in front of it
     const a = A.set(h.x, h.y, -0.25).applyMatrix4(this.root.matrixWorld), d = B.set(0, 0, 1).applyQuaternion(this.root.quaternion); const l = march(a.x, a.y, a.z, d.x, d.y, d.z, 1.25, 0.02); h.z = Math.min(0.62, l - 0.25 - off);
   }
   apply(pl, dt, t, plant, sp) {
-    const P = this.P, R = this.root; this.hips.position.set(P.hx, HIP + P.hy, P.hz); this.hips.rotation.set(P.hp, P.hw, P.hr); this.chest.rotation.set(P.cx, P.cy, P.cz); this.head.rotation.set(P.nx, P.ny, 0);
+    const P = this.P, R = this.root; this.hips.position.set(P.hx, HIP + P.hy, P.hz); this.hips.rotation.set(P.hp, P.hw, P.hr); this.chest.rotation.set(P.cx, P.cy, P.cz); this.head.rotation.set(P.nx, P.ny, P.nz);
     R.updateMatrixWorld(true); IM.copy(R.matrixWorld).invert();
     // feet settle onto the ground they are above
     if (plant) for (const [f, w] of [[P.fL, 0], [P.fR, 1]]) { const a = A.copy(f); a.y = 0; a.applyMatrix4(R.matrixWorld); const h = march(a.x, a.y + 0.7, a.z, 0, -1, 0, 1.5, 0.0); const g = clamp(0.7 - h, -0.42, 0.5); this.foot[w].on = lerp(this.foot[w].on, g, 1 - Math.exp(-26 * dt)); } else this.foot[0].on = this.foot[1].on = lerp(this.foot[0].on, 0, 1 - Math.exp(-10 * dt));
@@ -124,4 +157,4 @@ export class Hero {
   }
   firstPerson(on) { if (this.gear.shield) this.gear.shield.visible = !!this.worn?.arm && !on; this.head.visible = !on; this.chest.visible = !on; this.hips.visible = !on; for (const k of ['aL', 'aR', 'tL', 'tR', 'sL', 'sR', 'bL', 'bR']) this.limb[k].visible = !on; }
 }
-const A = V(), B = V(), D = V(), O = V(), N = V(), X = V(), Y = V(), Z = V(), Q1 = new THREE.Quaternion(), HALF = new THREE.Quaternion(0, 0, 1, 0), MM = new THREE.Matrix4(), IM = new THREE.Matrix4();
+const B2 = V(), C1 = V(), C2 = V(), A = V(), B = V(), D = V(), O = V(), N = V(), X = V(), Y = V(), Z = V(), Q1 = new THREE.Quaternion(), HALF = new THREE.Quaternion(0, 0, 1, 0), MM = new THREE.Matrix4(), IM = new THREE.Matrix4();
