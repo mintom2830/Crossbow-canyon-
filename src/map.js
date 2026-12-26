@@ -1,7 +1,7 @@
 // Painted map: a crisp local disc for the minimap and a whole-neighbourhood sheet, both drawn a few rows per frame.
 import * as THREE from 'three';
 import { G, emit } from './g.js';
-import { height, trailDist, streamAt, shore, HOUSE, ST, HILL, NEST2, CRAG, RAIL, MOUND, PIT, ISLE, LAKE, REGIONS, regionAt, regW, R, boxW, BEDS, POT, TREES, waterAt } from './layout.js';
+import { height, trailEdge, streamAt, shore, HOUSE, ST, HILL, NEST2, CRAG, RAIL, MOUND, PIT, ISLE, LAKE, REGIONS, regionAt, regW, R, boxW, BEDS, POT, TREES, waterAt } from './layout.js';
 import { iconOf } from './icons.js';
 import { SP } from './flora.js';
 import { n2, hyp, smooth, sat, lerp, clamp, TAU } from './util.js';
@@ -12,7 +12,7 @@ export function colour(x, z, fine) {
   const n = n2(x * 0.05, z * 0.05), m = n2(x * 0.17 + 9, z * 0.17); out[0] = G1[0]; out[1] = G1[1]; out[2] = G1[2]; mix(out, n > 0 ? G3 : G2, Math.min(0.75, Math.abs(n) * 1.8 + (fine ? Math.max(0, m) * 0.6 : 0))); if (z < -800) { const k = boxW(x, z, -1760, 1960, -1900, -830, 30); if (k > 0) mix(out, LAWN, k * 0.75); }
   for (const [r, c, k] of TINT) { const d = hyp(x - r.x, z - r.z); if (d < r.r * 1.1) mix(out, c, k * smooth(r.r * 1.1, r.r * 0.6, d)); } const hs = height(x + 5, z + 5) - height(x - 5, z - 5); const sh = clamp(1 + hs * 0.022, 0.68, 1.3);
   if (hyp(x - 1250, z + 1500) < 230 && Math.max(Math.abs(x - 1250), Math.abs(z + 1500)) < 154) mix(out, SAND, 0.95); for (const b of BEDS) if (Math.abs(x - b[0]) < b[2] && Math.abs(z - b[1]) < b[3]) mix(out, HIL2, 0.6); const hd = hyp(x - HILL.x, z - HILL.z); if (hd < 215) mix(out, hd % 62 < 14 ? HIL2 : HIL, smooth(215, 185, hd)); if (hyp(x - NEST2.x, z - NEST2.z) < 85) mix(out, HIL2, 0.85);
-  const t = trailDist(x, z); if (t < 11) mix(out, t < 6 ? DIRT : DIRT2, smooth(11, 7, t + n * 2)); const s = streamAt(x, z); if (s.d < s.w + 4) mix(out, s.d < s.w - 4 ? WAT : WAT2, smooth(s.w + 4, s.w, s.d)); const pd = shore(x, z).d; if (pd < 0 && hyp(x - ISLE.x, z - ISLE.z) > 60) { mix(out, pd > -12 ? WAT2 : WAT, 1); return [out, 1]; }
+  const t = trailEdge(x, z); if (t < 3) mix(out, t < -4 ? DIRT : DIRT2, smooth(3, -1, t + n * 3)); const s = streamAt(x, z); if (s.d < s.w + 4) mix(out, s.d < s.w - 4 ? WAT : WAT2, smooth(s.w + 4, s.w, s.d)); const pd = shore(x, z).d; if (pd < 0 && hyp(x - ISLE.x, z - ISLE.z) > 60) { mix(out, pd > -12 ? WAT2 : WAT, 1); return [out, 1]; }
   if (x < -1700 || x > 3200 || z > 2350 || z < -2900) { const k = wide(x, z, n, t); if (k) return [out, k > 1 ? sh : 1]; }
   if (x > ST.a && x < ST.d) { mix(out, x > ST.b && x < ST.c ? ASP : CON, 1); if (Math.abs(x - 2740) < 8 && (z % 130 + 130) % 130 < 70) mix(out, SAND, 0.9); return [out, 1]; } if (x > HOUSE.x0 && x < HOUSE.x1 && z > HOUSE.z0 && z < HOUSE.z1) { mix(out, WALL, 1); const e = Math.min(x - HOUSE.x0, HOUSE.x1 - x, z - HOUSE.z0, HOUSE.z1 - z); if (e < 26 || Math.abs(x) < 10 || Math.abs(z + 2430) < 10) mix(out, HIL2, 0.7); return [out, 1]; } if (Math.abs(x) < 330 && z > -2010 && z < -1840) mix(out, CON, 0.9); if (Math.abs(z + 790) < 9 && x > -1760 && x < 1960) mix(out, WALL, 0.9); return [out, sh];
 }

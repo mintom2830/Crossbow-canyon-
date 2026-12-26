@@ -12,9 +12,9 @@ import { Env, skyMesh } from './env.js';
 import { Pipeline } from './pipeline.js';
 import { waterMat, waterMeshes, airLayers, airU, floodU, Bursts } from './fx.js';
 import { initMats, initFlora } from './flora.js';
-import { Scatter, plantMats } from './scatter.js';
+import { Scatter, plantMats, BLOCKS } from './scatter.js';
 import { warm } from './warm.js';
-import { height, START, WET, REGIONS } from './layout.js';
+import { height, START, WET, REGIONS, TRAILS } from './layout.js';
 import { dist as _d, march as _m } from './physics.js'; import { ROOMS } from './caves.js';
 import { PRESETS } from './quality.js';
 import { initKit, LIGHTS, Builder } from './kit.js';
@@ -98,6 +98,6 @@ function tune(f, js) {
   if (f < ok) { good = 0; slow += f < bad ? 2 : 1; if (slow < 2) return; slow = 0; if (dyn > Q.floor + 0.01 && (f > bad || low)) { dyn = Math.max(Q.floor, dyn - (f < bad ? 0.15 : 0.08)); size(); } else if (!low) down(); return; }
   slow = Math.max(0, slow - 1); if (f < 57 * T) { good = 0; return; } if (++good < 6) return; good = 0; if (dyn < 1) { dyn = Math.min(1, dyn + 0.07); size(); } else if (!tried && js < 6 && i > 1 && !phone()) { trial = 5; setQuality(o[i - 1]); }
 }
-G.step = step; G.saveNow = saveNow; G.hgt = height; G.SHAPES = SHAPES; G.partGeo = partGeo; G.dst = _d; G.mch = _m; G.rooms = ROOMS; G.regions = REGIONS;
+G.step = step; G.saveNow = saveNow; G.hgt = height; G.paths = TRAILS; G.marks = BLOCKS; G.SHAPES = SHAPES; G.partGeo = partGeo; G.dst = _d; G.mch = _m; G.rooms = ROOMS; G.regions = REGIONS;
 const start = (d) => boot(d || {}).catch((e) => { console.error(e); G.ui?.fail?.('Something went wrong while starting: ' + (e?.message || e)); });
 const hot = window.claude?.hot; try { hot?.snapshot?.(() => (G.ready && pack()) || {}); } catch (e) { console.warn(e); } if (hot?.ready) hot.ready(start); else start(hot?.data);

@@ -78,27 +78,27 @@ export function catmull(pts, step) {
 // Polyline lookup grid: nearest point on any of a set of 2D polylines.
 export class LineGrid {
   constructor(reach, cell = 64) { this.reach = reach; this.cell = cell; this.m = new Map(); this.segs = []; }
-  add(pts, id) {
+  add(pts, id, w = 0) {
     for (let i = 0; i < pts.length - 1; i++) {
-      const a = pts[i], b = pts[i + 1], s = { a, b, id, i, dx: b[0] - a[0], dz: b[1] - a[1] };
+      const a = pts[i], b = pts[i + 1], s = { a, b, id, i, dx: b[0] - a[0], dz: b[1] - a[1], w, r2: (w + this.reach) * (w + this.reach) };
       s.l2 = s.dx * s.dx + s.dz * s.dz || 1e-6; this.segs.push(s);
-      const R = this.reach, C = this.cell;
+      const R = this.reach + w, C = this.cell;
       const x0 = Math.floor((Math.min(a[0], b[0]) - R) / C), x1 = Math.floor((Math.max(a[0], b[0]) + R) / C);
       const z0 = Math.floor((Math.min(a[1], b[1]) - R) / C), z1 = Math.floor((Math.max(a[1], b[1]) + R) / C);
       for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) { const k = x * 65536 + z; let l = this.m.get(k); if (!l) this.m.set(k, l = []); l.push(s); }
     }
   }
-  // returns hit object {d,seg,t} (re-used) or null
+  // returns hit object {d,e,seg,t} (re-used) or null; d is measured from the middle of the line, e from its edge
   near(x, z) {
     const l = this.m.get(Math.floor(x / this.cell) * 65536 + Math.floor(z / this.cell)); if (!l) return null;
-    let bd = this.reach * this.reach, bs = null, bt = 0;
+    let be = this.reach, bs = null, bt = 0;
     for (let i = 0; i < l.length; i++) {
       const s = l[i]; let t = ((x - s.a[0]) * s.dx + (z - s.a[1]) * s.dz) / s.l2; t = t < 0 ? 0 : t > 1 ? 1 : t;
-      const ex = x - s.a[0] - s.dx * t, ez = z - s.a[1] - s.dz * t, d = ex * ex + ez * ez;
-      if (d < bd) { bd = d; bs = s; bt = t; }
+      const ex = x - s.a[0] - s.dx * t, ez = z - s.a[1] - s.dz * t, d = ex * ex + ez * ez; if (d >= s.r2) continue;
+      const e = Math.sqrt(d) - s.w; if (e < be) { be = e; bs = s; bt = t; }
     }
     if (!bs) return null;
-    HIT.d = Math.sqrt(bd); HIT.seg = bs; HIT.t = bt; return HIT;
+    HIT.e = be; HIT.d = be + bs.w; HIT.seg = bs; HIT.t = bt; return HIT;
   }
 }
-const HIT = { d: 0, seg: null, t: 0 };
+const HIT = { d: 0, e: 0, seg: null, t: 0 };

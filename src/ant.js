@@ -5,15 +5,16 @@ import { THREE, sdfGeo, S, merge, paint, xf, ball, lathe, torus, tube } from './
 import { smin, lerp, clamp, rng, TAU } from './util.js';
 
 const V = (a) => new THREE.Vector3(a[0], a[1], a[2]);
-const grad = (f, x, y, z, e = 0.02) => { const a = f(x + e, y, z) - f(x - e, y, z), b = f(x, y + e, z) - f(x, y - e, z), c = f(x, y, z + e) - f(x, y, z - e), l = Math.hypot(a, b, c) || 1; return [a / l, b / l, c / l]; };
-const settle = (f, p, off = 0) => { let [x, y, z] = p; for (let i = 0; i < 8; i++) { const g = grad(f, x, y, z), d = (f(x, y, z) - off) * 0.9; x -= g[0] * d; y -= g[1] * d; z -= g[2] * d; } return [x, y, z]; };
-const mark = (g, u) => { const a = g.attributes.uv || new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2); for (let i = 0; i < a.count; i++) a.setXY(i, u, 0.5); g.setAttribute('uv', a); return g; };
+export const grad = (f, x, y, z, e = 0.02) => { const a = f(x + e, y, z) - f(x - e, y, z), b = f(x, y + e, z) - f(x, y - e, z), c = f(x, y, z + e) - f(x, y, z - e), l = Math.hypot(a, b, c) || 1; return [a / l, b / l, c / l]; };
+export const settle = (f, p, off = 0) => { let [x, y, z] = p; for (let i = 0; i < 8; i++) { const g = grad(f, x, y, z), d = (f(x, y, z) - off) * 0.9; x -= g[0] * d; y -= g[1] * d; z -= g[2] * d; } return [x, y, z]; };
+export const mark = (g, u) => { const a = g.attributes.uv || new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2); for (let i = 0; i < a.count; i++) a.setXY(i, u, 0.5); g.setAttribute('uv', a); return g; };
 
 // --- shapes ----------------------------------------------------------------------
 // head, measured from the neck
 const HC = [0, 0.7, 1.45], HS = [0, -0.72, 2.7];
 const head = (x, y, z) => { let d = S.cap(x * 0.95, y, z, ...HC, ...HS, 2.08, 1.56); d = smin(d, S.ell(x, y, z, 0, 0.05, -0.15, 0.75, 0.75, 0.7), 0.35); return d; };
-const EYE = (s) => { const p = settle(head, [s * 1.62, 0.5, 2.42]), n = grad(head, ...p, 0.3), w = V(n), u = new THREE.Vector3(0, 1, -0.3).addScaledVector(w, -(w.y - 0.3 * w.z)).normalize(), r = new THREE.Vector3().crossVectors(u, w); return new THREE.Matrix4().makeBasis(r, u, w).setPosition(p[0] - n[0] * 0.1, p[1] - n[1] * 0.1, p[2] - n[2] * 0.1); };
+export const eyeOn = (f, at) => { const p = settle(f, at), n = grad(f, ...p, 0.3), w = V(n), u = new THREE.Vector3(0, 1, -0.3).addScaledVector(w, -(w.y - 0.3 * w.z)).normalize(), r = new THREE.Vector3().crossVectors(u, w); return new THREE.Matrix4().makeBasis(r, u, w).setPosition(p[0] - n[0] * 0.1, p[1] - n[1] * 0.1, p[2] - n[2] * 0.1); };
+const EYE = (s) => eyeOn(head, [s * 1.62, 0.5, 2.42]);
 const EW = 0.8, EH = 1.1, ED = 0.46;
 // thorax: a domed shell with a wavy lower edge over a tucked-in underside, then the two waist beads
 const rim = (z) => -0.12 + 0.62 * Math.exp(-Math.pow((z - 0.85) / 0.62, 2)) - 0.35 * clamp(z - 1.2, 0, 1);
@@ -33,9 +34,9 @@ const low = (y, a, b) => clamp((y - a) / (b - a), 0, 1);
 
 const skin = (x, y, z) => shade(0.86 + 0.16 * low(y, -2, 1.5), 0.55 * (1 - low(y, -1.8, 0.4)));
 // a smooth lid from the edge of the eye down onto the head, so the two never cut into each other
-function socket(m) {
+export function socket(m, f = head, w = EW, h = EH, tone = skin) {
   const n = 48, rows = [[0.985, 0, 0.3], [1.03, 0.1, 0.42], [1.09, 0.3, 0.72], [1.19, 0.72, 0.92], [1.34, 1, 1], [1.5, 1.12, 1]], P = [], N = [], C = [], I = [], p = new THREE.Vector3(), o = new THREE.Vector3(), z = new THREE.Vector3().setFromMatrixColumn(m, 2);
-  rows.forEach(([r, k, c], i) => { for (let j = 0; j < n; j++) { const a = j / n * TAU; p.set(Math.cos(a) * EW * r, Math.sin(a) * EH * r, 0.06).applyMatrix4(m); o.copy(p); for (let q = 0; q < 24; q++) o.addScaledVector(z, -head(o.x, o.y, o.z) * 0.8); p.lerp(o, Math.min(k, 1)); const g = grad(head, p.x, p.y, p.z), lift = i === 5 ? -0.09 : i === 4 ? 0.012 : 0.02; P.push(p.x + g[0] * lift, p.y + g[1] * lift, p.z + g[2] * lift); N.push(...g); const t = skin(p.x, p.y, p.z); C.push(t[0] * c, t[1] * c, t[2] * c); } });
+  rows.forEach(([r, k, c], i) => { for (let j = 0; j < n; j++) { const a = j / n * TAU; p.set(Math.cos(a) * w * r, Math.sin(a) * h * r, 0.06).applyMatrix4(m); o.copy(p); for (let q = 0; q < 24; q++) o.addScaledVector(z, -f(o.x, o.y, o.z) * 0.8); p.lerp(o, Math.min(k, 1)); const g = grad(f, p.x, p.y, p.z), lift = i === 5 ? -0.09 : i === 4 ? 0.012 : 0.02; P.push(p.x + g[0] * lift, p.y + g[1] * lift, p.z + g[2] * lift); N.push(...g); const t = tone(p.x, p.y, p.z); C.push(t[0] * c, t[1] * c, t[2] * c); } });
   for (let i = 0; i < rows.length - 1; i++) for (let j = 0; j < n; j++) { const a = i * n + j, b = i * n + (j + 1) % n; I.push(a, a + n, b, b, a + n, b + n); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); const v = g.attributes.normal, s = v.getX(4 * n) * N[12 * n] + v.getY(4 * n) * N[12 * n + 1] + v.getZ(4 * n) * N[12 * n + 2] < 0; if (s) { for (let i = 0; i < I.length; i += 3) [I[i], I[i + 1]] = [I[i + 1], I[i]]; g.setIndex(I); g.computeVertexNormals(); } for (let i = 4 * n; i < 6 * n; i++) v.setXYZ(i, N[i * 3], N[i * 3 + 1], N[i * 3 + 2]); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); return merge([g]);
 }
@@ -55,7 +56,7 @@ export const antGas = (cell) => merge([mark(sdfGeo(gas, [-3.8, -3.6, -7.4], [3.8
 // --- legs and feelers ---------------------------------------------------------------
 // Leg rods run from y 0 to 1 and are as thick as they are long, so radii are fractions of the length.
 const spin = (pts, n) => { const g = lathe(pts, n), r = Math.max(...pts.map((p) => p[0])); return paint(g, '#ffffff', (x, y, z) => 0.62 + 0.4 * Math.min(1, Math.hypot(x, z) / r + 0.12)); };
-const rod = (pts, lo) => { const g = spin(pts, 11); g.userData.lo = spin(lo, 6); return g; };
+export const rod = (pts, lo) => { const g = spin(pts, 11); g.userData.lo = spin(lo, 6); return g; };
 export const antLegs = () => ({
   l1: rod([[0.001, -0.12], [0.1, -0.09], [0.158, 0.02], [0.168, 0.12], [0.148, 0.24], [0.118, 0.29], [0.116, 0.31], [0.15, 0.35], [0.172, 0.48], [0.162, 0.66], [0.128, 0.88], [0.122, 0.96], [0.085, 1.04], [0.001, 1.07]], [[0.001, -0.1], [0.16, 0.1], [0.165, 0.5], [0.12, 0.95], [0.001, 1.05]]),
   l2: rod([[0.001, -0.04], [0.046, -0.028], [0.068, 0.01], [0.072, 0.05], [0.066, 0.075], [0.076, 0.13], [0.1, 0.3], [0.12, 0.48], [0.124, 0.57], [0.114, 0.615], [0.094, 0.632], [0.066, 0.636], [0.062, 0.66], [0.06, 0.8], [0.064, 0.92], [0.076, 0.955], [0.078, 0.985], [0.064, 1.005], [0.001, 1.015]], [[0.001, -0.03], [0.07, 0.05], [0.122, 0.55], [0.064, 0.64], [0.066, 1], [0.001, 1.01]]),
@@ -63,7 +64,7 @@ export const antLegs = () => ({
   foot: (() => { const mk = (n, m) => merge([paint(xf(ball(1, n, m), [0, 0.06, 0.12], [0.12, 0, 0], [0.38, 0.32, 0.54]), '#ffffff'), ...[-1, 1].map((s) => paint(tube([[s * 0.13, 0.08, 0.36], [s * 0.2, 0.2, 0.72], [s * 0.21, 0.06, 1.08], [s * 0.17, -0.24, 1.24]], 0.17, n > 8 ? 7 : 3, n > 8 ? 6 : 3, (t) => 1.05 - t * 0.85), '#ffffff', (x, y, z) => (z > 0.9 ? 0.72 : 1)))]); const g = mk(10, 7); g.userData.lo = mk(6, 4); return g; })(),
 });
 // a jointed feeler bent in the yz plane: every segment has softly rounded shoulders
-function jointed(pts, cuts, rad, sides, knots) {
+export function jointed(pts, cuts, rad, sides, knots) {
   const c = new THREE.CatmullRomCurve3(pts.map(V)), P = [], N = [], C = [], I = [], a = new THREE.Vector3(), t = new THREE.Vector3(), n = new THREE.Vector3(), R = []; for (let i = 0; i < cuts.length - 1; i++) { const A = cuts[i], B = cuts[i + 1], end = i === cuts.length - 2; for (const [k, q] of knots) R.push([lerp(A, B, k), rad(lerp(A, B, k)) * (end && k > 0.5 ? Math.sqrt(Math.max(0.0001, 1 - Math.pow((k - 0.5) / 0.5, 4))) : q), q]); }
   R.forEach(([u, r, q]) => { c.getPointAt(Math.min(1, u), a); c.getTangentAt(Math.min(1, u), t); n.set(0, -t.z, t.y); for (let j = 0; j < sides; j++) { const h = j / sides * TAU, x = Math.cos(h), y = Math.sin(h); P.push(a.x + x * r, a.y + n.y * y * r, a.z + n.z * y * r); N.push(x, n.y * y, n.z * y); C.push(...Array(3).fill(q < 0.9 ? 0.55 : 1)); } });
   for (let i = 0; i < R.length - 1; i++) for (let j = 0; j < sides; j++) { const p = i * sides + j, q = i * sides + (j + 1) % sides, u = p + sides, v = q + sides; I.push(p, u, q, q, u, v); }
@@ -77,9 +78,9 @@ export const antFeelers = () => {
 };
 
 // --- fine golden hairs, only drawn close up -----------------------------------------------
-function hairs(f, c, n, len, seed, keep) {
+export function hairs(f, c, n, len, seed, keep, from = 7) {
   const r = rng(seed), P = [], N = [], C = []; for (let i = 0, tries = 0; i < n && tries < n * 9; tries++) {
-    const h = r() * 2 - 1, a = r() * TAU, q = Math.sqrt(1 - h * h), d = [Math.cos(a) * q, h, Math.sin(a) * q]; let k = 7, x, y, z; for (let j = 0; j < 40; j++) { x = c[0] + d[0] * k; y = c[1] + d[1] * k; z = c[2] + d[2] * k; const e = f(x, y, z); if (e < 0.01) break; k -= e * 0.8; } if (k < 0.2 || !keep(x, y, z)) continue; i++;
+    const h = r() * 2 - 1, a = r() * TAU, q = Math.sqrt(1 - h * h), d = [Math.cos(a) * q, h, Math.sin(a) * q]; let k = from, x, y, z; for (let j = 0; j < 40; j++) { x = c[0] + d[0] * k; y = c[1] + d[1] * k; z = c[2] + d[2] * k; const e = f(x, y, z); if (e < 0.01) break; k -= e * 0.8; } if (k < 0.2 || !keep(x, y, z)) continue; i++;
     const g = grad(f, x, y, z), l = len * (0.6 + r() * 0.8), w = 0.008 + r() * 0.006, b = V([g[1], g[2], g[0]]).cross(V(g)).normalize(), tx = g[0] * l + (r() - 0.5) * l * 0.5, ty = g[1] * l + 0.22 * l, tz = g[2] * l - 0.42 * l; P.push(x + b.x * w, y + b.y * w, z + b.z * w, x - b.x * w, y - b.y * w, z - b.z * w, x + tx, y + ty, z + tz); for (let j = 0; j < 3; j++) N.push(...g); C.push(0.85, 0.3, 0.06, 0.85, 0.3, 0.06, 1, 0.66, 0.24);
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); return merge([g]);

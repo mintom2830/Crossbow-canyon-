@@ -3,7 +3,7 @@ import { march } from './physics.js';
 import { Builder, LM, LIGHTS, SPOTS, THREE, merge, paint, xf, box, cyl, ball, cone, torus, tube, lathe, leafGeo, addShape, boxS, sphere, ellipsoid, capsule, cylS, tubeS, custom, height, rng, TAU, lerp, LIN } from './kit.js';
 import { rockGeo, sdfGeo, S, petals, decimate } from './geo.js';
 import { G } from './g.js';
-import { HILL, NEST2, POT, POND, HOUSE, FENCE_Z, ST, BEDS, TREES, hillPath, R, streamAt, pondR, SPAWN, START, trackAt, TRACK } from './layout.js';
+import { HILL, NEST2, POT, POND, HOUSE, FENCE_Z, ST, BEDS, TREES, hillPath, R, streamAt, pondR, SPAWN, START, trackAt, TRAILS } from './layout.js';
 import { ROOMS } from './caves.js';
 import { BLOCKS } from './scatter.js';
 import { SP, MAT } from './flora.js';
@@ -14,7 +14,7 @@ import { n2, n3, smin, smooth, sat } from './util.js';
 const H = height;
 export const block = (x, z, r) => BLOCKS.push({ x, z, r }), blockBox = (x0, x1, z0, z1) => BLOCKS.push({ x0, x1, z0, z1 });
 const ivy = (len, w) => leafGeo({ len, w, seg: 6, cols: 4, cup: 0.12, droop: 0.22, curl: 0.12, shape: (t) => (t < 0.32 ? Math.sin(t * 4.6) : 1.0 * Math.pow(1 - (t - 0.32) / 0.68, 0.85)) });
-export const rock = (b, x, z, rx, ry, rz, seed, mat = 'mossrock', sink = 0.25, yaw = 0) => { if (rx < 40 && Math.hypot(x - START.x, z - START.z) > 60) { const t = trackAt(x, z), k = Math.max(rx, rz) * 0.95 + TRACK * 0.75 - t.d; if (k > 0) { const s = t.o < 0 ? -1 : 1; x -= t.dz * s * k; z += t.dx * s * k; } } const y = H(x, z) + ry * (0.72 - sink * 1.4) * 0.72; b.add(mat, rockGeo(seed, rx > 20 ? 5 : rx > 9 && mat !== 'stone' ? 4 : 3), mat === 'stone' ? '#bdb09c' : '#ffffff', [x, y, z], [0, yaw, 0], [rx, ry, rz]); addShape(ellipsoid(x, y, z, rx * 0.95, ry * 0.7, rz * 0.95, yaw)); return y + ry * 0.7; };
+export const rock = (b, x, z, rx, ry, rz, seed, mat = 'mossrock', sink = 0.25, yaw = 0) => { if (rx < 40 && Math.hypot(x - START.x, z - START.z) > 60) for (let i = 0; i < 3; i++) { const t = trackAt(x, z), k = Math.max(rx, rz) * 0.6 - t.e; if (k <= 0) break; const s = t.o < 0 ? -1 : 1; x -= t.dz * s * k; z += t.dx * s * k; } const y = H(x, z) + ry * (0.72 - sink * 1.4) * 0.72; b.add(mat, rockGeo(seed, rx > 20 ? 5 : rx > 9 && mat !== 'stone' ? 4 : 3), mat === 'stone' ? '#bdb09c' : '#ffffff', [x, y, z], [0, yaw, 0], [rx, ry, rz]); addShape(ellipsoid(x, y, z, rx * 0.95, ry * 0.7, rz * 0.95, yaw)); return y + ry * 0.7; };
 
 // --- 1 · Grassland ----------------------------------------------------------
 function grassland(b) {
@@ -61,11 +61,14 @@ function anthill(b) {
 // --- 3 · Fence + backyard ---------------------------------------------------
 function fence(b) {
   const z = FENCE_Z, hW = '#f3f1ea', x0 = -1780, x1 = 1960; const picket = (() => { const s = new THREE.Shape(); s.moveTo(-22, 0); s.lineTo(-22, 208); s.quadraticCurveTo(-20, 222, 0, 240); s.quadraticCurveTo(20, 222, 22, 208); s.lineTo(22, 0); return new THREE.ExtrudeGeometry(s, { depth: 7, bevelEnabled: true, bevelSize: 1.4, bevelThickness: 1.4, bevelSegments: 2 }); })();
-  for (let x = x0; x <= x1; x += 62) { if (Math.abs(x + 38) < 60) continue; const y = H(x, z) - 6, k = hashf(x); b.add('paint', picket.clone(), hW, [x, y + k * 5, z], [0, 0, (k - 0.5) * 0.045], 1); addShape(boxS([x, y + 112 + k * 5, z + 3.5], [22.5, 115, 4.6], [0, 0, (k - 0.5) * 0.045], 1)); }
-  for (const yy of [58, 172]) for (let x = x0 - 31; x < x1; x += 310) { const xa = x, xb = Math.min(x + 310, x1 + 31); if (xa < -38 && xb > -38) { for (const [p, q] of [[xa, -98], [22, xb]]) if (q - p > 10) b.box('paint', '#e6e3d8', q - p, 20, 9, (p + q) / 2, H((p + q) / 2, z) + yy, z - 6); } else b.box('paint', '#e6e3d8', xb - xa, 20, 9, (xa + xb) / 2, 14 + yy, z - 6); }
-  for (const x of [-98, 24]) { const y = H(x, z); b.box('paint', hW, 26, 262, 26, x, y + 120, z, 0, { r: 3, round: 1 }); b.ball('paint', hW, 15, x, y + 262, z, 1); }
+  const gates = []; for (const p of TRAILS) for (let i = 1; i < p.length; i++) { const a = p[i - 1], c = p[i]; if ((a[1] - z) * (c[1] - z) < 0) { const x = a[0] + (c[0] - a[0]) * (z - a[1]) / (c[1] - a[1]); if (x > x0 && x < x1) gates.push(Math.abs(x + 38) < 30 ? [-98, 24] : [Math.round(x) - 68, Math.round(x) + 68]); } } gates.sort((a, c) => a[0] - c[0]);
+  for (let x = x0; x <= x1; x += 62) { if (gates.some((g) => x > g[0] && x < g[1])) continue; const y = H(x, z) - 6, k = hashf(x); b.add('paint', picket.clone(), hW, [x, y + k * 5, z], [0, 0, (k - 0.5) * 0.045], 1); addShape(boxS([x, y + 112 + k * 5, z + 3.5], [22.5, 115, 4.6], [0, 0, (k - 0.5) * 0.045], 1)); }
+  for (const yy of [58, 172]) for (let i = 0; i <= gates.length; i++) { const l = i ? gates[i - 1][1] - 2 : x0 - 31, r = i < gates.length ? gates[i][0] : x1 + 31, n = Math.ceil((r - l) / 310); for (let j = 0; j < n; j++) { const xa = l + (r - l) * j / n, xb = l + (r - l) * (j + 1) / n; b.box('paint', '#e6e3d8', xb - xa, 20, 9, (xa + xb) / 2, 14 + yy, z - 6); } }
+  for (const g of gates) for (const x of g) { const y = H(x, z); b.box('paint', hW, 26, 262, 26, x, y + 120, z, 0, { r: 3, round: 1 }); b.ball('paint', hW, 15, x, y + 262, z, 1); }
   // side fences run up to the house and street
-  for (let zz = z - 62; zz > -1900; zz -= 62) for (const x of [-1780]) { const y = H(x, zz) - 6; b.add('paint', picket.clone(), hW, [x, y, zz], [0, Math.PI / 2, 0]); addShape(boxS([x + 3.5, y + 112, zz], [4.6, 115, 22.5], [0, 0, 0], 1)); }
+  const open = []; for (const p of TRAILS) for (let i = 1; i < p.length; i++) { const a = p[i - 1], c = p[i]; if ((a[0] + 1780) * (c[0] + 1780) < 0 && a[1] < z && a[1] > -1900) open.push(a[1] + (c[1] - a[1]) * (-1780 - a[0]) / (c[0] - a[0])); }
+  for (const q of open) for (const s of [-68, 68]) { const y = H(-1780, q + s); b.box('paint', hW, 26, 262, 26, -1780, y + 120, q + s, 0, { r: 3, round: 1 }); b.ball('paint', hW, 15, -1780, y + 262, q + s, 1); }
+  for (let zz = z - 62; zz > -1900; zz -= 62) for (const x of [-1780]) { if (open.some((q) => Math.abs(q - zz) < 68)) continue; const y = H(x, zz) - 6; b.add('paint', picket.clone(), hW, [x, y, zz], [0, Math.PI / 2, 0]); addShape(boxS([x + 3.5, y + 112, zz], [4.6, 115, 22.5], [0, 0, 0], 1)); }
 }
 const hashf = (x) => { const s = Math.sin(x * 12.9898) * 43758.5453; return s - Math.floor(s); };
 function yard(b) {

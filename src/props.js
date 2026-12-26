@@ -6,7 +6,7 @@ import { SP, bladeCurve } from './flora.js';
 import { toon } from './materials.js';
 import { dewMat, fxMat } from './fx.js';
 import { ball, paint, merge, xf, cyl, sdfGeo, S } from './geo.js';
-import { height, regionAt, trailDist, streamAt, shore, HOUSE, ST, HILL, CRAG, ISLE } from './layout.js';
+import { height, regionAt, streamAt, shore, HOUSE, ST, HILL, CRAG, ISLE } from './layout.js';
 import { ROOMS } from './caves.js';
 import { march, dist, normal, solids, ground } from './physics.js';
 import { rng, hash2, hyp, TAU, lerp, clamp, smooth, damp } from './util.js';

@@ -5,6 +5,8 @@ It about towel defense
 
 A seamless 3D open world set around one ordinary house and garden, lit like a macro photograph. You are ten times smaller than an ant: a puddle is an ocean, a tree is a mountain, and the house is a country. Twenty-six places share one map with no loading screens, almost anything solid can be climbed, and nearly all of it can be broken. You start at the wheel of a wind-up tin van on a muddy woodland track, with acorns on the roof to deliver to the little doors hidden in the rocks.
 
+The paths between places are garden paths made for people: over a metre wide, so about sixty of you could lie head to toe across one, with boot prints, puddles and slabs across the lawn. Ant roads are narrower. Worlds saved before the paths were widened still open, and anything built beside a path settles onto the new ground.
+
 ### Play
 
 Open `dist/index.html` in a browser with WebGL 2, or run a local server:
@@ -63,7 +65,7 @@ Add `?q=low`, `medium`, `high` or `ultra` to the address to force a graphics pre
 | `shards.js`, `blocks.js` | Breaking things: the rough chunks the world cracks into, clipping landmark triangles to them, filling in the cut faces, remembering every hole |
 | `parts.js` | Building parts: every shape as a set of surfaces, and how each material covers a surface |
 | `physics.js`, `player.js`, `hero.js` | Signed-distance collision, movement and camera, procedural character animation |
-| `eco.js`, `critters.js`, `ant.js` | Creature behaviour and memory, models and foot placement, the ant model shared by every ant |
+| `eco.js`, `critters.js`, `ant.js`, `lady.js` | Creature behaviour and memory, models and foot placement, the ant and ladybug models |
 | `events.js`, `env.js`, `fx.js` | Weather, seasons, humans, dog, bird, colony wars; sky and light; particles |
 | `build.js`, `props.js`, `inv.js`, `items.js`, `quests.js`, `save.js` | Snapping, placing, upgrading and merging what you build, vehicles, items, crafting, goals, saving |
 | `materials.js`, `sheets.js`, `bake.js`, `pipeline.js`, `quality.js`, `warm.js` | Surface shading, ground and leaf sheets, sharpening, lens blur and other post effects, presets, shader warm-up while loading |
