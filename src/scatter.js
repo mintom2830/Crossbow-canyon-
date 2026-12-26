@@ -4,7 +4,8 @@ import { SP, MAT, bladeCurve, stemC } from './flora.js';
 import { windDepth, toon, noiseAt } from './materials.js';
 import { height, trailDist, wildAt, TRACK, TRAILS, streamAt, shore, regW, boxW, R, HILL, CRAG, RAIL, PIT, MOUND, ST, BEDS } from './layout.js';
 import { hasCave, cave } from './caves.js';
-import { addShape, removeShape, capsule, ellipsoid, sphere } from './physics.js';
+import { addShape, removeShape, capsule, ellipsoid, sphere, cubes, occ, B } from './physics.js';
+import { G } from './g.js';
 import { rng, hash2, n2, smooth, sat, lerp, hyp, TAU } from './util.js';
 
 const E = {}, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), QY = new THREE.Quaternion(), EU = new THREE.Euler(), P = new THREE.Vector3(), SC = new THREE.Vector3();
@@ -103,7 +104,7 @@ class Layer {
   constructor(scene, shade, name, size, rad, cand, rule, lod) { Object.assign(this, { scene, shade, name, size, rad, cand, rule, lod }); this.tiles = new Map(); this.q = []; this.ox = 1e9; this.B = new Map(); this.lp = new THREE.Vector3(1e9, 0, 0); this.ld = new THREE.Vector3(); this.dirty = true; this.job = null; }
   begin(tx, tz) {
     const t = new Tile(tx, tz), s = this.size, r = rng(hash2(tx, tz, this.name.charCodeAt(0) * 77)); let n = 0; const seen = new Set(); t.x = tx * s; t.z = tz * s;
-    const put = (sp, x, z, sc, sink, key, yaw, lean) => { const id = `${this.name}${tx},${tz},${key || n++}`; if (key) { if (seen.has(key)) return; seen.add(key); } if (this.dead(id)) return; if (sink && sp.startsWith('rock') && trailDist(x, z) < TRACK * 0.7 + sc * 1.15) { r(); r(); return; } const y = height(x, z); if (hasCave(x, y, z) && cave(x, y - 2, z) < 3) return; t.items.push({ sp, x, y: y - (sink ? sc * 0.22 : sp[0] === 'b' ? 1.2 : 0.12), z, s: sc, yaw: yaw ?? r() * TAU, lean: lean ?? (sink ? (r() - 0.5) * 0.5 : (r() - 0.5) * 0.16), id, hp: SP[sp].hp }); };
+    const put = (sp, x, z, sc, sink, key, yaw, lean) => { const id = `${this.name}${tx},${tz},${key || n++}`; if (key) { if (seen.has(key)) return; seen.add(key); } if (this.dead(id)) return; if (cubes.size && occ(Math.floor(x / B), Math.floor((height(x, z) + 0.7) / B), Math.floor(z / B))) return; if (sink && sp.startsWith('rock') && trailDist(x, z) < TRACK * 0.7 + sc * 1.15) { r(); r(); return; } const y = height(x, z); if (hasCave(x, y, z) && cave(x, y - 2, z) < 3) return; t.items.push({ sp, x, y: y - (sink ? sc * 0.22 : sp[0] === 'b' ? 1.2 : 0.12), z, s: sc, yaw: yaw ?? r() * TAU, lean: lean ?? (sink ? (r() - 0.5) * 0.5 : (r() - 0.5) * 0.16), id, hp: SP[sp].hp }); };
     if (this.name === 'g') for (const q of ACROSS.get(tx + ',' + tz) || []) if (streamAt(q.x, q.z).d > 60 && shore(q.x, q.z).d > 20 && !blocked(q.x, q.z, 8)) put(q.sp, q.x, q.z, q.s, 0, q.key, q.yaw, 0);
     return { t, i: 0, r, put };
   }
@@ -139,6 +140,9 @@ class Layer {
     it.sh = L; for (const a of L) t.shapes.push(addShape(a));
   }
   remove(it, t) { it.gone = true; if (it.set) { it.set.a.fill(0, it.i * 16, it.i * 16 + 16); this.dirty = true; } if (it.sh) for (const s of it.sh) removeShape(s); }
+  clear(x, y, z, w) { // a block now stands where these were growing
+    for (const t of this.tiles.values()) { if (x > t.x + this.size || x + w < t.x || z > t.z + this.size || z + w < t.z) continue; let hit = false; for (const it of t.items) { if (it.gone || it.x < x - 0.2 || it.x > x + w + 0.2 || it.z < z - 0.2 || it.z > z + w + 0.2 || it.y > y + w || it.y + 3 < y) continue; if (/^(rock|slab|log)/.test(it.sp) || (it.sp.startsWith('peb') && it.s > 1.3)) continue; if (this !== G.sct.carpet && it.s > 3) G.props.fall(it, t, this); else { this.remove(it, t); hit = true; } } if (hit) this.pack(t); }
+  }
   sink(p) { // the ground has gone from under these
     for (const t of this.tiles.values()) { if (p.min[0] > t.x + this.size + 2 || p.max[0] < t.x - 2 || p.min[2] > t.z + this.size + 2 || p.max[2] < t.z - 2) continue; let hit = false; for (const it of t.items) if (!it.gone && it.x > p.min[0] && it.x < p.max[0] && it.z > p.min[2] && it.z < p.max[2] && hasCave(it.x, it.y, it.z) && cave(it.x, height(it.x, it.z) - 0.35, it.z) < 0) { this.remove(it, t); hit = true; } if (hit) this.pack(t); }
   }

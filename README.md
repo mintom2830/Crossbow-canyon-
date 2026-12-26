@@ -31,8 +31,23 @@ npm test         # plays the built game in a headless browser (needs Playwright)
 | C, Q | Slide or dive, dodge roll | B | Build |
 | Click, right click | Use held item (hold to break things), block | V | First or third person |
 | 1 to 5 | Quick items | Tab, M, J | Bag, map, goals |
+| 6 or N | Hold blocks; again for the next kind | Right click with blocks | Place one, hold for a row |
 
 Anything the white dot points at can be broken by holding click or the use button: soil, rocks, plants, fences, furniture, the house, trees and your own pieces. A hammer is quickest on stone, a shovel on soil. Big things come apart in cubes and the holes stay. Throw a lit Pop Nut (three from 2 seeds, 2 stone and 1 sap) to take a bite out of everything at once. Plants grow back after a while; soil under the house, on the street and at the water's edge does not dig.
+
+Blocks go anywhere on the same grid, one at a time, and get better as you do:
+
+| Strength | Block | Made from | Made at |
+| --- | --- | --- | --- |
+| 1 | Grass, Petal (bouncy) | grass, petals | by hand |
+| 2 | Mud | clay, grass | by hand |
+| 3 | Twig; Amber Window, Glow Block, Twig Door | twigs; sap, spores | by hand |
+| 4 | Brick | clay | crystal kiln |
+| 5 | Stone | stone | workbench |
+| 6 | Tin | scrap, stone | crystal kiln |
+| 7 | Crystal | crystal, scrap | crystal kiln |
+
+Angry bugs chew through walls: grass goes in seconds, stone holds for a long while, tin and crystal never give, and neither minds a Pop Nut. Point at a placed block with a stronger one in hand to upgrade it on the spot. Look straight down to build a pillar under your feet, or out over an edge to build a bridge. Hammers, axes and shovels also come in twig, stone, tin and crystal.
 
 Phones and tablets get a joystick and buttons that can be moved and resized in Settings. Gamepads work too.
 
@@ -46,6 +61,7 @@ Add `?q=low`, `medium`, `high` or `ultra` to the address to force a graphics pre
 | `scatter.js`, `flora.js`, `landmarks.js`, `farlands.js`, `kit.js` | Instanced plants and rocks, their models, the large hand-placed structures near and far |
 | `van.js` | The wind-up van: springs, grip, mud, chase camera, doors and deliveries |
 | `blocks.js` | Breaking things: clips landmark triangles to cubes, fills in the cut faces, remembers every hole |
+| `cubes.js` | Building block by block: where the next one goes, merged chunk meshes, doors, upgrades, bites and blasts |
 | `physics.js`, `player.js`, `hero.js` | Signed-distance collision, movement and camera, procedural character animation |
 | `eco.js`, `critters.js`, `ant.js` | Creature behaviour and memory, models and foot placement, the ant model shared by every ant |
 | `events.js`, `env.js`, `fx.js` | Weather, seasons, humans, dog, bird, colony wars; sky and light; particles |

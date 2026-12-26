@@ -56,11 +56,32 @@ function broken(l, x, y, z, far) { // the same search, where something has been 
   if (hs && ds < B) ds = Math.max(ds, room(x, y, z)); if (ds < d) { d = ds; hitShape = hs; } return d;
 }
 
+// --- blocks you have placed ----------------------------------------------------------------------
+// They sit on the same grid the world is broken on. Codes: 1 solid, 2 door, +4 has a footing down to uneven ground, +8 see-through.
+export const cubes = new Map(), FOOT = 1.2; const bits = new Map(); let bk = -1, ba = null;
+export function occ(x, y, z) { const k = ((x >> 4) + 512) * 524288 + ((y >> 4) + 256) * 1024 + (z >> 4) + 512; if (k !== bk) { bk = k; ba = bits.get(k) || null; } return ba ? ba[(x & 15) | (y & 15) << 4 | (z & 15) << 8] : 0; }
+export function setCube(c, code) { // code 0 takes it away
+  const k = ((c.x >> 4) + 512) * 524288 + ((c.y >> 4) + 256) * 1024 + (c.z >> 4) + 512, i = (c.x & 15) | (c.y & 15) << 4 | (c.z & 15) << 8, id = bkey(c.x, c.y, c.z), had = cubes.has(id); let a = bits.get(k); if (!a) bits.set(k, a = new Uint8Array(4096)); a[i] = code; bk = -1; if (code) cubes.set(id, c); else cubes.delete(id); if (had === !!code) return;
+  const s = code ? 1 : -1; for (let x = Math.floor((c.x * B - PAD) / C); x <= Math.floor((c.x * B + B + PAD) / C); x++) for (let y = Math.floor((c.y * B - PAD - FOOT) / C); y <= Math.floor((c.y * B + B + PAD) / C); y++) for (let z = Math.floor((c.z * B - PAD) / C); z <= Math.floor((c.z * B + B + PAD) / C); z++) { const q = key(x, y, z); let l = grid.get(q); if (!l) grid.set(q, l = []); l.cub = (l.cub || 0) + s; }
+}
+export function doorBox(c) { const x = c.x * B, y = c.y * B, z = c.z * B, w = 0.16, a = c.open ? 1 - (c.r || 0) : c.r || 0; return a ? [c.open ? x + w : x + 1, y + 1, z + 1, w, 1, 1] : [x + 1, y + 1, c.open ? z + w : z + 1, 1, 1, w]; } // centre and half sizes
+let cx = 0, cy = 0, cz = 0;
+function cubeD(x, y, z, d) { // how far to the nearest of them, exact up to two cubes away
+  const ix = Math.floor(x / B), iy = Math.floor(y / B), iz = Math.floor(z / B), fx = x - ix * B, fy = y - iy * B, fz = z - iz * B;
+  if (occ(ix, iy, iz) & 1) { let m = -9; if (!(occ(ix - 1, iy, iz) & 1)) m = -fx; if (!(occ(ix + 1, iy, iz) & 1)) m = Math.max(m, fx - B); if (!(occ(ix, iy - 1, iz) & 1)) m = Math.max(m, -fy); if (!(occ(ix, iy + 1, iz) & 1)) m = Math.max(m, fy - B); if (!(occ(ix, iy, iz - 1) & 1)) m = Math.max(m, -fz); if (!(occ(ix, iy, iz + 1) & 1)) m = Math.max(m, fz - B); if (m < -8) m = -1; cx = ix; cy = iy; cz = iz; return Math.min(d, m); }
+  if (d <= 0) return d; let e = d * d;
+  for (let j = 0; j < 5; j++) { const b = j & 1 ? -((j + 1) >> 1) : j >> 1, v = b < 0 ? fy - (b + 1) * B : b > 0 ? b * B - fy : 0, vf = b > 0 ? Math.max(0, v - FOOT) : v; if (vf * vf >= e) continue; for (let i = 0; i < 5; i++) { const a = i & 1 ? -((i + 1) >> 1) : i >> 1, u = a < 0 ? fx - (a + 1) * B : a > 0 ? a * B - fx : 0; if (u * u + vf * vf >= e) continue; for (let k = 0; k < 5; k++) { const c = k & 1 ? -((k + 1) >> 1) : k >> 1, w = c < 0 ? fz - (c + 1) * B : c > 0 ? c * B - fz : 0; let q = u * u + w * w; if (q + vf * vf >= e) continue; const o = occ(ix + a, iy + b, iz + c); if (!o) continue;
+    if (o & 2) { const D = doorBox(cubes.get(bkey(ix + a, iy + b, iz + c))), X = Math.max(0, Math.abs(x - D[0]) - D[3]), Y = Math.max(0, Math.abs(y - D[1]) - D[4]), Z = Math.max(0, Math.abs(z - D[2]) - D[5]); q = X * X + Y * Y + Z * Z; if (!q) { cx = ix + a; cy = iy + b; cz = iz + c; return Math.max(Math.abs(x - D[0]) - D[3], Math.abs(y - D[1]) - D[4], Math.abs(z - D[2]) - D[5]); } } else { const h = o & 4 ? vf : v; q += h * h; if (!q) q = 1e-4; }
+    if (q < e) { e = q; cx = ix + a; cy = iy + b; cz = iz + c; } } } }
+  const r = Math.sqrt(e); return r < d ? r : d;
+}
+
 export let hitShape = null;
 export let skip = null; export const setSkip = (f) => { skip = f; };
 export function solids(x, y, z, far = PAD) {
   hitShape = null; const l = grid.get(key(Math.floor(x / C), Math.floor(y / C), Math.floor(z / C))); let d = far;
   if (l && l.cut) d = broken(l, x, y, z, far); else if (l) for (let i = 0; i < l.length; i++) { const s = l[i]; if (x < s.min[0] - d || x > s.max[0] + d || y < s.min[1] - d || y > s.max[1] + d || z < s.min[2] - d || z > s.max[2] + d) continue; if (s.off || (skip && skip(s))) continue; const v = s.f(x, y, z); if (v < d) { d = v; hitShape = s; } }
+  if (l && l.cub) { const v = cubeD(x, y, z, d); if (v < d) { d = v; hitShape = cubes.get(bkey(cx, cy, cz)) || null; } }
   for (let i = 0; i < dyn.length; i++) { const q = dyn[i]; if (skip && skip(q)) continue; const v = q.f(x, y, z); if (v < d) { d = v; hitShape = dyn[i]; } }
   return d;
 }

@@ -2,7 +2,7 @@
 import { G, emit } from './g.js';
 import { clamp } from './util.js';
 export const I = { mx: 0, mz: 0, lx: 0, ly: 0, zoom: 0, down: {}, hit: {}, touch: false, locked: false, wheel: 0 };
-export const BINDS = { jump: ['Space'], sprint: ['ShiftLeft', 'ShiftRight'], slide: ['KeyC', 'ControlLeft'], dodge: ['KeyQ'], use: ['Mouse0'], block: ['Mouse2'], act: ['KeyE'], alt: ['KeyR'], alt2: ['KeyT'], grab: ['KeyG'], view: ['KeyV'], bag: ['Tab', 'KeyI'], build: ['KeyB'], map: ['KeyM'], journal: ['KeyJ'], menu: ['Escape'], s1: ['Digit1'], s2: ['Digit2'], s3: ['Digit3'], s4: ['Digit4'], s5: ['Digit5'], eat: ['KeyF'], rotL: ['KeyZ'], rotR: ['KeyX'], call: ['KeyH'] };
+export const BINDS = { jump: ['Space'], sprint: ['ShiftLeft', 'ShiftRight'], slide: ['KeyC', 'ControlLeft'], dodge: ['KeyQ'], use: ['Mouse0'], block: ['Mouse2'], act: ['KeyE'], alt: ['KeyR'], alt2: ['KeyT'], grab: ['KeyG'], view: ['KeyV'], bag: ['Tab', 'KeyI'], build: ['KeyB'], map: ['KeyM'], journal: ['KeyJ'], menu: ['Escape'], s1: ['Digit1'], s2: ['Digit2'], s3: ['Digit3'], s4: ['Digit4'], s5: ['Digit5'], s6: ['Digit6', 'KeyN'], eat: ['KeyF'], rotL: ['KeyZ'], rotR: ['KeyX'], call: ['KeyH'] };
 const code2 = {}; for (const [a, l] of Object.entries(BINDS)) for (const c of l) (code2[c] || (code2[c] = [])).push(a);
 export const press = (a) => { if (!I.down[a]) I.hit[a] = true; I.down[a] = true; }, release = (a) => { I.down[a] = false; };
 const keys = {}; const typing = (e) => /INPUT|TEXTAREA|SELECT/.test(e.target.tagName || '');
