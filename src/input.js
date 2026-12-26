@@ -7,7 +7,7 @@ const code2 = {}; for (const [a, l] of Object.entries(BINDS)) for (const c of l)
 export const press = (a) => { if (!I.down[a]) I.hit[a] = true; I.down[a] = true; }, release = (a) => { I.down[a] = false; };
 const keys = {}; const typing = (e) => /INPUT|TEXTAREA|SELECT/.test(e.target.tagName || '');
 let cv, sens = 1, inv = 1; export const setSens = (s, i) => { sens = s; inv = i ? -1 : 1; };
-export const clearInput = () => { for (const k in I.down) I.down[k] = false; for (const k in keys) keys[k] = false; I.mx = I.mz = 0; joy.id = null; };
+export const clearInput = () => { for (const k in I.down) I.down[k] = false; for (const k in keys) keys[k] = false; I.mx = I.mz = I.jx = I.jz = 0; I.jrun = false; joy.id = null; };
 export function lock() { if (I.touch || !cv) return; try { const p = cv.requestPointerLock?.(); if (p && p.catch) p.catch(() => { I.noLock = !I.hadLock; }); } catch { I.noLock = !I.hadLock; } }
 export const unlock = () => { try { if (document.pointerLockElement) document.exitPointerLock(); } catch { /* not locked */ } };
 const joy = { id: null, x: 0, y: 0 }, look = { id: null, x: 0, y: 0 };
@@ -24,9 +24,9 @@ export function initInput(canvas) {
 }
 export function turn(dx, dy) { I.lx += dx * 0.0062 * sens; I.ly += dy * 0.0055 * sens * inv; } // a thumb held on the use button can still look around
 export function initTouch(area, stick, nub) { // left half: floating stick, right half: look
-  const R = 56, end = (e) => { for (const t of e.changedTouches) { if (t.identifier === joy.id) { joy.id = null; I.jx = I.jz = 0; stick.classList.remove('on'); nub.style.transform = ''; } if (t.identifier === look.id) look.id = null; } };
+  const R = 56, end = (e) => { for (const t of e.changedTouches) { if (t.identifier === joy.id) { joy.id = null; I.jx = I.jz = 0; I.jrun = false; stick.classList.remove('on', 'fast'); nub.style.transform = ''; } if (t.identifier === look.id) look.id = null; } };
   area.addEventListener('touchstart', (e) => { e.preventDefault(); I.touch = true; for (const t of e.changedTouches) { if (t.clientX < innerWidth * 0.44 && joy.id === null) { joy.id = t.identifier; joy.x = t.clientX; joy.y = t.clientY; stick.style.left = t.clientX + 'px'; stick.style.top = t.clientY + 'px'; stick.classList.add('on'); } else if (look.id === null) { look.id = t.identifier; look.x = t.clientX; look.y = t.clientY; } } }, { passive: false });
-  area.addEventListener('touchmove', (e) => { e.preventDefault(); for (const t of e.changedTouches) { if (t.identifier === joy.id) { let dx = t.clientX - joy.x, dy = t.clientY - joy.y; const l = Math.hypot(dx, dy) || 1, k = Math.min(l, R) / l; dx *= k; dy *= k; nub.style.transform = `translate(${dx}px,${dy}px)`; const m = Math.min(1, l / R), q = m < 0.12 ? 0 : 1; I.jx = dx / R * q; I.jz = -dy / R * q; I.jrun = l > R * 1.5; } if (t.identifier === look.id) { I.lx += (t.clientX - look.x) * 0.0062 * sens; I.ly += (t.clientY - look.y) * 0.0055 * sens * inv; look.x = t.clientX; look.y = t.clientY; } } }, { passive: false });
+  area.addEventListener('touchmove', (e) => { e.preventDefault(); for (const t of e.changedTouches) { if (t.identifier === joy.id) { let dx = t.clientX - joy.x, dy = t.clientY - joy.y; const l = Math.hypot(dx, dy) || 1, k = Math.min(l, R) / l; dx *= k; dy *= k; nub.style.transform = `translate(${dx}px,${dy}px)`; const m = Math.min(1, l / R), q = m < 0.12 ? 0 : 1; I.jx = dx / R * q; I.jz = -dy / R * q; I.jrun = l > R * (I.jrun ? 1.8 : 2.1); stick.classList.toggle('fast', I.jrun); } if (t.identifier === look.id) { I.lx += (t.clientX - look.x) * 0.0062 * sens; I.ly += (t.clientY - look.y) * 0.0055 * sens * inv; look.x = t.clientX; look.y = t.clientY; } } }, { passive: false });
   area.addEventListener('touchend', end); area.addEventListener('touchcancel', end);
 }
 const PAD = { 0: 'jump', 1: 'dodge', 2: 'use', 3: 'act', 4: 'block', 5: 'use', 6: 'block', 7: 'sprint', 8: 'map', 9: 'menu', 10: 'sprint', 11: 'view', 12: 'bag', 13: 'build', 14: 'alt', 15: 'alt2' }, ps = {};
