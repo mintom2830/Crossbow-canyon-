@@ -20,7 +20,7 @@ const rose = (o) => (x, y, z) => { let d = S.ell(x, y, z, 0, 0.262, 0.176, o.w, 
 
 // --- cloth that hangs from the waist --------------------------------------------------------------------------------
 // Measured from the hips. A skirt keeps still at the waist and follows the legs lower down.
-const cloth = (o) => { const { y0, y1, r0, r1, deep = 0.88, pleat = 0.03, n = 11, bow = 0.8 } = o; return (a, y, off = 0) => { const v = clamp((y0 - y) / (y0 - y1), 0, 1), r = lerp(r0, r1, Math.pow(v, bow)) * (1 + pleat * v * Math.cos(a * n + 0.6)) + off; return [Math.sin(a) * r, y, Math.cos(a) * r * lerp(0.84, deep, v)]; }; };
+const cloth = (o) => { const { y0, y1, r0, r1, deep = 0.88, pleat = 0.03, n = 11, bow = 0.8 } = o; return (a, y, off = 0) => { const v = clamp((y0 - y) / (y0 - y1), 0, 1), r = lerp(r0, r1, Math.pow(v, bow)) * (1 + pleat * v * Math.cos(a * n + 0.6)) + off; return [Math.sin(a) * r, y, Math.cos(a) * r * lerp(o.d0 ?? 0.84, deep, v)]; }; };
 const swing = (g, y0, y1, k = 0.62) => weigh(g, 3, (x, y) => { const v = smooth(y0, y1, y) * k, r = smooth(-0.09, 0.09, x); return [1 - v, v * (1 - r), v * r]; });
 function skirt(o, c, id) {
   const f = cloth(o), { y0, y1 } = o, L = [sheet(66, 9, (u, v) => f(u * TAU, lerp(y0, y1, v)), { id, c: (u, v) => mul(c, (0.8 + 0.2 * (0.5 + 0.5 * Math.cos(u * TAU * (o.n || 11) + 0.6)) + 0.1 * v) * lerp(0.8, 1.04, v)), uv: () => [0.5, 0.1] })];
@@ -42,7 +42,7 @@ function tuck(g, o) {
 }
 // a lock that waves down from `a` (round the head) and curls up at its tip
 const ringlet = (a, y0, y1, out, w, amp, ph, R, tone = 1) => { const P = [], n = 7; for (let i = 0; i <= n; i++) { const t = i / n, y = lerp(y0, y1, t), q = T.ring(a + amp * 2.6 * Math.sin(t * 7 + ph) * t, Math.max(0.2, y), 0.02 + out * t + amp * Math.cos(t * 7 + ph)); P.push([q[0], y, q[2]]); } const e = P[n], s = Math.sign(e[0]) || 1; P.push([e[0] + s * 0.018, e[1] - 0.006, e[2] + 0.012], [e[0] + s * 0.026, e[1] + 0.014, e[2] + 0.014]); return lock(P, w, { tone, raw: true, seg: 26, sides: 8, taper: 2.6, th: 0.8 }); };
-function bakerHair() {
+function bakerHair(plain) {
   const L = [], R = rng(31), lk = (pts, w, tone) => L.push(lock(pts.map((p) => bp(...p)), w, { tone, seg: 24, sides: 9, taper: 2.4 }));
   // the big soft waves that frame her face
   lk([[560, 128, 0.12], [506, 146, 0.17], [462, 182, 0.17], [428, 214, 0.145], [408, 250, 0.115], [396, 292, 0.09], [376, 330, 0.075], [352, 352, 0.062], [344, 330, 0.055]], 0.034, 1.12);
@@ -52,7 +52,7 @@ function bakerHair() {
   lk([[520, 126, 0.1], [586, 144, 0.115], [634, 186, 0.09], [656, 234, 0.06], [664, 286, 0.045], [648, 330, 0.05], [630, 366, 0.062], [640, 398, 0.07], [654, 412, 0.07], [656, 396, 0.068]], 0.0335, 0.96);
   lk([[560, 140, 0.06], [630, 160, 0.05], [664, 206, 0.025], [672, 256, 0.005], [662, 300, -0.005], [672, 340, 0.0], [660, 366, 0.008]], 0.034, 0.88);
   for (let i = 0; i < 17; i++) { const a = 1.25 + i / 16 * (TAU - 2.5); L.push(ringlet(a, 0.47 + R() * 0.03, 0.135 + R() * 0.05, 0.012 + R() * 0.014, 0.039 + R() * 0.007, 0.023, R() * 6, R, 0.82 + R() * 0.3)); } for (let i = 0; i < 9; i++) { const a = 1.7 + i / 8 * (TAU - 3.4); L.push(ringlet(a, 0.36, 0.09 + R() * 0.03, 0.004, 0.036, 0.014, R() * 6, R, 0.74 + R() * 0.2)); }
-  const under = tuck(merge(L.splice(0)), BERET); L.push(under);
+  if (plain) return merge(L); const under = tuck(merge(L.splice(0)), BERET); L.push(under);
   // the bun: strands wound round a ball
   const B = [-0.168, 0.528, -0.055], q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.2, 0, 0.75)), turn = (a, t, r) => { const p = new THREE.Vector3(Math.cos(a) * Math.cos(t) * r, Math.sin(t) * r, Math.sin(a) * Math.cos(t) * r).applyQuaternion(q); return [B[0] + p.x, B[1] + p.y, B[2] + p.z]; };
   L.push(at(dye(ball(0.074, 12, 9), mul(C.hair, 0.6), HAIR, 0.5), ...B)); for (let i = 0; i < 8; i++) { const P = []; for (let k = 0; k <= 7; k++) { const t = k / 7; P.push(turn(i / 8 * TAU + t * 2.3, lerp(-1.15, 1.35, t), 0.082)); } L.push(lock(P, 0.027, { raw: true, seg: 16, sides: 8, tone: 0.86 + (i % 3) * 0.14, taper: 6, th: 0.8 })); }
@@ -150,3 +150,4 @@ export const keeper = {
   extra(h, k) { for (const s of 'LR') k.skin(inks(KEEPER, breeches), [[h.limb['t' + s], k.I()], [h.limb['s' + s], k.mv(0, -LEG, 0)]]); },
 };
 void RIB; void HAIR; void mix; void round; void skull; void ARM;
+export { place, on, patch, box, leaflet, dashes, rose, cloth, swing, skirt, bakerHair, tuck, ringlet, sleeve, breeches, V, sg, GOLD };

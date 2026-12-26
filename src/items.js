@@ -4,6 +4,7 @@ import { smin, TAU, lerp, rng } from './util.js';
 import * as KIT from './gear.js';
 import { BREAD } from './bread.js';
 import { vestGeo } from './tiny.js';
+import { berry as strawberry } from './clover.js';
 
 const W1 = '#9a6a3c', W2 = '#6d4526', LEAF = '#6db52e', STONE = '#9d9a92';
 const p = (g, c, f) => paint(g, c, f), at = (g, a, r, s) => xf(g, a, r || [0, 0, 0], s || 1);
@@ -91,6 +92,8 @@ export const ITEMS = {
   spore: { n: 'Glow Spore', k: 'mat', d: 'Shines softly for years.', m: () => M.blob('#5ff0d0', 0.9) },
   seed: { n: 'Seeds', k: 'food', d: 'Eat them, plant them, or give them to an ant.', m: () => M.seed(), food: 8 },
   berry: { n: 'Wild Berry', k: 'food', d: 'As big as your head. Juicy.', m: () => M.berry(), food: 22, water: 10 },
+  straw: { n: 'Strawberry', k: 'food', d: 'Fresh from the field in Clover Town. Sweet, and good for a scraped knee.', m: () => at(strawberry(1), [0, 0.5, 0], [0, 0, 0], 0.48), food: 18, water: 14, hp: 1 },
+  jam: { n: 'Strawberry Jam', k: 'food', d: 'The farmer\u2019s own. Heals two hearts and puts a spring in your step.', m: () => M.jar('#d5202a', '#f6e3b0'), food: 34, sta: 60, hp: 8 },
   shroom: { n: 'Mushroom Cap', k: 'food', d: 'Fine raw, better in soup.', m: () => M.shroom(), food: 14 },
   crumb: { n: 'Crumb', k: 'food', d: 'Humans drop feasts without noticing.', m: M.bread, food: 26 },
   dew: { n: 'Dew Flask', k: 'food', d: 'Fresh from the morning leaves.', m: () => M.jar('#8fdcf4'), water: 34 },

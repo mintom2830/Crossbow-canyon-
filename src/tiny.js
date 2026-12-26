@@ -6,7 +6,7 @@ import { LIN } from './materials.js';
 import { grad, settle } from './ant.js';
 
 export const HIP = 0.7, LEG = 0.28, ARM = 0.205, FORE = 0.215, SHX = 0.15, SHY = 0.308, NECK = 0.323; // hip height, thigh and shin, upper arm and forearm, shoulder, neck
-const SKIN = 0, KNIT = 1, TWILL = 5, HAIR = 8, EYE = 10, RIB = 11, PLAIN = 12, SOLE = 13, BOOT = 14;
+const SKIN = 0, KNIT = 1, TWILL = 5, HAIR = 8, EYE = 10, RIB = 11, PLAIN = 12, SOLE = 13, BOOT = 14, GILT = 15, SHELL = 16, STRAW = 17; // the last two: polished brass, and the shimmer of a beetle's wing
 const col = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, LIN(v)]));
 export const C = col({ skin: '#e9855a', blush: '#e0603a', nail: '#e68d62', hair: '#533529', brow: '#33190f', lash: '#1c0c07', coat: '#da7f09', short: '#64432f', boot: '#5f9a2a', sole: '#7d5437', gold: '#dfa93e', thread: '#e6bd72' });
 const mul = (c, k) => [c[0] * k, c[1] * k, c[2] * k], mix = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)], V = (a) => new THREE.Vector3(...a);
@@ -52,11 +52,11 @@ const front = (f, x, y, off = 0) => { let z = 0.26; for (let i = 0; i < 30; i++)
 const smile = (k, dy = 0, off = 0.0002) => front(skull, k * 0.0705, 0.2075 + 0.0155 * k * k + dy, off);
 const FR = LIN('#b4501f');
 
-// o: { nose, brow (size), browY, grin (an open smile), dots (how many freckles, 0..1), bald (no scalp under the hair) }
+// o: { nose, brow (size), browX, browY, grin (an open smile), dots (how many freckles, 0..1), bald (no scalp under the hair) }
 export function headGeo(o = {}) {
   const faceF = o.nose ? (x, y, z) => smin(smin(skull(x, y, z), o.nose(x, y, z), 0.016), neck(x, y, z), 0.02) : FACE;
   const bump = (x, y, r) => Math.exp(-(x * x + y * y) / (r * r));
-  const L = [lump(faceF, [-0.2, -0.09, -0.21], [0.2, 0.55, 0.225], 0.0125, (x, y, z) => {
+  const L = [lump(faceF, [-0.2, -0.09, -0.21], [0.2, 0.55, o.nose ? 0.25 : 0.225], 0.0125, (x, y, z) => {
     const ax = Math.abs(x), f = z > 0.04 ? 1 : 0, ck = bump(ax - 0.108, (y - 0.246) * 1.25, 0.037) * 0.5 * f, no = bump(x, (y - 0.262) * 1.1, 0.031) * 0.42 * (z > 0.17 ? 1 : 0);
     return mul(mix(C.skin, C.blush, Math.max(ck, no)), lerp(0.74, 1, smooth(0.06, 0.15, y)));
   }, SKIN)];
@@ -73,7 +73,7 @@ export function headGeo(o = {}) {
   for (const s of [-1, 1]) {
     L.push(rod([[0.0725, 0.2305], [0.0765, 0.2235], [0.0745, 0.2165]].map(([x, y]) => front(skull, s * x, y, -0.0021)), 0.0036, 6, 5, mix(C.skin, C.blush, 0.45), SKIN, 0.5, (t) => 0.4 + 0.8 * Math.sin(Math.PI * t)));
     // thick eyebrows: blunt by the nose, swept to a point
-    const b = curve([[0.0435, 0.4005], [0.066, 0.4075], [0.091, 0.4065], [0.115, 0.3945], [0.135, 0.3705]].map(([x, y]) => front(skull, s * x, y + (o.browY || 0) * (1 - (x - 0.0435) * 5), 0.0015)));
+    const b = curve([[0.0435, 0.4005], [0.066, 0.4075], [0.091, 0.4065], [0.115, 0.3945], [0.135, 0.3705]].map(([x, y]) => front(skull, s * x * (o.browX || 1), y + (o.browY || 0) * (1 - (x - 0.0435) * 5), 0.0015)));
     L.push(sheet(10, 14, (u, v) => { const [p, t] = b(v), O = V(grad(skull, p.x, p.y, p.z)), X = new THREE.Vector3().crossVectors(t, O).normalize(), r = 0.0142 * (o.brow || 1) * Math.min(1, Math.pow(v / 0.08 + 0.02, 0.5)) * Math.pow(Math.max(0, 1 - Math.pow(v, 2.4)), 0.8) + 0.0002, a = u * TAU, q = Math.cos(a) * r, h = Math.sin(a) * Math.min(r, 0.0085) * 0.75; return [p.x + X.x * q + O.x * h, p.y + X.y * q + O.y * h, p.z + X.z * q + O.z * h]; }, { id: HAIR, c: C.brow, uv: (u, v) => [u, v * 0.4], end: 0.94 }));
   }
   const R = rng(5), dot = (x, y, r, k) => L.push(dye(new THREE.CircleGeometry(r, 7), mix(C.skin, FR, k), PLAIN).applyMatrix4(lay(faceF, front(faceF, x, y), 0.0009)));
@@ -86,12 +86,12 @@ export function headGeo(o = {}) {
 
 // eyeball, lids and lashes in one piece, so a blink squashes them together
 export const eyes = (o = {}) => [-1, 1].map((s) => {
-  const e = front(skull, s * EX, HY), n = V(grad(skull, ...e)), p = e.map((v, i) => v - n.getComponent(i) * 0.0085), w = n.multiplyScalar(0.62).add(new THREE.Vector3(0, 0.02, 0.38)).normalize(), u = new THREE.Vector3(0, 1, 0).addScaledVector(w, -w.y).normalize();
+  const e = front(skull, s * (o.x || EX), o.y || HY), n = V(grad(skull, ...e)), p = e.map((v, i) => v - n.getComponent(i) * 0.0085), w = n.multiplyScalar(0.62).add(new THREE.Vector3(0, 0.02, 0.38)).normalize(), u = new THREE.Vector3(0, 1, 0).addScaledVector(w, -w.y).normalize();
   const A = 0.0445, B = 0.0435, g = ball(1, 24, 16).scale(A, B, 0.021), P = g.attributes.position, a = new Float32Array(P.count * 2); dye(g, [1, 1, 1], EYE); for (let i = 0; i < P.count; i++) { a[i * 2] = EYE + 0.5 + (P.getX(i) + s * 0.0085) / 0.037 / 3.5; a[i * 2 + 1] = P.getY(i) / 0.037; } g.setAttribute('uv', new THREE.BufferAttribute(a, 2));
   const rim = (t, k, o) => { const x = Math.cos(t) * 0.0396 * k, y = Math.sin(t) * 0.039 * k; return [s * x, y, 0.0092 - x * x * (x > 0 ? 4.4 : 1.2) - y * y * 0.6 + o]; }, arc = (t0, t1, m, k, o) => Array.from({ length: m }, (_, i) => rim(lerp(t0, t1, i / (m - 1)), k, o));
   const lid = rod(arc(-0.25, Math.PI + 0.3, 15, 1.13, -0.0015), 0.0078, 26, 7, mix(C.skin, C.blush, 0.16), SKIN, 0.5, (t) => 0.35 + 0.75 * Math.pow(Math.sin(Math.PI * t), 0.7)), low = rod(arc(Math.PI + 0.2, TAU - 0.1, 11, 1.07, -0.0012), 0.0042, 18, 6, mix(C.skin, C.blush, 0.22), SKIN, 0.5, (t) => 0.4 + 0.7 * Math.sin(Math.PI * t));
   const lash = rod(arc(-0.12, Math.PI - 0.18, 15, 1.015, 0.0032), 0.0058, 28, 7, C.lash, PLAIN, 0.5, (t) => (t < 0.12 ? 0.25 + t * 6 : 1.02 - 0.62 * Math.pow(t, 2.4)));
-  return { s, at: p, q: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(u, w), u, w)), g: merge([g, lid, low, lash, ...(o.flick ? [[0.3, 1.4], [0.68, 1.34]].map(([t, k]) => rod([rim(t, 1, 0.004), rim(t + 0.05, (1 + k) / 2, 0.004), rim(t + 0.17, k, 0.001)], 0.0042, 6, 4, C.lash, PLAIN, 0.5, (v) => 1.05 - v)) : [])]) };
+  return { s, at: p, q: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(u, w), u, w)), g: merge([g, lid, low, lash, ...(o.flick ? [[0.3, 1.4], [0.68, 1.34]].map(([t, k]) => rod([rim(t, 1, 0.004), rim(t + 0.05, (1 + k) / 2, 0.004), rim(t + 0.17, k, 0.001)], 0.0042, 6, 4, C.lash, PLAIN, 0.5, (v) => 1.05 - v)) : [])]).scale(o.k || 1, o.k || 1, o.k || 1) };
 });
 export const gaspGeo = () => { const m = lay(skull, front(skull, 0, 0.202), -0.003); return dye(ball(1, 14, 10), LIN('#4a1610'), PLAIN).scale(0.024, 0.029, 0.0075).applyMatrix4(m); }; // for long falls
 
@@ -264,4 +264,4 @@ export function armSkin(pd, fist) {
 
 // The same tools shape the people of the village. inks() lends them their own colours while a piece is made.
 export function inks(o, make) { const was = { ...C }; Object.assign(C, col(o)); try { return make(); } finally { Object.assign(C, was); } }
-export { SKIN, KNIT, TWILL, HAIR, RIB, PLAIN, SOLE, BOOT, mul, mix, dye, lump, rod, at, sheet, curve, lay, weigh, skull, front, lock, ring, px, fold, round, seam, reach, torso, FLOOR, TOP, D as draw };
+export { SKIN, KNIT, TWILL, HAIR, EYE, RIB, PLAIN, SOLE, BOOT, GILT, SHELL, STRAW, mul, mix, dye, lump, rod, at, sheet, curve, lay, weigh, skull, front, lock, ring, px, fold, round, seam, reach, torso, FLOOR, TOP, D as draw };

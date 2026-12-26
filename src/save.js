@@ -2,10 +2,10 @@
 import { G, emit } from './g.js';
 import { ITEMS } from './items.js';
 import { height, withOldPaths, beforeVillage } from './layout.js';
-import { VIL, LOTS, lotAt } from './vilmap.js';
+import { VIL, LOTS, lotAt, fieldAt } from './vilmap.js';
 const KEY = 'tinyverse.world.1'; let t = 0, lock = false;
 export function pack() {
-  const p = G.pl, r = (v) => +v.toFixed(2); if (!G.act) return null; return { v: 1, w: 3, gone: G.gone, lots: G.lots, at: Date.now(), set: G.set, p: { x: r(p.p.x), y: r(p.p.y), z: r(p.p.z), yaw: r(p.yaw), hp: p.hp, maxHp: p.maxHp, maxSta: p.maxSta, food: r(p.food), water: r(p.water), eq: p.eq, fp: p.cam.fp ? 1 : 0, d: r(p.cam.want) }, inv: G.inv.save(), env: { d: G.env.day, h: r(G.env.hour), s: G.env.seasonOff }, props: G.props.save(), cut: [...G.sct.removed], build: G.build.save(), eco: G.eco.save(), act: G.act.save(), q: G.quests?.save(), map: G.ui.saveMap?.(), creative: G.creative ? 1 : 0, van: G.van?.save(), blk: G.blocks.save(), pets: G.pets.save() };
+  const p = G.pl, r = (v) => +v.toFixed(2); if (!G.act) return null; return { v: 1, w: 4, gone: G.gone, lots: G.lots, at: Date.now(), set: G.set, p: { x: r(p.p.x), y: r(p.p.y), z: r(p.p.z), yaw: r(p.yaw), hp: p.hp, maxHp: p.maxHp, maxSta: p.maxSta, food: r(p.food), water: r(p.water), eq: p.eq, fp: p.cam.fp ? 1 : 0, d: r(p.cam.want) }, inv: G.inv.save(), env: { d: G.env.day, h: r(G.env.hour), s: G.env.seasonOff }, props: G.props.save(), cut: [...G.sct.removed], build: G.build.save(), eco: G.eco.save(), act: G.act.save(), q: G.quests?.save(), map: G.ui.saveMap?.(), creative: G.creative ? 1 : 0, van: G.van?.save(), blk: G.blocks.save(), pets: G.pets.save() };
 }
 export function loadSave(hot) { if (hot && hot.v === 1) return hot; try { const s = localStorage.getItem(KEY); if (s) { const d = JSON.parse(s); if (d.v === 1) return d; } } catch { /* private mode or a damaged save: start fresh */ } return null; }
 // Saves from before w 2 were made when the paths were narrow. Widening them moved the soft ground on both sides, so
@@ -24,10 +24,12 @@ export function settle(d) {
     if (a < -1e8 || Math.abs(b - a) < 0.05) continue; for (const o of l) { o.up(b - a); moved.push([o.x, o.z, b - a]); } const F = new Set(l.map((o) => o.f)); (B.f || []).forEach((f, i) => { if (F.has(i)) f[1] += b - a; });
   }
   const rise = (x, y, z) => { const h = was(x, z); if (y > h + 6 || y < h - 45) return 0; let b = now(x, z) - h, bd = 14; for (const m of moved) { const e = Math.hypot(m[0] - x, m[1] - z); if (e < bd) { bd = e; b = m[2]; } } return b; };
-  for (const q of B.d || []) q[1] = +(q[1] + rise(q[0], q[1], q[2])).toFixed(1); for (const c of d.eco?.c || []) c[8] += rise(c[7], c[8], c[9]); if (d.act?.home) d.act.home[1] += rise(...d.act.home); d.p.y += rise(d.p.x, d.p.y, d.p.z); if (Math.hypot(d.p.x - VIL.x, d.p.z - VIL.z) < 170 && lotAt(d.p.x, d.p.z) < 0.8 && LOTS.some((l) => !l.gone && Math.hypot(l.x - d.p.x, l.z - d.p.z) < 12)) { d.p.x = VIL.x; d.p.z = VIL.z + 13; d.p.y = VIL.y + 0.5; } d.w = 3; return moved.length;
+  for (const q of B.d || []) q[1] = +(q[1] + rise(q[0], q[1], q[2])).toFixed(1); for (const c of d.eco?.c || []) c[8] += rise(c[7], c[8], c[9]); if (d.act?.home) d.act.home[1] += rise(...d.act.home); d.p.y += rise(d.p.x, d.p.y, d.p.z); d.w = 3; return moved.length;
 }
+// a house may stand now where somebody was standing when they left
+const stepOut = (d) => { const p = d.p; if (Math.hypot(p.x - VIL.x, p.z - VIL.z) < 170 && Math.min(lotAt(p.x, p.z), fieldAt(p.x, p.z)) < 0.8 && LOTS.some((l) => !l.gone && Math.hypot(l.x - p.x, l.z - p.z) < 30)) { p.x = VIL.x; p.z = VIL.z + 13; p.y = VIL.y + 0.5; } };
 export function applySave(d) {
-  const older = !(d.w > 2); G.news = older ? 1 : 0; if (older) try { settle(d); } catch (e) { console.warn('Could not settle an older save', e); }
+  const older = !(d.w > 2); G.news = older ? 1 : 0; if (older) try { settle(d); } catch (e) { console.warn('Could not settle an older save', e); } if (!(d.w > 3)) stepOut(d);
   try { const p = G.pl; G.env.day = d.env.d; G.env.hour = d.env.h; G.env.seasonOff = d.env.s || 0; for (const [k, v] of d.cut || []) G.sct.removed.set(k, v); G.build.load(d.build, (x, y, z, r) => G.act.carve(x, y, z, r)); { const t0 = performance.now(); G.blocks.load(d.blk); G.blkMs = performance.now() - t0; } G.props.load(d.props); G.inv.load(d.inv); if (d.cub) G.build.fromBlocks(d.cub); Object.assign(p, { hp: Math.max(4, d.p.hp), maxHp: d.p.maxHp, maxSta: d.p.maxSta, food: d.p.food, water: d.p.water, eq: d.p.eq || {} }); p.hero.wear(p.eq); p.cam.fp = !!d.p.fp; p.cam.want = d.p.d || 5.4; G.eco.load(d.eco); G.act.load(d.act); G.quests?.load(d.q); G.ui.loadMap?.(d.map); G.pets.load(d.pets); G.creative = !!d.creative; p.spawn(d.p.x, d.p.y + 0.3, d.p.z, d.p.yaw); if (d.van) G.van.load(d.van, older); else G.van.arrive(); } catch (e) { console.warn('Save could not be fully restored', e); } }
 export function saveNow() { if (lock || !G.ready || G.started === undefined) return false; const d = pack(); if (!d) return false; try { localStorage.setItem(KEY, JSON.stringify(d)); emit('saved'); return true; } catch { return false; } }
 export function autosave(dt) { t += dt; if (t > 12) { t = 0; saveNow(); } }

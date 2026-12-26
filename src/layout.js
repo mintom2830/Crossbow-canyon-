@@ -19,7 +19,7 @@ export const REGIONS = [
   { id: 'street', name: 'Human Street', x: 2740, z: -600, r: 360, col: '#7d8088', sub: 'Listen for footsteps' },
   { id: 'caves', name: 'Underground Caves', x: -650, z: 950, r: 0, col: '#7fd6e8', sub: 'Crystal light, old water' },
   { id: 'sewer', name: 'Sewer System', x: 2350, z: 430, r: 0, col: '#6f8f6a', sub: 'Something is moving down here' },
-  { id: 'village', name: 'Thimblewick', x: VIL.x, z: VIL.z, r: 158, col: '#e6b04a', sub: 'A village for people your size' },
+  { id: 'village', name: VIL.name, x: VIL.x, z: VIL.z, r: 158, col: '#e6b04a', sub: 'A village for people your size' },
   // the wider neighbourhood
   { id: 'front', name: 'Front Garden', x: 0, z: -3800, r: 640, col: '#7fbf4f', sub: 'A hedge maze with a secret in the middle' },
   { id: 'gnome', name: 'Gnome Rockery', x: -2300, z: -3700, r: 520, col: '#b08f78', sub: 'They only stand still when you look' },

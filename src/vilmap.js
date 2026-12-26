@@ -1,9 +1,9 @@
-// Thimblewick, the village of the little people: where its ground, streets, river and houses are.
+// Clover Town, the village of the little people: where its ground, streets, river and houses are.
 // Everything is planned in the village's own frame (u east, v south of the fountain) and only here, so the ground,
 // the plants, the builders, the villagers and the map all agree.
 import { n2, smooth, sat, lerp, clamp, catmull, LineGrid, hyp, rng, TAU } from './util.js';
 
-export const VIL = { x: 200, z: 608, r: 120, y: 15.6, name: 'Thimblewick' }, PLAZA = 21;
+export const VIL = { x: 200, z: 608, r: 120, y: 15.6, name: 'Clover Town' }, PLAZA = 21;
 const SOFT = 46, REACH = VIL.r + SOFT + 12;
 
 // --- terraces: three steps of higher ground that curl round the south side of the square ---------
@@ -85,13 +85,18 @@ const level = (u, v) => { const d = ring(u, v); return FRONTS.reduce((a, f) => a
   for (const [kind, u, v, a, b, hw, hd] of SHOP) LOTS.push({ kind, u, v, a: face(u, v, a, b), hw, hd });
   const r = rng(77), SZ = [[4.9, 4.5], [5.3, 4.6], [4.7, 4.9], [5.5, 4.8]]; let n = 0;
   for (const back of [0, 1]) for (const [j, w, p] of ['Sunny Row', 'Hilltop Row', 'Crown Row', 'High Street', 'Mill Lane', 'Willow Walk', 'Clover Bank', 'Duck Bridge Lane', 'Fern Bank'].map((k) => STREETS.findIndex((s) => s.name === k)).map((i) => [i, STREETS[i].w, STREETS[i].p])) { let last = [-99, -99]; for (let i = 1; i < p.length - 1; i++) for (const e of [0, 1]) { const [a, b] = p[i], du = p[i + 1][0] - p[i - 1][0], dv = p[i + 1][1] - p[i - 1][1], l = hyp(du, dv), q = e ? 1 : -1, z = SZ[(n + e) % 4], two = n % 4 === 1; if (i * 2.5 - last[e] < z[0] * 2 && !back) continue; const o = w + 2.3 + z[1] + r() * 0.8, h = { kind: 'house', u: a - dv / l * o * q, v: b + du / l * o * q, hw: z[0], hd: z[1], two }; h.a = face(h.u, h.v, a, b); if (n >= 38 || !fits(h, 2.1, 1.6)) continue; h.st = j; LOTS.push(h); n++; last[e] = i * 2.5; } }
-  LOTS.forEach((l, i) => { l.id = i; l.lv = level(l.u, l.v); l.x = l.u + VIL.x; l.z = l.v + VIL.z; l.y = VIL.y + FRONTS.slice(0, l.lv).reduce((q, f) => q + f[1], 0) + (l.kind === 'bakery' || l.kind === 'pets' ? 0.67 : 0.22); l.seed = r(); }); // the two shops stand on a course of boulders
-  for (const l of LOTS) { const d = 1.5, c = Math.cos(l.a), s = Math.sin(l.a); if (l.kind === 'station') continue; /* a meadow until the riding stables are built */ YARDS.push({ x: l.x + s * (l.hd + d), z: l.z + c * (l.hd + d), c, s, hw: 1.7, hd: d + 0.7 }); }
+  // the Town Hall is broader than the plot that was measured out for it, so it stands closer to the square; the farm is the last plot, in the north meadow
+  Object.assign(LOTS[0], { was: { ...LOTS[0] }, u: -16.6, v: -24.8, a: face(-16.6, -24.8, 0, -1), hw: 7.8, hd: 5.6 }); LOTS.push({ kind: 'farm', u: 46, v: -96, a: face(46, -96, 45, -76), hw: 5.6, hd: 5, yard: 6.4 });
+  LOTS.forEach((l, i) => { l.id = i; l.lv = level(l.u, l.v); l.x = l.u + VIL.x; l.z = l.v + VIL.z; l.y = VIL.y + FRONTS.slice(0, l.lv).reduce((q, f) => q + f[1], 0) + ({ bakery: 0.67, pets: 0.67, quest: 1.24, farm: 0.3 }[l.kind] ?? 0.22); l.seed = r(); }); // the two shops stand on a course of boulders
+  for (const l of LOTS) { const d = l.yard || 1.5, c = Math.cos(l.a), s = Math.sin(l.a); if (l.kind === 'station') continue; /* the meadow, where the strawberries grow */ YARDS.push({ x: l.x + s * (l.hd + d), z: l.z + c * (l.hd + d), c, s, hw: l.kind === 'quest' ? 3 : 1.7, hd: d + 0.7 }); }
 }
 // how far from the nearest street, plot or river: below 0 is on one of them
 const plots = new Map(); LOTS.forEach((l) => { if (l.kind === 'station') return; const R = hyp(l.hw, l.hd) + 12; for (let i = Math.floor((l.x - R) / 24); i <= Math.floor((l.x + R) / 24); i++) for (let k = Math.floor((l.z - R) / 24); k <= Math.floor((l.z + R) / 24); k++) { const q = i * 4096 + k; if (!plots.has(q)) plots.set(q, []); plots.get(q).push(l); } });
 export function lotAt(x, z) { let b = 12; for (const l of plots.get(Math.floor(x / 24) * 4096 + Math.floor(z / 24)) || []) { const c = Math.cos(l.a), s = Math.sin(l.a), a = Math.abs((x - l.x) * c - (z - l.z) * s) - l.hw, d = Math.abs((x - l.x) * s + (z - l.z) * c) - l.hd, e = a > 0 && d > 0 ? hyp(a, d) : Math.max(a, d); if (e < b) b = e; } return b; }
-export const openAt = (x, z) => Math.min(paved(x, z), lotAt(x, z));
+// the strawberry field beside the farm
+const FL = LOTS[LOTS.length - 1]; export const FIELD = { x: VIL.x + 64.5, z: VIL.z - 97.5, a: FL.a, hw: 9.6, hd: 7 };
+export const fieldAt = (x, z) => { const dx = x - FIELD.x, dz = z - FIELD.z; if (Math.abs(dx) + Math.abs(dz) > 40) return 12; const c = Math.cos(FIELD.a), s = Math.sin(FIELD.a); return Math.max(Math.abs(dx * c - dz * s) - FIELD.hw, Math.abs(dx * s + dz * c) - FIELD.hd); };
+export const openAt = (x, z) => Math.min(paved(x, z), lotAt(x, z), fieldAt(x, z));
 // the lane from the garden path is graded evenly between the two heights
 export const LANE_END = { x: VIL.x + 46, z: VIL.z - 262, y: VIL.y }; const L0 = STREETS[0].p;
 export function laneY(z) { return lerp(LANE_END.y, VIL.y, smooth(0, 1, sat((z - LANE_END.z) / (VIL.z - 118 - LANE_END.z)))); } void L0;
