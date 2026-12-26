@@ -2,6 +2,7 @@
 import { THREE, slimShadow, coarse, merge } from './geo.js';
 import { toon, U } from './materials.js';
 import { ITEMS } from './items.js';
+import { G } from './g.js';
 import * as KIT from './gear.js';
 import { lerp, clamp, sat, smooth, TAU } from './util.js';
 import { march } from './physics.js';
@@ -44,7 +45,7 @@ export class Hero {
       this.hand[s] = [false, true].map((fist) => skin(M.armSkin(-k, fist), [[J['a' + s], I()], [J['f' + s], mv(0, -ARM, 0)]])); this.toes[s] = skin(M.legGeo(-k), [[J['t' + s], I()], [J['s' + s], mv(0, -LEG, 0)], [J['b' + s], mv(0, -2 * LEG, 0).premultiply(I().makeRotationZ(Math.PI))]])[2]; }
     skin(M.shortsGeo(), [[this.hips, I()], [this.limb.tL, M.hipBind(-1).invert()], [this.limb.tR, M.hipBind(1).invert()]]);
     this.grip = new THREE.Group(); this.root.add(this.grip); this.held = null; this.over = new THREE.Group(); this.root.add(this.over); this.models = {};
-    this.P = this.blank(); this.T = this.blank(); this.phase = 0; this.u = 0.6; this.gv = 0; this.sync = 0; this.dir = [0, 1]; this.blink = 2; this.foot = [{ x: 0, y: 0, z: 0, on: 0 }, { x: 0, y: 0, z: 0, on: 0 }]; this.q = new THREE.Quaternion(); this.curl = { x: 0, z: 0, vx: 0, vz: 0 }; this.gear = {}; this.bake(scene, skins);
+    this.P = this.blank(); this.T = this.blank(); this.phase = 0; this.u = 0.6; this.gv = 0; this.sync = 0; this.feelK = 0; this.feelS = -1; this.feelP = V(); this.dir = [0, 1]; this.blink = 2; this.foot = [{ x: 0, y: 0, z: 0, on: 0 }, { x: 0, y: 0, z: 0, on: 0 }]; this.q = new THREE.Quaternion(); this.curl = { x: 0, z: 0, vx: 0, vz: 0 }; this.gear = {}; this.bake(scene, skins);
   }
   // Every piece hangs on a bone of one skinned mesh, so the whole explorer is a single draw call.
   bake(scene, skins) {
@@ -78,6 +79,10 @@ export class Hero {
     if (s === 'ground') {
       plant = true; this.stroll(pl, dt, br, TN, tool, long);
       if (pl.idle > 9) { const u = (pl.idle - 9) % 14; if (u < 3) { T.hL.set(-0.12, 1.32, 0.3); T.eL.set(-0.8, 0.1, -0.2); T.nx = -0.25; T.ny = Math.sin(u * 1.4) * 0.6; } else if (u > 7 && u < 9.5) { const q = Math.sin((u - 7) * 1.26 * 1) ; T.hL.set(-0.36, 1.5 * Math.max(0.5, q), 0); T.hR.set(0.36, 1.5 * Math.max(0.5, q), 0); T.cx = -0.18 * q; T.nx = -0.3 * q; } }
+      { // a free hand trails along whatever grows beside him
+        const busy = pl.carry || pl.block || pl.draw > 0 || pl.atk > 0 || pl.eat > 0 || pl.throwT > 0 || G.build?.on || pl.idle > 9, F = busy || !G.sway ? null : G.sway.feel(pl, !tool, !this.worn?.arm), on = F?.on; if (on && this.feelK < 0.05) { this.feelS = F.s; this.feelP.set(F.x, F.y, F.z); } const go = on && F.s === this.feelS; if (go) this.feelP.lerp(TV.set(F.x, F.y, F.z), 1 - Math.exp(-12 * dt)); this.feelK += ((go ? 1 : 0) - this.feelK) * (1 - Math.exp(-(go ? 7 : 10) * dt));
+        if (this.feelK > 0.01) { const S = this.feelS, h = S < 0 ? T.hL : T.hR; TV.copy(this.feelP); TV.x -= S * SHX; TV.y -= HIP + SHY; const l = TV.length(); if (l > 0.4) TV.multiplyScalar(0.4 / l); TV.x += S * SHX; TV.y += HIP + SHY - T.up; h.lerp(TV, this.feelK); (S < 0 ? T.eL : T.eR).lerp(TV.set(S * 0.8, -0.7, -0.4), this.feelK); }
+      }
       if (pl.land > 0) { const q = pl.land; T.hy -= 0.2 * q; T.cx += 0.35 * q; T.hL.x -= 0.1 * q; T.hR.x += 0.1 * q; k = 26; }
     } else if (s === 'air') {
       const up = pl.v.y > 0; T.hy = 0.02; T.hp = up ? 0.12 : 0.02; T.cx = up ? -0.05 : 0.1; T.fL.set(-0.1, up ? 0.3 : 0.12, up ? 0.14 : 0.16); T.fR.set(0.1, up ? 0.08 : 0.2, up ? -0.2 : -0.12); T.pL = up ? 0.3 : 0.1; T.pR = 0.7; const w = Math.sin(t * 13) * (pl.v.y < -14 ? 0.12 : 0.03); T.hL.set(-0.42, up ? 0.86 : 1.12 + w, 0.02); T.hR.set(0.42, up ? 0.92 : 1.12 - w, 0.02); T.nx = up ? -0.2 : 0.3; if (pl.flip > 0) { T.hy = 0.05; } k = 13;

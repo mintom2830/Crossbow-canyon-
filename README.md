@@ -35,6 +35,8 @@ npm test         # plays the built game in a headless browser (needs Playwright)
 | 1 to 5 | Quick items | Tab, M, J | Bag, map, goals |
 | Wheel, E, R while building | Next shape, group, material | Z, X while building | Turn the piece |
 
+Plants are physical. Grass, flowers, ferns and bushes bend away as you brush past, spring back, and shake, rustle and shed bits when hit. Big leaves and flower heads hold you up: they dip under your weight, soften a fall and give your next jump a little extra. Walk into a stalk or a frond to climb up onto its leaf. The van, animals, thrown things and Pop Nuts push plants about too.
+
 Anything the white dot points at can be broken by holding click or the use button: soil, rocks, plants, fences, furniture, the house, trees and your own pieces. A hammer is quickest on stone, a shovel on soil. Big things crack into rough chunks and splinters, and the holes stay. Throw a lit Pop Nut (three from 2 seeds, 2 stone and 1 sap) to take a bite out of everything at once. Plants grow back after a while; soil under the house, on the street and at the water's edge does not dig.
 
 Hit wood to get wood, then build with it. Every shape comes in every material: straight and round walls, doors, arches, round windows, low walls, triangle and half-round gables; square, quarter-circle and triangle floors and stairs; triangle, sloped, half-tube, pointed, cone and dome roofs; posts, logs and boulders. The material decides how long it lasts, and the best hammer you own decides which materials you can use:

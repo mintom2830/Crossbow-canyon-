@@ -34,10 +34,10 @@ export const U = {
   uFogCol: { value: new THREE.Color() }, uFogSun: { value: new THREE.Color() }, uFog: { value: new THREE.Vector4(0.00032, 0.00042, 60, 0) },
   uWind: { value: new THREE.Vector4(0.8, 0.6, 1, 0) }, uPlayer: { value: new THREE.Vector3() }, uShR: { value: 95 }, uPush: { value: 0 }, uCamR: { value: 1 }, uCamT: { value: new THREE.Vector4(0, 0, -6, 0) }, uUnder: { value: 0 },
   uSeason: { value: new THREE.Vector4() }, uWet: { value: 0 }, uNight: { value: 0 }, uClouds: { value: 0.4 },
-  uPLp: { value: Array.from({ length: NPL }, () => new THREE.Vector4()) }, uPLc: { value: Array.from({ length: NPL }, () => new THREE.Vector3()) }, uPLn: { value: 0 }, uTexA: { value: null }, uTexB: { value: null }, uLeafA: { value: null }, uLeafB: { value: null }, uRip: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, 9, 0)) },
+  uPLp: { value: Array.from({ length: NPL }, () => new THREE.Vector4()) }, uPLc: { value: Array.from({ length: NPL }, () => new THREE.Vector3()) }, uPLn: { value: 0 }, uTexA: { value: null }, uTexB: { value: null }, uLeafA: { value: null }, uLeafB: { value: null }, uRip: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, 9, 0)) }, uWake: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, 0, 1)) },
 };
 export const GLSL_COMMON = /* glsl */`
-uniform float uTime, uUnder, uWet, uNight, uClouds, uShR, uFine, uShPx, uPush; uniform sampler2D uNoise, uSurf, uPaint; uniform vec3 uSunDir, uSunCol, uAmbSky, uAmbGnd, uFogCol, uFogSun, uPlayer; uniform vec4 uFog, uWind, uSeason;
+uniform float uTime, uUnder, uWet, uNight, uClouds, uShR, uFine, uShPx, uPush; uniform sampler2D uNoise, uSurf, uPaint; uniform vec3 uSunDir, uSunCol, uAmbSky, uAmbGnd, uFogCol, uFogSun, uPlayer; uniform vec4 uFog, uWind, uSeason; uniform vec4 uWake[6];
 `;
 export const GLSL_FOG = /* glsl */`
 vec3 hazeCol(vec3 dir){ float s=max(dot(dir,uSunDir),0.); return mix(uFogCol,uFogSun,pow(s,3.)*.7)+uFogSun*pow(s,24.)*.35; }
@@ -66,11 +66,16 @@ ${o.walk ? 'transformed.z+=sin(dot(instanceMatrix[3].xz,vec2(1.1,.9))+position.x
 vec4 wp4 = vec4(transformed,1.);
 vec3 iroot = vec3(modelMatrix[3].xyz); float isc=1.;
 #ifdef USE_INSTANCING
-  wp4 = instanceMatrix*wp4; iroot=(modelMatrix*vec4(instanceMatrix[3].xyz,1.)).xyz; isc=length(instanceMatrix[1].xyz);
+  wp4 = ${o.bend ? 'vec4((instanceMatrix*wp4).xyz,1.)' : 'instanceMatrix*wp4'}; iroot=(modelMatrix*vec4(instanceMatrix[3].xyz,1.)).xyz; isc=length(instanceMatrix[1].xyz);
+${o.bend ? `  vec4 bd=vec4(instanceMatrix[0].w,instanceMatrix[1].w,instanceMatrix[2].w,instanceMatrix[3].w-1.); // see sway.js: the same sums are done there for your feet
+  if(dot(bd,bd)>1e-6){ vec2 br=(wp4.xz-instanceMatrix[3].xz)/isc; float by=max(transformed.y,0.), bm=length(vec3(br,by)); vec2 bo=bd.xy*by*bm; float bq=dot(bd.xy,br)*bm*min(by*3.3,1.)+.667*dot(bd.xy,bd.xy)*by*by*by/isc;
+    ${o.bend === 1 ? 'float bg=by*isc*.4545; bo+=bd.zw*bg*exp(1.-bg);' : 'float bl=length(br); bq+=bd.w*smoothstep(.5,.95,dot(br,vec2(cos(bd.z),sin(bd.z)))/max(bl,.01))*min(bl*1.6,1.3);'}
+    wp4.xz+=bo; wp4.y-=bq; }` : ''}
 #endif
 wp4 = modelMatrix*wp4;
 ${o.wind ? `{ float hh=${o.windY ? `clamp((transformed.y-${(o.windY[0]).toFixed(3)})*${(1 / o.windY[1]).toFixed(5)},0.,1.4)` : 'max(transformed.y,0.)'}; float ww=hh*hh*isc*${o.wind.toFixed(4)}; wp4.xyz+=windAt(iroot.xz,ww);
- ${o.push ? `vec2 pd=wp4.xz-uPlayer.xz; float pl=length(pd); float pr=${o.push.toFixed(2)}+uPush; float pk=(1.-smoothstep(pr*.3,pr,pl))*step(abs(iroot.y-uPlayer.y),6.+uPush)*min(hh*isc,1.6+uPush); wp4.xz+=pd/max(pl,.05)*pk*.75; wp4.y-=pk*(.35+.12*uPush);` : ''} }` : ''}
+ ${o.push ? `vec2 pd=wp4.xz-uPlayer.xz; float pl=length(pd); float pr=${o.push.toFixed(2)}+uPush; float pk=(1.-smoothstep(pr*.3,pr,pl))*step(abs(iroot.y-uPlayer.y),6.+uPush)*min(hh*isc,1.6+uPush)*smoothstep(.02,.5,wp4.y-uPlayer.y+uPush); wp4.xz+=pd/max(pl,.05)*pk*.75; wp4.y-=pk*(.35+.12*uPush);
+ if(distance(iroot.xz,uPlayer.xz)<16.) for(int i=0;i<6;i++){ vec4 w=uWake[i]; vec2 wd=wp4.xz-w.xy; float wl=length(wd); wp4.xz+=wd/max(wl,.2)*w.z*(1.-smoothstep(w.w*.25,w.w,wl))*min(hh*isc,1.8); }` : ''} }` : ''}
 ${o.fade ? 'wp4.xyz=iroot+(wp4.xyz-iroot)*(1.-smoothstep(uFadeR.x,uFadeR.y,distance(iroot.xz,cameraPosition.xz)));' : ''}
 vWPos=wp4.xyz; { vec2 cp=vWPos.xz-uSunDir.xz/max(uSunDir.y,.25)*vWPos.y; vSun=1.-uClouds*.75*smoothstep(.42,.7,texture2D(uNoise,cp*.00038+uTime*.0011).r); } vec4 mvPosition=viewMatrix*wp4; gl_Position=projectionMatrix*mvPosition;`;
 
@@ -303,12 +308,12 @@ export function toon(opt = {}) {
       .replace('#include <fog_fragment>', `gl_FragColor.rgb=applyHaze(gl_FragColor.rgb,vWPos);`);
   };
   m.defines = { ...(m.defines || {}), ...(o.nouv ? {} : { HAS_UV: 1 }) };
-  m.customProgramCacheKey = () => JSON.stringify([o.kind, o.wind, o.windY, o.push, o.ao, o.dapple, o.under, o.dyn, o.nouv, o.snow, !!o.fade, !!o.cam, !!o.nocam, !!o.far, !!o.walk].map((v) => v ?? 0));
+  m.customProgramCacheKey = () => JSON.stringify([o.kind, o.wind, o.windY, o.push, o.ao, o.dapple, o.under, o.dyn, o.nouv, o.snow, !!o.fade, !!o.cam, !!o.nocam, !!o.far, !!o.walk, o.bend].map((v) => v ?? 0));
   ALL.push(m); return m;
 }
 // shadow pass that moves with the wind
 export function windDepth(mat) {
   const o = mat.userData.o, d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide, alphaTest: o.alphaTest || 0, map: o.map || null });
-  d.onBeforeCompile = (s) => { Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + (o.kind === 'card' ? 'varying vec2 vCu;\n' : '') + vertPars({ wind: o.wind })).replace('#include <project_vertex>', (o.kind === 'card' ? 'vCu=uv;\n' : '') + project({ wind: o.wind, windY: o.windY })); if (o.kind === 'card') s.fragmentShader = 'uniform sampler2D uLeafA; varying vec2 vCu;\n' + s.fragmentShader.replace('#include <alphatest_fragment>', 'if(texture2D(uLeafA,vCu).a<.4) discard;'); };
-  d.customProgramCacheKey = () => 'wd' + JSON.stringify([o.wind, o.windY, o.kind === 'card']); return d;
+  d.onBeforeCompile = (s) => { Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + (o.kind === 'card' ? 'varying vec2 vCu;\n' : '') + vertPars({ wind: o.wind })).replace('#include <project_vertex>', (o.kind === 'card' ? 'vCu=uv;\n' : '') + project({ wind: o.wind, windY: o.windY, bend: o.bend })); if (o.kind === 'card') s.fragmentShader = 'uniform sampler2D uLeafA; varying vec2 vCu;\n' + s.fragmentShader.replace('#include <alphatest_fragment>', 'if(texture2D(uLeafA,vCu).a<.4) discard;'); };
+  d.customProgramCacheKey = () => 'wd' + JSON.stringify([o.wind, o.windY, o.kind === 'card', o.bend]); return d;
 }

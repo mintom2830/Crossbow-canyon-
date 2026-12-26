@@ -58,12 +58,16 @@ function broken(l, x, y, z, far) { // the same search, where something has been 
   if (hs && ds < B) ds = Math.max(ds, room(x, y, z)); if (ds < d) { d = ds; hitShape = hs; } return d;
 }
 
+// leaves hold you up but let everything else through: they only count while `mine` is on
+export const leaves = []; let mine = false; export const setMine = (v) => { mine = v; };
+
 export let hitShape = null;
 export let skip = null; export const setSkip = (f) => { skip = f; };
 export function solids(x, y, z, far = PAD) {
   hitShape = null; const l = grid.get(key(Math.floor(x / C), Math.floor(y / C), Math.floor(z / C))); let d = far;
   if (l && l.cut) d = broken(l, x, y, z, far); else if (l) for (let i = 0; i < l.length; i++) { const s = l[i]; if (x < s.min[0] - d || x > s.max[0] + d || y < s.min[1] - d || y > s.max[1] + d || z < s.min[2] - d || z > s.max[2] + d) continue; if (s.off || (skip && skip(s))) continue; const v = s.f(x, y, z); if (v < d) { d = v; hitShape = s; } }
   if (built) { const m = fine.get(key(Math.floor(x / F), Math.floor(y / F), Math.floor(z / F))); if (m) for (let i = 0; i < m.length; i++) { const s = m[i]; if (x < s.min[0] - d || x > s.max[0] + d || y < s.min[1] - d || y > s.max[1] + d || z < s.min[2] - d || z > s.max[2] + d || (skip && skip(s))) continue; const v = s.f(x, y, z); if (v < d) { d = v; hitShape = s; } } }
+  if (mine) for (let i = 0; i < leaves.length; i++) { const v = leaves[i].f(x, y, z); if (v < d) { d = v; hitShape = leaves[i]; } }
   for (let i = 0; i < dyn.length; i++) { const q = dyn[i]; if (skip && skip(q)) continue; const v = q.f(x, y, z); if (v < d) { d = v; hitShape = dyn[i]; } }
   return d;
 }

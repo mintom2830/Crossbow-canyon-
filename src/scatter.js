@@ -8,6 +8,19 @@ import { addShape, removeShape, capsule, ellipsoid, sphere } from './physics.js'
 import { G } from './g.js';
 import { rng, hash2, n2, smooth, sat, lerp, hyp, TAU } from './util.js';
 
+// from a plant's own space (out, up, across; 1 = its height) to the world
+export const local = (it) => { const { x, y, z, s } = it, c = Math.cos(it.yaw), n = Math.sin(it.yaw), a = Math.sin(it.lean), b = Math.cos(it.lean); return (o, u, w = 0) => { const X = o * b + u * a, Y = u * b - o * a; return [x + (X * c + w * n) * s, y + Y * s, z + (-X * n + w * c) * s]; }; };
+// the solid run of a blade or flower: points up the stem (p), how high each is on the plant (u), thickness (r) and the flower on top
+export function limb(it) {
+  const S = SP[it.sp], s = it.s, at = local(it), p = [at(0, 0)], u = [0], r = [];
+  if (S.col === 'blade') { const w = 0.052 * s * 0.42; for (const t of [0.28, 0.55, 0.8, 0.97]) { const k = bladeCurve(S.v, t); p.push(at(k[0], k[1])); u.push(k[1]); r.push([Math.max(0.5, w * (1.05 - t * 0.45)), Math.max(0.4, w * (0.8 - t * 0.5))]); } return { p, u, r }; }
+  for (const t of [0.5, 0.94]) { const k = stemC(t); p.push(at(k[0], k[1], k[2])); u.push(k[1]); r.push([Math.max(0.45, s * 0.014), Math.max(0.4, s * 0.011)]); } if (!S.hr) return { p, u, r };
+  const o = at(0, 0), q = at(0, Math.cos(S.tilt || 0), Math.sin(S.tilt || 0)), n = [0, 1, 2].map((i) => (q[i] - o[i]) / s), c = p[2].map((v, i) => v + n[i] * s * 0.01); return { p, u, r, head: { c, n, u: u[2], R: s * S.hr * 0.9, h: s * (S.ball ? S.hr * 0.9 : 0.03), r: S.btn && s * S.btn[0], k: S.btn && s * S.btn[1] } };
+}
+// distance to a flower's face: a round plate, with the raised button in its middle
+export const bloom = (x, y, z, n, h) => { const d = plate(x, y, z, n, h.R, h.h); return h.r ? Math.min(d, plate(x, y, z, n, h.r, h.k)) : d; };
+// distance to a thin round plate facing n
+export const plate = (x, y, z, n, R, h) => { const v = x * n[0] + y * n[1] + z * n[2], k = Math.max(0, x * x + y * y + z * z - v * v) / (R * R), w = v * v / (h * h), l = Math.sqrt(k + w); return l < 1e-4 ? -h : l * (l - 1) / Math.sqrt(k / (R * R) + w / (h * h)); };
 const E = {}, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), QY = new THREE.Quaternion(), EU = new THREE.Euler(), P = new THREE.Vector3(), SC = new THREE.Vector3();
 export const BLOCKS = []; // {x,z,r} landmark footprints with no wild plants
 const inside = (b, x, z, p) => (b.x0 !== undefined ? x > b.x0 - p && x < b.x1 + p && z > b.z0 - p && z < b.z1 + p : (x - b.x) * (x - b.x) + (z - b.z) * (z - b.z) < (b.r + p) * (b.r + p));
@@ -106,7 +119,9 @@ function mid(e, r, put) {
 const DUMMY = new THREE.Sphere(new THREE.Vector3(), 1e9);
 class Batch {
   constructor(parent, geo, mat, cap, depth) { const m = this.m = new THREE.InstancedMesh(geo, mat, cap); m.count = 0; m.visible = false; m.frustumCulled = false; m.boundingSphere = DUMMY; m.matrixAutoUpdate = false; m.receiveShadow = !depth; m.castShadow = !!depth; if (depth && depth !== 1) m.customDepthMaterial = depth; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); parent.add(m); this.cap = cap; this.n = 0; }
-  add(a, n) { if (!n) return; if (this.n + n > this.cap) { this.cap = Math.ceil((this.n + n) * 1.5); const o = this.m.instanceMatrix, q = new THREE.InstancedBufferAttribute(new Float32Array(this.cap * 16), 16); q.array.set(o.array.subarray(0, this.n * 16)); q.setUsage(THREE.DynamicDrawUsage); this.m.dispose(); this.m.instanceMatrix = q; } this.m.instanceMatrix.array.set(n * 16 === a.length ? a : a.subarray(0, n * 16), this.n * 16); this.n += n; }
+  add(a, n) { if (!n) return 0; if (this.n + n > this.cap) { this.cap = Math.ceil((this.n + n) * 1.5); const o = this.m.instanceMatrix, q = new THREE.InstancedBufferAttribute(new Float32Array(this.cap * 16), 16); q.array.set(o.array.subarray(0, this.n * 16)); q.setUsage(THREE.DynamicDrawUsage); this.m.dispose(); this.m.instanceMatrix = q; } this.m.instanceMatrix.array.set(n * 16 === a.length ? a : a.subarray(0, n * 16), this.n * 16); this.n += n; return this.n - n; }
+  // one plant moved: send only the stretch of the list that changed
+  poke(i, m) { const A = this.m.instanceMatrix, a = A.array, o = i * 16; a[o + 3] = m[0]; a[o + 7] = m[1]; a[o + 11] = m[2]; a[o + 15] = 1 + m[3]; const R = A.updateRanges; let lo = o, hi = o + 16; for (const r of R) { if (r.start < lo) lo = r.start; if (r.start + r.count > hi) hi = r.start + r.count; } if (R.length === 1) { R[0].start = lo; R[0].count = hi - lo; } else { A.clearUpdateRanges(); A.addUpdateRange(lo, hi - lo); } A.needsUpdate = true; }
   end() { const m = this.m; m.count = this.n; m.visible = this.n > 0; if (this.n) { m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, this.n * 16); m.instanceMatrix.needsUpdate = true; } this.n = 0; }
 }
 // plants away from the camera never need the see-through dither, which lets the graphics card skip hidden pixels
@@ -129,7 +144,7 @@ class Layer {
   mat(it) { QY.setFromEuler(EU.set(0, it.yaw, 0)); Q.setFromEuler(EU.set(it.sp === 'dry' ? it.lean * 2 : 0, 0, -it.lean)); QY.multiply(Q); P.set(it.x, it.y, it.z); SC.setScalar(it.s); return M.compose(P, QY, SC); }
   pack(t) {
     const by = new Map(); let lo = 1e9, hi = -1e9; t.sets.length = 0; for (const it of t.items) { it.set = null; if (it.gone) continue; let l = by.get(it.sp); if (!l) by.set(it.sp, l = []); l.push(it); if (it.y < lo) lo = it.y; if (it.y + it.s > hi) hi = it.y + it.s; }
-    for (const [sp, l] of by) { if (this.name === 'm') l.sort((a, b) => b.s - a.s); const set = { sp, n: l.length, far: l.length, a: new Float32Array(l.length * 16) }; l.forEach((it, i) => { this.mat(it).toArray(set.a, i * 16); it.set = set; it.i = i; }); if (this.name === 'm') { let k = l.length; while (k && l[k - 1].s < 2.6) k--; set.far = k; } t.sets.push(set); }
+    for (const [sp, l] of by) { if (this.name === 'm') l.sort((a, b) => b.s - a.s); const set = { sp, n: l.length, far: l.length, a: new Float32Array(l.length * 16) }; l.forEach((it, i) => { this.mat(it).toArray(set.a, i * 16); it.set = set; it.i = i; const w = it.sw?.m, o = i * 16; if (w) { set.a[o + 3] = w[0]; set.a[o + 7] = w[1]; set.a[o + 11] = w[2]; set.a[o + 15] = 1 + w[3]; } }); if (this.name === 'm') { let k = l.length; while (k && l[k - 1].s < 2.6) k--; set.far = k; } t.sets.push(set); }
     if (lo > hi) lo = hi = 0; t.cx = t.x + this.size / 2; t.cz = t.z + this.size / 2; t.cy = (lo + hi) / 2; t.br = Math.hypot(this.size * 0.75, (hi - lo) / 2) + (hi - lo) * 0.3; this.dirty = true;
   }
   batch(sp, k) { const id = sp + k; let b = this.B.get(id); if (!b) { const S = SP[sp], cap = this.name === 'c' ? 4096 : 128; b = k === 'n' ? new Batch(this.scene, S.geo, S.mat, cap) : k === 'h' ? new Batch(this.scene, S.geo, plainMat(S.mat), cap) : k === 'l' ? new Batch(this.scene, S.lo || S.geo, plainMat(S.mat), cap) : new Batch(this.shade, S.sh || S.lo || S.geo, S.mat, cap, depthMat(S.mat)); this.B.set(id, b); } return b; }
@@ -139,24 +154,23 @@ class Layer {
     WC.fov = Math.min(150, cam.fov + 12); WC.aspect = cam.aspect * 1.06; WC.near = 0.1; WC.far = 5000; WC.updateProjectionMatrix(); FR.setFromProjectionMatrix(PM.multiplyMatrices(WC.projectionMatrix, cam.matrixWorldInverse));
     const L = this.vis || (this.vis = []); L.length = 0; for (const t of this.tiles.values()) if (t.sets.length) { t.vd = hyp(t.cx - c.x, t.cz - c.z); L.push(t); } L.sort((a, b) => a.vd - b.vd); const half = this.size * 0.71, nr = this.near, lo = this.lod;
     for (const t of L) {
-      BS.center.set(t.cx, t.cy, t.cz); BS.radius = t.br + mv; if (FR.intersectsSphere(BS)) { const k = t.vd - half < nr ? 'n' : lo && t.vd > lo ? 'l' : 'h'; for (const s of t.sets) this.batch(s.sp, k).add(s.a, k === 'l' ? s.far : s.n); }
-      if (sc && this.shadow && hyp(t.cx - sc.x, t.cz - sc.z) < (this.name === 'm' ? sc.r * 0.5 : sc.r + half)) for (const s of t.sets) if (SP[s.sp].cast) this.batch(s.sp, 's').add(s.a, s.far); }
+      for (const s of t.sets) s.vb = s.sb = null; BS.center.set(t.cx, t.cy, t.cz); BS.radius = t.br + mv; if (FR.intersectsSphere(BS)) { const k = t.vd - half < nr ? 'n' : lo && t.vd > lo ? 'l' : 'h'; for (const s of t.sets) { const b = s.vb = this.batch(s.sp, k); s.vo = b.add(s.a, s.vn = k === 'l' ? s.far : s.n); } }
+      if (sc && this.shadow && hyp(t.cx - sc.x, t.cz - sc.z) < (this.name === 'm' ? sc.r * 0.5 : sc.r + half)) for (const s of t.sets) if (SP[s.sp].cast) { const b = s.sb = this.batch(s.sp, 's'); s.so = b.add(s.a, s.far); } }
     for (const b of this.B.values()) b.end(); return true;
   }
   shapes(t, on) {
     if (on && !t.shapes) { t.shapes = []; for (const it of t.items) if (!it.gone) this.shape(t, it); } else if (!on && t.shapes) { for (const s of t.shapes) removeShape(s); t.shapes = null; for (const it of t.items) it.sh = null; }
   }
   shape(t, it) {
-    const S = SP[it.sp], { x, y, z, s, yaw } = it, c = Math.cos(yaw), n = Math.sin(yaw), L = [], md = { item: it, tile: t, layer: this }; if (!S.col) return; const at = (o, u, w = 0) => { const a = Math.sin(it.lean), b = Math.cos(it.lean), X = o * b + u * a, Y = u * b - o * a; return [x + (X * c + w * n) * s, y + Y * s, z + (-X * n + w * c) * s]; };
-    if (S.col === 'blade') { let p = at(0, 0); const w = 0.052 * s * 0.42; for (const t2 of [0.28, 0.55, 0.8, 0.97]) { const q = at(...bladeCurve(S.v, t2)); L.push(capsule(p, q, Math.max(0.5, w * (1.05 - t2 * 0.45)), Math.max(0.4, w * (0.8 - t2 * 0.5)), md)); p = q; } }
-    else if (S.col === 'flower' || S.col === 'stem') { let p = at(0, 0); for (const t2 of [0.5, 0.94]) { const k = stemC(t2), q = at(k[0], k[1], k[2]); L.push(capsule(p, q, Math.max(0.45, s * 0.014), Math.max(0.4, s * 0.011), md)); p = q; } if (S.hr) L.push(ellipsoid(p[0], p[1] + s * 0.01, p[2], s * S.hr * 0.9, s * 0.035, s * S.hr * 0.9, 0, md)); }
+    const S = SP[it.sp], { x, y, z, s, yaw } = it, c = Math.cos(yaw), n = Math.sin(yaw), L = [], md = { item: it, tile: t, layer: this }; if (!S.col) return; const at = local(it);
+    if (S.col === 'blade' || S.col === 'flower' || S.col === 'stem') { const l = limb(it); for (let i = 1; i < l.p.length; i++) L.push(capsule(l.p[i - 1], l.p[i], l.r[i - 1][0], l.r[i - 1][1], md)); if (l.head) { const h = l.head, e = h.R; L.push({ ...md, min: [h.c[0] - e, h.c[1] - e, h.c[2] - e], max: [h.c[0] + e, h.c[1] + e, h.c[2] + e], f: (a, b, d) => bloom(a - h.c[0], b - h.c[1], d - h.c[2], h.n, h) }); } }
     else if (S.col === 'rock' || S.col === 'peb') { if (s > 0.8) L.push(ellipsoid(x, y, z, s * 0.93, s * 0.72, s * 0.93, 0, md)); }
     else if (S.col === 'shroom') { const q = S.prof === 0 ? [0.46, 0.79, 0.19] : S.prof === 1 ? [0.355, 0.72, 0.26] : S.prof === 3 ? [0.19, 0.93, 0.08] : [0.55, 0.86, 0.075]; L.push(capsule(at(0, 0), at(0, S.prof === 3 ? 0.84 : 0.66), s * (S.prof === 3 ? 0.03 : 0.13), s * (S.prof === 3 ? 0.025 : 0.1), md)); const p = at(0, q[1]); L.push(ellipsoid(p[0], p[1], p[2], s * q[0], s * q[2], s * q[0], 0, { ...md, bounce: 1 })); if (S.prof < 2) for (const [kx, kz, k] of KIN) { const a = at(kx, 0, kz), t = at(kx, q[1] * k, kz); L.push(capsule(a, t, s * 0.13 * k, s * 0.1 * k, md), ellipsoid(t[0], t[1], t[2], s * q[0] * k, s * q[2] * k, s * q[0] * k, 0, { ...md, bounce: 1 })); } }
     else if (S.col === 'slab') L.push(ellipsoid(x, y, z, s * 0.92, s * 0.33, s * 0.68, yaw, md)); else if (S.col === 'log') { L.push(capsule(at(-0.5, 0), at(0, 0), s * 0.036, s * 0.034, md), capsule(at(0, 0), at(0.5, 0), s * 0.034, s * 0.026, md)); }
     else if (S.col === 'twig') L.push(capsule(at(-0.5, 0.02), at(0.5, 0.02), s * 0.026, s * 0.016, md)); else if (S.col === 'pump') L.push(ellipsoid(x, y + s * 0.37, z, s * 0.52, s * 0.38, s * 0.52, 0, md)); else if (S.col === 'cab') L.push(ellipsoid(x, y + s * 0.32, z, s * 0.5, s * 0.34, s * 0.5, 0, md)); if (it.sp === 'tomato') for (let i = 0; i < 6; i++) { const a = i * 2.1, p = at(Math.cos(a) * 0.16, 0.25 + i * 0.1, Math.sin(a) * 0.16); L.push(ellipsoid(p[0], p[1], p[2], s * 0.095, s * 0.082, s * 0.095, 0, md)); }
     it.sh = L; for (const a of L) t.shapes.push(addShape(a));
   }
-  remove(it, t) { it.gone = true; if (it.set) { it.set.a.fill(0, it.i * 16, it.i * 16 + 16); this.dirty = true; } if (it.sh) for (const s of it.sh) removeShape(s); }
+  remove(it, t) { it.gone = true; it.sw?.free(); if (it.set) { it.set.a.fill(0, it.i * 16, it.i * 16 + 16); this.dirty = true; } if (it.sh) for (const s of it.sh) removeShape(s); }
   clear(x, y, z, w) { // something now stands where these were growing
     for (const t of this.tiles.values()) { if (x > t.x + this.size || x + w < t.x || z > t.z + this.size || z + w < t.z) continue; let hit = false; for (const it of t.items) { if (it.gone || it.x < x - 0.2 || it.x > x + w + 0.2 || it.z < z - 0.2 || it.z > z + w + 0.2 || it.y > y + w || it.y + 3 < y) continue; if (/^(rock|slab|log)/.test(it.sp) || (it.sp.startsWith('peb') && it.s > 1.3)) continue; if (this !== G.sct.carpet && it.s > 3) G.props.fall(it, t, this); else { this.remove(it, t); hit = true; } } if (hit) this.pack(t); }
   }
@@ -167,7 +181,7 @@ class Layer {
   update(c, budget) {
     const s = this.size, R0 = this.rad, tx = Math.floor(c.x / s), tz = Math.floor(c.z / s), k = Math.ceil(R0 / s);
     if (tx !== this.ox || tz !== this.oz || this.re) { this.ox = tx; this.oz = tz; this.re = false; this.q.length = 0; const jt = this.job?.t; for (let i = -k; i <= k; i++) for (let j = -k; j <= k; j++) { const X = tx + i, Z = tz + j, d = hyp((X + 0.5) * s - c.x, (Z + 0.5) * s - c.z); if (d < R0 + s * 0.7 && !this.tiles.has(X + ',' + Z) && !(jt && jt.tx === X && jt.tz === Z)) this.q.push([d, X, Z]); } this.q.sort((a, b) => b[0] - a[0]);
-      for (const [key, t] of this.tiles) { const d = hyp((t.tx + 0.5) * s - c.x, (t.tz + 0.5) * s - c.z); t.d = d; if (d > R0 + s * 1.7) { this.shapes(t, false); this.tiles.delete(key); this.dirty = true; } } }
+      for (const [key, t] of this.tiles) { const d = hyp((t.tx + 0.5) * s - c.x, (t.tz + 0.5) * s - c.z); t.d = d; if (d > R0 + s * 1.7) { this.shapes(t, false); for (const q of t.sets) q.vb = q.sb = null; for (const it of t.items) it.sw?.free(); this.tiles.delete(key); this.dirty = true; } } }
     const until = performance.now() + budget; while ((this.job || this.q.length) && performance.now() < until) { if (!this.job) { const [, X, Z] = this.q.pop(); this.job = this.begin(X, Z); } const j = this.job; if (!this.work(j, until)) break; this.job = null; const t = j.t; t.d = hyp((t.tx + 0.5) * s - c.x, (t.tz + 0.5) * s - c.z); this.tiles.set(t.tx + ',' + t.tz, t); this.pack(t); }
     if (this.col) for (const t of this.tiles.values()) { const d = t.d = hyp((t.tx + 0.5) * s - c.x, (t.tz + 0.5) * s - c.z); if (!t.shapes && d < this.col) { this.shapes(t, true); if (d > s && performance.now() > until) break; } else if (t.shapes && d > this.col * 1.3) this.shapes(t, false); }
   }
