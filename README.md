@@ -65,7 +65,7 @@ Add `?q=low`, `medium`, `high` or `ultra` to the address to force a graphics pre
 | `shards.js`, `blocks.js` | Breaking things: the rough chunks the world cracks into, clipping landmark triangles to them, filling in the cut faces, remembering every hole |
 | `parts.js` | Building parts: every shape as a set of surfaces, and how each material covers a surface |
 | `physics.js`, `player.js`, `hero.js`, `tiny.js` | Signed-distance collision, movement and camera, procedural character animation, the boy's sculpted model and the gear he wears |
-| `eco.js`, `critters.js`, `ant.js`, `lady.js` | Creature behaviour and memory, models and foot placement, the ant and ladybug models |
+| `eco.js`, `critters.js`, `ant.js`, `lady.js`, `bee.js` | Creature behaviour and memory, models and foot placement, the ant, ladybug and bee models |
 | `events.js`, `env.js`, `fx.js` | Weather, seasons, humans, dog, bird, colony wars; sky and light; particles |
 | `build.js`, `props.js`, `inv.js`, `items.js`, `quests.js`, `save.js` | Snapping, placing, upgrading and merging what you build, vehicles, items, crafting, goals, saving |
 | `materials.js`, `sheets.js`, `bake.js`, `pipeline.js`, `quality.js`, `warm.js` | Surface shading, ground and leaf sheets, sharpening, lens blur and other post effects, presets, shader warm-up while loading |
