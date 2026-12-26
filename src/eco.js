@@ -83,10 +83,13 @@ export class Eco {
     // the one waiting beside you at the very start
     { const c = this.rusty = this.add('ant', -7.3, 60.2, { y: 36, team: 'amber', job: 'pal', key: 'rusty', name: 'Rusty', trust: 0.3, scale: 0.52, r: 26, seed: 0.31 }); c.yaw = 1.42; c.tint = [0.39, 0.044, 0.015]; c.st = 'pose'; c.t = 9; c.look = 0.6; c.hv.set(Math.sin(c.yaw), 0, Math.cos(c.yaw)); this.names = 1; }
     for (const c of this.l) if (c !== this.rusty && !c.cave && !c.job && c.kind !== 'aphid' && hyp(c.home[0] - 6, c.home[1] - 20) < 95) { const big = !/ladybug|butterfly/.test(c.kind), a = Math.atan2(c.home[1] - 20, c.home[0] - 6), d = big ? 150 + r() * 60 : 62; c.home[0] = c.x = 6 + Math.cos(a) * d; c.home[1] = c.z = 20 + Math.sin(a) * d; c.home[2] = Math.min(c.home[2], big ? 80 : 55); c.y = height(c.x, c.z) + (c.kind === 'bee' ? 25 : 0); }
+    // nobody starts life inside a wall: anyone who does is moved to the nearest open ground
+    for (const c of this.l) { if (c.cave || c === this.rusty || c.job) continue; const m = this.size(c), bad = (x, z) => { const y = height(x, z); return solids(x, y + m.h * 0.5, z) < m.r * 0.6 || solids(x, y + m.h * 0.5 + 9, z) < m.r * 0.5; }; if (/butterfly|bee|fly$|dragonfly/.test(c.kind) || !bad(c.x, c.z)) continue; find: for (let d = 10; d < 95; d += 9) for (let i = 0; i < 12; i++) { const a = i / 12 * TAU + d, x = c.x + Math.cos(a) * d, z = c.z + Math.sin(a) * d; if (bad(x, z) || shore(x, z).d < 40) continue; c.x = c.home[0] = x; c.z = c.home[1] = z; c.y = height(x, z); this.moved = (this.moved || 0) + 1; break find; } }
     for (const c of this.l) c.born = [c.x, c.y, c.z]; this.recount();
   }
   recount() { for (const k of ['amber', 'obsidian']) this.colony[k].n = this.l.filter((c) => c.team === k && !c.dead).length; }
   // --- queries ---------------------------------------------------------------
+  size(c) { const K = MODEL[c.model || c.kind]; return { h: (K.h || 2) * c.scale, r: K.len * 0.32 * c.scale }; }
   near(x, y, z, r, f) { let b = null, bd = r; for (const c of this.close || []) { if (c.dead || c.gone || c.rider || (f && !f(c))) continue; const h = (MODEL[c.model || c.kind].h || 2) * c.scale; const d = Math.hypot(c.x - x, c.y + h - y, c.z - z) - MODEL[c.model || c.kind].len * 0.28 * c.scale; if (d < bd) { bd = d; b = c; } } return b; }
   attitude(c) { return c.trust + (c.team ? this.colony[c.team].trust : 0) + (G.set.gentle ? 0.15 : 0); }
   mood(c) { const a = this.attitude(c); return c.pal ? 'Friend' : a < -0.25 ? 'Hostile' : a < 0.15 ? 'Wary' : a < 0.45 ? 'Curious' : 'Friendly'; }

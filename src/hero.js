@@ -2,6 +2,7 @@
 import { THREE, slimShadow, coarse, merge } from './geo.js';
 import { toon, U } from './materials.js';
 import { ITEMS } from './items.js';
+import * as KIT from './gear.js';
 import { lerp, clamp, sat, TAU } from './util.js';
 import { march } from './physics.js';
 import * as M from './tiny.js';
@@ -14,7 +15,7 @@ class Bones extends THREE.Skeleton { // hidden pieces shrink to nothing
 export class Hero {
   constructor(scene) {
     this.root = new THREE.Group(); this.root.scale.x = -1; scene.add(this.root); // made facing us, so it is mirrored
-    const body = toon({ kind: 'tiny', vc: 1, dyn: 1, trans: 1, spec: 0.5, rim: 0.7, snow: false }), sh = toon({ kind: 'plain', vc: 1, dyn: 1, det: 1, spec: 1.4, gloss: 60, rim: 0.4, snow: false }), lf = toon({ kind: 'leaf', vc: 1, dyn: 1, det: 2, trans: 0.8, spec: 0.3, side: THREE.DoubleSide, snow: false }); this.mats = { body, sh, lf, gear: toon({ kind: 'plain', vc: 1, dyn: 1, det: 1, spec: 0.2, gloss: 16, rim: 0.5, snow: false }) };
+    const body = toon({ kind: 'tiny', vc: 1, dyn: 1, trans: 1, spec: 0.5, rim: 0.7, snow: false }), sh = toon({ kind: 'plain', vc: 1, dyn: 1, det: 1, spec: 1.4, gloss: 60, rim: 0.4, snow: false }), lf = toon({ kind: 'leaf', vc: 1, dyn: 1, det: 2, trans: 0.8, spec: 0.3, side: THREE.DoubleSide, snow: false }); this.mats = { body, sh, lf, gear: toon({ kind: 'plain', vc: 1, dyn: 1, det: 1, spec: 0.2, gloss: 16, rim: 0.5, snow: false }), kit: toon({ kind: 'gear', vc: 1, dyn: 1, side: THREE.DoubleSide, det: 1.2, spec: 0.5, rim: 0.6, snow: false }) };
     const mk = (g, p) => { const o = new THREE.Mesh(g, body); (p || this.root).add(o); return o; }, at = (p, x, y, z) => { const g = new THREE.Group(); g.position.set(x, y, z); p.add(g); return g; };
     // a piece of skin shared by several joints: each gets its own hook, and the matrix that takes the sculpted shape to that joint
     const skins = [], I = () => new THREE.Matrix4(), mv = (x, y, z) => I().makeTranslation(x, y, z), skin = (g, js) => { const h = js.map(([o]) => at(o, 0, 0, 0)); skins.push({ g, h, inv: js.map((j) => j[1]) }); return h; };
@@ -40,13 +41,15 @@ export class Hero {
     a.set(g.index.array); a.set(l[0], q); a.set(l[1], q + l[0].length); g.setIndex(new THREE.BufferAttribute(a, 1)); this.near = [[0, m], [q, l[0].length], [q + l[0].length, l[1].length]]; // close; a few steps away, with the small things whole (eyes, lashes, freckles, stitches); far
   }
   blank() { return { hy: 0, hx: 0, hz: 0, hp: 0, hr: 0, hw: 0, cx: 0, cy: 0, cz: 0, nx: 0, ny: 0, tw: 0.3, hL: V(-0.32, 0.62, 0.04), hR: V(0.32, 0.62, 0.04), fL: V(-0.11, 0, 0), fR: V(0.11, 0, 0), pL: 0, pR: 0, eL: V(-0.5, -0.4, -0.7), eR: V(0.5, -0.4, -0.7), kL: V(-0.1, 0, 1), kR: V(0.1, 0, 1), gx: 0, gy: 0, gz: 0, up: 0.06, fist: 0 }; }
-  model(id) { let m = this.models[id]; if (!m) { const g = ITEMS[id].m(), lit = id === 'lantern'; m = this.models[id] = new THREE.Mesh(g, lit ? toon({ kind: 'plain', vc: 1, dyn: 1, emis: '#a85a10', emisK: 0.7, side: THREE.DoubleSide, snow: false }) : ['glider', 'puffseed', 'leaf'].includes(id) ? this.mats.lf : toon({ kind: 'plain', vc: 1, dyn: 1, side: THREE.DoubleSide, det: 1.2, spec: 0.35, rim: 0.6, snow: false })); m.castShadow = true; } return m; }
-  hold(id) { if (this.heldId === id) return; this.heldId = id; this.grip.clear(); if (id && ITEMS[id] && ITEMS[id].k === 'tool' && id !== 'glider') { const m = this.model(id); m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); m.scale.setScalar(id === 'rope' ? 0.55 : id === 'lantern' ? 0.62 : id === 'whistle' ? 0.35 : 0.92); if (id === 'lantern') m.position.y = -0.53; else if (id === 'rope') m.position.set(0, -0.16, 0); else m.position.y = id === 'staff' || id === 'cstaff' ? -0.8 : -0.62; this.grip.add(m); } }
+  model(id) { let m = this.models[id]; if (!m) { m = this.models[id] = id === 'bow' ? new THREE.Mesh(KIT.bow(), this.mats.kit) : new THREE.Mesh(ITEMS[id].m(), ['puffseed', 'leaf'].includes(id) ? this.mats.lf : this.mats.kit); m.castShadow = true; if (id === 'bow') { const g = new THREE.CylinderGeometry(0.0065, 0.0065, 1, 5).translate(0, 0.5, 0), c = new Float32Array(g.attributes.position.count * 3).fill(0.8); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); m.str = [KIT.BOW.top, KIT.BOW.low].map((p) => { const q = new THREE.Mesh(g, this.mats.kit); q.position.set(...p); m.add(q); return q; }); m.nock = new THREE.Mesh(KIT.arrow(), this.mats.kit); m.add(m.nock); } } return m; }
+  // the string runs from both tips to the fingers
+  string(m, pull, on) { const z = KIT.BOW.top[2] - 0.4 * pull; for (const q of m.str) { D.set(0, 0, z).sub(q.position); const l = D.length(); q.scale.set(1, l, 1); q.quaternion.setFromUnitVectors(Y.set(0, 1, 0), D.divideScalar(l)); } m.nock.visible = on; m.nock.position.set(0.035, 0, z + 0.49); return z; }
+  hold(id) { if (this.heldId === id) return; this.heldId = id; this.grip.clear(); if (id && ITEMS[id] && ITEMS[id].k === 'tool' && id !== 'glider') { const m = this.model(id); m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); m.scale.setScalar(id === 'rope' ? 0.55 : id === 'lantern' ? 0.6 : id === 'whistle' ? 0.35 : 0.92); if (id === 'lantern') m.position.y = -0.69; else if (id === 'bow') this.string(m, 0, false); else if (id === 'rope') m.position.set(0, -0.16, 0); else m.position.y = id === 'staff' || id === 'cstaff' ? -0.8 : -0.62; this.grip.add(m); } }
   wear(eq) {
-    for (const [slot, id] of Object.entries({ head: 'helm', face: 'mask', body: 'vest' })) {
-      const want = eq[slot] === id; if (want && !this.gear[id]) { const m = this.gear[id] = new THREE.Mesh(id === 'vest' ? M.vestGeo() : id === 'mask' ? M.maskGeo() : M.helmGeo(), id === 'mask' ? this.mats.sh : this.mats.gear); m.castShadow = true; (id === 'vest' ? this.chest : this.head).add(m); } if (this.gear[id]) this.gear[id].visible = want;
+    for (const [slot, id, on, make, mat] of [['head', 'helm', 'head', M.helmGeo, 'gear'], ['head', 'cap', 'head', KIT.cap, 'kit'], ['face', 'mask', 'head', M.maskGeo, 'sh'], ['body', 'vest', 'chest', M.vestGeo, 'gear'], ['back', 'pack', 'chest', KIT.backpack, 'kit'], ['arm', 'shield', 'root', KIT.shield, 'kit']]) {
+      const want = eq[slot] === id; if (want && !this.gear[id]) { const m = this.gear[id] = new THREE.Mesh(make(), this.mats[mat]); m.castShadow = true; if (mat === 'kit') slimShadow(m, id === 'shield' ? 0.07 : 0.035); if (id === 'shield') m.scale.setScalar(0.47); this[on].add(m); } if (this.gear[id]) this.gear[id].visible = want;
     }
-    for (const s of 'LR') { const on = this.sole[s].visible = eq.feet === 'boots'; this.toes[s].scale.set(on ? 0.75 : 1, 1, on ? 0.72 : 1); this.toes[s].position.y = on ? 0.02 : 0; } this.top.visible = this.tuft.visible = eq.head !== 'helm';
+    for (const s of 'LR') { const on = this.sole[s].visible = eq.feet === 'boots'; this.toes[s].scale.set(on ? 0.75 : 1, 1, on ? 0.72 : 1); this.toes[s].position.y = on ? 0.02 : 0; } this.top.visible = this.tuft.visible = !eq.head; this.worn = eq;
   }
 
   // fewer triangles as the camera backs off
@@ -80,6 +83,8 @@ export class Hero {
     // actions layered on top
     if (pl.carry && (s === 'ground' || s === 'air')) { const r = pl.carry.r; T.up = 0.09; if (r < 0.5) { const q = Math.min(0.24, r * 0.8); T.hL.set(-q, 0.9, 0.2 + r * 0.6); T.hR.set(q, 0.9, 0.2 + r * 0.6); T.cx -= 0.08; } else { T.hL.set(-0.36, 1.6, 0.06); T.hR.set(0.36, 1.6, 0.06); T.eL.set(-1, 0.1, 0); T.eR.set(1, 0.1, 0); T.nx = 0.08; } } // small things in front, big ones overhead
     if (pl.block && (s === 'ground' || s === 'air')) { T.hR.set(0.22, 0.92, 0.4); T.hL.set(-0.2, 1.02, 0.4); T.gx = 0.2; T.gz = 1.45; T.cx += 0.1; T.hy -= 0.06; k = 24; }
+    if (pl.block && this.worn?.arm && (s === 'ground' || s === 'air')) { T.hL.set(-0.1, 0.86, 0.34); T.eL.set(-1, -0.5, -0.1); T.hR.set(0.36, 0.72, 0.06); T.gx = 0.5; T.gz = 0.1; T.hy -= 0.05; }
+    if (pl.draw > 0) { const q = clamp(pl.pitch, -0.9, 0.9), u = Math.min(1, pl.draw * 1.3), z = 0.92 * (-0.17 - 0.4 * u); T.up = 0; T.hR.set(0.07, 1.06 - Math.sin(q) * 0.36, 0.05 + Math.cos(q) * 0.36); T.gx = q; T.gz = 0; T.hL.copy(T.hR).add(TV.set(-0.02, -Math.sin(q) * z, Math.cos(q) * z)); T.eR.set(1, -0.3, -0.2); T.eL.set(-1, 0.25, -0.3); T.cy = 0; T.hw = 0; T.nx = q * 0.5; T.cz = 0; k = 26; }
     if (pl.atk > 0) { const u = 1 - pl.atk, c = pl.combo % 3, e = u < 0.28 ? u / 0.28 : 1, h = u < 0.28 ? 0 : sat((u - 0.28) / 0.3), z = h * h * (3 - 2 * h); if (c === 0) { T.hR.set(lerp(0.42, -0.24, z), lerp(1.22, 0.62, z), lerp(-0.12, 0.44, z) + Math.sin(z * 3.1) * 0.2); T.gx = lerp(-0.5, 2.0, z); T.gz = lerp(-0.7, 0.7, z); T.cy = lerp(-0.6, 0.55, z); } else if (c === 1) { T.hR.set(lerp(-0.26, 0.5, z), lerp(0.9, 0.86, z), lerp(0.26, 0.2, z) + Math.sin(z * 3.1) * 0.24); T.gx = 1.5; T.gz = lerp(1.5, -1.3, z); T.cy = lerp(0.6, -0.55, z); } else { T.hR.set(0.16, lerp(1.66, 0.5, z), lerp(-0.05, 0.46, z)); T.hL.set(-0.02, lerp(1.6, 0.42, z), lerp(-0.05, 0.42, z)); T.gx = lerp(-0.8, 2.2, z); T.cx = lerp(-0.3, 0.55, z); T.hy -= z * 0.14; } k = 34 * e + 6; }
     if (pl.eat > 0) { T.hR.set(0.08, 1.2 + Math.sin(t * 18) * 0.03, 0.36); T.hL.set(-0.08, 1.13, 0.34); T.nx = 0.12; }
     if (pl.throwT > 0) { const u = 1 - pl.throwT; T.hR.set(0.3, lerp(1.6, 0.9, u), lerp(-0.2, 0.55, u)); T.cy = lerp(-0.5, 0.4, u); k = 30; }
@@ -99,16 +104,24 @@ export class Hero {
     const low = Math.min(this.foot[0].on, this.foot[1].on, 0); if (plant) { this.hips.position.y += low * 0.8; R.updateMatrixWorld(true); }
     const J = this.limb; const leg = (s, f, p, k, w, x) => { const h = A.set(x, -0.02, 0).applyMatrix4(this.hips.matrixWorld).applyMatrix4(IM), e = B.set(f.x, f.y + this.foot[w].on + ANKLE, f.z); this.two(J['t' + s], J['s' + s], h, e, LEG, LEG, k); const b = J['b' + s]; b.position.copy(e); b.rotation.set(p, x < 0 ? -P.tw : P.tw, 0, 'YXZ'); if (!plant) { b.quaternion.copy(J['s' + s].quaternion).multiply(HALF).multiply(Q1.setFromAxisAngle(A.set(1, 0, 0), 0.12 + p * 0.5)); } }; leg('L', P.fL, P.pL, P.kL, 0, -0.078); leg('R', P.fR, P.pR, P.kR, 1, 0.078);
     const arm = (s, h, e, x) => { const o = A.set(x, SHY, 0).applyMatrix4(this.chest.matrixWorld).applyMatrix4(IM); this.two(J['a' + s], J['f' + s], o, B.copy(h).setY(h.y + P.up), ARM, FORE, e); return B; }; const hl = arm('L', P.hL, P.eL, -SHX); this.handL = (this.handL || V()).copy(hl); const hr = arm('R', P.hR, P.eR, SHX); this.grip.position.copy(hr).add(TV.set(-0.03, 0, 0).applyQuaternion(J.fR.quaternion)); for (const [h, on] of [[this.hand.L, P.fist > 0.5], [this.hand.R, P.fist > 0.5 || this.grip.children.length > 0]]) h.forEach((v, i) => v.forEach((o) => (o.visible = !!i === on))); this.grip.rotation.set(P.gx, 0, P.gz);
+    if (this.heldId === 'bow') this.string(this.models.bow, pl.draw > 0 ? Math.min(1, pl.draw * 1.3) : 0, pl.draw > 0);
+    this.shieldAt(pl, dt);
     if (this.heldId === 'lantern') this.grip.rotation.set(Math.sin(t * 2.4) * 0.08 + sp * 0.01, 0, Math.sin(t * 1.9) * 0.07);
     // face and cloth
     this.blink -= dt; if (this.blink < 0) this.blink = 1.6 + Math.random() * 4; const bl = pl.state === 'ko' || pl.sleeping ? 0.08 : this.blink < 0.12 ? 0.12 : 1; for (const e of this.eyes) e.scale.y = lerp(e.scale.y, bl, 0.55); const wow = pl.v.y < -16 && pl.state === 'air' ? 1 : 0; this.gasp.visible = !!wow;
     // the curl on top lags behind every step, landing and gust
     const w = clamp(sp / 14 + Math.abs(pl.v.y) * 0.04, 0, 1.3), c = this.curl, hy = this.hips.position.y + pl.p.y, up = clamp((hy - (c.y ?? hy)) / Math.max(dt, 0.004), -14, 14), wd = U.uWind.value; c.y = hy; const h = Math.min(dt, 0.04); c.vx += (-c.x * 190 - c.vx * 9 - up * 5 - w * 26 + Math.sin(t * 2.3) * (1.5 + wd.z * 5)) * h; c.vz += (-c.z * 190 - c.vz * 9 + pl.turn * 14 + Math.sin(t * 1.7 + 1) * (1.5 + wd.z * 4)) * h; c.x = clamp(c.x + c.vx * h, -0.35, 0.3); c.z = clamp(c.z + c.vz * h, -0.3, 0.3); this.tuft.rotation.set(c.x, 0, c.z);
   }
+  // the shield rides on the left forearm, swings round in front to block, and goes on the back when both hands are busy
+  shieldAt(pl, dt) {
+    const m = this.gear.shield; if (!m || !m.visible) return; const s = pl.state, back = !['ground', 'air', 'slide', 'roll'].includes(s) || pl.carry || pl.draw > 0 || pl.eat > 0; this.shT = lerp(this.shT || 0, pl.block && !back ? 1 : 0, 1 - Math.exp(-18 * dt));
+    if (back) { this.chest.matrixWorld.decompose(A, Q1, D); m.position.copy(A.set(0, 0.13, this.worn.back ? -0.4 : -0.2).applyMatrix4(this.chest.matrixWorld).applyMatrix4(IM)); m.rotation.set(this.hips.rotation.x + this.chest.rotation.x, Math.PI, 0, 'YXZ'); m.rotation.x *= -1; return; }
+    const e = this.limb.fL.position, h = this.handL, t = this.shT; m.position.set(lerp(e.x, h.x, 0.5) - 0.075 * (1 - t), lerp(e.y, h.y, 0.45) + 0.02, lerp(e.z, h.z, 0.45) + 0.11 * t + 0.02); m.rotation.set(0.06 * Math.sin(this.phase * 2) * (1 - t), lerp(-1.25, 0.1, t), lerp(0.1, 0, t), 'YXZ');
+  }
   two(m1, m2, a, b, l1, l2, pole) { // thigh/shin, arm/forearm
     D.subVectors(b, a); let d = D.length(); const mx = (l1 + l2) * 0.998; if (d > mx) { D.multiplyScalar(mx / d); b.copy(a).add(D); d = mx; } if (d < 0.06) d = 0.06; D.normalize(); const k = clamp((l1 * l1 - l2 * l2 + d * d) / (2 * d), -l1, l1), h = Math.sqrt(Math.max(0, l1 * l1 - k * k)); O.copy(pole).addScaledVector(D, -pole.dot(D)).normalize(); N.copy(a).addScaledVector(D, k).addScaledVector(O, h);
     const put = (m, p, q) => { Y.subVectors(q, p).normalize(); X.crossVectors(Y, O).normalize(); if (X.lengthSq() < 0.5) X.set(1, 0, 0); Z.crossVectors(X, Y); MM.makeBasis(X, Y, Z); m.position.copy(p); m.quaternion.setFromRotationMatrix(MM); }; put(m1, a, N); put(m2, N, b);
   }
-  firstPerson(on) { this.head.visible = !on; this.chest.visible = !on; this.hips.visible = !on; for (const k of ['aL', 'aR', 'tL', 'tR', 'sL', 'sR', 'bL', 'bR']) this.limb[k].visible = !on; }
+  firstPerson(on) { if (this.gear.shield) this.gear.shield.visible = !!this.worn?.arm && !on; this.head.visible = !on; this.chest.visible = !on; this.hips.visible = !on; for (const k of ['aL', 'aR', 'tL', 'tR', 'sL', 'sR', 'bL', 'bR']) this.limb[k].visible = !on; }
 }
 const A = V(), B = V(), D = V(), O = V(), N = V(), X = V(), Y = V(), Z = V(), Q1 = new THREE.Quaternion(), HALF = new THREE.Quaternion(0, 0, 1, 0), MM = new THREE.Matrix4(), IM = new THREE.Matrix4();

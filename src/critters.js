@@ -32,7 +32,7 @@ export function initCritters(scene, fx, Q) {
   CUTE = (det, o) => toon({ kind: 'cute', vc: 1, dyn: 1, cam: 1, det, spec: 0.8, gloss: 24, rim: 0.2, trans: 0.4, side: THREE.DoubleSide, snow: false, ...o }); const SMALL = CUTE(1), BIG = CUTE(0.62);
   const P = (g, m, cap, cast) => new Pool(m.isShaderMaterial ? fx : scene, g, m, cap, cast);
   // every sculpted part comes close up, middling and far away
-  const lay = (pool, parts, m, near, mid, skip) => { for (const k in parts) { const q = parts[k]; if (q.hi.index.count > 15000) console.warn(k + ' is too detailed', q.hi.index.count / 3); pool[k] = P(q.hi, m, near, !skip?.test(k)); pool[k + 'L'] = P(q.lo, m, mid, !skip?.test(k)); } return pool; };
+  const lay = (pool, parts, m, near, mid, skip) => { for (const k in parts) { const q = parts[k]; if (q.hi.index.count > 15000) console.warn(Object.keys(parts) + ': ' + k + ' is too detailed', q.hi.index.count / 3); pool[k] = P(q.hi, m, near, !skip?.test(k)); pool[k + 'L'] = P(q.lo, m, mid, !skip?.test(k)); } return pool; };
   const def = (id, o) => { MODEL[id] = { id, h: 4, parts: [], legs: [], ant: [], ...o }; };
   // ANT --------------------------------------------------------------------
   const aP = ant(), aH = antFuzz(), pAnt = lay({ l1: P(aP.legs.l1, SMALL, 1500), l2: P(aP.legs.l2, SMALL, 1500), l3: P(aP.legs.l3, SMALL, 1500), foot: P(aP.legs.foot, SMALL, 1500), n1: P(aP.feel.n1, SMALL, 340), n2: P(aP.feel.n2, SMALL, 340), hairH: P(aH.hairH, HAIR, 16, false), hairG: P(aH.hairG, HAIR, 16, false), leaf: P(leafCarry(), SMALL, 60), seed: P(paint(ball(2.2, 14, 10), '#e0b050'), SOFT, 60) }, { head: aP.head, body: aP.body, gas: aP.gas }, SMALL, 40, 160);

@@ -17,7 +17,7 @@ export function waterMat(env, Q) {
     vec3 posAt(vec2 uv,float d){ vec4 c=uPI*vec4(uv*2.-1.,d*2.-1.,1.); return c.xyz/c.w; }
     float hgt(vec2 p,vec2 fl){ float a=texture2D(uNoise,p*.031-fl*uTime*.055+vec2(uTime*.006,uTime*.004)).r; float b=texture2D(uNoise,p*.083-fl*uTime*.13-vec2(uTime*.009,0.)).r; float c=texture2D(uNoise,p*.21-fl*uTime*.3).a; return a*1.5+b*.62+c*.16*(1.+uWet*2.); }
     void main(){ FX_DEPTH vec3 V=normalize(cameraPosition-vW); float dist=length(cameraPosition-vW); bool under=!gl_FrontFacing; if(cameraPosition.y>vW.y) under=false;
-      float e=.35+dist*.004; vec2 p=vW.xz; float h0=hgt(p,vF),hx=hgt(p+vec2(e,0.),vF),hz=hgt(p+vec2(0.,e),vF); float amp=(.17+vFo*1.1+length(vF)*.12+uWind.z*.05)/(1.+dist*.008); vec3 N=normalize(vec3((h0-hx)/e*amp,1.,(h0-hz)/e*amp));
+      float e=.35+dist*.004; vec2 p=vW.xz; float h0=hgt(p,vF),hx=hgt(p+vec2(e,0.),vF),hz=hgt(p+vec2(0.,e),vF); float amp=(.17+max(vFo,0.)*1.1+length(vF)*.12+uWind.z*.05)/(1.+dist*.008); vec3 N=normalize(vec3((h0-hx)/e*amp,1.,(h0-hz)/e*amp));
       vec2 off=N.xz*vec2(.55,.8)/(1.+dist*.02)*.16; vec2 ruv=clamp(suv+off,.002,.998); float rz=sceneZ(ruv); if(rz<fz){ ruv=suv; rz=sz; }
       vec3 scene=texture2D(tScene,ruv).rgb; float thick=max(rz-fz,0.); float vth=thick*mix(1.,max(V.y,.12),.7);
       if(under){ vec3 R=refract(-V,-N,1.33); float f=length(R)>.5?1.:0.; vec3 c=mix(uDeep*.55*(uAmbSky+.1),scene*vec3(.75,1.,1.),f); c+=uSunCol*pow(max(dot(R,uSunDir),0.),18.)*.5*f; float cz=texture2D(uNoise,p*.05+uTime*.02).g; c+=uSunCol*vec3(.4,.8,.8)*pow(1.-cz,4.)*.12; gl_FragColor=vec4(c,1.); return; }
@@ -30,9 +30,13 @@ export function waterMat(env, Q) {
       #endif
       c=mix(c,sky,fr); vec3 Hh=normalize(V+uSunDir); float sp=pow(max(dot(N,Hh),0.),420.); c+=uSunCol*sp*3.2*(1.-uUnder); float gl=pow(max(dot(N,Hh),0.),60.); c+=uSunCol*gl*.12*(1.-uUnder);
       float fl=length(vF); vec2 fd=fl>.2?vF/fl:vec2(1.,0.); vec2 q=vec2(dot(p,vec2(-fd.y,fd.x))*.085,dot(p,fd)*.02); float fn=texture2D(uNoise,p*.11-vF*uTime*.1).a, fn2=texture2D(uNoise,q-vec2(0.,uTime*.03*fl)).r, fn3=texture2D(uNoise,q*2.7+.4-vec2(0.,uTime*.11*fl)).a;
-      float edge=1.-smoothstep(.0,.55+fn*.7,vth); float foam=edge*smoothstep(.40,.62,fn*.6+fn2*.5)*.7; foam=max(foam,vFo*smoothstep(.52,.78,fn2*.45+fn3*.55+vFo*.16)); foam=max(foam,min(fl,1.)*.5*smoothstep(.70,.86,fn2*.55+fn3*.5));
+      float edge=vFo<0.?0.:1.-smoothstep(.0,.55+fn*.7,vth); float foam=edge*smoothstep(.40,.62,fn*.6+fn2*.5)*.7; foam=max(foam,max(vFo,0.)*smoothstep(.52,.78,fn2*.45+fn3*.55+vFo*.16)); foam=max(foam,min(fl,1.)*.5*smoothstep(.70,.86,fn2*.55+fn3*.5));
       c=mix(c,vec3(.95,1.,1.)*(uAmbSky*.75+uSunCol*.28),clamp(foam,0.,1.)*.88); c=applyHaze(c,vW); if(uUnder>.5) c*=.9; float a=smoothstep(0.,.35,thick); gl_FragColor=vec4(mix(texture2D(tScene,suv).rgb,c,max(a,foam*.6)),1.); }` });
 }
+// a falling sheet of water: uv.x across, uv.y from the lip (0) to the pool (1)
+export const fallMat = () => fxMat({ dw: false,
+  vs: 'varying vec2 vU; varying vec3 vW; void main(){ vU=uv; vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }',
+  fs: `varying vec2 vU; varying vec3 vW; void main(){ FX_DEPTH float s=texture2D(uNoise,vec2(vU.x*.9,vU.y*.3-uTime*.42)).r, s2=texture2D(uNoise,vec2(vU.x*2.3+.3,vU.y*.42-uTime*.75)).a, st=smoothstep(.38,.72,s*.55+s2*.45); vec3 lit=uAmbSky*.42+uSunCol*.09; vec3 c=mix(vec3(.03,.36,.52),vec3(.4,.82,.98),st)*lit; float n=texture2D(uNoise,vW.xz*.09+vec2(0.,-uTime*.5)+vW.y*.05).a, fo=max(smoothstep(.84,1.1,vU.y+n*.3-.1),1.-smoothstep(0.,.09,vU.y)); c=mix(c,vec3(1.)*lit*1.05,clamp(fo*.9,0.,1.)); float ed=min(vU.x,1.-vU.x), a=(.62+.36*st)*smoothstep(0.,.07,ed+n*.03); a=max(a,fo*.9*smoothstep(0.,.05,ed)); a*=1.-smoothstep(1.,1.6,vU.y+n*.3); if(a<.02) discard; gl_FragColor=vec4(applyHaze(c,vW),a); }` });
 function geoFrom(pos, flow, foam, idx) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aFlow', new THREE.Float32BufferAttribute(flow, 2)); g.setAttribute('aFoam', new THREE.Float32BufferAttribute(foam, 1)); g.setIndex(idx); g.computeBoundingSphere(); return g; }
 export function waterMeshes(mat) {
   const out = []; { const pos = [], fl = [], fo = [], idx = [], K = 9, n = STREAM.length; const foamB = STREAM.map((p, i) => { let f = 0; for (let j = -3; j <= 0; j++) f = Math.max(f, (STREAM[i + j]?.fall || 0) * (1 + j / 4)); return f; });

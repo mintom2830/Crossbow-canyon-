@@ -1,6 +1,6 @@
 // Streams vegetation tiles in rings around the camera and gives nearby plants real collision.
 import * as THREE from 'three';
-import { SP, MAT, bladeCurve, stemC } from './flora.js';
+import { SP, MAT, KIN, bladeCurve, stemC } from './flora.js';
 import { windDepth, toon, noiseAt } from './materials.js';
 import { height, trailEdge, trackAt, wildAt, LANE, TRAILS, streamAt, shore, regW, boxW, R, HILL, CRAG, RAIL, PIT, MOUND, ST, BEDS } from './layout.js';
 import { hasCave, cave } from './caves.js';
@@ -10,7 +10,16 @@ import { rng, hash2, n2, smooth, sat, lerp, hyp, TAU } from './util.js';
 
 const E = {}, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), QY = new THREE.Quaternion(), EU = new THREE.Euler(), P = new THREE.Vector3(), SC = new THREE.Vector3();
 export const BLOCKS = []; // {x,z,r} landmark footprints with no wild plants
-export const blocked = (x, z, p = 0) => { for (const b of BLOCKS) if (b.x0 !== undefined ? x > b.x0 - p && x < b.x1 + p && z > b.z0 - p && z < b.z1 + p : (x - b.x) * (x - b.x) + (z - b.z) * (z - b.z) < (b.r + p) * (b.r + p)) return true; return false; };
+const inside = (b, x, z, p) => (b.x0 !== undefined ? x > b.x0 - p && x < b.x1 + p && z > b.z0 - p && z < b.z1 + p : (x - b.x) * (x - b.x) + (z - b.z) * (z - b.z) < (b.r + p) * (b.r + p));
+const CL = 96, PAD = 10; let grid = null, gn = -1; // footprints sorted into squares, because every plant asks
+export const reblock = () => { gn = -1; };
+export function blocked(x, z, p = 0) {
+  if (p > PAD) { for (const b of BLOCKS) if (inside(b, x, z, p)) return true; return false; }
+  if (gn !== BLOCKS.length) { grid = new Map(); gn = BLOCKS.length; for (const b of BLOCKS) { const X0 = b.x0 ?? b.x - b.r, X1 = b.x1 ?? b.x + b.r, Z0 = b.z0 ?? b.z - b.r, Z1 = b.z1 ?? b.z + b.r; for (let i = Math.floor((X0 - PAD) / CL); i <= Math.floor((X1 + PAD) / CL); i++) for (let k = Math.floor((Z0 - PAD) / CL); k <= Math.floor((Z1 + PAD) / CL); k++) { const q = i * 4096 + k, l = grid.get(q); if (l) l.push(b); else grid.set(q, [b]); } } }
+  const l = grid.get(Math.floor(x / CL) * 4096 + Math.floor(z / CL)); if (l) for (const b of l) if (inside(b, x, z, p)) return true; return false;
+}
+// the short grass between a house and its path: [x, z, X, Z, r]. Only small plants grow here, so the front door can be seen.
+export const LAWNS = [], mown = (x, z) => { for (const l of LAWNS) { const m = (l[0] + l[2]) / 2, k = (l[1] + l[3]) / 2; if (Math.abs(x - m) > l[5] || Math.abs(z - k) > l[5]) continue; const dx = l[2] - l[0], dz = l[3] - l[1], t = Math.max(0, Math.min(1, ((x - l[0]) * dx + (z - l[1]) * dz) / (dx * dx + dz * dz || 1))); if (Math.hypot(x - l[0] - dx * t, z - l[1] - dz * t) < l[4]) return true; } return false; };
 function envAt(x, z) {
   // E.e: how far outside the nearest path (below 0 is on it); E.sd, E.pd: the same for the stream and the ponds
   E.x = x; E.z = z; E.e = trailEdge(x, z); E.w = E.e < 60 ? wildAt(x, z) : 0; const s = streamAt(x, z); E.sd = s.d > 1e8 ? 99 : s.d - s.w; E.pd = Math.min(160, shore(x, z).d); E.hd = hyp(x - HILL.x, z - HILL.z) / HILL.r;
@@ -23,7 +32,7 @@ const pick = (r, l) => { let t = 0; for (let i = 1; i < l.length; i += 2) t += l
 
 // --- what grows where -------------------------------------------------------
 function giant(e, r, put) {
-  const { x, z } = e; if (e.no || blocked(x, z, 6)) return; const c = n2(x * 0.011, z * 0.011) * 0.6 + n2(x * 0.034 + 5, z * 0.034) * 0.4, a = r();
+  const { x, z } = e; if (e.no || blocked(x, z, 6) || mown(x, z)) return; const c = n2(x * 0.011, z * 0.011) * 0.6 + n2(x * 0.034 + 5, z * 0.034) * 0.4, a = r();
   if (e.bed > 0.5) { if (r() < 0.95) { const k = Math.floor((x + 3000) / 150) + Math.floor((z + 3000) / 110) * 3, F = ['tulipR', 'lavender', 'rose', 'tulipP', 'sunflower', 'tulipY', 'daisy']; put(F[(k + (r() < 0.12 ? 1 : 0)) % 7], x, z, F[k % 7] === 'sunflower' ? 130 + r() * 60 : 55 + r() * 45); } return; }
   if (e.farm > 0.5) { if (e.e < 26) return; const row = Math.round((x - 30) / 120), rx = 30 + row * 120, zz = Math.round(z / 46) * 46; if (Math.abs(x - rx) < 60 && r() < 0.62) { const k = ((row % 5) + 5) % 5, id = ['pumpkin', 'carrot', 'cabbage', 'tomato', 'corn'][k]; put(id, rx + (r() - 0.5) * 6, zz + (r() - 0.5) * 8, [58, 78, 52, 105, 165][k] * (0.75 + r() * 0.45), 0, `f${row},${zz}`); } return; }
   if (e.e < 38 && e.w > 0.5 && e.sd > 6 && e.pd > 6 && e.hd > 1.15 && r() < 1.03 - Math.max(0, e.e) * 0.008) return bank(e, r, put);
@@ -65,14 +74,14 @@ function verge(e, r, put) { // small things on and beside the path
     else if (a > 0.985) put('dry', x, z, 4 + r() * 6); else if (a > 0.978 && d > LANE) put('twig' + (r() * 2 | 0), x, z, 9 + r() * 16); else if (a > 0.95 - side * 0.12 && d > LANE && r() < 0.15 + side) put(r() < 0.75 ? 'gtuft' : 'sorrelL', x, z, 1.8 + r() * (2 + side * 3)); return;
   }
   if (q < 3) { if (a < 0.16) put('peb' + (r() * 4 | 0), x, z, 0.3 + r() * r() * 1.8, 1); else if (a < 0.24) put('gtuft', x, z, 2 + r() * 3); else if (a < 0.28) put('sorrelL', x, z, 2.4 + r() * 2); else if (a < 0.3) put('dry', x, z, 3 + r() * 4); return; }
-  if (a < 0.17 + c * 0.16) put(r() < 0.45 ? 'sorrel' : 'sorrelL', x, z, 3.8 + r() * 4.6); else if (a < 0.38) put('gtuft', x, z, 3 + r() * r() * 9); else if (a < 0.4 + Math.max(0, -c) * 0.07) put('shS', x, z, 4 + r() * 4.5); else if (a < 0.47) put('peb' + (r() * 4 | 0), x, z, 0.5 + r() * r() * 2.6, 1); else if (a < 0.5) put('dry', x, z, 4 + r() * 5); else if (a < 0.525) put('twig' + (r() * 2 | 0), x, z, 12 + r() * 18); else if (a < 0.545) put('violet', x, z, 3 + r() * 2.4); else if (a < 0.6) put('fern', x, z, 5 + r() * 7);
+  if (a < 0.17 + c * 0.16) put(r() < 0.45 ? 'sorrel' : 'sorrelL', x, z, 3.8 + r() * 4.6); else if (a < 0.38) put('gtuft', x, z, 3 + r() * r() * 9); else if (a < 0.4 + Math.max(0, -c) * 0.07) put('shS', x, z, 4 + r() * 4.5); else if (a < 0.47) put('peb' + (r() * 4 | 0), x, z, 0.5 + r() * r() * 2.6, 1); else if (a < 0.5) put('dry', x, z, 4 + r() * 5); else if (a < 0.525) put('twig' + (r() * 2 | 0), x, z, 12 + r() * 18); else if (a < 0.545) put('violet', x, z, 3.4 + r() * 2.6); else if (a < 0.556) put('dewleaf', x, z, 7 + r() * 5); else if (a < 0.6) put('fern', x, z, 5 + r() * 7);
 }
 // fallen branches lying on the paths, to bounce over or steer around
 const ACROSS = new Map(); TRAILS.forEach((p, k) => { const r = rng(k * 71 + 5); let s = 60 + r() * 60; while (s < p.len - 40) { let i = 1; while (p.s[i] < s) i++; const a = p[i - 1], b = p[i], t = (s - p.s[i - 1]) / (p.s[i] - p.s[i - 1]), l = p.s[i] - p.s[i - 1], o = r() < 0.4 ? 0 : (r() - 0.5) * 1.5 * p.w, x = lerp(a[0], b[0], t) - (b[1] - a[1]) / l * o, z = lerp(a[1], b[1], t) + (b[0] - a[0]) / l * o; if (wildAt(x, z) > 0.5) { const q = Math.floor(x / 128) + ',' + Math.floor(z / 128); let L = ACROSS.get(q); if (!L) ACROSS.set(q, L = []); L.push({ sp: 'log' + (r() * 2 | 0), x, z, s: 24 + r() * 13, key: `t${k}_${Math.round(s)}`, yaw: Math.atan2(-(b[1] - a[1]), b[0] - a[0]) + Math.PI / 2 + (r() - 0.5) * (Math.abs(o) > 14 ? 2.6 : 0.5) }); } s += 80 + r() * 130; } });
 const sight = (x, z) => { if (z > 104 || z < -190) return false; const d = Math.max(0, 84 - z), a = x / (d + 6); return hyp(x, z - 78) < 64 || (a > -0.62 && a < 0.66 && d < 215 && !(a > 0.42 && d > 150)); }; // keep the opening vista open
 function blades(e, r, put, k, h, n0) { if (sight(e.x, e.z)) { if (hyp(e.x, e.z - 78) > 60 && r() < 0.3 && e.sd > 12) put('daisy', e.x, e.z, 14 + r() * 16); return; } const n = n0 || 3 + (r() * 4 | 0), a0 = r() * TAU; for (let i = 0; i < n; i++) { const a = a0 + i / n * TAU + r() * 0.8, d = 1.5 + r() * 4.5, s = h * k * (0.6 + r() * 0.95); put('blade' + pick(r(), [0, 3, 1, 4, 2, 3, 3, 1.6]), e.x + Math.cos(a) * d, e.z + Math.sin(a) * d, s, 0, null, -a + (r() - 0.5) * 0.5, 0.05 + r() * 0.16); } }
 function mid(e, r, put) {
-  const { x, z } = e; if (e.no || blocked(x, z, 2)) return; const a = r(), c = n2(x * 0.03 + 40, z * 0.03);
+  const { x, z } = e; if (e.no || blocked(x, z, 2)) return; const a = r(), c = n2(x * 0.03 + 40, z * 0.03); if (mown(x, z)) { if (e.e > 3 && e.lawn < 0.5) { if (a < 0.16) put('gtuft', x, z, 1.6 + r() * 1.8); else if (a < 0.24) put('peb' + (r() * 4 | 0), x, z, 0.4 + r() * 1.4, 1); else if (a < 0.28) put('white', x, z, 1.4 + r()); } else if (e.lawn > 0.5 && a < 0.8) put('lawn', x, z, 2.6 + r() * 1.4, 0, null, r() * TAU); return; }
   if (e.hd < 1.02) { if (a < 0.1) put('peb' + (r() * 4 | 0), x, z, 0.5 + r() * 1.8, 1); return; }
   if (e.sd < 2.5) { if (e.sd > -9 && a < 0.4) put('peb' + (r() * 4 | 0), x, z, 0.6 + r() * 2.6, 1); return; } if (e.pd < 4) { if (a < 0.14) put('peb' + (r() * 4 | 0), x, z, 1 + r() * 4, 1); return; }
   if (e.e < 35.4 && e.w > 0.5) return verge(e, r, put);
@@ -142,7 +151,7 @@ class Layer {
     if (S.col === 'blade') { let p = at(0, 0); const w = 0.052 * s * 0.42; for (const t2 of [0.28, 0.55, 0.8, 0.97]) { const q = at(...bladeCurve(S.v, t2)); L.push(capsule(p, q, Math.max(0.5, w * (1.05 - t2 * 0.45)), Math.max(0.4, w * (0.8 - t2 * 0.5)), md)); p = q; } }
     else if (S.col === 'flower' || S.col === 'stem') { let p = at(0, 0); for (const t2 of [0.5, 0.94]) { const k = stemC(t2), q = at(k[0], k[1], k[2]); L.push(capsule(p, q, Math.max(0.45, s * 0.014), Math.max(0.4, s * 0.011), md)); p = q; } if (S.hr) L.push(ellipsoid(p[0], p[1] + s * 0.01, p[2], s * S.hr * 0.9, s * 0.035, s * S.hr * 0.9, 0, md)); }
     else if (S.col === 'rock' || S.col === 'peb') { if (s > 0.8) L.push(ellipsoid(x, y, z, s * 0.93, s * 0.72, s * 0.93, 0, md)); }
-    else if (S.col === 'shroom') { const q = S.prof === 0 ? [0.42, 0.8, 0.17] : S.prof === 1 ? [0.31, 0.74, 0.25] : S.prof === 3 ? [0.19, 0.93, 0.08] : [0.55, 0.86, 0.075]; L.push(capsule(at(0, 0), at(0, S.prof === 3 ? 0.84 : 0.66), s * (S.prof === 3 ? 0.03 : 0.1), s * (S.prof === 3 ? 0.025 : 0.08), md)); const p = at(0, q[1]); L.push(ellipsoid(p[0], p[1], p[2], s * q[0], s * q[2], s * q[0], 0, { ...md, bounce: 1 })); }
+    else if (S.col === 'shroom') { const q = S.prof === 0 ? [0.46, 0.79, 0.19] : S.prof === 1 ? [0.355, 0.72, 0.26] : S.prof === 3 ? [0.19, 0.93, 0.08] : [0.55, 0.86, 0.075]; L.push(capsule(at(0, 0), at(0, S.prof === 3 ? 0.84 : 0.66), s * (S.prof === 3 ? 0.03 : 0.13), s * (S.prof === 3 ? 0.025 : 0.1), md)); const p = at(0, q[1]); L.push(ellipsoid(p[0], p[1], p[2], s * q[0], s * q[2], s * q[0], 0, { ...md, bounce: 1 })); if (S.prof < 2) for (const [kx, kz, k] of KIN) { const a = at(kx, 0, kz), t = at(kx, q[1] * k, kz); L.push(capsule(a, t, s * 0.13 * k, s * 0.1 * k, md), ellipsoid(t[0], t[1], t[2], s * q[0] * k, s * q[2] * k, s * q[0] * k, 0, { ...md, bounce: 1 })); } }
     else if (S.col === 'slab') L.push(ellipsoid(x, y, z, s * 0.92, s * 0.33, s * 0.68, yaw, md)); else if (S.col === 'log') { L.push(capsule(at(-0.5, 0), at(0, 0), s * 0.036, s * 0.034, md), capsule(at(0, 0), at(0.5, 0), s * 0.034, s * 0.026, md)); }
     else if (S.col === 'twig') L.push(capsule(at(-0.5, 0.02), at(0.5, 0.02), s * 0.026, s * 0.016, md)); else if (S.col === 'pump') L.push(ellipsoid(x, y + s * 0.37, z, s * 0.52, s * 0.38, s * 0.52, 0, md)); else if (S.col === 'cab') L.push(ellipsoid(x, y + s * 0.32, z, s * 0.5, s * 0.34, s * 0.5, 0, md)); if (it.sp === 'tomato') for (let i = 0; i < 6; i++) { const a = i * 2.1, p = at(Math.cos(a) * 0.16, 0.25 + i * 0.1, Math.sin(a) * 0.16); L.push(ellipsoid(p[0], p[1], p[2], s * 0.095, s * 0.082, s * 0.095, 0, md)); }
     it.sh = L; for (const a of L) t.shapes.push(addShape(a));
