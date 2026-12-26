@@ -32,8 +32,8 @@ export const KIND = { // hp, speed, diet, how it treats strangers, what it drops
   aphid: { n: 'Aphid', hp: 1, sp: 1.6, food: [], drop: { sap: 1 }, note: 'Sips sap all day. Ants farm them, ladybugs eat them.' },
   gurgle: { n: 'Old Gurgle', hp: 90, sp: 20, food: ['crumb'], drop: { crystal: 6, pearl: 3, golden: 0 }, def: 1, dmg: 4, note: 'Something enormous lives in the drains. Fond of crumbs, if you can get close enough.' },
 };
-const COAT = { beetle: [[0.05, 0.12, 0.09], [0.16, 0.06, 0.03], [0.06, 0.05, 0.13]], spider: [[0.16, 0.1, 0.07], [0.09, 0.075, 0.085], [0.22, 0.13, 0.06]] };
-const TEAM = { amber: [0.4, 0.047, 0.016], obsidian: [0.062, 0.018, 0.016] }, NAMES = ['Rusty', 'Pip', 'Clover', 'Bramble', 'Juno', 'Moss', 'Button', 'Acorn', 'Fern', 'Biscuit', 'Tansy', 'Sorrel', 'Nettle', 'Pebble', 'Marlow', 'Thimble', 'Hazel', 'Dot', 'Barley', 'Wren', 'Otto', 'Mallow', 'Ziggy', 'Plum'];
+const COAT = { beetle: [[0.05, 0.12, 0.09], [0.16, 0.06, 0.03], [0.06, 0.05, 0.13]], spider: [[1, 1, 1]] };
+const TEAM = { amber: [0.27, 0.082, 0.026], obsidian: [0.05, 0.036, 0.045] }, NAMES = ['Rusty', 'Pip', 'Clover', 'Bramble', 'Juno', 'Moss', 'Button', 'Acorn', 'Fern', 'Biscuit', 'Tansy', 'Sorrel', 'Nettle', 'Pebble', 'Marlow', 'Thimble', 'Hazel', 'Dot', 'Barley', 'Wren', 'Otto', 'Mallow', 'Ziggy', 'Plum'];
 const FLOW = /^(daisy|dandelion|tulip|rose|lavender|sunflower)/, SHORT = (s) => (s.item ? thin(s) || s.item.sp === 'dry' : s.nocam);
 // amber supply line: meadow → bridge trail → spiral ledge → top hole
 const LINE = (() => { const t = TRAILS[1], l = []; for (let i = 2; i < t.length; i++) { const p = t[i], a = Math.atan2(p[1] - HILL.z, p[0] - HILL.x); if (hyp(p[0] - HILL.x, p[1] - HILL.z) < 214 && a < 2.62) break; l.push(p); } for (let f = -0.09; f < 2.82; f += 0.022) l.push(hillPath(f)); l.push([HILL.x + 5, HILL.z + 3]); return track(l); })();

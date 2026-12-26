@@ -5,7 +5,8 @@
 import { THREE, S, sdfGeo, merge, paint, xf, ball, torus, tube } from './geo.js';
 import { smin, lerp, clamp, TAU } from './util.js';
 import { LIN } from './materials.js';
-import { grad, settle, mark, eyeOn, socket, rod, jointed, hairs } from './ant.js';
+import { grad, settle, mark, eyeOn, rod, jointed, hairs } from './ant.js';
+import { face, CREAM as WARM } from './cute.js';
 
 const RED = LIN('#e0140a'), INK = LIN('#352827'), SKIN = LIN('#4b3b33'), CREAM = LIN('#ffdfb4'), sm = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }, mul = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
 
@@ -48,28 +49,20 @@ function belly(rows, segs) { // overlapping plates, each one bulging a little be
   for (let i = 0; i < n; i++) for (let j = 0; j < segs; j++) { const a = i * segs + j, b = i * segs + (j + 1) % segs; I.push(a, b, a + segs, b, b + segs, a + segs); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(K, 3)); g.setIndex(I); g.computeVertexNormals(); return mark(g, 0.5);
 }
-const body = (q) => { const [a, b, u, v, rg, sg, off] = [[1, 10, 10, 7, 1, 8, 0.09], [2, 16, 18, 12, 2, 14, 0.05], [4, 30, 32, 20, 4, 32, 0.022]][q]; return merge([belly(a, b), mark(paint(xf(ball(1, u, v), [0, 0.4, 4.1], [0, 0, 0], [4.6, 4.45, 2.95]), '#ffffff', (x, y, z) => mul(SKIN, lerp(0.35, 1, sm(3.2, 4.5, z)) * lerp(0.7, 1, sm(-3, 0, y)))), 0.5), patch(collar, [0, 4.3, 5.2], 1.35, 0.7, off, rg, sg, CREAM, 0.5), ...[-1, 1].map((s) => patch(collar, [s * 3.9, 0, 5.7], 1.3, 2.05, off, rg, sg, CREAM, 0.5, s * 0.12))]); };
+const body = (q) => { const [a, b, u, v, rg, sg, off] = [[1, 10, 10, 7, 1, 8, 0.09], [2, 16, 18, 12, 2, 14, 0.05], [4, 30, 32, 20, 4, 32, 0.022]][q]; return merge([belly(a, b), mark(paint(xf(ball(1, u, v), [0, 0.4, 4.1], [0, 0, 0], [4.6, 4.45, 2.95]), '#ffffff', (x, y, z) => mul(SKIN, lerp(0.35, 1, sm(3.2, 4.5, z)) * lerp(0.7, 1, sm(-3, 0, y)))), 0.5)]); };
 
 // --- head, measured from the neck ------------------------------------------------------
-const HEAD = (x, y, z) => smin(S.ell(x, y, z, 0, 0.12, 2, 3, 2.9, 2.75), S.ell(x, y, z, 0, -0.7, 2.85, 2.3, 1.95, 2.3), 0.5), EW = 1.24, EH = 1.5;
-const tone = (x, y, z) => mul(SKIN, lerp(0.45, 1, sm(-0.4, 1.4, z)) * lerp(0.72, 1, sm(-2.6, -0.4, y)));
-const smile = (u) => -0.86 + 0.42 * u * u; // height of the lip line, corner to corner
-function mouth(nu, nv, w, top, c, off) { const P = [], N = [], K = [], I = []; for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) { const u = lerp(-1, 1, i / nu) * w, d = 0.86 * Math.pow(Math.max(0, 1 - u * u / (0.92 * 0.92)), 0.55), v = lerp(top(u), 1, j / nv), q = settle(HEAD, [u * 1.12, smile(u) - d * v, 4.6], off); P.push(...q); N.push(...grad(HEAD, ...q, 0.1)); K.push(...c(u, v)); } for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const a = i * (nv + 1) + j, b = a + nv + 1; I.push(a, a + 1, b, b, a + 1, b + 1); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(K, 3)); g.setIndex(I); return mark(g, 0.5); }
-export const ladyHead = (q) => {
-  const E = [-1, 1].map((s) => eyeOn(HEAD, [s * 2, 0.66, 3.85])), L = [mark(sdfGeo(HEAD, [-3.5, -3.4, -1.3], [3.5, 3.5, 5.8], [0.95, 0.6, 0.43][q], { col: tone }), 0.5)];
-  for (const m of E) { L.push(mark(paint(ball(1, [8, 14, 24][q], [6, 9, 14][q]), '#050506').scale(EW, EH, 0.66).applyMatrix4(m), 3)); if (q === 2) L.push(mark(socket(m, HEAD, EW, EH, tone), 0.5)); }
-  if (q) { const f = q > 1; L.push(mouth(f ? 26 : 10, f ? 4 : 2, 0.92, () => 0, (u, v) => [0.075 - 0.04 * v, 0.012, 0.01], f ? 0.02 : 0.05)); L.push(mouth(f ? 18 : 8, f ? 4 : 2, 0.66, (u) => 0.46 + 0.54 * Math.pow(Math.abs(u) / 0.66, 2.4), (u, v) => mul([0.78, 0.12, 0.075], 0.7 + 0.4 * v - 0.18 * Math.exp(-u * u * 90)), f ? 0.035 : 0.07));
-    L.push(mark(paint(tube([-1.12, -1, -0.8, -0.5, 0, 0.5, 0.8, 1, 1.12].map((u, i) => settle(HEAD, [u * 1.1, smile(u) + (i % 8 ? 0 : 0.1), 4.5], 0.01)), 0.075, f ? 28 : 12, f ? 5 : 3, (t) => 0.4 + 0.6 * Math.min(1, Math.sin(Math.PI * t) * 5)), '#ffffff', () => mul(SKIN, 0.4)), 0.5)); }
-  return merge(L);
-};
+const HEAD = (x, y, z) => smin(S.ell(x, y, z, 0, 0.3, 2.3, 4.6, 3.75, 3.4), S.ell(x, y, z, 0, -1.25, 4, 3.1, 1.75, 1.85), 1.2);
+const pale = (x, y, z) => Math.max(clamp((1 - Math.hypot((Math.abs(x) - 3.15) / 1.75, (y - 0.35) / 2.45)) * 5 + 0.5, 0, 1) * sm(1.8, 3, z), sm(-0.45, -0.95, y - 0.05 * x * x) * sm(2.4, 3.6, z));
+export const ladyHead = (q) => face(q, { f: HEAD, a: [-5.1, -3.8, -1.6], b: [5.1, 4.6, 6.4], cells: [1.5, 0.92, 0.64], col: (x, y, z) => { const k = pale(x, y, z), d = mul(SKIN, lerp(0.45, 1, sm(-0.4, 1.4, z)) * lerp(0.72, 1, sm(-2.6, -0.4, y))); return d.map((v, i) => lerp(v, WARM[i], k)); }, eyes: [[2, 0.7, 5.2, 1.5, 1.7]], smile: { y: -0.85, z: 5.8, w: 1, drop: 1.05, sag: 0.3 } });
 
 // --- feelers and legs --------------------------------------------------------------
 const TIP = [0, 2.75, 1.35];
-export const LADYFEEL = { at: [0.85, 2.62, 3.1], tilt: 0.18, splay: 0.3, end: TIP };
+export const LADYFEEL = { at: [1.15, 3.7, 2.7], tilt: 0.18, splay: 0.3, end: TIP };
 const brown = (g, k = 1) => { const c = g.attributes.color; for (let i = 0; i < c.count; i++) c.setXYZ(i, c.getX(i) * SKIN[0] * k, c.getY(i) * SKIN[1] * k, c.getZ(i) * SKIN[2] * k); return mark(g, 0.5); };
 export const ladyFeelers = () => {
-  const s = [[0, -0.1, 0], [0, 0.9, 0.05], [0, 1.95, 0.45], TIP], f = [[0, 0, 0], [0, 0.55, 0.6], [0, 0.95, 1.3], [0, 1.12, 1.9]], HI = [[0, 0.82], [0.12, 1], [0.5, 0.98], [0.88, 1.04], [1, 0.84]], club = (a, b) => brown(paint(xf(ball(1, a, b), [0, 1.14, 2.45], [0.12, 0, 0], [0.42, 0.44, 0.74]), '#ffffff', (x, y, z) => lerp(0.7, 1.05, sm(1.7, 2.2, z))));
-  const n1 = merge([brown(jointed(s, [0, 1], (t) => 0.21 - 0.03 * Math.sin(Math.PI * t), 10, [[0, 1], [0.15, 1], [0.3, 1], [0.45, 1], [0.6, 1], [0.75, 1], [0.92, 1.05], [1, 0.8]])), brown(paint(xf(torus(0.24, 0.1, 6, 14), [0, 0.02, 0], [Math.PI / 2, 0, 0]), '#ffffff', () => 0.8))]), n2 = merge([brown(jointed(f, [0, 0.46, 0.94], (t) => 0.23 + 0.05 * t, 10, HI)), club(16, 11)]);
+  const s = [[0, -0.1, 0], [0, 0.9, 0.05], [0, 1.95, 0.45], TIP], f = [[0, 0, 0], [0, 0.55, 0.6], [0, 0.95, 1.3], [0, 1.12, 1.9]], HI = [[0, 0.82], [0.12, 1], [0.5, 0.98], [0.88, 1.04], [1, 0.84]], club = (a, b) => brown(paint(xf(ball(1, a, b), [0, 1.14, 2.45], [0.12, 0, 0], [0.6, 0.6, 0.78]), '#ffffff', (x, y, z) => lerp(0.7, 1.05, sm(1.7, 2.2, z))));
+  const n1 = merge([brown(jointed(s, [0, 1], (t) => 0.27 - 0.03 * Math.sin(Math.PI * t), 10, [[0, 1], [0.15, 1], [0.3, 1], [0.45, 1], [0.6, 1], [0.75, 1], [0.92, 1.05], [1, 0.8]])), brown(paint(xf(torus(0.24, 0.1, 6, 14), [0, 0.02, 0], [Math.PI / 2, 0, 0]), '#ffffff', () => 0.8))]), n2 = merge([brown(jointed(f, [0, 0.46, 0.94], (t) => 0.29 + 0.05 * t, 10, HI)), club(16, 11)]);
   n1.userData.lo = brown(jointed(s, [0, 0.5, 1], () => 0.21, 4, [[0, 1], [1, 1]])); n2.userData.lo = merge([brown(jointed(f, [0, 1], () => 0.25, 4, [[0, 1], [1, 1]])), club(6, 4)]); return { n1, n2 };
 };
 export const ladyLegs = () => { const b = (g) => { brown(g); brown(g.userData.lo); return g; }, foot = (n, m) => brown(merge([paint(xf(ball(1, n, m), [0, 0.34, 0.12], [0.1, 0, 0], [0.56, 0.42, 0.62]), '#ffffff'), ...[-1, 1].map((s) => paint(xf(ball(1, n, m), [s * 0.38, 0.32, 0.92], [0.12, s * 0.28, 0], [0.38, 0.35, 0.62]), '#ffffff'))])), ft = foot(14, 9); ft.userData.lo = foot(6, 4); return {
