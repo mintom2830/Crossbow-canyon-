@@ -6,7 +6,7 @@ import { LIN } from './materials.js';
 import { grad, settle } from './ant.js';
 
 export const HIP = 0.7, LEG = 0.28, ARM = 0.205, FORE = 0.215, SHX = 0.15, SHY = 0.308, NECK = 0.323; // hip height, thigh and shin, upper arm and forearm, shoulder, neck
-const SKIN = 0, KNIT = 1, TWILL = 5, HAIR = 8, EYE = 10, RIB = 11, PLAIN = 12, SOLE = 13, BOOT = 14, GILT = 15, SHELL = 16, STRAW = 17; // the last two: polished brass, and the shimmer of a beetle's wing
+const SKIN = 0, KNIT = 1, TWILL = 5, HAIR = 8, EYE = 10, RIB = 11, PLAIN = 12, SOLE = 13, BOOT = 14, GILT = 15, SHELL = 16, STRAW = 17, GLOSS = 18; // polished brass, the shimmer of a beetle's wing, plaited straw, wet rubber and polished leather
 const col = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, LIN(v)]));
 export const C = col({ skin: '#e9855a', blush: '#e0603a', nail: '#e68d62', hair: '#533529', brow: '#33190f', lash: '#1c0c07', coat: '#da7f09', short: '#64432f', boot: '#5f9a2a', sole: '#7d5437', gold: '#dfa93e', thread: '#e6bd72' });
 const mul = (c, k) => [c[0] * k, c[1] * k, c[2] * k], mix = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)], V = (a) => new THREE.Vector3(...a);
@@ -62,9 +62,9 @@ export function headGeo(o = {}) {
   }, SKIN)];
   for (const s of [-1, 1]) L.push(lump(EAR, s > 0 ? [0.125, 0.17, -0.08] : [-0.255, 0.17, -0.08], s > 0 ? [0.255, 0.35, 0.05] : [-0.125, 0.35, 0.05], 0.0085, (x, y, z) => { const [a, t, b] = earAt(x, y, z), k = smooth(0.0125, 0.0, b) * bump((a - 0.016) * 1.15, t - 0.006, 0.036); return mul(mix(C.skin, C.blush, 0.22 + 0.55 * k), 1 - 0.42 * k); }, SKIN));
   // the smile, a soft lower lip and the little dents at its corners
-  if (o.grin) { // open, with a row of teeth
-    const up = (k, d = 0) => 0.2125 + 0.0145 * k * k + d, lo = (k) => up(k) - 0.034 * Math.pow(Math.max(0, 1 - k * k), 0.62), on = (k, t, q) => front(skull, k * 0.066, lerp(up(k), lo(k), t), q);
-    L.push(sheet(14, 5, (u, v) => on(u * 2 - 1, v, 0.0006), { id: PLAIN, c: (u, v) => mix(LIN('#43100c'), LIN('#c2473f'), smooth(0.45, 0.95, v)), uv: () => [0.5, 0.5], flip: true }), sheet(14, 3, (u, v) => { const k = (u * 2 - 1) * 0.93; return on(k, 0.03 + v * 0.56 * Math.sqrt(1 - k * k * 0.8), 0.0018); }, { id: PLAIN, c: (u, v) => mul(LIN('#fff6ea'), 0.82 + 0.18 * Math.sin(v * 3.1)), uv: () => [0.5, 0.5], flip: true }));
+  if (o.grin) { // open, with a row of teeth; a number above 1 is a laugh
+    const g = Math.max(1, +o.grin), up = (k, d = 0) => 0.2125 - 0.009 * (g > 1) + 0.0145 * k * k + d, lo = (k) => up(k) - 0.034 * g * Math.pow(Math.max(0, 1 - k * k), 0.62), on = (k, t, q) => front(skull, k * (g > 1 ? 0.06 : 0.066), lerp(up(k), lo(k), t), q);
+    L.push(sheet(14, 5, (u, v) => on(u * 2 - 1, v, 0.0006), { id: PLAIN, c: (u, v) => mix(LIN('#43100c'), LIN('#c2473f'), smooth(0.45, 0.95, v)), uv: () => [0.5, 0.5], flip: true }), sheet(14, 3, (u, v) => { const k = (u * 2 - 1) * 0.93; return on(k, 0.03 + v * 0.56 / g * Math.sqrt(1 - k * k * 0.8), 0.0018); }, { id: PLAIN, c: (u, v) => mul(LIN('#fff6ea'), 0.82 + 0.18 * Math.sin(v * 3.1)), uv: () => [0.5, 0.5], flip: true }));
     for (const t of [0, 1]) L.push(rod(Array.from({ length: 15 }, (_, i) => on(i / 7 - 1, t, 0.0004)), t ? 0.0062 : 0.0044, 26, 6, mix(mul(C.skin, 0.86), C.blush, 0.55), SKIN, 0.5, (q) => 0.35 + 0.75 * Math.pow(Math.sin(Math.PI * q), 0.5)));
   } else {
     L.push(rod(Array.from({ length: 13 }, (_, i) => smile(i / 6 - 1)), 0.003, 24, 5, LIN('#6b2a16'), PLAIN, 0.5, (t) => 0.4 + 0.7 * Math.pow(Math.sin(Math.PI * t), 0.6)));
@@ -264,4 +264,4 @@ export function armSkin(pd, fist) {
 
 // The same tools shape the people of the village. inks() lends them their own colours while a piece is made.
 export function inks(o, make) { const was = { ...C }; Object.assign(C, col(o)); try { return make(); } finally { Object.assign(C, was); } }
-export { SKIN, KNIT, TWILL, HAIR, EYE, RIB, PLAIN, SOLE, BOOT, GILT, SHELL, STRAW, mul, mix, dye, lump, rod, at, sheet, curve, lay, weigh, skull, front, lock, ring, px, fold, round, seam, reach, torso, FLOOR, TOP, D as draw };
+export { SKIN, KNIT, TWILL, HAIR, EYE, RIB, PLAIN, SOLE, BOOT, GILT, SHELL, STRAW, GLOSS, mul, mix, dye, lump, rod, at, sheet, curve, lay, weigh, skull, front, lock, ring, px, fold, round, seam, reach, torso, FLOOR, TOP, D as draw };

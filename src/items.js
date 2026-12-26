@@ -5,6 +5,7 @@ import * as KIT from './gear.js';
 import { BREAD } from './bread.js';
 import { vestGeo } from './tiny.js';
 import { berry as strawberry } from './clover.js';
+import { rodPic, catchGeo, grilled } from './angling.js';
 
 const W1 = '#9a6a3c', W2 = '#6d4526', LEAF = '#6db52e', STONE = '#9d9a92';
 const p = (g, c, f) => paint(g, c, f), at = (g, a, r, s) => xf(g, a, r || [0, 0, 0], s || 1);
@@ -44,6 +45,9 @@ const M = {
   helm: () => merge([p(lathe([[0.36, 0], [0.38, 0.06], [0.34, 0.24], [0.2, 0.38], [0.001, 0.42]], 24), '#8a5a30', (x, y, z) => 0.8 + 0.25 * Math.sin(Math.atan2(z, x) * 16 + y * 30)), at(p(cyl(0.02, 0.035, 0.2, 7), W2), [0, 0.5, 0], [0, 0, 0.2])]),
   vest: () => vestGeo(),
   mask: () => merge([at(p(ball(0.32, 22, 16), '#a8e4f4'), [0, 0.32, 0]), at(p(torus(0.3, 0.045, 8, 26), '#3f8f8a'), [0, 0.16, 0], [Math.PI / 2, 0, 0]), p(tube([[0.28, 0.2, 0], [0.44, 0.3, 0], [0.42, 0.66, 0]], 0.045, 10, 7), '#e8b030')]),
+  coin: () => merge([[-0.12, 0.06, 0.02, 0], [0.13, 0.13, 0.05, 0.25], [-0.02, 0.3, 0.0, 1.35]].map(([x, y, z, r], i) => { const l = [p(cyl(0.3, 0.3, 0.07, 26), '#f0b429'), at(p(torus(0.29, 0.03, 7, 28), '#ffd05a'), [0, 0.03, 0], [Math.PI / 2, 0, 0]), ...[0, 1, 2, 3].map((k) => at(p(ball(0.075, 10, 7), '#ffdf7e'), [Math.cos(k * 1.571 + 0.78) * 0.09, 0.04, Math.sin(k * 1.571 + 0.78) * 0.09], [0, 0, 0], [1, 0.35, 1]))]; return at(merge(l), [x, y, z], [r, i * 0.5, i === 2 ? 0.1 : 0], i === 2 ? 0.95 : 0.9); })),
+  salve: () => merge([p(lathe([[0.001, 0], [0.33, 0], [0.36, 0.04], [0.36, 0.22], [0.001, 0.22]], 28), '#e8d9b4'), p(lathe([[0.37, 0.2], [0.38, 0.22], [0.38, 0.34], [0.34, 0.38], [0.001, 0.39]], 28), '#5fae74'), at(p(torus(0.38, 0.018, 6, 30), '#e8b23a'), [0, 0.21, 0], [Math.PI / 2, 0, 0]), ...[0, 1, 2, 3].map((k) => at(p(ball(0.1, 12, 8), '#c4f0cd'), [Math.cos(k * 1.571 + 0.78) * 0.11, 0.39, Math.sin(k * 1.571 + 0.78) * 0.11], [0, 0, 0], [1, 0.3, 1]))]),
+  tonic: () => merge([p(lathe([[0.001, 0], [0.22, 0], [0.26, 0.05], [0.26, 0.34], [0.09, 0.5], [0.085, 0.66], [0.11, 0.68], [0.11, 0.71], [0.001, 0.71]], 24), '#7ee0b4', (x, y) => (y > 0.4 ? 1.12 : 0.85 + y * 0.5)), at(p(cyl(0.075, 0.06, 0.14, 12), '#b98048'), [0, 0.76, 0]), at(p(torus(0.09, 0.02, 6, 18), '#e8b23a'), [0, 0.52, 0], [Math.PI / 2, 0, 0]), at(leaf(0.26, 0.11, '#4fae58'), [0.05, 0.56, 0.06], [0.3, 0.5, 0]), at(leaf(0.24, 0.1, '#6cc36a'), [-0.05, 0.56, 0.06], [0.3, -0.5, 0])]),
   golden: () => p(lathe([[0.001, 0], [0.2, 0.03], [0.32, 0.17], [0.31, 0.32], [0.18, 0.52], [0.06, 0.7], [0.001, 0.8]], 24), '#ffd23a'),
   whistle: () => merge([at(p(cyl(0.12, 0.14, 0.5, 14), '#e2c88a'), [0, 0.3, 0], [0, 0, 1.2]), at(p(ball(0.16, 14, 10), '#c98a4a'), [0.2, 0.2, 0])]),
 };
@@ -72,6 +76,7 @@ export const ITEMS = {
   shovel4: { n: 'Crystal Shovel', k: 'tool', fam: 'shovel', tier: 4, d: 'Opens a cellar in a few scoops.', m: () => M.shovel('#6fe0f4'), dmg: 3.4, chop: 1.4, mine: 2, dig: 3, scoop: 3.6, spd: 3.2 },
   cstaff: { n: 'Crystal Spear', k: 'tool', d: 'Humming with cave light. Hits like a beetle.', m: () => M.staff('#6fe0f4'), dmg: 6.5, chop: 5, mine: 3 },
   bow: { n: 'Twig Bow', k: 'tool', d: 'Hold to draw, aim with the dot, let go to shoot. Needs arrows.', m: M.bow, dmg: 1 },
+  rod: { n: 'Fishing Rod', k: 'tool', d: 'Point the dot at water and tap to cast. When the float goes right under, tap again.', m: () => rodPic() },
   whistle: { n: 'Acorn Whistle', k: 'tool', d: 'Calls your nearest friend, and your recruits, to your side.', m: M.whistle },
   boom: { n: 'Pop Nut', k: 'tool', d: 'Light it, throw it, run. Blows a hole in anything: rock, wood, walls or soil.', m: M.boom, stack: 20 },
   puffseed: { n: 'Dandelion Seed', k: 'tool', d: 'Use it to float. Gusts carry you far higher than a leaf can.', m: M.puffseed, stack: 9 },
@@ -95,6 +100,12 @@ export const ITEMS = {
   straw: { n: 'Strawberry', k: 'food', d: 'Fresh from the field in Clover Town. Sweet, and good for a scraped knee.', m: () => at(strawberry(1), [0, 0.5, 0], [0, 0, 0], 0.48), food: 18, water: 14, hp: 1 },
   jam: { n: 'Strawberry Jam', k: 'food', d: 'The farmer\u2019s own. Heals two hearts and puts a spring in your step.', m: () => M.jar('#d5202a', '#f6e3b0'), food: 34, sta: 60, hp: 8 },
   shroom: { n: 'Mushroom Cap', k: 'food', d: 'Fine raw, better in soup.', m: () => M.shroom(), food: 14 },
+  minnow: { n: 'River Minnow', k: 'food', d: 'Small and quick. Nicer grilled.', m: () => at(catchGeo('minnow'), [0, 0.3, 0], [0, 0, 0.2], 0.46), food: 12 },
+  bream: { n: 'Silver Bream', k: 'food', d: 'A proper fish. Grill it at a campfire, or sell it at the General Store.', m: () => at(catchGeo('bream'), [0, 0.32, 0], [0, 0, 0.2], 0.54), food: 24 },
+  goldfin: { n: 'Golden Fin', k: 'food', d: 'It bites at dusk and in the rain. The merchant pays a small fortune.', m: () => at(catchGeo('goldfin'), [0, 0.32, 0], [0, 0, 0.2], 0.54), food: 30, hp: 12 },
+  fry: { n: 'Grilled Fish', k: 'food', d: 'Crispy skin, hot from the fire. Heals a heart.', m: () => grilled(), food: 60, hp: 4 },
+  salve: { n: 'Clover Salve', k: 'food', d: 'The village doctor makes it. Heals four hearts at once.', m: M.salve, hp: 16 },
+  tonic: { n: 'Mint Tonic', k: 'food', d: 'Cool and fizzy. Quenches your thirst and fills your stamina.', m: M.tonic, water: 40, sta: 100, hp: 2 },
   crumb: { n: 'Crumb', k: 'food', d: 'Humans drop feasts without noticing.', m: M.bread, food: 26 },
   dew: { n: 'Dew Flask', k: 'food', d: 'Fresh from the morning leaves.', m: () => M.jar('#8fdcf4'), water: 34 },
   nectar: { n: 'Nectar', k: 'food', d: 'Bees and butterflies trust whoever carries it.', m: () => M.jar('#ffb52e'), food: 12, water: 14, sta: 40 },
@@ -105,6 +116,7 @@ export const ITEMS = {
   bun: { n: 'Seeded Bun', k: 'food', d: 'Soft inside, crunchy on top.', m: () => BREAD.bun(), food: 38 },
   croissant: { n: 'Croissant', k: 'food', d: 'A hundred buttery layers. Heals a heart.', m: () => BREAD.croissant(), food: 42, hp: 4 },
   bread: { n: 'Seed Bread', k: 'food', d: 'Keeps you going all day.', m: M.bread, food: 60, hp: 2 },
+  coin: { n: 'Clover Coin', k: 'misc', d: 'Village money. The merchant in Clover Town takes it for anything in the store.', m: M.coin },
   golden: { n: 'Golden Dewdrop', k: 'misc', d: 'One hides in every land. Drinking it makes you stronger for good.', m: M.golden },
   boots: { n: 'Grasshopper Boots', k: 'gear', slot: 'feet', d: 'Jump again in mid-air.', m: M.boots },
   helm: { n: 'Acorn Helmet', k: 'gear', slot: 'head', d: 'Takes a quarter off every hit.', m: M.helm, def: 0.25 },
@@ -117,7 +129,7 @@ export const ITEMS = {
 // st: null = by hand, bench, kiln
 export const RECIPES = [
   ['hammer1', 1, { wood: 2, fiber: 2 }, null], ['axe1', 1, { wood: 2, fiber: 2 }, null], ['shovel1', 1, { wood: 2, fiber: 1 }, null], ['hammer3', 1, { wood: 2, scrap: 6 }, 'kiln'], ['axe3', 1, { wood: 2, scrap: 5 }, 'kiln'], ['shovel3', 1, { wood: 2, scrap: 5 }, 'kiln'], ['hammer4', 1, { hammer3: 1, crystal: 8 }, 'kiln'], ['axe4', 1, { axe3: 1, crystal: 7 }, 'kiln'], ['shovel4', 1, { shovel3: 1, crystal: 7 }, 'kiln'],
-  ['rope', 1, { fiber: 6, silk: 1 }, null], ['arrow', 6, { wood: 1, stone: 1, leaf: 1 }, null], ['cap', 1, { leaf: 3, fiber: 4 }, null], ['dew', 1, { leaf: 1, sap: 1 }, null], ['puffseed', 2, { fluff: 3 }, null], ['boom', 3, { seed: 2, stone: 2, sap: 1 }, null], ['bread', 1, { seed: 4, dew: 1 }, 'fire'], ['soup', 1, { shroom: 2, berry: 1 }, 'fire'],
+  ['rope', 1, { fiber: 6, silk: 1 }, null], ['arrow', 6, { wood: 1, stone: 1, leaf: 1 }, null], ['cap', 1, { leaf: 3, fiber: 4 }, null], ['dew', 1, { leaf: 1, sap: 1 }, null], ['puffseed', 2, { fluff: 3 }, null], ['boom', 3, { seed: 2, stone: 2, sap: 1 }, null], ['bread', 1, { seed: 4, dew: 1 }, 'fire'], ['soup', 1, { shroom: 2, berry: 1 }, 'fire'], ['fry', 2, { bream: 1, leaf: 1 }, 'fire'], ['rod', 1, { wood: 3, fiber: 4, silk: 1 }, 'bench'],
   ['axe', 1, { wood: 3, stone: 4, fiber: 3 }, 'bench'], ['shovel', 1, { wood: 3, chitin: 1, fiber: 3 }, 'bench'], ['whistle', 1, { wood: 2, sap: 1 }, 'bench'], ['staff', 1, { wood: 4, fiber: 2 }, 'bench'], ['hammer', 1, { wood: 2, stone: 4 }, 'bench'], ['lantern', 1, { wood: 2, spore: 2 }, 'bench'], ['glider', 1, { leaf: 6, fiber: 6 }, 'bench'],
   ['bow', 1, { wood: 4, fiber: 6 }, 'bench'], ['shield', 1, { wood: 5, sap: 2, scrap: 1 }, 'bench'], ['pack', 1, { leaf: 4, fiber: 10, sap: 2 }, 'bench'], ['boots', 1, { chitin: 3, silk: 2, sap: 2 }, 'bench'], ['helm', 1, { wood: 4, sap: 2, fluff: 2 }, 'bench'], ['mask', 1, { sap: 3, scrap: 2, silk: 1 }, 'bench'], ['vest', 1, { chitin: 5, silk: 2 }, 'kiln'], ['cstaff', 1, { staff: 1, crystal: 6, scrap: 2 }, 'kiln'],
 ].map(([id, n, cost, st]) => ({ id, n, cost, st }));
