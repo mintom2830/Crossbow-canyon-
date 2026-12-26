@@ -12,6 +12,8 @@ import { hollowLog, padGeo, PADC, lotus } from './nature.js';
 import { facade, hive, ropeBridge } from './village.js';
 import { wateringCan, trowel, hoseRun, hoseCoil, nozzle, bottleCap, pencil, dumpTruck, appleCore, cookie } from './things.js';
 import { PLACES } from './places.js';
+import { town } from './town.js';
+import { VIL } from './vilmap.js';
 import { FARLANDS } from './farlands.js';
 import { DEW0 } from './props.js';
 import { n2, n3, smin, smooth, sat } from './util.js';
@@ -293,6 +295,6 @@ function underground(b) { b.cell = 210;
   b.spot('chest', ROOMS.geode.x + 10, ROOMS.geode.floor + 2, ROOMS.geode.z, 12, { id: 'geode', name: 'Geode heart', loot: { crystal: 8, pearl: 1 } });
 }
 export function buildLandmarks(scene, fx) {
-  const L = [['grassland', grassland, 0, 0, 1500], ['anthill', anthill, HILL.x, HILL.z, 1500], ['fence', fence, 0, FENCE_Z, 3200], ['yard', yard, 0, -1300, 1500], ['house', house, 0, -2430, 5200], ['pond', pond, POND.x, POND.z, 900], ['flowers', flowers, -1300, -1150, 1100], ['mushrooms', mushrooms, -1250, 520, 1100], ['playground', playground, 1400, -1350, 2200], ['garbage', garbage, 1890, 120, 1300], ['spiders', spiders, -1800, 1500, 1100], ['farm', farm, 800, 1650, 1300], ['tree', treeKingdom, -500, 1900, 4600], ['street', street, 2740, 0, 4200], ...FARLANDS, ...PLACES, ['skyline', skyline, 0, 0, 9000], ['underground', underground, 0, 0, 99999]];
-  const out = {}; out.build = (n) => { const [, f, x, z, v] = L.find((q) => q[0] === n), b = new Builder(n, x, z, v); f(b); b.finish(scene, fx); list.push(b); out[n] = b; if (n === 'tree') out.decks = TREES[0].decks; return b; }; const list = out.list = []; out.names = L.map((q) => q[0]); return out;
+  const L = [['grassland', grassland, 0, 0, 1500], ['anthill', anthill, HILL.x, HILL.z, 1500], ['fence', fence, 0, FENCE_Z, 3200], ['yard', yard, 0, -1300, 1500], ['house', house, 0, -2430, 5200], ['pond', pond, POND.x, POND.z, 900], ['flowers', flowers, -1300, -1150, 1100], ['mushrooms', mushrooms, -1250, 520, 1100], ['playground', playground, 1400, -1350, 2200], ['garbage', garbage, 1890, 120, 1300], ['spiders', spiders, -1800, 1500, 1100], ['farm', farm, 800, 1650, 1300], ['tree', treeKingdom, -500, 1900, 4600], ['street', street, 2740, 0, 4200], ...FARLANDS, ...PLACES, ['village', town, VIL.x, VIL.z, 1500], ['skyline', skyline, 0, 0, 9000], ['underground', underground, 0, 0, 99999]];
+  const out = {}; out.build = (n) => { const [, f, x, z, v] = L.find((q) => q[0] === n), b = new Builder(n, x, z, v); f(b); b.finish(scene, fx); list.push(b); if (b.extra) list.push(b.extra.finish(scene, fx)); out[n] = b; if (n === 'tree') out.decks = TREES[0].decks; return b; }; const list = out.list = []; out.names = L.map((q) => q[0]); return out;
 }

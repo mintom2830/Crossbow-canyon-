@@ -10,7 +10,9 @@ import { dist, normal, march, setSkip, solids } from './physics.js';
 import { thin } from './player.js';
 import { I } from './input.js';
 import { rng, hash2, hyp, lerp, clamp, sat, damp, dampAng, angDiff, smooth, TAU } from './util.js';
+import { VIL } from './vilmap.js';
 
+const KEEP = VIL.r + 34; // no wild insect comes closer to the middle of the village than this
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), A = V(), B = V(), N = V(), T = V(), W = V(), UP = V(0, 1, 0);
 export const KIND = { // hp, speed, diet, how it treats strangers, what it drops, what it will take from you
   ant: { n: 'Ant', hp: 7, sp: 17, food: ['seed', 'crumb', 'honey', 'nectar', 'shroom', 'berry'], drop: { chitin: 1 }, ride: 1, def: 1, dmg: 1.5, note: 'Smells who you are and never forgets. Feed one and the whole colony hears of it.' },
@@ -48,7 +50,9 @@ export class Eco {
     this.Q = Q; this.l = []; this.by = new Map(); this.id = 0; this.colony = { amber: { n: 0, food: 60, trust: 0 }, obsidian: { n: 0, food: 50, trust: -0.05 } }; this.seen = {}; this.names = 0; this.war = null; this.flow = []; this.flT = 0; this.r = rng(4242); this.gifts = []; this.k = Q.creatures / 360; this.populate();
   }
   add(kind, x, z, o = {}) { const K = KIND[kind], r = this.r; const c = { id: o.key || kind + this.id++, kind, x, y: o.y ?? height(x, z), z, yaw: r() * TAU, pitch: 0, ux: 0, uy: 1, uz: 0, hv: V(0, 0, 1), phase: r() * 9, seed: r(), scale: 0.88 + r() * 0.24, hp: K.hp, hunger: r() * 0.6, energy: 0.5 + r() * 0.5, trust: 0, st: 'idle', t: r() * 4, spd: 0, home: [x, z, o.r || 90], lv: 2, acc: r() * 0.2, open: 0, look: 0, nod: 0, att: 0, curl: 0, pollen: 0, age: 1, ...o }; if (c.team) { c.tint = TEAM[c.team].slice(); c.tint[0] *= 0.85 + r() * 0.3; } if (!c.tint && COAT[kind]) { const T = COAT[kind], q = T[Math.floor(c.seed * T.length)], v = 0.85 + r() * 0.3; c.tint = q.map((a) => a * v); } if (o.r) c.home[2] = o.r; if (kind === 'gurgle') { c.model = 'worm'; } this.l.push(c); this.by.set(c.id, c); return c; }
-  populate() {
+  // everybody wild who would have lived where the village stands now lives beside it
+  populate() { this.hatch(); for (const c of this.l) this.settle(c); }
+  hatch() {
     const k = this.k, n = (a) => Math.max(1, Math.round(a * Math.min(1.25, Math.max(0.55, k)))), r = this.r, ring = (q, rad) => { const a = r() * TAU, d = Math.sqrt(r()) * rad; return [q.x + Math.cos(a) * d, q.z + Math.sin(a) * d]; };
     // Amber colony
     const L = n(34); for (let i = 0; i < L; i++) { const s = (i + r() * 0.4) / L * LINE.len; LINE.at(s, O); this.add('ant', O.x, O.z, { team: 'amber', job: i % 5 < 3 ? 'up' : 'down', s, carry: i % 5 < 3 ? 'leaf' : null, scale: 0.8 + r() * 0.16, key: 'al' + i }); }
@@ -108,7 +112,8 @@ export class Eco {
     if (d > o + 5 * s + 2) { c.vy = (c.vy || 0) - 40 * dt; c.y += c.vy * dt; c.ux *= 1 - 3 * dt; c.uz *= 1 - 3 * dt; c.uy = damp(c.uy, 1, 4, dt); } else { c.vy = 0; normal(qx, qy, qz, W, 1.1 * s); c.x = qx - W.x * d; c.y = qy - W.y * d; c.z = qz - W.z * d; const k = 1 - Math.exp(-9 * dt); c.ux = lerp(c.ux, W.x, k); c.uy = lerp(c.uy, W.y, k); c.uz = lerp(c.uz, W.z, k); const l = Math.hypot(c.ux, c.uy, c.uz) || 1; c.ux /= l; c.uy /= l; c.uz /= l; } setSkip(null); c.yaw = Math.atan2(h.x, h.z);
   }
   walk(c, tx, tz, sp, dt, ty) { // steer at a target, slowing to arrive
-    const dx = tx - c.x, dz = tz - c.z, d = hyp(dx, dz) || 1, v = sp * Math.min(1, d / 4 + 0.15); c.want = v; c.spd = damp(c.spd, v, 5, dt);
+    let dx = tx - c.x, dz = tz - c.z; const d = hyp(dx, dz) || 1; if (!c.pal && !c.cave && !c.rider) { const u = c.x - VIL.x, w = c.z - VIL.z, r = hyp(u, w); if (r < KEEP && (dx * u + dz * w < 0 || r < KEEP - 14)) { const e = Math.sign(dx * w - dz * u) || 1, o = clamp((KEEP - r) / 20, 0, 1.6); dx = (w * e + u * o) / r * d; dz = (-u * e + w * o) / r * d; const l = hyp(dx, dz) / d; dx /= l; dz /= l; } } // wild ones go round the village
+    const v = sp * Math.min(1, d / 4 + 0.15); c.want = v; c.spd = damp(c.spd, v, 5, dt);
     if (c.lv === 0) this.crawl(c, dx / d, ty === undefined ? 0 : clamp((ty - c.y) / d, -1, 1), dz / d, c.spd, dt, 4.5); else { c.yaw = dampAng(c.yaw, Math.atan2(dx, dz), 3, dt); const k = Math.min(d, c.spd * dt); c.x += dx / d * k; c.z += dz / d * k; if (!c.cave) this.flat(c); } c.moving = c.spd > 0.4; c.phase += c.spd * dt * 0.55 / c.scale; return d;
   }
   flat(c) { const e = 2.2 * c.scale, y = height(c.x, c.z); c.y = y; if (c.lv < 2) { const a = height(c.x + e, c.z) - height(c.x - e, c.z), b = height(c.x, c.z + e) - height(c.x, c.z - e), l = 1 / Math.sqrt(a * a + b * b + 4 * e * e); c.ux = -a * l; c.uy = 2 * e * l; c.uz = -b * l; } else { c.ux = c.uz = 0; c.uy = 1; } c.hv.set(Math.sin(c.yaw), 0, Math.cos(c.yaw)); }
@@ -117,7 +122,7 @@ export class Eco {
   landed(c) { c.air = false; c.fly3 = 0; c.roll = 0; c.pitch = 0; c.v?.set(0, 0, 0); c.spd = 0; c.moving = false; c.hv.set(Math.sin(c.yaw), 0, Math.cos(c.yaw)); }
   flower(c, rad) { let b = null; const l = this.flow; if (!l.length) return null; for (let i = 0; i < 6; i++) { const q = l[(Math.random() * l.length) | 0]; const d = hyp(q.x - c.x, q.z - c.z), h = hyp(q.x - c.home[0], q.z - c.home[1]); if (d > rad || h > c.home[2] * 1.6 || (q.busy && q.busy !== c && !q.busy.dead)) continue; if (!b || Math.random() < 0.4) b = q; } return b; }
   gather() { const l = this.flow; for (const f of l) f.busy = null; l.length = 0; for (const t of G.sct.big.tiles.values()) for (const it of t.items) { if (it.gone || !FLOW.test(it.sp)) continue; const k = stemC(0.96), a = Math.sin(it.lean || 0), b = Math.cos(it.lean || 0), X = k[0] * b + k[1] * a, Y = k[1] * b - k[0] * a; l.push({ x: it.x + X * Math.cos(it.yaw) * it.s, y: it.y + Y * it.s + it.s * 0.03, z: it.z - X * Math.sin(it.yaw) * it.s, r: (SP[it.sp].hr || 0.05) * it.s, id: it.id }); } }
-  pick(c, r = c.home[2]) { const a = Math.random() * TAU, d = Math.sqrt(Math.random()) * r; for (let i = 0; i < 5; i++) { c.tx = c.home[0] + Math.cos(a + i) * d; c.tz = c.home[1] + Math.sin(a + i) * d; const P = G.pl?.p; if (waterAt(c.tx, c.tz) < height(c.tx, c.tz) + 0.5 && (c.pal || !P || hyp(c.tx - P.x, c.tz - P.z) > 38)) break; } return c; }
+  pick(c, r = c.home[2]) { const a = Math.random() * TAU, d = Math.sqrt(Math.random()) * r; for (let i = 0; i < 6; i++) { c.tx = c.home[0] + Math.cos(a + i) * d; c.tz = c.home[1] + Math.sin(a + i) * d; const P = G.pl?.p; if (waterAt(c.tx, c.tz) < height(c.tx, c.tz) + 0.5 && hyp(c.tx - VIL.x, c.tz - VIL.z) > KEEP && (c.pal || !P || hyp(c.tx - P.x, c.tz - P.z) > 38)) break; } return c; }
   prey(c, l, r) { let b = null, bd = r; const arr = c.lv < 2 ? this.close : this.l; if (c.lv === 2 && Math.random() < 0.7) return null; for (const q of arr) { if (q === c || q.dead || q.ko || q.rider || q.pal || !!q.cave !== !!c.cave || !l.includes(q.kind)) continue; const d = Math.hypot(q.x - c.x, (q.y - c.y) * 0.6, q.z - c.z); if (d < bd) { bd = d; b = q; } } return b; }
   // --- frame --------------------------------------------------------------------
   update(dt) {
@@ -132,7 +137,7 @@ export class Eco {
   gurgleFace(c) { const s = c.scale, h = c.hv; for (const q of [-1, 1]) { const x = c.x + h.x * 3.4 * s + h.z * q * 1.5 * s, z = c.z + h.z * 3.4 * s - h.x * q * 1.5 * s; G.props.star(x, c.y + 5.4 * s, z, 5, [0.75, 0.7, 0.12]); } }
   // A creature comes back where it lives, unless somebody has built there since: then it settles just outside
   settle(c) {
-    if (c.cave || !c.home) return; const built = (x, z, r) => G.build?.l.some((b) => hyp(b.x - x, b.z - z) < r); if (!built(c.x, c.z, 16)) return;
+    if (c.cave || !c.home || c.s !== undefined) return; { const u = c.x - VIL.x, w = c.z - VIL.z, r = hyp(u, w); if (r < KEEP && !c.pal) { const k = (KEEP + 12 + c.seed * 30) / (r || 1); c.x = VIL.x + (r ? u : 1) * k; c.z = VIL.z + w * k; c.y = height(c.x, c.z); c.home = [c.x, c.z, Math.min(c.home[2], 90)]; } } const built = (x, z, r) => G.build?.l.some((b) => hyp(b.x - x, b.z - z) < r); if (!built(c.x, c.z, 16)) return;
     for (let i = 0; i < 24; i++) { const a = c.seed * TAU + i * 2.4, d = 34 + i * 4, x = c.x + Math.sin(a) * d, z = c.z + Math.cos(a) * d, y = height(x, z); if (built(x, z, 18) || dist(x, y + 4, z) < 2.5) continue; c.x = x; c.z = z; c.y = y; c.home = [x, z, c.home[2]]; return; }
   }
   revive(c) { c.dead = 0; c.ko = 0; c.hp = KIND[c.kind].hp; c.st = 'idle'; c.t = 1; c.hunger = 0.3; [c.x, c.y, c.z] = c.born || [c.home[0], c.y, c.home[1]]; this.settle(c); c.trust = Math.min(c.trust * 0.5, 0); c.scale = Math.max(0.4, c.scale * (c.baby ? 1 : 0.6)); c.grow = c.scale / 0.6; c.feet = null; c.snap = 1; c.ux = c.uz = 0; c.uy = 1; }

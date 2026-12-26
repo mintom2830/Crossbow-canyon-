@@ -6,7 +6,9 @@ import { G } from './g.js';
 import * as KIT from './gear.js';
 import { lerp, clamp, sat, smooth, TAU } from './util.js';
 import { march } from './physics.js';
-import * as M from './tiny.js';
+import * as BODY from './tiny.js';
+
+const M = BODY;
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), TV = new THREE.Vector3();
 const { HIP, LEG, ARM, FORE, NECK, SHX, SHY } = M, ANKLE = 0.1, TOE = Math.fround(0.9);
@@ -30,20 +32,20 @@ function footfall(u, g, o) {
   o[0] = (2 * w3 - 3 * w2 + 1) * z0 + (w3 - 2 * w2 + w) * vs + (3 * w2 - 2 * w3) * z1 + (w3 - w2) * vs; const e = w2 * (3 - 2 * w); o[1] = lerp(A[1], Z[1], e) + g.lift * Math.sin(Math.PI * Math.pow(w, lerp(0.9, 0.8, g.r))); o[1] = Math.max(o[1], sole(o[2])[1] + 0.012 * Math.sin(Math.PI * w)); return o;
 }
 export class Hero {
-  constructor(scene) {
+  constructor(scene, M = BODY) {
     this.root = new THREE.Group(); this.root.scale.x = -1; scene.add(this.root); // made facing us, so it is mirrored
     const body = toon({ kind: 'tiny', vc: 1, dyn: 1, trans: 1, spec: 0.5, rim: 0.7, snow: false }), sh = toon({ kind: 'plain', vc: 1, dyn: 1, det: 1, spec: 1.4, gloss: 60, rim: 0.4, snow: false }), lf = toon({ kind: 'leaf', vc: 1, dyn: 1, det: 2, trans: 0.8, spec: 0.3, side: THREE.DoubleSide, snow: false }); this.mats = { body, sh, lf, gear: toon({ kind: 'plain', vc: 1, dyn: 1, det: 1, spec: 0.2, gloss: 16, rim: 0.5, snow: false }), kit: toon({ kind: 'gear', vc: 1, dyn: 1, side: THREE.DoubleSide, det: 1.2, spec: 0.5, rim: 0.6, snow: false }) };
     const mk = (g, p) => { const o = new THREE.Mesh(g, body); (p || this.root).add(o); return o; }, at = (p, x, y, z) => { const g = new THREE.Group(); g.position.set(x, y, z); p.add(g); return g; };
     // a piece of skin shared by several joints: each gets its own hook, and the matrix that takes the sculpted shape to that joint
     const skins = [], I = () => new THREE.Matrix4(), mv = (x, y, z) => I().makeTranslation(x, y, z), skin = (g, js) => { const h = js.map(([o]) => at(o, 0, 0, 0)); skins.push({ g, h, inv: js.map((j) => j[1]) }); return h; };
     this.hips = at(this.root, 0, HIP, 0); this.chest = at(this.hips, 0, 0.09, 0); this.head = at(this.chest, 0, NECK, 0.004); mk(M.chestGeo(), this.chest); mk(M.headGeo(), this.head);
-    this.top = mk(M.hairTopGeo(), this.head); mk(M.hairLowGeo(), this.head); this.tuft = at(this.head, ...M.TUFT); mk(M.tuftGeo(), this.tuft); // the crown is its own piece so a helmet can flatten it
+    this.top = mk(M.hairTopGeo(), this.head); mk(M.hairLowGeo(), this.head); this.tuft = at(this.head, ...M.TUFT); if (M.tuftGeo) mk(M.tuftGeo(), this.tuft); // the crown is its own piece so a helmet can flatten it
     this.eyes = M.eyes().map((e) => { const o = mk(e.g, this.head); o.position.set(...e.at); o.quaternion.copy(e.q); return o; });
     this.gasp = mk(M.gaspGeo(), this.head); this.gasp.visible = false;
     // limbs, all pointing +Y from the joint
-    this.limb = {}; this.hand = {}; this.sole = {}; this.toes = {}; for (const [s, k] of [['L', -1], ['R', 1]]) { const J = this.limb; for (const q of 'aftsb') J[q + s] = at(this.root, 0, 0, 0); mk(M.armGeo(), J['a' + s]); mk(M.thighGeo(-k), J['t' + s]); this.sole[s] = mk(M.bootGeo(), J['b' + s]); this.sole[s].visible = false;
+    this.limb = {}; this.hand = {}; this.sole = {}; this.toes = {}; for (const [s, k] of [['L', -1], ['R', 1]]) { const J = this.limb; for (const q of 'aftsb') J[q + s] = at(this.root, 0, 0, 0); mk(M.armGeo(), J['a' + s]); if (M.thighGeo) mk(M.thighGeo(-k), J['t' + s]); this.sole[s] = mk(M.bootGeo(), J['b' + s]); this.sole[s].visible = false;
       this.hand[s] = [false, true].map((fist) => skin(M.armSkin(-k, fist), [[J['a' + s], I()], [J['f' + s], mv(0, -ARM, 0)]])); this.toes[s] = skin(M.legGeo(-k), [[J['t' + s], I()], [J['s' + s], mv(0, -LEG, 0)], [J['b' + s], mv(0, -2 * LEG, 0).premultiply(I().makeRotationZ(Math.PI))]])[2]; }
-    skin(M.shortsGeo(), [[this.hips, I()], [this.limb.tL, M.hipBind(-1).invert()], [this.limb.tR, M.hipBind(1).invert()]]);
+    skin(M.shortsGeo(), [[this.hips, I()], [this.limb.tL, M.hipBind(-1).invert()], [this.limb.tR, M.hipBind(1).invert()]]); M.extra?.(this, { mk, at, skin, I, mv });
     this.grip = new THREE.Group(); this.root.add(this.grip); this.held = null; this.over = new THREE.Group(); this.root.add(this.over); this.models = {};
     this.P = this.blank(); this.T = this.blank(); this.phase = 0; this.u = 0.6; this.gv = 0; this.sync = 0; this.feelK = 0; this.feelS = -1; this.feelP = V(); this.dir = [0, 1]; this.blink = 2; this.foot = [{ x: 0, y: 0, z: 0, on: 0 }, { x: 0, y: 0, z: 0, on: 0 }]; this.q = new THREE.Quaternion(); this.curl = { x: 0, z: 0, vx: 0, vz: 0 }; this.gear = {}; this.bake(scene, skins);
   }
@@ -70,6 +72,7 @@ export class Hero {
   }
 
   // fewer triangles as the camera backs off
+  see(v) { this.root.visible = v; this.skin.visible = v || (this.shown = (this.shown || 0) + 1) < 5; } // the first frames draw everyone once, so meeting them later never hitches
   detail(d) { const r = this.near[d < 4.2 ? 0 : d < 10 ? 1 : 2], g = this.skin.geometry.drawRange; this.skin.userData.range = r; g.start = r[0]; g.count = r[1]; }
 
   // --- posing ---------------------------------------------------------------
@@ -80,7 +83,7 @@ export class Hero {
       plant = true; this.stroll(pl, dt, br, TN, tool, long);
       if (pl.idle > 9) { const u = (pl.idle - 9) % 14; if (u < 3) { T.hL.set(-0.12, 1.32, 0.3); T.eL.set(-0.8, 0.1, -0.2); T.nx = -0.25; T.ny = Math.sin(u * 1.4) * 0.6; } else if (u > 7 && u < 9.5) { const q = Math.sin((u - 7) * 1.26 * 1) ; T.hL.set(-0.36, 1.5 * Math.max(0.5, q), 0); T.hR.set(0.36, 1.5 * Math.max(0.5, q), 0); T.cx = -0.18 * q; T.nx = -0.3 * q; } }
       { // a free hand trails along whatever grows beside him
-        const busy = pl.carry || pl.block || pl.draw > 0 || pl.atk > 0 || pl.eat > 0 || pl.throwT > 0 || G.build?.on || pl.idle > 9, F = busy || !G.sway ? null : G.sway.feel(pl, !tool, !this.worn?.arm), on = F?.on; if (on && this.feelK < 0.05) { this.feelS = F.s; this.feelP.set(F.x, F.y, F.z); } const go = on && F.s === this.feelS; if (go) this.feelP.lerp(TV.set(F.x, F.y, F.z), 1 - Math.exp(-12 * dt)); this.feelK += ((go ? 1 : 0) - this.feelK) * (1 - Math.exp(-(go ? 7 : 10) * dt));
+        const busy = pl.carry || pl.block || pl.draw > 0 || pl.atk > 0 || pl.eat > 0 || pl.throwT > 0 || G.build?.on || pl.idle > 9, F = busy || pl.npc || !G.sway ? null : G.sway.feel(pl, !tool, !this.worn?.arm), on = F?.on; if (on && this.feelK < 0.05) { this.feelS = F.s; this.feelP.set(F.x, F.y, F.z); } const go = on && F.s === this.feelS; if (go) this.feelP.lerp(TV.set(F.x, F.y, F.z), 1 - Math.exp(-12 * dt)); this.feelK += ((go ? 1 : 0) - this.feelK) * (1 - Math.exp(-(go ? 7 : 10) * dt));
         if (this.feelK > 0.01) { const S = this.feelS, h = S < 0 ? T.hL : T.hR; TV.copy(this.feelP); TV.x -= S * SHX; TV.y -= HIP + SHY; const l = TV.length(); if (l > 0.4) TV.multiplyScalar(0.4 / l); TV.x += S * SHX; TV.y += HIP + SHY - T.up; h.lerp(TV, this.feelK); (S < 0 ? T.eL : T.eR).lerp(TV.set(S * 0.8, -0.7, -0.4), this.feelK); }
       }
       if (pl.land > 0) { const q = pl.land; T.hy -= 0.2 * q; T.cx += 0.35 * q; T.hL.x -= 0.1 * q; T.hR.x += 0.1 * q; k = 26; }
@@ -106,8 +109,9 @@ export class Hero {
     if (pl.eat > 0) { T.hR.set(0.08, 1.2 + Math.sin(t * 18) * 0.03, 0.36); T.hL.set(-0.08, 1.13, 0.34); T.nx = 0.12; }
     if (pl.throwT > 0) { const u = 1 - pl.throwT; T.hR.set(0.3, lerp(1.6, 0.9, u), lerp(-0.2, 0.55, u)); T.cy = lerp(-0.5, 0.4, u); k = 30; }
     if (pl.hurtT > 0) { T.cx -= 0.3 * pl.hurtT; T.nx -= 0.2 * pl.hurtT; }
+    if (pl.act) k = pl.act(T, t, dt, this) || k; // somebody at work
     // blend
-    const free = s === 'ground' && this.gv > 0.5 && !(pl.land > 0 || pl.atk > 0 || pl.draw > 0 || pl.block || pl.eat > 0 || pl.throwT > 0 || pl.hurtT > 0), P = this.P, a = 1 - Math.exp(-k * dt); this.sync = free ? Math.min(1, this.sync + dt * 5) : s === 'ground' && !(pl.land > 0) ? Math.max(0, this.sync - dt * 9) : 0;
+    const free = s === 'ground' && !(pl.npc && pl.busy) && this.gv > 0.5 && !(pl.land > 0 || pl.atk > 0 || pl.draw > 0 || pl.block || pl.eat > 0 || pl.throwT > 0 || pl.hurtT > 0), P = this.P, a = 1 - Math.exp(-k * dt); this.sync = free ? Math.min(1, this.sync + dt * 5) : s === 'ground' && !(pl.land > 0) ? Math.max(0, this.sync - dt * 9) : 0;
     const b = lerp(a, 1, this.sync * this.sync); for (const q in T) { const w = q[0] === 'g' || (long && q === 'hR') || pl.carry && q[0] === 'h' && q.length === 2 && q[1] < 'a' ? a : b; if (typeof T[q] === 'number') P[q] = lerp(P[q], T[q], w); else P[q].lerp(T[q], plant && q[0] === 'f' ? Math.min(1, w * 1.8) : w); }
     this.apply(pl, dt, t, plant, sp);
   }

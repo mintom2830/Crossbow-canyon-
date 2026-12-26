@@ -57,7 +57,7 @@ vec3 meadow(vec2 p){ vec4 a=texture2D(uNoise,p*.0043), b=texture2D(uNoise,p*.021
   g=mix(g,mix(${gv('#a8742a')},${gv('#a08a35')},b.r),uSeason.x*smoothstep(.2,.8,a.r+b.r*.4)*.75); g=mix(g,${gv('#7a7a50')},uSeason.y*.5); return g; }`;
 const vertPars = (o) => /* glsl */`
 varying vec3 vWPos, vOPos, vONor; varying vec2 vTUv; varying float vAO, vH, vSun; ${GLSL_COMMON}
-${o.ground ? 'attribute vec4 aW1, aW2; attribute float aHole; varying vec4 vW1, vW2; varying float vHole; attribute float aWater; varying float vWater; attribute vec4 aX; varying vec4 vX;' : ''}
+${o.ground ? 'attribute vec4 aW1, aW2; attribute float aHole; varying vec4 vW1, vW2; varying float vHole; attribute float aWater; varying float vWater; attribute vec4 aX, aPv; varying vec4 vX; varying float vPv;' : ''}
 ${o.cave ? 'attribute float aAbove; attribute vec3 aZone; varying float vAbove; varying vec3 vZone;' : ''}
 ${o.ao ? 'attribute float aAO;' : ''}${o.fade ? 'uniform vec2 uFadeR;' : ''}${o.kind === 'tuft' ? 'varying vec3 vMead;' + MEADOW : ''}
 ${WIND}`;
@@ -82,7 +82,7 @@ vWPos=wp4.xyz; { vec2 cp=vWPos.xz-uSunDir.xz/max(uSunDir.y,.25)*vWPos.y; vSun=1.
 const FRAG_PARS = (o) => /* glsl */`
 varying vec3 vViewPosition; varying vec3 vWPos, vOPos, vONor; varying vec2 vTUv; varying float vAO, vH, vSun; ${GLSL_COMMON}
 ${GLSL_FOG}uniform vec4 uPLp[${NPL}]; uniform vec3 uPLc[${NPL}]; uniform int uPLn; uniform vec3 uEmis; uniform vec4 uMat; // trans, rim, spec, gloss
-${o.ground ? 'varying vec4 vW1, vW2; varying float vHole, vWater; varying vec4 vX; uniform vec4 uRip[6];' : ''}${o.cave ? 'varying float vAbove; varying vec3 vZone;' : ''}${o.ground ? MEADOW : ''}${o.kind === 'tuft' ? 'varying vec3 vMead;' : ''}
+${o.ground ? 'varying vec4 vW1, vW2; varying float vHole, vWater; varying vec4 vX; varying float vPv; uniform vec4 uRip[6];' : ''}${o.cave ? 'varying float vAbove; varying vec3 vZone;' : ''}${o.ground ? MEADOW : ''}${o.kind === 'tuft' ? 'varying vec3 vMead;' : ''}
 ${o.far ? '#define FAR' : ''}
 uniform highp sampler2DArray uTexA,uTexB; uniform sampler2D uLeafA,uLeafB;
 float gAO=1., gSun=1., gSpec=1., gRough=-1., gPool=0.; vec3 gTrans=vec3(0.), gEmis=vec3(0.); float gUnder=0.;
@@ -251,6 +251,8 @@ const GROUND = /* glsl */`
   if(vW1.z>.004){ c=lay(p*.05,3.,dx*.05,dy*.05,s); BL(vW1.z,c.rgb*1.5,s,c.a,.6) }
   if(vW2.y>.004){ vec4 d=texture2D(uPaint,p*.09); vec2 q=abs(fract(p/140.)-.5); float j=smoothstep(.494,.488,max(q.x,q.y)); vec3 k=mix(${gv('#8f8a80')},${gv('#b5aea0')},e.a)*(.6+.72*d.a)*mix(.35,1.,j); k*=mix(.6,1.,texture2D(uSurf,p*.0052).a); BL(vW2.y,k,vec3(0.,0.,1.),.5,.7) }
   if(vW2.z>.004){ vec4 d=texture2D(uPaint,p*.09); vec3 k=mix(${gv('#3c3d41')},${gv('#57575a')},e.a)*(.5+.95*d.a); float ln=step(abs(p.x-2740.),5.)*step(fract(p.y/220.),.55); k=mix(k,${gv('#d9cfa8')}*(.55+.7*d.a),ln*smoothstep(.2,.5,b.r+.15)); BL(vW2.z,k,vec3(0.,0.,1.),.5,.6) }
+  // cobbles: round river stones bedded in earth
+  if(vPv>.004){ vec2 q=p*.088+(e.rg-.5)*.012; float g=tex(q).g, st=smoothstep(.07,.36,g); vec2 sl=vec2(tex(q+vec2(.0035,0.)).g-g,tex(q+vec2(0.,.0035)).g-g)*(1.-smoothstep(25.,70.,dist)); vec4 v=tex(p*.31+.2), f=texture2D(uPaint,p*.09); vec3 sc=mix(mix(${gv('#a8977c')},${gv('#cbbda0')},smoothstep(.3,.7,v.r)),${gv('#8f8f8a')},smoothstep(.5,.75,v.a)*.75)*(.62+.5*f.a)*(.82+.3*st); vec3 bed=mix(${gv('#5b4327')},${gv('#4d5f22')},smoothstep(.45,.6,b.a)*.8)*(.5+.8*f.r); vec3 k=mix(bed,sc,mix(st,.75,smoothstep(40.,120.,dist))); float w=smoothstep(.25,.6,vPv+(st-.5)*.3*step(vPv,.98)); col=mix(col,k,w); D=mix(D,vec3(-sl*2.6,mix(.42,1.,st)),w); H=mix(H,.5,w); ro=mix(ro,.62,w); grs*=1.-w; wet=mix(wet,uWet*.8,w); }
   diffuseColor.rgb=col; gAO=D.z*(1.-.6*vX.w); gGrad-=vec3(D.x,0.,D.y)*mix(1.,.55,far); gRough=mix(ro,max(ro,.5),far); gTrans=col*grs*.6; gSpec=mix(mix(.75,.3,grs),1.,wet);
   // standing water: a dark mirror that fills the low spots of the mud
   float pd=vX.x+(.5-H)*.55*step(.01,vX.x); if(pd>.12){ float wd=smoothstep(.12,.46,pd); diffuseColor.rgb*=mix(1.,.62,wd); gRough=mix(gRough,.2,wd*.8); float w=smoothstep(.47,.54,pd); if(w>0.){ vec2 rp=vec2(0.); for(int i=0;i<6;i++){ vec4 r=uRip[i]; if(r.w<=0.) continue; vec2 v=p-r.xy; float l=length(v), R=r.z*15., f=(l-R)/(.55+r.z*1.1); rp+=v/max(l,.1)*cos(f*2.2)*exp(-f*f)*r.w*.55*exp(-r.z*1.6); } vec4 n1=tex(p*.11+uTime*.013), n2=tex(p*.13-uTime*.011+.5); rp+=(vec2(n1.r,n2.r)-.5)*(.035+.05*uWind.z+.3*uWet)*(1.-far); 
@@ -296,7 +298,7 @@ export function toon(opt = {}) {
       .replace('#include <project_vertex>', project(o))
       .replace('#include <worldpos_vertex>', `vec4 worldPosition=wp4; vOPos=position; vONor=normal; vAO=${o.ao ? 'aAO' : '1.'}; vH=fract(sin(dot(iroot.xz,vec2(12.9898,78.233)))*43758.5453);
         #ifdef HAS_UV\n vTUv=uv;\n #else\n vTUv=vec2(.5,1.);\n #endif
-        ${o.ground ? 'vW1=aW1; vW2=aW2; vHole=aHole; vWater=aWater; vX=aX;' : ''}${o.cave ? 'vAbove=aAbove; vZone=aZone;' : ''}${o.kind === 'tuft' ? 'vMead=meadow(iroot.xz);' : ''}`);
+        ${o.ground ? 'vW1=aW1; vW2=aW2; vHole=aHole; vWater=aWater; vX=aX; vPv=aPv.x;' : ''}${o.cave ? 'vAbove=aAbove; vZone=aZone;' : ''}${o.kind === 'tuft' ? 'vMead=meadow(iroot.xz);' : ''}`);
     if (o.kind === 'cute') s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'float faceDirection=1.; vec3 normal=normalize(vNormal), nonPerturbedNormal; { vec3 e=normalize(vViewPosition); normal=normalize(normal+e*max(0.,.2-dot(normal,e))); } nonPerturbedNormal=normal;'); // the back of a lock of fur is lit like its front
     const look = o.ground ? GROUND : o.cave ? CAVEWALL : K[o.kind] || K.plain;
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uDet,uBump,uMoss,uHoleOn;${o.kind === 'flywing' ? 'uniform sampler2D uFly;' : ''}${(o.fade || o.cam) && !o.nocam ? ' uniform vec4 uCamT; uniform float uCamR;' : ''}`)

@@ -1,6 +1,7 @@
 // The neighbourhood: where everything is, and how high the ground is there.
 // 1 unit is roughly the length of the hero's forearm x2; the hero is 1.7 tall and an ant is 17 long.
 import { n2, fbm, smooth, sat, lerp, clamp, catmull, LineGrid, hyp, TAU } from './util.js';
+import { VIL, RIVER, LANE_END, vilW, laneW, laneY, vilY, paved } from './vilmap.js';
 
 export const REGIONS = [
   { id: 'grass', name: 'Grassland Forest', x: 0, z: 0, r: 720, col: '#6fae35', sub: 'Every blade is a skyscraper' },
@@ -18,6 +19,7 @@ export const REGIONS = [
   { id: 'street', name: 'Human Street', x: 2740, z: -600, r: 360, col: '#7d8088', sub: 'Listen for footsteps' },
   { id: 'caves', name: 'Underground Caves', x: -650, z: 950, r: 0, col: '#7fd6e8', sub: 'Crystal light, old water' },
   { id: 'sewer', name: 'Sewer System', x: 2350, z: 430, r: 0, col: '#6f8f6a', sub: 'Something is moving down here' },
+  { id: 'village', name: 'Thimblewick', x: VIL.x, z: VIL.z, r: 158, col: '#e6b04a', sub: 'A village for people your size' },
   // the wider neighbourhood
   { id: 'front', name: 'Front Garden', x: 0, z: -3800, r: 640, col: '#7fbf4f', sub: 'A hedge maze with a secret in the middle' },
   { id: 'gnome', name: 'Gnome Rockery', x: -2300, z: -3700, r: 520, col: '#b08f78', sub: 'They only stand still when you look' },
@@ -128,7 +130,7 @@ function stampBoots() {
     } });
 }
 // 1 in the wild, 0 where people keep the ground tidy (lawns, paving, roads, floors)
-export function wildAt(x, z) { if (x > 2210 && x < 3270) return 0; if (z > -4600 && z < -760 && x > -1800 && x < 2000) { if (z < -1900) return 0; return x < -900 && z > -1200 ? 0 : 0.12; } for (const p of PADS) if (x > p[0] - 40 && x < p[1] + 40 && z > p[2] - 40 && z < p[3] + 40) return 0; if (Math.abs(x - RAIL.x) < RAIL.w + 60) return 0; return 1; }
+export function wildAt(x, z) { if (!NOVIL && x > VIL.x - 180 && x < VIL.x + 180 && z > VIL.z - 290 && z < VIL.z + 180) { const v = Math.max(vilW(x, z), laneW(x, z)); if (v > 0) return 1 - v; } if (x > 2210 && x < 3270) return 0; if (z > -4600 && z < -760 && x > -1800 && x < 2000) { if (z < -1900) return 0; return x < -900 && z > -1200 ? 0 : 0.12; } for (const p of PADS) if (x > p[0] - 40 && x < p[1] + 40 && z > p[2] - 40 && z < p[3] + 40) return 0; if (Math.abs(x - RAIL.x) < RAIL.w + 60) return 0; return 1; }
 
 // --- stream -----------------------------------------------------------------
 export const STREAM = (() => {
@@ -139,12 +141,13 @@ export const STREAM = (() => {
   for (const p of pts) { const k = Math.floor(p.s / SEC), a = at(k * SEC), b = at((k + 1) * SEC), t = smooth(SEC - F, SEC, p.s - k * SEC); p.y = lerp(a, b, t); p.fall = t > 0.02 && t < 0.98 ? sat((a - b) / 3) : 0; }
   return pts;
 })();
-const streamGrid = new LineGrid(100); streamGrid.add(STREAM.map((p) => [p.x, p.z]), 0);
-const SQ = { d: 1e9, y: 0, w: 0, s: 0, i: 0 };
+const streamGrid = new LineGrid(100); streamGrid.add(STREAM.map((p) => [p.x, p.z]), 0); streamGrid.add(RIVER.map((p) => [p.x, p.z]), 1);
+const SQ = { d: 1e9, y: 0, w: 0, s: 0, i: 0, l: STREAM, river: false }; let NOVIL = false; // NOVIL: how the ground lay before the village was there
+export function beforeVillage(f) { NOVIL = true; try { return f(); } finally { NOVIL = false; } }
 export function streamAt(x, z) {
   const h = streamGrid.near(x, z); if (!h) { SQ.d = 1e9; return SQ; }
-  const a = STREAM[h.seg.i], b = STREAM[h.seg.i + 1], t = h.t;
-  SQ.d = h.d; SQ.y = lerp(a.y, b.y, t); SQ.w = lerp(a.w, b.w, t) + n2(x * 0.09, z * 0.09) * 2.2; SQ.s = lerp(a.s, b.s, t); SQ.i = h.seg.i; return SQ;
+  const rv = h.seg.id === 1; if (rv && NOVIL) { SQ.d = 1e9; return SQ; } const l = rv ? RIVER : STREAM, a = l[h.seg.i], b = l[h.seg.i + 1], t = h.t; SQ.l = l; SQ.river = rv;
+  SQ.d = h.d; SQ.y = lerp(a.y, b.y, t); SQ.w = lerp(a.w, b.w, t) + n2(x * 0.09, z * 0.09) * (rv ? 0.7 : 2.2); SQ.s = lerp(a.s, b.s, t); SQ.i = h.seg.i; return SQ;
 }
 export function poolR(P, x, z) { const a = Math.atan2(z - P.z, x - P.x), k = P.r / 300; return P.r + k * (34 * Math.sin(a * 3 + 1) + 20 * Math.sin(a * 5 + 2.4)) + 8 * n2(x * 0.03, z * 0.03); }
 export const pondR = (x, z) => poolR(POND, x, z);
@@ -258,13 +261,15 @@ export function height(x, z) {
       }
     }
   } else h += micro;
+  // the village stands on its own levelled ground, and a graded lane leads down to it
+  const vw = NOVIL ? 0 : vilW(x, z), lw = NOVIL || vw >= 1 ? 0 : laneW(x, z); if (lw > 0) h = lerp(h, laneY(z) + micro * 0.5, lw * smooth(-2, 26, e)); if (vw > 0) h = lerp(h, vilY(x, z), vw); if (vw + lw > 0) h -= 0.1 * (1 - smooth(-1, 0.6, paved(x, z))) * Math.max(vw, lw);
   // stream
-  const s = streamAt(x, z);
+  const s = streamAt(x, z), B = s.river ? lerp(52, 5.5, vw) : 52;
   let hs = h, act = false;
-  if (s.d < s.w + 60) {
+  if (s.d < s.w + B + 8) {
     act = true; const dep = (3.4 + s.w * 0.16) * lerp(1, 0.3 + 0.7 * smooth(LANE - 1, LANE + 9, td), bw); // shallow where the wheel tracks ford it
     if (s.d < s.w) { const q = s.d / s.w; hs = s.y + 0.15 - dep * (1 - q * q * q) + n2(x * 0.16, z * 0.16) * 0.8 * (1 - q); }
-    else { const e = s.d - s.w, q = smooth(0, 52, e); hs = lerp(s.y + 0.15 + e * 0.16, Math.max(h, lerp(s.y + 2.6, h, smooth(20, 59, e))), q); }
+    else { const e = s.d - s.w, q = smooth(0, B, e); hs = lerp(s.y + 0.15 + e * 0.16, Math.max(h, lerp(s.y + 2.6, h, smooth(B * 0.385, B * 1.13, e))), q); }
   }
   // pond and lake
   for (const P of POOLS) {
@@ -280,7 +285,7 @@ export function height(x, z) {
 
 // --- ground cover -----------------------------------------------------------
 // writes 8 weights: dirt, sand, rock, litter, soil, concrete, asphalt, lawn
-export const X = new Float32Array(4);
+export const X = new Float32Array(5); // … and cobbles
 export function surface(x, z, y, ny, o) {
   o.fill(0);
   const e = trailEdge(x, z), n = n2(x * 0.05, z * 0.05);
@@ -288,8 +293,9 @@ export function surface(x, z, y, ny, o) {
   // extras for the ground shader: standing water, how wet the mud is, mossy bank, gloom under the plants
   X[0] = e < 2 ? puddleAt(x, z, e) : 0; X[1] = wl * (0.3 + 0.7 * sat(n2(x * 0.017 + 5, z * 0.017) * 1.5 + 0.42)); X[2] = wl * smooth(-2, 1, e) * (1 - smooth(9, 17, e)); X[3] = wl * smooth(6, 24, e) * 0.8;
   if (e < -4) { const f = bootAt(x, z); if (f > -0.6) { const k = smooth(-0.6, 0.8, f); X[1] = Math.max(X[1], wl * k); X[3] = Math.max(X[3], wl * k * 0.75); o[0] = Math.max(o[0], k * wl); } }
+  { const v = Math.max(vilW(x, z), laneW(x, z)); X[4] = 0; if (v > 0) { const p = paved(x, z); X[4] = (1 - smooth(-0.7, 0.5, p + n * 1.2 + n2(x * 0.4, z * 0.4) * 0.8)) * smooth(-3, 3, e); X[1] *= 1 - v; X[2] = lerp(X[2], 1.5, v); X[3] *= 1 - v; o[0] = Math.max(o[0], v * 0.75 * smooth(3.4, 0.6, p + n * 2)); } }
   const s = streamAt(x, z);
-  if (s.d < s.w + 14) { const q = smooth(s.w + 6, s.w - 3, s.d + n * 3); o[1] = Math.max(o[1], q * 0.85); }
+  if (s.d < s.w + 14) { const k = s.river ? 1 - vilW(x, z) * 0.75 : 1, q = smooth(s.w + 6 * k, s.w - 3, s.d + n * 3 * k); o[1] = Math.max(o[1], q * 0.85); }
   const pq = shore(x, z).d; if (pq < 40) o[1] = Math.max(o[1], smooth(22, -4, pq + n * 8));
   const hd = hyp(x - HILL.x, z - HILL.z); o[2] = smooth(0.8, 0.62, ny) * 0.9 * smooth(190, 230, hd); if (hd < 280) o[4] = Math.max(o[4], 1 - smooth(168, 212, hd + n * 26));
   if (x > 600 && x < 840 && z < -360 && z > -600) o[4] = Math.max(o[4], 1 - smooth(60, 92, hyp(x - NEST2.x, z - NEST2.z) + n * 10));
@@ -315,3 +321,4 @@ export function regionAt(x, y, z, zone) {
   if (!best && x > -1760 && x < 1960 && z < -800 && z > -1900) return R.yard;
   return best;
 }
+LANE_END.y = height(LANE_END.x, LANE_END.z - 8);

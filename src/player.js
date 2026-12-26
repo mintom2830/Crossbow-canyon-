@@ -5,10 +5,11 @@ import { I } from './input.js';
 import { Hero } from './hero.js';
 import { ITEMS, zipBar } from './items.js';
 import { clamp, lerp, sat, damp, dampAng, angDiff, smooth } from './util.js';
-import { height, waterAt, streamAt, STREAM, WET } from './layout.js';
+import { height, waterAt, streamAt, WET } from './layout.js';
 import { CAVE_WATER } from './fx.js';
 import { dist, normal, march, solids, ground, hitShape, hitTerrain, slopeK, setSkip, setMine, outdoors } from './physics.js';
 import { U } from './materials.js';
+import { lotAt } from './vilmap.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), n = V(), a = V(), b = V(), wish = V(), camF = V(), camR = V(), UP = V(0, 1, 0), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), T = V();
 const WALK = 2.5, RUN = 7.5; // units a second; he stands 1.65 tall
@@ -30,7 +31,7 @@ export class Player {
   ko(why) { this.dismount(); this.state = 'ko'; this.v.set(0, 0, 0); this.dropCarry(); emit('ko', why); }
   dismount(jump) { const m = this.mount; if (!m) return; this.mount = null; if (m.type === 'van') { m.v.leave(); this.state = 'air'; this.v.set(0, 2, 0); this.fall = 0; this.inv = 0.4; this.hero.root.position.copy(this.p); emit('dismount', m); return; } if (m.type === 'creature') m.c.rider = false; if (m.type === 'veh') m.v.rider = false; this.state = 'air'; this.v.set(0, jump ? 9 : 5, 0); this.noClimb = 0.3; this.p.y += 0.6; emit('dismount', m); }
   dropCarry(thr) { const c = this.carry; if (!c) return; this.carry = null; c.held = false; if (thr) { const k = 26 - c.r * 9; this.dir(a); c.v.set(a.x * k + this.v.x, a.y * k + 6, a.z * k + this.v.z); this.throwT = 1; c.thrown = 2; sfx('swing'); } else c.v.set(this.v.x, 1, this.v.z); }
-  dir(o) { const c = this.cam; return o.set(Math.sin(c.yaw) * Math.cos(c.pitch), -Math.sin(c.pitch), Math.cos(c.yaw) * Math.cos(c.pitch)); }
+  dir(o) { const c = this.cam, k = c.pitch + (c.up || 0); return o.set(Math.sin(c.yaw) * Math.cos(k), -Math.sin(k), Math.cos(c.yaw) * Math.cos(k)); }
 
   update(dt) {
     const p = this.p, v = this.v, c = this.cam; if (this.state !== 'ko') { c.yaw -= I.lx; c.pitch = clamp(c.pitch + I.ly, -1.35, 1.4); }
@@ -108,7 +109,7 @@ export class Player {
     const p = this.p; const e = G.env, q = Math.sin(p.x * 0.012 + 1.3) * Math.sin(p.z * 0.011 - 0.6); const th = smooth(0.35, 0.9, q) * 5.5 * (1 - (e?.night || 0)) * (1 - (e?.rain || 0)); const h = p.y - height(p.x, p.z); return th * smooth(260, 60, h) + Math.max(0, (e?.wind || 1) - 1.6) * 2.4; }
   splash(vy) { const p = this.p; sfx('splash', { v: clamp(-(vy || -5) / 20, 0.2, 1) }); G.fx?.emit(p.x, this.wl, p.z, { n: 22, color: '#dff6ff', size: 0.34, speed: 4 + clamp(-vy, 0, 20) * 0.2, up: 5 + clamp(-vy, 0, 20) * 0.22, g: 18, life: 0.8 }); this.fall = 0; this.v.y *= 0.35; emit('swim'); this.dropCarry(); }
   st_swim(dt, mag, first) {
-    const p = this.p, v = this.v, top = this.wl - 1.18; if (this.dep < 0.95) { this.state = this.v.y > 2 ? 'air' : 'ground'; this.airT = 0; this.jumped = true; return; } const s = streamAt(p.x, p.z); let cx = 0, cz = 0; if (s.d < s.w && !(this.under > 0.5)) { const A = STREAM[s.i], B = STREAM[Math.min(STREAM.length - 1, s.i + 1)], l = Math.hypot(B.x - A.x, B.z - A.z) || 1; cx = (B.x - A.x) / l * 2.2; cz = (B.z - A.z) / l * 2.2; }
+    const p = this.p, v = this.v, top = this.wl - 1.18; if (this.dep < 0.95) { this.state = this.v.y > 2 ? 'air' : 'ground'; this.airT = 0; this.jumped = true; return; } const s = streamAt(p.x, p.z); let cx = 0, cz = 0; if (s.d < s.w && !(this.under > 0.5)) { const A = s.l[s.i], B = s.l[Math.min(s.l.length - 1, s.i + 1)], l = Math.hypot(B.x - A.x, B.z - A.z) || 1; cx = (B.x - A.x) / l * 2.2; cz = (B.z - A.z) / l * 2.2; }
     const fast = this.sprint, sp = (fast ? 5.6 : 3.2) * this.pace * mag; const dv = this.head && !I.down.jump; a.set(wish.x * sp, 0, wish.z * sp); let vy = 0; if (this.head) { const cy = -Math.sin(this.cam.pitch); if (mag > 0.05 && I.mz > 0) { a.multiplyScalar(Math.cos(this.cam.pitch)); vy = cy * sp * I.mz; } } if (I.down.jump) vy = this.head ? 6.5 : 0; if (I.down.slide) vy = -6.5; if (!this.head && !I.down.slide) vy = clamp((top + Math.sin(G.t * 2.1) * 0.06 - p.y) * 5, -5, 5); else if (!mag && !I.down.jump && !I.down.slide) vy = 0.5; if (vy > 0 && p.y > top) vy = clamp((top - p.y) * 5, -3, 3);
     this.accel(dt, a.x + cx, a.z + cz, 3.4); v.y += (vy - v.y) * (1 - Math.exp(-4 * dt)); p.addScaledVector(v, dt); this.solve(); this.fall = 0; if (fast && first) this.use(0.06 * G.dt * 60); if (first && Math.random() < (this.head ? 0.12 : 0.05) + sp * 0.01) G.fx?.emit(p.x, this.head ? p.y + 1.4 : this.wl, p.z, { n: 1, color: '#e8fbff', size: 0.16, speed: 0.6, up: this.head ? 4 : 1.5, g: this.head ? -3 : 6, life: 0.9 });
     if (first && this.jbuf > 0 && !this.head && p.y > top - 0.35) { v.y = 9.6; this.state = 'air'; this.airT = 0; this.jumped = true; this.jbuf = 0; p.y += 0.3; sfx('jump'); return; } if (this.wall && mag > 0.3 && !this.head) this.tryClimb(dt, mag);
@@ -126,7 +127,7 @@ export class Player {
   st_ko() {} st_sit(dt, mag, first) { if (first && (mag > 0.2 || I.hit.jump)) this.state = 'ground'; }
 
   visual(dt) {
-    if (this.van) { this.hero.root.visible = false; return; }
+    if (this.van) { this.hero.see(false); return; }
     const h = this.hero, R = h.root, p = this.p, s = this.state, cl = s === 'climb', m = this.mount; this.up.lerp(cl ? T.set(0, 1, 0).addScaledVector(this.n, -this.n.y).lerp(camF, sat(Math.abs(this.n.y) * 1.3 - 0.4)).normalize() : m && m.up ? m.up : UP, 1 - Math.exp(-12 * dt)).normalize();
     if (cl) { const N = this.n; T.copy(N).negate(); a.copy(this.up).addScaledVector(N, -this.up.dot(N)).normalize(); b.crossVectors(a, T).normalize(); M.makeBasis(b, a, T); Q.setFromRotationMatrix(M); R.quaternion.slerp(Q, 1 - Math.exp(-16 * dt)); T.set(p.x, p.y + 0.8, p.z).addScaledVector(a, -0.8); R.position.lerp(T, 1 - Math.exp(-30 * dt)); if (R.position.distanceTo(T) > 1.4) R.position.copy(T); }
     else { T.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)); if (m && m.face) T.copy(m.face); a.copy(this.up); b.crossVectors(a, T).normalize(); T.crossVectors(b, a); M.makeBasis(b, a, T); Q.setFromRotationMatrix(M); if (s === 'roll') { Q.multiply(QX.setFromAxisAngle(AX, smooth(0, 1, this.rollT) * Math.PI * 2)); R.quaternion.copy(Q); } else if (this.flip > 0) { Q.multiply(QX.setFromAxisAngle(AX, smooth(0, 1, 1 - this.flip) * Math.PI * 2)); R.quaternion.copy(Q); } else R.quaternion.slerp(Q, 1 - Math.exp(-(m ? 20 : 26) * dt)); let y = p.y; if (s === 'ground') { const g = march(p.x, p.y + 0.8, p.z, 0, -1, 0, 1.5, 0); y = p.y + 0.8 - g; if (Math.abs(y - p.y) > 0.45) y = p.y; } this.smY = s === 'ground' && Math.abs(this.smY - y) < 1 ? damp(this.smY, y, 24, dt) : y; R.position.set(p.x, this.smY, p.z); if (s === 'roll' || this.flip > 0) { T.set(0, 0.62, 0); a.copy(T).applyQuaternion(R.quaternion); R.position.y += 0.62 - a.y; R.position.x -= a.x; R.position.z -= a.z; } if (m && m.type !== 'zip') R.position.addScaledVector(this.up, -0.2); }
@@ -135,17 +136,22 @@ export class Player {
     if (s === 'zip') { if (!this.bar) { this.bar = new THREE.Mesh(zipBar(), h.mats.sh); this.bar.castShadow = true; h.over.add(this.bar); } const q = h.grip.position; this.bar.visible = true; this.bar.position.set(0, q.y, q.z); this.bar.rotation.x = Math.atan2(-q.z, 2.05 - q.y); } else if (this.bar) this.bar.visible = false;
     if (this.carry) { const c = this.carry; (c.r < 0.5 ? T.set(0, 1 + h.P.hy, 0.17 + c.r) : T.set(0, 1.54 + h.P.hy + c.r * 0.85, 0.06)).applyMatrix4(R.matrixWorld); c.p.lerp(T, 1 - Math.exp(-22 * dt)); c.v.set(0, 0, 0); }
   }
+  // indoors there is a wall close behind, so the camera climbs towards the rafters and looks down into the room
+  indoors(dt) {
+    const c = this.cam, p = this.p, L = c.want; let e = 0; if (!c.fp && !this.mount && this.state !== 'climb' && lotAt(p.x, p.z) < 0.3 && G.town?.lots) { if ((c.lt = (c.lt || 0) - dt) < 0) { c.lt = 0.12; let bs = -9, be = 0; setSkip(camSkip); for (const q of [0, 0.25, 0.5, 0.75, 1]) { const k = Math.min(1.25, c.pitch + q), l = march(c.piv.x, c.piv.y, c.piv.z, -Math.sin(c.yaw) * Math.cos(k), Math.sin(k), -Math.cos(c.yaw) * Math.cos(k), L, 0.3), v = Math.min(l, 3.6) - q * 0.9; if (v > bs + 0.05) { bs = v; be = k - c.pitch; } } setSkip(null); c.le = Math.max(0, be); } e = c.le || 0; } else c.le = 0;
+    c.up = Math.abs((c.up || 0) - e) < 0.002 ? e : damp(c.up || 0, e, 5, dt);
+  }
   camera(cam, dt) {
     if (this.van) return this.van.camera(cam, dt); U.uCamR.value = 1; U.uPush.value = 0;
     const c = this.cam, p = this.p, m = this.mount, s = this.state; if (I.wheel && !G.build?.on) { if (I.wheel > 0 && c.fp) { c.fp = false; c.want = 3; } else c.want = clamp(c.want * (1 + I.wheel * 0.12), 2.2, 16); if (c.want <= 2.25 && I.wheel < 0) c.fp = true; }
     const big = m ? m.cam || 1 : s === 'glide' ? 1.55 : s === 'climb' ? 1.12 : 1, head = m ? 1.4 + (m.h || 0) : s === 'swim' ? 0.95 : 1.42; T.set(p.x, p.y + head, p.z); if (s === 'climb') T.set(p.x, p.y + 0.9, p.z).addScaledVector(this.n, 0.5); const kk = c.piv.distanceTo(T) > 12 ? 1 : 1 - Math.exp(-(m ? 14 : 20) * dt); c.piv.x = lerp(c.piv.x, T.x, Math.max(kk, 1 - Math.exp(-34 * dt))); c.piv.z = lerp(c.piv.z, T.z, Math.max(kk, 1 - Math.exp(-34 * dt))); c.piv.y = lerp(c.piv.y, T.y, 1 - Math.exp(-(Math.abs(T.y - c.piv.y) > 3 ? 30 : 13) * dt));
-    this.dir(a); c.shake = Math.max(0, c.shake - dt * 1.6); const sh = c.shake * c.shake * (G.set?.motion === false ? 0.2 : 1); const want = c.want * big; c.d = damp(c.d, want, 5, dt); const fp = c.fp && !m && s !== 'roll' && s !== 'ko'; this.hero.firstPerson(fp);
+    this.indoors(dt); this.dir(a); c.shake = Math.max(0, c.shake - dt * 1.6); const sh = c.shake * c.shake * (G.set?.motion === false ? 0.2 : 1); const want = c.want * big; c.d = damp(c.d, want, 5, dt); const fp = c.fp && !m && s !== 'roll' && s !== 'ko'; this.hero.firstPerson(fp);
     if (fp) { b.set(p.x, p.y + 1.42 + this.hero.P.hy * 0.6, p.z); if (s === 'climb') b.addScaledVector(this.n, 0.35); cam.position.lerp(b, 1 - Math.exp(-60 * dt)); if (cam.position.distanceTo(b) > 0.4) cam.position.copy(b); c.cur = 0.3; }
     else { // over-the-shoulder boom that slides along whatever is behind it
-      b.copy(a).negate(); const side = 0.34 * Math.min(1, c.d / 5) * (m ? 0 : 1); T.set(-Math.cos(c.yaw), 0, Math.sin(c.yaw)); T.multiplyScalar(side); T.y += 0.32 * Math.min(1, c.d / 5); setSkip(camSkip); const ox = c.piv.x, oy = c.piv.y, oz = c.piv.z; b.multiplyScalar(c.d).add(T); const L = b.length(); b.multiplyScalar(1 / L); let l = march(ox, oy, oz, b.x, b.y, b.z, L + 0.3, 0.3); l = clamp(l - 0.1, 0.7, L); setSkip(null); c.cur = l < c.cur ? damp(c.cur, l, 30, dt) : damp(c.cur, l, 4, dt); if (c.cur > l + 0.5) c.cur = l + 0.5; cam.position.set(ox + b.x * c.cur, oy + b.y * c.cur, oz + b.z * c.cur);
+      b.copy(a).negate(); const side = 0.34 * Math.min(1, c.d / 5) * (m ? 0 : 1) * (1 - sat((c.up || 0) * 2.5)); T.set(-Math.cos(c.yaw), 0, Math.sin(c.yaw)); T.multiplyScalar(side); T.y += 0.32 * Math.min(1, c.d / 5); setSkip(camSkip); const ox = c.piv.x, oy = c.piv.y, oz = c.piv.z; b.multiplyScalar(c.d).add(T); const L = b.length(); b.multiplyScalar(1 / L); let l = march(ox, oy, oz, b.x, b.y, b.z, L + 0.3, 0.3); l = clamp(l - 0.1, 0.7, L); setSkip(null); c.cur = l < c.cur ? damp(c.cur, l, 30, dt) : damp(c.cur, l, 4, dt); if (c.cur > l + 0.5) c.cur = l + 0.5; cam.position.set(ox + b.x * c.cur, oy + b.y * c.cur, oz + b.z * c.cur);
       const wl = this.wl; if (!this.head && s === 'swim' && cam.position.y < wl + 0.35) cam.position.y = wl + 0.35; }
     if (sh > 0.0004) { cam.position.x += (Math.random() - 0.5) * sh * 0.9; cam.position.y += (Math.random() - 0.5) * sh * 0.9; } T.copy(cam.position).add(a); cam.up.set(0, 1, 0); cam.lookAt(T); const f = lerp(56, 66, sat((this.speed - 9) / 16)) + (s === 'glide' ? 4 : 0); c.fov = damp(c.fov, f, 4, dt); cam.fov = c.fov + (G.portrait ? 12 : 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); c.pos.copy(cam.position);
-    this.hero.detail(cam.position.distanceTo(p)); this.hid = !fp && c.cur < (G.build?.on ? 3 : 1.7) + (this.hid ? 0.35 : 0); this.hero.root.visible = !this.hid; T.set(p.x, p.y + 0.9, p.z).applyMatrix4(cam.matrixWorldInverse); U.uCamT.value.set(T.x, T.y, T.z, fp ? 0.6 : 1); U.uPlayer.value.set(p.x, p.y, p.z); this.under = outdoors(p.x, p.y + 1, p.z);
+    this.hero.detail(cam.position.distanceTo(p)); this.hid = !fp && c.cur < (G.build?.on ? 3 : 1.7) + (this.hid ? 0.35 : 0); this.hero.see(!this.hid); T.set(p.x, p.y + 0.9, p.z).applyMatrix4(cam.matrixWorldInverse); U.uCamT.value.set(T.x, T.y, T.z, fp ? 0.6 : 1); U.uPlayer.value.set(p.x, p.y, p.z); this.under = outdoors(p.x, p.y + 1, p.z);
   }
 }
 const AX = V(1, 0, 0), QX = new THREE.Quaternion(), camSkip = (s) => thin(s) || s.nocam || (s.item && s.item.sp === 'dry');

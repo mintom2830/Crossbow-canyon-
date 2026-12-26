@@ -2,6 +2,7 @@
 import { THREE, merge, paint, xf, ball, box, cyl, cone, torus, tube, lathe, leafGeo, sdfGeo, S, petals, rockGeo } from './geo.js';
 import { smin, TAU, lerp, rng } from './util.js';
 import * as KIT from './gear.js';
+import { BREAD } from './bread.js';
 import { vestGeo } from './tiny.js';
 
 const W1 = '#9a6a3c', W2 = '#6d4526', LEAF = '#6db52e', STONE = '#9d9a92';
@@ -96,6 +97,10 @@ export const ITEMS = {
   nectar: { n: 'Nectar', k: 'food', d: 'Bees and butterflies trust whoever carries it.', m: () => M.jar('#ffb52e'), food: 12, water: 14, sta: 40 },
   honey: { n: 'Honey', k: 'food', d: 'Heals two hearts.', m: () => M.jar('#e08a12', '#f4e0a0'), food: 20, hp: 8 },
   soup: { n: 'Meadow Soup', k: 'food', d: 'Warm, filling, and heals a heart.', m: M.soup, food: 48, water: 22, hp: 4 },
+  loaf: { n: 'Crusty Loaf', k: 'food', d: 'Baked in the village this morning. Fills you right up.', m: () => BREAD.loaf(), food: 70, hp: 2 },
+  twirl: { n: 'Cinnamon Twirl', k: 'food', d: 'Sweet and sticky. Gives your legs plenty of go.', m: () => BREAD.twirl(), food: 34, sta: 60 },
+  bun: { n: 'Seeded Bun', k: 'food', d: 'Soft inside, crunchy on top.', m: () => BREAD.bun(), food: 38 },
+  croissant: { n: 'Croissant', k: 'food', d: 'A hundred buttery layers. Heals a heart.', m: () => BREAD.croissant(), food: 42, hp: 4 },
   bread: { n: 'Seed Bread', k: 'food', d: 'Keeps you going all day.', m: M.bread, food: 60, hp: 2 },
   golden: { n: 'Golden Dewdrop', k: 'misc', d: 'One hides in every land. Drinking it makes you stronger for good.', m: M.golden },
   boots: { n: 'Grasshopper Boots', k: 'gear', slot: 'feet', d: 'Jump again in mid-air.', m: M.boots },

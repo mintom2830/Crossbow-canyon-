@@ -3,9 +3,11 @@ It about towel defense
 
 ## Tinyverse
 
-A seamless 3D open world set around one ordinary house and garden, lit like a macro photograph. You are ten times smaller than an ant: a puddle is an ocean, a tree is a mountain, and the house is a country. Twenty-six places share one map with no loading screens, almost anything solid can be climbed, and nearly all of it can be broken. You start at the wheel of a wind-up tin van on a muddy woodland track, with acorns on the roof to deliver to the little doors hidden in the rocks.
+A seamless 3D open world set around one ordinary house and garden, lit like a macro photograph. You are ten times smaller than an ant: a puddle is an ocean, a tree is a mountain, and the house is a country. Twenty-seven places share one map with no loading screens, almost anything solid can be climbed, and nearly all of it can be broken. You start at the wheel of a wind-up tin van on a muddy woodland track, with acorns on the roof to deliver to the little doors hidden in the rocks.
 
 The paths between places are garden paths made for people: over a metre wide, so about sixty of you could lie head to toe across one, with boot prints, puddles and slabs across the lawn. Ant roads are narrower. Worlds saved before the paths were widened still open, and anything built beside a path settles onto the new ground.
+
+Thimblewick is a village for people your size, down a lane under the giant grass: fifty little houses on three stone terraces round an acorn fountain, with a river, three footbridges and lamps that light at dusk. Every house has a door that opens and a furnished room inside. At the bakery you can swap berries, seeds and nectar for bread; at the pet shop you can adopt a baby insect that follows you, rides on your back when you hurry and digs up treats. The baker and the pet keeper work through the day and sleep at night. The **World** page has a button that takes you straight there. In a world saved before the village, whatever you had already built on its ground stays, and the village leaves that plot out.
 
 ### Play
 
@@ -66,6 +68,8 @@ Add `?q=low`, `medium`, `high` or `ultra` to the address to force a graphics pre
 | `layout.js`, `terrain.js`, `caves.js` | Region map, height field, streamed terrain chunks, tunnels |
 | `scatter.js`, `flora.js`, `landmarks.js`, `farlands.js`, `kit.js` | Instanced plants and rocks, their models, the large hand-placed structures near and far |
 | `decor.js`, `nature.js`, `village.js`, `things.js`, `places.js` | The set-piece kit and its models: boulders, arches, falls and pools; little houses, stalls, bridges and towers; lost human things; and where each one stands |
+| `vilmap.js`, `town.js`, `square.js`, `homes.js`, `shops.js`, `bread.js` | The village: its plan, putting it on the ground, the square with bridges, steps and fountain, the house kit, the bakery and pet shop, and what they bake |
+| `people.js`, `folk.js`, `pets.js` | The villagers' day and work, their sculpted models, and the pets you can adopt |
 | `van.js` | The wind-up van: springs, grip, mud, chase camera, doors and deliveries |
 | `shards.js`, `blocks.js` | Breaking things: the rough chunks the world cracks into, clipping landmark triangles to them, filling in the cut faces, remembering every hole |
 | `parts.js` | Building parts: every shape as a set of surfaces, and how each material covers a surface |

@@ -2,6 +2,7 @@
 // facing it, so a house never lands on a trail, in the brook or on top of something else.
 import { height, trailEdge, trackAt, streamAt, shore, STREAM, TRAILS, LANE, wildAt } from './layout.js';
 import { TAU } from './kit.js';
+import { VIL, laneW } from './vilmap.js';
 import { BLOCKS, LAWNS, blocked, reblock } from './scatter.js';
 import { G } from './g.js';
 import { Stage } from './decor.js';
@@ -35,17 +36,20 @@ const W = {
 };
 const near = (x, z) => { let b = 1e9, q = null; for (const p of TRAILS) for (const c of p) { const d = (c[0] - x) ** 2 + (c[1] - z) ** 2; if (d < b) { b = d; q = c; } } return q; };
 function free(x, z, r, small, soft, far) {
+  if (Math.hypot(x - VIL.x, z - VIL.z) < VIL.r + 24 + r || laneW(x, z) > 0) return false;
   const e = trailEdge(x, z); if (small ? trackAt(x, z).d < LANE + r + 3 : e < r + 3 || e > r + far) return false; if (blocked(x, z, r + 1)) return false; const q = streamAt(x, z); if (q.d - q.w < r + 4 || shore(x, z).d < r + 6) return false; if (Math.hypot(x, z - 62) < r + 20) return false;
   let a = 1e9, c = -1e9; for (let i = 0; i < 12; i++) { const t = i / 12 * TAU, k = i % 2 ? 0.95 : 0.5, X = x + Math.cos(t) * r * k, Z = z + Math.sin(t) * r * k, h = height(X, Z); a = Math.min(a, h); c = Math.max(c, h); if (!small && i % 2 && trailEdge(X, Z) < 1.5) return false; } return c - a < r * soft;
 }
 function find(x, z, r, small) { // spiral out from the wish until something fits; steeper ground is only taken when nothing better is near
   for (const [soft, far] of [[0.22, 14], [0.4, 22], [0.3, 99], [0.7, 99]]) for (let i = 0; i < 260; i++) { const d = Math.sqrt(i) * (3 + r * 0.32), a = i * 2.4, X = x + Math.cos(a) * d, Z = z + Math.sin(a) * d; if (free(X, Z, r, small, soft, far)) return [X, Z]; } return null;
 }
+// everywhere somebody has built, dug or stood in a saved world: x, z, how much room it needs
+export function marks(d, all = true) { const at = []; for (const o of d.build?.p || []) at.push([o[3], o[5], 5]); for (const o of d.build?.l || []) at.push([o.x, o.z, 5]); for (const o of d.build?.d || []) at.push([o[0], o[2], o[3] || 3]); const C = d.cub || []; for (let i = 0; i + 3 < C.length; i += 4) at.push([C[i] * 2 + 1, C[i + 2] * 2 + 1, 2]); if (all && d.p) at.push([d.p.x, d.p.z, 4]); if (all && d.van) at.push([d.van.x, d.van.z, 5]); return at; }
 let plan = null; export const SITES = (G.sites = []);
 function layOut() { // every site is chosen in one go, the same way in every world
   plan = {}; for (const g in W) { plan[g] = []; for (const [k, wx, wz, s, o] of W[g][3]) { const r = K[k][0] * s, p = find(wx, wz, r, SMALL[k] && r < 14); if (!p) { console.warn('no room for', k, wx, wz); continue; } const t = near(...p), id = `${k}${wx},${wz}`, q = { k, x: p[0], z: p[1], r, s, o, id, a: Math.atan2(t[0] - p[0], t[1] - p[1]) }; q.b = { x: q.x, z: q.z, r: r * 0.96 }; BLOCKS.push(q.b); plan[g].push(q); SITES.push(q); } }
   // where somebody has already built or dug in an older world, that place stays theirs
-  const d = G.had; let gone = d?.gone; if (d && !gone) { const at = []; for (const o of d.build?.p || []) at.push([o[3], o[5], 5]); for (const o of d.build?.l || []) at.push([o.x, o.z, 5]); for (const o of d.build?.d || []) at.push([o[0], o[2], o[3] || 3]); const C = d.cub || []; for (let i = 0; i + 3 < C.length; i += 4) at.push([C[i] * 2 + 1, C[i + 2] * 2 + 1, 2]); if (d.p) at.push([d.p.x, d.p.z, 4]); if (d.van) at.push([d.van.x, d.van.z, 5]); gone = SITES.filter((q) => at.some((a) => Math.hypot(a[0] - q.x, a[1] - q.z) < q.r + a[2])).map((q) => q.id); }
+  const d = G.had; let gone = d?.gone; if (d && gone && !(d.w > 2)) { const at = marks(d), m = SITES.find((q) => Math.hypot(q.x - 611, q.z - 680) < 4); if (m && at.some((a) => Math.hypot(a[0] - m.x, a[1] - m.z) < m.r + a[2])) gone.push(m.id); } /* the one house that made room for the village */ if (d && !gone) { const at = marks(d); gone = SITES.filter((q) => at.some((a) => Math.hypot(a[0] - q.x, a[1] - q.z) < q.r + a[2])).map((q) => q.id); }
   G.gone = gone || []; for (const g in plan) plan[g] = plan[g].filter((q) => { const no = G.gone.includes(q.id); if (no) BLOCKS.splice(BLOCKS.indexOf(q.b), 1); return !no; }); reblock();
   for (const g in plan) for (const q of plan[g]) if (q.r > 8) { const t = near(q.x, q.z), l = Math.hypot(t[0] - q.x, t[1] - q.z), R = q.r * 1.05; if (l < 200) LAWNS.push([q.x, q.z, t[0], t[1], R, l / 2 + R]); }
 }

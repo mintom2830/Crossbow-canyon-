@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { U, GLSL_COMMON, GLSL_FOG } from './materials.js';
 import { FX, GLSL_FX } from './pipeline.js';
 import { GLSL_SKY } from './env.js';
+import { RIVER } from './vilmap.js';
 import { STREAM, POOLS, poolR, WET } from './layout.js';
 import { rng, TAU, lerp } from './util.js';
 
@@ -39,8 +40,8 @@ export const fallMat = () => fxMat({ dw: false,
   fs: `varying vec2 vU; varying vec3 vW; void main(){ FX_DEPTH float s=texture2D(uNoise,vec2(vU.x*.9,vU.y*.3-uTime*.42)).r, s2=texture2D(uNoise,vec2(vU.x*2.3+.3,vU.y*.42-uTime*.75)).a, st=smoothstep(.38,.72,s*.55+s2*.45); vec3 lit=uAmbSky*.42+uSunCol*.09; vec3 c=mix(vec3(.03,.36,.52),vec3(.4,.82,.98),st)*lit; float n=texture2D(uNoise,vW.xz*.09+vec2(0.,-uTime*.5)+vW.y*.05).a, fo=max(smoothstep(.84,1.1,vU.y+n*.3-.1),1.-smoothstep(0.,.09,vU.y)); c=mix(c,vec3(1.)*lit*1.05,clamp(fo*.9,0.,1.)); float ed=min(vU.x,1.-vU.x), a=(.62+.36*st)*smoothstep(0.,.07,ed+n*.03); a=max(a,fo*.9*smoothstep(0.,.05,ed)); a*=1.-smoothstep(1.,1.6,vU.y+n*.3); if(a<.02) discard; gl_FragColor=vec4(applyHaze(c,vW),a); }` });
 function geoFrom(pos, flow, foam, idx) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aFlow', new THREE.Float32BufferAttribute(flow, 2)); g.setAttribute('aFoam', new THREE.Float32BufferAttribute(foam, 1)); g.setIndex(idx); g.computeBoundingSphere(); return g; }
 export function waterMeshes(mat) {
-  const out = []; { const pos = [], fl = [], fo = [], idx = [], K = 9, n = STREAM.length; const foamB = STREAM.map((p, i) => { let f = 0; for (let j = -3; j <= 0; j++) f = Math.max(f, (STREAM[i + j]?.fall || 0) * (1 + j / 4)); return f; });
-    for (let i = 0; i < n; i++) { const p = STREAM[i], a = STREAM[Math.max(0, i - 1)], b = STREAM[Math.min(n - 1, i + 1)]; let tx = b.x - a.x, tz = b.z - a.z; const l = Math.hypot(tx, tz); tx /= l; tz /= l; for (let j = 0; j < K; j++) { const u = (j / (K - 1) * 2 - 1) * (p.w + 7); pos.push(p.x - tz * u, p.y - 0.45, p.z + tx * u); const sp = 1.1 + p.fall * 1.6 - Math.abs(u) / (p.w + 7) * 0.5; fl.push(tx * sp, tz * sp); fo.push(foamB[i]); } }
+  const out = []; for (const L of [STREAM, RIVER]) { const e = L === RIVER ? 3.4 : 7, pos = [], fl = [], fo = [], idx = [], K = 9, n = L.length; const foamB = L.map((p, i) => { let f = 0; for (let j = -3; j <= 0; j++) f = Math.max(f, (L[i + j]?.fall || 0) * (1 + j / 4)); return f; });
+    for (let i = 0; i < n; i++) { const p = L[i], a = L[Math.max(0, i - 1)], b = L[Math.min(n - 1, i + 1)]; let tx = b.x - a.x, tz = b.z - a.z; const l = Math.hypot(tx, tz); tx /= l; tz /= l; for (let j = 0; j < K; j++) { const u = (j / (K - 1) * 2 - 1) * (p.w + e); pos.push(p.x - tz * u, p.y - 0.45, p.z + tx * u); const sp = 1.1 + p.fall * 1.6 - Math.abs(u) / (p.w + e) * 0.5; fl.push(tx * sp, tz * sp); fo.push(foamB[i]); } }
     for (let i = 0; i < n - 1; i++) for (let j = 0; j < K - 1; j++) { const a = i * K + j, b = a + K; idx.push(a, a + 1, b, a + 1, b + 1, b); } const m = new THREE.Mesh(geoFrom(pos, fl, fo, idx), mat); out.push(m); }
   for (const P of POOLS) { const pos = [P.x, P.level, P.z], fl = [0.05, 0], fo = [0], idx = [], A = 96, Rn = 14; for (let r = 1; r <= Rn; r++) for (let i = 0; i < A; i++) { const a = i / A * TAU, R = (poolR(P, P.x + Math.cos(a) * P.r, P.z + Math.sin(a) * P.r) + 16) * r / Rn; pos.push(P.x + Math.cos(a) * R, P.level, P.z + Math.sin(a) * R); fl.push(0.06, 0.03); fo.push(0); }
     for (let i = 0; i < A; i++) { idx.push(0, 1 + (i + 1) % A, 1 + i); for (let r = 1; r < Rn; r++) { const a = 1 + (r - 1) * A + i, b = 1 + (r - 1) * A + (i + 1) % A, c = a + A, d = b + A; idx.push(a, b, c, b, d, c); } } out.push(new THREE.Mesh(geoFrom(pos, fl, fo, idx), mat)); }
