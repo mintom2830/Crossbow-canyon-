@@ -49,7 +49,7 @@ function layOut() { // every site is chosen in one go, the same way in every wor
   G.gone = gone || []; for (const g in plan) plan[g] = plan[g].filter((q) => { const no = G.gone.includes(q.id); if (no) BLOCKS.splice(BLOCKS.indexOf(q.b), 1); return !no; }); reblock();
   for (const g in plan) for (const q of plan[g]) if (q.r > 8) { const t = near(q.x, q.z), l = Math.hypot(t[0] - q.x, t[1] - q.z), R = q.r * 1.05; if (l < 200) LAWNS.push([q.x, q.z, t[0], t[1], R, l / 2 + R]); }
 }
-const settle = (g) => (b) => { if (!plan) layOut(); for (const q of plan[g]) K[q.k][1](b, q.x, q.z, q.a, q.s, q.o); if (g === 'hamlet') brook(b); };
+const settle = (g) => (b) => { b.cell = 210; b.lite = 1; if (!plan) layOut(); for (const q of plan[g]) K[q.k][1](b, q.x, q.z, q.a, q.s, q.o); if (g === 'hamlet') brook(b); };
 // round stones and mossy boulders along the brook, a rope bridge across it, and a root arch over the ants' road
 function brook(b) {
   let last = -20, i = 0; for (const p of STREAM) { if (p.s - last < 13 || p.x > 640) continue; last = p.s; i++; const q = STREAM[Math.min(STREAM.length - 1, STREAM.indexOf(p) + 1)], l = Math.hypot(q.x - p.x, q.z - p.z) || 1, nx = -(q.z - p.z) / l, nz = (q.x - p.x) / l;

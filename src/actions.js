@@ -19,6 +19,7 @@ import { clamp, hyp, sat, lerp, smooth } from './util.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), A = V(), B = V(), N = V();
 export const RES = { fiber: 'fiber', petal: 'petal', stone: 'stone', wood: 'wood', leaf: 'leaf', fluff: 'fluff', mushroom: 'shroom', seed: 'seed', food: 'berry' };
+const spotKey = (s) => s.id || s.type + (s.x | 0) + (s.z | 0);
 const NOHIT = /^(rope|glider|puffseed|whistle|boom|bow)$/;
 export class Actions {
   constructor(scene) {
@@ -120,8 +121,8 @@ export class Actions {
     let b = null, bd = 3.2; for (const q of G.build.l) { const P = PIECES[q.t]; if (!P.use && !P.veh) continue; const d = hyp(q.x - p.x, q.z - p.z) + Math.abs(q.y - p.y) * 0.6 - (P.veh ? 1.4 : P.farm ? 1.4 : 0); if (d < bd) { bd = d; b = q; } }
     // a friend at your heels never gets between you and the chest you face
     const facing = (o) => { const x = o.x - p.x, z = o.z - p.z, d = hyp(x, z); return d < 1.3 ? 1 : (x * Math.sin(pl.yaw) + z * Math.cos(pl.yaw)) / d; };
-    const c = G.eco.near(p.x, p.y + 1, p.z, 5.2, (q) => !q.ko && !q.hidden && !(q.angry > 0)); if (c && !(b && facing(b) > facing(c) - 0.35)) { const K = KIND[c.kind], at = G.eco.attitude(c); this.title = (c.name ? c.name + ' the ' + K.n.toLowerCase() : K.n) + ' \u00b7 ' + G.eco.mood(c); this.cr = c; if (K.ride && (at > 0.15 || c.pal)) add('act', 'Ride', () => G.eco.mount(c)); if (K.food.length) add('alt', 'Feed', () => G.eco.feed(c)); if (c.pal && K.ride !== undefined || c.pal) add('alt2', c.work ? 'Stop work' : G.build.nearestBanner(p.x, p.z) && hyp(G.build.nearestBanner(p.x, p.z).x - p.x, G.build.nearestBanner(p.x, p.z).z - p.z) < 90 ? 'Give a job' : c.follow ? 'Wait here' : 'Follow me', () => G.eco.recruit(c)); const z = L.length && G.build.nearZip(p); if (z) add('act', 'Ride the zipline', () => G.build.rideZip(z)); if (L.length) return; }
-    if (b) return this.piece(b, add);
+    const c = G.eco.near(p.x, p.y + 1, p.z, 5.2, (q) => !q.ko && !q.hidden && !(q.angry > 0)); const box = SPOTS.find((q) => q.type === 'chest' && !this.used[spotKey(q)] && hyp(q.x - p.x, q.z - p.z) < q.r && Math.abs(q.y - p.y) < 5 && facing(q) > 0.3); if (c && !(b && facing(b) > facing(c) - 0.35) && !(box && facing(box) > facing(c) - 0.35)) { const K = KIND[c.kind], at = G.eco.attitude(c); this.title = (c.name ? c.name + ' the ' + K.n.toLowerCase() : K.n) + ' \u00b7 ' + G.eco.mood(c); this.cr = c; if (K.ride && (at > 0.15 || c.pal)) add('act', 'Ride', () => G.eco.mount(c)); if (K.food.length) add('alt', 'Feed', () => G.eco.feed(c)); if (c.pal && K.ride !== undefined || c.pal) add('alt2', c.work ? 'Stop work' : G.build.nearestBanner(p.x, p.z) && hyp(G.build.nearestBanner(p.x, p.z).x - p.x, G.build.nearestBanner(p.x, p.z).z - p.z) < 90 ? 'Give a job' : c.follow ? 'Wait here' : 'Follow me', () => G.eco.recruit(c)); const z = L.length && G.build.nearZip(p); if (z) add('act', 'Ride the zipline', () => G.build.rideZip(z)); if (L.length) return; }
+    if (b) return this.piece(b, add); if (box && this.spot(box, add)) return;
     const zp = G.build.nearZip(p); if (zp) { this.title = 'Zipline'; add('act', 'Ride', () => G.build.rideZip(zp)); return; }
     for (const o of G.props.dews) if (Math.hypot(o.x - p.x, o.y - p.y - 0.9, o.z - p.z) < o.r + 1.5) { this.title = 'Dewdrop'; add('act', 'Drink', () => G.props.drink(o)); add('alt', 'Fill a flask', () => { G.props.drink(o); G.pl.eat = 0; G.inv.add('dew', 1); }); return; }
     for (const s of SPOTS) { if (s.type === 'dew') continue; const d = Math.hypot(s.x - p.x, (s.y - p.y - 0.5) * 0.7, s.z - p.z); if (d < s.r + 0.6 && this.spot(s, add)) return; }
@@ -129,7 +130,7 @@ export class Actions {
     let g = null; for (const o of G.props.dyn) if (o.r < 2.4 && Math.hypot(o.p.x - p.x, o.p.y - p.y - 0.6, o.p.z - p.z) < o.r + 1.5) g = o; if (g) { this.title = { acorn: 'Acorn', berry: 'Fallen berry', marble: 'Marble', rock: 'Pebble' }[g.k]; add('grab', 'Pick up', () => {}); }
   }
   spot(s, add) {
-    const inv = G.inv, day = G.env.day * 24 + G.env.hour, U = this.used, ready = !(U[s.id || s.type + (s.x | 0) + (s.z | 0)] > day), key = s.id || s.type + (s.x | 0) + (s.z | 0); this.title = s.name || '';
+    const inv = G.inv, day = G.env.day * 24 + G.env.hour, U = this.used, ready = !(U[spotKey(s)] > day), key = spotKey(s); this.title = s.name || '';
     if (s.type === 'bed') { add('act', 'Sleep', () => this.sleep([s.x, s.y, s.z])); return true; } if (s.type === 'bench') { add('act', 'Craft', () => G.ui.open('craft')); return true; }
     if (s.type === 'food') { add('act', 'Eat', () => { G.pl.food = Math.min(100, G.pl.food + 40); G.pl.eat = 1; sfx('eat'); emit('ate', 'found'); }); if (ready) add('alt', 'Break some off', () => { inv.add(/pile/i.test(s.name) ? 'seed' : /apple|fruit/i.test(s.name) ? 'berry' : 'crumb', 4); U[key] = day + 8; sfx('pick'); }); return true; }
     if (s.type === 'spring') { this.title = s.name || 'Fresh water'; add('act', 'Drink', () => { G.pl.water = 100; G.pl.eat = 0.9; sfx('drink'); emit('drink'); }); return true; }

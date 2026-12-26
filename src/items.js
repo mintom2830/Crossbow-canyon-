@@ -2,6 +2,7 @@
 import { THREE, merge, paint, xf, ball, box, cyl, cone, torus, tube, lathe, leafGeo, sdfGeo, S, petals, rockGeo } from './geo.js';
 import { smin, TAU, lerp, rng } from './util.js';
 import * as KIT from './gear.js';
+import { vestGeo } from './tiny.js';
 
 const W1 = '#9a6a3c', W2 = '#6d4526', LEAF = '#6db52e', STONE = '#9d9a92';
 const p = (g, c, f) => paint(g, c, f), at = (g, a, r, s) => xf(g, a, r || [0, 0, 0], s || 1);
@@ -39,7 +40,7 @@ const M = {
   bread: () => at(p(ball(0.34, 20, 14), '#d9a052', (x, y) => (Math.abs(Math.sin(x * 11)) < 0.25 && y > 0.12 ? 1.35 : 0.95)), [0, 0.2, 0], [0, 0, 0], [1.3, 0.62, 0.8]),
   boots: () => merge([-1, 1].map((s) => at(p(sdfGeo((x, y, z) => smin(S.cap(x, y, z, 0, 0.1, 0, 0, 0.42, 0, 0.13, 0.15), S.ell(x, y, z, 0, 0.09, 0.12, 0.13, 0.1, 0.22), 0.06), [-0.2, -0.04, -0.2], [0.2, 0.62, 0.38], 0.03), '#6fb52c', (x, y) => (y > 0.46 ? [0.75, 0.6, 0.2] : y < 0.04 ? [0.2, 0.12, 0.05] : [0.16, 0.46, 0.03])), [s * 0.19, 0, 0], [0, s * 0.15, 0]))),
   helm: () => merge([p(lathe([[0.36, 0], [0.38, 0.06], [0.34, 0.24], [0.2, 0.38], [0.001, 0.42]], 24), '#8a5a30', (x, y, z) => 0.8 + 0.25 * Math.sin(Math.atan2(z, x) * 16 + y * 30)), at(p(cyl(0.02, 0.035, 0.2, 7), W2), [0, 0.5, 0], [0, 0, 0.2])]),
-  vest: () => p(sdfGeo((x, y, z) => Math.max(S.ell(x, y, z, 0, 0.3, 0, 0.34, 0.38, 0.24), -S.ell(x, y, z, 0, 0.3, 0, 0.29, 0.5, 0.19), y - 0.58), [-0.38, -0.1, -0.28], [0.38, 0.62, 0.28], 0.035), '#8a3a1c', (x, y) => 0.75 + 0.35 * Math.abs(Math.sin(y * 13))),
+  vest: () => vestGeo(),
   mask: () => merge([at(p(ball(0.32, 22, 16), '#a8e4f4'), [0, 0.32, 0]), at(p(torus(0.3, 0.045, 8, 26), '#3f8f8a'), [0, 0.16, 0], [Math.PI / 2, 0, 0]), p(tube([[0.28, 0.2, 0], [0.44, 0.3, 0], [0.42, 0.66, 0]], 0.045, 10, 7), '#e8b030')]),
   golden: () => p(lathe([[0.001, 0], [0.2, 0.03], [0.32, 0.17], [0.31, 0.32], [0.18, 0.52], [0.06, 0.7], [0.001, 0.8]], 24), '#ffd23a'),
   whistle: () => merge([at(p(cyl(0.12, 0.14, 0.5, 14), '#e2c88a'), [0, 0.3, 0], [0, 0, 1.2]), at(p(ball(0.16, 14, 10), '#c98a4a'), [0.2, 0.2, 0])]),

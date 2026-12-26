@@ -28,7 +28,7 @@ npm test         # plays the built game in a headless browser (needs Playwright)
 | On foot | Action | On foot | Action |
 | --- | --- | --- | --- |
 | WASD, Shift | Walk, sprint | E | Ride, drink, open |
-| Space | Jump; in the air, open the leaf parachute | R / T | Feed / follow me or give a job |
+| Space | Jump; in the air, open the leaf glider | R / T | Feed / follow me or give a job |
 | Walk into a surface | Climb it | G | Pick up, put down |
 | C, Q | Slide or dive, dodge roll | B or 6 | Build |
 | Click, right click | Use held item (hold to break things), block | V | First or third person |
@@ -51,6 +51,8 @@ Hit wood to get wood, then build with it. Every shape comes in every material: s
 
 Walls snap to the edges of the floor you stand on or look at, roofs snap over your head, and pointing at a finished piece offers the next one along or above. Four round walls make a tower and a cone or dome drops on top. Angry bugs chew through walls: grass goes in seconds, stone holds for a long while, tin and crystal never give, and neither minds a Pop Nut. Point at one of your pieces to upgrade it to the next material on the spot; the old one is refunded. Bases made of blocks in earlier versions load as rounded chunks of the same material.
 
+The flower-pot house beside the starting track holds an explorer's trunk with a leaf cap (hunger and thirst come a third slower), a backpack (often an extra piece from whatever you break), an acorn shield (blocks from the front and sides for little stamina), a twig bow and a dozen arrows. Hold use to draw, aim with the dot, let go to shoot, and walk over the arrows that missed. All of it can be crafted too.
+
 Phones and tablets get a joystick and buttons that can be moved and resized in Settings. Gamepads work too.
 
 Add `?q=low`, `medium`, `high` or `ultra` to the address to force a graphics preset. The world saves itself in the browser every few seconds; Settings can export it as a code to move to another device.
@@ -61,11 +63,12 @@ Add `?q=low`, `medium`, `high` or `ultra` to the address to force a graphics pre
 | --- | --- |
 | `layout.js`, `terrain.js`, `caves.js` | Region map, height field, streamed terrain chunks, tunnels |
 | `scatter.js`, `flora.js`, `landmarks.js`, `farlands.js`, `kit.js` | Instanced plants and rocks, their models, the large hand-placed structures near and far |
+| `decor.js`, `nature.js`, `village.js`, `things.js`, `places.js` | The set-piece kit and its models: boulders, arches, falls and pools; little houses, stalls, bridges and towers; lost human things; and where each one stands |
 | `van.js` | The wind-up van: springs, grip, mud, chase camera, doors and deliveries |
 | `shards.js`, `blocks.js` | Breaking things: the rough chunks the world cracks into, clipping landmark triangles to them, filling in the cut faces, remembering every hole |
 | `parts.js` | Building parts: every shape as a set of surfaces, and how each material covers a surface |
-| `physics.js`, `player.js`, `hero.js`, `tiny.js` | Signed-distance collision, movement and camera, procedural character animation, the boy's sculpted model and the gear he wears |
-| `eco.js`, `critters.js`, `ant.js`, `lady.js`, `bee.js` | Creature behaviour and memory, models and foot placement, the ant, ladybug and bee models |
+| `physics.js`, `player.js`, `hero.js`, `tiny.js`, `gear.js`, `archery.js` | Signed-distance collision, movement and camera, procedural character animation, the boy's sculpted model, his tools and gear, arrows in flight |
+| `eco.js`, `critters.js`, `ant.js`, `lady.js`, `bee.js`, `cute.js` | Creature behaviour and memory, models and foot placement, and the sculpted animals |
 | `events.js`, `env.js`, `fx.js` | Weather, seasons, humans, dog, bird, colony wars; sky and light; particles |
 | `build.js`, `props.js`, `inv.js`, `items.js`, `quests.js`, `save.js` | Snapping, placing, upgrading and merging what you build, vehicles, items, crafting, goals, saving |
 | `materials.js`, `sheets.js`, `bake.js`, `pipeline.js`, `quality.js`, `warm.js` | Surface shading, ground and leaf sheets, sharpening, lens blur and other post effects, presets, shader warm-up while loading |
