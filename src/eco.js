@@ -127,7 +127,12 @@ export class Eco {
     if (c.pal && c.pd < 60 && Math.random() < 0.002) this.heart(c, 1);
   }
   gurgleFace(c) { const s = c.scale, h = c.hv; for (const q of [-1, 1]) { const x = c.x + h.x * 3.4 * s + h.z * q * 1.5 * s, z = c.z + h.z * 3.4 * s - h.x * q * 1.5 * s; G.props.star(x, c.y + 5.4 * s, z, 5, [0.75, 0.7, 0.12]); } }
-  revive(c) { c.dead = 0; c.ko = 0; c.hp = KIND[c.kind].hp; c.st = 'idle'; c.t = 1; c.hunger = 0.3; [c.x, c.y, c.z] = c.born || [c.home[0], c.y, c.home[1]]; c.trust = Math.min(c.trust * 0.5, 0); c.scale = Math.max(0.4, c.scale * (c.baby ? 1 : 0.6)); c.grow = c.scale / 0.6; c.feet = null; c.snap = 1; c.ux = c.uz = 0; c.uy = 1; }
+  // A creature comes back where it lives, unless somebody has built there since: then it settles just outside
+  settle(c) {
+    if (c.cave || !c.home) return; const built = (x, z, r) => G.build?.l.some((b) => hyp(b.x - x, b.z - z) < r); if (!built(c.x, c.z, 16)) return;
+    for (let i = 0; i < 24; i++) { const a = c.seed * TAU + i * 2.4, d = 34 + i * 4, x = c.x + Math.sin(a) * d, z = c.z + Math.cos(a) * d, y = height(x, z); if (built(x, z, 18) || dist(x, y + 4, z) < 2.5) continue; c.x = x; c.z = z; c.y = y; c.home = [x, z, c.home[2]]; return; }
+  }
+  revive(c) { c.dead = 0; c.ko = 0; c.hp = KIND[c.kind].hp; c.st = 'idle'; c.t = 1; c.hunger = 0.3; [c.x, c.y, c.z] = c.born || [c.home[0], c.y, c.home[1]]; this.settle(c); c.trust = Math.min(c.trust * 0.5, 0); c.scale = Math.max(0.4, c.scale * (c.baby ? 1 : 0.6)); c.grow = c.scale / 0.6; c.feet = null; c.snap = 1; c.ux = c.uz = 0; c.uy = 1; }
   colonies() { // stores decide births; crowded nests go looking for trouble
     for (const k of ['amber', 'obsidian']) { const C = this.colony[k]; C.food = clamp(C.food + 0.5, 0, 200); C.trust *= 0.9995; } if (this.war) return; }
   // --- behaviour ------------------------------------------------------------------

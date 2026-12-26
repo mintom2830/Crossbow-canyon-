@@ -112,15 +112,20 @@ export function decimate(geo, cells = 9, abs = 0) {
   const o = new THREE.BufferGeometry(), f = (k, w) => { const r = new Float32Array(A.length * w); A.forEach((a, i) => { for (let j = 0; j < w; j++) r[i * w + j] = a[k + j]; }); return new THREE.BufferAttribute(r, w); }; for (const a of A) { for (let j = 1; j < 4; j++) a[j] /= a[0]; for (let j = 7; j < 10; j++) a[j] /= a[0]; const l = Math.hypot(a[4], a[5], a[6]) || 1; a[4] /= l; a[5] /= l; a[6] /= l; }
   o.setAttribute('position', f(1, 3)); if (N) o.setAttribute('normal', f(4, 3)); if (C) o.setAttribute('color', f(7, 3)); if (U) o.setAttribute('uv', f(10, 2)); o.setIndex(T); return o;
 }
-// Lets a mesh cast its shadow from a much lighter triangle list. The light list reuses the same vertices (so skinning,
+// The triangles left over when every corner snaps to the first one found in its grid cell. key(i) keeps unlike corners apart; -1 leaves one alone.
+export function coarse(g, cell, n, key) {
+  const P = g.attributes.position.array, S = g.attributes.skinIndex?.array, src = g.index.array, rep = new Int32Array(P.length / 3), map = new Map(), T = [];
+  for (let i = 0; i < rep.length; i++) { const u = key ? key(i) : 0; if (u < 0) { rep[i] = i; continue; } const k = Math.round(P[i * 3] / cell) + 900 + (Math.round(P[i * 3 + 1] / cell) + 900) * 2000 + (Math.round(P[i * 3 + 2] / cell) + 900) * 4e6 + (S ? S[i * 4] * 8e9 : 0) + u * 1e12; let j = map.get(k); if (j === undefined) map.set(k, (j = i)); rep[i] = j; }
+  for (let i = 0; i < n; i += 3) { const a = rep[src[i]], b = rep[src[i + 1]], c = rep[src[i + 2]]; if (a !== b && b !== c && a !== c) T.push(a, b, c); }
+  return T;
+}
 // instancing and colours are untouched) and simply sits after the full one in the index buffer.
+// Lets a mesh cast its shadow from a much lighter triangle list. The light list reuses the same vertices (so skinning,
 export function slimShadow(mesh, cell) {
   const g = mesh.geometry, ix = g.index; if (!ix || g.userData.slim === 0) return mesh; let q = g.userData.slim;
   if (!q) {
-    const P = g.attributes.position.array, S = g.attributes.skinIndex?.array, n = ix.count, src = ix.array, rep = new Int32Array(P.length / 3), map = new Map(), T = [];
-    for (let i = 0; i < rep.length; i++) { const k = Math.round(P[i * 3] / cell) + 900 + (Math.round(P[i * 3 + 1] / cell) + 900) * 2000 + (Math.round(P[i * 3 + 2] / cell) + 900) * 4e6 + (S ? S[i * 4] * 8e9 : 0); let j = map.get(k); if (j === undefined) map.set(k, (j = i)); rep[i] = j; }
-    for (let i = 0; i < n; i += 3) { const a = rep[src[i]], b = rep[src[i + 1]], c = rep[src[i + 2]]; if (a !== b && b !== c && a !== c) T.push(a, b, c); }
-    if (T.length > n * 0.7 || T.length < 24) { g.userData.slim = 0; return mesh; } const all = new (P.length / 3 > 65535 ? Uint32Array : Uint16Array)(n + T.length); all.set(src); all.set(T, n); g.setIndex(new THREE.BufferAttribute(all, 1)); g.setDrawRange(0, n); q = g.userData.slim = [n, T.length];
+    const n = ix.count, src = ix.array, T = coarse(g, cell, n);
+    if (T.length > n * 0.7 || T.length < 24) { g.userData.slim = 0; return mesh; } const all = new src.constructor(n + T.length); all.set(src); all.set(T, n); g.setIndex(new THREE.BufferAttribute(all, 1)); g.setDrawRange(0, n); q = g.userData.slim = [n, T.length];
   }
-  mesh.onBeforeShadow = () => { g.drawRange.start = q[0]; g.drawRange.count = q[1]; }; mesh.onAfterShadow = () => { g.drawRange.start = 0; g.drawRange.count = q[0]; }; return mesh;
+  mesh.onBeforeShadow = () => { g.drawRange.start = q[0]; g.drawRange.count = q[1]; }; mesh.onAfterShadow = () => { const r = mesh.userData.range; g.drawRange.start = r ? r[0] : 0; g.drawRange.count = r ? r[1] : q[0]; }; return mesh;
 }
