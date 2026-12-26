@@ -28,26 +28,26 @@ npm test         # plays the built game in a headless browser (needs Playwright)
 | WASD, Shift | Walk, sprint | E | Ride, drink, open |
 | Space | Jump; in the air, open the leaf parachute | R / T | Feed / follow me or give a job |
 | Walk into a surface | Climb it | G | Pick up, put down |
-| C, Q | Slide or dive, dodge roll | B | Build |
+| C, Q | Slide or dive, dodge roll | B or 6 | Build |
 | Click, right click | Use held item (hold to break things), block | V | First or third person |
 | 1 to 5 | Quick items | Tab, M, J | Bag, map, goals |
-| 6 or N | Hold blocks; again for the next kind | Right click with blocks | Place one, hold for a row |
+| Wheel, E, R while building | Next shape, group, material | Z, X while building | Turn the piece |
 
-Anything the white dot points at can be broken by holding click or the use button: soil, rocks, plants, fences, furniture, the house, trees and your own pieces. A hammer is quickest on stone, a shovel on soil. Big things come apart in cubes and the holes stay. Throw a lit Pop Nut (three from 2 seeds, 2 stone and 1 sap) to take a bite out of everything at once. Plants grow back after a while; soil under the house, on the street and at the water's edge does not dig.
+Anything the white dot points at can be broken by holding click or the use button: soil, rocks, plants, fences, furniture, the house, trees and your own pieces. A hammer is quickest on stone, a shovel on soil. Big things crack into rough chunks and splinters, and the holes stay. Throw a lit Pop Nut (three from 2 seeds, 2 stone and 1 sap) to take a bite out of everything at once. Plants grow back after a while; soil under the house, on the street and at the water's edge does not dig.
 
-Blocks go anywhere on the same grid, one at a time, and get better as you do:
+Hit wood to get wood, then build with it. Every shape comes in every material: straight and round walls, doors, arches, round windows, low walls, triangle and half-round gables; square, quarter-circle and triangle floors and stairs; triangle, sloped, half-tube, pointed, cone and dome roofs; posts, logs and boulders. The material decides how long it lasts, and the best hammer you own decides which materials you can use:
 
-| Strength | Block | Made from | Made at |
+| Strength | Material | A wall costs | Hammer |
 | --- | --- | --- | --- |
-| 1 | Grass, Petal (bouncy) | grass, petals | by hand |
-| 2 | Mud | clay, grass | by hand |
-| 3 | Twig; Amber Window, Glow Block, Twig Door | twigs; sap, spores | by hand |
-| 4 | Brick | clay | crystal kiln |
-| 5 | Stone | stone | workbench |
-| 6 | Tin | scrap, stone | crystal kiln |
-| 7 | Crystal | crystal, scrap | crystal kiln |
+| 1 | Grass, Petal (bouncy) | 2 grass fibre, 2 petals | twig |
+| 2 | Mud | 1 clay, 1 grass fibre | twig |
+| 3 | Wood | 2 twig wood | twig |
+| 4 | Brick | 3 clay | stone |
+| 5 | Stone | 3 stone | stone |
+| 6 | Tin | 2 scrap | tin |
+| 7 | Crystal | 2 crystal, 1 stone | crystal |
 
-Angry bugs chew through walls: grass goes in seconds, stone holds for a long while, tin and crystal never give, and neither minds a Pop Nut. Point at a placed block with a stronger one in hand to upgrade it on the spot. Look straight down to build a pillar under your feet, or out over an edge to build a bridge. Hammers, axes and shovels also come in twig, stone, tin and crystal.
+Walls snap to the edges of the floor you stand on or look at, roofs snap over your head, and pointing at a finished piece offers the next one along or above. Four round walls make a tower and a cone or dome drops on top. Angry bugs chew through walls: grass goes in seconds, stone holds for a long while, tin and crystal never give, and neither minds a Pop Nut. Point at one of your pieces to upgrade it to the next material on the spot; the old one is refunded. Bases made of blocks in earlier versions load as rounded chunks of the same material.
 
 Phones and tablets get a joystick and buttons that can be moved and resized in Settings. Gamepads work too.
 
@@ -60,12 +60,12 @@ Add `?q=low`, `medium`, `high` or `ultra` to the address to force a graphics pre
 | `layout.js`, `terrain.js`, `caves.js` | Region map, height field, streamed terrain chunks, tunnels |
 | `scatter.js`, `flora.js`, `landmarks.js`, `farlands.js`, `kit.js` | Instanced plants and rocks, their models, the large hand-placed structures near and far |
 | `van.js` | The wind-up van: springs, grip, mud, chase camera, doors and deliveries |
-| `blocks.js` | Breaking things: clips landmark triangles to cubes, fills in the cut faces, remembers every hole |
-| `cubes.js` | Building block by block: where the next one goes, merged chunk meshes, doors, upgrades, bites and blasts |
+| `shards.js`, `blocks.js` | Breaking things: the rough chunks the world cracks into, clipping landmark triangles to them, filling in the cut faces, remembering every hole |
+| `parts.js` | Building parts: every shape as a set of surfaces, and how each material covers a surface |
 | `physics.js`, `player.js`, `hero.js` | Signed-distance collision, movement and camera, procedural character animation |
 | `eco.js`, `critters.js`, `ant.js` | Creature behaviour and memory, models and foot placement, the ant model shared by every ant |
 | `events.js`, `env.js`, `fx.js` | Weather, seasons, humans, dog, bird, colony wars; sky and light; particles |
-| `build.js`, `props.js`, `inv.js`, `items.js`, `quests.js`, `save.js` | Building, vehicles, items, crafting, goals, saving |
+| `build.js`, `props.js`, `inv.js`, `items.js`, `quests.js`, `save.js` | Snapping, placing, upgrading and merging what you build, vehicles, items, crafting, goals, saving |
 | `materials.js`, `sheets.js`, `bake.js`, `pipeline.js`, `quality.js`, `warm.js` | Surface shading, ground and leaf sheets, sharpening, lens blur and other post effects, presets, shader warm-up while loading |
 | `ui.js`, `map.js`, `icons.js`, `input.js`, `audio.js` | HUD and menus, map, rendered icons, controls, synthesised sound |
 

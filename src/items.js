@@ -46,37 +46,6 @@ const M = {
 export const MODELS = M;
 // --- blocks: weak to strong ----------------------------------------------------------------------
 // hp: hits to break, by: the tool that suits it, tough: 0 any blast, 1 only close up, 2 only when touching, 3 never
-export const BLOCKS = [null,
-  { id: 'b_grass', n: 'Grass Block', tier: 1, hp: 1, by: 'chop', snd: 'chop', step: 'leaf', c: '#a3a84a', tough: 0, d: 'Bundled grass. Quick to make, but anything can bite through it.' },
-  { id: 'b_mud', n: 'Mud Block', tier: 2, hp: 2, by: 'mine', snd: 'dig', step: 'soil', c: '#7a4f30', tough: 0, d: 'Packed clay and straw. A little better than grass.' },
-  { id: 'b_wood', n: 'Twig Block', tier: 3, hp: 4, by: 'chop', snd: 'chop', step: 'wood', c: '#a9743f', tough: 0, d: 'Stacked twigs. A proper wall for a first house.' },
-  { id: 'b_brick', n: 'Brick Block', tier: 4, hp: 7, by: 'mine', snd: 'mine', step: 'stone', c: '#b4573a', tough: 1, d: 'Fired clay. Shrugs off all but the closest blast.' },
-  { id: 'b_stone', n: 'Stone Block', tier: 5, hp: 13, by: 'mine', snd: 'mine', step: 'stone', c: '#9b978d', tough: 2, d: 'Cut stone. Takes angry bugs a long time to chew.' },
-  { id: 'b_tin', n: 'Tin Block', tier: 6, hp: 24, by: 'mine', snd: 'mine', step: 'stone', c: '#aeb9c0', tough: 3, d: 'Riveted human metal. No bug or Pop Nut can break it.' },
-  { id: 'b_crystal', n: 'Crystal Block', tier: 7, hp: 42, by: 'mine', snd: 'crystal', step: 'stone', c: '#58d2ec', tough: 3, d: 'The strongest there is. Glows after dark.' },
-  { id: 'b_petal', n: 'Petal Block', tier: 1, hp: 1, by: 'chop', snd: 'chop', step: 'leaf', c: '#f08fb4', tough: 0, bounce: 1, d: 'Soft and pretty. You bounce on it.' },
-  { id: 'b_glass', n: 'Amber Window', tier: 3, hp: 2, by: 'any', snd: 'crystal', step: 'wood', c: '#f0a93a', tough: 0, d: 'Hardened sap in a twig frame. Lets the light in.' },
-  { id: 'b_glow', n: 'Glow Block', tier: 3, hp: 3, by: 'any', snd: 'crystal', step: 'wood', c: '#ffcf6a', tough: 0, d: 'A lamp the size of a room. Never goes out.' },
-  { id: 'b_door', n: 'Twig Door', tier: 3, hp: 4, by: 'chop', snd: 'chop', step: 'wood', c: '#8a5a30', tough: 0, d: 'Opens and shuts.' },
-]; BLOCKS.forEach((b, i) => b && (b.i = i));
-const hash = (a, b, c = 0) => { const v = Math.sin(a * 12.9898 + b * 78.233 + c * 37.7) * 43758.5453; return v - Math.floor(v); }, near = (u, at, w) => Math.abs(u - at) < w;
-const FACE = [null, // brightness across one face, for pictures and for the block in your hand
-  (u, v, s) => (s !== 0 && (near(u, 0.27, 0.05) || near(u, 0.73, 0.05)) ? 0.5 : s === 0 ? 0.7 + 0.5 * hash(Math.floor(u * 14), Math.floor(v * 14)) : 0.72 + 0.55 * hash(Math.floor(v * 16), 3)),
-  (u, v) => 0.8 + 0.35 * hash(Math.floor(u * 7), Math.floor(v * 7)),
-  (u, v, s) => { const f = (v * 4) % 1; if (s === 0) { const r = Math.hypot((u * 4) % 1 - 0.5, f - 0.5); return r > 0.46 ? 0.3 : 1.05 + 0.35 * Math.sin(r * 40); } return f < 0.1 || f > 0.92 ? 0.35 : 0.7 + 0.6 * Math.sin(f * 3.1); },
-  (u, v) => { const r = Math.floor(v * 4), x = u * 2 + (r % 2) * 0.5; return (v * 4) % 1 < 0.14 || x % 1 < 0.07 ? [0.55, 0.47, 0.38] : 0.75 + 0.5 * hash(Math.floor(x), r); },
-  (u, v) => { const r = Math.floor(v * 2), c = r ? 0.38 : 0.62; return (v * 2) % 1 < 0.07 || near(u, c, 0.03) ? 0.4 : 0.8 + 0.3 * hash(r, u > c ? 1 : 0); },
-  (u, v) => { const m = Math.min(u, v, 1 - u, 1 - v); return near(m, 0.15, 0.02) ? 0.45 : Math.hypot(Math.min(u, 1 - u) - 0.08, Math.min(v, 1 - v) - 0.08) < 0.05 ? 1.7 : 0.85 + 0.35 * v; },
-  (u, v) => { const x = u - 0.5, y = v - 0.5; return Math.abs(x) > Math.abs(y) ? (x > 0 ? 0.6 : 1.15) : y > 0 ? 1.7 : 0.8; },
-  (u, v) => { const r = Math.floor(v * 3), x = u * 3 + (r % 2) * 0.5; return 0.75 + 0.5 * Math.min(1, Math.hypot(x % 1 - 0.5, (v * 3) % 1 - 1) * 1.1); },
-  (u, v) => (Math.min(u, v, 1 - u, 1 - v) < 0.14 ? [0.24, 0.12, 0.045] : 1.05 + 0.7 * (near(u - v, 0.1, 0.06) ? 1 : 0)),
-  (u, v) => { const m = Math.min(u, v, 1 - u, 1 - v); return m < 0.13 || near(u, 0.5, 0.025) || near(v, 0.5, 0.025) ? [0.2, 0.1, 0.04] : [1.5, 1.05 - Math.hypot(u - 0.5, v - 0.5) * 0.7, 0.35]; },
-];
-function cubeGeo(t) {
-  if (BLOCKS[t].id === 'b_door') return merge([...[0, 1, 2, 3].map((i) => at(p(box(0.235, 1, 0.12, 0.03), i % 2 ? W1 : '#8a5a30', (x, y) => 0.85 + 0.2 * Math.sin(y * 13 + i)), [(i - 1.5) * 0.245, 0.5, 0])), ...[0.2, 0.8].map((y) => at(p(box(0.98, 0.1, 0.17, 0.02), W2), [0, y, 0])), at(p(ball(0.055, 12, 8), '#e6b84f'), [0.34, 0.5, 0.1])]);
-  const g = new THREE.BoxGeometry(1, 1, 1, 16, 16, 16), P = g.attributes.position, N = g.attributes.normal, S = [0, 1].map(() => 0.5 - 0.07), f = FACE[t], face = []; for (let i = 0; i < P.count; i++) { const q = [P.getX(i), P.getY(i), P.getZ(i)], n = [N.getX(i), N.getY(i), N.getZ(i)], a = n.findIndex((v) => Math.abs(v) > 0.5); face.push([a === 0 ? q[2] + 0.5 : q[0] + 0.5, a === 1 ? q[2] + 0.5 : q[1] + 0.5, a]); const c = q.map((v) => Math.max(-S[0], Math.min(S[0], v))), d = q.map((v, k) => v - c[k]), l = Math.hypot(...d) || 1; P.setXYZ(i, ...c.map((v, k) => v + d[k] / l * 0.07)); N.setXYZ(i, ...d.map((v) => v / l)); }
-  return p(g, BLOCKS[t].c, (x, y, z, i) => { const [u, v, a] = face[i]; return f(u, v, a); }).translate(0, 0.5, 0);
-}
 // k: tool | mat | food | gear | misc
 export const ITEMS = {
   staff: { n: 'Thorn Staff', k: 'tool', d: 'Swing it at blades, bugs and trouble. Hold block to parry.', m: M.staff, dmg: 3, chop: 2, mine: 0.6 },
@@ -128,10 +97,8 @@ export const ITEMS = {
   vest: { n: 'Chitin Vest', k: 'gear', slot: 'body', d: 'Takes a third off every hit.', m: M.vest, def: 0.33 },
   mask: { n: 'Bubble Mask', k: 'gear', slot: 'face', d: 'Breathe four times longer underwater.', m: M.mask },
 };
-for (const b of BLOCKS) if (b) ITEMS[b.id] = { n: b.n, k: 'block', cube: b.i, tier: b.tier, d: b.d, m: () => cubeGeo(b.i) };
 // st: null = by hand, bench, kiln
 export const RECIPES = [
-  ['b_grass', 4, { fiber: 2 }, null], ['b_mud', 4, { clay: 2, fiber: 1 }, null], ['b_wood', 4, { wood: 2 }, null], ['b_brick', 4, { clay: 4 }, 'kiln'], ['b_stone', 4, { stone: 5 }, 'bench'], ['b_tin', 4, { scrap: 3, stone: 1 }, 'kiln'], ['b_crystal', 4, { crystal: 3, scrap: 1 }, 'kiln'], ['b_petal', 4, { petal: 2 }, null], ['b_glass', 4, { sap: 1, wood: 1 }, null], ['b_glow', 2, { spore: 1, wood: 1 }, null], ['b_door', 1, { wood: 2 }, null],
   ['hammer1', 1, { wood: 2, fiber: 2 }, null], ['axe1', 1, { wood: 2, fiber: 2 }, null], ['shovel1', 1, { wood: 2, fiber: 1 }, null], ['hammer3', 1, { wood: 2, scrap: 6 }, 'kiln'], ['axe3', 1, { wood: 2, scrap: 5 }, 'kiln'], ['shovel3', 1, { wood: 2, scrap: 5 }, 'kiln'], ['hammer4', 1, { hammer3: 1, crystal: 8 }, 'kiln'], ['axe4', 1, { axe3: 1, crystal: 7 }, 'kiln'], ['shovel4', 1, { shovel3: 1, crystal: 7 }, 'kiln'],
   ['rope', 1, { fiber: 6, silk: 1 }, null], ['dew', 1, { leaf: 1, sap: 1 }, null], ['puffseed', 2, { fluff: 3 }, null], ['boom', 3, { seed: 2, stone: 2, sap: 1 }, null], ['bread', 1, { seed: 4, dew: 1 }, 'fire'], ['soup', 1, { shroom: 2, berry: 1 }, 'fire'],
   ['axe', 1, { wood: 3, stone: 4, fiber: 3 }, 'bench'], ['shovel', 1, { wood: 3, chitin: 1, fiber: 3 }, 'bench'], ['whistle', 1, { wood: 2, sap: 1 }, 'bench'], ['staff', 1, { wood: 4, fiber: 2 }, 'bench'], ['hammer', 1, { wood: 2, stone: 4 }, 'bench'], ['lantern', 1, { wood: 2, spore: 2 }, 'bench'], ['glider', 1, { leaf: 6, fiber: 6 }, 'bench'],
