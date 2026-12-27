@@ -61,7 +61,7 @@ The flower-pot house beside the starting track holds an explorer's trunk with a 
 
 Phones and tablets get a joystick (push to walk, slide well past the edge to run) and buttons that can be moved and resized in Settings. Gamepads work too.
 
-Add `?q=low`, `medium`, `high` or `ultra` to the address to force a graphics preset. The world saves itself in the browser every few seconds; Settings can export it as a code to move to another device.
+The game keeps itself smooth: it measures how fast the screen can go (again after the first touch, because phones hold a page at 30 pictures a second until then), and when it falls behind it first drops extras such as far plants and lens blur, then a little resolution, then a whole graphics level. A level picked in Settings is where it starts; untick "Adjust to keep it smooth" to pin it. Add `?q=low`, `medium`, `high` or `ultra` to the address to force a graphics preset. The world saves itself in the browser every few seconds; Settings can export it as a code to move to another device.
 
 ### How it fits together
 
