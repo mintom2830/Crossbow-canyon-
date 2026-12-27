@@ -133,7 +133,7 @@ export function skinMaterial(look, big) {
           vec3 V = normalize(vViewPosition); float nv = clamp(dot(normal, V), 0., 1.);
           vec3 irr = (reflectedLight.directDiffuse + reflectedLight.indirectDiffuse) / max(diffuseColor.rgb, vec3(.03));
           float lum = dot(irr, vec3(.33)); vec3 sss = vec3(.36,.10,.05) * smoothstep(.0,.5,lum) * (1.-smoothstep(.35,1.5,lum));
-          outgoingLight += diffuseColor.rgb * sss * .5; outgoingLight += irr * diffuseColor.rgb * pow(1.-nv, 4.) * .35; }
+          outgoingLight += diffuseColor.rgb * sss * min(lum, 1.) * .6; outgoingLight += irr * diffuseColor.rgb * pow(1.-nv, 4.) * .35; }
         #include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => 'skin2';

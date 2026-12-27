@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { bodyGeometry, proxyGeometry, BI, has } from './human.js';
 import { getForm, clamp, lerp, smooth } from './form.js';
 import { buildGarment } from './garment.js';
-import { clothMaterial, FABRICS, ART_SPAN } from './fabric.js';
+import { clothMaterial, FABRICS, ART_SPAN, furGeometry, furMaterial } from './fabric.js';
 import { Drape } from './cloth.js';
 import { Rig, pose, mix, stride, cycleLen, POSES, REST } from './rig.js';
 import { skinMaterial, eyeMaterial, hairMaterial } from './face.js';
@@ -13,7 +13,7 @@ import { makeAccessory } from './accessory.js';
 export const HAIR = { short01: 'Textured crop', short02: 'Side part', short03: 'Pixie', short04: 'Layered shag', bob01: 'Sleek bob', bob02: 'Blunt bob', long01: 'Long & straight', ponytail01: 'Ponytail', braid01: 'Crown braid', afro01: 'Natural afro', none: 'Shaved' };
 
 // ---- garment geometry, shared by everyone wearing the same cut on the same body
-const SHAPE = ['kind', 'neck', 'neckDepth', 'slv', 'slvW', 'slvShape', 'fit', 'size', 'len', 'flare', 'flareTop', 'full', 'pleats', 'balloon', 'rise', 'legShape', 'cuff', 'cinch', 'roll', 'open', 'openAmt', 'inset', 'collar', 'collarSize', 'hood', 'lapel', 'lapelDrop', 'double', 'buttons', 'pockets', 'chain', 'belt', 'beltColor', 'trim', 'cordColor', 'seed', 'sheath', 'thick', 'stiff'];
+const SHAPE = ['kind', 'neck', 'neckDepth', 'slv', 'slvW', 'slvShape', 'fit', 'size', 'len', 'flare', 'flareTop', 'full', 'pleats', 'balloon', 'rise', 'legShape', 'cuff', 'cinch', 'roll', 'open', 'openAmt', 'inset', 'collar', 'collarSize', 'hood', 'lapel', 'lapelDrop', 'double', 'buttons', 'pockets', 'chain', 'belt', 'beltColor', 'trim', 'cordColor', 'seed', 'sheath', 'thick', 'stiff', 'ruffle', 'tiers', 'tierLen', 'bow'];
 const cache = new Map();
 export const resolve = (s) => { const f = FABRICS[s.fabric] || FABRICS.cotton; return { ...s, thick: s.thick ?? f.thick, stiff: s.stiff ?? f.stiff ?? 0 }; };
 export const shapeKey = (s) => SHAPE.map((k) => (s[k] === undefined ? '' : typeof s[k] === 'number' ? +s[k].toFixed(3) : s[k])).join('|');
@@ -109,11 +109,13 @@ export class Avatar {
       const mat = clothMaterial(l.s), U = mat.userData.U, m = this.skinned(geo, mat); m.userData.spec = l.s; this.meshes.push(m);
       U.uJy.value.set(f.armpit, l.g.tube ? l.g.tube.y0 - l.g.tube.y1 : 0.5); m.userData.loose = i < 2 ? 0 : clamp((l.s.fit ?? 0.4) * 1.1) * (l.s.stiff ? 0.4 : 1);
       if (l.s.art) setArt(mat, l.s, f);
+      if (l.s.fur) { const fm = this.skinned(furGeometry(l.g.geometry, l.s.fur, fine ? 14 : 8), furMaterial(mat, l.s), false); fm.userData.fur = true; this.meshes.push(fm); }
       if (l.g.tube && this.simOn) { const d = new Drape(l.g.tube, f, { stiff: l.s.stiff ? 0.9 : l.s.pleats ? 0.6 : 0.32, open: !!(l.s.open && l.s.openAmt) }); U.uSim.value = d.tex; U.uSimR.value = d.R; d.U = U; this.drapes.push(d); }
     });
     // skin under clothes and shoes
     const shoes = items.find((s) => s.kind === 'shoes'), tests = layers.map((l) => l.g.covers).filter(Boolean), ay = f.ankle * 0.86;
     if (shoes) tests.push((x, y) => y < ay);
+    const socks = items.find((s) => s.type === 'socks'); if (socks) { const q = sockSpec(socks, f), g = cut(q, b, { fine, layer: 0 }), y1 = q.topY - 0.03; tests.push((x, y, z, A, arm) => !arm && y < y1); this.meshes.push(this.skinned(g.geometry, clothMaterial(q))); }
     const g = visible(this.skin.userData.full || this.skin.geometry, f, tests); this.skin.userData.full ||= this.skin.geometry; if (this.skin.geometry !== this.skin.userData.full) this.skin.geometry.dispose(); this.skin.geometry = g;
     if (shoes) this.addShoes(shoes);
     if (this.hair) this.hair.material.userData.U.uHatY.value.set(0, 1, 0, -9);
@@ -123,10 +125,7 @@ export class Avatar {
   }
 
   addShoes(s) {
-    const b = this.look.build, U = { uSole: { value: new THREE.Color(s.sole || '#efece6') }, uSoleY: { value: s.base === 2 ? 0.026 : 0.012 } };
-    const mat = new THREE.MeshStandardMaterial({ map: tex('shoe_' + s.base), color: s.colors[0], roughness: s.rough ?? (s.base === 2 ? 0.7 : 0.34) });
-    mat.onBeforeCompile = (p) => { Object.assign(p.uniforms, U); p.vertexShader = p.vertexShader.replace('#include <common>', '#include <common>\nvarying float vRy;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRy=position.y;'); p.fragmentShader = p.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vRy; uniform vec3 uSole; uniform float uSoleY;').replace('#include <map_fragment>', 'vec3 sc = diffuseColor.rgb; float so = 1.-smoothstep(uSoleY, uSoleY+.0015, vRy);\n#include <map_fragment>\n float sh = sqrt(texture2D(map, vMapUv).g); diffuseColor.rgb = mix(sc*sh, uSole*(.55+.45*sh), so);'); };
-    mat.customProgramCacheKey = () => 'shoe1';
+    const b = this.look.build, mat = shoeMaterial(s, this.items.some((q) => q.type === 'socks') || s.shaft ? 'none' : this.items.some((q) => q.kind === 'legs' && (q.len ?? 3) > 2.5) ? '' : 'soft');
     this.meshes.push(this.skinned(proxy('shoe.' + s.base, b), mat));
     if (s.shaft) { const f = this.form, sh = { kind: 'legs', legShape: 'shaft', pockets: 'none', fabric: s.fabric || 'leather', colors: s.colors, fit: 0.2, len: 2.86, topY: lerp(f.ankle + 0.1, f.knee - 0.02, s.shaft), stitch: [0, 0, 0.008, 0], seed: 3, crease: 0.35 }, g = cut(sh, b, { fine: this.fine, layer: 2 }); this.meshes.push(this.skinned(g.geometry, clothMaterial(sh))); }
   }
@@ -193,6 +192,15 @@ export class Avatar {
   dispose() { this.setOutfit([]); for (const m of this.meshes) m.material.dispose(); this.group.removeFromParent(); this.rig.skeleton.dispose(); }
 }
 
+/** knee socks, frilly ankle socks and leg warmers are all one knitted tube */
+export const sockSpec = (s, f) => ({ kind: 'legs', legShape: 'shaft', pockets: 'none', fabric: s.fabric || 'knit', pattern: s.pattern, colors: s.colors, fit: s.warm ? 0.55 : 0, thick: s.warm ? 0.8 : 0.05, len: s.warm ? 2.93 : 3, topY: s.h > 0.9 ? f.knee + 0.09 : s.h < 0.3 ? f.ankle + 0.09 : lerp(f.ankle + 0.1, f.knee - 0.04, s.h), stitch: [0, 0, 0, 0], rib: s.warm ? [0.03, 0, 0.03, 0] : [0, 0, s.lace ? 0 : 0.025, 0], ribColor: s.colors[1], ruffle: s.lace ? [0, 0, 0.034, 0] : undefined, lace: s.lace, ruffleColor: s.lace ? s.colors[1] || '#fff' : undefined, seed: 5, crease: s.warm ? 1 : 0.1 });
+/** sock: 'none' leaves it out */
+export function shoeMaterial(s, sock) {
+  const U = { uSole: { value: new THREE.Color(s.sole || '#efece6') }, uSoleY: { value: s.base === 2 ? 0.026 : 0.012 }, uSock: { value: new THREE.Vector4() } }, c = new THREE.Color(s.sock || (s.base === 2 || sock === 'soft' ? '#f6f2ea' : '#2b2627')); U.uSock.value.set(c.r, c.g, c.b, sock === 'none' ? 0 : 1);
+  const mat = new THREE.MeshStandardMaterial({ map: tex('shoe_' + s.base), color: s.colors[0], roughness: s.rough ?? (s.base === 2 ? 0.7 : 0.34) });
+  mat.onBeforeCompile = (p) => { Object.assign(p.uniforms, U); p.vertexShader = p.vertexShader.replace('#include <common>', '#include <common>\nattribute float aSock; varying float vRy, vSo;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRy=position.y; vSo=aSock;'); p.fragmentShader = p.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vRy, vSo; uniform vec3 uSole; uniform vec4 uSock; uniform float uSoleY;').replace('#include <map_fragment>', 'if (vSo > .5 && uSock.a < .5) discard; vec3 sc = diffuseColor.rgb; float so = 1.-smoothstep(uSoleY, uSoleY+.0015, vRy);\n#include <map_fragment>\n float sh = sqrt(texture2D(map, vMapUv).g); diffuseColor.rgb = mix(sc*sh, uSole*(.55+.45*sh), so); if (vSo > .5) diffuseColor.rgb = uSock.rgb*(.9 + .1*step(.5, fract(vRy*180.)));'); };
+  mat.customProgramCacheKey = () => 'shoe2'; return mat;
+}
 const arts = new Map();
 /** artwork sheets are canvases, or data urls from a saved design */
 export function setArt(mat, s, f) {

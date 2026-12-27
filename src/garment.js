@@ -205,8 +205,56 @@ export function buildGarment(spec, build, { fine = true, layer = 0, tuck = false
   const fit = clamp((spec.fit ?? 0.4) + ((spec.size ?? 2) - 2) * 0.09, 0, 1.25);
   const ph = [R() * 6.3, R() * 6.3, R() * 6.3, R() * 6.3, R() * 6.3];
   if (isTop || isLeg) (isTop ? sewTop : sewLegs)(); else if (kind === 'skirt') sewSkirt(f.waist + 0.012 - (spec.rise ?? 0) * 0.05);
-  if (sew.T.length) { details(); sew.hemEdges(0.0022 + thick * 0.55, out.seam && ((v) => Math.abs(v.p[1] - out.seam) < 0.0095 && v.f[0] > 0.02 && v.part < 1)); out.geometry = sew.geometry(); }
+  if (sew.T.length) { const fr = frills(); details(); sew.hemEdges(0.0022 + thick * 0.55, out.seam && ((v) => Math.abs(v.p[1] - out.seam) < 0.0095 && v.f[0] > 0.02 && v.part < 1)); for (const q of fr) ruffle(q); if (spec.bow) bow(); out.geometry = sew.geometry(); }
   return out;
+
+  // -------- ruffles and bows
+  /** finds the raw edges that get a frill: [hem, cuffs or armholes, neck, front opening], lengths in metres */
+  function frills() {
+    const rf = spec.ruffle || [0, 0, 0, 0], V = sew.V, T = sew.T, list = []; if (!spec.ruffle && !spec.tiers) return list;
+    const nn = sew.normals(), key = (i) => { const p = V[i].p; return Math.round(p[0] * 4e3) + ',' + Math.round(p[1] * 4e3) + ',' + Math.round(p[2] * 4e3); }, opp = new Map();
+    for (let t = 0; t < T.length; t += 3) for (let e = 0; e < 3; e++) opp.set(T[t + e] * 1e6 + T[t + ((e + 1) % 3)], T[t + ((e + 2) % 3)]);
+    const border = sew.border();
+    const chain = (edges, len, k, into) => {
+      const from = new Map(), ends = new Set(), dir = new Map(), nor = new Map(), add = (m, q, v) => { const c = m.get(q) || [0, 0, 0]; for (let i = 0; i < 3; i++) c[i] += v[i]; m.set(q, c); };
+      for (const [a, b] of edges) { const ka = key(a), kb = key(b); if (ka === kb) continue; from.set(ka, [a, b, ka, kb]); ends.add(kb); const t = into(a, b); for (const q of [ka, kb]) add(dir, q, t); add(nor, ka, nn[a]); add(nor, kb, nn[b]); }
+      const run = (k0) => { const c = []; for (let q = k0, e; (e = from.get(q)); q = e[3]) { from.delete(q); c.push(e); } return c; }, runs = [];
+      for (const k0 of [...from.keys()]) if (from.has(k0) && !ends.has(k0)) runs.push(run(k0)); while (from.size) runs.push(run(from.keys().next().value));
+      for (const c of runs) { if (c.length < 4) continue; const ks = c.map((e) => e[2]).concat(c[c.length - 1][3]), loop = ks[0] === ks[ks.length - 1];
+        for (const m of [dir, nor]) for (let it = 0; it < 5; it++) { const old = ks.map((q) => m.get(q)); ks.forEach((q, i) => { const N = ks.length - 1, a = old[i ? i - 1 : loop ? N - 1 : 0], b = old[i < N ? i + 1 : loop ? 1 : N]; const v = [0, 1, 2].map((j) => a[j] + b[j] + old[i][j] * 2), l = Math.hypot(...v) || 1; m.set(q, v.map((x) => x / l)); }); }
+        list.push({ c, len, k, loop, dir, nor }); }
+    };
+    for (let k = 0; k < 4; k++) if (rf[k] > 0) chain(border.filter(([a, b]) => !V[a].trim && V[a].part !== 3 && V[a].f[k] < 0.004 && V[b].f[k] < 0.004), rf[k], k, (a, b) => { const c = V[opp.get(a * 1e6 + b)].p, m = [0, 1, 2].map((q) => c[q] - (V[a].p[q] + V[b].p[q]) / 2), l = Math.hypot(...m) || 1; return m.map((x) => (k === 2 ? -x : x) / l); });
+    if (spec.tiers && out.tube) for (let i = 1; i < spec.tiers; i++) { const tb = out.tube, j = Math.round((i / spec.tiers) * tb.rows), W = tb.cols + 2, H = tb.cols / 2, e = []; if (!j || j >= tb.rows) continue; for (let s = 0; s < 2; s++) for (let c = 0; c < H; c++) { const q = tb.first + j * W + s * (H + 1) + c; e.push(s ? [q + 1, q] : [q, q + 1]); } chain(e, spec.tierLen || 0.055, 0, () => [0, 1, 0]); }
+    return list;
+  }
+
+  function ruffle({ c, len, k, loop, dir, nor }) {
+    const V = sew.V, L = [0]; for (const [a, b] of c) L.push(L[L.length - 1] + Math.hypot(...[0, 1, 2].map((q) => V[b].p[q] - V[a].p[q])));
+    const tot = L[L.length - 1], waves = Math.max(3, Math.round(tot / (0.024 + len * 0.22))), per = fine ? 7 : 4, n = waves * per, rows = fine ? (len > 0.03 ? 4 : 3) : 2, ids = [], amp = Math.min(0.017, len * 0.3), lie = k === 2;
+    for (let i = 0, e = 0; i <= n; i++) {
+      const d = (i / n) * tot; while (e < c.length - 1 && L[e + 1] < d) e++; const [a, b, ka, kb] = c[e], t = clamp((d - L[e]) / (L[e + 1] - L[e] || 1)), A = V[a], B = V[b], lp = (x, y) => x.map((v, q) => lerp(v, y[q], t));
+      const p = lp(A.p, B.p), into = lp(dir.get(ka), dir.get(kb)), nr = lp(nor.get(ka), nor.get(kb)), w = t < 0.5 ? A.w : B.w, sv = A.sv && B.sv ? lp(A.sv, B.sv) : null, tan = [into[1] * nr[2] - into[2] * nr[1], into[2] * nr[0] - into[0] * nr[2], into[0] * nr[1] - into[1] * nr[0]];
+      const f0 = (i / per) * Math.PI * 2 + 0.5 * Math.sin(i * 0.37 + ph[1]), g = 1 + 0.22 * Math.sin(i * 0.21 + ph[2]), fade = loop ? 1 : smooth(0, 0.02, Math.min(d, tot - d));
+      for (let j = 0; j <= rows; j++) {
+        const v = j / rows, am = amp * v ** 0.75 * g * fade, out0 = 0.0022 + thick * 0.4 + am * (1 + Math.sin(f0)) + (lie ? 0.002 + len * 0.16 * v : 0.006 * v), dn = -(len * v * fade - 0.007) - (lie ? 0.004 : 0), sd = am * 0.7 * Math.cos(f0);
+        const id = sew.add([0, 1, 2].map((q) => p[q] + into[q] * dn + nr[q] * out0 + tan[q] * sd), [d * 1.5, len * v, len * (1 - v), 0], [len * (1 - v) + 0.0005, FAR, FAR, FAR], sv ? -4 : 4, w); V[id].sv = sv; ids.push(id);
+      }
+    }
+    const R0 = rows + 1; for (let i = 0; i < n; i++) for (let j = 0; j < rows; j++) { const q = ids[i * R0 + j], b = ids[(i + 1) * R0 + j]; if (lie) sew.T.push(q, b + 1, b, q, q + 1, b + 1); else sew.T.push(q, b, b + 1, q, b + 1, q + 1); }
+  }
+
+  /** a ribbon bow. spec.bow: [place, size, tail length] */
+  function bow() {
+    const [at, size = 0.05, tail = 0.08] = spec.bow, V = sew.V, back = at === 'back', S = new Surface(sew, back), sg = S.sg, hy = out.tube ? out.yCut : out.hemY;
+    const y = at === 'neck' ? (() => { let q = f.neck; for (let i = 0; i < 60; i++) { const s = S.at(0, q); if (s && s.id >= 0 && s.z > f.zc(q) + 0.03) break; q -= 0.006; } return q - 0.012; })() : at === 'chest' ? f.bust + 0.03 : kind === 'skirt' || isLeg ? out.yCut - 0.018 : at === 'hem' ? hy + 0.05 : f.waist, x0 = at === 'hip' ? 0.09 : 0, s = S.at(x0, y); if (!s || s.id < 0) return;
+    const w = V[s.id].w, z0 = s.z + sg * (0.005 + thick), K = (px, py, pz, u, v) => sew.add([x0 + px, y + py, z0 + sg * pz], [u, v, u, 0], [FAR, FAR, FAR, FAR], 5, w), quad = (g, nx, ny, flip) => { for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) { const a = g[i * (ny + 1) + j], b = g[(i + 1) * (ny + 1) + j]; if (flip === sg > 0) sew.T.push(a, b, b + 1, a, b + 1, a + 1); else sew.T.push(a, b + 1, b, a, a + 1, b + 1); } };
+    for (const sd of [-1, 1]) {
+      const g = [], nx = 12, ny = 4; for (let i = 0; i <= nx; i++) { const a = (i / nx) * Math.PI * 2, r = 0.5 - 0.5 * Math.cos(a), h = size * (0.13 + 0.5 * r ** 0.8), pz = Math.sin(a) * size * 0.2; for (let j = 0; j <= ny; j++) { const v = j / ny - 0.5; g.push(K(sd * (0.004 + size * r), v * 2 * h * 0.5 + size * 0.1 * r, 0.004 + size * 0.1 + pz + Math.cos(v * 9) * size * 0.025 * (1 - r), i * 0.008, v * h)); } } quad(g, nx, ny, sd > 0);
+      const q = []; for (let i = 0; i <= 8; i++) { const t = i / 8, cx = sd * (0.004 + tail * (0.3 * t + 0.1 * Math.sin(t * 3))), cy = -t * tail, wd = size * (0.11 + 0.1 * t), pz = 0.004 + 0.005 * Math.sin(t * 6 + sd); for (let j = 0; j <= 2; j++) q.push(K(cx + (j / 2 - 0.5) * 2 * wd, cy + (i === 8 && j === 1 ? wd * 0.8 : 0), pz + (j === 1 ? 0.0025 : 0), t * tail, j * 0.01)); } quad(q, 8, 2, false);
+    }
+    const kn = [], m = 8; for (let i = 0; i <= m; i++) for (let j = 0; j <= m; j++) { const a = (i / m) * Math.PI * 2, b = (j / m) * Math.PI, r = Math.sin(b); kn.push(K(Math.cos(a) * r * size * 0.13, Math.cos(b) * size * 0.17, size * 0.13 + Math.sin(a) * r * size * 0.13, i * 0.003, j * 0.003)); } quad(kn, m, m, false);
+  }
 
   function shellVerts() {
     const { P, si, sw, n, tris } = f;
@@ -257,11 +305,11 @@ export function buildGarment(spec, build, { fine = true, layer = 0, tuck = false
       if (f.arm[i]) {
         const cx = f.C[i * 3], cy = f.C[i * 3 + 1], cz = f.C[i * 3 + 2], rr = f.rad[i] || 1e-4, t = clamp(A / Math.max(slvLen, 0.05));
         const ux = (x - cx) / rr, uy = (y - cy) / rr, uz = (z - cz) / rr, k = smooth(0, 0.075, A);
-        const cap = 0.049 * f.k + 0.014 * fit + 0.008 * Wd, loose = clamp(fit * 0.7 + Wd * 0.8 - 0.06);
+        const cap = 0.046 * f.k + 0.011 * fit + 0.007 * Wd, loose = clamp(fit * 0.7 + Wd * 0.8 - 0.06);
         let q = lerp(rr, Math.max(rr, cap * (1 - 0.32 * t)), loose) + ease * 0.6 + Wd * 0.016 * k;
         if (shape === 'puff') q += 0.05 * Math.max(0, Math.sin(Math.PI * clamp(t * 1.02))) ** 0.7 * (0.5 + Wd);
         if (shape === 'bell') q += 0.085 * t * t * (0.5 + Wd);
-        if (shape === 'balloon') q += 0.055 * Math.max(0, Math.sin(Math.PI * clamp(t ** 1.6))) * (0.6 + Wd);
+        if (shape === 'balloon') q += 0.055 * Math.max(0, Math.sin(Math.PI * clamp(t ** 2.3))) * (0.6 + Wd);
         const e = end - A;
         if (cuff || shape === 'puff' || shape === 'balloon') q = lerp(q, Math.min(q, rr + 0.006 + lay + thick), smooth(0.075, 0.03, e)) + (cuff ? Math.sin(clamp((0.14 - e) / 0.1) * Math.PI) * 0.01 * loose : 0);
         if (roll) q += 0.006 * smooth(0.05, 0.03, e) * (e > 0 ? 1 : 0);
