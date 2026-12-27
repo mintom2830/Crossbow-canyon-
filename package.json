@@ -1,0 +1,14 @@
+{
+  "name": "thrift-off-3d",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Thrift Off! 3D - a fashion life simulator: thrift, dress up, design and sell clothes",
+  "type": "module",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "dev": "node tools/build.mjs --serve",
+    "test": "node tools/playtest.mjs"
+  },
+  "dependencies": { "three": "0.180.0" },
+  "devDependencies": { "esbuild": "0.25.0", "@fontsource/fredoka": "5.2.5", "@fontsource-variable/figtree": "5.2.5" }
+}
