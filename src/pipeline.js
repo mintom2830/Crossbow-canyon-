@@ -43,7 +43,7 @@ export class Pipeline {
         if(uAO>0.){ vec2 o=px; float a=(texture2D(tA,uv+o).r+texture2D(tA,uv-o).r+texture2D(tA,uv+vec2(o.x,-o.y)).r+texture2D(tA,uv+vec2(-o.x,o.y)).r)*.25; c*=mix(vec3(1.),mix(vec3(.10,.07,.05),vec3(1.),a),uAO); }
         if(uInk>0.){ vec2 o=px; float a=lz(uv+vec2(o.x,0.)),b=lz(uv-vec2(o.x,0.)),d=lz(uv+vec2(0.,o.y)),e=lz(uv-vec2(0.,o.y)); float g=max(a+b-2.*z,d+e-2.*z)/z; float k=smoothstep(.035,.14,g)*(1.-smoothstep(28.,120.,z)); c*=1.-k*uInk*vec3(.72,.8,.86); }
         if(uLens>0.){ vec4 d=texture2D(tD,uv); c=mix(c,d.rgb,smoothstep(.06,.5,d.a)*uLens); }
-        if(uWater>.5){ float f=1.-exp(-z*.011); c*=mix(vec3(1.),vec3(.42,.86,.9),.75); c=mix(c,uWCol,f); }
+        if(uWater>.5){ float f=1.-exp(-z*.015); c*=vec3(.42,.58,.40); c=mix(c,uWCol,f); }
         c+=texture2D(tB,uv).rgb*uBloom; vec3 r=texture2D(tR,vUv).rgb; c+=r*uRayCol*uRay*(1.-.6*exp(-z*.02));
         c=tone(c); float l=dot(c,vec3(.3,.59,.11)); c=mix(vec3(l),c,uSat); c=mix(c,vec3(l)*vec3(1.03,1.,.94),smoothstep(.5,.98,l)*.5); c=mix(c,c*c*(3.-2.*c),.28); c*=mix(mix(vec3(.985,.99,1.04),vec3(1.03,1.01,.95),smoothstep(.05,.85,l)),mix(vec3(1.03,.995,1.),vec3(1.02,1.,.96),smoothstep(.05,.8,l)),uWarm);
         vec2 v=vUv-.5; c*=1.-dot(v,v)*uVig; c=mix(c,vec3(.75,.08,.05),uHurt*smoothstep(.15,.5,dot(v,v)*1.4));

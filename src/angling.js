@@ -54,7 +54,7 @@ export class Angling {
     const q = this.aim(); if (!q) { sfx('no'); return toast('Point the dot at water, then cast'); } this.at.copy(q); this.f.copy(q); this.s = 'cast'; this.t = 0; this.home = pl.p.clone(); this.flew = 0; sfx('swing', { v: 0.6 }); emit('cast');
   }
   again() { this.s = 'wait'; this.t = 0; const wet = G.env.rain > 0.2, h = G.env.hour; this.n = (2.6 + Math.random() * 5) * (wet ? 0.65 : 1) * (h < 7.5 || h > 17.5 ? 0.8 : 1); this.nib = Math.random() < 0.6 ? this.n * (0.35 + Math.random() * 0.3) : 1e9; this.dip = 0; }
-  pull() { let r = Math.random(), k = 'minnow'; if (!this.first && !G.quests.c.fish) k = 'bream'; else for (const [id, w] of LUCK()) { if (r < w) { k = id; break; } r -= w; } this.first = 1; this.k = k; this.s = 'pull'; this.t = 0; this.from.copy(this.f); sfx('splash', { v: 0.5 }); ring(this.at, 18, 5); }
+  pull() { let r = Math.random(), k = 'minnow'; if (!this.first && !G.quests.c.fish) k = 'bream'; else for (const [id, w] of LUCK()) { if (r < w) { k = id; break; } r -= w; } this.first = 1; this.k = k; this.s = 'pull'; this.t = 0; this.from.copy(this.f); sfx('splash', { v: 0.5 }); ring(this.at, 18, 5); G.wat.hit(this.at.x, this.at.z, 1); }
   stop() { this.s = ''; this.T.show(false); for (const k in this.meshes) this.meshes[k].visible = false; G.pl.fish = null; }
   land() { const k = this.k; G.inv.add(k, 1); if (LOOK[k]) { emit('fish', k); sfx(k === 'goldfin' ? 'golden' : 'pick'); if (k === 'goldfin') toast('A Golden Fin! The merchant pays a lot for those', null, 'good'); } else sfx('pick'); this.stop(); }
   update(dt) {

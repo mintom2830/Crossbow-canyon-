@@ -41,7 +41,7 @@ function bench(S, u, w, yaw) { // half a log on two stumps
 
 function fountain(S, b) { // a giant acorn that never runs dry
   const N = 22, K = [], R = 4.5; for (let i = 0; i < N; i++) { const a = i / N * TAU; K.push(xf(stone(1.32, 0.72, 0.86, i * 3, 0.13), [Math.cos(a) * R, 0.3, Math.sin(a) * R], [0, -a + Math.PI / 2, 0]), xf(stone(1.25, 0.26, 1.06, i * 3 + 1, 0.1), [Math.cos(a + 0.14) * R, 0.78, Math.sin(a + 0.14) * R], [0, -a - 0.14 + Math.PI / 2, 0])); if (i % 2 === 0) S.hull([Math.cos(a) * R, 0.4, Math.sin(a) * R], [1.32, 0.5, 0.5], [0, -a + Math.PI / 2, 0], 0.08); } S.add('rock', merge(K), null);
-  S.add('clay', new THREE.CircleGeometry(4.3, 32).rotateX(-Math.PI / 2), '#48c0b6', [0, 0.1, 0]); pool(S, 0, 0.62, 0, 4.15);
+  S.add('clay', new THREE.CircleGeometry(4.3, 32).rotateX(-Math.PI / 2), '#6d6a4c', [0, 0.1, 0]); pool(S, 0, 0.62, 0, 4.15);
   const Q = []; for (let j = 0; j < 3; j++) for (let i = 0; i < 7; i++) { const a = (i + j * 0.5) / 7 * TAU, r = 0.95 - j * 0.16; Q.push(xf(stone(0.95 - j * 0.12, 0.62, 0.66, i + j * 2, 0.16), [Math.cos(a) * r, 0.4 + j * 0.56, Math.sin(a) * r], [0, -a + Math.PI / 2, 0])); } S.add('rock', merge(Q), null); S.can([0, 0, 0], 1.3, 1.1, 2.1);
   S.add('rock', lathe([[0.001, 1.8], [0.8, 1.82], [1.75, 2.2], [2.12, 2.62], [2.16, 2.74], [2.0, 2.78], [1.86, 2.62], [0.001, 2.5]], 26), '#cbb9a6', [0, 0, 0], [0, 0, 0], 1, (x, y) => 0.7 + (y - 1.8) * 0.36); pool(S, 0, 2.68, 0, 1.9); S.can([0, 1.9, 0], 1.6, 2.1, 0.8);
   S.add('timber', xf(ball(1, 26, 18), [0, 0, 0], [0, 0, 0], [1.22, 1.5, 1.22]), '#d8923f', [0, 3.75, 0], [0, 0, 0], 1, (x, y, z) => (0.86 + 0.12 * Math.sin(Math.atan2(z, x) * 16)) * (0.75 + 0.25 * (y + 1.5) / 3)); S.can([0, 2.4, 0], 1.1, 1.1, 2.8);

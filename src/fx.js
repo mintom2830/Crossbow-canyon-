@@ -11,33 +11,41 @@ export const floodU = { value: 0 };
 const H = GLSL_COMMON + GLSL_FOG + GLSL_FX;
 export function fxMat(o) { return new THREE.ShaderMaterial({ transparent: true, depthWrite: !!o.dw, depthTest: true, side: o.side ?? THREE.DoubleSide, blending: o.add ? THREE.AdditiveBlending : THREE.NormalBlending, uniforms: { ...U, ...FX, ...(o.u || {}) }, vertexShader: H + o.vs, fragmentShader: H + (o.fs), defines: o.defines || {} }); }
 
+// Clear garden water: you look straight down through it to the weeds, and further off it turns into a soft grey mirror
+// of the sky and of whatever stands on the bank. Rings run out from anything that touches it.
+export const ringU = { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, 9, 0)) }; let ringI = 0;
+export function ring(x, z, s = 1) { const r = ringU.value[ringI = (ringI + 1) % 8]; r.set(x, z, 0, s); }
+export const mirrorU = { value: new THREE.Vector2(0, 1.5) }; // how many steps a mirrored ray takes, and how fast they grow
+export const mirror = (Q) => mirrorU.value.set(Q.ssr, Q.ssrG || 1.5);
 export function waterMat(env, Q) {
-  return fxMat({ dw: true, defines: Q.ssr ? { SSR: Q.ssr } : {}, u: { ...env.skyU, uFlood: floodU, uDeep: { value: new THREE.Color('#0f6f86') }, uShal: { value: new THREE.Color('#3fc4c4') } },
+  mirror(Q); return fxMat({ dw: true, u: { ...env.skyU, uFlood: floodU, uRing: ringU, uMir: mirrorU, uDeep: { value: new THREE.Color('#263c1f') } },
     vs: `attribute vec2 aFlow; attribute float aFoam; uniform float uFlood; varying vec3 vW; varying vec2 vF; varying float vFo; void main(){ vec3 p=position; p.y+=uFlood; vF=aFlow; vFo=aFoam; vec4 w=modelMatrix*vec4(p,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
-    fs: GLSL_SKY + `uniform vec3 uDeep,uShal; varying vec3 vW; varying vec2 vF; varying float vFo;
-    vec3 posAt(vec2 uv,float d){ vec4 c=uPI*vec4(uv*2.-1.,d*2.-1.,1.); return c.xyz/c.w; }
-    float hgt(vec2 p,vec2 fl){ float a=texture2D(uNoise,p*.031-fl*uTime*.055+vec2(uTime*.006,uTime*.004)).r; float b=texture2D(uNoise,p*.083-fl*uTime*.13-vec2(uTime*.009,0.)).r; float c=texture2D(uNoise,p*.21-fl*uTime*.3).a; return a*1.5+b*.62+c*.16*(1.+uWet*2.); }
-    void main(){ FX_DEPTH vec3 V=normalize(cameraPosition-vW); float dist=length(cameraPosition-vW); bool under=!gl_FrontFacing; if(cameraPosition.y>vW.y) under=false;
-      float e=.35+dist*.004; vec2 p=vW.xz; float h0=hgt(p,vF),hx=hgt(p+vec2(e,0.),vF),hz=hgt(p+vec2(0.,e),vF); float amp=(.17+max(vFo,0.)*1.1+length(vF)*.12+uWind.z*.05)/(1.+dist*.008); vec3 N=normalize(vec3((h0-hx)/e*amp,1.,(h0-hz)/e*amp));
-      vec2 off=N.xz*vec2(.55,.8)/(1.+dist*.02)*.16; vec2 ruv=clamp(suv+off,.002,.998); float rz=sceneZ(ruv); if(rz<fz){ ruv=suv; rz=sz; }
-      vec3 scene=texture2D(tScene,ruv).rgb; float thick=max(rz-fz,0.); float vth=thick*mix(1.,max(V.y,.12),.7);
-      if(under){ vec3 R=refract(-V,-N,1.33); float f=length(R)>.5?1.:0.; vec3 c=mix(uDeep*.55*(uAmbSky+.1),scene*vec3(.75,1.,1.),f); c+=uSunCol*pow(max(dot(R,uSunDir),0.),18.)*.5*f; float cz=texture2D(uNoise,p*.05+uTime*.02).g; c+=uSunCol*vec3(.4,.8,.8)*pow(1.-cz,4.)*.12; gl_FragColor=vec4(c,1.); return; }
-      vec3 lit=uAmbSky*.75+uSunCol*.24*max(uSunDir.y,.1); vec3 absb=exp(-vth*vec3(.17,.045,.035)); vec3 body=mix(uShal,uDeep,1.-exp(-vth*.055))*lit; vec3 c=scene*absb+body*(1.-exp(-vth*.085));
-      vec3 R=reflect(-V,N); R.y=abs(R.y); float fr=.025+.975*pow(1.-max(dot(N,V),0.),5.); fr=min(fr,.86); vec3 sky=skyFull(normalize(R))*(1.-uUnder*.97);
-      #ifdef SSR
-      { vec3 o=(viewMatrix*vec4(vW,1.)).xyz, d=normalize((viewMatrix*vec4(normalize(vec3(R.x,max(R.y,.02),R.z)),0.)).xyz); float st=.6+dist*.05; float t=st*(.6+.5*fract(sin(dot(gl_FragCoord.xy,vec2(12.98,78.2)))*43758.5)); vec3 hc=vec3(0.); float hk=0.;
-        for(int i=0;i<SSR;i++){ vec3 q=o+d*t; if(q.z>-.3) break; vec4 cp=uP*vec4(q,1.); vec2 u=cp.xy/cp.w*.5+.5; if(u.x<0.||u.x>1.||u.y>1.||u.y<0.) break; float z=sceneZ(u); if(z<-q.z-.02&&-q.z-z<st*3.+t*.25){ vec2 ed=smoothstep(vec2(0.),vec2(.12),u)*smoothstep(vec2(1.),vec2(.88),u); hk=ed.x*ed.y; hc=texture2D(tScene,u).rgb; break; } st*=1.22; t+=st; }
-        sky=mix(sky,hc,hk); }
-      #endif
-      c=mix(c,sky,fr); vec3 Hh=normalize(V+uSunDir); float sp=pow(max(dot(N,Hh),0.),420.); c+=uSunCol*sp*3.2*(1.-uUnder); float gl=pow(max(dot(N,Hh),0.),60.); c+=uSunCol*gl*.12*(1.-uUnder);
-      float fl=length(vF); vec2 fd=fl>.2?vF/fl:vec2(1.,0.); vec2 q=vec2(dot(p,vec2(-fd.y,fd.x))*.085,dot(p,fd)*.02); float fn=texture2D(uNoise,p*.11-vF*uTime*.1).a, fn2=texture2D(uNoise,q-vec2(0.,uTime*.03*fl)).r, fn3=texture2D(uNoise,q*2.7+.4-vec2(0.,uTime*.11*fl)).a;
-      float edge=vFo<0.?0.:1.-smoothstep(.0,.55+fn*.7,vth); float foam=edge*smoothstep(.40,.62,fn*.6+fn2*.5)*.7; foam=max(foam,max(vFo,0.)*smoothstep(.52,.78,fn2*.45+fn3*.55+vFo*.16)); foam=max(foam,min(fl,1.)*.5*smoothstep(.70,.86,fn2*.55+fn3*.5));
-      c=mix(c,vec3(.95,1.,1.)*(uAmbSky*.75+uSunCol*.28),clamp(foam,0.,1.)*.88); c=applyHaze(c,vW); if(uUnder>.5) c*=.9; float a=smoothstep(0.,.35,thick); gl_FragColor=vec4(mix(texture2D(tScene,suv).rgb,c,max(a,foam*.6)),1.); }` });
+    fs: GLSL_SKY + `uniform vec3 uDeep; uniform vec4 uRing[8]; uniform vec2 uMir; varying vec3 vW; varying vec2 vF; varying float vFo;
+    float hgt(vec2 p,vec2 fl,float k){ float a=texture2D(uNoise,p*.023-fl*uTime*.04+vec2(uTime*.005,uTime*.0035)).r, b=texture2D(uNoise,p*.105-fl*uTime*.15-vec2(uTime*.012,uTime*.004)).r, c=texture2D(uNoise,p*.37-fl*uTime*.4+uTime*.02).a; return a*1.5+(b+c*.09)*k; }
+    vec3 glass(vec3 d){ vec3 c=skyBase(d); float l=dot(c,vec3(.3,.55,.15)), k=(1.-uNight)*smoothstep(.05,.34,uSunDir.y), n=texture2D(uNoise,d.xz/(d.y+.3)*.045+uTime*.001).r; c=mix(c,l*vec3(.9,.89,1.),.72*k)*mix(1.,.32+.42*n,k); c+=uStar*vec3(.5,.56,.8)*pow(max(dot(d,uMoon),0.),160.); float m=max(c.r,max(c.g,c.b)); return c/(1.+m*(.55+.25*min(m,2.))); }
+    void main(){ FX_DEPTH vec3 V=normalize(cameraPosition-vW); float dist=length(cameraPosition-vW); bool under=!gl_FrontFacing; if(cameraPosition.y>vW.y) under=false; vec2 p=vW.xz; float fl=length(vF);
+      // the air only ruffles it here and there; between the ruffles it lies like glass
+      float br=smoothstep(.42,.68,texture2D(uNoise,p*.0047+uTime*.004).r), k=.16+br*.42+min(fl,1.2)*.34+uWind.z*.07+uWet*.4, e=.7+dist*.004; float h0=hgt(p,vF,k),hx=hgt(p+vec2(e,0.),vF,k),hz=hgt(p+vec2(0.,e),vF,k); float amp=(.13+max(vFo,0.)*.8)/(1.+dist*.007); vec2 g=vec2(h0-hx,h0-hz)/e*amp;
+      if(dist<170.) for(int i=0;i<8;i++){ vec4 r=uRing[i]; vec2 v=p-r.xy; float l=length(v), f=(l-r.z*2.6*r.w-.3*r.w)/r.w; if(abs(f)<3.) g+=v/max(l,.05)*sin(f*5.2)*exp(-f*f*.55)*.34*exp(-r.z*1.05); }
+      if(uRain>.03&&dist<120.) for(int i=0;i<2;i++){ vec2 q=p*(.34+float(i)*.17)+float(i)*3.7, id=floor(q); float h=fract(sin(dot(id,vec2(127.1,311.7)))*43758.5), t=fract(uTime*(.9+h*.5)+h*7.); vec2 v=fract(q)-.3-.4*vec2(h,fract(h*57.)); float l=length(v), f=(l-t*.36)*22.; if(abs(f)<3.) g+=v/max(l,.02)*sin(f*2.4)*exp(-f*f*.5)*(1.-t)*.5*uRain; }
+      vec3 N=normalize(vec3(g.x,1.,g.y)); float thick0=max(sz-fz,0.); vec2 off=N.xz*vec2(.5,.75)/(1.+dist*.02)*.15*min(thick0*.3,1.), ruv=clamp(suv+off,.002,.998); float rz=sceneZ(ruv); if(rz<fz){ ruv=suv; rz=sz; }
+      vec3 scene=texture2D(tScene,ruv).rgb; float thick=max(rz-fz,0.), vth=thick*mix(1.,max(V.y,.12),.7); vec3 lit=uAmbSky*.75+uSunCol*.24*max(uSunDir.y,.1);
+      if(under){ vec3 T=refract(-V,-N,1.33); float f=smoothstep(.0,.35,T.y); vec3 c=mix(uDeep*lit*1.5,scene*vec3(.8,.94,.78),f); c+=uSunCol*pow(max(dot(T,uSunDir),0.),30.)*.35*f; gl_FragColor=vec4(c,1.); return; }
+      vec3 c=scene*vec3(.86,.92,.84)*exp(-vth*vec3(.05,.027,.047))+uDeep*lit*(1.-exp(-vth*.05));
+      vec3 R=reflect(-V,N); R.y=abs(R.y); float fr=min(.035+.965*pow(1.-max(dot(N,V),0.),2.7),.9); vec3 sky=glass(normalize(vec3(R.x,max(R.y,.015),R.z)))*(1.-uUnder*.97);
+      { // tall green things stand round every small water, and the far bank round a big one
+        float n=texture2D(uNoise,vec2(atan(R.x,R.z)*.9,R.y*.12)).a, w=mix(.07,.62,min(fl,1.)), b=1.-smoothstep(w*.35,w,R.y+(n-.5)*w*1.3); sky=mix(sky,vec3(.075,.105,.045)*(.45+.9*n)*lit*(1.-uUnder*.8),b*.85); }
+      if(uMir.x>.5&&fr>.055){ vec3 o=(viewMatrix*vec4(vW,1.)).xyz, d=normalize((viewMatrix*vec4(normalize(vec3(R.x,max(R.y,.02),R.z)),0.)).xyz); float st=.5+dist*.06; float t=st*(.55+.5*fract(sin(dot(gl_FragCoord.xy,vec2(12.98,78.2)))*43758.5)); vec3 hc=vec3(0.); float hk=0.;
+        for(int i=0;i<26;i++){ if(float(i)>=uMir.x) break; vec3 q=o+d*t; if(q.z>-.3) break; vec4 cp=uP*vec4(q,1.); vec2 u=cp.xy/cp.w*.5+.5; if(u.x<0.||u.x>1.||u.y>1.||u.y<0.) break; float z=sceneZ(u); if(z<-q.z-.02&&-q.z-z<st*2.4+t*.25){ vec2 ed=smoothstep(vec2(0.),vec2(.12),u)*smoothstep(vec2(1.),vec2(.88),u); hk=ed.x*ed.y; hc=texture2D(tScene,u).rgb; break; } st*=uMir.y; t+=st; }
+        hc/=1.+.75*max(hc.r,max(hc.g,hc.b)); sky=mix(sky,hc*.85,hk*smoothstep(.055,.17,fr)); }
+      c=mix(c,sky,fr); vec3 Hh=normalize(V+uSunDir); float hd=max(dot(N,Hh),0.); float lo=smoothstep(.5,.14,uSunDir.y); c+=uSunCol*(min(pow(hd,520.),.4)*mix(.035,.3,lo)+pow(hd,60.)*mix(.005,.014,lo))*(1.-uUnder);
+      if(vFo>.02){ vec2 fd=fl>.2?vF/fl:vec2(1.,0.), q=vec2(dot(p,vec2(-fd.y,fd.x))*.085,dot(p,fd)*.02); float f2=texture2D(uNoise,q-vec2(0.,uTime*.03*fl)).r, f3=texture2D(uNoise,q*5.+.4-vec2(0.,uTime*.16*fl)).a; c=mix(c,vec3(.80,.86,.82)*(uAmbSky*.5+uSunCol*.07),vFo*smoothstep(.5,1.,f2*.4+f3*.6+vFo*.1)*.34); }
+      c=applyHaze(c,vW); if(uUnder>.5) c*=.9; gl_FragColor=vec4(mix(texture2D(tScene,suv).rgb,c,smoothstep(0.,.35,thick)),1.); }` });
 }
-// a falling sheet of water: uv.x across, uv.y from the lip (0) to the pool (1)
+// a falling sheet of water: uv.x across, uv.y from the lip (0) to the pool (1). Clear, with soft pale threads in it.
 export const fallMat = () => fxMat({ dw: false,
   vs: 'varying vec2 vU; varying vec3 vW; void main(){ vU=uv; vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }',
-  fs: `varying vec2 vU; varying vec3 vW; void main(){ FX_DEPTH float s=texture2D(uNoise,vec2(vU.x*.9,vU.y*.3-uTime*.42)).r, s2=texture2D(uNoise,vec2(vU.x*2.3+.3,vU.y*.42-uTime*.75)).a, st=smoothstep(.38,.72,s*.55+s2*.45); vec3 lit=uAmbSky*.42+uSunCol*.09; vec3 c=mix(vec3(.03,.36,.52),vec3(.4,.82,.98),st)*lit; float n=texture2D(uNoise,vW.xz*.09+vec2(0.,-uTime*.5)+vW.y*.05).a, fo=max(smoothstep(.84,1.1,vU.y+n*.3-.1),1.-smoothstep(0.,.09,vU.y)); c=mix(c,vec3(1.)*lit*1.05,clamp(fo*.9,0.,1.)); float ed=min(vU.x,1.-vU.x), a=(.62+.36*st)*smoothstep(0.,.07,ed+n*.03); a=max(a,fo*.9*smoothstep(0.,.05,ed)); a*=1.-smoothstep(1.,1.6,vU.y+n*.3); if(a<.02) discard; gl_FragColor=vec4(applyHaze(c,vW),a); }` });
+  fs: `varying vec2 vU; varying vec3 vW; void main(){ FX_DEPTH float s=texture2D(uNoise,vec2(vU.x*.9,vU.y*.3-uTime*.42)).r, s2=texture2D(uNoise,vec2(vU.x*2.3+.3,vU.y*.42-uTime*.75)).a, st=smoothstep(.42,.78,s*.55+s2*.45); vec3 lit=uAmbSky*.42+uSunCol*.09; vec3 bg=texture2D(tScene,clamp(suv+vec2(s-.5,s2-.5)*.05/(1.+length(cameraPosition-vW)*.02),.002,.998)).rgb; vec3 c=bg*vec3(.70,.80,.74)+vec3(.05,.065,.06)*lit; c=mix(c,vec3(.80,.85,.87)*lit,st*.62); float n=texture2D(uNoise,vW.xz*.09+vec2(0.,-uTime*.5)+vW.y*.05).a, fo=max(smoothstep(.88,1.12,vU.y+n*.3-.1)*.75,(1.-smoothstep(0.,.07,vU.y))*.6); c=mix(c,vec3(.94,.97,.97)*lit,clamp(fo*.8,0.,1.)); float ed=min(vU.x,1.-vU.x), a=smoothstep(0.,.07,ed+n*.03); a=max(a,fo*.9*smoothstep(0.,.05,ed)); a*=1.-smoothstep(1.,1.6,vU.y+n*.3); if(a<.02) discard; gl_FragColor=vec4(applyHaze(c,vW),a); }` });
 function geoFrom(pos, flow, foam, idx) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aFlow', new THREE.Float32BufferAttribute(flow, 2)); g.setAttribute('aFoam', new THREE.Float32BufferAttribute(foam, 1)); g.setIndex(idx); g.computeBoundingSphere(); return g; }
 export function waterMeshes(mat) {
   const out = []; for (const L of [STREAM, RIVER]) { const e = L === RIVER ? 3.4 : 7, pos = [], fl = [], fo = [], idx = [], K = 9, n = L.length; const foamB = L.map((p, i) => { let f = 0; for (let j = -3; j <= 0; j++) f = Math.max(f, (L[i + j]?.fall || 0) * (1 + j / 4)); return f; });

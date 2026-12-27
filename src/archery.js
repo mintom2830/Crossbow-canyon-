@@ -24,7 +24,7 @@ export class Arrows {
       for (let i = 0; i < n && !a.stuck && !a.gone; i++) {
         a.v.y -= FALL * h; a.p.addScaledVector(a.v, h); const p = a.p; D.copy(a.v).normalize();
         if (a.live) { const c = G.eco.near(p.x, p.y, p.z, 0.5, (q) => !q.pal && !q.hidden); if (c) { G.eco.hit(c, 2.5 + 4.5 * a.k, 'player', { x: D.x, z: D.z }); sfx('thud', { v: 0.5 }); G.fx.emit(p.x, p.y, p.z, { n: 8, color: '#ffe9c0', size: 0.2, speed: 4, up: 2, g: 9 }); emit('bullseye'); if (Math.random() < 0.65) { a.live = 0; a.v.set(-D.x * 2, 2, -D.z * 2); } else a.gone = 1; break; } }
-        if (p.y < waterLevel(p.x, p.y, p.z)) { a.gone = 1; sfx('drip'); G.fx.emit(p.x, p.y + 0.3, p.z, { n: 9, color: '#d8f2ff', size: 0.24, speed: 3, up: 4, g: 12 }); break; }
+        if (p.y < waterLevel(p.x, p.y, p.z)) { a.gone = 1; sfx('drip'); G.wat.hit(p.x, p.z, 0.6); G.fx.emit(p.x, p.y + 0.3, p.z, { n: 9, color: '#d8f2ff', size: 0.24, speed: 3, up: 4, g: 12 }); break; }
         if (dist(p.x + D.x * 0.45, p.y + D.y * 0.45, p.z + D.z * 0.45) < 0.06) { a.stuck = 1; a.t = 0; if (!hitTerrain && hitShape?.item) G.sway.poke(hitShape.item, D.x, D.z, 9 * a.k); if (a.live) { sfx(hitTerrain ? 'thud' : 'clack', { v: 0.5 }); G.fx.emit(p.x, p.y, p.z, { n: 6, color: hitTerrain ? '#a98a5e' : '#e8d2a4', size: 0.2, speed: 3, up: 2, g: 9 }); if (a.from.distanceTo(p) > 30) emit('farshot'); } }
       }
       if (a.t > 8 && !a.stuck) a.gone = 1; if (a.v.lengthSq() > 4 && !a.stuck) a.q = (a.q || new THREE.Quaternion()).setFromUnitVectors(Z, D.copy(a.v).normalize());

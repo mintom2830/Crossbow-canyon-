@@ -62,6 +62,10 @@ ${o.cave ? 'attribute float aAbove; attribute vec3 aZone; varying float vAbove; 
 ${o.ao ? 'attribute float aAO;' : ''}${o.fade ? 'uniform vec2 uFadeR;' : ''}${o.kind === 'tuft' ? 'varying vec3 vMead;' + MEADOW : ''}
 ${WIND}`;
 const project = (o) => /* glsl */`
+${o.swim ? `
+#ifdef USE_INSTANCING
+ { float id=float(gl_InstanceID), a=.012+.17*pow(max(.42-transformed.z,0.),1.7); transformed.x+=sin(transformed.z*6.4+uTime*(5.2+mod(id*1.7,2.4))+id*2.4)*a; }
+#endif` : ''}
 ${o.walk ? 'transformed.z+=sin(dot(instanceMatrix[3].xz,vec2(1.1,.9))+position.x*2.1+position.z*.9)*1.1*(1.-smoothstep(0.,2.6,position.y));' : ''}
 vec4 wp4 = vec4(transformed,1.);
 vec3 iroot = vec3(modelMatrix[3].xyz); float isc=1.;
@@ -261,7 +265,7 @@ const GROUND = /* glsl */`
   // standing water: a dark mirror that fills the low spots of the mud
   float pd=vX.x+(.5-H)*.55*step(.01,vX.x); if(pd>.12){ float wd=smoothstep(.12,.46,pd); diffuseColor.rgb*=mix(1.,.62,wd); gRough=mix(gRough,.2,wd*.8); float w=smoothstep(.47,.54,pd); if(w>0.){ vec2 rp=vec2(0.); for(int i=0;i<6;i++){ vec4 r=uRip[i]; if(r.w<=0.) continue; vec2 v=p-r.xy; float l=length(v), R=r.z*15., f=(l-R)/(.55+r.z*1.1); rp+=v/max(l,.1)*cos(f*2.2)*exp(-f*f)*r.w*.55*exp(-r.z*1.6); } vec4 n1=tex(p*.11+uTime*.013), n2=tex(p*.13-uTime*.011+.5); rp+=(vec2(n1.r,n2.r)-.5)*(.035+.05*uWind.z+.3*uWet)*(1.-far); 
       vec3 mud=vec3(.052,.03,.018); diffuseColor.rgb=mix(diffuseColor.rgb,mix(diffuseColor.rgb*.8,mud,smoothstep(.5,.8,pd)),w); gGrad=mix(gGrad,vec3(-rp.x,0.,-rp.y),w); gRough=mix(gRough,.07,w); gPool=w; gAO=mix(gAO,1.,w); gSpec=mix(gSpec,2.2,w); gTrans*=1.-w; } }
-  if(vWater>-2.5){ float wt=smoothstep(-2.4,.2,vWater); diffuseColor.rgb*=mix(1.,.5,wt); gRough=mix(gRough,.25,wt*(1.-step(0.,vWater))); if(vWater>0.){ float cz=min(tex(p*.028+uTime*.018).g,tex(p*.031-uTime*.015+.4).g); gEmis+=diffuseColor.rgb*uSunCol*pow(1.-cz,5.)*.5*exp(-vWater*.05)*smoothstep(0.,1.5,vWater); } }
+  if(vWater>-2.5){ float wt=smoothstep(-2.4,.2,vWater); diffuseColor.rgb*=mix(1.,.5,wt); gRough=mix(gRough,.25,wt*(1.-step(0.,vWater))); if(vWater>0.){ vec3 sl=mix(${gv('#4a4128')},${gv('#3f5a1e')},smoothstep(.38,.62,b.r*.6+e.a*.4))*(.35+.75*e.r); diffuseColor.rgb=mix(diffuseColor.rgb,sl,smoothstep(.05,1.5,vWater)*.86); float cz=tex(p*.017+uTime*.012).r*tex(p*.021-uTime*.01+.4).r; gEmis+=diffuseColor.rgb*uSunCol*smoothstep(.2,.42,cz)*.1*exp(-vWater*.05)*smoothstep(0.,1.5,vWater); } }
   if(uSeason.y>.01){ float sn=smoothstep(.45,.7,uSeason.y*(.5+b.r*.9)*(1.-gPool)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.86,.94)*(.86+.2*e.a),sn*.92); gGrad*=1.-sn*.6; gRough=mix(gRough,.55,sn); }
   diffuseColor.rgb*=mix(1.,.72,uWet*(1.-grs*.6)); gRough*=mix(1.,.6,uWet*(1.-grs*.5));
 `;
@@ -314,7 +318,7 @@ export function toon(opt = {}) {
       .replace('#include <fog_fragment>', `gl_FragColor.rgb=applyHaze(gl_FragColor.rgb,vWPos);`);
   };
   m.defines = { ...(m.defines || {}), ...(o.nouv ? {} : { HAS_UV: 1 }) };
-  m.customProgramCacheKey = () => JSON.stringify([o.kind, o.wind, o.windY, o.push, o.ao, o.dapple, o.under, o.dyn, o.nouv, o.snow, !!o.fade, !!o.cam, !!o.nocam, !!o.far, !!o.walk, o.bend].map((v) => v ?? 0));
+  m.customProgramCacheKey = () => JSON.stringify([o.kind, o.wind, o.windY, o.push, o.ao, o.dapple, o.under, o.dyn, o.nouv, o.snow, !!o.fade, !!o.cam, !!o.nocam, !!o.far, !!o.walk, o.bend, !!o.swim].map((v) => v ?? 0));
   ALL.push(m); return m;
 }
 // shadow pass that moves with the wind

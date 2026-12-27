@@ -9,6 +9,8 @@ The paths between places are garden paths made for people: over a metre wide, so
 
 Clover Town is a village for people your size, down a lane under the giant grass: timber cottages with leaf roofs and little red strawberry barns on three stone terraces round an acorn fountain, with a river, three footbridges and lamps that light at dusk. Every house has a door that opens and a furnished room inside. Nine people work there through the day and sleep at night. The baker swaps berries, seeds and nectar for bread. The pet keeper lets you adopt a baby insect that follows you, rides on your back when you hurry and digs up treats. The blacksmith makes your tools better, with no workbench of your own. The farmer hoes and picks in a strawberry field you can pick from too, and makes jam. The village guard walks the High Street and puts any place you ask for on your map. The mayor, at the Town Hall, wants something different every day and keeps the list of jobs for the town. The merchant at the General Store buys what you find for clover coins and sells ropes, arrows, armour and gliders, with one thing at half price each day. The village doctor heals every heart for nothing and swaps petals and honey for remedies to carry. The fisherman gives you a rod and grills your catch; you can fish from his jetty or any other water: cast where the dot points, wait for the float to go right under, and pull. The **World** page has a button that takes you straight there. In an older world, whatever you had already built on the village's ground stays, and the village leaves that plot out.
 
+The water is clear and still, dark green in the deep, with the sky and whatever stands beside it mirrored on top. Weeds sway on the bed, leaves drift along, and rings run out from anything that touches the surface. Koi live in the garden pond and the duck lake and nowhere else; some come over to see who is there, and a splash sends them off. The mirror is simpler on the Low preset.
+
 ### Play
 
 Open `dist/index.html` in a browser with WebGL 2, or run a local server:
@@ -75,7 +77,7 @@ Add `?q=low`, `medium`, `high` or `ultra` to the address to force a graphics pre
 | `parts.js` | Building parts: every shape as a set of surfaces, and how each material covers a surface |
 | `physics.js`, `player.js`, `hero.js`, `tiny.js`, `gear.js`, `archery.js`, `angling.js` | Signed-distance collision, movement and camera, procedural character animation, the boy's sculpted model, his tools and gear, arrows in flight, fishing |
 | `eco.js`, `critters.js`, `ant.js`, `lady.js`, `bee.js`, `cute.js` | Creature behaviour and memory, models and foot placement, and the sculpted animals |
-| `events.js`, `env.js`, `fx.js` | Weather, seasons, humans, dog, bird, colony wars; sky and light; particles |
+| `events.js`, `env.js`, `fx.js`, `waters.js` | Weather, seasons, humans, dog, bird, colony wars; sky and light; water and particles; koi, drifting leaves and ripple rings |
 | `build.js`, `props.js`, `inv.js`, `items.js`, `quests.js`, `save.js` | Snapping, placing, upgrading and merging what you build, vehicles, items, crafting, goals, saving |
 | `materials.js`, `sheets.js`, `bake.js`, `pipeline.js`, `quality.js`, `warm.js` | Surface shading, ground and leaf sheets, sharpening, lens blur and other post effects, presets, shader warm-up while loading |
 | `ui.js`, `map.js`, `icons.js`, `input.js`, `audio.js` | HUD and menus, map, rendered icons, controls, synthesised sound |

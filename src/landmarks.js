@@ -8,7 +8,7 @@ import { ROOMS } from './caves.js';
 import { BLOCKS } from './scatter.js';
 import { SP } from './flora.js';
 import { Stage, GREY, rope } from './decor.js';
-import { hollowLog, padGeo, PADC, lotus } from './nature.js';
+import { hollowLog, padGeo, PADC, lotus, basin } from './nature.js';
 import { facade, hive, ropeBridge } from './village.js';
 import { wateringCan, trowel, hoseRun, hoseCoil, nozzle, bottleCap, pencil, dumpTruck, appleCore, cookie } from './things.js';
 import { PLACES } from './places.js';
@@ -162,7 +162,7 @@ function bedroom(b, f) {
 }
 function bathroom(b, f) {
   const x = 560, z = -2760; b.add('plastic', sdfGeo((a, c, d) => Math.max(S.box(a, c, d, 0, 0, 0, 120, 46, 66, 34), -S.box(a, c, d, 0, 12, 0, 108, 46, 54, 30), c - 40), [-124, -50, -70], [124, 44, 70], 5), '#fdfdfb', [x, f + 50, z]); for (const s of [-1, 1]) { b.box('plastic', '#fdfdfb', 240, 80, 11, x, f + 52, z + s * 60, 0, { r: 5, ghost: 0 }); b.parts.get('plastic').pop(); addShape(boxS([x + s * 114, f + 52, z], [7, 40, 60])); } addShape(boxS([x, f + 16, z], [112, 8, 60]));
-  b.add('window', new THREE.PlaneGeometry(206, 100).rotateX(-Math.PI / 2), '#8fd8e6', [x, f + 70, z]); addShape(boxS([x, f + 66, z], [104, 3, 50], [0, 0, 0], 1)); { const dx = x - 30, dz = z + 6, y = f + 72, Y = '#ffd12e'; b.ball('plastic', Y, 21, dx, y + 12, dz, [1.25, 0.86, 1]); b.ball('plastic', Y, 13, dx - 17, y + 36, dz, 1); b.ball('plastic', '#f0802a', 6, dx - 31, y + 34, dz, [1.3, 0.5, 1], { ghost: 1 }); for (const s of [-1, 1]) b.ball('plastic', '#17120e', 2.2, dx - 26, y + 40, dz + s * 6, 1, { ghost: 1 }); }
+  basin(b, x, f + 70, z, 103, 50); addShape(boxS([x, f + 66, z], [104, 3, 50], [0, 0, 0], 1)); { const dx = x - 30, dz = z + 6, y = f + 72, Y = '#ffd12e'; b.ball('plastic', Y, 21, dx, y + 12, dz, [1.25, 0.86, 1]); b.ball('plastic', Y, 13, dx - 17, y + 36, dz, 1); b.ball('plastic', '#f0802a', 6, dx - 31, y + 34, dz, [1.3, 0.5, 1], { ghost: 1 }); for (const s of [-1, 1]) b.ball('plastic', '#17120e', 2.2, dx - 26, y + 40, dz + s * 6, 1, { ghost: 1 }); }
   const tx = 90, tz = -2800; b.add('plastic', sdfGeo((a, c, d) => smin(S.ell(a, c, d, 0, 48, 12, 30, 24, 38), S.box(a, c, d, 0, 20, 4, 17, 22, 24, 8), 14), [-36, -4, -34], [36, 76, 54], 4), '#fdfdfb', [tx, f, tz]); b.box('plastic', '#f3efe6', 64, 8, 80, tx, f + 72, tz + 12, 0, { r: 4, round: 1 }); b.box('plastic', '#fdfdfb', 74, 74, 28, tx, f + 100, tz - 36, 0, { r: 7, round: 1 }); addShape(boxS([tx, f + 36, tz + 6], [22, 36, 34]));
   b.cyl('plastic', '#fdfdfb', 16, 12, 110, 330, f, -2824); b.box('plastic', '#fdfdfb', 110, 24, 70, 330, f + 122, -2816, 0, { r: 11, round: 1 }); b.box('window', '#dff2f8', 120, 130, 3, 330, f + 230, -2850, 0, { ghost: 1 }); b.box('cloth', '#e88f9a', 130, 7, 84, 450, f + 4, -2640, 0.1, { r: 3, round: 1 });
 }
