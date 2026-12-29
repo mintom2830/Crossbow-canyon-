@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { Avatar, slotOf } from './avatar.js';
+import { clothOn } from './drape.js';
 import { h, icon, $, money, btn, toast, clearPanel } from './ui.js';
 import { audio } from './audio.js';
 import { store, rankOf } from './save.js';
@@ -20,7 +21,7 @@ const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 export class Game {
   constructor(save) {
     this.save = save; this.touch = matchMedia('(pointer: coarse)').matches; this.lite = this.touch || (navigator.hardwareConcurrency || 8) < 5;
-    const c = $('view'), r = (this.r = new THREE.WebGLRenderer({ canvas: c, antialias: true, powerPreference: 'high-performance' })); r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1.1; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.setClearColor('#143d35');
+    const c = $('view'), r = (this.r = new THREE.WebGLRenderer({ canvas: c, antialias: true, powerPreference: 'high-performance' })); r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1.1; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.setClearColor('#143d35'); clothOn(r);
     this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(55, 1, 0.06, 70); this.scale = this.lite ? 0.85 : 1; this.fps = { n: 0, t: 0, hold: 90 };
     const L = (this.key = new THREE.DirectionalLight('#fff', 1.5)); L.castShadow = true; L.shadow.mapSize.setScalar(this.lite ? 1024 : 2048); Object.assign(L.shadow.camera, { left: -3.4, right: 3.4, top: 3.4, bottom: -3.4, near: 1, far: 16 }); L.shadow.normalBias = 0.014; L.shadow.radius = 4; this.scene.add(L, L.target);
     // camera goal: orbit around a point
