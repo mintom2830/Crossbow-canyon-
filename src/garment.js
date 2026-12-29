@@ -134,7 +134,7 @@ class Sew {
       }
       return r;
     };
-    for (const [a, b] of B) { if (skip && skip(V[a]) && skip(V[b])) continue; const [a1, a2] = mk(a), [b1, b2] = mk(b); this.T.push(b, a, a1, b, a1, b1, b1, a1, a2, b1, a2, b2); }
+    for (const [a, b] of B) { if (skip && skip(V[a]) && skip(V[b])) continue; if (V[a].part >= 0 && V[a].part < 2.5 && Math.min(...V[a].f) > 0.02 && Math.min(...V[b].f) > 0.02) continue; const [a1, a2] = mk(a), [b1, b2] = mk(b); this.T.push(b, a, a1, b, a1, b1, b1, a1, a2, b1, a2, b2); }
   }
 
   /** under the arm the sleeve and the side follow different bones: share the pull out over a hand's width */
@@ -142,6 +142,9 @@ class Sew {
     const { V, T } = this, R = 0.15, y0 = f.armpit, x0 = Math.abs(f.S.x) - 0.005, zc = f.S.z, near = new Map(), key = (p) => Math.round(p[0] * 4000) + ',' + Math.round(p[1] * 4000) + ',' + Math.round(p[2] * 4000);
     const g = [], id = new Map(); const of = (i) => { let a = near.get(i); if (a !== undefined) return a; const v = V[i], d = Math.hypot(Math.abs(v.p[0]) - x0, (v.p[1] - y0) * (v.p[1] > y0 ? 1.5 : 1), (v.p[2] - zc) * 0.8); if (d > R || v.trim || v.part === 0.25 || v.part < -0.5) { near.set(i, -1); return -1; } const k = key(v.p); a = id.get(k); if (a === undefined) { id.set(k, (a = g.length)); const w = new Map(); for (let q = 0; q < v.w.length; q += 2) w.set(v.w[q], (w.get(v.w[q]) || 0) + v.w[q + 1]); g.push({ v: [], w, w0: w, m: 1 - d / R, n: new Set() }); } g[a].v.push(i); near.set(i, a); return a; };
     for (let t = 0; t < T.length; t += 3) { const a = of(T[t]), b = of(T[t + 1]), c = of(T[t + 2]); if (a >= 0 && b >= 0 && a !== b) { g[a].n.add(b); g[b].n.add(a); } if (b >= 0 && c >= 0 && b !== c) { g[b].n.add(c); g[c].n.add(b); } if (a >= 0 && c >= 0 && a !== c) { g[a].n.add(c); g[c].n.add(a); } }
+    // the armhole: sleeve and side meet there without sharing corners
+    const A = [], B = []; g.forEach((q, i) => (V[q.v[0]].part > 0.5 ? A : B).push(i)); for (const i of A) { const p = V[g[i].v[0]].p; let b = -1, bd = 0.018; for (const j of B) { const o = V[g[j].v[0]].p, d = Math.hypot(p[0] - o[0], p[1] - o[1], p[2] - o[2]); if (d < bd) { bd = d; b = j; } } if (b >= 0) { g[i].n.add(b); g[b].n.add(i); g[i].tw = b; g[i].td = bd; } }
+    this.armhole = A.filter((i) => g[i].tw !== undefined).map((i) => g[i].td);
     for (let it = 0; it < 26; it++) { const nx = g.map((q) => { if (!q.n.size) return q.w; const w = new Map(), k = Math.min(1, q.m * 2.2) * 0.8; for (const [b, x] of q.w) w.set(b, x * (1 - k)); for (const j of q.n) for (const [b, x] of g[j].w) w.set(b, (w.get(b) || 0) + (x * k) / q.n.size); return w; }); g.forEach((q, i) => (q.w = nx[i])); }
     for (const q of g) { const w = [...q.w].filter((e) => e[1] > 0.004).sort((a, b) => b[1] - a[1]).slice(0, 4).flat(); for (const i of q.v) V[i].w = w; }
   }
@@ -217,7 +220,7 @@ export function buildGarment(spec, build, { fine = true, layer = 0, tuck = false
   const fit = clamp((spec.fit ?? 0.4) + ((spec.size ?? 2) - 2) * 0.09, 0, 1.25);
   const ph = [R() * 6.3, R() * 6.3, R() * 6.3, R() * 6.3, R() * 6.3];
   if (isTop || isLeg) (isTop ? sewTop : sewLegs)(); else if (kind === 'belt') sewBelt(); else if (kind === 'skirt') sewSkirt(f.waist + 0.012 - (spec.rise ?? 0) * 0.05);
-  if (sew.T.length && kind === 'belt') out.geometry = sew.geometry(); else if (sew.T.length) { const fr = frills(); details(); sew.hemEdges(0.0022 + thick * 0.55, out.seam && ((v) => Math.abs(v.p[1] - out.seam) < 0.0095 && v.f[0] > 0.02 && v.part < 1)); for (const q of fr) ruffle(q); if (spec.bow) bow(); if (kind === 'top' || kind === 'coat' || kind === 'dress') sew.easeArmpit(f); out.geometry = sew.geometry(); }
+  if (sew.T.length && kind === 'belt') out.geometry = sew.geometry(); else if (sew.T.length) { const fr = frills(); details(); sew.hemEdges(0.0022 + thick * 0.55, out.seam && ((v) => Math.abs(v.p[1] - out.seam) < 0.0095 && v.f[0] > 0.02 && v.part < 1)); for (const q of fr) ruffle(q); if (spec.bow) bow(); if (kind === 'top' || kind === 'coat' || kind === 'dress') { sew.easeArmpit(f); } out.geometry = sew.geometry(); }
   return out;
 
   // -------- ruffles and bows
@@ -324,7 +327,7 @@ export function buildGarment(spec, build, { fine = true, layer = 0, tuck = false
     const gap = (y) => openG * (0.03 + 0.055 * smooth(yN, f.waist, y) + 0.03 * smooth(f.waist, hemY, y));
     shellVerts();
     // half tucked: the middle of the front goes behind the belt, the rest hangs over it
-    const tk = (x, z, y) => (half && z > f.zc(y) ? smooth(0.2, 0.035, Math.abs(x + 0.015)) ** 1.5 : 0), hem = (x, z, y) => lerp(hemY, f.waist + 0.012, tk(x, z, y)); if (half) out.tk = tk;
+    const tk = (x, z, y) => (half && z > f.zc(y) ? smooth(0.16, 0.03, Math.abs(x + 0.015)) ** 1.4 : 0), hem = (x, z, y) => lerp(hemY, f.waist + 0.012, tk(x, z, y)); if (half) out.tk = tk;
     const inset = spec.inset ?? 0.03;
     for (const v of V) {
       const i = v.i, x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], A = f.A[i], sd = f.side[i];

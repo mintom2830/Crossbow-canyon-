@@ -183,7 +183,7 @@ export function mapPhoto(out, spec, f) {
   }
   // a picture taken from the front says nothing about cloth that faces sideways: there a clean piece of the same cloth takes over
   const o = outline(code, 0), kv = (o.hem - o.r0) / N / Math.max(top - hem, 0.05), ku = (kv * tall) / wide / 2;
-  for (let i = 0; i < n; i++) { const pt = part[i], c = up && pt > 0.5 && pt < 2.5 ? Math.abs(Math.sin(UV[i * 4] / (out.ra || 0.06))) : pt === 0.25 ? 1 : Math.abs(Math.cos(UV[i * 4 + 3])); sw[i * 4] = w[i]; sw[i * 4 + 1] = smooth(0.62, 0.3, c); sw[i * 4 + 2] = UV[i * 4] * ku; sw[i * 4 + 3] = UV[i * 4 + 1] * kv; }
+  for (let i = 0; i < n; i++) { const pt = part[i], c = up && pt > 0.5 && pt < 2.5 ? Math.abs(Math.sin(UV[i * 4] / (out.ra || 0.06))) : pt === 0.25 ? 1 : Math.abs(Math.cos(UV[i * 4 + 3])); sw[i * 4] = w[i]; sw[i * 4 + 1] = spec.kind === 'legs' ? smooth(0.8, 0.5, c) : smooth(0.62, 0.3, c); sw[i * 4 + 2] = UV[i * 4] * ku; sw[i * 4 + 3] = UV[i * 4 + 1] * kv; }
   G.setAttribute('aPh', new THREE.BufferAttribute(ph, 4)); G.setAttribute('aPw', new THREE.BufferAttribute(sw, 4));
   return out;
 }

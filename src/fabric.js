@@ -156,11 +156,11 @@ gCloth = 1. - step(.1, vTrim.a); gN = vec2(0.); gRib = 0.; gStitch = 0.; gSl = s
 gW = texture2D(uWeave, cuv*uWv.x);
 { vec3 col; float sw = uPlain > .5 ? 1. : vPw.y * step(.001, uSw.z); if (gCloth < .5) sw = 0.;
   if (sw < .99) { if (vPw.x > .98) col = phs(vPh.xy).rgb; else if (vPw.x < .02) col = phs(vPh.zw).rgb; else col = mix(phs(vPh.zw).rgb, phs(vPh.xy).rgb, vPw.x); }
-  if (sw > .01) { vec3 q; if (uPlain > 1.5) q = texture2D(uPr, cuv/uSw.z).rgb; else { vec2 t = abs(mod(vPw.zw/uSw.zw, 2.) - 1.); vec4 a = texture2D(uPh, vec2(uSw.x, 1.-uSw.y-uSw.w) + uSw.zw*t); q = a.rgb/max(a.a, .02); } col = mix(col, q, sw); }
+  if (sw > .01) { vec3 q; if (uPlain > 1.5) { vec2 pu = gSl < .5 && vUV4.w > 1.5708 ? vec2(vUV4.z + .31, cuv.y) : cuv; q = textureGrad(uPr, pu/uSw.z, dFdx(cuv)/uSw.z, dFdy(cuv)/uSw.z).rgb; } else { vec2 t = abs(mod(vPw.zw/uSw.zw, 2.) - 1.); vec4 a = texture2D(uPh, vec2(uSw.x, 1.-uSw.y-uSw.w) + uSw.zw*t); q = a.rgb/max(a.a, .02); } col = mix(col, q, sw); }
   col = max(uDye*col, vec3(0.));
   if (uPlain > .5) { float along = cuv.x; // sewn, not photographed: seams, ribbed neck, double stitching
     vec4 rb = (1. - smoothstep(uRib - .0008, uRib + .0002, vF)) * step(vec4(.001), uRib); gRib = max(max(rb.x, rb.y), max(rb.z, rb.w)); float fr = 1.-smoothstep(.0,.0022,fwidth(along)); gN.x += gRib*cos(along*1570.)*.55*fr; col *= mix(1., .86+.14*sin(along*1570.), gRib*.7*fr);
-    float sd = gSl > .5 ? line(cuv.y + .0004, .0007) : line((vUV4.w - 1.5708)*.14, .0005) * step(vUV4.w, 2.9)*.6; col *= 1. - .3*sd; vec4 ed = smoothstep(vec4(0.), vec4(.0035), vF); col *= .78 + .22*min(min(ed.x,ed.y),min(ed.z,ed.w));
+    float sd = gSl > .5 ? line(cuv.y + .012, .0007) : line((vUV4.w - 1.5708)*.14, .0005) * step(vUV4.w, 2.9)*.6; col *= 1. - .3*sd; vec4 ed = smoothstep(vec4(0.), vec4(.0035), vF); col *= .78 + .22*min(min(ed.x,ed.y),min(ed.z,ed.w));
     vec4 rl = vec4(line(vF.x-uRib.x,.0007),line(vF.y-uRib.y,.0007),line(vF.z-uRib.z,.0007),0.)*step(vec4(.001),uRib); col *= 1. - .3*max(max(rl.x,rl.y),rl.z);
     vec4 sl = vec4(line(vF.x-uSt.x,.0005),line(vF.y-uSt.y,.0005),line(vF.z-uSt.z,.0005),0.) * step(vec4(.0005), uSt); sl = max(sl, vec4(line(vF.x-uSt.x-.005,.0005), line(vF.y-uSt.y-.005,.0005),0.,0.) * step(vec4(.012), uSt)); float dash = along + cuv.y*.7, fine = 1.-smoothstep(.0006,.0025,fwidth(dash));
     gStitch = max(max(sl.x,sl.y),sl.z) * mix(.7, 1.-smoothstep(.62,.7,fract(dash*230.)), fine); col *= 1. - .3*gStitch; } diffuseColor.rgb = col * mix(1., gW.b*2., .35); }
@@ -193,7 +193,7 @@ gW = texture2D(uWeave, cuv * uWv.x);
     vec4 ar = textureGrad(uArt, au, gx, gy); if (gCloth > .5) col = mix(col, ar.rgb / max(ar.a, .001), ar.a); }
   col *= mix(1., gW.b*2., uWv.w);
   // seams: sides, armholes, edges
-  float sd = gPc > .5 ? 0. : gSl > .5 ? line(cuv.y + .0004, .0007) : line((vUV4.w - 1.5708)*.14, .0006) * step(vUV4.w, 2.9);
+  float sd = gPc > .5 ? 0. : gSl > .5 ? line(cuv.y + .012, .0007) : line((vUV4.w - 1.5708)*.14, .0006) * step(vUV4.w, 2.9);
   if (gRu > .5) sd = 0.; col *= 1. - .34*sd; vec4 ed = smoothstep(vec4(0.), vec4(.0035), vF); col *= .74 + .26*min(min(ed.x,ed.y),min(ed.z,ed.w));
   vec4 rl = vec4(line(vF.x-uRib.x,.0007),line(vF.y-uRib.y,.0007),line(vF.z-uRib.z,.0007),line(vF.w-uRib.w,.0007))*step(vec4(.001),uRib)*(1.-gPc); col *= 1. - .4*max(max(rl.x,rl.y),max(rl.z,rl.w));
   // topstitching
