@@ -166,17 +166,17 @@ const htex = new Map();
 export function hairMaterial(key, color, brow) {
   if (!htex.has(key)) { const t = new THREE.Texture(IMG[key]); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.needsUpdate = true; htex.set(key, t); }
   const m = new THREE.MeshStandardMaterial({ map: htex.get(key), color, side: THREE.DoubleSide, roughness: 0.42, alphaTest: brow ? 0.02 : 0.4, transparent: !!brow, depthWrite: !brow, alphaToCoverage: !brow });
-  const U = { uMean: { value: brow ? -1 : meanLum(key) }, uSway: { value: new THREE.Vector3() }, uHatY: { value: new THREE.Vector4(0, 1, 0, -9) }, uSwayY: { value: 1.55 } }; m.userData.U = U;
+  const U = { uMean: { value: brow ? -1 : meanLum(key) }, uSway: { value: new THREE.Vector3() }, uHatY: { value: new THREE.Vector4(0, 1, 0, -9) }, uSwayY: { value: 1.55 }, uPush: { value: 0 } }; m.userData.U = U;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 uSway; uniform float uSwayY; varying vec3 vRest;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = position;').replace('#include <skinning_vertex>', '#include <skinning_vertex>\n{ float w = smoothstep(uSwayY, uSwayY-.32, position.y); transformed += uSway * w * w * 1.6; }');
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 uSway; uniform float uSwayY, uPush; varying vec3 vRest;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = position; transformed += normalize(vec3(position.x, .0, position.z + .02)) * uPush * smoothstep(uSwayY-.05, uSwayY-.17, position.y);').replace('#include <skinning_vertex>', '#include <skinning_vertex>\n{ float w = smoothstep(uSwayY, uSwayY-.32, position.y); transformed += uSway * w * w * 1.6; }');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uMean; uniform vec4 uHatY; varying vec3 vRest;')
       .replace('#include <map_fragment>', `vec4 hx = texture2D(map, vMapUv); float hl = dot(hx.rgb, vec3(.3,.59,.11)); if (dot(uHatY.xyz, vRest) > -uHatY.w && uHatY.w > -8.) discard;
         if (uMean > 0.) { float r = mix(1., clamp(hl / uMean, 0., 3.2), smoothstep(.45,.9,hx.a)); diffuseColor.rgb *= mix(.35, 1.0, smoothstep(0.,1.2,r)) * (.55 + .5*r) + .004*r; } diffuseColor.a *= hx.a;`)
       .replace('#include <opaque_fragment>', `{ vec3 V = normalize(vViewPosition); float fz = pow(1.-abs(dot(normal,V)), 3.); vec3 irr = (reflectedLight.directDiffuse + reflectedLight.indirectDiffuse) / max(diffuseColor.rgb, vec3(.02)); outgoingLight += irr * (diffuseColor.rgb*.8+.012) * fz; if (!gl_FrontFacing) outgoingLight *= .72; }
         #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'hair3' + (brow ? 'b' : '');
+  m.customProgramCacheKey = () => 'hair4' + (brow ? 'b' : '');
   return m;
 }
 void BONES;

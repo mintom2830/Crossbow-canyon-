@@ -118,7 +118,7 @@ export class Avatar {
     const socks = items.find((s) => s.type === 'socks'); if (socks) { const q = sockSpec(socks, f), g = cut(q, b, { fine, layer: 0 }), y1 = q.topY - 0.03; tests.push((x, y, z, A, arm) => !arm && y < y1); this.meshes.push(this.skinned(g.geometry, clothMaterial(q))); }
     const g = visible(this.skin.userData.full || this.skin.geometry, f, tests); this.skin.userData.full ||= this.skin.geometry; if (this.skin.geometry !== this.skin.userData.full) this.skin.geometry.dispose(); this.skin.geometry = g;
     if (shoes) this.addShoes(shoes);
-    if (this.hair) this.hair.material.userData.U.uHatY.value.set(0, 1, 0, -9);
+    if (this.hair) { this.hair.material.userData.U.uHatY.value.set(0, 1, 0, -9); this.hair.material.userData.U.uPush.value = coat ? 0.034 + (coat.s.fur ? 0.02 : 0) : (main?.s.hood ? 0.04 : 0.008); }
     for (const s of items) if (s.kind === 'acc') { const a = makeAccessory(s, this); if (a) this.acc.push(a); }
     this.fresh = true;
     return this;
