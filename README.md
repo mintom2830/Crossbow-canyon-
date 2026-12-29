@@ -26,7 +26,8 @@ Runs by itself from 1 December to 7 January, or any time from **More > Christmas
 npm install
 npm run build            # src/ -> dist/
 npm run dev              # rebuilds as you edit, on http://localhost:8080
-npm test                 # plays the real game in a headless browser
+npm test                 # plays the real game in a headless browser, in four parts
+npm test -- screen       # one part: robot, features, christmas or screen
 npm test -- pace 45      # a robot plays 45 game-minutes and prints the pace
 npm run balance          # quick economy simulation
 ```
@@ -42,6 +43,7 @@ npm run balance          # quick economy simulation
 | `src/ui.js`, `src/style.css` | screen display, store, pets, map, settings |
 | `src/world.js`, `src/land.js`, `src/mats.js`, `src/pipeline.js` | ground, sky, water, grass, light and picture |
 | `src/flora.js`, `src/chars.js`, `src/critters.js`, `src/egg.js`, `src/village.js` | the models |
+| `src/quality.js` | how sharp and how detailed the picture is, and the automatic setting |
 | `src/fx.js`, `src/audio.js` | particles and sound |
 
 Progress is saved in the browser. The More menu has a save code for moving to another device.
