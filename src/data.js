@@ -14,22 +14,31 @@ export const ZONES = [
   z('Ember Ridge', 'Magma Melon', { sp: 'ember', c: '#ff6a1a', leaf: ['#e23a10', '#ffcf4a'], trunk: '#33262a', grass: ['#2b2024', '#4b373a'], path: '#7d5b52', rock: '#3a2a30', sky: ['#24111f', '#ff7d3f'], fog: '#c4552f', sun: ['#ffb98a', 2.6], hemi: ['#ff9f70', '#5a2a26', 0.95], h: 0.18, fl: 0.4, flc: '#ff8a2a', flg: 1.5, edge: -8, water: ['#ff4a0a', '#ffd34a'], lava: 1, vein: '#ff5a14', motes: '#ff9a3c' }),
   z('Crystal Grotto', 'Prism Plum', { sp: 'crystal', c: '#c37bff', leaf: ['#4fd8ff', '#d79bff'], trunk: '#5b5aa8', grass: ['#3d3d84', '#6a74c8'], path: '#7a80c8', rock: '#5b4f9c', sky: ['#14143f', '#8577f2'], fog: '#6a62cf', sun: ['#d9d0ff', 2.1], hemi: ['#a9b0ff', '#4c4aa0', 1.15], h: 0.22, fl: 0.7, flc: '#a4f4ff', flg: 1.5, edge: 13, cliff: 1, stars: 0.6, vein: '#58c8ff', motes: '#c9b4ff' }),
   z('Stargrove', 'Starfruit', { sp: 'star', c: '#ffe35a', leaf: ['#ffb52e', '#fff3a8'], trunk: '#c9bfff', grass: ['#1c2466', '#4456c0'], path: '#5f68d0', rock: '#3a3585', sky: ['#05061e', '#40308a'], fog: '#2a2670', sun: ['#cfd6ff', 1.9], hemi: ['#8f98ff', '#2f3a9a', 1.15], h: 0.34, fl: 1, flc: '#fff3a0', flg: 1.8, edge: -10, water: ['#0a0a34', '#6a5af0'], space: 1, stars: 1, vein: '#7a7cff', motes: '#fff0a0' }),
+  z('Lantern Marsh', 'Lanternfig', { sp: 'willow', c: '#ff9a3c', leaf: ['#23604a', '#9fd06a'], trunk: '#6a5142', grass: ['#2b5a3c', '#6c9a4a'], path: '#8f7050', rock: '#66706a', sky: ['#2a3a72', '#ffab7a'], fog: '#b98f8a', sun: ['#ffc890', 2.5], hemi: ['#c9b8e8', '#4f6a4a', 1.1], h: 0.46, fl: 0.45, flc: '#ffd35a', flg: 0.9, edge: -6, water: ['#1f5a5c', '#7fb5a0'], stars: 0.25, motes: '#ffd86a' }),
+  z('Coral Deep', 'Pearlfruit', { sp: 'coral', c: '#ffd3ea', leaf: ['#ff5f86', '#ffc9a8'], trunk: '#e8688a', grass: ['#2f9f8f', '#a6e6b4'], path: '#f2dfae', rock: '#6f8fb0', sky: ['#04508a', '#4fd6d8'], fog: '#46b4c6', sun: ['#fff6e2', 3.0], hemi: ['#d4f6f6', '#6fb0a4', 1.35], h: 0.32, fl: 0.6, flc: '#ff8fc0', flg: 0.5, edge: 15, cliff: 1, motes: '#dffcff' }),
+  z('Cloudtop Garden', 'Sunpeach', { sp: 'cloudtop', c: '#ffb27a', leaf: ['#ff9fc4', '#ffffff'], trunk: '#e2b04a', grass: ['#ffc4da', '#ffeee0'], path: '#f2c766', rock: '#e6d6f7', sky: ['#3f9af5', '#fff0d0'], fog: '#ffe0ea', sun: ['#fff0cc', 3.0], hemi: ['#e6f2ff', '#ffd0e0', 1.05], h: 0.16, fl: 0.5, flc: '#ffd75a', edge: -9, water: ['#ffd3e4', '#ffffff'], clouds: 1, motes: '#ffe9a0' }),
+  z('Clockwork Orchard', 'Brass Quince', { sp: 'clock', c: '#e0a23a', leaf: ['#b5702a', '#ffdf8a'], trunk: '#a86a32', grass: ['#3f6b62', '#84a88a'], path: '#9a8a7c', rock: '#7a6a5c', sky: ['#6f8fae', '#ffd8a0'], fog: '#e0c49a', sun: ['#ffd9a0', 3.2], hemi: ['#ffe9cc', '#6f7f6a', 1.05], h: 0.2, fl: 0.25, flc: '#7fe8d0', flg: 0.6, edge: 12, cliff: 1, motes: '#ffe0a0' }),
+  z('Worldroot Heart', 'Heartfruit', { sp: 'world', c: '#ff3f6a', leaf: ['#1f8f4f', '#d8ff8a'], trunk: '#7a5236', grass: ['#146b45', '#4fd07a'], path: '#c9a86a', rock: '#4f6a58', sky: ['#04343c', '#7ff0b8'], fog: '#4fb890', sun: ['#fff2c0', 2.7], hemi: ['#b8ffdc', '#2f8a5a', 1.2], h: 0.46, fl: 1, flc: '#fff0a0', flg: 1.4, edge: 20, stars: 0.5, vein: '#ffe07a', motes: '#fff3a0' }),
 ];
+/** how deep the Christmas snow lies in each zone (0 none, 1 full) */
+const SNOW = [1, 1, 1, 1, 0.8, 0.85, 1, 0.6, 1, 0, 0.6, 0.35, 0.85, 0, 1, 1, 0.55]; ZONES.forEach((q, i) => (q.snow = SNOW[i]));
 export const NZ = ZONES.length;
-const REQ = [0, 45, 320, 2200, 1.5e4, 1e5, 6.8e5, 4.6e6, 3.1e7, 2.1e8, 1.45e9, 1e10];
+const REQ = [0, 45, 320, 2200, 1.5e4, 1e5, 6.8e5, 4.6e6, 3.1e7, 2.1e8, 1.45e9, 1e10, 7e10, 4.5e11, 2.8e12, 1.7e13, 9e13];
 ZONES.forEach((q, i) => { q.req = REQ[i]; q.hp = Math.round(6.4 * (5 + REQ[i])); q.xp = Math.round(3.05 ** i); q.gain = +(2.75 ** i).toPrecision(2); });
 
 export const RAR = [
   { name: 'Common', c: '#b9c6b4', inc: 1 }, { name: 'Uncommon', c: '#56d15c', inc: 6 }, { name: 'Rare', c: '#36a8ff', inc: 45 }, { name: 'Epic', c: '#b45cff', inc: 420 },
-  { name: 'Legendary', c: '#ffb21e', inc: 4600 }, { name: 'Mythic', c: '#ff3f6e', inc: 60000 }, { name: 'Cosmic', c: '#6ff2ff', inc: 9e5 },
+  { name: 'Legendary', c: '#ffb21e', inc: 4600 }, { name: 'Mythic', c: '#ff3f6e', inc: 60000 }, { name: 'Cosmic', c: '#6ff2ff', inc: 9e5 }, { name: 'Primal', c: '#fff0a8', inc: 1.5e7 },
 ];
+export const TOP_RAR = RAR.length - 1;
 
 /** egg stages: need = food to reach the NEXT one */
-export const EGGS = ['Speckled', 'Clover', 'Honey', 'Coral', 'Bark', 'Storm', 'Frosted', 'Sugar', 'Ember', 'Geode', 'Moonlit', 'Royal', 'Prism', 'Nebula', 'Solar', 'Eternal']
+export const EGGS = ['Speckled', 'Clover', 'Honey', 'Coral', 'Bark', 'Storm', 'Frosted', 'Sugar', 'Ember', 'Geode', 'Moonlit', 'Royal', 'Prism', 'Nebula', 'Solar', 'Lantern', 'Pearl', 'Skyborn', 'Brass', 'Heartwood', 'Eternal']
   .map((n, i) => ({ name: n + ' Egg', need: Math.round(3 * 2.5 ** i) }));
+export const TOP_EGG = EGGS.length - 1;
 /** chance of each rarity for an egg stage; luck shifts it up */
 export function odds(stage, luck = 0) {
-  const c = -0.6 + stage * 0.385 + luck * 0.09, w = RAR.map((_, i) => { const d = i - c; return d > 0 ? Math.exp(-d * 2.5) : Math.exp(-d * d * 0.55); }), s = w.reduce((a, b) => a + b);
+  const c = -0.6 + stage * 0.385 + luck * 0.09, w = RAR.map((_, i) => { const d = i - c; return (d > 0 ? Math.exp(-d * 2.5) : Math.exp(-d * d * 0.55)) * (i === TOP_RAR ? Math.min(1, Math.max(0, (stage - 14) / 6)) : 1); }), s = w.reduce((a, b) => a + b);
   return w.map((v) => { const p = v / s; return p < 5e-5 ? 0 : p; });
 }
 
@@ -44,6 +53,7 @@ export const MUTS = [
   { id: 'prism', name: 'Prismatic', x: 10, w: 1.7, tint: [0.75, 0.55, 1], rim: [0.6, 1.4, 2], amt: 0.85, c: '#c99bff' },
   { id: 'rainbow', name: 'Rainbow', x: 15, w: 0.8, tint: [1, 1, 1], rim: [0.6, 0.6, 0.9], amt: 0.85, rainbow: true, c: '#ff6bd0' },
   { id: 'star', name: 'Starlit', x: 25, w: 0.3, tint: [0.16, 0.1, 0.5], rim: [1.8, 1.6, 3], amt: 0.92, c: '#8f7bff' },
+  { id: 'choco', name: 'Chocolate', x: 3, w: 0, tint: [0.23, 0.09, 0.035], rim: [0.5, 0.22, 0.09], amt: 0.92, c: '#c98452' }, // Christmas only
 ];
 export const MUT = Object.fromEntries(MUTS.map((m) => [m.id, m]));
 export const mutMult = (ids) => ids.reduce((a, id) => a + (MUT[id]?.x ?? 1) - 1, 1);
@@ -58,7 +68,8 @@ export const AXES = [
   { id: 'twig', name: 'Twig Hatchet', cost: 0, x: 1, sp: 1 }, { id: 'stone', name: 'Stone Chopper', cost: 60, x: 1.5, sp: 1.05 }, { id: 'copper', name: 'Copper Axe', cost: 700, x: 2.2, sp: 1.1 },
   { id: 'iron', name: 'Iron Splitter', cost: 6500, x: 3.2, sp: 1.15 }, { id: 'steel', name: 'Woodsman Steel', cost: 6e4, x: 4.6, sp: 1.2 }, { id: 'honey', name: 'Honeycomb Axe', cost: 5.5e5, x: 6.5, sp: 1.25 },
   { id: 'frost', name: 'Frostbite', cost: 5e6, x: 9, sp: 1.3 }, { id: 'candy', name: 'Candy Cleaver', cost: 4.5e7, x: 13, sp: 1.35 }, { id: 'ember', name: 'Emberjaw', cost: 4e8, x: 18, sp: 1.4 },
-  { id: 'crystal', name: 'Crystal Edge', cost: 3.6e9, x: 26, sp: 1.45 }, { id: 'star', name: 'Starfall', cost: 3.2e10, x: 38, sp: 1.5 }, { id: 'root', name: 'Worldroot Axe', cost: 3e11, x: 60, sp: 1.6 },
+  { id: 'crystal', name: 'Crystal Edge', cost: 3.6e9, x: 26, sp: 1.45 }, { id: 'star', name: 'Starfall', cost: 3.2e10, x: 38, sp: 1.5 }, { id: 'lantern', name: 'Lantern Cleaver', cost: 3e11, x: 60, sp: 1.6 },
+  { id: 'pearl', name: 'Pearl Edge', cost: 2.4e12, x: 90, sp: 1.62 }, { id: 'feather', name: 'Skyfeather', cost: 1.5e13, x: 135, sp: 1.66 }, { id: 'gear', name: 'Gearbiter', cost: 5e13, x: 200, sp: 1.7 }, { id: 'root', name: 'Worldroot Axe', cost: 2e14, x: 320, sp: 1.75 },
 ];
 export const BATS = [
   { id: 'stick', name: 'Knobbly Stick', cost: 0, pow: 1, cd: 1.1, reach: 2.5 }, { id: 'pan', name: 'Frying Pan', cost: 900, pow: 1.3, cd: 1, reach: 2.6 }, { id: 'bat', name: 'Slugger Bat', cost: 3e4, pow: 1.6, cd: 0.9, reach: 2.8 },
@@ -68,6 +79,7 @@ export const MOUNTS = [
   { id: 'goat', name: 'Hill Goat', cost: 1500, x: 1.5, v: 1.15 }, { id: 'boar', name: 'Mud Boar', cost: 2.2e4, x: 2, v: 1.2 }, { id: 'ostrich', name: 'Dash Ostrich', cost: 2.6e5, x: 2.8, v: 1.32 },
   { id: 'stag', name: 'Moss Stag', cost: 3e6, x: 4, v: 1.36 }, { id: 'bear', name: 'Honey Bear', cost: 3e7, x: 6, v: 1.38 }, { id: 'wolf', name: 'Frost Wolf', cost: 3e8, x: 9, v: 1.5 },
   { id: 'rhino', name: 'Canyon Rhino', cost: 3e9, x: 14, v: 1.5 }, { id: 'tiger', name: 'Ember Tiger', cost: 2.8e10, x: 22, v: 1.62 }, { id: 'griffin', name: 'Dawn Griffin', cost: 2.6e11, x: 35, v: 1.75 }, { id: 'dragon', name: 'Star Dragon', cost: 2.4e12, x: 60, v: 1.9 },
+  { id: 'reef', name: 'Reef Turtle', cost: 1e13, x: 100, v: 1.92 }, { id: 'pegasus', name: 'Cloud Pegasus', cost: 4.5e13, x: 170, v: 2.05 }, { id: 'clock', name: 'Clockwork Ram', cost: 1.3e14, x: 280, v: 2.1 },
 ];
 const up = (id, name, text, base, grow, max) => ({ id, name, text, base, grow, max });
 export const UPS = [
@@ -88,11 +100,27 @@ export const PETS = [
   p('lion', 'Sunmane Lion', 4, 1), p('unicorn', 'Petal Unicorn', 4, 1.2), p('peacock', 'Jewel Peacock', 4, 1.4), p('wolfc', 'Thunder Wolf', 4, 1.7), p('griff', 'Cloud Griffin', 4, 2),
   p('drake', 'Cinder Dragon', 5, 1), p('phoenix', 'Everburn Phoenix', 5, 1.2), p('ice', 'Glacier Drake', 5, 1.4), p('kirin', 'Jade Kirin', 5, 1.7), p('moth', 'Lantern Moth', 5, 2),
   p('whale', 'Star Whale', 6, 1), p('cfox', 'Comet Fox', 6, 1.25), p('jelly', 'Nebula Jelly', 6, 1.5), p('stagc', 'Solar Stag', 6, 1.8), p('sdragon', 'Galaxy Dragon', 6, 2.4),
+  p('newt', 'Lantern Newt', 7, 1), p('seadrake', 'Pearl Seadrake', 7, 1.25), p('lamb', 'Cloud Lamb', 7, 1.5), p('gearowl', 'Clockwork Owl', 7, 1.8), p('rootstag', 'Worldroot Stag', 7, 2.4),
 ];
-export const PET = Object.fromEntries(PETS.map((q) => [q.id, q]));
-/** pet instance: {k:id, m:[mutation ids], g:giant} */
-export const income = (q) => RAR[PET[q.k].r].inc * PET[q.k].x * mutMult(q.m) * (q.g ? 2.5 : 1);
+/** pets from Christmas gift boxes; kept out of the egg pool and the main collection */
+export const XPETS = [p('snowcub', 'Snowman Cub', 4, 1), p('ginger', 'Gingerbread Kit', 4, 1.1), p('polar', 'Polar Cub', 4, 1.25), p('fawn', 'Red-nosed Fawn', 4, 1.5)].map((q, i) => ({ ...q, ev: 1, w: [40, 30, 20, 10][i] }));
+export const PET = Object.fromEntries([...PETS, ...XPETS].map((q) => [q.id, q]));
+export const WINTER = { name: 'Christmas', c: '#8fe3ff' }, rarOf = (q) => (q.ev ? WINTER : RAR[q.r]);
+/** pet instance: {k:id, m:[mutation ids], g:giant, b:earnings fixed when a gift was opened} */
+export const baseInc = (q) => q.b ?? RAR[PET[q.k].r].inc * PET[q.k].x;
+export const income = (q) => baseInc(q) * mutMult(q.m) * (q.g ? 2.5 : 1);
 export const sellPrice = (q) => Math.round(income(q) * 45);
+
+/** Christmas: runs by the calendar from 1 December to 7 January, or by hand in the More menu */
+export const xmasByDate = (d = new Date()) => d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 7);
+export const xmasOn = (set, d) => (set.xmas === 'on' ? true : set.xmas === 'off' ? false : xmasByDate(d));
+export const xmasDays = (d = new Date()) => Math.max(1, Math.ceil((new Date(d.getFullYear() + (d.getMonth() === 11 ? 1 : 0), 0, 8) - d) / 864e5));
+export const XBOOST = 1.25, CHOC = { tree: 0.08, fruit: 3, giant: 8, gift: 5 };
+export const XITEMS = [
+  { id: 'hat', name: 'Santa Hat', cost: 15, text: 'A warm red hat to wear' }, { id: 'gift', name: 'Gift Box', cost: 20, many: 1, text: 'One of 4 Christmas pets, made to match your best pet' },
+  { id: 'cane', name: 'Candy Cane', cost: 30, text: 'Always bonks 25% harder than your best bonker' }, { id: 'house', name: 'Gingerbread House', cost: 50, text: 'Turns your cottage into a sweet one' },
+  { id: 'holly', name: 'Holly Axe', cost: 70, text: 'Always 25% stronger than your best axe' }, { id: 'yule', name: 'Yule Reindeer', cost: 100, text: 'Always 25% stronger than your best mount, and faster' },
+];
 
 export const START_CASH = 0;
 export const hitDamage = (str) => 5 + str;
@@ -110,5 +138,6 @@ export const GOALS = [
   { id: 'rare', text: 'Hatch a Rare pet', n: 2, stat: 'bestRar', cash: 3000 }, { id: 'mut', text: 'Feed 5 mutated fruit', n: 5, stat: 'mutFed', cash: 6000 }, { id: 'z5', text: 'Reach Palm Shore', n: 4, stat: 'zone', cash: 4e4 },
   { id: 'epic', text: 'Hatch an Epic pet', n: 3, stat: 'bestRar', cash: 2e5 }, { id: 'z7', text: 'Reach Frostpine Pass', n: 6, stat: 'zone', cash: 3e6 }, { id: 'leg', text: 'Hatch a Legendary pet', n: 4, stat: 'bestRar', cash: 2e7 },
   { id: 'dex', text: 'Discover 20 pets', n: 20, stat: 'dex', cash: 5e7 }, { id: 'z10', text: 'Reach Ember Ridge', n: 9, stat: 'zone', cash: 4e8 }, { id: 'myth', text: 'Hatch a Mythic pet', n: 5, stat: 'bestRar', cash: 2e8 },
-  { id: 'z12', text: 'Reach Stargrove', n: 11, stat: 'zone', cash: 3e10 }, { id: 'cos', text: 'Hatch a Cosmic pet', n: 6, stat: 'bestRar', cash: 1e10 }, { id: 'all', text: 'Discover all 35 pets', n: 35, stat: 'dex', cash: 1e12 },
+  { id: 'z12', text: 'Reach Stargrove', n: 11, stat: 'zone', cash: 3e10 }, { id: 'cos', text: 'Hatch a Cosmic pet', n: 6, stat: 'bestRar', cash: 1e10 }, { id: 'z14', text: 'Reach Coral Deep', n: 13, stat: 'zone', cash: 3e11 }, { id: 'prim', text: 'Hatch a Primal pet', n: 7, stat: 'bestRar', cash: 2e12 },
+  { id: 'z17', text: 'Reach Worldroot Heart', n: 16, stat: 'zone', cash: 3e13 }, { id: 'all', text: 'Discover all 40 pets', n: 40, stat: 'dex', cash: 3e14 },
 ];

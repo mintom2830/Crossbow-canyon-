@@ -9,17 +9,17 @@ export function play(seed, hours = 8, log) {
   const pass = (dt) => { s.t += dt; s.cash += inc() * dt; };
   const pickMut = () => { let w = r() * MUTS.reduce((a, m) => a + m.w, 0); for (const m of MUTS) if ((w -= m.w) < 0) return m.id; };
   while (s.t < hours * 3600) {
-    while (s.zone < 11 && s.str >= ZONES[s.zone + 1].req) { s.zone++; mark('zone ' + (s.zone + 1) + ' ' + ZONES[s.zone].name); }
+    while (s.zone < ZONES.length - 1 && s.str >= ZONES[s.zone + 1].req) { s.zone++; mark('zone ' + (s.zone + 1) + ' ' + ZONES[s.zone].name); }
     const Z = ZONES[s.zone], ax = AXES[s.axe], mt = MOUNTS[s.mount], speed = D.SPEED * (mt ? mt.v : 1) * (1 + lv('boots') * 0.04), bag = 2 + lv('bag'), far = s.zone * 46 + 23 + 20;
     pass(far / Math.max(speed, 20) + 2); // travel button out
     for (let i = 0; i < bag; i++) { let hp = Z.hp; while (hp > 0) { hp -= D.hitDamage(s.str) * (r() < 0.12 ? 2 : 1); s.str += D.swingGain(s.zone, ax, mt); pass(0.55 / ax.sp); } pass(3.6); }
     pass(far / (speed * 0.94) + 1.5);
     const got = r() < 0.12 ? Math.ceil(bag / 2) : bag; // sometimes robbed
     for (let i = 0; i < got; i++) { const f = { z: s.zone, g: r() < D.GIANT_CHANCE, m: r() < D.MUT_CHANCE * (1 + lv('shine') * 0.25) * 1.4 ? pickMut() : null }; s.food += D.fruitFood(f); if (f.g) s.eg = 1; if (f.m && !s.em.includes(f.m)) { s.em.push(f.m); s.em.sort((a, b) => D.MUT[b].x - D.MUT[a].x); s.em.length = Math.min(3, s.em.length); } }
-    while (s.egg < 15 && s.food >= EGGS[s.egg].need) { s.food -= EGGS[s.egg].need; s.egg++; }
+    while (s.egg < D.TOP_EGG && s.food >= EGGS[s.egg].need) { s.food -= EGGS[s.egg].need; s.egg++; }
     // hatch once the next stage would take more than about four more runs
-    const per = Z.xp * bag; if (s.egg >= 1 && (EGGS[s.egg].need - s.food) / per > 2.2 || s.egg === 15) {
-      const o = D.odds(s.egg, lv('luck')); let w = r(), k = 0; while (k < 6 && (w -= o[k]) > 0) k++; while (!o[k]) k--;
+    const per = Z.xp * bag; if (s.egg >= 1 && (EGGS[s.egg].need - s.food) / per > 2.2 || s.egg === D.TOP_EGG) {
+      const o = D.odds(s.egg, lv('luck')); let w = r(), k = 0; while (k < D.TOP_RAR && (w -= o[k]) > 0) k++; while (!o[k]) k--;
       const c = PETS.filter((q) => q.r === k), pet = { k: c[Math.floor(r() * 5)].id, m: s.em, g: s.eg && r() < 0.4 }; s.pets.push(pet); if (k > s.best) { s.best = k; mark('first ' + RAR[k].name); }
       s.egg = 0; s.food = 0; s.em = []; s.eg = 0; pass(9);
     }
@@ -32,7 +32,7 @@ export function play(seed, hours = 8, log) {
   return seen;
 }
 if (process.argv[1].endsWith('balance.mjs')) {
-  play(1, 10, true);
-  const runs = Array.from({ length: 30 }, (_, i) => play(i + 2, 10)), keys = [...new Set(runs.flatMap(Object.keys))].filter((k) => /zone|first/.test(k));
+  play(1, 14, true);
+  const runs = Array.from({ length: 30 }, (_, i) => play(i + 2, 14)), keys = [...new Set(runs.flatMap(Object.keys))].filter((k) => /zone|first/.test(k));
   console.log('\nmedian minutes over 30 players'); for (const k of keys) { const v = runs.map((q) => q[k]).filter((x) => x !== undefined).sort((a, b) => a - b); console.log(k.padEnd(28), (v[v.length >> 1] / 60).toFixed(0).padStart(5), 'reached by', v.length); }
 }

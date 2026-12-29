@@ -9,10 +9,11 @@ import { solid, mutMat } from './mats.js';
 import { R, clamp, damp, dampA, lerp, smooth, wrapA } from './util.js';
 import { play } from './audio.js';
 import { ROCKS } from './village.js';
+import { XSTALL, XTREE } from './xmas.js';
 export class Actor {
-  constructor(scene, look, name, plot) { this.scene = scene; this.name = name; this.plot = plot; this.x = 0; this.z = 0; this.y = 0; this.vx = this.vz = this.vy = 0; this.yaw = Math.PI; this.root = new T.Group(); this.tilt = new T.Group(); this.root.add(this.tilt); scene.add(this.root); this.stack = []; this.swing = this.bonk = this.lift = -1; this.stun = 0; this.safe = 0; this.trapped = 0; this.ground = true; this.spin = 0; this.lean = 0; this.sq = 0; this.sqv = 0; this.mount = null; this.axe = 0; this.bat = 0; this.tool = 'axe'; this.cd = 0; this.setLook(look); }
-  setLook(l) { if (this.v) { this.tilt.remove(this.v.mesh); this.v.geo.dispose(); } this.look = l; this.v = villager(l); this.anim = new Anim(this.v); this.tm = new T.Mesh(axeGeo(AXES[this.axe].id), solid); this.tm.castShadow = true; this.v.grip.add(this.tm); this.tilt.add(this.v.mesh); this.setTool(this.tool, true); }
-  setTool(k, force) { if (!force && this.tool === k) return; this.tool = k; this.tm.geometry = k === 'bat' ? batGeo(BATS[this.bat].id) : axeGeo(AXES[this.axe].id); }
+  constructor(scene, look, name, plot) { this.scene = scene; this.name = name; this.plot = plot; this.x = 0; this.z = 0; this.y = 0; this.vx = this.vz = this.vy = 0; this.yaw = Math.PI; this.root = new T.Group(); this.tilt = new T.Group(); this.root.add(this.tilt); scene.add(this.root); this.stack = []; this.swing = this.bonk = this.lift = -1; this.stun = 0; this.safe = 0; this.trapped = 0; this.ground = true; this.spin = 0; this.lean = 0; this.sq = 0; this.sqv = 0; this.mount = null; this.axe = 0; this.bat = 0; this.xaxe = this.xbat = null; this.tool = 'axe'; this.cd = 0; this.setLook(look); }
+  setLook(l) { if (this.v) { this.tilt.remove(this.v.mesh); this.v.geo.dispose(); } this.look = l; this.v = villager(l); this.anim = new Anim(this.v); this.tm = new T.Mesh(axeGeo(this.xaxe || AXES[this.axe].id), solid); this.tm.castShadow = true; this.v.grip.add(this.tm); this.tilt.add(this.v.mesh); this.setTool(this.tool, true); }
+  setTool(k, force) { if (!force && this.tool === k) return; this.tool = k; this.tm.geometry = k === 'bat' ? batGeo(this.xbat || BATS[this.bat].id) : axeGeo(this.xaxe || AXES[this.axe].id); }
   setMount(id) { if (this.mount?.id === id) return; if (this.mount) { this.tilt.remove(this.mount.mesh); this.mount = null; } if (id) { this.mount = critter(id); this.tilt.add(this.mount.mesh); } }
   get busy() { return this.stun > 0 || this.trapped > 0; }
   pos(h = 0) { return new T.Vector3(this.x, this.y + h, this.z); }
@@ -45,4 +46,7 @@ export function floorAt(x, z) { const h = height(x, z); if (z > 0) { if (Math.ab
 const W = []; // cottages, nests, fences and the store as circles and boxes
 for (let i = 0; i < 6; i++) { const [cx, cz] = plotW(i, 0, -7.6), [nx, nz] = plotW(i, 0, 5.4); W.push({ x: cx, z: cz, w: 1.95, d: 3.45 }, { x: nx, z: nz, r: 1.0 }); const e = PLOT - 0.35; for (const [x, z, w, d] of [[0, -e, e, 0.12], [-e, 0, 0.12, e], [e, 0, 0.12, e], [-(e + 4.2) / 2, e, (e - 4.2) / 2, 0.12], [(e + 4.2) / 2, e, (e - 4.2) / 2, 0.12]]) { const [a, b] = plotW(i, x, z); W.push({ x: a, z: b, w: d, d: w }); } } // plots are turned a quarter, so w and d swap
 W.push({ x: STALL.x, z: STALL.z, w: 2.1, d: 2.85 }, { x: 0, z: 82, r: 2.7 });
+const XW = [{ x: XSTALL.x, z: XSTALL.z, w: 2.0, d: 2.75 }, { x: XTREE.x, z: XTREE.z, r: XTREE.r }];
+/** the Christmas stall and tree are only solid while they stand there */
+export function festive(v) { for (const s of XW) { const i = W.indexOf(s); if (i >= 0) W.splice(i, 1); if (v) W.push(s); } }
 function solids(a, r) { for (const s of W) { const dx = a.x - s.x, dz = a.z - s.z; if (s.r) { const d = Math.hypot(dx, dz), m = s.r + r; if (d < m && d > 1e-3) { a.x = s.x + (dx / d) * m; a.z = s.z + (dz / d) * m; } } else { const px = s.w + r - Math.abs(dx), pz = s.d + r - Math.abs(dz); if (px > 0 && pz > 0) { if (px < pz) a.x += Math.sign(dx || 1) * px; else a.z += Math.sign(dz || 1) * pz; } } } }

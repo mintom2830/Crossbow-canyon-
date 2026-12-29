@@ -24,7 +24,7 @@ function ground(scene) {
     vec3 gn=normalize(vWN); float st=1.-smoothstep(.62,.84,gn.y); vec3 rk=pal(3,q).rgb*(.62+.5*n2.g+.25*texture2D(uNoise,vec2(p.x+p.y,vW.y*3.)*.05).g); c=mix(c,rk,st);
     float wet=par.w*(1.-smoothstep(-2.1,-1.1,vW.y)); c*=1.-.35*wet;
     vec4 ve=pal(5,q); float vr=pow(n1.a,14.)*.6+pow(texture2D(uNoise,p*.031).a,22.); addE+=ve.rgb*ve.a*vr*(1.-path*.7)*(1.6+.5*sin(uTime*1.3+p.x*.2))*smoothstep(3.,-1.,vW.y);
-    diffuseColor.rgb=c; ` });
+    diffuseColor.rgb=c; snowK=1.-path*.55; ` });
   const o = m.onBeforeCompile; m.onBeforeCompile = (s) => { o(s); s.vertexShader = s.vertexShader.replace('varying vec3 vW;', 'varying vec3 vW; varying vec3 vWN;').replace('#include <project_vertex>', 'vWN=normal;\n#include <project_vertex>'); s.fragmentShader = s.fragmentShader.replace('varying vec3 vW;', 'varying vec3 vW; varying vec3 vWN;'); };
   const xs = []; for (let x = X0; x < -44; x += 4) xs.push(x); for (let x = -44; x <= 44; x++) xs.push(x); for (let x = 48; x <= X1; x += 4) xs.push(x);
   const e = 0.75, chunks = [];
@@ -52,16 +52,17 @@ function sky(scene) {
 function water(scene) {
   const all = [];
   ZONES.forEach((L, i) => {
-    if (!L.water) return; const u = { uA: { value: new T.Color(L.water[0]) }, uB: { value: new T.Color(L.water[1]) }, uK: { value: L.lava ? 1 : L.space ? 2 : 0 }, uH: G.uH, ...U };
+    if (!L.water) return; const u = { uA: { value: new T.Color(L.water[0]) }, uB: { value: new T.Color(L.water[1]) }, uK: { value: L.lava ? 1 : L.space ? 2 : L.clouds ? 3 : 0 }, uH: G.uH, ...U };
     const m = new T.ShaderMaterial({ transparent: true, uniforms: u, vertexShader: 'varying vec3 w; void main(){ w=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }',
       fragmentShader: `varying vec3 w; uniform vec3 uA,uB,uSunCol; uniform float uK,uTime; uniform sampler2D uNoise,uH; ${FOG}
       void main(){ vec2 p=w.xz; float n=texture2D(uNoise,p*.03+uTime*vec2(.006,.004)).r, m=texture2D(uNoise,p*.05-uTime*vec2(.005,.007)).g; float hh=texture2D(uH,(p-vec2(${X0}.,${Z0}.)+.5)/vec2(${W}.,${D}.)).r; float dep=w.y-hh; vec3 v=normalize(cameraPosition-w); vec3 N=normalize(vec3((n-.5)*1.1,1.,(m-.5)*1.1)); float fr=pow(1.-max(dot(N,v),0.),3.);
         vec3 c; float a;
         if(uK<.5){ c=mix(uB,uA,clamp(dep*.32,0.,1.)); float ca=pow(1.-abs(n-m)*2.2,14.); c+=ca*.16; float fo=smoothstep(.55,.1,dep+sin(uTime*1.1+p.y*.25+n*6.)*.22); c=mix(c,vec3(1.),fo*smoothstep(.32,.55,n+.12)*.9); c=mix(c,uFogCol,fr*.55); c+=uSunCol*pow(max(dot(reflect(-uSunDir,N),v),0.),120.)*1.4; a=clamp(dep*2.2,0.,1.)*.9; }
         else if(uK<1.5){ float r=abs(n-m); c=mix(uB*2.6,uA*1.1,smoothstep(0.,.13,r)); c=mix(c,vec3(.09,.03,.03),smoothstep(.1,.24,r)*.88); c+=uB*smoothstep(.9,.0,dep)*1.1; a=1.; }
+        else if(uK>2.5){ float b=texture2D(uNoise,p*.018+uTime*vec2(.0012,.0006)).r*.6+n*.4; c=mix(uA,uB,smoothstep(.32,.62,b)); c+=uSunCol*.10*smoothstep(.5,.75,b+m*.2); a=smoothstep(0.,.9,dep+(b-.5)*1.6); }
         else { c=mix(uA,uB,smoothstep(.35,.75,n*m*2.2)); float s=fract(sin(dot(floor(p*2.2),vec2(12.98,78.2)))*43758.5); c+=step(.994,s)*vec3(1.6)*(.5+.5*sin(uTime*2.+s*900.)); a=.96; }
         gl_FragColor=vec4(applyFog(c,w,cameraPosition),a); }` });
-    const zc = -(i + 0.5) * ZL, s = new T.Mesh(new T.PlaneGeometry(X1 - X0 + 160, ZL + 6).rotateX(-Math.PI / 2), m); s.position.set(0, L.space ? -5.5 : L.lava ? -2.3 : -1.7, zc); s.renderOrder = 2; scene.add(s); all.push(s);
+    const zc = -(i + 0.5) * ZL, s = new T.Mesh(new T.PlaneGeometry(X1 - X0 + 160, ZL + 6).rotateX(-Math.PI / 2), m); s.position.set(0, L.space ? -5.5 : L.lava ? -2.3 : L.clouds ? -1.5 : -1.7, zc); s.renderOrder = 2; scene.add(s); all.push(s);
   }); return all;
 }
 /** grass and flowers live in a square that wraps around the camera's focus */
@@ -85,7 +86,7 @@ function grass(scene, count, span) {
           for(int i=0;i<6;i++){ vec2 dv=gp-uPush[i].xz; float l=length(dv); float f=(1.-smoothstep(.15,uPush[i].w,l))*step(abs(hh-uPush[i].y),2.); tp.xz+=dv/max(l,.05)*f*k*.42; tp.y*=1.-f*.55; }
           vec3 transformed=vec3(gp.x,hh-.03,gp.y)+tp; vAux=vec3(0.,.5,0.); vTip=k; ${flower ? 'vec4 fa=mix(texelFetch(uFlc,ivec2(zq.a,0),0),texelFetch(uFlc,ivec2(zq.b,0),0),zq.t); vC=mix(fa.rgb,vec3(1.),step(.72,seed.w)*.75); vC=mix(vC,vec3(1.,.78,.15),step(length(position.xz),.028)*step(par.z,.1)); vGl=par.z;' : 'vC=gc*mix(.42,1.12,k)*(.86+.28*seed.w); vGl=pal(5,zq).a*.0;'}`)
         .replace('attribute vec3 aux;', flower ? '#define vUp 1.\nconst vec3 aux=vec3(0.);' : 'const vec3 aux=vec3(0.);').replace('uniform vec3 uFocus; uniform sampler2D uNoise;', 'uniform vec3 uFocus; uniform sampler2D uNoise;');
-      s.fragmentShader = s.fragmentShader.replace('varying vec3 vAux;', 'varying vec3 vAux; varying vec3 vC; varying float vTip; varying float vGl;').replace('float glow=vAux.x;', 'diffuseColor.rgb=vC; float glow=vGl*.8;').replace('#include <normal_fragment_begin>', 'float faceDirection=1.; vec3 normal=normalize(vNormal); vec3 nonPerturbedNormal=normal;');
+      s.fragmentShader = s.fragmentShader.replace('varying vec3 vAux;', 'varying vec3 vAux; varying vec3 vC; varying float vTip; varying float vGl;').replace('float glow=vAux.x;', '').replace('float snowK=1.;', 'float snowK=1.;' + (flower ? 'diffuseColor.rgb=vC; snowK=0.; float glow=vGl*.8;' : 'diffuseColor.rgb=vC; snowK=smoothstep(.12,.7,vTip); float glow=vGl*.8;')).replace('#include <normal_fragment_begin>', 'float faceDirection=1.; vec3 normal=normalize(vNormal); vec3 nonPerturbedNormal=normal;');
     })(m.onBeforeCompile);
     const k = new T.Mesh(g, m); k.frustumCulled = false; k.receiveShadow = true; scene.add(k); return k;
   };
@@ -104,8 +105,8 @@ export function makeWorld(scene, q) {
   return { chunks, sk, wat, gr, sun, hemi, st,
     update(dt, focus, cam) {
       U.uFocus.value.copy(focus); const [a, b, t] = zmix(focus.z), A = LOOKS[a], B = LOOKS[b], dim = st.dim, sd = 1 - st.storm * 0.58;
-      mixC(sk.u.uTop.value, A.sky[0], B.sky[0], t).multiplyScalar(sd * (1 - dim * 0.75)); mixC(sk.u.uHor.value, A.sky[1], B.sky[1], t).multiplyScalar(sd * (1 - dim * 0.75)); mixC(U.uFogCol.value, A.fog, B.fog, t).multiplyScalar(sd * (1 - dim * 0.8)); sk.u.uStar.value = Math.max(lerp(A.stars || 0, B.stars || 0, t), dim * 0.8); sk.u.uCl.value = 1 - sk.u.uStar.value * 0.6;
-      mixC(sun.color, A.sun[0], B.sun[0], t); sun.intensity = lerp(A.sun[1], B.sun[1], t) * 1.18 * sd * (1 - dim * 0.95); mixC(hemi.color, A.hemi[0], B.hemi[0], t); mixC(hemi.groundColor, A.hemi[1], B.hemi[1], t); hemi.intensity = lerp(A.hemi[2], B.hemi[2], t) * 1.2 * (1 - dim * 0.8) * (1 - st.storm * 0.3) + U.uFlash.value * 2;
+      mixC(sk.u.uTop.value, A.sky[0], B.sky[0], t).multiplyScalar(sd * (1 - dim * 0.75)); mixC(sk.u.uHor.value, A.sky[1], B.sky[1], t).multiplyScalar(sd * (1 - dim * 0.75)); mixC(U.uFogCol.value, A.fog, B.fog, t).multiplyScalar(sd * (1 - dim * 0.8)); const sn = U.uSnow.value * lerp(A.snow, B.snow, t); if (sn > 0) { U.uFogCol.value.lerp(cA.set('#dbe8f6').multiplyScalar(sd * (1 - dim * 0.8)), sn * 0.5); sk.u.uHor.value.lerp(cA.set('#e6eef8').multiplyScalar(sd * (1 - dim * 0.75)), sn * 0.35); } sk.u.uStar.value = Math.max(lerp(A.stars || 0, B.stars || 0, t), dim * 0.8); sk.u.uCl.value = 1 - sk.u.uStar.value * 0.6;
+      mixC(sun.color, A.sun[0], B.sun[0], t); sun.intensity = lerp(A.sun[1], B.sun[1], t) * 1.18 * sd * (1 - dim * 0.95) * (1 - sn * 0.14); mixC(hemi.color, A.hemi[0], B.hemi[0], t); mixC(hemi.groundColor, A.hemi[1], B.hemi[1], t); hemi.intensity = lerp(A.hemi[2], B.hemi[2], t) * 1.2 * (1 - dim * 0.8) * (1 - st.storm * 0.3) + U.uFlash.value * 2;
       scene.environmentIntensity = 0.24 * (1 - dim * 0.75);
       U.uSunCol.value.copy(sun.color).multiplyScalar(sun.intensity / 3.2); U.uFogSun.value.copy(U.uFogCol.value).lerp(sun.color, 0.5); U.uRim.value.copy(sk.u.uHor.value).lerp(cA.set('#ffffff'), 0.25); U.uCloud.value = 0.32 * (1 - sk.u.uStar.value);
       const L = U.uSunDir.value, s = (S * 2) / sun.shadow.mapSize.x; f.copy(focus); right.set(L.z, 0, -L.x).normalize(); up.crossVectors(L, right); const pr = Math.round(f.dot(right) / s) * s, pu = Math.round(f.dot(up) / s) * s, pl = f.dot(L); sun.target.position.set(0, 0, 0).addScaledVector(right, pr).addScaledVector(up, pu).addScaledVector(L, pl); sun.position.copy(sun.target.position).addScaledVector(L, 65);

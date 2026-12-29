@@ -32,14 +32,14 @@ export const lump = (g, amp, fr = 2, seed = 0) => {
   for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), k = (noise3(x * fr + seed, y * fr + seed * 1.7, z * fr - seed) - 0.5) * 2 * amp; P.setXYZ(i, x + N.getX(i) * k, y + N.getY(i) * k, z + N.getZ(i) * k); }
   m.computeVertexNormals(); return m;
 };
-const M = new T.Matrix4(), Q = new T.Quaternion(), E = new T.Euler(), V = new T.Vector3(), S = new T.Vector3(), N3 = new T.Matrix3();
+const M = new T.Matrix4(), Q = new T.Quaternion(), E = new T.Euler(), V = new T.Vector3(), S = new T.Vector3(), N3 = new T.Matrix3(), MIR = new T.Matrix4().makeScale(-1, 1, 1);
 export class Mesher {
   constructor() { this.P = []; this.N = []; this.C = []; this.A = []; this.B = []; this.I = []; this.base = null; }
   /** c: '#hex', ['#low','#high'] gradient, or fn(x,y,z,nx,ny,nz)->[r,g,b]. o: p r s m glow sway gloss b */
   add(g, c, o = {}) {
     const p = o.p || [0, 0, 0], r = o.r || [0, 0, 0], s = o.s === undefined ? [1, 1, 1] : typeof o.s === 'number' ? [o.s, o.s, o.s] : o.s;
     if (o.m) M.copy(o.m); else M.compose(V.set(...p), Q.setFromEuler(E.set(r[0], r[1], r[2], o.o || 'XYZ')), S.set(...s));
-    if (this.base) M.premultiply(this.base);
+    if (o.mir) M.premultiply(MIR); if (this.base) M.premultiply(this.base);
     N3.getNormalMatrix(M); const flip = M.determinant() < 0;
     const A = g.attributes.position, B = g.attributes.normal, n0 = this.P.length / 3, n = A.count, glow = o.glow || 0, gloss = o.gloss || 0, sw = o.sway || 0, bone = o.b || 0;
     let y0 = 1e9, y1 = -1e9; const st = this.P.length;
@@ -56,7 +56,7 @@ export class Mesher {
     return this;
   }
   /** mirrored pair on x; bones b and b2 */
-  pair(g, c, o) { this.add(g, c, o); const p = o.p || [0, 0, 0], r = o.r || [0, 0, 0]; return this.add(g, c, { ...o, p: [-p[0], p[1], p[2]], r: [r[0], -r[1], -r[2]], b: o.b2 ?? o.b }); }
+  pair(g, c, o = {}) { this.add(g, c, o); return this.add(g, c, { ...o, mir: 1, b: o.b2 ?? o.b }); }
   tri(pts, n, c, aux = [0, 0, 0], b = 0) { const s = this.P.length / 3; for (const p of pts) { this.P.push(...p); this.N.push(...n); this.C.push(...c); this.A.push(...aux); this.B.push(b); } for (let i = 1; i < pts.length - 1; i++) this.I.push(s, s + i, s + i + 1); return this; }
   at(p, ry = 0, s = 1, fn) { const o = this.base; const m = new T.Matrix4().compose(new T.Vector3(...p), new T.Quaternion().setFromEuler(new T.Euler(0, ry, 0)), new T.Vector3(s, s, s)); this.base = o ? o.clone().multiply(m) : m; fn(this); this.base = o; return this; }
   geo(skin = false) {

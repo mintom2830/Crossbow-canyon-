@@ -1,6 +1,6 @@
 # Eggwood
 
-A 3D browser game for phone and computer. Chop fruit trees, run the fruit home before a rival bonks you, feed your egg, hatch pets, and get strong enough to open 12 forest zones.
+A 3D browser game for phone and computer. Chop fruit trees, run the fruit home before a rival bonks you, feed your egg, hatch pets, and get strong enough to open 17 forest zones.
 
 It is inspired by the Roblox game "Chop a Tree and Grow an Egg" but has its own name, world, characters and code. Everything you see is modelled in code and every sound is made in code, so there are no asset files.
 
@@ -15,6 +15,10 @@ Open `dist/index.html` in a browser.
 | Chop | hold click (or J) | hold the axe button |
 | Bonk, trap, jump | F, R, Space | buttons |
 | Hatch, open store | E | tap the card |
+
+## Christmas event
+
+Runs by itself from 1 December to 7 January, or any time from **More > Christmas event**. Snow covers the village and most zones, some trees turn to chocolate, and a sleigh drops presents. Feeding chocolate fruit to your egg and catching presents earns chocolate for the Christmas Shop: Santa Hat, Candy Cane, Gingerbread House, Holly Axe, Yule Reindeer and Gift Boxes with 4 Christmas pets. What you buy stays with you after the event.
 
 ## Work on it
 
@@ -34,6 +38,7 @@ npm run balance          # quick economy simulation
 | `src/data.js` | every number: zones, eggs, pets, prices, goals |
 | `src/game.js` | the rules, rivals, hatching, weather, camera |
 | `src/actors.js`, `src/trees.js` | movement and carrying; chopping, falling and fruit |
+| `src/xmas.js` | the Christmas event: decorations, shop items, chocolate, sleigh |
 | `src/ui.js`, `src/style.css` | screen display, store, pets, map, settings |
 | `src/world.js`, `src/land.js`, `src/mats.js`, `src/pipeline.js` | ground, sky, water, grass, light and picture |
 | `src/flora.js`, `src/chars.js`, `src/critters.js`, `src/egg.js`, `src/village.js` | the models |
