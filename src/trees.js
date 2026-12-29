@@ -2,13 +2,13 @@
 import * as T from 'three';
 import { ZONES, NZ, ZL, MUT, MUTS, MUT_CHANCE, HIDDEN_CHANCE, GIANT_CHANCE, CHOC } from './data.js';
 import { HALF, height, pathX, zoneMid } from './land.js';
-import { treeGeo, fruitGeo, CUT } from './flora.js';
+import { treeGeo, fruitGeo, CUT, CROWN } from './flora.js';
 import { treeMat, cocoa, solid, mutMat, cutMat, BITES } from './mats.js';
 import { SPECIAL, makeShow } from './show.js';
 import { rng, R, clamp, damp, smooth, TAU } from './util.js';
 import { play } from './audio.js';
 import { ROCKS } from './village.js';
-const clusters = new Map(), cluster = (z, v) => { const k = z * 4 + v; if (!clusters.has(k)) { const M = [], t = treeGeo(z, v), g = fruitGeo(z, true), n = g.attributes.position.count, I = [], o = new T.BufferGeometry(), out = { position: [], normal: [], color: [], aux: [] }; t.spots.forEach(([x, y, zz], i) => { const s = 0.62, a = i * 1.9, c = Math.cos(a), q = Math.sin(a), P = g.attributes.position, N = g.attributes.normal; for (let j = 0; j < n; j++) { const px = P.getX(j) * s, py = P.getY(j) * s, pz = P.getZ(j) * s; out.position.push(x + px * c + pz * q, y + py, zz - px * q + pz * c); const nx = N.getX(j), nz = N.getZ(j); out.normal.push(nx * c + nz * q, N.getY(j), -nx * q + nz * c); } out.color.push(...g.attributes.color.array); out.aux.push(...g.attributes.aux.array); for (let j = 0; j < g.index.count; j++) I.push(g.index.getX(j) + i * n); }); for (const k2 in out) o.setAttribute(k2, new T.Float32BufferAttribute(out[k2], 3)); o.setIndex(I); clusters.set(k, o); } return clusters.get(k); };
+const clusters = new Map(), cluster = (z, v) => { const k = z * 4 + v; if (!clusters.has(k)) { const M = [], t = treeGeo(z, v), g = fruitGeo(z, true), n = g.attributes.position.count, I = [], o = new T.BufferGeometry(), out = { position: [], normal: [], color: [], aux: [] }; t.spots.forEach(([x, y, zz], i) => { const s = 0.72, a = i * 1.9, c = Math.cos(a), q = Math.sin(a), P = g.attributes.position, N = g.attributes.normal; for (let j = 0; j < n; j++) { const px = P.getX(j) * s, py = P.getY(j) * s, pz = P.getZ(j) * s; out.position.push(x + px * c + pz * q, y + py, zz - px * q + pz * c); const nx = N.getX(j), nz = N.getZ(j); out.normal.push(nx * c + nz * q, N.getY(j), -nx * q + nz * c); } out.color.push(...g.attributes.color.array); out.aux.push(...g.attributes.aux.array); for (let j = 0; j < g.index.count; j++) I.push(g.index.getX(j) + i * n); }); for (const k2 in out) o.setAttribute(k2, new T.Float32BufferAttribute(out[k2], 3)); o.setIndex(I); clusters.set(k, o); } return clusters.get(k); };
 const COCOA = { trunk: '#5a3018', leaf: ['#6b3a1c', '#fff4e4'] };
 export function pickMut(luck = 0) { let s = 0; for (const m of MUTS) s += m.w ** (1 - luck * 0.03); let w = R() * s; for (const m of MUTS) if ((w -= m.w ** (1 - luck * 0.03)) < 0) return m.id; return 'dewy'; }
 export function makeTrees(scene, fx, game) {
@@ -44,7 +44,7 @@ export function makeTrees(scene, fx, game) {
       N.set(-fxd * ct - fzd * st, 0, -fzd * ct + fxd * st); const ca = Math.cos(t.a), sa = Math.sin(t.a), b = bite(t, N.x * ca - N.z * sa, N.x * sa + N.z * ca, aim ? clamp((aim.y - t.y) / t.sc, CUT - 0.28, CUT + 0.32) : CUT + R.s(0.04), Math.min(f, 0.93)), g = treeGeo(t.zone, t.v).cut;
       if (t.secret && (t.hp <= 0 || (mine && f >= 0.3))) { t.mut = t.secret; t.secret = null; paint(t); } const sp = SPECIAL[t.mut], Z = t.mut === 'choco' ? COCOA : ZONES[t.zone]; P.set(t.x + N.x * g.r * t.sc * 0.95, t.y + b.y * t.sc, t.z + N.z * g.r * t.sc * 0.95); const wood = [g.w0, g.w1, '#fff6dc', Z.trunk];
       show.hit(P, N, f, crit, mine, wood, sp); if (sp) t.hot = Math.max(t.hot, mine ? 0.6 : 0.3); const news = mine && sp && !t.shown; if (news) { t.shown = true; t.hot = 2.6; show.reveal(sp, P, N); game.onReveal(t, sp); }
-      const at = P.clone(); P.set(t.x, t.y + 3.4 * t.sc, t.z); fx.chip(P, mine ? 5 : 2, Z.leaf, { leaf: true, flat: true, sp: 1.6, up: 0.6, life: 2.4, size: 0.62 });
+      const at = P.clone(); P.set(t.x, t.y + CROWN * t.sc, t.z); fx.chip(P, mine ? 5 : 2, Z.leaf, { leaf: true, flat: true, sp: 1.6, up: 0.6, life: 2.4, size: 0.62 });
       if (t.hp <= 0) { t.state = 'fall'; t.t = 0; t.ang = 0.02; t.av = 0.35; t.bounced = 0; t.fdx = fxd; t.fdz = fzd; t.mine = mine; t.by = from; t.cm.u.uCc.value.w = 1; if (mine) { show.timber(at, N, wood, sp); game.onTimber(t, sp); } play('crack'); return true; } return false;
     },
     update(dt, focus, shine) {
@@ -55,8 +55,8 @@ export function makeTrees(scene, fx, game) {
         t.shv += (-t.sh * 260 - t.shv * 9) * dt; t.sh += t.shv * dt; if (Math.abs(t.sh) < 1e-4 && Math.abs(t.shv) < 1e-3) t.sh = t.shv = 0;
         if (t.state === 'up') { if (t.grow < 1) { t.grow = Math.min(1, t.grow + dt * 1.1); const e = 1 - 2 ** (-9 * t.grow) * Math.cos(t.grow * 9); t.top.scale.setScalar(Math.max(0.01, e)); } ax.set(t.sdz, 0, -t.sdx); q.setFromAxisAngle(ax, t.sh * 0.1); qa.setFromAxisAngle(ax.set(0, 1, 0), -t.a); t.top.quaternion.copy(qa).multiply(q).multiply(qa.invert()); }
         else if (t.state === 'fall') {
-          t.t += dt; t.av += 5.2 * Math.sin(Math.max(0.12, t.ang)) * dt; t.ang += t.av * dt; const ex = t.x + t.fdx * 3.4 * t.sc, ez = t.z + t.fdz * 3.4 * t.sc, lim = Math.PI / 2 - 0.12 - Math.atan2(height(ex, ez) - t.y, 3.4 * t.sc) * 0.9;
-          if (t.ang > lim) { t.ang = lim; if (t.av > 0.7) { const big = t.bounced === 0; t.av *= -0.3; t.bounced++; if (big) { const Z = t.mut === 'choco' ? COCOA : ZONES[t.zone]; for (const k of [1.2, 2.4, 3.6]) { P.set(t.x + t.fdx * k * t.sc, 0, t.z + t.fdz * k * t.sc); P.y = height(P.x, P.z) + 0.2; fx.dust(P, 7, '#f0e3cc', { size: 0.6, sp: 3.4, r: 0.8, life: 1.1 }); fx.chip(P, 13, Z.leaf, { leaf: true, flat: true, sp: 4.2, up: 4, life: 2.6, size: 1.15 }); fx.chip(P, 4, Z.trunk, { sp: 3.5, up: 4.5 }); } fx.ring({ x: ex, y: height(ex, ez), z: ez }, '#fff3d0', 4.5, 0.5); game.onCrash(t, ex, ez); } } else t.av = 0; }
+          t.t += dt; t.av += 5.2 * Math.sin(Math.max(0.12, t.ang)) * dt; t.ang += t.av * dt; const ex = t.x + t.fdx * CROWN * t.sc, ez = t.z + t.fdz * CROWN * t.sc, lim = Math.PI / 2 - 0.12 - Math.atan2(height(ex, ez) - t.y, CROWN * t.sc) * 0.9;
+          if (t.ang > lim) { t.ang = lim; if (t.av > 0.7) { const big = t.bounced === 0; t.av *= -0.3; t.bounced++; if (big) { const Z = t.mut === 'choco' ? COCOA : ZONES[t.zone]; for (const k of [1.4, 2.9, 4.4]) { P.set(t.x + t.fdx * k * t.sc, 0, t.z + t.fdz * k * t.sc); P.y = height(P.x, P.z) + 0.2; fx.dust(P, 7, '#f0e3cc', { size: 0.6, sp: 3.4, r: 0.8, life: 1.1 }); fx.chip(P, 13, Z.leaf, { leaf: true, flat: true, sp: 4.2, up: 4, life: 2.6, size: 1.15 }); fx.chip(P, 4, Z.trunk, { sp: 3.5, up: 4.5 }); } fx.ring({ x: ex, y: height(ex, ez), z: ez }, '#fff3d0', 4.5, 0.5); game.onCrash(t, ex, ez); } } else t.av = 0; }
           ax.set(t.fdz, 0, -t.fdx); q.setFromAxisAngle(ax, t.ang); qa.setFromAxisAngle(ax.set(0, 1, 0), -t.a); t.top.quaternion.copy(qa).multiply(q).multiply(qa.invert());
           if (t.bounced && t.t > 3.4 && t.av < 0.05) { t.state = 'down'; t.t = 0; }
           if (t.t > 5) { t.state = 'down'; t.t = 0; }

@@ -11,8 +11,8 @@ export function html() {
     .map(([n, w, f]) => `@font-face{font-family:"${n}";font-weight:${w};font-display:swap;src:url(data:font/woff2;base64,${font(f)}) format("woff2")}`).join('\n');
   return fs.readFileSync(at('src/index.html'), 'utf8').replace('/*FONTS*/', () => faces).replace('/*CSS*/', () => fs.readFileSync(at('src/style.css'), 'utf8'));
 }
-/** the animals travel beside the game, one file each */
-const animals = () => fs.cpSync(at('src/animals'), at('dist/animals'), { recursive: true });
+/** the animals and pets travel beside the game, one file each */
+const animals = () => { for (const k of ['animals', 'pets']) if (fs.existsSync(at('src/' + k))) fs.cpSync(at('src/' + k), at('dist/' + k), { recursive: true }); };
 export async function build(extra = {}) { fs.mkdirSync(at('dist'), { recursive: true }); animals(); fs.writeFileSync(at('dist/index.html'), html()); return esbuild.build({ ...options, minify: true, ...extra }); }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (process.argv.includes('--serve')) { fs.mkdirSync(at('dist'), { recursive: true }); animals(); fs.writeFileSync(at('dist/index.html'), html()); const c = await esbuild.context({ ...options, sourcemap: 'inline' }); await c.watch(); const s = await c.serve({ servedir: at('dist'), port: 8080 }); console.log('http://localhost:' + s.port); }

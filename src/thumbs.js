@@ -1,4 +1,4 @@
-// Little studio that photographs pets, tools and eggs for the menus. Axes and mounts show their own pictures.
+// Little studio that photographs tools, eggs and Christmas pets for the menus. Axes, mounts and all other pets show their own pictures.
 import * as T from 'three';
 import { studioEnv } from './pipeline.js';
 import { solid, mutMat, U } from './mats.js';
@@ -6,9 +6,10 @@ import { critter } from './critters.js';
 import { batGeo, villager, Anim } from './chars.js';
 import { axeCard } from './axes.js';
 import { animalCard } from './animals.js';
+import { petCard, petTint } from './pets.js';
 import { eggGeo } from './egg.js';
 import { fruitGeo } from './flora.js';
-import { MUT } from './data.js';
+import { MUT, PET } from './data.js';
 import { giftGeo, houseGeo } from './xmas.js';
 let r, sc, cam, env; const cache = new Map(), jobs = [];
 function init() { r = new T.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });  r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 0.8; sc = new T.Scene(); env = studioEnv(r); sc.environment = env; sc.environmentIntensity = 0.45; const k = new T.DirectionalLight('#fff2dc', 3.4); k.position.set(-3, 4.5, 4); sc.add(k, new T.HemisphereLight('#e2efff', '#8a7a66', 0.9)); const b = new T.DirectionalLight('#bfe0ff', 2.2); b.position.set(3, 2, -4); sc.add(b); cam = new T.PerspectiveCamera(24, 1, 0.1, 60); }
@@ -24,5 +25,5 @@ function shoot(kind, id, mut, big) {
 }
 const key = (k, i, m) => k + ':' + (typeof i === 'object' ? JSON.stringify(i) : i) + ':' + (m || '');
 /** big: the large picture beside a list; the small one stands in until it is ready */
-export function thumb(img, kind, id, mut, big) { if (kind === 'mount') { img.src = animalCard(id); return; } const s = key(kind, id, mut), k = big ? s + ':big' : s; if (cache.has(k)) { img.src = cache.get(k); return; } if (big && cache.has(s)) img.src = cache.get(s); jobs[big ? 'unshift' : 'push']({ img, kind, id, mut, k, big }); }
+export function thumb(img, kind, id, mut, big) { if (kind === 'mount') { img.src = animalCard(id); return; } if (kind === 'pet' && !PET[id].ev) { img.src = petCard(id); img.style.filter = mut ? petTint(mut) : ''; return; } const s = key(kind, id, mut), k = big ? s + ':big' : s; if (cache.has(k)) { img.src = cache.get(k); return; } if (big && cache.has(s)) img.src = cache.get(s); jobs[big ? 'unshift' : 'push']({ img, kind, id, mut, k, big }); }
 export function runThumbs(n = 1) { while (n-- > 0 && jobs.length) { const j = jobs.shift(); if (!cache.has(j.k)) { try { const u = j.kind === 'axe' ? axeCard(j.id, j.big ? SIZE.show : SIZE.card) : shoot(j.kind, j.id, j.mut, j.big); if (!u) { if ((j.wait = (j.wait || 0) + 1) < 600) jobs.push(j); continue; } cache.set(j.k, u); } catch { continue; } } if (j.kind !== 'me' || j.img.isConnected) j.img.src = cache.get(j.k); } }

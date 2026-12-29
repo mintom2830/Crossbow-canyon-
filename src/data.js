@@ -99,18 +99,20 @@ export const trapCost = (zone) => Math.round(15 * 4.2 ** zone);
 
 const p = (id, name, r, x = 1) => ({ id, name, r, x });
 export const PETS = [
-  p('mouse', 'Acorn Mouse', 0, 1), p('chick', 'Dandelion Chick', 0, 1.2), p('bunny', 'Clover Bunny', 0, 1.4), p('pig', 'Truffle Piglet', 0, 1.7), p('hog', 'Bramble Hog', 0, 2),
-  p('duck', 'Puddle Duck', 1, 1), p('cat', 'Tabby Kit', 1, 1.2), p('pup', 'Biscuit Pup', 1, 1.4), p('frog', 'Lily Frog', 1, 1.7), p('fox', 'Rusty Fox', 1, 2),
-  p('panda', 'Bamboo Panda', 2, 1), p('owl', 'Hollow Owl', 2, 1.2), p('otter', 'River Otter', 2, 1.4), p('penguin', 'Snow Penguin', 2, 1.7), p('koala', 'Drowsy Koala', 2, 2),
-  p('ram', 'Thistle Ram', 3, 1), p('axo', 'Berry Axolotl', 3, 1.2), p('croc', 'Mossback Croc', 3, 1.4), p('tigerc', 'Amber Tiger', 3, 1.7), p('turtle', 'Orchard Turtle', 3, 2),
-  p('lion', 'Sunmane Lion', 4, 1), p('unicorn', 'Petal Unicorn', 4, 1.2), p('peacock', 'Jewel Peacock', 4, 1.4), p('wolfc', 'Thunder Wolf', 4, 1.7), p('griff', 'Cloud Griffin', 4, 2),
-  p('drake', 'Cinder Dragon', 5, 1), p('phoenix', 'Everburn Phoenix', 5, 1.2), p('ice', 'Glacier Drake', 5, 1.4), p('kirin', 'Jade Kirin', 5, 1.7), p('moth', 'Lantern Moth', 5, 2),
-  p('whale', 'Star Whale', 6, 1), p('cfox', 'Comet Fox', 6, 1.25), p('jelly', 'Nebula Jelly', 6, 1.5), p('stagc', 'Solar Stag', 6, 1.8), p('sdragon', 'Galaxy Dragon', 6, 2.4),
-  p('newt', 'Lantern Newt', 7, 1), p('seadrake', 'Pearl Seadrake', 7, 1.25), p('lamb', 'Cloud Lamb', 7, 1.5), p('gearowl', 'Clockwork Owl', 7, 1.8), p('rootstag', 'Worldroot Stag', 7, 2.4),
+  p('sheep', 'Woolly Lamb', 0, 1), p('chick', 'Dandelion Chick', 0, 1.2), p('bunny', 'Clover Bunny', 0, 1.4), p('cow', 'Leafy Calf', 0, 1.7), p('hog', 'Bramble Hedgehog', 0, 2),
+  p('duck', 'Mint Duckling', 1, 1), p('squirrel', 'Acorn Squirrel', 1, 1.2), p('pup', 'Biscuit Pup', 1, 1.4), p('bear', 'Cinnamon Cub', 1, 1.7), p('fox', 'Rusty Fox', 1, 2),
+  p('panda', 'Bamboo Panda', 2, 1), p('otter', 'Seashell Otter', 2, 1.4), p('penguin', 'Snow Penguin', 2, 1.7), p('redpanda', 'Blossom Red Panda', 2, 2),
+  p('ram', 'Crystal Ram', 3, 1), p('axo', 'Berry Axolotl', 3, 1.2), p('leopard', 'Lavender Leopard', 3, 1.4), p('tigerc', 'Amber Tiger', 3, 1.7), p('turtle', 'Coral Turtle', 3, 2),
+  p('lion', 'Sunflower Lion', 4, 1), p('unicorn', 'Rainbow Unicorn', 4, 1.2), p('peacock', 'Jewel Peacock', 4, 1.4), p('wolfc', 'Frost Wolf', 4, 1.7), p('jackal', 'Golden Jackal', 4, 2),
+  p('bat', 'Moonlight Bat', 5, 1.2), p('blossom', 'Cherry Blossom Deer', 5, 1.4), p('kirin', 'Jade Dragon', 5, 1.7), p('moth', 'Luna Moth', 5, 2),
+  p('whale', 'Star Whale', 6, 1.2), p('jelly', 'Nebula Jelly', 6, 1.5), p('stagc', 'Constellation Fawn', 6, 1.8), p('gcat', 'Galaxy Cat', 6, 2.4),
+  p('sunbird', 'Sunfire Phoenix', 7, 1.25), p('seraph', 'Angel Lion', 7, 1.5), p('drago', 'Black Gold Dragon', 7, 1.8), p('rootstag', 'Worldroot Stag', 7, 2.4),
 ];
+/** pets that older saves can hold: each became one of the same rarity that earns at least as much */
+export const WAS = { mouse: 'sheep', pig: 'cow', cat: 'squirrel', frog: 'bear', owl: 'otter', koala: 'redpanda', croc: 'leopard', griff: 'jackal', drake: 'bat', phoenix: 'bat', ice: 'blossom', cfox: 'jelly', sdragon: 'gcat', newt: 'sunbird', seadrake: 'sunbird', lamb: 'seraph', gearowl: 'drago' };
 /** pets from Christmas gift boxes; kept out of the egg pool and the main collection */
 export const XPETS = [p('snowcub', 'Snowman Cub', 4, 1), p('ginger', 'Gingerbread Kit', 4, 1.1), p('polar', 'Polar Cub', 4, 1.25), p('fawn', 'Red-nosed Fawn', 4, 1.5)].map((q, i) => ({ ...q, ev: 1, w: [40, 30, 20, 10][i] }));
-export const PET = Object.fromEntries([...PETS, ...XPETS].map((q) => [q.id, q]));
+export const PET = Object.fromEntries([...PETS, ...XPETS].map((q) => [q.id, q])), petNow = (k) => (typeof k !== 'string' ? null : Object.hasOwn(PET, k) ? k : Object.hasOwn(WAS, k) ? WAS[k] : null);
 export const WINTER = { name: 'Christmas', c: '#8fe3ff' }, rarOf = (q) => (q.ev ? WINTER : RAR[q.r]);
 /** pet instance: {k:id, m:[mutation ids], g:giant, b:earnings fixed when a gift was opened} */
 export const baseInc = (q) => q.b ?? RAR[PET[q.k].r].inc * PET[q.k].x;
@@ -145,5 +147,5 @@ export const GOALS = [
   { id: 'epic', text: 'Hatch an Epic pet', n: 3, stat: 'bestRar', cash: 2e5 }, { id: 'z7', text: 'Reach Frostpine Pass', n: 6, stat: 'zone', cash: 3e6 }, { id: 'leg', text: 'Hatch a Legendary pet', n: 4, stat: 'bestRar', cash: 2e7 },
   { id: 'dex', text: 'Discover 20 pets', n: 20, stat: 'dex', cash: 5e7 }, { id: 'z10', text: 'Reach Ember Ridge', n: 9, stat: 'zone', cash: 4e8 }, { id: 'myth', text: 'Hatch a Mythic pet', n: 5, stat: 'bestRar', cash: 2e8 },
   { id: 'z12', text: 'Reach Stargrove', n: 11, stat: 'zone', cash: 3e10 }, { id: 'cos', text: 'Hatch a Cosmic pet', n: 6, stat: 'bestRar', cash: 1e10 }, { id: 'z14', text: 'Reach Coral Deep', n: 13, stat: 'zone', cash: 3e11 }, { id: 'prim', text: 'Hatch a Primal pet', n: 7, stat: 'bestRar', cash: 2e12 },
-  { id: 'z17', text: 'Reach Worldroot Heart', n: 16, stat: 'zone', cash: 3e13 }, { id: 'all', text: 'Discover all 40 pets', n: 40, stat: 'dex', cash: 3e14 },
+  { id: 'z17', text: 'Reach Worldroot Heart', n: 16, stat: 'zone', cash: 3e13 }, { id: 'all', text: `Discover all ${PETS.length} pets`, n: PETS.length, stat: 'dex', cash: 3e14 },
 ];

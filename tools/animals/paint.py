@@ -1,7 +1,8 @@
 # raw shape -> light model painted with its picture: python3 tools/animals/paint.py NAME...   (add "again" to repaint only)
 # Reads raw/ and pic/ in the work folder, writes low/ and fin/. fin/NAME_fit.png shows how well the picture lined up.
 import sys, os, time, numpy as np, numba as nb, cv2, xatlas, fast_simplification as fs; from PIL import Image; from scipy import sparse as ss; from scipy.optimize import minimize; from scipy.sparse.csgraph import connected_components as cc; from scipy.spatial import cKDTree as KD
-from spec import SPEC
+from importlib import import_module
+SPEC=import_module(os.environ.get('SPECS','spec')).SPEC # which list: spec (animals to ride) or petspec (pets)
 DIR=os.environ.get('ANIMALS','work')+'/'; TRI=int(os.environ.get('TRI','9000')); TEX=int(os.environ.get('TEX','1024'))
 G=lambda p:np.stack([p[:,0],p[:,2],-p[:,1]],1) # model axes -> game axes
 def vnorm(v,f):
@@ -52,9 +53,19 @@ class Paint:
         return o
 def body(v,f,share=.004):
     n=len(v); k,l=cc(ss.coo_matrix((np.ones(len(f)*2,np.int8),(np.r_[f[:,0],f[:,1]],np.r_[f[:,1],f[:,2]])),shape=(n,n)),False); b=np.bincount(l,minlength=k); big=b>=max(60,share*n); fk=big[l[f[:,0]]]; f=f[fk]; u=np.unique(f); r=np.full(n,-1); r[u]=np.arange(len(u)); return v[u],r[f],k,int(big.sum())
+def turned(q,deg,pitch=0):
+    """some shapes come out facing sideways or leaning: turn them until they look along +z, then lower the front (pitch) until all feet stand on the ground"""
+    if not deg and not pitch: return q
+    half=.5 if q['gx'].min()>-.1 else 0
+    for x in ('v','gx'): q[x]=q[x]-(half if x=='gx' else 0)
+    for i,j,a in ((1,0,np.radians(deg)),(1,2,np.radians(pitch))):
+        c,s=np.cos(a),np.sin(a)
+        for x in ('v','gx'): p=q[x].copy(); p[:,j]=q[x][:,j]*c+q[x][:,i]*s; p[:,i]=q[x][:,i]*c-q[x][:,j]*s; q[x]=p.astype(np.float32)
+        w,x,y,z=q['gr'].T; C,S=np.cos(a/2),np.sin(a/2); q['gr']=(np.stack([C*w+S*z,C*x+S*y,C*y-S*x,C*z-S*w],1) if j==0 else np.stack([C*w-S*x,C*x+S*w,C*y-S*z,C*z+S*y],1)).astype(np.float32)
+    return q
 def light(k):
     """a light model with its own flat picture; soft shadows and lost detail are painted in"""
-    t0=time.time(); D,O=DIR+'raw',DIR+'low'; q=np.load(f'{D}/{k}.npz'); off=-.5 if q['gx'].min()>-.1 else 0.; v,f,_,_=body(q['v'],q['f']); paint=Paint(q,off); hv=G(v).astype(np.float64); hn=vnorm(hv,f); ao,cnt=sees(hv,hn,f,sphere(90))
+    t0=time.time(); D,O=DIR+'raw',DIR+'low'; q=turned(dict(np.load(f'{D}/{k}.npz')),*[SPEC.get(k,{}).get(x,0) for x in ('turn','pitch')]); off=-.5 if q['gx'].min()>-.1 else 0.; v,f,_,_=body(q['v'],q['f']); paint=Paint(q,off); hv=G(v).astype(np.float64); hn=vnorm(hv,f); ao,cnt=sees(hv,hn,f,sphere(90))
     # what nobody can ever see goes away before the triangles are thinned out
     seen=cnt>0; near=KD(hv[seen]); fk=seen[f].any(1); f2=f[fk]; u=np.unique(f2); r=np.full(len(hv),-1); r[u]=np.arange(len(u)); lv,lf=fs.simplify(hv[u].astype(np.float32),r[f2].astype(np.int32),target_count=TRI,agg=3); lv=lv.astype(np.float64); lv,lf,_,_=body(lv,lf,.01)
     a=xatlas.Atlas(); a.add_mesh(lv.astype(np.float32),lf.astype(np.uint32),vnorm(lv,lf).astype(np.float32)); po=xatlas.PackOptions(); po.resolution=TEX; po.padding=3; po.bruteForce=False; co=xatlas.ChartOptions(); co.max_iterations=2; co.normal_deviation_weight=1.2; a.generate(co,po); vm,ix,uv=a[0]; W,H=a.width,a.height; pv=lv[vm]; ix=ix.astype(np.int32)
@@ -96,15 +107,18 @@ def cut(k,n):
     im=np.asarray(Image.open(f'{DIR}pic/{k}.png').convert('RGB').resize((n,n),Image.LANCZOS)).astype(np.float32)/255; m=np.asarray(Image.open(f'{DIR}pic/{k}_m.png').resize((n,n),Image.LANCZOS)).astype(np.float32)/255; return im,m
 def fit(k,q,T):
     n=128; im,m=cut(k,n); L=lab(im).reshape(n,n,3); v=q['v'].astype(np.float64); f=q['f']; uv=q['uv'].astype(np.float64); Ts=cv2.resize(T,(256,256),interpolation=cv2.INTER_AREA)
-    mb=cv2.GaussianBlur(m,(0,0),1.5)
+    mb=cv2.GaussianBlur(m,(0,0),1.5); fine=np.abs(cv2.GaussianBlur(L,(0,0),1.)-cv2.GaussianBlur(L,(0,0),9.)).sum(2)*cv2.erode((m>.5).astype(np.float32),np.ones((7,7))); fine=1+4*np.clip(fine/40,0,1.5) # eyes, noses and stripes count for more than plain fur
     def cost(p,full=False):
-        r,z=ras(Cam(p)(v,n),uv,f,Ts,n,0.); s=(z<1e8).astype(np.float32); inter=(s*m).sum(); iou=inter/(np.maximum(s,m).sum()+1e-6); w=s*m; d=np.abs(cv2.GaussianBlur(lab(r).reshape(n,n,3),(0,0),1.2)-cv2.GaussianBlur(L,(0,0),1.2)); c=(d*w[...,None]).sum()/(w.sum()*3+1e-6)/40; e=(np.abs(cv2.GaussianBlur(s,(0,0),1.5)-mb)).mean()*6; c=1-iou+c+e+max(0,abs(p[2])-6)*.05+max(0,1.5-p[3])+max(0,p[3]-7)*.1; return (c,iou) if full else c
+        r,z=ras(Cam(p)(v,n),uv,f,Ts,n,0.); s=(z<1e8).astype(np.float32); inter=(s*m).sum(); iou=inter/(np.maximum(s,m).sum()+1e-6); w=s*m*fine; d=np.abs(cv2.GaussianBlur(lab(r).reshape(n,n,3),(0,0),1.2)-cv2.GaussianBlur(L,(0,0),1.2)); c=(d*w[...,None]).sum()/(w.sum()*3+1e-6)/40; e=(np.abs(cv2.GaussianBlur(s,(0,0),1.5)-mb)).mean()*6; c=1-iou+c+e+max(0,abs(p[2])-6)*.05+max(0,abs(p[1])-14)*.008+max(0,1.5-p[3])+max(0,p[3]-7)*.1; return (c,iou) if full else c
     ys,xs=np.where(m>.5); best=[]
     for az in range(-85,0,8):
-        for el in (0,10,20):
+        for el in (-4,4,12,20):
             C=Cam([az,el,0,3,0,0,1.]); P=C(v,1.); w=np.ptp(P[:,0]),np.ptp(P[:,1]); zm=np.ptp(ys)/n/w[1]; p=[az,el,0,3,0,0,zm]; P=Cam(p)(v,1.); p[4]=(xs.min()+xs.max())/2/n-(P[:,0].min()+P[:,0].max())/2; p[5]=(ys.min()+ys.max())/2/n-(P[:,1].min()+P[:,1].max())/2; best.append((cost(p),p))
     best.sort(key=lambda b:b[0]); out=[]
-    for c,p in best[:3]:
+    pick=[]
+    for b in best:
+        if all(abs(b[1][0]-o[1][0])+abs(b[1][1]-o[1][1])>9 for o in pick): pick.append(b)
+    for c,p in pick[:5]:
         x0=np.array(p,float); st=np.array([8,6,3,.8,.03,.03,.06]); sx=np.vstack([x0]+[x0+np.eye(7)[i]*st[i] for i in range(7)]); r=minimize(cost,x0,method='Nelder-Mead',options=dict(initial_simplex=sx,maxiter=260,xatol=1e-3,fatol=1e-5)); out.append((r.fun,r.x))
     out.sort(key=lambda b:b[0]); p=out[0][1]; c=cost(p,True); return p,c[1]
 def remap(im,x,y,how):
@@ -115,19 +129,22 @@ def fill(im,m):
     for s in (1.,2.,4.,8.,16.):
         b=cv2.GaussianBlur(im,(0,0),s); bw=cv2.GaussianBlur(w,(0,0),s); h=(w<.5)&(bw>.02); im[h]=(b/(bw[...,None]+1e-6))[h]; w[h]=1
     return im
-def heal(k,L,P,v):
+def heal(k,L,P,v,what=('fix','seam','bars','calm')):
     """places where the back has colours that the picture does not: [|x|, y, z, radius, colour, how far off is too far]"""
-    y0=np.quantile(v[:,1],.002); Q=np.stack([np.abs(P[:,0]),P[:,1]-y0,P[:,2]],1); rn=np.random.default_rng(1); th=rn.uniform(0,6.28,(6,)); fr=rn.normal(size=(6,3))*[60,18,60]; n=np.sin(P@fr.T+th).mean(1)
-    for x,y,z,r,c,far in SPEC.get(k,{}).get('fix',[]):
+    y0=np.quantile(v[:,1],.002); Q=np.stack([P[:,0] if 'last' in what else np.abs(P[:,0]),P[:,1]-y0,P[:,2]],1); rn=np.random.default_rng(1); th=rn.uniform(0,6.28,(6,)); fr=rn.normal(size=(6,3))*[60,18,60]; n=np.sin(P@fr.T+th).mean(1)
+    for x,y,z,r,c,far in sum([SPEC.get(k,{}).get(x,[]) for x in what if x in ('fix','last')],[]):
         d=np.linalg.norm(Q-[x,y,z],axis=1); t=lab(np.array([[int(c[i:i+2],16)/255 for i in (1,3,5)]]))[0]; off=np.hypot(L[:,1]-t[1],L[:,2]-t[2])+np.maximum(0,np.abs(L[:,0]-t[0])-14)
         # the good colours nearby say what the bad ones become
         good=(d<r*1.4)&(off<far*.8); sd=5.
         if good.sum()>400: t=L[good].mean(0); sd=L[good,0].std()
         w=np.clip((r-d)/(r*.3),0,1)*np.clip((off-far*.55)/(far*.45),0,1); L=L*(1-w[:,None])+(t+np.stack([n*sd*1.6,n*0,n*0],1))*w[:,None]
-    for x,y,z,r,n,at in SPEC.get(k,{}).get('seam',[]):
+    for x,y,z,r,n,at in (SPEC.get(k,{}).get('seam',[]) if 'seam' in what else []):
         # a dark groove with a shiny edge on both sides, like between plates of armour
         w=np.clip((r-np.linalg.norm(Q-[x,y,z],axis=1))/(r*.25),0,1); n=np.array(n)/np.linalg.norm(n); t=np.abs(Q@n-at); L[:,0]+=w*(12*np.exp(-((t-.0095)/.004)**2)-30*np.exp(-(t/.0042)**2)); L[:,2]+=w*9*np.exp(-((t-.0095)/.004)**2)
-    for x,y,z,r in SPEC.get(k,{}).get('calm',[]):
+    for x,y,z,r,many,tilt,c in (SPEC.get(k,{}).get('bars',[]) if 'bars' in what else []):
+        # a few painted stripes, like on the back of a tiger's head
+        t=lab(np.array([[int(c[i:i+2],16)/255 for i in (1,3,5)]]))[0]; w=np.clip((r-np.linalg.norm(Q-[x,y,z],axis=1))/(r*.3),0,1)*np.clip((np.sin((Q[:,1]-y+Q[:,0]*tilt+n*.02)*many)-.62)/.12,0,1); L=L*(1-w[:,None])+t*w[:,None]
+    for x,y,z,r in (SPEC.get(k,{}).get('calm',[]) if 'calm' in what else []):
         w=np.clip((r-np.linalg.norm(Q-[x,y,z],axis=1))/(r*.35),0,1)[:,None]; L=L*(1-w)+(np.median(L[w[:,0]>.5],0)+np.stack([n*9,n*0,n*0],1))*w
     return rgb(L)
 def paint(k,mirror=True):
@@ -141,8 +158,8 @@ def paint(k,mirror=True):
     pix=q['uv'].astype(np.float64)*S; TT,B=uvras(pix,q['f'],S); ok=TT>=0; t=TT[ok]; bb=B[ok]; w=np.stack([1-bb.sum(1),bb[:,0],bb[:,1]],1); f=q['f'][t]; P=(v[f]*w[...,None]).sum(1); Nn=(q['n'][f]*w[...,None]).sum(1); Nn/=np.linalg.norm(Nn,axis=1,keepdims=True)+1e-9
     fz=cv2.erode(s.astype(np.uint8),np.ones((5,5))).astype(np.float32)
     def look(P,Nn):
-        X=C(P,N); xi,yi=X[:,0],X[:,1]; c=remap(W,xi,yi,cv2.INTER_CUBIC); zz=remap(z,xi,yi,cv2.INTER_NEAREST); e=C.eye-P; e/=np.linalg.norm(e,axis=1,keepdims=True); co=(Nn*e).sum(1); vis=X[:,2]<zz+.012+.02*(1-np.clip(co,0,1)); g=remap((fz*wm).astype(np.float32),xi,yi,cv2.INTER_LINEAR); return np.clip(c,0,1),np.clip((co-.12)/.35,0,1)*vis*(g>.6)
-    c0=T[ok]; c1,w1=look(P,Nn); cm,wm_=look(P*[-1,1,1],Nn*[-1,1,1]) if mirror else (c1,w1*0)
+        X=C(P,N); xi,yi=X[:,0],X[:,1]; c=remap(W,xi,yi,cv2.INTER_CUBIC); zz=remap(z,xi,yi,cv2.INTER_NEAREST); e=C.eye-P; e/=np.linalg.norm(e,axis=1,keepdims=True); co=(Nn*e).sum(1); vis=X[:,2]<zz+.012+.02*(1-np.clip(co,0,1)); g=remap((fz*wm).astype(np.float32),xi,yi,cv2.INTER_LINEAR); return np.clip(c,0,1),np.clip((co-.12)/.35,0,1)*vis*(g>.6),co
+    c0=T[ok]; c1,w1,v1=look(P,Nn); cm,wm_,vm=look(P*[-1,1,1],Nn*[-1,1,1]) if mirror else (c1,w1*0,v1)
     for x_,y_,z_,r_ in SPEC.get(k,{}).get('once',[]): wm_=wm_*np.clip((np.linalg.norm(P-[x_,np.quantile(v[:,1],.002)+y_,z_],axis=1)-r_)/(r_*.2),0,1)
     # a mirrored patch only counts where the model's own colours agree that the two sides match
     # (thin lines, like the stars on the dragon, never sit in exactly the same place: there only the broad colours are compared)
@@ -152,6 +169,8 @@ def paint(k,mirror=True):
     if mirror:
         g_=(wm_>.05).astype(np.float32); a0=lab(broad(c0,g_)); a1=lab(broad(cm,g_)); agree=np.exp(-np.maximum(0,np.linalg.norm((a0-a1)*[.6,1,1],axis=1)-14)/14); wm_=wm_*agree
     g_=(w1>.05).astype(np.float32); a0=lab(broad(c0,g_)); a1=lab(broad(c1,g_)); w1=w1*np.exp(-np.maximum(0,np.linalg.norm((a0-a1)*[.5,1,1],axis=1)-38)/14)
+    # what the picture shows better on the other side (the far eye) comes from there
+    if SPEC.get(k,{}).get('twin'): w1=w1*(1-np.clip((vm-v1-.12)/.2,0,1)*np.clip(wm_*1.6-.3,0,1))
     out=np.zeros((S,S,3),np.float32); soft=lambda x:cv2.GaussianBlur(x,(0,0),1.6)
     def back(x): z_=np.zeros((S,S)+x.shape[1:],np.float32); z_[ok]=x; return z_
     w1=soft(back(w1.astype(np.float32)))[ok]/(soft(ok.astype(np.float32))[ok]+1e-6); wm_=soft(back(wm_.astype(np.float32)))[ok]/(soft(ok.astype(np.float32))[ok]+1e-6)
@@ -159,6 +178,7 @@ def paint(k,mirror=True):
     ref=w1>.8; A,Bb=lab(c0[ref]),lab(c1[ref]); L0=lab(c0); 
     for ch in range(3): qs=np.linspace(.02,.98,25); x=np.maximum.accumulate(np.quantile(A[:,ch],qs)+np.arange(25)*1e-4); L0[:,ch]+=(np.interp(L0[:,ch],x,np.quantile(Bb[:,ch],qs))-L0[:,ch])*(.55 if ch==0 else .5)
     base=heal(k,L0,P,v); wm_=wm_*(1-w1); w0=np.clip(1-w1-wm_,0,1); c=(c1*w1[:,None]+cm*wm_[:,None]+base*w0[:,None])/(w1+wm_+w0)[:,None]
+    if 'last' in SPEC.get(k,{}): c=heal(k,lab(c),P,v,('last',))
     img=np.zeros((S,S,3),np.float32); img[ok]=c; mk=ok.astype(np.uint8)
     for _ in range(12):
         bl=cv2.blur(img*mk[...,None],(3,3)); bw=cv2.blur(mk.astype(np.float32),(3,3)); new=(mk==0)&(bw>0); img[new]=(bl/(bw[...,None]+1e-9))[new]; mk[new]=1

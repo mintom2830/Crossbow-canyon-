@@ -1,28 +1,31 @@
-// The animals you ride. Each was made from its own picture (tools/animals): a painted model with bones, in one file of its own.
+// The animals you ride, and the loader for them and for the pets. Each was made from its own picture (tools/animals): a painted model with bones, in one file of its own.
 // A file is only fetched when somebody needs that animal, so the game itself starts just as fast.
 import * as T from 'three';
 import { patch } from './mats.js';
 import { rig } from './geo.js';
 import { clamp, damp, lerp, smooth } from './util.js';
-const files = (self.eggwoodAnimals ||= {}), asked = new Map(), ready = new Map(), V = '1';
+const files = (self.eggwoodAnimals ||= {}), asked = new Map(), ready = new Map(), V = '1', url = (id) => (id.includes('/') ? id : 'animals/' + id) + `.js?v=${V}`; // a pet asks for itself as pets/ID
 /** the picture itself, for the store */
 export const animalCard = (id) => `animals/${id}.webp?v=${V}`;
-export const hasAnimal = (id) => ready.has(id);
+export const hasAnimal = (id) => ready.has(id), infoOf = (id) => ready.get(id);
 const wait = (s) => new Promise((r) => setTimeout(r, s * 1000));
-const script = (id) => new Promise((ok, no) => { if (files[id]) return ok(); const s = document.createElement('script'); s.src = `animals/${id}.js?v=${V}`; s.onload = () => { s.remove(); files[id] ? ok() : no(new Error(id)); }; s.onerror = () => { s.remove(); no(new Error(id)); }; document.head.append(s); });
+const script = (id) => new Promise((ok, no) => { if (files[id]) return ok(); const s = document.createElement('script'); s.src = url(id); s.onload = () => { s.remove(); files[id] ? ok() : no(new Error(id)); }; s.onerror = () => { s.remove(); no(new Error(id)); }; document.head.append(s); });
 /** fetch an animal; a bad connection gets a few more tries */
 export function getAnimal(id) {
   if (!asked.has(id)) asked.set(id, (async () => { for (let k = 0; ; k++) try { await script(id); break; } catch (e) { if (k > 4) { asked.delete(id); throw e; } await wait(1 + k * 2); } ready.set(id, await unpack(files[id])); delete files[id]; })());
   return asked.get(id);
+}
+/** the picture as a coat. Its see-through part says what gives light: cracks, stars, a burning tail. A mutation tints it */
+export function coat(pic, mut) {
+  const m = patch(new T.MeshStandardMaterial({ map: pic, roughness: 0.78, metalness: 0, envMapIntensity: 0.4 }), { key: 'animal', rim: 0.5, frag: 'glow+=clamp((1.-diffuseColor.a)*2.,0.,1.)*1.1; diffuseColor.a=1.; addE+=diffuseColor.rgb*.14;' }), u = m.userData.u; u.uSn.value = 0;
+  if (mut) { u.uTint.value.set(...mut.tint, mut.amt ?? 0.75); u.uTint2.value.set(...mut.rim, mut.rainbow ? 1 : 0); } return m;
 }
 async function unpack(f) {
   const im = new Image(); im.src = f.p; await im.decode(); const { n, t } = f, b = Uint8Array.from(atob(f.g), (c) => c.charCodeAt(0)).buffer; let at = 0; const take = (K, k) => { const a = new K(b, at, k); at += a.byteLength; return a; }, q = take(Int16Array, n * 3), w = take(Uint16Array, n * 2), tri = take(Uint16Array, t * 3), m = take(Int8Array, n * 3), bi = take(Uint8Array, n * 4), bw = take(Uint8Array, n * 4);
   const P = new Float32Array(n * 3), N = new Float32Array(n * 3), W = new Float32Array(n * 2), A = new Float32Array(n * 3); for (let i = 0; i < n; i++) { for (let j = 0; j < 3; j++) { P[i * 3 + j] = q[j * n + i] / 8000; N[i * 3 + j] = m[j * n + i] / 127; } W[i * 2] = w[i] / 65535; W[i * 2 + 1] = 1 - w[n + i] / 65535; A[i * 3 + 2] = 0.12; }
   const g = new T.BufferGeometry(), set = (k, a, s, z) => g.setAttribute(k, new T.BufferAttribute(a, s, z)); set('position', P, 3); set('normal', N, 3); set('uv', W, 2); set('aux', A, 3); set('skinIndex', bi, 4); set('skinWeight', bw, 4, true); g.setIndex(new T.BufferAttribute(tri, 1)); g.computeBoundingSphere();
   const pic = new T.Texture(im); pic.colorSpace = T.SRGBColorSpace; pic.anisotropy = 8; pic.needsUpdate = true;
-  // the picture's see-through part says what gives light: cracks, stars, a burning tail
-  const mat = patch(new T.MeshStandardMaterial({ map: pic, roughness: 0.78, metalness: 0, envMapIntensity: 0.4 }), { key: 'animal', rim: 0.5, frag: 'glow+=clamp((1.-diffuseColor.a)*2.,0.,1.)*1.1; diffuseColor.a=1.; addE+=diffuseColor.rgb*.14;' }); mat.userData.u.uSn.value = 0;
-  return { geo: g, mat, bones: f.b, seat: f.s, two: !!f.two, even: f.even || 0, lean: f.lean || 0, back: f.back || 0, wings: !!f.wings, wide: f.wide || 0.5, gait: f.gait || 1, swing: f.swing || 0.62 };
+  return { ...f, g: 0, p: 0, geo: g, pic, mat: f.pet ? null : coat(pic), bones: f.b, seat: f.s, two: !!f.two, even: f.even || 0, lean: f.lean || 0, back: f.back || 0, wings: !!f.wings, wide: f.wide || 0.5, gait: f.gait || 1, swing: f.swing || 0.62 };
 }
 /** one animal to ride, when its file has arrived */
 export function animal(id) {

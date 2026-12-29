@@ -20,6 +20,6 @@ with torch.no_grad():
     del fl; R={k:{} for k in names}; g=load('slat_dec_gs_swin8_B_64l8gs32_fp16')
     for k in names:
         o=g(sp.SparseTensor(feats=L[k]['f'].float(),coords=L[k]['c'].int()))[0]; R[k].update(gx=o._xyz.numpy(),gc=(o._features_dc[:,0]*.28209479+.5).clamp(0,1).numpy(),gs=o.get_scaling.numpy(),gr=o.get_rotation.numpy(),ga=o.get_opacity.numpy()[:,0])
-    del g; say('blobs'); m=load('slat_dec_mesh_swin8_B_64l8m256c_fp16')
+    del g; say('blobs'); m=load('slat_dec_mesh_swin8_B_64l8m256c_fp16',True); m.upsample[0].register_forward_pre_hook(lambda mod,a:(a[0].type(torch.float32),))
     for k in names:
         o=m(sp.SparseTensor(feats=L[k]['f'].float(),coords=L[k]['c'].int()))[0]; np.savez(f'{out}/{k}.npz',v=o.vertices.numpy().astype(np.float32),f=o.faces.numpy().astype(np.int32),c=o.vertex_attrs[:,:3].numpy().astype(np.float32),**R[k]); say(k,len(o.vertices),'points')

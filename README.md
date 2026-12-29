@@ -2,7 +2,7 @@
 
 A 3D browser game for phone and computer. Chop fruit trees, run the fruit home before a rival bonks you, feed your egg, hatch pets, and get strong enough to open 17 forest zones.
 
-It is inspired by the Roblox game "Chop a Tree and Grow an Egg" but has its own name, world, characters and code. The world, characters and pets are modelled in code and every sound is made in code. The axes and the animals you ride are the exceptions: they come from pictures supplied by the owner of this repository.
+It is inspired by the Roblox game "Chop a Tree and Grow an Egg" but has its own name, world, characters and code. The world and characters are modelled in code and every sound is made in code. The axes, the pets and the animals you ride are the exceptions: they come from pictures supplied by the owner of this repository.
 
 ## Play
 
@@ -27,6 +27,12 @@ There are 18 axes in the Timber Store and the Holly Axe in the Christmas Shop. E
 
 Two are Epic and have an ability. The Cloverwood Axe has x15 strength, chops 35% faster and has a 10% chance to collect double fruit. The Maplewood Axe has x22 strength, chops 42% faster and lands twice as many Crits.
 
+## Pets
+
+There are 36, four to five for each of the first five rarities and four for each of the last three, and four more in the Christmas gift boxes. Each of the 36 is a full 3D model made from its picture, with bones, so it breathes, looks around, wags its tail, twitches its ears, flaps its wings and hops. Each is a file of its own in `pets/`, fetched when it is needed. The menus show the pictures themselves. The four Christmas pets are modelled in code (`src/critters.js`).
+
+Older saves had other pets. `WAS` in `src/data.js` says which new pet each of those became: always one of the same rarity that earns at least as much.
+
 ## Animals to ride
 
 There are 13 in the Timber Store, from the goat to the Clockwork Bear, and the Yule Reindeer in the Christmas Shop. Each one is a full 3D model made from its picture, with bones, so it walks, gallops, looks around, swings its tail and flaps its wings. Each is a file of its own in `animals/`, fetched the first time it is needed, so they do not slow down the start of the game.
@@ -40,6 +46,8 @@ python3 tools/animals/paint.py NAME          # makes it light enough for a phone
 python3 tools/animals/bones.py src/animals NAME   # bones, and the file for the game (first describe it in tools/animals/spec.py)
 python3 tools/animals/look.py sheet.png NAME      # look at it from all sides
 ```
+
+A pet is made the same way, with `SPECS=petspec TRI=5000 TEX=768` in front of `paint.py`, and `SPECS=petspec python3 tools/animals/pets.py src/pets NAME` in place of `bones.py` (describe it in `tools/animals/petspec.py`).
 
 `tools/animals/trellis_cpu.py` says which downloads the first step needs. The original pictures are not in this repository because they are large.
 
@@ -69,6 +77,7 @@ npm run balance          # quick economy simulation
 | `src/show.js` | the look of a chop: bites' wood colours, dust, splinters, light bursts and titles |
 | `src/axes.js`, `src/axes/` | the axes: pictures, shapes and auras (`tools/axes.py` makes the shapes) |
 | `src/animals.js`, `src/animals/` | the animals you ride: loading, walking and galloping, and one file for each |
+| `src/pets.js`, `src/pets/` | the pets: how they move, what floats over them, their pictures in the menus, and one file for each |
 | `src/hands.js` | first person: your hands, the tool and how it swings |
 | `src/xmas.js` | the Christmas event: decorations, shop items, chocolate, sleigh |
 | `src/ui.js`, `src/style.css` | screen display, store, pets, map, settings |

@@ -20,7 +20,7 @@ export function play(seed, hours = 8, log) {
     // hatch once the next stage would take more than about four more runs
     const per = Z.xp * bag; if (s.egg >= 1 && (EGGS[s.egg].need - s.food) / per > 2.2 || s.egg === D.TOP_EGG) {
       const o = D.odds(s.egg, lv('luck')); let w = r(), k = 0; while (k < D.TOP_RAR && (w -= o[k]) > 0) k++; while (!o[k]) k--;
-      const c = PETS.filter((q) => q.r === k), pet = { k: c[Math.floor(r() * 5)].id, m: s.em, g: s.eg && r() < 0.4 }; s.pets.push(pet); if (k > s.best) { s.best = k; mark('first ' + RAR[k].name); }
+      const c = PETS.filter((q) => q.r === k), pet = { k: c[Math.floor(r() * c.length)].id, m: s.em, g: s.eg && r() < 0.4 }; s.pets.push(pet); if (k > s.best) { s.best = k; mark('first ' + RAR[k].name); }
       s.egg = 0; s.food = 0; s.em = []; s.eg = 0; pass(9);
     }
     for (let n = 0; n < 12; n++) { // buy the cheapest useful thing that costs under ~4 minutes of income

@@ -1,7 +1,7 @@
 # painted model -> bones, weights and one file for the game: python3 tools/animals/bones.py OUT NAME...   (OUT is src/animals)
 # Reads fin/ and pic/ in the work folder. spec.py holds what each animal needs.
 import sys, os, json, base64, io, numpy as np, cv2; from PIL import Image; from scipy import sparse as ss; from scipy.sparse.csgraph import connected_components as cc; from scipy.spatial import cKDTree as KD
-from spec import SPEC
+from paint import SPEC
 from paint import uvras, lab, vnorm
 DIR=os.environ.get('ANIMALS','work')+'/'
 sm=lambda a,b,x:(lambda t:t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1))
@@ -48,6 +48,16 @@ def mend(k,q,T,most=1.2):
             for j in range(lo): A,B,C,D=i*lo+j,i*lo+(j+1)%lo,(i+1)*lo+j,(i+1)*lo+(j+1)%lo; t+=([[A,D,C]] if i<la-1 else [])+([[A,B,D]] if i>0 else [])
         for sx in ((1,-1) if x else (1,)): V.append(d*r+[x*sx,y+y0,z]); N.append(d); U.append(np.repeat(uv[b][None],len(d),0)); F.append(np.array(t)+n); n+=len(d)
     return dict(q,v=np.concatenate(V).astype(np.float32),n=np.concatenate(N).astype(np.float32),uv=np.concatenate(U).astype(np.float32),f=np.concatenate(F).astype(np.int32))
+def soften(v,tri,Wt,times):
+    """soft borders between the bones; loose bits follow what they hang on"""
+    # soften the borders along the surface; points that share a place get the same weights
+    n=len(v); key=np.unique(np.round(v,5),axis=0,return_inverse=True)[1].reshape(-1); m=key.max()+1; J=ss.coo_matrix((np.ones(n),(key,np.arange(n))),shape=(m,n)).tocsr(); cnt=np.asarray(J.sum(1)).ravel(); w=(J@Wt)/cnt[:,None]; f=key[tri]; e=np.r_[f[:,[0,1]],f[:,[1,2]],f[:,[2,0]]]; adj=ss.coo_matrix((np.ones(len(e)*2),(np.r_[e[:,0],e[:,1]],np.r_[e[:,1],e[:,0]])),shape=(m,m)).tocsr(); adj.data[:]=1; deg=np.asarray(adj.sum(1)).ravel()+1e-9
+    for _ in range(times): w=.5*w+.5*(adj@w)/deg[:,None]
+    # loose bits (a bell, a leaf) follow what they hang on, in one piece
+    nc,lb=cc(adj,False); vv=np.zeros((m,3)); vv[key]=v; big=np.bincount(lb).argmax(); T=KD(vv[lb==big]); wb=w[lb==big]
+    for c in range(nc):
+        if c!=big: ii=np.where(lb==c)[0]; dd,j=T.query(vv[ii]); w[ii]=wb[j[dd.argmin()]]
+    return w[key],key,vv,f,adj,deg
 def rigged(k,q):
     s=SPEC[k]; v=q['v'].astype(np.float64).copy(); v[:,0]-=s.get('dx',0); y0=np.quantile(v[:,1],.002); v[:,1]-=y0; H=v[:,1].max(); two=s.get('two',False); F=np.array(s['feet']) if 'feet' in s else feet(v,H,two); n=len(v); hip=s['hip']; knee=s['knee']; A=np.abs(v[:,0]); Wt=np.zeros((n,len(NAMES)))
     L=[]; D=[]
@@ -62,14 +72,7 @@ def rigged(k,q):
     part=lambda P:np.prod([sm(p[3],p[4],np.where(p[0]!=0,A,0)*p[0]+v[:,1]*p[1]+v[:,2]*p[2]) for p in P],0)
     head,tail,wing=[np.maximum(part(s[x]['w']),part(s[x]['also']) if 'also' in s[x] else 0) if x in s else np.zeros(n) for x in ('head','tail','wing')]
     Wt[np.arange(n),3+near]=g*(1-lo); Wt[np.arange(n),7+near]=g*lo; rest=1-g; Wt[:,12]=rest*wing*(v[:,0]<0); Wt[:,13]=rest*wing*(v[:,0]>=0); rest=rest*(1-wing); Wt[:,2]=rest*head; rest=rest*(1-head); Wt[:,11]=rest*tail; Wt[:,1]=rest*(1-tail)
-    # soften the borders along the surface; points that share a place get the same weights
-    key=np.unique(np.round(v,5),axis=0,return_inverse=True)[1].reshape(-1); m=key.max()+1; J=ss.coo_matrix((np.ones(n),(key,np.arange(n))),shape=(m,n)).tocsr(); cnt=np.asarray(J.sum(1)).ravel(); w=(J@Wt)/cnt[:,None]; f=key[q['f']]; e=np.r_[f[:,[0,1]],f[:,[1,2]],f[:,[2,0]]]; adj=ss.coo_matrix((np.ones(len(e)*2),(np.r_[e[:,0],e[:,1]],np.r_[e[:,1],e[:,0]])),shape=(m,m)).tocsr(); adj.data[:]=1; deg=np.asarray(adj.sum(1)).ravel()+1e-9
-    for _ in range(s.get('soft',5)): w=.5*w+.5*(adj@w)/deg[:,None]
-    # loose bits (a bell, a leaf) follow what they hang on, in one piece
-    nc,lb=cc(adj,False); vv=np.zeros((m,3)); vv[key]=v; big=np.bincount(lb).argmax(); T=KD(vv[lb==big]); wb=w[lb==big]
-    for c in range(nc):
-        if c!=big: ii=np.where(lb==c)[0]; dd,j=T.query(vv[ii]); w[ii]=wb[j[dd.argmin()]]
-    Wt=w[key]; N=q['n'].astype(np.float64).copy()
+    Wt,key,vv,f,adj,deg=soften(v,q['f'],Wt,s.get('soft',5)); N=q['n'].astype(np.float64).copy()
     # lumps that look like something else are smoothed out
     for x,y,z,rad in s.get('calm',[]):
         c=np.clip((rad-np.linalg.norm(np.stack([np.abs(vv[:,0]),vv[:,1],vv[:,2]],1)-[x,y,z],axis=1))/(rad*.35),0,1)[:,None]
@@ -89,9 +92,11 @@ def shine(k,s,T,q):
     """which parts of the picture give light: a rule on colour, kept to a region"""
     if 'lit' not in s: return None
     S=T.shape[0]; TT,B=uvras(q['uv'].astype(np.float64)*S,q['f'],S); ok=TT>=0; t=TT[ok]; b=B[ok]; w=np.stack([1-b.sum(1),b[:,0],b[:,1]],1); H=q['P'][:,1].max(); P=(q['P'][q['f'][t]]*w[...,None]).sum(1)/s['size']; L=lab(T[ok]); hue=np.degrees(np.arctan2(L[:,2],L[:,1]))%360; ch=np.hypot(L[:,1],L[:,2]); g=s['lit'](P,L,hue,ch,T[ok]).astype(np.float32); o=np.zeros((S,S),np.float32); o[ok]=np.clip(g,0,1); return cv2.dilate(cv2.GaussianBlur(o,(0,0),.8),np.ones((2,2)))
-def card(k,O):
-    """the picture for the store"""
-    c=Image.open(f'{DIR}pic/{k}.png').convert('RGB'); m=Image.open(f'{DIR}pic/{k}_m.png').convert('L'); c.putalpha(m); bb=m.point(lambda v:255*(v>8)).getbbox(); c=c.crop(bb); side=int(max(c.size)*1.04); Z=Image.new('RGBA',(side,side)); Z.paste(c,((side-c.width)//2,(side-c.height)//2)); Z.resize((440,440),Image.LANCZOS).save(f'{O}/{k}.webp',quality=84,method=6)
+def card(k,O,px=440):
+    """the picture for the store; NAME_card.png is one with everything still on it, like a halo"""
+    if os.path.exists(f'{DIR}pic/{k}_card.png'): c=Image.open(f'{DIR}pic/{k}_card.png'); m=c.getchannel('A')
+    else: c=Image.open(f'{DIR}pic/{k}.png').convert('RGB'); m=Image.open(f'{DIR}pic/{k}_m.png').convert('L'); c.putalpha(m)
+    bb=m.point(lambda v:255*(v>8)).getbbox(); c=c.crop(bb); side=int(max(c.size)*1.04); Z=Image.new('RGBA',(side,side)); Z.paste(c,((side-c.width)//2,(side-c.height)//2)); Z.resize((px,px),Image.LANCZOS).save(f'{O}/{k}.webp',quality=84,method=6)
 def facing(P,n,f):
     """every point needs a direction to face: where the smooth ones cancel each other out, take that of the triangle"""
     n=n.astype(np.float64).copy(); e=np.cross(P[f[:,1]]-P[f[:,0]],P[f[:,2]]-P[f[:,0]]); e/=np.linalg.norm(e,axis=1,keepdims=True)+1e-12; big=np.zeros_like(n)
@@ -99,7 +104,8 @@ def facing(P,n,f):
     l=np.linalg.norm(big,axis=1); one=np.zeros_like(n); [one.__setitem__(f[:,i],e) for i in range(3)]; big=np.where(l[:,None]>.2,big/(l[:,None]+1e-12),one); big[np.linalg.norm(big,axis=1)<.5]=[0,1,0]
     bad=np.linalg.norm(n,axis=1)<.5; n[bad]=big[bad]; m=np.linalg.norm(n[f].mean(1),axis=1)<.2; u=np.unique(f[m]); n[u]=big[u]
     n/=np.linalg.norm(n,axis=1,keepdims=True); return n.astype(np.float32)
-def pack(k,O):
+def pack(k,O,keys=('two','even','lean','back','wings','wide','gait','swing'),name=None):
+    """name: what the file calls itself, if that is more than the animal's name"""
     s=SPEC[k]; q=dict(np.load(f'{DIR}rig/{k}.npz')); im=Image.open(f'{DIR}fin/{k}.png').convert('RGB'); T=np.asarray(im).astype(np.float32)/255; f=q['f'].astype(np.int32)
     q['n']=facing(q['P'].astype(np.float64),q['n'],f)
     # points in the order they are used, so that the file squeezes better
@@ -108,9 +114,9 @@ def pack(k,O):
     g=shine(k,s,T,q); px=s.get('tex',1024); im=im.resize((px,px),Image.LANCZOS) if px!=im.width else im
     if g is not None: a=255-np.rint(cv2.resize(g,(px,px))*127).astype(np.uint8); im=Image.fromarray(np.dstack([np.asarray(im),a]))
     e=io.BytesIO(); im.save(e,'WEBP',quality=s.get('q',84),method=6,exact=True); pic=e.getvalue()
-    h=dict(n=N,t=len(f),b=json.loads(str(q['bones'])),s=round(float(q['seat']),3)); [h.__setitem__(x,s[x]) for x in ('two','even','lean','back','wings','wide','gait','swing') if x in s]
-    os.makedirs(O,exist_ok=True); open(f'{O}/{k}.js','w').write('(self.eggwoodAnimals||={}).%s=%s;\n'%(k,json.dumps({**h,'g':base64.b64encode(b).decode(),'p':'data:image/webp;base64,'+base64.b64encode(pic).decode()},separators=(',',':'))))
-    card(k,O)
+    h=dict(n=N,t=len(f),b=json.loads(str(q['bones'])),s=round(float(q['seat']),3)); [h.__setitem__(x,s[x]) for x in keys if x in s]
+    os.makedirs(O,exist_ok=True); open(f'{O}/{k}.js','w').write('(self.eggwoodAnimals||={})%s=%s;\n'%(json.dumps([name]) if name else '.'+k,json.dumps({**h,'g':base64.b64encode(b).decode(),'p':'data:image/webp;base64,'+base64.b64encode(pic).decode()},separators=(',',':'))))
+    card(k,O,s.get('card',440))
     print(k,'points',N,'triangles',len(f),'shape %dK picture %dK file %dK card %dK'%(len(b)//1024,len(pic)//1024,os.path.getsize(f'{O}/{k}.js')//1024,os.path.getsize(f'{O}/{k}.webp')//1024),flush=True)
 if __name__=='__main__':
     os.makedirs(DIR+'rig',exist_ok=True)

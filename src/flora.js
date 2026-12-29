@@ -4,6 +4,11 @@ import { Mesher, ball, ico, cyl, cone, box, cap, torus, lathe, tube, extrude, lu
 import { ZONES } from './data.js';
 import { rng, clamp, smooth, noise, lerp, TAU } from './util.js';
 export const CUT = 0.95;
+/** how much wider and taller the trees stand than they are drawn below; the place where you chop stays at the same height */
+const WIDE = 1.18, TALL = 1.36, up = (y) => (y > CUT ? CUT + (y - CUT) * TALL : y);
+/** height of the middle of the crown, and of the top */
+export const CROWN = up(3.4), TOP = up(5.4);
+function grow(g) { const P = g.attributes.position, N = g.attributes.normal, n = new T.Vector3(); for (let i = 0; i < P.count; i++) { const y = P.getY(i); n.set(N.getX(i) / WIDE, N.getY(i) / (y > CUT ? TALL : 1), N.getZ(i) / WIDE).normalize(); N.setXYZ(i, n.x, n.y, n.z); P.setXYZ(i, P.getX(i) * WIDE, up(y), P.getZ(i) * WIDE); } g.computeBoundingSphere(); }
 const WOOD = ['#f1cf96', '#e2b476'];
 const bark = (c, dark = 0.62, fr = 9) => { const a = col(c), b = a.map((v) => v * dark); return (x, y, z) => { const an = Math.atan2(z, x), n = noise(an * fr * 0.7 + 30, y * 1.3) * 0.65 + noise(an * fr * 2 + 9, y * 5) * 0.35; return mixc(b, a, smooth(0.32, 0.62, n)); }; };
 /** what the inside of the trunk looks like at the cut, filled in while a tree is modelled */
@@ -101,8 +106,8 @@ const treeCache = new Map();
 /** three shapes per species: { stump, top, spots, r } */
 export function treeGeo(zone, v) {
   const k = zone * 4 + v; let t = treeCache.get(k); if (t) return t; const L = ZONES[zone], S = new Mesher(), M = new Mesher(), r = rng(100 + zone * 17 + v * 5), spots = SP[L.sp](S, M, L, r);
-  const st = S.geo(), tp = M.geo(), th = Math.max(1.32, 0.44 / inside.r); for (const g of [st, tp]) thicken(g, th);
-  t = { stump: st, top: tp, spots, cut: { ...inside, x: inside.x * th, z: inside.z * th, r: inside.r * th, bark: L.trunk }, r: { puff: 0.45, dome: 0.34, cloud: 0.42, birch: 0.34, palm: 0.4, shroom: 0.48, pine: 0.42, cactus: 0.46, candy: 0.26, ember: 0.5, crystal: 0.42, star: 0.4, willow: 0.5, coral: 0.46, cloudtop: 0.38, clock: 0.34, world: 0.7 }[L.sp] * lerp(1, th, 0.8) };
+  const st = S.geo(), tp = M.geo(), th = Math.max(1.32, 0.44 / inside.r); for (const g of [st, tp]) { thicken(g, th); grow(g); }
+  t = { stump: st, top: tp, spots: spots.map(([x, y, z]) => [x * WIDE, up(y), z * WIDE]), cut: { ...inside, x: inside.x * th * WIDE, z: inside.z * th * WIDE, r: inside.r * th * WIDE, bark: L.trunk }, r: { puff: 0.45, dome: 0.34, cloud: 0.42, birch: 0.34, palm: 0.4, shroom: 0.48, pine: 0.42, cactus: 0.46, candy: 0.26, ember: 0.5, crystal: 0.42, star: 0.4, willow: 0.5, coral: 0.46, cloudtop: 0.38, clock: 0.34, world: 0.7 }[L.sp] * lerp(1, th, 0.8) * WIDE };
   const J = new Mesher(); J.add(stripAttr(t.stump), copyCol(t.stump), { sway: 0 }); t.full = joinGeo([t.stump, t.top]); treeCache.set(k, t); return t;
 }
 /** sturdier trunks: widen everything near the axis below the crown */
