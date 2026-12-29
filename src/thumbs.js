@@ -27,8 +27,13 @@ export function stepThumbs() { if (!queue.length || busy-- > 0) return; const [i
 export function draw(it) {
   const m = pieceModel(it), s = it.spec, o = new THREE.Group(); o.add(m); o.rotation.y = s.kind === 'shoes' ? 0.75 : s.kind === 'acc' ? 0.35 : 0.22; if (s.kind === 'shoes') o.rotation.x = 0.35; scene.add(o); o.updateMatrixWorld(true);
   const b = new THREE.Box3().setFromObject(o), c = b.getCenter(new THREE.Vector3()), z = b.getSize(new THREE.Vector3()), r = Math.max(z.x, z.y) * 0.56 + 0.01; cam.position.set(c.x, c.y, c.z + r / Math.tan(THREE.MathUtils.degToRad(10)) + z.z / 2); cam.near = 0.05; cam.lookAt(c); cam.updateProjectionMatrix();
-  const tm = R.toneMapping, a = R.getClearAlpha(), col = R.getClearColor(new THREE.Color()), old = R.getRenderTarget(), sh = R.shadowMap.autoUpdate, xr = R.toneMappingExposure; R.shadowMap.autoUpdate = false; R.setClearColor('#000', 0); R.setRenderTarget(rt); R.clear(); R.render(scene, cam); R.readRenderTargetPixels(rt, 0, 0, S * 2, S * 2, buf); R.setRenderTarget(old); R.setClearColor(col, a); R.toneMapping = tm; R.toneMappingExposure = xr; R.shadowMap.autoUpdate = sh;
+  const u = shotOf(R, scene, cam);
   scene.remove(o); m.traverse((q) => { if (q.isMesh) q.material.dispose(); });
+  return u;
+}
+/** renders a scene to a small transparent picture */
+export function shotOf(_r, sc, cm) {
+  const tm = R.toneMapping, a = R.getClearAlpha(), col = R.getClearColor(new THREE.Color()), old = R.getRenderTarget(), sh = R.shadowMap.autoUpdate, xr = R.toneMappingExposure; R.shadowMap.autoUpdate = false; R.setClearColor('#000', 0); R.setRenderTarget(rt); R.clear(); R.render(sc, cm); R.readRenderTargetPixels(rt, 0, 0, S * 2, S * 2, buf); R.setRenderTarget(old); R.setClearColor(col, a); R.toneMapping = tm; R.toneMappingExposure = xr; R.shadowMap.autoUpdate = sh;
   const g = cv.getContext('2d', { willReadFrequently: true }), im = g.createImageData(S, S), d = im.data, enc = (x) => 255 * (x <= 0.0031308 ? x * 12.92 : 1.055 * x ** (1 / 2.4) - 0.055), lin = !rt.texture.colorSpace; void lin;
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { let R0 = 0, G0 = 0, B0 = 0, A0 = 0; for (let q = 0; q < 4; q++) { const i = ((S * 2 - 1 - (y * 2 + (q >> 1))) * S * 2 + x * 2 + (q & 1)) * 4; R0 += buf[i]; G0 += buf[i + 1]; B0 += buf[i + 2]; A0 += buf[i + 3]; } const i = (y * S + x) * 4, k = A0 ? 255 / (A0 / 4) : 0; d[i] = enc(Math.min(1, (R0 / 1020) * k)); d[i + 1] = enc(Math.min(1, (G0 / 1020) * k)); d[i + 2] = enc(Math.min(1, (B0 / 1020) * k)); d[i + 3] = A0 / 4; }
   g.putImageData(im, 0, 0); return cv.toDataURL('image/webp', 0.86).startsWith('data:image/webp') ? cv.toDataURL('image/webp', 0.86) : cv.toDataURL('image/png');

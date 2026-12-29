@@ -14,7 +14,7 @@ import { mapPhoto, dyeMatrix, META } from './photo.js';
 export const HAIR = { short01: 'Textured crop', short02: 'Side part', short03: 'Pixie', short04: 'Layered shag', bob01: 'Sleek bob', bob02: 'Blunt bob', long01: 'Long & straight', ponytail01: 'Ponytail', braid01: 'Crown braid', afro01: 'Natural afro', none: 'Shaved' };
 
 // ---- garment geometry, shared by everyone wearing the same cut on the same body
-const SHAPE = ['ph', 'nk', 'strap', 'off', 'bib', 'kind', 'neck', 'neckDepth', 'slv', 'slvW', 'slvShape', 'fit', 'size', 'len', 'flare', 'flareTop', 'full', 'pleats', 'balloon', 'rise', 'legShape', 'cuff', 'cinch', 'roll', 'open', 'openAmt', 'inset', 'collar', 'collarSize', 'hood', 'lapel', 'lapelDrop', 'double', 'buttons', 'pockets', 'chain', 'belt', 'beltColor', 'trim', 'cordColor', 'seed', 'sheath', 'thick', 'stiff', 'ruffle', 'tiers', 'tierLen', 'bow'];
+const SHAPE = ['over', 'ph', 'nk', 'strap', 'off', 'bib', 'kind', 'neck', 'neckDepth', 'slv', 'slvW', 'slvShape', 'fit', 'size', 'len', 'flare', 'flareTop', 'full', 'pleats', 'balloon', 'rise', 'legShape', 'cuff', 'cinch', 'roll', 'open', 'openAmt', 'inset', 'collar', 'collarSize', 'hood', 'lapel', 'lapelDrop', 'double', 'buttons', 'pockets', 'chain', 'belt', 'beltColor', 'trim', 'cordColor', 'seed', 'sheath', 'thick', 'stiff', 'ruffle', 'tiers', 'tierLen', 'bow'];
 const cache = new Map();
 export const resolve = (s) => { const f = FABRICS[s.fabric] || FABRICS.cotton; return { ...s, thick: s.thick ?? f.thick, stiff: s.stiff ?? f.stiff ?? 0 }; };
 export const shapeKey = (s) => SHAPE.map((k) => (s[k] === undefined ? '' : typeof s[k] === 'number' ? +s[k].toFixed(3) : s[k])).join('|');
@@ -68,7 +68,7 @@ export class Avatar {
     for (const m of this.person || []) { this.group.remove(m); if (m.material.userData.own) m.material.userData.U.uFace.value.dispose(); m.material.dispose(); }
     const b = look.build, gk = b + JSON.stringify(look.face);
     if (!bodyGeo.has(gk)) { bodyGeo.set(gk, bodyGeometry(b, look.face)); if (bodyGeo.size > 24) { const k = bodyGeo.keys().next().value; if (k !== gk) bodyGeo.delete(k); } }
-    this.skin = this.skinned(bodyGeo.get(gk), look.doll ? dollMaterial() : skinMaterial({ tex: look.tex, skin: look.skin, hairColor: look.hairColor, bald: look.hair === 'none' && !look.buzz, stubble: look.stubble || 0, lip: look.lip || null, lipA: look.lipA, blush: look.blush || null, shadow: look.shadow || null, liner: look.liner || 0, freckles: look.freckles || 0 }, this.big));
+    this.skin = this.skinned(bodyGeo.get(gk), look.doll ? dollMaterial(look, this.big) : skinMaterial({ tex: look.tex, skin: look.skin, hairColor: look.hairColor, bald: look.hair === 'none' && !look.buzz, stubble: look.stubble || 0, lip: look.lip || null, lipA: look.lipA, blush: look.blush || null, shadow: look.shadow || null, liner: look.liner || 0, freckles: look.freckles || 0 }, this.big));
     this.eyes = this.skinned(proxy('eyes', b), look.doll ? dollMaterial() : eyeMaterial(look.eyes), false);
     this.brow = this.skinned(proxy('brow.' + look.brow, b), hairMaterial('brow_' + look.brow, new THREE.Color(look.hairColor).multiplyScalar(0.55), true), false);
     this.lash = this.skinned(proxy('lash.' + look.lash, b), hairMaterial('lash_' + look.lash, '#0a0706', true), false);
@@ -100,6 +100,7 @@ export class Avatar {
     layers.push({ s: cami, g: cut(cami, b, { fine, layer: 0 }) }, { s: shorts, g: cut(shorts, b, { fine: false, layer: 0 }) });
     cloth.forEach((c, i) => {
       let s = c.s; if (coat && c !== coat && (c === top || c === dress)) s = { ...s, fit: Math.min(s.fit ?? 0.4, Math.max(0.05, (coat.s.fit ?? 0.5) - 0.3)), slvW: Math.min(s.slvW ?? 0.3, 0.2), slvShape: s.slvShape === 'puff' || s.slvShape === 'balloon' || s.slvShape === 'bell' ? 'straight' : s.slvShape, cinch: 0, size: 2 };
+      if (bot?.s.kind === 'legs' && (c === coat || (c === top && !top.s.tuck))) { const q = bot.s, l = { wide: 0.95, baggy: 1, jogger: 0.75, straight: 0.5, shorts: 0.7 }[q.legShape || 'straight'] || 0; s = { ...s, over: (0.011 + 0.021 * clamp(l + ((q.fit ?? 0.4) - 0.4) * 0.5)) * (c === coat && top && !top.s.tuck ? 1.25 : 1) }; }
       if (c === top && bot && top.s.tuck) s = { ...s, fit: Math.min(s.fit ?? 0.4, 0.55), cinch: 0 };
       layers.push({ s, g: cut(s, b, { fine, layer: i + 1, tuck: c === top && bot && !!top.s.tuck }), main: c === main });
     });

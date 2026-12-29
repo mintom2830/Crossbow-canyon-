@@ -273,7 +273,7 @@ export function buildGarment(spec, build, { fine = true, layer = 0, tuck = false
     return (y, th) => {
       const yq = Math.max(y, yb);
       const h = tor.at(yq, th, hull), g = tor.at(yq, th, hang);
-      let r = lerp(h, g, o.hang) + o.ease + (o.flare || 0) * Math.max(0, o.top - y);
+      let r = lerp(h, g, o.hang) + o.ease + (o.flare || 0) * Math.max(0, o.top - y) + (spec.over || 0) * smooth(f.waist + 0.03, f.hip + 0.02, y);
       if (o.cinch) { const c = tor.at(Math.max(o.hem + 0.02, yb), th, hull) + 0.008 + lay; r = lerp(r, Math.min(r, c), smooth(o.hem + 0.075, o.hem + 0.035, y)) + Math.sin(clamp((o.hem + 0.13 - y) / 0.1) * Math.PI) * 0.012 * fit; }
       if (o.tuck) r = lerp(r, Math.min(r, h + 0.003 + lay), smooth(f.waist + 0.085, f.waist + 0.01, y));
       if (o.belt) r = lerp(r, h + 0.004 + lay, Math.exp(-(((y - f.waist) / 0.045) ** 2)));

@@ -65,18 +65,18 @@ function cleanDetail(key) {
 /** look: { skin, tex: f1|f2|m1|m2, hairColor, stubble, lip, lipA, blush, shadow, liner, freckles } */
 export function paintFace(look, size = 1024, reuse) {
   const W = size, H = Math.round((size * FH) / FW), c = reuse || canvas(W, H), g = c.getContext('2d'); if (reuse) { c.width = W; c.height = H; }
-  g.imageSmoothingQuality = 'high';
-  g.fillStyle = look.skin; g.fillRect(0, 0, W, H);
-  g.globalCompositeOperation = 'overlay'; upright(g, cleanDetail(look.tex), W, H);
+  g.imageSmoothingQuality = 'high'; const real = !look.doll;
+  if (real) { g.fillStyle = look.skin; g.fillRect(0, 0, W, H); }
+  if (real) { g.globalCompositeOperation = 'overlay'; upright(g, cleanDetail(look.tex), W, H); }
   g.globalCompositeOperation = 'source-over';
   const k = W / 1400, L = lumOf(look.skin), dark = L < 0.12; g.save(); g.scale(k, k);
   // living skin: warmer cheeks, nose and ears, cooler brow
-  const warm = dark ? '#5a1f14' : '#d9543c'; soft(g, 415, 560, 130, 105, warm, 0.16); soft(g, 955, 560, 130, 105, warm, 0.16); soft(g, 685, 575, 70, 60, warm, 0.17); soft(g, 90, 480, 90, 150, warm, 0.16); soft(g, 1290, 480, 90, 150, warm, 0.16); soft(g, 685, 860, 120, 60, warm, 0.10);
+  if (real) { const warm = dark ? '#5a1f14' : '#d9543c'; soft(g, 415, 560, 130, 105, warm, 0.16); soft(g, 955, 560, 130, 105, warm, 0.16); soft(g, 685, 575, 70, 60, warm, 0.17); soft(g, 90, 480, 90, 150, warm, 0.16); soft(g, 1290, 480, 90, 150, warm, 0.16); soft(g, 685, 860, 120, 60, warm, 0.10);
   soft(g, 530, 440, 120, 70, dark ? '#1c0b08' : '#8a4a3a', 0.2); soft(g, 840, 440, 120, 70, dark ? '#1c0b08' : '#8a4a3a', 0.2);
-  for (const x of [650, 718]) soft(g, x, 597, 18, 13, '#2a0c08', 0.75);
+  for (const x of [650, 718]) soft(g, x, 597, 18, 13, '#2a0c08', 0.75); }
   // fine grain
   let s = 5; const rnd = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
-  if (size > 600) for (let i = 0; i < 5200; i++) { const x = 230 + rnd() * 900, y = 150 + rnd() * 720, r = 0.8 + rnd() * 1.5; g.fillStyle = rnd() < 0.5 ? css(look.skin, 0.72, 0.13) : css(look.skin, 1.35, 0.11); g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
+  if (size > 600 && real) for (let i = 0; i < 5200; i++) { const x = 230 + rnd() * 900, y = 150 + rnd() * 720, r = 0.8 + rnd() * 1.5; g.fillStyle = rnd() < 0.5 ? css(look.skin, 0.72, 0.13) : css(look.skin, 1.35, 0.11); g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
   if (look.freckles) for (let i = 0; i < 230 * look.freckles; i++) { const a = rnd() * 2 - 1, x = 685 + a * 330, y = 545 + (rnd() - 0.5) * 130 + Math.abs(a) * 10; g.fillStyle = css(look.skin, 0.42, 0.14 + rnd() * 0.24); g.beginPath(); g.ellipse(x, y, 2 + rnd() * 3, 1.6 + rnd() * 2.2, 0, 0, 7); g.fill(); }
   if (look.stubble) { for (let i = 0; i < 9000 * look.stubble; i++) { const a = rnd() * 2 - 1, y = 640 + rnd() * 300 - Math.abs(a) * 0, x = 685 + a * 400; const jaw = y > 700 + Math.abs(a) * -90 && y < 985 - Math.abs(a) * 330; const must = Math.abs(x - 685) < 130 && y > 632 && y < 690; if (!(must || jaw) || (Math.abs(x - 685) < 96 && y > 690 && y < 780)) continue; g.strokeStyle = css(look.hairColor, 0.8, 0.28); g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, y); g.lineTo(x + a * 2, y + 4 + rnd() * 3); g.stroke(); } soft(g, 685, 850, 330, 120, look.hairColor, 0.12 * look.stubble); }
   // eyeshadow, liner. Points were measured on the mesh: the right eye opens from 786 to 862, between 427 and 447.
@@ -84,12 +84,13 @@ export function paintFace(look, size = 1024, reuse) {
     const X = (x) => 683 + (x - 683) * sd, path = (...q) => { g.beginPath(); g.moveTo(X(q[0]), q[1]); for (let i = 2; i < q.length; i += 6) g.bezierCurveTo(X(q[i]), q[i + 1], X(q[i + 2]), q[i + 3], X(q[i + 4]), q[i + 5]); };
     if (look.shadow) { soft(g, X(830), 410, 78, 34, look.shadow, 0.7); soft(g, X(860), 418, 46, 28, look.shadow, 0.55); soft(g, X(832), 455, 48, 11, look.shadow, 0.4); }
     g.lineCap = g.lineJoin = 'round';
-    g.fillStyle = 'rgba(112,52,44,.8)'; path(784, 441, 798, 425, 838, 421, 864, 436, 846, 449, 806, 451, 784, 441); g.fill();
-    g.strokeStyle = css(look.skin, 0.45, 0.42); g.lineWidth = 3.4; path(782, 424, 804, 403, 848, 398, 878, 420); g.stroke();
-    g.strokeStyle = look.liner ? 'rgba(22,9,9,.94)' : 'rgba(48,22,18,.5)'; g.lineWidth = look.liner ? 6 : 3.5; path(792, 433, 812, 420, 842, 417, 867, 434); g.stroke();
+    if (real) { g.fillStyle = 'rgba(112,52,44,.8)'; path(784, 441, 798, 425, 838, 421, 864, 436, 846, 449, 806, 451, 784, 441); g.fill();
+    g.strokeStyle = css(look.skin, 0.45, 0.42); g.lineWidth = 3.4; path(782, 424, 804, 403, 848, 398, 878, 420); g.stroke(); }
+    if (real || look.liner) { g.strokeStyle = look.liner ? 'rgba(22,9,9,.94)' : 'rgba(48,22,18,.5)'; g.lineWidth = look.liner ? 6 : 3.5; path(792, 433, 812, 420, 842, 417, 867, 434); g.stroke(); }
     if (look.liner > 1) { g.fillStyle = 'rgba(18,7,8,.95)'; path(838, 419, 852, 420, 870, 422, 900, 412, 884, 428, 874, 436, 866, 438); g.fill(); }
   }
   if (look.blush) { soft(g, 385, 550, 160, 90, look.blush, 0.2); soft(g, 985, 550, 160, 90, look.blush, 0.2); }
+  if (!real && !look.lip) { g.restore(); return c; }
   // lips
   const bare = dark ? '#6d3029' : L < 0.35 ? '#a5594b' : '#c4776c', lip = look.lip || bare, a = look.lip ? look.lipA ?? 0.86 : 0.62;
   const upper = () => { g.beginPath(); g.moveTo(592, 727); g.bezierCurveTo(612, 700, 636, 672, 660, 668); g.bezierCurveTo(672, 667, 678, 674, 683, 675); g.bezierCurveTo(688, 674, 694, 667, 706, 668); g.bezierCurveTo(730, 672, 754, 700, 774, 727); g.bezierCurveTo(745, 730, 715, 732, 683, 732); g.bezierCurveTo(651, 732, 621, 730, 592, 727); };
@@ -97,7 +98,7 @@ export function paintFace(look, size = 1024, reuse) {
   for (const [blur, al] of [[10, 0.22], [5, 0.4], [0, 1]]) { g.lineWidth = blur; g.strokeStyle = css(lip, 1, a * al); g.fillStyle = css(lip, 0.86, a * al); upper(); g.fill(); if (blur) g.stroke(); g.fillStyle = css(lip, 1, a * al); lower(); g.fill(); if (blur) g.stroke(); }
   g.save(); lower(); g.clip(); soft(g, 683, 757, 50, 11, '#ffffff', look.lip ? 0.24 : 0.12); g.strokeStyle = css(lip, 0.6, 0.25); g.lineWidth = 1.6; for (let x = 620; x < 752; x += 9) { g.beginPath(); g.moveTo(x, 736); g.lineTo(683 + (x - 683) * 0.8, 780); g.stroke(); } g.restore();
   g.strokeStyle = 'rgba(50,14,14,.6)'; g.lineWidth = 4; g.beginPath(); g.moveTo(590, 727); g.bezierCurveTo(630, 725, 660, 727, 683, 726); g.bezierCurveTo(706, 727, 736, 725, 776, 727); g.stroke();
-  g.restore();
+  g.restore(); if (!real) return c;
   // roots
   const m = canvas(512), mg = m.getContext('2d'); mg.drawImage(scalpMask(), 0, 0); mg.globalCompositeOperation = 'source-in'; mg.fillStyle = css(look.hairColor, 0.7); mg.fillRect(0, 0, 512, 512);
   g.globalAlpha = look.bald ? 0.12 : 0.86; upright(g, m, W, H); g.globalAlpha = 1;
@@ -182,11 +183,12 @@ export function hairMaterial(key, color, brow) {
 void BONES;
 
 /** the smooth cream finish of the FORMA fit mannequins, with the fine joint at the wrist */
-export function dollMaterial() {
+export function dollMaterial(look, big) {
   const m = new THREE.MeshStandardMaterial({ color: '#e2d6c3', roughness: 0.62 }); m.userData.wr = { uWa: { value: new THREE.Vector4(0, -9, 0, 0) }, uWn: { value: new THREE.Vector3(0, 1, 0) } };
+  const made = look && (look.lip || look.shadow || look.liner || look.blush); if (made) { m.map = ctex(paintFace({ ...look, doll: 1, skin: '#e2d6c3', hairColor: '#000000' }, big ? 1024 : 512)); m.userData.U = { uFace: { value: m.map } }; m.userData.own = true; } const R = FACE_RECT.map((x) => x.toFixed(5));
   m.onBeforeCompile = (s) => { Object.assign(s.uniforms, m.userData.wr);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vDp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvDp = position;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vDp; uniform vec4 uWa; uniform vec3 uWn;').replace('#include <opaque_fragment>', 'vec3 wq = vec3(abs(vDp.x), vDp.yz) - uWa.xyz; float wd = abs(dot(wq, uWn)), wl = length(wq) < .07 ? 1. - smoothstep(.0007, .0007 + fwidth(wd)*1.4, wd) : 0.; outgoingLight *= 1. - wl*.62; float df = pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 3.); outgoingLight = mix(outgoingLight, outgoingLight*vec3(.93,.84,.74), .5*df);\n#include <opaque_fragment>');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vDp; uniform vec4 uWa; uniform vec3 uWn;').replace('#include <map_fragment>', made ? `{ vec2 q = vec2(1. - ((1.-vMapUv.y) - ${R[1]})/${R[2]}, 1. - (vMapUv.x - ${R[0]})/${R[3]}); if (q.x > 0. && q.y > 0. && q.x < 1. && q.y < 1.) { vec4 fc = texture2D(map, q); diffuseColor.rgb = mix(diffuseColor.rgb, fc.rgb, fc.a); } }` : '').replace('#include <opaque_fragment>', 'vec3 wq = vec3(abs(vDp.x), vDp.yz) - uWa.xyz; float wd = abs(dot(wq, uWn)), wl = length(wq) < .07 ? 1. - smoothstep(.0007, .0007 + fwidth(wd)*1.4, wd) : 0.; outgoingLight *= 1. - wl*.62; float df = pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 3.); outgoingLight = mix(outgoingLight, outgoingLight*vec3(.93,.84,.74), .5*df);\n#include <opaque_fragment>');
   };
-  m.customProgramCacheKey = () => 'doll'; return m;
+  m.customProgramCacheKey = () => (made ? 'doll+' : 'doll'); return m;
 }
