@@ -143,6 +143,7 @@ export function mapPhoto(out, spec, f) {
   const R = 0.012, y0 = 0, H = 170, mk = (v) => new Float32Array(H).fill(v), B = [mk(9), mk(-9)], S1 = [mk(9), mk(-9)], S2 = [mk(9), mk(-9)], tab = [B, S1, S2];
   let top = -9, hem = 9, cuff = 9; const own = (i) => Math.abs(part[i]) < 3.5; // frills hang off the outline
   for (let i = 0; i < n; i++) if (own(i)) { if (cls[i] === 0) { top = Math.max(top, Y[i]); hem = Math.min(hem, Y[i]); } else cuff = Math.min(cuff, Y[i]); }
+  if (out.topY > top) top = out.topY; // part of it was taken off after it was photographed
   for (let t = 0; t < I.length; t += 3) for (let e = 0; e < 3; e++) {
     let a = I[t + e], b = I[t + ((e + 1) % 3)]; if (cls[a] !== cls[b] || !own(a) || !own(b)) continue; if (Y[a] > Y[b]) [a, b] = [b, a]; const T = tab[cls[a]], l0 = clamp(Math.ceil((Y[a] - y0) / R - 0.5), 0, H - 1), l1 = clamp(Math.floor((Y[b] - y0) / R + 0.5), 0, H - 1);
     for (let l = l0; l <= l1; l++) { const k = Y[b] > Y[a] ? clamp((y0 + l * R - Y[a]) / (Y[b] - Y[a])) : 0, x = lerp(X[a], X[b], k); if (x < T[0][l]) T[0][l] = x; if (x > T[1][l]) T[1][l] = x; }

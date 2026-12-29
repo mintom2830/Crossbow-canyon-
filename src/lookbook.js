@@ -1,7 +1,7 @@
 // The FORMA line: every garment is a photograph (assets/wear) plus the cut that carries it on a body.
 // cut:   how the piece is built, see garment.js
 // n name, d department (m, w), t type, $ price, f fabric words, r roughness, sh sheen, dyes other colourways
-const denim = { r: 0.86, sh: 0.05, f: 'Denim' }, jersey = { r: 0.9, sh: 0.1, f: 'Cotton jersey' }, fleece = { r: 0.96, sh: 0.16, f: 'Heavy fleece' }, knit = { r: 0.97, sh: 0.2, f: 'Wool knit' }, satin = { r: 0.36, sh: 0.28, f: 'Satin' }, leather = { r: 0.4, sh: 0.1, f: 'Leather' }, nylon = { r: 0.5, sh: 0.14, f: 'Nylon' }, twill = { r: 0.86, sh: 0.07, f: 'Cotton twill' }, wool = { r: 0.95, sh: 0.18, f: 'Wool' }, poplin = { r: 0.82, sh: 0.06, f: 'Poplin' };
+const denim = { r: 0.86, sh: 0.05, f: 'Denim' }, jersey = { r: 0.9, sh: 0.1, f: 'Cotton jersey' }, fleece = { r: 0.96, sh: 0.16, f: 'Heavy fleece' }, knit = { r: 0.97, sh: 0.2, f: 'Wool knit' }, satin = { r: 0.52, sh: 0.2, f: 'Satin' }, leather = { r: 0.4, sh: 0.1, f: 'Leather' }, nylon = { r: 0.5, sh: 0.14, f: 'Nylon' }, twill = { r: 0.86, sh: 0.07, f: 'Cotton twill' }, wool = { r: 0.95, sh: 0.18, f: 'Wool' }, poplin = { r: 0.82, sh: 0.06, f: 'Poplin' };
 const top = (o) => ({ kind: 'top', slv: 1, ...o }), coat = (o) => ({ kind: 'coat', slv: 1, open: 'zip', ...o }), legs = (o) => ({ kind: 'legs', len: 3, ...o }), skirt = (o) => ({ kind: 'skirt', ...o }), dress = (o) => ({ kind: 'dress', ...o });
 const mul = (c, n) => ({ n, c }), hue = (h, n, s = 1, l = 1) => ({ n, h, s, l });
 const NEUTRAL = [mul('#e9b9c4', 'Blush'), mul('#a9c3d9', 'Sky'), mul('#b8c7a4', 'Sage'), mul('#d8c3a5', 'Oat')];

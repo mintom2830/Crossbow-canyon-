@@ -312,6 +312,7 @@ export function buildGarment(spec, build, { fine = true, layer = 0, tuck = false
         if (shape === 'puff') q += 0.05 * Math.max(0, Math.sin(Math.PI * clamp(t * 1.02))) ** 0.7 * (0.5 + Wd);
         if (shape === 'bell') q += 0.085 * t * t * (0.5 + Wd);
         if (shape === 'balloon') q += 0.055 * Math.max(0, Math.sin(Math.PI * clamp(t ** 2.3))) * (0.6 + Wd);
+        if (shape !== 'puff') { const lie = smooth(-0.25, 0.85, -ux * sd * f.d1.y + uy * f.d1.x) * (0.3 + 0.55 * smooth(0.26, 0.04, A)); q = lerp(q, Math.min(q, rr + ease * 0.45 + 0.002), lie); }
         const e = end - A;
         if (cuff || shape === 'puff' || shape === 'balloon') q = lerp(q, Math.min(q, rr + 0.006 + lay + thick), smooth(0.075, 0.03, e)) + (cuff ? Math.sin(clamp((0.14 - e) / 0.1) * Math.PI) * 0.01 * loose : 0);
         if (roll) q += 0.006 * smooth(0.05, 0.03, e) * (e > 0 ? 1 : 0);
@@ -341,11 +342,17 @@ export function buildGarment(spec, build, { fine = true, layer = 0, tuck = false
         v.f = [y - hemY, FAR, upper, front && spec.open ? Math.abs(x) - gap(y) : FAR];
         v.th = Math.abs(th);
       }
-      v.p = [x + d[0], y + d[1], z + d[2]];
+      v.p = [x + d[0], y + d[1], z + d[2]]; if (!f.arm[i] && v.f[3] < 8) v.f[3] = Math.abs(v.p[0]) - gap(y);
       if (slv <= 0) {
         const cutx = f.S.x - inset + ((inset + 0.014) / 0.05) * Math.max(0, f.S.y - 0.045 - y);
         v.cut = Math.min(cutx - Math.abs(x), f.arm[i] ? 0.02 - A : FAR);
       }
+    }
+    { // the shoulder: body and sleeve share their slack, so there is no bump at the armhole
+      const T = f.tris, zone = new Uint8Array(V.length), D = V.map((v) => [v.p[0] - v.o[0], v.p[1] - v.o[1], v.p[2] - v.o[2]]); for (const v of V) { const i = v.i, y = v.o[1]; if (f.arm[i] ? f.A[i] < 0.15 : Math.abs(v.o[0]) > f.S.x - 0.075 && y > f.armpit - 0.1) zone[i] = 1; }
+      const pr = []; for (let t = 0; t < T.length; t += 3) for (let e = 0; e < 3; e++) { const q = T[t + e], w = T[t + ((e + 1) % 3)]; if (q < w && (zone[q] || zone[w])) pr.push(q, w); }
+      const S = V.map(() => [0, 0, 0, 0]); for (let it = 0; it < 9; it++) { for (const q of S) q[0] = q[1] = q[2] = q[3] = 0; for (let e = 0; e < pr.length; e += 2) { const q = pr[e], w = pr[e + 1]; for (let k = 0; k < 3; k++) { S[q][k] += D[w][k]; S[w][k] += D[q][k]; } S[q][3]++; S[w][3]++; } for (let i = 0; i < V.length; i++) if (zone[i] && S[i][3]) for (let k = 0; k < 3; k++) D[i][k] = D[i][k] * 0.4 + (S[i][k] / S[i][3]) * 0.6; }
+      for (let i = 0; i < V.length; i++) if (zone[i]) { const N3 = i * 3, min = 0.003 + lay * 0.8 + thick * 0.5, h = D[i][0] * N[N3] + D[i][1] * N[N3 + 1] + D[i][2] * N[N3 + 2], q = Math.max(0, min - h); for (let k = 0; k < 3; k++) V[i].p[k] = V[i].o[k] + D[i][k] + N[N3 + k] * q; }
     }
     // armhole seam
     if (slv > 0) {
@@ -373,12 +380,14 @@ export function buildGarment(spec, build, { fine = true, layer = 0, tuck = false
     sew.clip((v) => (v.part ? 1 : v.f[0] - (yCut - hemY)));
     if (tuck && !dress) sew.clip((v) => (v.part ? 1 : v.p[1] - (f.waist - 0.055)));
     if (!spec.off) sew.clip((v) => v.f[2], null, nk.up ? null : (o) => f.neckField(o[0], o[1], o[2], nk));
+    if (spec.under) { const used = new Set(sew.T); out.topY = Math.max(...[...used].map((i) => (V[i].part ? 0 : V[i].p[1]))); const u = { w: 0.128 * f.k, f: 0.135 * f.k, b: 0.075 * f.k }; sew.clip((v) => (v.part ? 1 : f.neckField(v.o ? v.o[0] : v.p[0], v.o ? v.o[1] : v.p[1], v.o ? v.o[2] : v.p[2], u))); }
     if (openG > 0) sew.clip((v) => v.f[3]);
     // below the hip (or a dress's waist) cloth hangs free
     if (hemY < yCut - 0.012 && !tuck) {
       const fl = dress ? spec.flare ?? 0.4 : 0.1 + fit * 0.12, full = dress ? spec.full ?? 0.4 : fit * 0.35;
-      if (!dress) out.seam = yCut;
-      hangTube(yCut + (dress ? 0 : 0.008), hemY, (y, th) => target(y, th) - (dress ? 0 : 0.0008), { flare: fl, full, pleats: spec.pleats, gap: openG ? gap : null, arc, close: !dress || fl < 0.3 });
+      out.seam = yCut;
+      const body = V.length; hangTube(yCut, hemY, target, { flare: fl, full, pleats: spec.pleats, gap: openG ? gap : null, arc, close: !dress ? 0.3 : fl < 0.3 ? 0.5 : 0, crease: dress ? null : (y, th) => amp * folds(th, y, y * 6) * smooth(f.bust + 0.02, Math.min(hemY, f.waist) - 0.02, y) });
+      stitch(body);
     }
     out.yCut = yCut; out.hemY = hemY;
     out.covers = (x, y, z, A, arm) => {
@@ -387,10 +396,28 @@ export function buildGarment(spec, build, { fine = true, layer = 0, tuck = false
       if (arm) return slv > 0 && A < end - 0.035 && A > 0.0;
       if (y > f.armpit && Math.abs(x) > f.S.x - (slv > 0 ? 0 : inset + 0.03)) return slv > 0;
       if (y < (out.tube && (!dress || (spec.flare ?? 0.4) < 0.3) ? hemY + 0.014 : Math.max(yCut, tuck ? f.waist - 0.05 : 0) + 0.03)) return false;
-      const nf = nk.up ? yN + nk.up - 0.02 - y : f.neckField(x, y, z, nk);
-      if (nf < 0.028) return false;
-      return !(openG && z > f.zc(y) && Math.abs(x) < gap(y) + 0.04);
+      const nf = nk.up && !spec.under ? yN + nk.up - 0.02 - y : f.neckField(x, y, z, nk);
+      if (nf < (spec.under ? 0.09 : 0.028)) return false;
+      if (openG && y < yCut + 0.03) return false; // an open coat swings away from what is under it
+      return !(openG && z > f.zc(y) && Math.abs(x) < gap(y) + 0.085);
     };
+  }
+
+  /** sews the hanging part to the piece above it: same edge, same bones, no step */
+  function stitch(n) {
+    const V = sew.V, tb = out.tube, H = tb.cols / 2, y0 = tb.y0, used = new Set(sew.T), ed = [], z0 = f.zc(y0), ang = (v) => Math.atan2(v.p[0], v.p[2] - z0);
+    for (let i = 0; i < n; i++) { const v = V[i]; if (used.has(i) && !v.part && Math.abs(v.p[1] - y0) < 1e-3) ed.push([ang(v), v]); } if (ed.length < 6) return; ed.sort((a, b) => a[0] - b[0]);
+    const near = (a) => { let lo = 0, hi = ed.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (ed[m][0] <= a) lo = m; else hi = m; } return Math.abs(ed[lo][0] - a) < Math.abs(ed[hi][0] - a) ? ed[lo][1] : ed[hi][1]; };
+    const blend = (a, b, t) => { const w = []; for (let k = 0; k < a.length; k += 2) w.push(a[k], a[k + 1] * (1 - t)); for (let k = 0; k < b.length; k += 2) { let q = 0; while (q < w.length && w[q] !== b[k]) q += 2; if (q < w.length) w[q + 1] += b[k + 1] * t; else w.push(b[k], b[k + 1] * t); } return w; };
+    const W = tb.cols + 2, up = Array.from({ length: W }, (_, k) => near(ang(V[tb.first + k])).w); up[H + 1] = up[0]; up[W - 1] = up[H];
+    for (let j = 0; j <= tb.rows; j++) for (let k = 0; k < W; k++) { const v = V[tb.first + j * W + k], t = smooth(0.14, 0, y0 - v.p[1]); if (t > 0) v.w = blend(v.w, up[k], t); }
+    // where the tube's edge runs in each direction
+    const rim = []; for (let s = 0; s < 2; s++) for (let c = 0; c <= H; c++) { const v = V[tb.first + s * (H + 1) + c]; let a = ang(v); if (s && c === H) a = -Math.PI; if (!s && c === H) a = Math.PI; rim.push([a, v]); } rim.sort((a, b) => a[0] - b[0]);
+    const at = (a) => { let k = 0; while (k < rim.length - 2 && rim[k + 1][0] < a) k++; const A = rim[k], B = rim[k + 1], t = clamp((a - A[0]) / (B[0] - A[0] || 1)); return [lerp(A[1].p[0], B[1].p[0], t), lerp(A[1].p[2], B[1].p[2], t), A[1].w, B[1].w, t]; };
+    const off = new Float32Array(96), cnt = new Float32Array(96); for (const [a, v] of ed) { const q = at(a), b = Math.floor(((a + Math.PI) / (Math.PI * 2)) * 95.99); off[b] += Math.hypot(q[0], q[1] - z0) - Math.hypot(v.p[0], v.p[2] - z0); cnt[b]++; }
+    for (let b = 0; b < 96; b++) if (cnt[b]) off[b] /= cnt[b]; for (let it = 0; it < 48; it++) for (let b = 0; b < 96; b++) if (!cnt[b]) { const l = (b + 95) % 96, r = (b + 1) % 96, k = (cnt[l] ? 1 : 0) + (cnt[r] ? 1 : 0); if (k) { off[b] = ((cnt[l] ? off[l] : 0) + (cnt[r] ? off[r] : 0)) / k; cnt[b] = 0.5; } }
+    const edge = new Set(ed.map((q) => q[1]));
+    for (let i = 0; i < n; i++) { const v = V[i], d = v.p[1] - y0; if (v.part || d > 0.09 || d < -1e-3 || !used.has(i)) continue; const a = ang(v); if (edge.has(v)) { const q = at(a); v.p = [q[0], y0, q[1]]; v.w = blend(q[2], q[3], q[4]); continue; } const x = ((a + Math.PI) / (Math.PI * 2)) * 96 - 0.5, b = Math.floor(x), k = lerp(off[(b + 96) % 96], off[(b + 97) % 96], x - b) * smooth(0.09, 0, d), r = Math.hypot(v.p[0], v.p[2] - z0) || 1; v.p[0] *= 1 + k / r; v.p[2] = z0 + (v.p[2] - z0) * (1 + k / r); }
   }
 
   // -------- hanging tube: skirts, dress skirts, coat tails. Kept apart so it can be simulated.
@@ -408,17 +435,17 @@ export function buildGarment(spec, build, { fine = true, layer = 0, tuck = false
       }
       const u = (((th / (Math.PI * 2)) % 1) + 1) % 1 * 64, i = u | 0; return lerp(h[i % 64], h[(i + 1) % 64], u - i) + 0.006;
     };
-    let prev = null; const z0 = f.zc(y0), W2 = cols + 2, rad = new Float32Array(W2 * (rows + 1));
+    let prev = null; const open0 = []; const z0 = f.zc(y0), W2 = cols + 2, rad = new Float32Array(W2 * (rows + 1));
     for (let j = 0; j <= rows; j++) {
-      const t = j / rows, y = lerp(y0, y1, t), cur = new Float32Array(cols + 2);
+      const t = j / rows, y = lerp(y0, y1, t), cur = new Float32Array(cols + 2), y0g = (open0[j] = o.gap ? Math.asin(clamp(o.gap(y) / (target(Math.max(y, hips), 0.3) + o.flare * (y0 - y) * 0.7), 0, 0.96)) : 0);
       for (let s = 0; s < 2; s++) for (let c = 0; c <= half; c++) {
-        const k = s * (half + 1) + c, sd = s ? -1 : 1, y0g = o.gap ? o.gap(y) / 0.17 : 0;
+        const k = s * (half + 1) + c, sd = s ? -1 : 1;
         const a = lerp(y0g, Math.PI, c / half), th = sd * a;
         let r = target(Math.max(y, hips), th);
         const drop = y0 - y;
         r = Math.max(r, tor.at(Math.max(y, hips), th, hull) + 0.006 + lay + thick);
         if (y < hips) r = Math.max(r, legR(y, th) * smooth(hips, hips - 0.12, y) + lay);
-        r += o.flare * drop * (0.55 + 0.45 * t);
+        r += o.flare * drop * (0.55 + 0.45 * t) * (o.crease ? smooth(-0.01, 0.07, drop) : 1); if (o.crease) r += o.crease(y, th) * (1 - 0.5 * t);
         if (prev) r = Math.max(r, prev[k] * (o.flare < 0.02 ? 0.985 : 0.998));
         if (o.balloon) r = lerp(r, r * 0.8, smooth(0.86, 1, t)) + 0.05 * Math.sin(Math.PI * t);
         cur[k] = rad[j * W2 + k] = r;
@@ -429,12 +456,12 @@ export function buildGarment(spec, build, { fine = true, layer = 0, tuck = false
     for (let j = 0; j <= rows; j++) {
       const t = j / rows, y = lerp(y0, y1, t);
       for (let s = 0; s < 2; s++) for (let c = 0; c <= half; c++) {
-        const k = s * (half + 1) + c, sd = s ? -1 : 1, y0g = o.gap ? o.gap(y) / 0.17 : 0, a = lerp(y0g, Math.PI, c / half), th = sd * a, drop = y0 - y, r = rad[j * W2 + k] + (o.close ? 0.004 * smooth(0, 0.08, drop) : 0);
+        const k = s * (half + 1) + c, sd = s ? -1 : 1, y0g = open0[j], a = lerp(y0g, Math.PI, c / half), th = sd * a, drop = y0 - y, r = rad[j * W2 + k] ;
         let fo = 0; const grow = smooth(0, 0.22, drop) * (0.35 + 0.65 * t);
         if (o.pleats) { const p = ((a / Math.PI) * o.pleats) % 1; fo = ((p < 0.72 ? p / 0.72 : (1 - p) / 0.28) - 0.45) * (0.006 + 0.02 * o.full + 0.008 * t) * smooth(0.012, 0.07, drop); } else fo = o.full * grow * 0.034 * (Math.sin(th * 9 + ph[0]) * 0.5 + Math.sin(th * 14 + ph[1]) * 0.35 + Math.sin(th * 5 + ph[2]) * 0.3);
         const zc = lerp(f.zc(Math.max(y, hips)), z0, 0.5), x = Math.sin(th) * r, z = zc + Math.cos(th) * r, i = j * (cols + 2) + k;
         tube.base.set([x, y, z], i * 3); tube.out.set([Math.sin(th), 0, Math.cos(th)], i * 3); tube.fold[i] = fo;
-        const w0 = o.close ? 0.9 * smooth(f.hip + 0.05, f.crotch - 0.02, y) * smooth(-0.12, 0.3, Math.abs(Math.sin(th))) : smooth(f.hip + 0.03, f.knee - 0.05, y) * 0.55 * Math.abs(Math.sin(th)) ** 0.6, w = [BI.hips, 1 - w0, BI[sd > 0 ? 'thighL' : 'thighR'], w0];
+        const sn = Math.sin(th), w0 = o.close ? o.close * smooth(f.hip + 0.05, f.crotch - 0.02, y) * smooth(0, 0.5, Math.abs(sn)) : smooth(f.hip + 0.03, f.knee - 0.05, y) * 0.4 * smooth(0, 0.7, Math.abs(sn)), w = [BI.hips, 1 - w0, BI[sd > 0 ? 'thighL' : 'thighR'], w0];
         const ks = lerp(1, r / Math.max(o.arc.r, 0.05), 0.75 * t), u = o.arc(a) * ks;
         const id = sew.add([x + Math.sin(th) * fo, y, z + Math.cos(th) * fo], [sd * u, y, sd * (u - o.arc(Math.PI) * ks), a], [y - y1, FAR, o.waistband ? y0 - y : FAR, o.gap ? Math.max(0, (a - y0g) * 0.17) : FAR], -1, w);
         sew.V[id].sv = [s ? 1 - c / half / 2 : c / half / 2, t];
@@ -451,7 +478,7 @@ export function buildGarment(spec, build, { fine = true, layer = 0, tuck = false
     const y1 = levelY(f, spec.len ?? 1.6), ease = 0.004 + lay + thick, tor = f.torso, hull = tor.hull();
     const target = (y, th) => tor.at(y, th, hull) + ease + 0.004 * fit;
     const arc = f.arc(f.hip, ease); out.arc = arc;
-    hangTube(yTop, y1, target, { flare: spec.flare ?? 0.2, full: spec.full ?? 0.3, pleats: spec.pleats, arc, waistband: true, balloon: spec.balloon, gap: null, close: (spec.flare ?? 0.2) < 0.3 });
+    hangTube(yTop, y1, target, { flare: spec.flare ?? 0.2, full: spec.full ?? 0.3, pleats: spec.pleats, arc, waistband: true, balloon: spec.balloon, gap: null, close: (spec.flare ?? 0.2) < 0.3 ? 0.5 : 0 });
     out.yCut = yTop; out.hemY = y1;
     out.covers = (spec.flare ?? 0.2) < 0.3 ? (x, y, z, A, arm) => !arm && y < yTop - 0.03 && y > y1 + 0.014 : () => false;
     out.coversTop = yTop;
@@ -552,8 +579,8 @@ export function buildGarment(spec, build, { fine = true, layer = 0, tuck = false
       if (spec.pockets === 'chest' || spec.pockets === 'chest2') { const y = f.bust + 0.0; rect(0.045, y - 0.075, 0.082, 0.092, { round: 1 }); if (spec.pockets === 'chest2') { rect(-0.127, y - 0.075, 0.082, 0.092, { round: 1 }); rect(0.043, y - 0.002, 0.086, 0.032, { point: 0.1, lift: 0.002 }); rect(-0.129, y - 0.002, 0.086, 0.032, { lift: 0.002 }); button(0.086, y + 0.01, { lift: 0.004 }); button(-0.086, y + 0.01, { lift: 0.004 }); } }
       if (spec.pockets === 'kanga') { const y0 = Math.max(hy, out.hemY) + 0.062, yy = Array.from({ length: 9 }, (_, j) => y0 + (j / 8) * 0.165), half = (y) => { const t = (y - y0) / 0.165; return lerp(0.135, 0.078, smooth(0.25, 1, t)); }; if (spec.open === 'zip') { patch(yy.map((y) => [0.02, half(y), y]), { puff: 0.006 }); patch(yy.map((y) => [-half(y), -0.02, y]), { puff: 0.006 }); } else patch(yy.map((y) => [-half(y), half(y), y]), { nx: 14, puff: 0.007 }); }
       if (spec.pockets === 'flap' || spec.pockets === 'patch2') { const y = lerp(f.waist, f.crotch, 0.5); for (const s of [0, 1]) { const x = s ? -0.135 : 0.05; if (spec.pockets === 'patch2') rect(x, y - 0.1, 0.085, 0.115, { round: 1, puff: 0.003 }); rect(x - 0.003, y - 0.012, 0.091, 0.038, { round: 1, lift: 0.002 }); } }
-      if (ring) collar(ring, openG, button);
-      if (spec.belt) sash();
+      if (ring && !spec.under) collar(ring, openG, button);
+      if (spec.belt) sash(openG > 0.05 ? Math.asin(clamp(gapAt(f.waist) / 0.15, 0, 0.9)) : 0);
       if (spec.lapel) lapels(openG, patch, button);
       if (spec.chain) for (const s of [-1, 1]) chain([s * 0.05, f.bust + 0.02], [s * 0.125, f.bust - 0.03], 0.035);
     }
@@ -597,7 +624,7 @@ export function buildGarment(spec, build, { fine = true, layer = 0, tuck = false
         const pr = prof(ang, Math.abs(ang) / Math.PI);
         for (let j = 0; j < rows; j++) {
           const [o, up, tw = 0] = pr[j];
-          ids.push(sew.add([p[0] + dx * o + tw, p[1] + up, p[2] + dz * o], [a * 0.075, uvy + j * 0.018, a * 0.075, 0.4], [FAR, FAR, FAR, FAR], 0, [BI.chest, 0.72, BI.neck, 0.28]));
+          ids.push(sew.add([p[0] + dx * o + tw, p[1] + up, p[2] + dz * o], [a * 0.075, uvy + j * 0.018, a * 0.075, 0.4], [FAR, FAR, FAR, FAR], 0.25, [BI.chest, 0.72, BI.neck, 0.28]));
         }
       }
       for (let i = 0; i < n; i++) for (let j = 0; j < rows - 1; j++) { const q = ids[i * rows + j], b = q + rows; sew.T.push(q, b + 1, b, q, q + 1, b + 1); }
@@ -651,11 +678,12 @@ export function buildGarment(spec, build, { fine = true, layer = 0, tuck = false
       }
     }
 
-    function sash() {
+    function gapAt(y) { return (spec.openAmt || 0) * (0.03 + 0.055 * smooth(f.neck, f.waist, y)); }
+    function sash(a0) {
       const y = f.waist, S = F(), Bk = B();
       const n = 40, ids = [];
       for (let i = 0; i <= n; i++) for (let j = 0; j < 4; j++) {
-        const a = (i / n) * Math.PI * 2, yy = y + [0.02, 0.017, -0.017, -0.02][j], o = [0.001, 0.006, 0.006, 0.001][j], r = f.torso.at(yy, a, f.torso.hull()) + 0.01 + lay + thick + o + (spec.stiff ? 0.004 : 0);
+        const a = lerp(a0, Math.PI * 2 - a0, i / n), yy = y + [0.02, 0.017, -0.017, -0.02][j], o = [0.001, 0.006, 0.006, 0.001][j], r = f.torso.at(yy, a, f.torso.hull()) + 0.01 + lay + thick + o + (spec.stiff ? 0.004 : 0);
         ids.push(sew.add([Math.sin(a) * r, yy, f.zc(yy) + Math.cos(a) * r], [a * 0.13, yy, a * 0.13, 0.3], [Math.min(j === 1 || j === 2 ? 0.004 : 0, 1) + 0.001, FAR, FAR, FAR], 0, [BI.spine, 0.6, BI.hips, 0.2, BI.chest, 0.2], spec.beltColor ? [...spec.beltColor, 0.33] : null));
       }
       for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) { const q = ids[i * 4 + j], b = q + 4; sew.T.push(q, q + 1, b + 1, q, b + 1, b); }

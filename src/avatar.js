@@ -1,10 +1,10 @@
 // A person: body, face, hair, layered clothes and the motion that ties them together.
 import * as THREE from 'three';
-import { bodyGeometry, proxyGeometry, BI, has } from './human.js';
+import { bodyGeometry, proxyGeometry, BI, has, weldNormals } from './human.js';
 import { getForm, clamp, lerp, smooth } from './form.js';
 import { buildGarment } from './garment.js';
-import { clothMaterial, FABRICS, ART_SPAN, furGeometry, furMaterial } from './fabric.js';
-import { Drape } from './cloth.js';
+import { clothMaterial, FABRICS, ART_SPAN, furGeometry, furMaterial, clothShadow } from './fabric.js';
+import { Shells, Cloth, weave } from './wear.js';
 import { Rig, pose, mix, stride, cycleLen, POSES, REST } from './rig.js';
 import { skinMaterial, eyeMaterial, hairMaterial, dollMaterial } from './face.js';
 import { tex } from './textures.js';
@@ -14,7 +14,7 @@ import { mapPhoto, dyeMatrix, META } from './photo.js';
 export const HAIR = { short01: 'Textured crop', short02: 'Side part', short03: 'Pixie', short04: 'Layered shag', bob01: 'Sleek bob', bob02: 'Blunt bob', long01: 'Long & straight', ponytail01: 'Ponytail', braid01: 'Crown braid', afro01: 'Natural afro', none: 'Shaved' };
 
 // ---- garment geometry, shared by everyone wearing the same cut on the same body
-const SHAPE = ['over', 'ph', 'nk', 'strap', 'off', 'bib', 'kind', 'neck', 'neckDepth', 'slv', 'slvW', 'slvShape', 'fit', 'size', 'len', 'flare', 'flareTop', 'full', 'pleats', 'balloon', 'rise', 'legShape', 'cuff', 'cinch', 'roll', 'open', 'openAmt', 'inset', 'collar', 'collarSize', 'hood', 'lapel', 'lapelDrop', 'double', 'buttons', 'pockets', 'chain', 'belt', 'beltColor', 'trim', 'cordColor', 'seed', 'sheath', 'thick', 'stiff', 'ruffle', 'tiers', 'tierLen', 'bow'];
+const SHAPE = ['under', 'over', 'ph', 'nk', 'strap', 'off', 'bib', 'kind', 'neck', 'neckDepth', 'slv', 'slvW', 'slvShape', 'fit', 'size', 'len', 'flare', 'flareTop', 'full', 'pleats', 'balloon', 'rise', 'legShape', 'cuff', 'cinch', 'roll', 'open', 'openAmt', 'inset', 'collar', 'collarSize', 'hood', 'lapel', 'lapelDrop', 'double', 'buttons', 'pockets', 'chain', 'belt', 'beltColor', 'trim', 'cordColor', 'seed', 'sheath', 'thick', 'stiff', 'ruffle', 'tiers', 'tierLen', 'bow'];
 const cache = new Map();
 export const resolve = (s) => { const f = FABRICS[s.fabric] || FABRICS.cotton; return { ...s, thick: s.thick ?? f.thick, stiff: s.stiff ?? f.stiff ?? 0 }; };
 export const shapeKey = (s) => SHAPE.map((k) => (s[k] === undefined ? '' : typeof s[k] === 'number' ? +s[k].toFixed(3) : s[k])).join('|');
@@ -27,12 +27,21 @@ export function cut(spec, build, o) {
   return g;
 }
 
+/** distance down the arm */
+const along = (f, x, y, z) => { const ax = Math.abs(x), S = f.S, E = f.J.farmL, a1 = (ax - S.x) * f.d1.x + (y - S.y) * f.d1.y + (z - S.z) * f.d1.z; return a1 < f.L1 ? a1 : f.L1 + (ax - E.x) * f.d2.x + (y - E.y) * f.d2.y + (z - E.z) * f.d2.z; };
+/** the garment let out over what is under it: same cloth, its own positions */
+function eased(g, pos) {
+  const P = g.attributes.position.array; let big = 0; for (let i = 0; i < P.length; i++) big = Math.max(big, Math.abs(P[i] - pos[i])); if (big < 2e-4) return g;
+  const o = new THREE.BufferGeometry(); for (const k in g.attributes) o.setAttribute(k, g.attributes[k]); o.setIndex(g.index); o.setAttribute('position', new THREE.BufferAttribute(pos, 3)); o.boundingSphere = g.boundingSphere;
+  if (big > 0.002) { o.deleteAttribute('normal'); weldNormals(o); } return o;
+}
+
 /** index with the triangles hidden by outer layers left out */
 function visible(geo, f, tests) {
   const P = geo.attributes.position.array, part = geo.attributes.aPart?.array, n = P.length / 3, hid = new Uint8Array(n), I = geo.index.array;
   for (let i = 0; i < n; i++) {
     const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; let A = 0, arm = false;
-    if (part ? part[i] > 0.5 && part[i] < 2.5 : Math.abs(x) > f.S.x + Math.max(0, f.armpit - y) * 0.2 && y > f.crotch - 0.12) { arm = true; const ax = Math.abs(x), S = f.S, E = f.J.farmL, a1 = (ax - S.x) * f.d1.x + (y - S.y) * f.d1.y + (z - S.z) * f.d1.z; A = a1 < f.L1 ? a1 : f.L1 + (ax - E.x) * f.d2.x + (y - E.y) * f.d2.y + (z - E.z) * f.d2.z; }
+    if (part ? part[i] > 0.5 && part[i] < 2.5 : Math.abs(x) > f.S.x + Math.max(0, f.armpit - y) * 0.2 && y > f.crotch - 0.12) { arm = true; A = along(f, x, y, z); }
     for (const t of tests) if (t(x, y, z, A, arm)) { hid[i] = 1; break; }
   }
   const out = []; for (let t = 0; t < I.length; t += 3) if (!(hid[I[t]] && hid[I[t + 1]] && hid[I[t + 2]])) out.push(I[t], I[t + 1], I[t + 2]);
@@ -86,8 +95,8 @@ export class Avatar {
   /** items: garment specs (see catalog). Options per item: open, tuck, roll, openAmt. */
   setOutfit(items) {
     this.items = items = items.filter(Boolean);
-    for (const m of this.meshes) { this.group.remove(m); if (m.geometry.userData.own) m.geometry.dispose(); m.material.dispose(); } this.meshes = [];
-    for (const d of this.drapes) d.tex.dispose(); this.drapes = [];
+    for (const m of this.meshes) { this.group.remove(m); if (m.geometry.userData.own) m.geometry.dispose(); m.material.dispose(); m.customDepthMaterial?.dispose(); } this.meshes = [];
+    for (const d of this.drapes) d.dispose(); this.drapes = [];
     for (const a of this.acc) a.obj.removeFromParent(); this.acc = [];
     const b = this.look.build, f = this.form, fine = this.fine, cloth = items.filter((s) => s.kind in ORDER).map((s) => ({ s, o: s.bib ? 2.5 : ORDER[s.kind] }));
     const top = cloth.find((c) => c.s.kind === 'top'), bot = cloth.find((c) => c.o === 1 || c.s.bib), coat = cloth.find((c) => c.s.kind === 'coat'), dress = cloth.find((c) => c.s.kind === 'dress');
@@ -101,22 +110,28 @@ export class Avatar {
     cloth.forEach((c, i) => {
       let s = c.s; if (coat && c !== coat && (c === top || c === dress)) s = { ...s, fit: Math.min(s.fit ?? 0.4, Math.max(0.05, (coat.s.fit ?? 0.5) - 0.3)), slvW: Math.min(s.slvW ?? 0.3, 0.2), slvShape: s.slvShape === 'puff' || s.slvShape === 'balloon' || s.slvShape === 'bell' ? 'straight' : s.slvShape, cinch: 0, size: 2 };
       if (bot?.s.kind === 'legs' && (c === coat || (c === top && !top.s.tuck))) { const q = bot.s, l = { wide: 0.95, baggy: 1, jogger: 0.75, straight: 0.5, shorts: 0.7 }[q.legShape || 'straight'] || 0; s = { ...s, over: (0.011 + 0.021 * clamp(l + ((q.fit ?? 0.4) - 0.4) * 0.5)) * (c === coat && top && !top.s.tuck ? 1.25 : 1) }; }
+      if (c === coat && !c.s.hood && (top || dress)?.s.hood) s = { ...s, under: 1 };
       if (c === top && bot && top.s.tuck) s = { ...s, fit: Math.min(s.fit ?? 0.4, 0.55), cinch: 0 };
       layers.push({ s, g: cut(s, b, { fine, layer: i + 1, tuck: c === top && bot && !!top.s.tuck }), main: c === main });
     });
     // hide what is covered
+    const shells = new Shells(f), sims = [];
     layers.forEach((l, i) => {
       if (!l.g.geometry) return;
       const over = layers.slice(i + 1).map((q) => q.g.covers).filter(Boolean), bt = layers.slice(i + 1).find((q) => q.g.coversTop);
       if (bt && l.g.tuck !== false && ORDER[l.s.kind] === 2) { const y = bt.g.coversTop - 0.03; over.push((x, yy, z, A, arm) => !arm && yy < y); }
-      const geo = over.length ? visible(l.g.geometry, f, over) : l.g.geometry; geo.userData.own = geo !== l.g.geometry;
-      if (!geo.index.count) return;
-      const mat = clothMaterial(l.s), U = mat.userData.U, m = this.skinned(geo, mat); m.userData.spec = l.s; this.meshes.push(m);
-      U.uJy.value.set(f.armpit, l.g.tube ? l.g.tube.y0 - l.g.tube.y1 : 0.5); m.userData.loose = i < 2 ? 0 : clamp((l.s.fit ?? 0.4) * 1.1) * (l.s.stiff ? 0.4 : 1);
-      if (l.s.art) setArt(mat, l.s, f);
-      if (l.s.fur) { const fm = this.skinned(furGeometry(l.g.geometry, l.s.fur, fine ? 14 : 8), furMaterial(mat, l.s), false); fm.userData.fur = true; this.meshes.push(fm); }
-      if (l.g.tube && this.simOn) { const d = new Drape(l.g.tube, f, { stiff: l.s.stiff ? 0.9 : l.s.pleats ? 0.6 : 0.32, open: !!(l.s.open && l.s.openAmt) }); U.uSim.value = d.tex; U.uSimR.value = d.R; d.U = U; this.drapes.push(d); }
+      const full = l.g.geometry, sim = i > 1 && this.simOn, W = sim ? weave(full, fine ? 0.05 : 0.085) : null; if (W && !full.attributes.aN) { full.setAttribute('aN', W.aN); full.setAttribute('aNw', W.aNw); }
+      const pos = i > 1 ? shells.fit(full, l.s, 0.004 + (l.s.thick ?? 0.4) * 0.004) : full.attributes.position.array, base = eased(full, pos), geo = over.length ? visible(base, f, over) : base; geo.userData.own = geo !== full;
+      if (geo.index.count) {
+        const mat = clothMaterial(l.s), U = mat.userData.U, m = this.skinned(geo, mat); m.userData.spec = l.s; this.meshes.push(m); U.uLay.value = i > 1 ? i - 1 : 0.4;
+        U.uJy.value.set(f.armpit, l.g.tube ? l.g.tube.y0 - l.g.tube.y1 : 0.5); m.userData.loose = i < 2 ? 0 : clamp((l.s.fit ?? 0.4) * 1.1) * (l.s.stiff ? 0.4 : 1);
+        if (l.s.art) setArt(mat, l.s, f);
+        if (l.s.fur) { const fg = furGeometry(base, l.s.fur, fine ? 14 : 8), fm = this.skinned(fg, furMaterial(mat, l.s), false); fg.userData.own = base !== full; fm.userData.fur = true; this.meshes.push(fm); }
+        if (sim) { const c = new Cloth({ geo: full, pos, spec: l.s, f, W, under: shells.snap(), room: (...a) => shells.room(...a), covered: over.length ? (x, y, z, arm) => { const A = arm ? along(f, x, y, z) : 0; return over.some((t) => t(x, y, z, A, arm)); } : null, stiff: l.s.stiff ? 0.8 : l.s.pleats ? 0.3 : 0, top: l.g.tube?.y0 }); U.uSim.value = c.tex; c.U = U; sims.push(c); this.drapes.push(c); if (this.shadow) m.customDepthMaterial = clothShadow(U); }
+      }
+      if (i > 1) shells.add(pos, full, l.s);
     });
+    for (const c of sims) c.trunk = shells.wide.c;
     // skin under clothes and shoes
     const shoes = items.find((s) => s.kind === 'shoes'), tests = layers.map((l) => l.g.covers).filter(Boolean), ay = f.ankle * 0.86;
     if (shoes) tests.push((x, y) => y < ay);
@@ -185,8 +200,10 @@ export class Avatar {
     if (this.hair) this.hair.material.userData.U.uSway.value.copy(this.hs);
     for (const m of this.meshes) { const U = m.material.userData.U; if (U?.uJig) U.uJig.value.copy(this.jig).multiplyScalar(m.userData.loose || 0); }
     if (this.drapes.length) {
-      for (let i = 0; i < 5; i++) for (const b of [[BI.hips], [BI.spine], [BI.thighL, BI.thighR], [BI.shinL, BI.shinR], []][i]) this.sk[b].multiplyMatrices(_m, r.bones[b].matrixWorld).multiply(r.skeleton.boneInverses[b]);
-      for (const d of this.drapes) { if (jumped) d.fresh = true; if (sim || d.fresh) { d.step(sim ? dt : 0.016, this.sk, jumped ? null : move, W); d.U.uSimOn.value = 1; } }
+      const need = (this._need ||= new Set([BI.hips, BI.spine, BI.chest, BI.thighL, BI.thighR, BI.shinL, BI.shinR])); for (const d of this.drapes) for (const q of d.bones) need.add(q);
+      for (const q of need) this.sk[q].multiplyMatrices(_m, r.bones[q].matrixWorld).multiply(r.skeleton.boneInverses[q]);
+      const iv = (this._iv ||= []); for (const q of [BI.hips, BI.spine, BI.chest, BI.thighL, BI.thighR, BI.shinL, BI.shinR]) (iv[q] ||= new THREE.Matrix4()).copy(this.sk[q]).invert();
+      for (const d of this.drapes) { if (jumped) d.fresh = true; if (sim || d.fresh) { d.step(sim ? dt : 0.017, this.sk, iv, jumped ? null : move, W); d.U.uSimOn.value = d.live ? 1 : 0; } }
     }
     for (const a of this.acc) a.update?.(dt, this, acc);
     this.fresh = false;
