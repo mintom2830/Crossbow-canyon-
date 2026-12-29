@@ -152,7 +152,7 @@ export function mapPhoto(out, spec, f) {
   const row = (T, y) => { const l = clamp((y - y0) / R, 0, H - 1.01), i = l | 0; return lerp(T[i], T[i + 1], l - i); };
   if (cuff > 8) cuff = hem;
   const pitY = up ? (L.off ? f.armpit - 0.02 : f.armpit - 0.005 - 0.03 * clamp(spec.fit ?? 0.4)) : f.crotch, gp = [row(B[1], pitY), row(B[0], pitY)];
-  const ph = new Float32Array(n * 4), w = new Float32Array(n), IN = 0.965;
+  const ph = new Float32Array(n * 4), w = new Float32Array(n), IN = 0.94;
   const wide = meta.g[code].w, tall = meta.g[code].h;
   for (const back of [0, 1]) {
     const o = outline(code, back), mir = back ? -1 : 1, sm = L.slv > 0 && slv;

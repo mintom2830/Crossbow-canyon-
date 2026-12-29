@@ -38,45 +38,52 @@ class Field {
   }
   /** widened by one cell and softened, so that nothing slips between the samples */
   wide(times = 1) {
-    const { n, m } = this, o = new Field(n, m); let s = this.a, d = o.a;
-    for (let j = 0; j < n; j++) for (let i = 0; i < m; i++) { let v = 0; for (let b = -1; b <= 1; b++) { const J = j + b; if (J < 0 || J >= n) continue; for (let c = -1; c <= 1; c++) v = Math.max(v, s[J * m + ((i + c + m) % m)]); } d[j * m + i] = v; }
-    for (let t = 0; t < times; t++) { s = d.slice(); for (let j = 0; j < n; j++) for (let i = 0; i < m; i++) { let v = 0, w = 0; for (let b = -1; b <= 1; b++) { const J = clamp(j + b, 0, n - 1); for (let c = -1; c <= 1; c++) { const q = s[J * m + ((i + c + m) % m)], k = (b ? 1 : 2) * (c ? 1 : 2); if (q > 0 || !this.zero) { v += q * k; w += k; } } } d[j * m + i] = w ? v / w : 0; } }
+    const { n, m } = this, N = n * m, o = new Field(n, m), t = new Float32Array(N), d = o.a, a = this.a;
+    for (let j = 0; j < n; j++) { const q = j * m; for (let i = 0; i < m; i++) { const l = a[q + (i ? i - 1 : m - 1)], r = a[q + (i < m - 1 ? i + 1 : 0)], c = a[q + i]; t[q + i] = l > c ? (l > r ? l : r) : c > r ? c : r; } }
+    for (let i = 0; i < N; i++) { let v = t[i]; if (i >= m && t[i - m] > v) v = t[i - m]; if (i < N - m && t[i + m] > v) v = t[i + m]; d[i] = v; }
+    for (let k = 0; k < times; k++) {
+      for (let j = 0; j < n; j++) { const q = j * m; for (let i = 0; i < m; i++) t[q + i] = (d[q + (i ? i - 1 : m - 1)] + d[q + (i < m - 1 ? i + 1 : 0)] + 2 * d[q + i]) / 4; }
+      for (let i = 0; i < N; i++) d[i] = (t[i < m ? i : i - m] + t[i >= N - m ? i : i + m] + 2 * t[i]) / 4;
+    }
     return o;
   }
   at(u, v) { const { n, m, a } = this, y = clamp(v / CM, 0, n - 1.001), x = ((((u / TAU) * m) % m) + m) % m, j = y | 0, i = x | 0, fy = y - j, fx = x - i, i1 = (i + 1) % m, p = j * m, q = p + m; return (a[p + i] * (1 - fx) + a[p + i1] * fx) * (1 - fy) + (a[q + i] * (1 - fx) + a[q + i1] * fx) * fy; }
 }
-const fields = () => { const o = { c: new Field(YN, TH), l: new Field(YN, TH), r: new Field(YN, TH), al: new Field(AN, PH), ar: new Field(AN, PH) }; return o; };
-const KEYS = ['c', 'l', 'r', 'al', 'ar'];
+const fields = () => { const o = { c: new Field(YN, TH), l: new Field(YN, TH), r: new Field(YN, TH), al: new Field(AN, PH), ar: new Field(AN, PH), h: new Field(60, 160) }; return o; };
+const KEYS = ['c', 'l', 'r', 'al', 'ar', 'h']; // h looks down on the shoulders
 
-/** draws a surface into the five views. part: which vertices are sleeve; legs: whether it splits below the crotch */
+const e3 = (q, o, P, i) => { q[o] = P[i * 3] * 4; q[o + 1] = P[i * 3 + 2] + 0.3; q[o + 2] = P[i * 3 + 1] - 0.9; };
+/** draws a surface into the views. part: which vertices are sleeve; legs: whether it splits below the crotch */
 function paint(F, f, P, I, part, legs, keep, both) {
   const n = P.length / 3, A = paint, cap = (A.n || 0) < n ? ((A.n = n), (A.c = new Float32Array(n * 3)), (A.g = new Float32Array(n * 3)), (A.s = new Int8Array(n))) : 0, { c, g, s } = A, cr = f.crotch - 0.004; void cap;
   for (let i = 0; i < n; i++) { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], a = part ? part[i] > 0.5 && part[i] < 2.5 : f.arm[i], sd = x >= 0 ? 1 : -1; let k = 0; if (a) { arm(f, x, y, z, sd); g[i * 3] = pt.u; g[i * 3 + 1] = pt.v; g[i * 3 + 2] = pt.r; k = sd > 0 ? 3 : 4; } else { mid(f, x, y, z); c[i * 3] = pt.u; c[i * 3 + 1] = pt.v; c[i * 3 + 2] = pt.r; if (legs && y < cr + 0.05) { leg(f, x, y, z, sd); g[i * 3] = pt.u; g[i * 3 + 1] = pt.v; g[i * 3 + 2] = pt.r; k = sd > 0 ? 1 : 2; } } s[i] = k; }
   const q = new Float32Array(9), put = (T, W, a, b, d) => { for (let e = 0; e < 3; e++) { q[e] = W[a * 3 + e]; q[3 + e] = W[b * 3 + e]; q[6 + e] = W[d * 3 + e]; } T.tri(q, keep); };
-  for (let t = 0; t < I.length; t += 3) { const a = I[t], b = I[t + 1], d = I[t + 2]; if (part && (Math.abs(part[a]) > 2.5 || part[a] === 0.25)) continue; const k = s[a]; if (k === s[b] && k === s[d] && k) put(F[KEYS[k]], g, a, b, d); if (k < 3 && s[b] < 3 && s[d] < 3 && (both || !k || k !== s[b])) put(F.c, c, a, b, d); }
+  for (let t = 0; t < I.length; t += 3) { const a = I[t], b = I[t + 1], d = I[t + 2]; if (part && (Math.abs(part[a]) > 2.5 || part[a] === 0.25)) continue; const k = s[a]; if (k === s[b] && k === s[d] && k) put(F[KEYS[k]], g, a, b, d); if (P[a * 3 + 1] > f.bust && P[b * 3 + 1] > f.bust && P[d * 3 + 1] > f.bust) { const x0 = P[a * 3], y0 = P[a * 3 + 1], z0 = P[a * 3 + 2], ux = P[b * 3] - x0, uy = P[b * 3 + 1] - y0, uz = P[b * 3 + 2] - z0, vx = P[d * 3] - x0, vy = P[d * 3 + 1] - y0, vz = P[d * 3 + 2] - z0, X = uy * vz - uz * vy, Y = uz * vx - ux * vz, Z = ux * vy - uy * vx; if (Y > 0.45 * Math.hypot(X, Y, Z)) { e3(q, 0, P, a); e3(q, 3, P, b); e3(q, 6, P, d); F.h.tri(q, keep); } }
+    if (k < 3 && s[b] < 3 && s[d] < 3 && (both || !k || k !== s[b])) put(F.c, c, a, b, d); }
 }
 
 export class Shells {
   constructor(f) { this.f = f; let b = f.shells; if (!b) { b = fields(); paint(b, f, f.P, f.tris, null, true, 1, true); f.shells = b; } this.F = Object.fromEntries(KEYS.map((k) => [k, b[k].clone()])); this.W = null; }
-  get wide() { return (this.W ||= Object.fromEntries(KEYS.map((k) => [k, this.F[k].wide(1)]))); }
+  get wide() { return (this.W ||= Object.fromEntries(KEYS.map((k) => [k, k === 'h' ? this.F[k] : this.F[k].wide(1)]))); }
   /** lets a garment out until it clears what is under it. Returns its new positions and leaves the shells as they were. */
   fit(geo, spec, eps = 0.0045) {
-    const f = this.f, P = geo.attributes.position.array, part = geo.attributes.aPart.array, I = geo.index.array, n = part.length, legs = spec.kind === 'legs', U = this.wide, own = fields(); for (const k of KEYS) own[k].zero = true;
-    paint(own, f, P, I, part, legs, -1, false); const D = {}; let any = false;
-    for (const k of KEYS) { const d = new Field(own[k].n, own[k].m), a = own[k].a, b = U[k].a; for (let i = 0; i < a.length; i++) if (a[i] > 0 && b[i] > 0) { const q = b[i] + eps - a[i]; if (q > 0) { d.a[i] = Math.min(q, 0.09); any = true; } } D[k] = d.wide(2); }
+    const f = this.f, P = geo.attributes.position.array, part = geo.attributes.aPart.array, I = geo.index.array, n = part.length, legs = spec.kind === 'legs', U = this.wide, own = fields(), use = legs ? ['c', 'l', 'r'] : spec.kind === 'skirt' || !(spec.slv > 0) ? ['c', 'h'] : ['c', 'al', 'ar', 'h'], nr = geo.attributes.normal.array;
+    paint(own, f, P, I, part, legs, -1, false); const D = { ...own }; let any = false;
+    for (const k of KEYS) if (!use.includes(k)) D[k] = new Field(own[k].n, own[k].m); for (const k of use) { if (k === 'h' && !this.worn) { D[k] = new Field(own[k].n, own[k].m); continue; } const d = new Field(own[k].n, own[k].m), a = own[k].a, b = U[k].a; for (let i = 0; i < a.length; i++) if (a[i] > 0 && b[i] > 0) { const q = b[i] + (k === 'h' ? 0.002 : eps) - a[i]; if (q > 0) { d.a[i] = Math.min(q, 0.09); any = true; } } if (k === 'c' && spec.kind !== 'legs') for (let j = Math.min(YN - 2, Math.round(f.hip / CM)); j >= 0; j--) for (let i = 0; i < TH; i++) { const q = d.a[(j + 1) * TH + i] * 0.985; if (own[k].a[j * TH + i] > 0 && d.a[j * TH + i] < q) d.a[j * TH + i] = q; } D[k] = d.wide(2); }
     const out = P.slice(); if (!any) return out;
     for (let i = 0; i < n; i++) {
       const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], sd = x >= 0 ? 1 : -1; let k = 0, dx = 0, dy = 0, dz = 0;
       if (part[i] > 0.5 && part[i] < 2.5) { arm(f, x, y, z, sd); k = D[sd > 0 ? 'al' : 'ar'].at(pt.u, pt.v) * smooth(0.05, 0.12, pt.v); dx = pt.dx * k; dy = pt.dy * k; dz = pt.dz * k; } else {
         const w = legs ? smooth(f.crotch + 0.03, f.crotch - 0.05, y) : 0; mid(f, x, y, z); k = D.c.at(pt.u, pt.v) * (1 - w) * smooth(f.S.y + 0.01, f.bust + 0.03, y); dx = pt.dx * k; dz = pt.dz * k; if (w) { leg(f, x, y, z, sd); k = D[sd > 0 ? 'l' : 'r'].at(pt.u, pt.v) * w; dx += pt.dx * k; dz += pt.dz * k; if ((x + dx) * sd < 0.003) dx = 0.003 * sd - x; }
       }
+      if (!legs && y > f.bust && nr[i * 3 + 1] > 0.1) dy += Math.min(0.05, D.h.at(x * 4, z + 0.3)) * smooth(0.15, 0.5, nr[i * 3 + 1]) * smooth(f.bust, f.armpit, y);
       out[i * 3] = x + dx; out[i * 3 + 1] = y + dy; out[i * 3 + 2] = z + dz;
     }
     return out;
   }
   /** room between a point of a garment and whatever is under it */
   room(x, y, z, sleeve, legs) { const f = this.f, W = this.wide, sd = x >= 0 ? 1 : -1; if (sleeve) { arm(f, x, y, z, sd); return pt.r - W[sd > 0 ? 'al' : 'ar'].at(pt.u, pt.v); } if (legs && y < f.crotch) { leg(f, x, y, z, sd); return pt.r - W[sd > 0 ? 'l' : 'r'].at(pt.u, pt.v); } mid(f, x, y, z); return pt.r - W.c.at(pt.u, pt.v); }
-  add(P, geo, spec) { paint(this.F, this.f, P, geo.index.array, geo.attributes.aPart.array, spec.kind === 'legs', 1, true); this.W = null; }
+  add(P, geo, spec) { if (spec.kind !== 'legs' && spec.kind !== 'skirt') this.worn = true; paint(this.F, this.f, P, geo.index.array, geo.attributes.aPart.array, spec.kind === 'legs', 1, true); this.W = null; }
   /** a frozen copy for cloth to press against */
   snap() { const w = this.wide; return w; }
 }
@@ -86,15 +93,15 @@ export class Shells {
 export function weave(geo, s) {
   const key = 'w' + s; if (geo.userData[key]) return geo.userData[key];
   const P = geo.attributes.position.array, I = geo.index.array, n = P.length / 3, id = new Int32Array(n), first = [], M = new Map();
-  for (let i = 0; i < n; i++) { const k = Math.round(P[i * 3] * 1e4) + ',' + Math.round(P[i * 3 + 1] * 1e4) + ',' + Math.round(P[i * 3 + 2] * 1e4); let q = M.get(k); if (q === undefined) { M.set(k, (q = first.length)); first.push(i); } id[i] = q; }
-  const m = first.length, X = (i) => first[i] * 3, dist = (a, b) => Math.hypot(P[X(a)] - P[X(b)], P[X(a) + 1] - P[X(b) + 1], P[X(a) + 2] - P[X(b) + 2]), adj = Array.from({ length: m }, () => []), seen = new Set();
+  for (let i = 0; i < n; i++) { const k = ((Math.round(P[i * 3] * 1e4) + 32768) * 65536 + Math.round(P[i * 3 + 1] * 1e4) + 4096) * 65536 + Math.round(P[i * 3 + 2] * 1e4) + 32768; let q = M.get(k); if (q === undefined) { M.set(k, (q = first.length)); first.push(i); } id[i] = q; }
+  const m = first.length, X = (i) => first[i] * 3, dist = (a, b) => { const p = first[a] * 3, q = first[b] * 3, x = P[p] - P[q], y = P[p + 1] - P[q + 1], z = P[p + 2] - P[q + 2]; return Math.sqrt(x * x + y * y + z * z); }, adj = Array.from({ length: m }, () => []), seen = new Set();
   const link = (a, b) => { if (a === b) return; const k = a < b ? a * m + b : b * m + a; if (seen.has(k)) return; seen.add(k); const d = dist(a, b); adj[a].push(b, d); adj[b].push(a, d); };
   for (let t = 0; t < I.length; t += 3) { const a = id[I[t]], b = id[I[t + 1]], c = id[I[t + 2]]; link(a, b); link(b, c); link(c, a); }
   // loose parts: a skirt hung from a bodice is joined up, buttons and pockets ride on the cloth below
   const comp = new Int32Array(m).fill(-1), size = []; for (let i = 0; i < m; i++) { if (comp[i] >= 0) continue; const c = size.length, st = [i]; comp[i] = c; let k = 0; while (st.length) { const a = st.pop(); k++; for (let e = 0; e < adj[a].length; e += 2) if (comp[adj[a][e]] < 0) { comp[adj[a][e]] = c; st.push(adj[a][e]); } } size.push(k); }
-  const big = size.map((k) => k > Math.max(60, m * 0.06)), cell = new Map(), G = 0.03, ck = (x, y, z) => Math.floor(x / G) + ',' + Math.floor(y / G) + ',' + Math.floor(z / G); for (let i = 0; i < m; i++) if (big[comp[i]]) { const k = ck(P[X(i)], P[X(i) + 1], P[X(i) + 2]); (cell.get(k) || cell.set(k, []).get(k)).push(i); }
+  const big = size.map((k) => k > Math.max(60, m * 0.06)), many = big.filter(Boolean).length > 1, cell = new Map(), G = 0.03, ck = (x, y, z) => ((Math.floor(x / G) + 512) * 1024 + Math.floor(y / G) + 64) * 1024 + Math.floor(z / G) + 512; for (let i = 0; i < m; i++) if (big[comp[i]]) { const k = ck(P[X(i)], P[X(i) + 1], P[X(i) + 2]); (cell.get(k) || cell.set(k, []).get(k)).push(i); }
   const near = (i, ok, R = 0.045) => { let b = -1, bd = R; const x = P[X(i)], y = P[X(i) + 1], z = P[X(i) + 2]; for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) for (let e = -1; e <= 1; e++) for (const j of cell.get(ck(x + a * G, y + c * G, z + e * G)) || []) { if (!ok(j)) continue; const d = dist(i, j); if (d < bd) { bd = d; b = j; } } return b; };
-  const pr = geo.attributes.aPart.array, hg = new Uint8Array(m); for (let i = 0; i < n; i++) if (pr[i] < -0.5 && pr[i] > -1.5) hg[id[i]] = 1; const hung = (i) => hg[i], joins = []; for (let i = 0; i < m; i++) if (big[comp[i]]) { if (hung(i)) { const x = P[X(i)], y = P[X(i) + 1], z = P[X(i) + 2]; for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) for (let e = -1; e <= 1; e++) for (const j of cell.get(ck(x + a * G, y + c * G, z + e * G)) || []) if (!hung(j) && dist(i, j) < 0.034) joins.push([i, j]); } else { const j = near(i, (q) => comp[q] !== comp[i], 0.013); if (j >= 0) joins.push([i, j]); } } for (const [a, b] of joins) link(a, b);
+  const pr = geo.attributes.aPart.array, hg = new Uint8Array(m); for (let i = 0; i < n; i++) if (pr[i] < -0.5 && pr[i] > -1.5) hg[id[i]] = 1; const hung = (i) => hg[i], joins = []; for (let i = 0; i < m; i++) if (big[comp[i]]) { if (hung(i)) { const x = P[X(i)], y = P[X(i) + 1], z = P[X(i) + 2]; for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) for (let e = -1; e <= 1; e++) for (const j of cell.get(ck(x + a * G, y + c * G, z + e * G)) || []) if (!hung(j) && dist(i, j) < 0.034) joins.push([i, j]); } else if (many) { const j = near(i, (q) => comp[q] !== comp[i], 0.013); if (j >= 0) joins.push([i, j]); } } for (const [a, b] of joins) link(a, b);
   const rides = new Map(); for (let i = 0; i < m; i++) if (!big[comp[i]]) { const j = near(i, () => true); if (j >= 0) rides.set(i, j); }
   // spread the points
   const R = s * 1.9, best = new Float32Array(m).fill(9), nodes = [], got = Array.from({ length: m }, () => []), dd = new Float32Array(m).fill(9), links = [], nodeOf = new Int32Array(m).fill(-1);
@@ -114,17 +121,17 @@ const half = THREE.DataUtils.toHalfFloat;
 export class Cloth {
   /** o: {geo, pos, spec, f, W: weave, under: views of every layer below, room(x,y,z,...), covered(x,y,z,A,arm), stiff} */
   constructor(o) {
-    const { geo, pos, spec, f, W } = o, n = (this.n = W.n), si = geo.attributes.skinIndex.array, sw = geo.attributes.skinWeight.array, part = geo.attributes.aPart.array, nr = geo.attributes.normal.array; this.f = f; this.W = W; this.under = o.under; this.legs = spec.kind === 'legs';
-    this.rest = new Float32Array(n * 3); this.nor = new Float32Array(n * 3); this.b = new Uint8Array(n * 4); this.w = new Float32Array(n * 4); this.mob = new Float32Array(n); this.max = new Float32Array(n); this.back = new Float32Array(n); this.cls = new Uint8Array(n); // 0 trunk, 1 hanging free, 2/3 leg, 4/5 sleeve
+    const { geo, pos, spec, f, W } = o, n = (this.n = W.n), si = geo.attributes.skinIndex.array, sw = geo.attributes.skinWeight.array, part = geo.attributes.aPart.array, nr = geo.attributes.normal.array; this.f = f; this.W = W; this.under = o.under; this.legs = spec.kind === 'legs'; this.gap = spec.kind === 'coat' ? 0.013 : 0.009;
+    this.rest = new Float32Array(n * 3); this.nor = new Float32Array(n * 3); this.b = new Uint8Array(n * 4); this.w = new Float32Array(n * 4); this.mob = new Float32Array(n); this.max = new Float32Array(n); this.back = new Float32Array(n); this.cls = new Uint8Array(n); this.dir = new Float32Array(n * 2); // 0 trunk, 1 hanging free, 2/3 leg, 4/5 sleeve
     const yFree = Math.min(f.crotch + 0.09, 9), hem = o.hemY, stiff = o.stiff || 0; const bones = new Set();
     for (let i = 0; i < n; i++) {
       const v = W.nodes[i], x = pos[v * 3], y = pos[v * 3 + 1], z = pos[v * 3 + 2], slv = part[v] > 0.5 && part[v] < 2.5, tube = part[v] < -0.5; this.rest.set([x, y, z], i * 3); this.nor.set([nr[v * 3], nr[v * 3 + 1], nr[v * 3 + 2]], i * 3);
       for (let k = 0; k < 4; k++) { this.b[i * 4 + k] = si[v * 4 + k]; this.w[i * 4 + k] = sw[v * 4 + k] / 255; if (sw[v * 4 + k]) bones.add(si[v * 4 + k]); }
       const sd = x >= 0 ? 1 : -1, g = Math.max(0, o.room(x, y, z, slv, this.legs)); let m = smooth(0.004, 0.034, g), d = g * 0.85, c = 0;
-      if (slv) { c = sd > 0 ? 4 : 5; arm(f, x, y, z, sd); m *= smooth(0.05, 0.16, pt.v); d = Math.min(d * m + 0.004 * m, 0.05); } else if (this.legs && y < f.crotch) { c = sd > 0 ? 2 : 3; m *= smooth(f.crotch, f.crotch - 0.14, y); d = Math.min(d * m, 0.045); } else if (tube) { const drop = Math.max(0, (o.top ?? yFree) - y); c = 1; m = Math.max(m * 0.8, smooth(0, 0.16, drop)) * smooth(0, 0.05, drop + 0.01); d = 0.012 + drop * 0.75; } else { m *= smooth(f.bust + 0.02, f.waist + 0.04, y) * 0.8; d = Math.min(d * m, 0.03); }
+      if (slv) { c = sd > 0 ? 4 : 5; arm(f, x, y, z, sd); m *= smooth(0.05, 0.16, pt.v); d = Math.min(d * m + 0.004 * m, 0.05); } else if (this.legs && y < f.crotch) { c = sd > 0 ? 2 : 3; m *= smooth(f.crotch, f.crotch - 0.14, y); d = Math.min(d * m, 0.045); } else if (tube) { const drop = Math.max(0, (o.top ?? yFree) - y); c = 1; m = Math.max(m * 0.8, smooth(0, 0.16, drop)) * smooth(0, 0.05, drop + 0.01); d = 0.014 + drop * 1.05; } else { m *= smooth(f.bust + 0.02, f.waist + 0.04, y) * 0.8; d = Math.min(d * m, 0.03); }
       if (o.covered?.(x, y, z, slv)) { m *= 0.15; d *= 0.25; }
       if (stiff) { m *= 1 - stiff * 0.55; d *= 1 - stiff * 0.4; } if (hem !== undefined && !slv && y < hem) d = Math.min(d, 0.02);
-      this.mob[i] = m; this.max[i] = d; this.back[i] = Math.max(0, g - 0.0035) * 0.9; this.cls[i] = c;
+      this.mob[i] = m; this.max[i] = d; this.back[i] = Math.max(0, g - 0.0035) * 0.9; this.cls[i] = c; { const q = z - f.zc(y), r = Math.hypot(x, q) || 1; this.dir[i * 2] = x / r; this.dir[i * 2 + 1] = q / r; }
     }
     this.bones = [...bones]; const L = W.links, e = (this.len = new Float32Array(L.length / 2)); for (let i = 0; i < e.length; i++) { const a = L[i * 2] * 3, b = L[i * 2 + 1] * 3, r = this.rest; e[i] = Math.hypot(r[a] - r[b], r[a + 1] - r[b + 1], r[a + 2] - r[b + 2]); }
     this.p = new Float32Array(n * 3); this.q = new Float32Array(n * 3); this.t = new Float32Array(n * 3); this.tn = new Float32Array(n * 3); this.g = new Float32Array(n * 3); this.k = new Float32Array(n);
@@ -169,9 +176,16 @@ export class Cloth {
       const a = tn[o], b = tn[o + 1], d = tn[o + 2], h = x * a + y * b + z * d, lim = c === 1 ? -Math.max(back[i], 0.05) : -back[i]; if (h < lim) { x += a * (lim - h); y += b * (lim - h); z += d * (lim - h); }
       p[o] = t[o] + x; p[o + 1] = t[o + 1] + y; p[o + 2] = t[o + 2] + z;
       if (c === 1) { // hanging cloth meets the legs, dressed as they are, and the hips
-        for (let s = 1; s >= -1; s -= 2) { const T = s > 0 ? BI.thighL : BI.thighR, S = s > 0 ? BI.shinL : BI.shinR, Fd = under[s > 0 ? 'l' : 'r']; this.out1(o, inv[T], sk[T], Fd, s, kn - 0.03, cr + 0.02, 1); this.out1(o, inv[S], sk[S], Fd, s, 0.05, kn + 0.03, 1); } this.out1(o, inv[BI.hips], sk[BI.hips], under.c, 0, cr - 0.02, f.waist + 0.05, 1); if (p[o + 1] < 0.012) p[o + 1] = 0.012;
+        for (let s = 1; s >= -1; s -= 2) { const T = s > 0 ? BI.thighL : BI.thighR, S = s > 0 ? BI.shinL : BI.shinR, Fd = under[s > 0 ? 'l' : 'r']; this.clear(i, inv[T], Fd, s, kn - 0.03, cr + 0.03); this.clear(i, inv[S], Fd, s, -0.03, kn + 0.03); } this.out1(o, inv[BI.hips], sk[BI.hips], under.c, 0, cr - 0.02, f.waist + 0.05, 1); if (p[o + 1] < 0.012) p[o + 1] = 0.012;
       } else if (c > 3) { this.out1(o, inv[BI.spine], sk[BI.spine], this.trunk || under.c, 0, f.hip - 0.02, f.waist + 0.06, 0.7); this.out1(o, inv[BI.chest], sk[BI.chest], this.trunk || under.c, 0, f.waist, f.armpit - 0.05, 0.7); } else if (c === 2 || c === 3) { const e = inv[BI.hips].elements, X = e[0] * p[o] + e[4] * p[o + 1] + e[8] * p[o + 2] + e[12], s = c === 2 ? 1 : -1; if (X * s < 0.002) { const k = 0.002 * s - X, m = sk[BI.hips].elements; p[o] += m[0] * k; p[o + 1] += m[1] * k; p[o + 2] += m[2] * k; } }
     } void last;
+  }
+  /** hanging cloth stays on its own side of a leg, however fast the leg swings */
+  clear(i, I, F, s, y0, y1) {
+    const p = this.p, o = i * 3, e = I.elements, X = p[o], Y = p[o + 1], Z = p[o + 2], y = e[1] * X + e[5] * Y + e[9] * Z + e[13]; if (y < y0 || y > y1) return; const f = this.f, x = (e[0] * X + e[4] * Y + e[8] * Z + e[12]) * s - f.lx(y), z = e[2] * X + e[6] * Y + e[10] * Z + e[14] - f.lz(y);
+    const a = this.dir[i * 2], b = this.dir[i * 2 + 1]; let dx = (e[0] * a + e[8] * b) * s, dz = e[2] * a + e[10] * b; const l = Math.hypot(dx, dz); if (l < 0.25) return; dx /= l; dz /= l;
+    const gap = this.gap, c = x * dx + z * dz, px = x - c * dx, pz = z - c * dz, w = Math.hypot(px, pz); let r = F.at(Math.atan2(dx, dz), y) + gap; if (w >= r) { if (w > 0.16) return; r = F.at(Math.atan2(px, pz), y) + gap; if (w >= r) return; } let h = Math.sqrt(r * r - w * w); r = F.at(Math.atan2(px + dx * h, pz + dz * h), y) + gap; if (w >= r) return; h = Math.sqrt(r * r - w * w);
+    const t = ((h - c) / l) * smooth(1, 0.86, w / r); if (t <= 0) return; p[o] += a * t; p[o + 2] += b * t;
   }
   out1(o, I, M, F, s, y0, y1, k) {
     const p = this.p, e = I.elements, X = p[o], Y = p[o + 1], Z = p[o + 2], y = e[1] * X + e[5] * Y + e[9] * Z + e[13]; if (y < y0 || y > y1) return; const x = e[0] * X + e[4] * Y + e[8] * Z + e[12], z = e[2] * X + e[6] * Y + e[10] * Z + e[14]; if (s) leg(this.f, x, y, z, s); else mid(this.f, x, y, z);
@@ -185,10 +199,10 @@ export class Cloth {
   dispose() { this.tex.dispose(); }
 }
 
-export const CLOTH_HEAD = `attribute vec4 aN; attribute vec4 aNw; uniform highp sampler2D uSim; uniform float uSimOn, uLay; uniform vec3 uJig; uniform vec2 uJy;
+export const CLOTH_HEAD = `attribute vec4 aN; attribute vec4 aNw; uniform highp sampler2D uSim; uniform float uSimOn, uLay, uHang; uniform vec3 uJig; uniform vec2 uJy;
 vec3 cl_at(int r){ return texelFetch(uSim, ivec2(int(aN.x+.5),r),0).xyz*aNw.x + texelFetch(uSim, ivec2(int(aN.y+.5),r),0).xyz*aNw.y + texelFetch(uSim, ivec2(int(aN.z+.5),r),0).xyz*aNw.z + texelFetch(uSim, ivec2(int(aN.w+.5),r),0).xyz*aNw.w; }`;
 export const CLOTH_NORMAL = `
 if (uSimOn > .5) objectNormal = normalize(objectNormal + cl_at(1));`;
 /** outer layers win the depth test when two cloths touch */
 export const CLOTH_DEPTH = `
-{ float ly = uLay + (aPart > .2 && aPart < .3 ? 2.6 : 0.); if (ly > .01 && transformedNormal.z > 0.) { vec4 cq = projectionMatrix * vec4(mvPosition.xy, mvPosition.z + ly * .0045, 1.); gl_Position.z = cq.z / cq.w * gl_Position.w; } }`;
+{ float ly = uLay + (aPart > .2 && aPart < .3 ? 2.6 : aPart < -.5 ? uHang : 0.); if (ly > .01 && transformedNormal.z > 0.) { vec4 cq = projectionMatrix * vec4(mvPosition.xy, mvPosition.z + ly * .0045, 1.); gl_Position.z = cq.z / cq.w * gl_Position.w; } }`;

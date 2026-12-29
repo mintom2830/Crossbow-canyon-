@@ -76,7 +76,7 @@ export function weldNormals(g) {
   const p = g.attributes.position.array, n = g.attributes.normal.array, map = new Map();
   const N = p.length / 3, first = new Int32Array(N);
   for (let i = 0; i < N; i++) {
-    const k = Math.round(p[i * 3] * 2e4) + ',' + Math.round(p[i * 3 + 1] * 2e4) + ',' + Math.round(p[i * 3 + 2] * 2e4);
+    const k = ((Math.round(p[i * 3] * 2e4) + 32768) * 65536 + Math.round(p[i * 3 + 1] * 2e4) + 4096) * 65536 + Math.round(p[i * 3 + 2] * 2e4) + 32768;
     const f = map.get(k);
     if (f === undefined) { map.set(k, i); first[i] = i; } else {
       first[i] = f;
@@ -109,7 +109,7 @@ export function proxyGeometry(name, build) {
   weldNormals(g);
   if (name.startsWith('shoe.')) { // the short sock inside each shoe is a separate piece: mark it so it can be coloured or left out
     const p = g.attributes.position.array, n = p.length / 3, I = g.index.array, par = Int32Array.from({ length: n }, (_, i) => i), top = new Map(), at = new Map(), find = (i) => { while (par[i] !== i) i = par[i] = par[par[i]]; return i; };
-    for (let i = 0; i < n; i++) { const k = Math.round(p[i * 3] * 2e4) + ',' + Math.round(p[i * 3 + 1] * 2e4) + ',' + Math.round(p[i * 3 + 2] * 2e4); if (at.has(k)) par[find(i)] = find(at.get(k)); else at.set(k, i); }
+    for (let i = 0; i < n; i++) { const k = ((Math.round(p[i * 3] * 2e4) + 32768) * 65536 + Math.round(p[i * 3 + 1] * 2e4) + 4096) * 65536 + Math.round(p[i * 3 + 2] * 2e4) + 32768; if (at.has(k)) par[find(i)] = find(at.get(k)); else at.set(k, i); }
     for (let t = 0; t < I.length; t += 3) { par[find(I[t])] = find(I[t + 1]); par[find(I[t])] = find(I[t + 2]); }
     for (let i = 0; i < n; i++) { const q = find(i); top.set(q, Math.max(top.get(q) ?? 0, p[i * 3 + 1])); }
     const a = new Float32Array(n); for (let i = 0; i < n; i++) a[i] = top.get(find(i)) > 0.17 ? 1 : 0; g.setAttribute('aSock', new THREE.BufferAttribute(a, 1));

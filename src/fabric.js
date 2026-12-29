@@ -223,14 +223,14 @@ export function patchCloth(m, U) {
         outgoingLight += uGlow * vec3(1.,.82,.45) * (.12 + .7*pow(1. - abs(dot(normalize(normal), normalize(vViewPosition))), 2.));
         #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'cloth8' + (m.defines?.FUR ? 'f' : '') + (m.defines?.PHOTO ? 'p' : '');
+  m.customProgramCacheKey = () => 'cloth9' + (m.defines?.FUR ? 'f' : '') + (m.defines?.PHOTO ? 'p' : '');
   return m;
 }
 
 /** shadows follow the moving cloth */
 export function clothShadow(U) {
   const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
-  m.onBeforeCompile = (s) => { Object.assign(s.uniforms, { uSim: U.uSim, uSimOn: U.uSimOn, uLay: U.uLay, uJig: U.uJig, uJy: U.uJy }); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + CLOTH_HEAD).replace('#include <skinning_vertex>', '#include <skinning_vertex>\nif (uSimOn > .5) transformed += cl_at(0);'); };
+  m.onBeforeCompile = (s) => { Object.assign(s.uniforms, { uSim: U.uSim, uSimOn: U.uSimOn, uLay: U.uLay, uHang: U.uHang, uJig: U.uJig, uJy: U.uJy }); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + CLOTH_HEAD).replace('#include <skinning_vertex>', '#include <skinning_vertex>\nif (uSimOn > .5) transformed += cl_at(0);'); };
   m.customProgramCacheKey = () => 'clothShadow'; return m;
 }
 
@@ -240,7 +240,7 @@ export const ART_SPAN = 1.68; // metres across the artwork sheet
 export function clothMaterial(spec) {
   const U = {
     uC0: { value: C('#fff') }, uC1: { value: C('#fff') }, uC2: { value: C('#fff') }, uRibC: { value: C('#fff') }, uThread: { value: C('#fff') }, uPat: { value: blankTex() }, uWeave: { value: null }, uCrease: { value: creases() }, uArt: { value: blankTex() },
-    uWv: { value: new THREE.Vector4() }, uPt: { value: new THREE.Vector4() }, uRib: { value: new THREE.Vector4() }, uSt: { value: new THREE.Vector4() }, uSh: { value: new THREE.Vector4() }, uArtR: { value: new THREE.Vector3(0, 1 / ART_SPAN, 0) }, uSim: { value: null }, uSimOn: { value: 0 }, uLay: { value: 0 }, uJig: { value: new THREE.Vector3() }, uJy: { value: new THREE.Vector2(1.35, 0.5) }, uRufC: { value: new THREE.Vector4() }, uBowC: { value: C('#fff') }, uGfx: { value: blankTex() }, uGfxR: { value: new THREE.Vector4() }, uWorn: { value: 0 }, uFade: { value: 0 }, uGlow: { value: 0 },
+    uWv: { value: new THREE.Vector4() }, uPt: { value: new THREE.Vector4() }, uRib: { value: new THREE.Vector4() }, uSt: { value: new THREE.Vector4() }, uSh: { value: new THREE.Vector4() }, uArtR: { value: new THREE.Vector3(0, 1 / ART_SPAN, 0) }, uSim: { value: null }, uSimOn: { value: 0 }, uLay: { value: 0 }, uHang: { value: 0 }, uJig: { value: new THREE.Vector3() }, uJy: { value: new THREE.Vector2(1.35, 0.5) }, uRufC: { value: new THREE.Vector4() }, uBowC: { value: C('#fff') }, uGfx: { value: blankTex() }, uGfxR: { value: new THREE.Vector4() }, uWorn: { value: 0 }, uFade: { value: 0 }, uGlow: { value: 0 },
   };
   const m = patchCloth(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 1 }), U);
   if (spec.ph) { m.defines = { ...m.defines, PHOTO: 1 }; Object.assign(U, { uPh: { value: noPhoto() }, uCutout: { value: spec.strap && !spec.tex ? 1 : 0 }, uDye: { value: dyeMatrix(spec.dye) } }); }

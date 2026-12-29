@@ -89,11 +89,11 @@ export class Rig {
 }
 
 /** walking and running; ph in cycles, v in m/s, style: hip sway */
-export function stride(ph, v, style, o) {
-  const run = smooth(2.2, 3.6, v), S = Math.min(lerp(0.32, 0.62, clamp(v / 1.6)) + run * 0.42, 1.15) * smooth(0, 0.35, v), TAU = Math.PI * 2;
+export function stride(ph, v, style, o, hob = 1) {
+  const run = smooth(2.2, 3.6, v), S = Math.min(lerp(0.32, 0.62, clamp(v / 1.6)) + run * 0.42, 1.15) * smooth(0, 0.35, v) * hob, TAU = Math.PI * 2;
   const foot = (t, f, a) => {
     t -= Math.floor(t); const st = lerp(0.62, 0.38, run);
-    if (t < st) { const u = t / st; f[2] = lerp(S * 0.5, -S * 0.5, u); f[1] = smooth(0.72, 1, u) * 0.075 * S / 0.6; a[0] = lerp(-0.3, 0, smooth(0, 0.16, u)) * (S / 0.6) + smooth(0.62, 1, u) * 0.75 * (S / 0.6); } else { const u = (t - st) / (1 - st), e = u * u * (3 - 2 * u); f[2] = lerp(-S * 0.5, S * 0.5, e); f[1] = (Math.sin(u * Math.PI) * (0.075 + 0.17 * run) + (1 - u) ** 2 * 0.075) * (S / 0.6); a[0] = lerp(0.75, -0.3, smooth(0, 0.8, u)) * (S / 0.6); }
+    if (t < st) { const u = t / st; f[2] = lerp(S * 0.5, -S * 0.5, u); f[1] = smooth(0.72, 1, u) * 0.075 * S / 0.6; a[0] = lerp(-0.3, 0, smooth(0, 0.16, u)) * (S / 0.6) + smooth(0.62, 1, u) * 0.75 * (S / 0.6); } else { const u = (t - st) / (1 - st), e = u * u * (3 - 2 * u); f[2] = lerp(-S * 0.5, S * 0.5, e); f[1] = (Math.sin(u * Math.PI) * (0.075 + 0.17 * run * hob) + (1 - u) ** 2 * 0.075) * (S / 0.6); a[0] = lerp(0.75, -0.3, smooth(0, 0.8, u)) * (S / 0.6); }
     f[0] = lerp(-0.018, -0.045, style); a[1] = 0.1;
   };
   foot(ph, o.fL, o.aL); foot(ph + 0.5, o.fR, o.aR);
