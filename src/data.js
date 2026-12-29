@@ -68,10 +68,15 @@ export const WEATHER = [
 export const AXES = [
   { id: 'twig', name: 'Twig Hatchet', cost: 0, x: 1, sp: 1 }, { id: 'stone', name: 'Stone Chopper', cost: 60, x: 1.5, sp: 1.05 }, { id: 'copper', name: 'Copper Axe', cost: 700, x: 2.2, sp: 1.1 },
   { id: 'iron', name: 'Iron Splitter', cost: 6500, x: 3.2, sp: 1.15 }, { id: 'steel', name: 'Woodsman Steel', cost: 6e4, x: 4.6, sp: 1.2 }, { id: 'honey', name: 'Honeycomb Axe', cost: 5.5e5, x: 6.5, sp: 1.25 },
-  { id: 'frost', name: 'Frostbite', cost: 5e6, x: 9, sp: 1.3 }, { id: 'candy', name: 'Candy Cleaver', cost: 4.5e7, x: 13, sp: 1.35 }, { id: 'ember', name: 'Emberjaw', cost: 4e8, x: 18, sp: 1.4 },
+  { id: 'frost', name: 'Frostbite', cost: 5e6, x: 9, sp: 1.3 }, { id: 'candy', name: 'Candy Cleaver', cost: 4.5e7, x: 13, sp: 1.35 }, { id: 'clover', name: 'Cloverwood Axe', cost: 1.3e8, x: 15, sp: 1.35, rar: 3, twice: 0.1, text: '10% chance to collect double fruit' },
+  { id: 'ember', name: 'Emberjaw', cost: 4e8, x: 18, sp: 1.4 },
+  { id: 'maple', name: 'Maplewood Axe', cost: 1.2e9, x: 22, sp: 1.42, rar: 3, crit: 2, text: 'Twice as many Crits' },
   { id: 'crystal', name: 'Crystal Edge', cost: 3.6e9, x: 26, sp: 1.45 }, { id: 'star', name: 'Starfall', cost: 3.2e10, x: 38, sp: 1.5 }, { id: 'lantern', name: 'Lantern Cleaver', cost: 3e11, x: 60, sp: 1.6 },
   { id: 'pearl', name: 'Pearl Edge', cost: 2.4e12, x: 90, sp: 1.62 }, { id: 'feather', name: 'Skyfeather', cost: 1.5e13, x: 135, sp: 1.66 }, { id: 'gear', name: 'Gearbiter', cost: 5e13, x: 200, sp: 1.7 }, { id: 'root', name: 'Worldroot Axe', cost: 2e14, x: 320, sp: 1.75 },
 ];
+/** saves from before the wood axes only hold a number, which counted along this list */
+const OLD_AXES = ['twig', 'stone', 'copper', 'iron', 'steel', 'honey', 'frost', 'candy', 'ember', 'crystal', 'star', 'lantern', 'pearl', 'feather', 'gear', 'root'];
+export const axeAt = (id) => AXES.findIndex((a) => a.id === id), oldAxe = (i) => axeAt(OLD_AXES[Math.min(i, OLD_AXES.length - 1)]);
 export const BATS = [
   { id: 'stick', name: 'Knobbly Stick', cost: 0, pow: 1, cd: 1.1, reach: 2.5 }, { id: 'pan', name: 'Frying Pan', cost: 900, pow: 1.3, cd: 1, reach: 2.6 }, { id: 'bat', name: 'Slugger Bat', cost: 3e4, pow: 1.6, cd: 0.9, reach: 2.8 },
   { id: 'fish', name: 'Frozen Fish', cost: 1.5e6, pow: 2, cd: 0.85, reach: 3 }, { id: 'pop', name: 'Giant Lollipop', cost: 9e7, pow: 2.5, cd: 0.8, reach: 3.2 }, { id: 'comet', name: 'Comet Hammer', cost: 8e9, pow: 3.4, cd: 0.75, reach: 3.5 },

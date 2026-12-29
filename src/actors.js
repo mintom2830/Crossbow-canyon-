@@ -2,7 +2,8 @@
 import * as T from 'three';
 import { AXES, BATS, MOUNTS, MUT, ZL } from './data.js';
 import { height, HALF, pathX, PLOTS, PLOT, STALL, plotW } from './land.js';
-import { villager, Anim, axeGeo, batGeo } from './chars.js';
+import { villager, Anim, batGeo } from './chars.js';
+import { axeGeo, axeMat, Glow } from './axes.js';
 import { critter } from './critters.js';
 import { fruitGeo } from './flora.js';
 import { solid, mutMat } from './mats.js';
@@ -13,11 +14,12 @@ import { ROCKS } from './village.js';
 import { XSTALL, XTREE } from './xmas.js';
 export class Actor {
   constructor(scene, look, name, plot) { this.scene = scene; this.name = name; this.plot = plot; this.x = 0; this.z = 0; this.y = 0; this.vx = this.vz = this.vy = 0; this.yaw = Math.PI; this.root = new T.Group(); this.tilt = new T.Group(); this.root.add(this.tilt); scene.add(this.root); this.stack = []; this.swing = this.bonk = this.lift = -1; this.stun = 0; this.safe = 0; this.trapped = 0; this.ground = true; this.spin = 0; this.lean = 0; this.sq = 0; this.sqv = 0; this.mount = null; this.axe = 0; this.bat = 0; this.xaxe = this.xbat = null; this.tool = 'axe'; this.cd = 0; this.setLook(look); }
-  setLook(l) { if (this.v) { this.tilt.remove(this.v.mesh); this.v.geo.dispose(); } this.look = l; this.v = villager(l); this.anim = new Anim(this.v); this.tm = new T.Mesh(axeGeo(this.xaxe || AXES[this.axe].id), solid); this.tm.castShadow = true; this.v.grip.add(this.tm); this.tilt.add(this.v.mesh); this.setTool(this.tool, true); if (this.gone) this.ghost(true); }
-  setTool(k, force) { if (!force && this.tool === k) return; this.tool = k; this.tm.geometry = k === 'bat' ? batGeo(this.xbat || BATS[this.bat].id) : axeGeo(this.xaxe || AXES[this.axe].id); }
+  setLook(l) { if (this.v) { this.tilt.remove(this.v.mesh); this.v.geo.dispose(); } this.look = l; this.v = villager(l); this.anim = new Anim(this.v); this.tm = new T.Mesh(axeGeo('twig'), solid); this.tm.castShadow = true; this.glow = new Glow(this.tm); this.v.grip.add(this.tm); this.tilt.add(this.v.mesh); this.setTool(this.tool, true); if (this.gone) this.ghost(true); }
+  setTool(k, force) { if (!force && this.tool === k) return; this.tool = k; const id = this.axeId, b = k === 'bat'; this.tm.geometry = b ? batGeo(this.xbat || BATS[this.bat].id) : axeGeo(id); this.tm.material = this.gone ? unseen : b ? solid : axeMat(id); this.glow.set(b ? null : id); this.glow.show(!this.gone); }
+  get axeId() { return this.xaxe || AXES[this.axe].id; }
   setMount(id) { if (this.mount?.id === id) return; if (this.mount) { this.tilt.remove(this.mount.mesh); this.mount = null; } if (id) { this.mount = critter(id); this.tilt.add(this.mount.mesh); } }
   /** first person: hide the body but keep its shadow */
-  ghost(on) { this.gone = on; const m = on ? unseen : solid; this.v.mesh.material = m; this.tm.material = m; }
+  ghost(on) { this.gone = on; const m = on ? unseen : solid; this.v.mesh.material = m; this.tm.material = on ? m : this.tool === 'bat' ? solid : axeMat(this.axeId); this.glow.show(!on); }
   get busy() { return this.stun > 0 || this.trapped > 0; }
   pos(h = 0) { return new T.Vector3(this.x, this.y + h, this.z); }
   seat() { return this.mount ? this.mount.info.seat - 0.5 : 0; }

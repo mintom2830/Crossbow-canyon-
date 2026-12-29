@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url))), at = (...p) => path.join(root, ...p);
-export const options = { bundle: true, format: 'iife', target: 'es2022', legalComments: 'none', logLevel: 'warning', absWorkingDir: root, entryPoints: [at('src/main.js')], outfile: at('dist/game.js') };
+export const options = { bundle: true, format: 'iife', target: 'es2022', legalComments: 'none', logLevel: 'warning', loader: { '.webp': 'dataurl' }, absWorkingDir: root, entryPoints: [at('src/main.js')], outfile: at('dist/game.js') };
 export function html() {
   const font = (f) => fs.readFileSync(at('node_modules', f)).toString('base64');
   const faces = [['Paytone One', '400', '@fontsource/paytone-one/files/paytone-one-latin-400-normal.woff2'], ['Nunito', '200 1000', '@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2']]

@@ -64,7 +64,7 @@ export function makeXmas({ scene, G, S, fx, hooks, trees, walls }) {
   const X = {
     owns, on, get stall() { return G.xmas && dist2(P.x, P.z, XSTALL.x + 3.2, XSTALL.z) < 3; },
     // ---------- what you wear, ride and swing ----------
-    axe: () => (on('holly') ? { ...AXES[S.axe], id: 'holly', name: 'Holly Axe', x: AXES[S.axe].x * XBOOST } : AXES[S.axe]), bat: () => (on('cane') ? { ...BATS[S.bat], id: 'cane', name: 'Candy Cane', pow: +(BATS[S.bat].pow * XBOOST).toFixed(2) } : BATS[S.bat]),
+    axe: () => (on('holly') ? { ...AXES[S.axe], id: 'holly', name: 'Holly Axe', x: AXES[S.axe].x * XBOOST } : AXES[S.use]), bat: () => (on('cane') ? { ...BATS[S.bat], id: 'cane', name: 'Candy Cane', pow: +(BATS[S.bat].pow * XBOOST).toFixed(2) } : BATS[S.bat]),
     mount: () => { if (!on('yule')) return MOUNTS[S.mount]; const b = MOUNTS[Math.max(0, S.mounts - 1)]; return { id: 'yule', name: 'Yule Reindeer', x: b.x * XBOOST, v: +(b.v + 0.05).toFixed(2) }; },
     dress() { P.xaxe = on('holly') ? 'holly' : null; P.xbat = on('cane') ? 'cane' : null; P.setTool(P.tool, true); P.setMount(X.mount()?.id || null); const h = on('house'); if (h && !house) { house = new T.Mesh(houseGeo(), snowy); house.castShadow = house.receiveShadow = true; const p = PLOTS[0], [x, z] = plotW(0, 0, -7.6); house.position.set(x, height(p.x, p.z) + 0.25, z); house.rotation.y = p.ry; scene.add(house); } if (house) house.visible = h; },
     // ---------- chocolate ----------

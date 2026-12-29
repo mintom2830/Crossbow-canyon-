@@ -3,6 +3,7 @@ import * as T from 'three';
 import { U } from './mats.js';
 import { R } from './util.js';
 import { play } from './audio.js';
+import { AURA, burst } from './axes.js';
 const SPRINKLES = ['#35d9ff', '#7cf25a', '#ffe14a', '#ff62b0', '#ffffff', '#ff9a3a'];
 /** by mutation id. shout: the title, a/b: its two colours, light: the glow, w0/w1: the rings in the wood, freq: how fine they are, glow: how much the wood shines */
 export const SPECIAL = {
@@ -31,7 +32,14 @@ export function makeShow(fx, game) {
       fx.chip(p, mine ? (crit ? 15 : 9) : 4, cols, { dir: side, size: 0.82 * Z(), sp: 2.9, up: 2.9, long: 1, life: 1.1 }); if (mine) fx.chip(p, sp?.bits ? 9 : 4, cols, { dir: n, size: (sp?.bits ? 0.8 : 0.6) * Z(), sp: 2.4, up: 3.6, long: sp?.bits ? 2 : 0 });
       const dn = mine ? (crit ? 6 : 4) : 2; q.set(p.x + n.x * 0.12 + side.x * 0.25, p.y - 0.12, p.z + n.z * 0.12 + side.z * 0.25); fx.dust(q, dn, sp ? sp.light : '#ffedbe', { size: 0.3, sp: 1.2, r: 0.16, life: 0.95, up: 0.3, a: game.first ? 0.27 : 0.42, k: 6 });
       if (mine) { q.set(p.x + n.x * 0.2, p.y, p.z + n.z * 0.2); puff(q, { c: sp ? sp.light : '#fff2c8', br: crit ? 1.5 : 0.8, s: crit ? 0.75 : 0.42, l: 0.13, gr: 0.7 }); if (crit) { puff(q, { c: '#fff6d8', k: 2, s: 0.95, l: 0.24, gr: 0.3, w: 2, br: 1.6 }); light(q, '#ffe2a0', 4, 0.3, 1.6); } }
+      if (mine) { const id = game.X.axe().id; if (AURA[id].burst) this.leaves(p, n, crit, AURA[id].bc); else burst(fx, id, q, n, crit ? 9 : 5, game.first); game.flare(); }
       if (sp && mine) { light(q, sp.light, 5.5, 0.9, 1.1 * (sp.dim || 1)); fx.spark(q, 7, ['#ffffff', sp.light], { sp: 2, size: 0.16, r: 0.3, grav: 0.4, life: 1.2, up: 0.8 }); if (sp.hearts) this.hearts(q, 3); }
+    },
+    /** the wood axes: leaves and golden sparkles; n is outward from the trunk, if there is one */
+    leaves(p, n, lots, c = AURA.clover.bc) {
+      const x = n?.x || 0, z = n?.z || 0, k = lots ? 18 : 12; q.set(p.x + x * 0.15, p.y, p.z + z * 0.15);
+      for (let i = 0; i < k; i++) { const a = R() * 6.283, s = R.r(0.6, 2.6); puff(q, { k: 7, c: R.pick(c), vx: Math.cos(a) * s + x * 1.5, vy: R.r(0.8, 3.6), vz: Math.sin(a) * s + z * 1.5, m: R.r(2.2, 3.6), drag: 1.5, w: R.s(6), s: R.r(0.11, 0.2) * Z(), l: R.r(0.8, 1.7), gr: -0.12, br: 1.15 }); }
+      fx.spark(q, lots ? 16 : 10, ['#ffe27a', '#ffc21e', '#fff6c8'], { sp: 3, size: 0.19 * (Z() + 0.1), r: 0.2, grav: 2, life: 1.2, up: 1.4 }); if (n) puff(q, { c: '#ffdf70', s: 0.34, l: 0.16, gr: 0.8, br: 0.6 });
     },
     hearts(p, n) { for (let i = 0; i < n; i++) puff(p, { x: p.x + R.s(0.5), y: p.y + R.s(0.25), z: p.z + R.s(0.5), vx: R.s(0.9), vy: R.r(0.7, 1.5), vz: R.s(0.9), k: 5, c: R.pick(['#ff7ec2', '#ffa9d8', '#ff5aa8']), s: R.r(0.1, 0.19) * Z(), l: R.r(0.9, 1.7), gr: 0.25, drag: 1.1, w: R.s(0.5) }); },
     /** the tree turns out to be special: white-hot cut, a ring of light, rays, sparkles, and the woods take on its colour */

@@ -2,12 +2,13 @@
 import * as T from 'three';
 import { Mesher, ball, box, cap, torus, lathe, cyl, col, mixc } from './geo.js';
 import { mat, U } from './mats.js';
-import { axeGeo, batGeo } from './chars.js';
+import { batGeo } from './chars.js';
+import { axeGeo, axeMat, Glow, AURA } from './axes.js';
 import { AXES, BATS } from './data.js';
 import { clamp, damp, lerp, smooth } from './util.js';
 // drawn with its depth squeezed to the front, so the axe never sinks into a tree you stand against
-const skin3d = mat({ post: 'gl_Position.z=-gl_Position.w+(gl_Position.z+gl_Position.w)*.03;' });
-const V = (x, y, z) => new T.Vector3(x, y, z);
+const FRONT = 'gl_Position.z=-gl_Position.w+(gl_Position.z+gl_Position.w)*.03;', skin3d = mat({ post: FRONT });
+const WHITE = new T.Color('#ffffff'), V = (x, y, z) => new T.Vector3(x, y, z);
 /** a fist closed round a handle that runs along z */
 function fistGeo(skin) {
   const M = new Mesher(), A = col(skin), B = A.map((v) => v * 0.8), sh = (x, y) => mixc(B, A, clamp(0.55 + y * 5 + x * 2));
@@ -22,12 +23,12 @@ function armGeo(skin, shirt) {
 }
 /** poses in camera space: hand position, which way the handle points, which way the blade faces */
 const P = (p, h, b) => ({ p: V(...p), h: V(...h).normalize(), b: V(...b).normalize() });
-const IDLE = P([0.36, -0.33, -0.66], [-0.16, 0.9, -0.34], [-0.8, 0, -0.6]), UP = P([0.86, 0.3, -0.52], [0.72, 0.66, 0.22], [-0.45, 0.55, -0.7]), HIT = P([0.25, -0.17, -0.72], [-0.62, 0.2, -0.76], [-0.76, -0.12, 0.6]), OUT = P([0.42, -0.26, -0.6], [-0.05, 0.7, -0.6], [-0.85, 0.1, -0.5]);
+const IDLE = P([0.36, -0.33, -0.66], [-0.16, 0.9, -0.34], [-0.93, 0, -0.36]), UP = P([0.86, 0.3, -0.52], [0.72, 0.66, 0.22], [-0.45, 0.55, -0.7]), HIT = P([0.25, -0.17, -0.72], [-0.62, 0.2, -0.76], [-0.76, -0.12, 0.6]), OUT = P([0.42, -0.26, -0.6], [-0.05, 0.7, -0.6], [-0.85, 0.1, -0.5]);
 const B_IDLE = P([0.36, -0.35, -0.66], [-0.2, 0.86, -0.46], [0, -1, 0]), B_UP = P([0.4, 0.26, -0.5], [0.3, 0.8, 0.52], [0, 0, -1]), B_HIT = P([0.14, -0.24, -0.74], [-0.22, 0.02, -0.97], [0, -1, 0]);
 const mix = (o, a, b, t) => { o.p.lerpVectors(a.p, b.p, t); o.h.lerpVectors(a.h, b.h, t).normalize(); o.b.lerpVectors(a.b, b.b, t).normalize(); return o; };
 export function makeHands(cam) {
   const g = new T.Group(); g.visible = false; cam.add(g); const mk = () => { const m = new T.Mesh(new T.BufferGeometry(), skin3d); m.frustumCulled = false; m.renderOrder = 4; return m; };
-  const side = () => { const h = new T.Group(), f = mk(), arm = mk(); h.add(f); g.add(h, arm); return { h, f, arm }; }, R = side(), L = side(), tool = mk(); R.h.add(tool); L.h.visible = L.arm.visible = false; let key = '', toolKey = '';
+  const side = () => { const h = new T.Group(), f = mk(), arm = mk(); h.add(f); g.add(h, arm); return { h, f, arm }; }, R = side(), L = side(), tool = mk(); R.h.add(tool); const glow = new Glow(tool, FRONT); L.h.visible = L.arm.visible = false; let key = '', toolKey = '';
   // the white streak that follows the blade
   const n = 28, pos = [], uv = [], ix = [], bz = (a, b, c, t) => (1 - t) ** 2 * a + 2 * t * (1 - t) * b + t * t * c, db = (a, b, c, t) => 2 * (1 - t) * (b - a) + 2 * t * (c - b);
   for (let i = 0; i <= n; i++) { const t = i / n, px = bz(1.1, 0.72, -0.05, t), py = bz(0.62, 0.02, -0.03, t), pz = bz(-0.62, -0.72, -0.95, t), tx = db(1.1, 0.72, -0.05, t), ty = db(0.62, 0.02, -0.03, t), l = Math.hypot(tx, ty), w = 0.085 * Math.sin(Math.min(1, t * 1.1 + 0.08) * Math.PI * 0.93); for (const k of [-1, 1]) { pos.push(px - (ty / l) * w * k, py + (tx / l) * w * k, pz); uv.push(t, (k + 1) / 2); } if (i < n) { const q = i * 2; ix.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); } }
@@ -36,12 +37,12 @@ export function makeHands(cam) {
   const now = P([0.36, -0.9, -0.6], [0, 1, 0], [0, 0, -1]), want = P([0, 0, 0], [0, 1, 0], [0, 0, -1]), x = V(0, 0, 0), y = V(0, 0, 0), z = V(0, 0, 0), M4 = new T.Matrix4(), el = V(0, 0, 0), s = { bob: 0, sx: 0, sy: 0, ly: null, lp: null, dip: 0, dv: 0, eq: 0 };
   const place = (o, p, h, b) => { z.copy(h).normalize(); y.copy(b).negate(); y.addScaledVector(z, -y.dot(z)).normalize(); x.crossVectors(y, z); M4.makeBasis(x, y, z); o.quaternion.setFromRotationMatrix(M4); o.position.copy(p); };
   const armTo = (arm, p, ex, ey, ez) => { el.set(ex, ey, ez).sub(p).normalize(); arm.position.copy(p); arm.position.addScaledVector(el, 0.03); z.copy(el).negate(); y.set(0, 1, 0).addScaledVector(z, -z.y).normalize(); x.crossVectors(y, z); M4.makeBasis(x, y, z); arm.quaternion.setFromRotationMatrix(M4); };
-  return { g, mat: skin3d,
+  return { g, mat: skin3d, tool, glow,
     /** a: the player's body. o: { show, yaw, pitch, aspect, fov } */
     update(dt, a, o) {
       g.visible = o.show; if (!o.show) { now.p.set(0.4, -0.95, -0.6); s.ly = null; return; }
       const k = a.look.skin + a.look.shirt; if (k !== key) { key = k; const f = fistGeo(a.look.skin), m = armGeo(a.look.skin, a.look.shirt); for (const q of [R, L]) { q.f.geometry = f; q.arm.geometry = m; } }
-      const bat = a.tool === 'bat', id = bat ? a.xbat || BATS[a.bat].id : a.xaxe || AXES[a.axe].id; if (id + bat !== toolKey) { toolKey = id + bat; tool.geometry = bat ? batGeo(id) : axeGeo(id); s.eq = 1; } tool.scale.setScalar(bat ? 0.78 : 0.86); s.eq = Math.max(0, s.eq - dt * 5);
+      const bat = a.tool === 'bat', id = bat ? a.xbat || BATS[a.bat].id : a.xaxe || AXES[a.axe].id; if (id + bat !== toolKey) { toolKey = id + bat; tool.geometry = bat ? batGeo(id) : axeGeo(id); tool.material = bat ? skin3d : axeMat(id, FRONT); glow.set(bat ? null : id); R.f.scale.setScalar(bat ? 1 : 1.08); streak.material.uniforms.c.value.set(bat ? '#ffffff' : AURA[id].c).lerp(WHITE, 0.4); s.eq = 1; } tool.scale.setScalar(bat ? 0.78 : 0.76); s.eq = Math.max(0, s.eq - dt * 5);
       // sway behind the camera, bob with the steps, dip on landing
       const sp = Math.hypot(a.vx, a.vz), run = clamp(sp / 8.6, 0, 1.4), dy = s.ly === null ? 0 : ((o.yaw - s.ly + 9.4248) % 6.2832) - 3.1416, dp = s.lp === null || s.ly === null ? 0 : o.pitch - s.lp; s.ly = o.yaw; s.lp = o.pitch; s.sx = damp(s.sx, clamp(dy / dt * 0.02, -0.09, 0.09), 10, dt); s.sy = damp(s.sy, clamp(dp / dt * 0.018, -0.07, 0.07), 10, dt); s.bob += dt * (4 + sp * 0.95) * (a.ground && run > 0.05 ? 1 : 0); s.dv += (-s.dip * 160 - s.dv * 15) * dt + a.sqv * dt * 0.5; s.dip += s.dv * dt;
       const w = a.swing, b = a.bonk, lf = a.lift; let rate = 30, st = 0;

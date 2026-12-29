@@ -3,7 +3,8 @@ import * as T from 'three';
 import { studioEnv } from './pipeline.js';
 import { solid, mutMat, U } from './mats.js';
 import { critter } from './critters.js';
-import { axeGeo, batGeo, villager, Anim } from './chars.js';
+import { batGeo, villager, Anim } from './chars.js';
+import { axeCard } from './axes.js';
 import { eggGeo } from './egg.js';
 import { fruitGeo } from './flora.js';
 import { MUT } from './data.js';
@@ -12,7 +13,7 @@ let r, sc, cam, env; const cache = new Map(), jobs = [];
 function init() { r = new T.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });  r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 0.8; sc = new T.Scene(); env = studioEnv(r); sc.environment = env; sc.environmentIntensity = 0.45; const k = new T.DirectionalLight('#fff2dc', 3.4); k.position.set(-3, 4.5, 4); sc.add(k, new T.HemisphereLight('#e2efff', '#8a7a66', 0.9)); const b = new T.DirectionalLight('#bfe0ff', 2.2); b.position.set(3, 2, -4); sc.add(b); cam = new T.PerspectiveCamera(24, 1, 0.1, 60); }
 function build(kind, id, mut) {
   const m = mut ? mutMat(MUT[mut]) : solid; if (kind === 'pet' || kind === 'mount') { const c = critter(id, m); c.update(0.016, 2.2, kind === 'mount' ? 0 : 0); return [c.mesh, kind === 'mount' ? 0.75 : 0.45, 0.16]; }
-  if (kind === 'axe' || kind === 'bat') { const o = new T.Group(), q = new T.Mesh(kind === 'axe' ? axeGeo(id) : batGeo(id), m); q.rotation.set(0, -Math.PI / 2, 0); o.add(q); q.position.x = 0.32; const w = new T.Group(); w.add(o); o.rotation.z = -2.2; return [w, 0.35, 0.05]; }
+  if (kind === 'bat') { const o = new T.Group(), q = new T.Mesh(batGeo(id), m); q.rotation.set(0, -Math.PI / 2, 0); o.add(q); q.position.x = 0.32; const w = new T.Group(); w.add(o); o.rotation.z = -2.2; return [w, 0.35, 0.05]; }
   if (kind === 'gift') return [new T.Mesh(giftGeo(+id), m), 0.5, 0.28]; if (kind === 'house') return [new T.Mesh(houseGeo(true), m), 0.45, 0.16]; if (kind === 'egg') return [new T.Mesh(eggGeo(+id), m), 0.4, 0.12]; if (kind === 'fruit') return [new T.Mesh(fruitGeo(+id), m), 0.4, 0.2]; if (kind === 'me') { const v = villager(id), a = new Anim(v); for (let i = 0; i < 30; i++) a.update(0.03, { speed: 0, swing: -1, bonk: -1, lift: -1 }); return [v.mesh, 0.4, 0.06]; }
 }
 let cur = 0; const DPR = Math.min(3, Math.max(1.5, globalThis.devicePixelRatio || 1)), SIZE = { card: Math.round(96 * DPR), show: Math.round(212 * Math.min(2.5, DPR)) };
@@ -23,4 +24,4 @@ function shoot(kind, id, mut, big) {
 const key = (k, i, m) => k + ':' + (typeof i === 'object' ? JSON.stringify(i) : i) + ':' + (m || '');
 /** big: the large picture beside a list; the small one stands in until it is ready */
 export function thumb(img, kind, id, mut, big) { const s = key(kind, id, mut), k = big ? s + ':big' : s; if (cache.has(k)) { img.src = cache.get(k); return; } if (big && cache.has(s)) img.src = cache.get(s); jobs[big ? 'unshift' : 'push']({ img, kind, id, mut, k, big }); }
-export function runThumbs(n = 1) { while (n-- > 0 && jobs.length) { const j = jobs.shift(); if (!cache.has(j.k)) { try { cache.set(j.k, shoot(j.kind, j.id, j.mut, j.big)); } catch { continue; } } if (j.kind !== 'me' || j.img.isConnected) j.img.src = cache.get(j.k); } }
+export function runThumbs(n = 1) { while (n-- > 0 && jobs.length) { const j = jobs.shift(); if (!cache.has(j.k)) { try { const u = j.kind === 'axe' ? axeCard(j.id, j.big ? SIZE.show : SIZE.card) : shoot(j.kind, j.id, j.mut, j.big); if (!u) { if ((j.wait = (j.wait || 0) + 1) < 600) jobs.push(j); continue; } cache.set(j.k, u); } catch { continue; } } if (j.kind !== 'me' || j.img.isConnected) j.img.src = cache.get(j.k); } }

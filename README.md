@@ -2,7 +2,7 @@
 
 A 3D browser game for phone and computer. Chop fruit trees, run the fruit home before a rival bonks you, feed your egg, hatch pets, and get strong enough to open 17 forest zones.
 
-It is inspired by the Roblox game "Chop a Tree and Grow an Egg" but has its own name, world, characters and code. Everything you see is modelled in code and every sound is made in code, so there are no asset files.
+It is inspired by the Roblox game "Chop a Tree and Grow an Egg" but has its own name, world, characters and code. The world, characters and animals are modelled in code and every sound is made in code. The axes are the one exception: they come from pictures supplied by the owner of this repository.
 
 ## Play
 
@@ -20,6 +20,12 @@ Open `dist/index.html` in a browser.
 ## Chopping
 
 Every hit carves a real bite out of the trunk, at the height you aim at in first person, and you can see the rings of the wood inside. Some trees hide a surprise: cut about a third of the way through and they burst open as golden, candy and so on, with fruit to match. Every player meets a golden tree early on (about the 2nd they chop), then a candy one (about the 5th).
+
+## Axes
+
+There are 18 axes in the Timber Store and the Holly Axe in the Christmas Shop. Each one is a 3D shape made from its picture, with its own aura: a glow that hugs the axe, small things that drift off it (leaves, snowflakes, embers, stars, bubbles) and a burst when it hits a tree. You can go back to any axe you own.
+
+Two are Epic and have an ability. The Cloverwood Axe has x15 strength, chops 35% faster and has a 10% chance to collect double fruit. The Maplewood Axe has x22 strength, chops 42% faster and lands twice as many Crits.
 
 ## Christmas event
 
@@ -45,6 +51,7 @@ npm run balance          # quick economy simulation
 | `src/game.js` | the rules, rivals, hatching, weather, camera |
 | `src/actors.js`, `src/trees.js` | movement and carrying; chopping, falling and fruit |
 | `src/show.js` | the look of a chop: bites' wood colours, dust, splinters, light bursts and titles |
+| `src/axes.js`, `src/axes/` | the axes: pictures, shapes and auras (`tools/axes.py` makes the shapes) |
 | `src/hands.js` | first person: your hands, the tool and how it swings |
 | `src/xmas.js` | the Christmas event: decorations, shop items, chocolate, sleigh |
 | `src/ui.js`, `src/style.css` | screen display, store, pets, map, settings |
