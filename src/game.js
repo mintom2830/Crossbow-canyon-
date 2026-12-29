@@ -43,7 +43,7 @@ export class Game {
     const on = m.onBeforeRender; m.onBeforeRender = (...a) => { if (this.lite && this.frame % 2) return; const vis = this.people.map((p) => p.av.group.visible); for (const p of this.people) if (p.far) p.av.group.visible = false; const s = this.r.shadowMap.autoUpdate; on.apply(m, a); this.r.shadowMap.autoUpdate = s; this.people.forEach((p, i) => { p.av.group.visible = vis[i]; }); };
   }
   pickMirror() {
-    let best = null, bd = this.lite ? 5.4 : 6.5; for (const q of this.place?.mirrors || []) { const nx = Math.sin(q.ry), nz = Math.cos(q.ry), dx = this.cam.position.x - q.x, dz = this.cam.position.z - q.z; if (dx * nx + dz * nz < 0.1) continue; const d = Math.hypot(dx, dz); this.cam.getWorldDirection(V); if (V.x * -dx + V.z * -dz < 0) continue; if (d < bd) { bd = d; best = q; } }
+    let best = null, bd = this.lite ? 5.4 : 6.5; for (const q of this.place?.mirrors || []) { if (Math.abs(q.y - this.cam.position.y) > 2.4) continue; const nx = Math.sin(q.ry), nz = Math.cos(q.ry), dx = this.cam.position.x - q.x, dz = this.cam.position.z - q.z; if (dx * nx + dz * nz < 0.1) continue; const d = Math.hypot(dx, dz); this.cam.getWorldDirection(V); if (V.x * -dx + V.z * -dz < 0) continue; if (d < bd) { bd = d; best = q; } }
     const m = this.mir; if (!best) { m.visible = false; return; } if (this.mirAt !== best) { this.mirAt = best; m.position.set(best.x + Math.sin(best.ry) * 0.006, best.y, best.z + Math.cos(best.ry) * 0.006); m.rotation.y = best.ry; m.scale.set(best.w, best.h, 1); m.updateMatrixWorld(); } m.visible = true;
   }
 
@@ -53,9 +53,9 @@ export class Game {
     this.busy = true; this.setMode(null); const pause = () => new Promise((r) => setTimeout(r, 0));
     if (this.place) { for (const p of this.people) p.av.dispose(); this.people = []; for (const b of this.bubbles) b.e.remove(); this.bubbles = []; this.mir.visible = false; this.mirAt = null; if (this.place.keep) this.scene.remove(this.place.group); else this.place.dispose(); }
     this.place = place; this.mir.visible = false; if (!place.ready) { await place.build(step, pause, { lite: this.lite }); place.ready = true; } this.scene.add(place.group);
-    const R = place.room; place.nav = new Nav(R, place.colliders); const L = place.keyLight; this.key.color.set(L.c); this.key.intensity = L.i; this.keyDir = new THREE.Vector3(...L.d).normalize(); this.scene.environmentIntensity = place.envI;
+    if (place.levels) { for (const l of place.levels) l.nav = new Nav(l.room, l.colliders); place.setLevel((spawn || place.spawn).level || 0); } else place.nav = new Nav(place.room, place.colliders); const L = place.keyLight; this.key.color.set(L.c); this.key.intensity = L.i; this.keyDir = new THREE.Vector3(...L.d).normalize(); this.scene.environmentIntensity = place.envI;
     await this.probe(place); step?.(0.62);
-    const sp = spawn || place.spawn; if (this.player) { const g = this.av.group; g.position.set(sp.x, 0, sp.z); g.rotation.y = sp.yaw; this.yaw = sp.yaw; this.av.v = 0; this.player.stop(); if (this.av.group.parent !== this.scene) this.scene.add(this.av.group); this.av.fresh = true; this.snap(); }
+    const sp = spawn || place.spawn; if (this.player) { const g = this.av.group; g.position.set(sp.x, this.floor, sp.z); g.rotation.y = sp.yaw; this.yaw = sp.yaw; this.av.v = 0; this.player.stop(); if (this.av.group.parent !== this.scene) this.scene.add(this.av.group); this.av.fresh = true; this.snap(); }
     await place.after?.(this, step, pause); step?.(1);
     this.busy = false; this.drawHud(); this.snap(); if (!quiet) { this.tick(0.016); this.fadeEl.classList.remove('on'); } this.arrive?.(place);
   }
@@ -65,6 +65,10 @@ export class Game {
     for (let i = 0; i < 2; i++) { cube.update(this.r, this.scene); const t = pm.fromCubemap(cc.texture); this.scene.environment = t.texture; old?.dispose(); old = t; await wait(0); }
     place.env = old.texture; place.envRT = old; this.r.shadowMap.enabled = sh; if (this.av) this.av.group.visible = av; cc.dispose(); pm.dispose();
   }
+
+  get floor() { return this.place?.floor || 0; }
+  /** the other storey: its rails, walls and people take over */
+  setLevel(i) { const P = this.place; if (!P.levels || P.level === i) return; P.setLevel(i); for (const p of this.people) p.changeFloor?.(); this.near = null; this.actK = ''; }
 
   // ---------------------------------------------------------------- the player
   makePlayer(look) { if (this.av) { this.av.setLook(look); return; } this.av = new Avatar(look, { fine: true, big: true }); this.player = new Walker(this.av); this.player.speed = 1.7; this.scene.add(this.av.group); this.dress(); }
@@ -113,8 +117,8 @@ export class Game {
   ray(x, y) { RAY.setFromCamera(V2.set((x / this.w) * 2 - 1, 1 - (y / this.h) * 2, 0.5), this.cam); return RAY; }
   pickSpot(x, y) { const r = this.ray(x, y).ray; let best = null, bt = 14; for (const s of this.place.spots) { if (!s.hit || s.gone) continue; const t = slab(r, s.at, s.hit); if (t < bt) { bt = t; best = s; } } return best; }
   tapWorld(x, y) {
-    if (this.busy) return; const s = this.pickSpot(x, y); if (s) return this.goSpot(s, x, y); for (const p of this.people) { const g = p.av.group.position; if (slab(this.ray(x, y).ray, [g.x, 0.95, g.z], [0.55, 1.8, 0.5]) < 6) { this.talk?.(p); return; } }
-    const r = this.ray(x, y).ray, t = -r.origin.y / r.direction.y; if (t > 0 && t < 14) { const X = r.origin.x + r.direction.x * t, Z = r.origin.z + r.direction.z * t; this.player.go(this.place.nav, X, Z); }
+    if (this.busy) return; const s = this.pickSpot(x, y); if (s) return this.goSpot(s, x, y); for (const p of this.people) { const g = p.av.group.position; if (p.av.group.visible && slab(this.ray(x, y).ray, [g.x, g.y + 0.95, g.z], [0.55, 1.8, 0.5]) < 6) { this.talk?.(p); return; } }
+    const r = this.ray(x, y).ray, t = (this.floor - r.origin.y) / r.direction.y; if (t > 0 && t < 16) { const X = r.origin.x + r.direction.x * t, Z = r.origin.z + r.direction.z * t; this.player.go(this.place.nav, X, Z); }
   }
   goSpot(s, x, y) { const p = this.av.group.position; let X = s.x, Z = s.z; if (s.x2 != null && Math.hypot(p.x - s.x2, p.z - s.z2) < Math.hypot(p.x - s.x, p.z - s.z)) { X = s.x2; Z = s.z2; } if (Math.hypot(p.x - X, p.z - Z) < 1.0) return this.use(s, x, y); const g = this.place.group; void g; let ix = null; if (s.type === 'rail' && x !== undefined) ix = this.railAt(s.rail, x, y); if (!this.player.go(this.place.nav, X, Z, Math.atan2(s.at[0] - X, s.at[2] - Z), () => this.use(s, undefined, undefined, ix))) this.use(s, x, y); }
   /** which garment on a rail is under the finger */
@@ -127,10 +131,10 @@ export class Game {
     this.frame++; const m = this.modeObj, a = this.av, g = a?.group;
     if (a) { if (!m) this.walk(dt); else { this.player.move(dt); m.update?.(dt); } a.update(dt, { look: m?.look || this.lookAt(dt), wind: this.place?.wind }); if (a.v > 0.4) { const s = Math.floor(a.ph * 2); if (s !== this.stp) { this.stp = s; audio.step(clamp(a.v / 3)); } } }
     const others = []; if (a) others.push([g.position.x, g.position.z]); for (const p of this.people) others.push([p.x, p.z]); for (const p of this.people) p.update(dt, others.filter((o) => Math.abs(o[0] - p.x) + Math.abs(o[1] - p.z) > 0.01));
-    this.place?.update(dt); let k = 0; for (const r of this.place?.rails || []) { if (r.bump > 0.12 && r.live > 0) k = Math.max(k, r.bump); if (this.frame % 15 === 0) { r.group.getWorldPosition(V); r.setFar(V.distanceTo(this.cam.position) > (this.lite ? 3 : 4.6)); } } if (k) { const w = performance.now(); if (w - (this.clk || 0) > 45) { this.clk = w; audio.hanger(k); } }
+    this.place?.update(dt); let k = 0; for (const r of this.place?.rails || []) { if (r.bump > 0.12 && r.live > 0) k = Math.max(k, r.bump);  } if (k) { const w = performance.now(); if (w - (this.clk || 0) > 45) { this.clk = w; audio.hanger(k); } }
     if (this.jobs.length && this.frame % (m ? 4 : 2) === 0) { if (this.jobs[0]() === false) this.jobs.shift(); }
     if (this.frame % 10 === 0) this.measure(); this.camera(dt); this.pickMirror(); this.drawBubbles(dt);
-    if (g) { this.key.target.position.set(g.position.x, 0.9, g.position.z); if (m?.focus) this.key.target.position.copy(m.focus); this.key.position.copy(this.key.target.position).addScaledVector(this.keyDir, 7); }
+    if (g) { this.key.target.position.set(g.position.x, g.position.y + 0.9, g.position.z); if (m?.focus) this.key.target.position.copy(m.focus); this.key.position.copy(this.key.target.position).addScaledVector(this.keyDir, 7); }
     if (this.frame % 60 === 0) this.hooks.forEach((f) => f('second')); if (draw) this.r.render(this.scene, this.cam); if (this.frame % 2) stepThumbs();
   }
   lookAt() { const s = this.near; if (!s || this.av.v > 1) return null; const p = this.av.group.position, a = wrap(Math.atan2(s.at[0] - p.x, s.at[2] - p.z) - this.av.group.rotation.y); return Math.abs(a) < 1.3 ? [a, 0.1] : null; }
@@ -150,16 +154,16 @@ export class Game {
   snap() { this.camGoal(); Object.assign(this.n, this.c); this.camera(0); }
   camGoal() {
     const c = this.c, m = this.modeObj, port = this.portrait;
-    if (m?.cam) m.cam(c); else if (this.av) { const p = this.av.group.position; c.x = p.x; c.z = p.z; c.y = 1.36 - Math.max(0, this.look) * 0.3; c.yaw = this.yaw; c.pitch = this.look; c.d = (port ? 3.3 : 3.35) * this.zoom; c.fov = port ? 66 : 52; }
+    if (m?.cam) m.cam(c); else if (this.av) { const p = this.av.group.position; c.x = p.x; c.z = p.z; c.y = p.y + 1.36 - Math.max(0, this.look) * 0.3; c.yaw = this.yaw; c.pitch = this.look; c.d = (port ? 3.3 : 3.35) * this.zoom; c.fov = port ? 66 : 52; }
     if (!m && this.av && c.d > 0) { // stay inside the room and in front of tall furniture
-      const cp = Math.cos(c.pitch), dx = -Math.sin(c.yaw) * cp, dy = Math.sin(c.pitch), dz = -Math.cos(c.yaw) * cp, R = this.place.room; let t = c.d; const lim = (o, d, a, b) => { if (d > 1e-4) t = Math.min(t, (b - o) / d); else if (d < -1e-4) t = Math.min(t, (a - o) / d); }; lim(c.x, dx, R.x0 + 0.2, R.x1 - 0.2); lim(c.z, dz, R.z0 + 0.2, R.z1 - 0.2); lim(c.y, dy, 0.15, R.h - 0.25);
+      const cp = Math.cos(c.pitch), dx = -Math.sin(c.yaw) * cp, dy = Math.sin(c.pitch), dz = -Math.cos(c.yaw) * cp, R = this.place.room; let t = c.d; const lim = (o, d, a, b) => { if (d > 1e-4) t = Math.min(t, (b - o) / d); else if (d < -1e-4) t = Math.min(t, (a - o) / d); }; lim(c.x, dx, R.x0 + 0.2, R.x1 - 0.2); lim(c.z, dz, R.z0 + 0.2, R.z1 - 0.2); const f = this.floor, out = this.place.levels && this.place.level === 0 && c.z > 11.3; lim(c.y, dy, f + 0.15, out ? 14 : f + R.h - 0.25);
       const ray = { origin: { x: c.x, y: c.y, z: c.z }, direction: { x: dx, y: dy, z: dz } }; for (const b of this.place.walls || []) { const q = slab(ray, [(b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2], [b[3] - b[0] + 0.2, b[4] - b[1] + 0.2, b[5] - b[2] + 0.2]); if (q > 0 && q < t) t = q; } c.d = Math.max(0.75, t);
     }
   }
   camera(dt) {
     this.camGoal(); const n = this.n, c = this.c, m = this.modeObj, k = m ? 5.5 : 13, K = m ? 5.5 : 16; if (dt > 0) { for (const q of ['x', 'y', 'z']) n[q] = damp(n[q], c[q], k, dt); n.yaw += wrap(c.yaw - n.yaw) * (1 - Math.exp(-K * dt)); n.pitch = damp(n.pitch, c.pitch, K, dt); n.d = damp(n.d, c.d, c.d < n.d && !m ? 24 : 5.5, dt); n.fov = damp(n.fov, c.fov, 6, dt); for (let i = 0; i < 2; i++) this.off[i] = damp(this.off[i], this.inset[i] / 2, 7, dt); } else this.off = [this.inset[0] / 2, this.inset[1] / 2];
     const C = this.cam, cp = Math.cos(n.pitch); C.position.set(n.x - Math.sin(n.yaw) * cp * n.d, n.y + Math.sin(n.pitch) * n.d, n.z - Math.cos(n.yaw) * cp * n.d); C.lookAt(n.x, n.y, n.z); // nobody stands between you and what you are looking at
-    for (const p of this.people) { const g = p.av.group; if (!m || p.staff) { g.visible = true; continue; } const ax = n.x - C.position.x, az = n.z - C.position.z, L = ax * ax + az * az, u = clamp(((p.x - C.position.x) * ax + (p.z - C.position.z) * az) / L, 0, 1.25); g.visible = Math.hypot(p.x - C.position.x - ax * u, p.z - C.position.z - az * u) > 0.55 + u * 0.35; }
+    for (const p of this.people) { const g = p.av.group; if (p.staff) { g.visible = !this.place.level; continue; } if (!m) { g.visible = true; continue; } const ax = n.x - C.position.x, az = n.z - C.position.z, L = ax * ax + az * az, u = clamp(((p.x - C.position.x) * ax + (p.z - C.position.z) * az) / L, 0, 1.25); g.visible = Math.hypot(p.x - C.position.x - ax * u, p.z - C.position.z - az * u) > 0.55 + u * 0.35; }
     C.fov = n.fov; C.setViewOffset(this.w, this.h, this.off[0], this.off[1], this.w, this.h); C.updateMatrixWorld();
   }
   drawBubbles(dt) { for (const b of this.bubbles) { b.t -= dt; V.copy(b.who.av.group.position); V.y += 1.86; const d = V.distanceTo(this.cam.position); V.project(this.cam); const on = V.z < 1 && d < 7 && !this.modeObj; b.e.style.opacity = on ? 1 : 0; if (on) b.e.style.transform = `translate(${clamp((V.x + 1) / 2 * this.w, 70, this.w - 120).toFixed(1)}px,${clamp((1 - V.y) / 2 * this.h, 96, this.h - 60).toFixed(1)}px) translate(-24px,-100%)`; if (b.t < 0) b.e.remove(); } this.bubbles = this.bubbles.filter((b) => b.t > 0); }

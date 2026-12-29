@@ -71,7 +71,7 @@ export function litSurface(s, base, room) {
   }
   const c = [0, 1, 2].map((q) => s.u[(q + 1) % 3] * s.v[(q + 2) % 3] - s.u[(q + 2) % 3] * s.v[(q + 1) % 3]); if (c[0] * s.n[0] + c[1] * s.n[1] + c[2] * s.n[2] < 0) for (let i = 0; i < I.length; i += 3) [I[i + 1], I[i + 2]] = [I[i + 2], I[i + 1]];
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('uv1', new THREE.Float32BufferAttribute(U1, 2)); g.setIndex(I);
-  const m = base.clone(); m.lightMapIntensity = Math.PI; m.onBeforeCompile = (sh) => boxProject(sh, room, true); m.customProgramCacheKey = () => 'lit' + [room.x0, room.x1, room.z0, room.z1, room.h].join();
+  const m = base.clone(); m.lightMapIntensity = Math.PI; m.onBeforeCompile = (sh) => boxProject(sh, room, true); m.customProgramCacheKey = () => 'lit' + [room.x0, room.x1, room.z0, room.z1, room.h, room.y0 || 0].join();
   const o = new THREE.Mesh(g, m); o.receiveShadow = true; o.userData.surf = s; return o;
 }
 function boxProject(sh, r, noDiffuse) {
@@ -80,5 +80,5 @@ function boxProject(sh, r, noDiffuse) {
   const f = (x) => x.toFixed(3);
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;').replace('#include <lights_fragment_maps>', maps)
     .replace('#include <envmap_physical_pars_fragment>', THREE.ShaderChunk.envmap_physical_pars_fragment.replace('reflectVec = inverseTransformDirection( reflectVec, viewMatrix );', `reflectVec = inverseTransformDirection( reflectVec, viewMatrix );
-      { vec3 mx = (vec3(${f(r.x1)},${f(r.h)},${f(r.z1)}) - vWp) / reflectVec, mn = (vec3(${f(r.x0)},0.,${f(r.z0)}) - vWp) / reflectVec, q = max(mx, mn); float t = min(min(q.x,q.y),q.z); reflectVec = normalize(vWp + reflectVec*t - vec3(${f((r.x0 + r.x1) / 2)},1.6,${f((r.z0 + r.z1) / 2)})); }`));
+      { vec3 mx = (vec3(${f(r.x1)},${f(r.h)},${f(r.z1)}) - vWp) / reflectVec, mn = (vec3(${f(r.x0)},${f(r.y0 || 0)},${f(r.z0)}) - vWp) / reflectVec, q = max(mx, mn); float t = min(min(q.x,q.y),q.z); reflectVec = normalize(vWp + reflectVec*t - vec3(${f(r.px ?? (r.x0 + r.x1) / 2)},${f((r.py ?? 1.6) + (r.y0 || 0))},${f(r.pz ?? (r.z0 + r.z1) / 2)})); }`));
 }

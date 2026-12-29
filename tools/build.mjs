@@ -22,7 +22,7 @@ export async function html() {
 export function files() {
   fs.mkdirSync(at('dist/wear'), { recursive: true });
   for (const f of fs.readdirSync(at('assets/wear'))) fs.copyFileSync(at('assets/wear', f), at('dist/wear', f));
-  for (const f of ['rack.webp', 'rackh.png', 'goods.webp']) fs.copyFileSync(at('assets', f), at('dist', f));
+  for (const f of ['rack.webp', 'rackh.png', 'goods.webp', 'light.webp', 'posters.webp']) fs.copyFileSync(at('assets', f), at('dist', f));
 }
 export async function build(extra = {}) {
   files();
