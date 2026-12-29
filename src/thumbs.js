@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { pieceModel } from './hang.js';
+import { photoTex, dyeMatrix, sheet, META } from './photo.js';
 const S = 224, cache = new Map(), queue = [];
 let R, scene, cam, rt, buf, cv, busy = 0;
 export function initThumbs(renderer) {
@@ -10,8 +11,17 @@ export function initThumbs(renderer) {
 }
 const keyOf = (it) => it.thumb || it.id;
 /** calls back with a data url, now or a few frames later */
-export function thumb(it, cb) { const k = keyOf(it), u = cache.get(k); if (u) return cb(u); queue.push([it, cb]); }
-export const forget = (id) => cache.delete(id);
+export function thumb(it, cb) {
+  const s = it.spec || {}, k = s.good || (s.ph ? (s.tex ? it.id : s.ph + (s.dye ? JSON.stringify(s.dye) : '')) : keyOf(it)), u = cache.get(k); if (u) return cb(u);
+  if (s.good) return sheet('goods.webp', (im) => { const c = canvas(200), n = META.goods.indexOf(s.good), g = c.getContext('2d'); g.drawImage(im, (n % 6) * 256, ((n / 6) | 0) * 256, 256, 256, 0, 0, 200, 200); done(k, c, cb); });
+  if (s.ph) { const f = (im) => { const c = canvas(224), g = c.getContext('2d', { willReadFrequently: true }), w = im.width / 2, h = im.height, z = Math.min(216 / w, 216 / h); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, w, h, (224 - w * z) / 2, (224 - h * z) / 2, w * z, h * z); if (s.dye) dyeCanvas(c, s.dye); done(k, c, cb); }; return s.tex ? f(s.tex.image) : photoTex(s.ph, (t, im) => f(im)); }
+  queue.push([it, cb]);
+}
+const canvas = (n) => { const c = document.createElement('canvas'); c.width = c.height = n; return c; }, done = (k, c, cb) => { let u = c.toDataURL('image/webp', 0.86); if (!u.startsWith('data:image/webp')) u = c.toDataURL('image/png'); cache.set(k, u); cb(u); };
+const LIN = Float32Array.from({ length: 256 }, (_, i) => { const x = i / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }), ENC = Uint8Array.from({ length: 1025 }, (_, i) => { const x = i / 1024; return 255 * (x <= 0.0031308 ? x * 12.92 : 1.055 * x ** (1 / 2.4) - 0.055); });
+/** recolours a picture the way the cloth shader does */
+export function dyeCanvas(c, dye) { const g = c.getContext('2d', { willReadFrequently: true }), im = g.getImageData(0, 0, c.width, c.height), d = im.data, m = dyeMatrix(dye).elements, q = (v) => ENC[Math.max(0, Math.min(1024, (v * 1024) | 0))]; for (let i = 0; i < d.length; i += 4) { if (!d[i + 3]) continue; const r = LIN[d[i]], a = LIN[d[i + 1]], b = LIN[d[i + 2]]; d[i] = q(m[0] * r + m[3] * a + m[6] * b); d[i + 1] = q(m[1] * r + m[4] * a + m[7] * b); d[i + 2] = q(m[2] * r + m[5] * a + m[8] * b); } g.putImageData(im, 0, 0); return c; }
+export const forget = (id) => { cache.delete(id); };
 export function thumbEl(it, cls = 'im') { const e = document.createElement('div'); e.className = cls; thumb(it, (u) => { e.style.backgroundImage = `url(${u})`; }); return e; }
 export function stepThumbs() { if (!queue.length || busy-- > 0) return; const [it, cb] = queue.shift(), k = keyOf(it); let u = cache.get(k); if (!u) { u = draw(it); cache.set(k, u); if (cache.size > 400) cache.delete(cache.keys().next().value); busy = 1; } cb(u); for (let i = queue.length - 1; i >= 0; i--) if (keyOf(queue[i][0]) === k) { queue[i][1](u); queue.splice(i, 1); } }
 export function draw(it) {

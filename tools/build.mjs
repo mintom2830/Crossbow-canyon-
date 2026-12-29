@@ -18,13 +18,20 @@ export async function html() {
   const css = fs.readdirSync(at('src')).filter((f) => f.endsWith('.css')).sort().map((f) => fs.readFileSync(at('src', f), 'utf8')).join('\n');
   return fs.readFileSync(at('src/index.html'), 'utf8').replace('/*FONTS*/', () => faces).replace('/*CSS*/', () => css);
 }
+/** photographs stay files of their own and load when needed */
+export function files() {
+  fs.mkdirSync(at('dist/wear'), { recursive: true });
+  for (const f of fs.readdirSync(at('assets/wear'))) fs.copyFileSync(at('assets/wear', f), at('dist/wear', f));
+  for (const f of ['rack.webp', 'rackh.png', 'goods.webp']) fs.copyFileSync(at('assets', f), at('dist', f));
+}
 export async function build(extra = {}) {
-  fs.mkdirSync(at('dist'), { recursive: true });
+  files();
   await esbuild.build({ ...options, entryPoints: [at('src/main.js')], outfile: at('dist/game.js'), minify: true, ...extra });
   fs.writeFileSync(at('dist/index.html'), await html());
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (process.argv.includes('--serve')) {
+    files();
     fs.writeFileSync(at('dist/index.html'), await html());
     const ctx = await esbuild.context({ ...options, entryPoints: [at('src/main.js')], outfile: at('dist/game.js'), sourcemap: 'inline' });
     await ctx.watch();

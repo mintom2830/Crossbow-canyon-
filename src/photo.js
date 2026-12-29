@@ -23,6 +23,13 @@ export function photoTex(code, cb) {
   return e.t;
 }
 const src = (code) => cfg.base + 'wear/' + code + '.webp';
+/** the shared sheets: rack (all garments small), rackh (their thickness), goods (jewellery and beauty) */
+const sheets = new Map();
+export function sheet(name, cb) {
+  let e = sheets.get(name); if (!e) { const t = new THREE.Texture(), h = name === 'rackh.png'; if (!h) { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; } else { t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; } e = { t, w: [], im: new Image(), ok: false }; sheets.set(name, e); let n = 0; e.im.onload = () => { t.image = e.im; t.needsUpdate = true; e.ok = true; for (const f of e.w) f(e.im); e.w = []; }; e.im.onerror = () => { if (++n < 5) setTimeout(() => { e.im.src = cfg.base + name + '?r=' + n; }, 500 * n); }; e.im.src = cfg.base + name; }
+  if (cb) e.ok ? cb(e.im) : e.w.push(cb); return e.t;
+}
+export const sheetsReady = () => Promise.all(['rack.webp', 'rackh.png', 'goods.webp'].map((n) => new Promise((r) => sheet(n, r))));
 export const photoReady = (codes) => Promise.all([...new Set(codes)].map((c) => new Promise((r) => photoTex(c, () => r()))));
 export const blank = px;
 

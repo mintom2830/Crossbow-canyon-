@@ -1,60 +1,17 @@
 // Clothes on hangers: how a garment looks when it hangs, and a rail whose hangers slide, bump and swing.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { cut, resolve, setArt, shoeMaterial, sockSpec } from './avatar.js';
-import { getForm, clamp, lerp, smooth } from './form.js';
-import { clothMaterial, furGeometry, furMaterial } from './fabric.js';
-import { BI, proxyGeometry, weldNormals } from './human.js';
+import { cut, sockSpec, shoeMaterial } from './avatar.js';
+import { getForm, clamp, lerp } from './form.js';
+import { clothMaterial } from './fabric.js';
+import { proxyGeometry } from './human.js';
 import { accessoryModel } from './accessory.js';
 import { mat, sign, Kit } from './kit.js';
+import { flatPiece, goodsMesh, sizeOf } from './field.js';
 
-const cache = new Map();
-const ARM = new Set(['uarm', 'farm', 'hand'].flatMap((b) => [BI[b + 'L'], BI[b + 'R']]));
-/** arms down, pressed flat, hook at the origin */
-export function hangGeometry(spec, fine = false) {
-  const s = resolve({ ...spec, size: 2, openAmt: spec.kind === 'coat' && spec.open ? Math.min(spec.openAmt || 0, 0.25) : spec.openAmt, roll: 0 });
-  const src = cut(s, 'f', { fine, layer: 0 }); if (cache.has(src)) return cache.get(src);
-  const f = getForm('f', false), G = src.geometry, g = new THREE.BufferGeometry(); for (const k in G.attributes) if (!['skinIndex', 'skinWeight', 'normal', 'position', 'aSim'].includes(k)) g.setAttribute(k, G.attributes[k]);
-  const P = G.attributes.position.array.slice(), si = G.attributes.skinIndex.array, sw = G.attributes.skinWeight.array, n = P.length / 3, up = s.kind === 'top' || s.kind === 'dress' || s.kind === 'coat', flat = up ? 0.3 : 0.3, y0 = up ? f.neck + 0.075 : src.yCut + 0.085;
-  for (let i = 0; i < n; i++) {
-    let x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; const sd = x >= 0 ? 1 : -1; let w = 0; for (let k = 0; k < 4; k++) if (ARM.has(si[i * 4 + k])) w += sw[i * 4 + k] / 255;
-    if (up && w > 0.02) { const a = -sd * 0.6 * smooth(0.05, 0.75, w), c = Math.cos(a), q = Math.sin(a), dx = x - sd * f.S.x, dy = y - f.S.y; const ox = x; x = sd * f.S.x + dx * c - dy * q; y = f.S.y + dx * q + dy * c; z -= smooth(0.2, 1, w) * Math.max(0, Math.abs(ox) - f.S.x) * 0.55; }
-    if (!up && s.kind === 'legs') { const t = smooth(src.yCut, f.knee, y); x -= sd * 0.018 * t; }
-    z = (z - f.zc(y) * (up ? 1 : 0.6)) * flat + 0.004 * Math.sin(x * 26 + y * 9);
-    P[i * 3] = x; P[i * 3 + 1] = y - y0; P[i * 3 + 2] = z;
-  }
-  g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('aSim', new THREE.BufferAttribute(new Float32Array(n * 2), 2)); g.setIndex(G.index); weldNormals(g); g.computeBoundingSphere(); g.computeBoundingBox();
-  g.userData.up = up; g.lod = lod(g, 0.026); cache.set(src, g); src.pin = true; if (cache.size > 220) { const k = cache.keys().next().value; cache.get(k).dispose(); cache.delete(k); k.pin = false; } return g;
-}
-
-/** the same vertices with far fewer triangles, for rails across the room */
-function lod(g, cell) {
-  const P = g.attributes.position.array, N = g.attributes.normal.array, W = g.attributes.aPart.array, I = g.index.array, seen = new Map(), rep = new Uint32Array(P.length / 3), out = [];
-  for (let i = 0; i < rep.length; i++) { const k = (Math.round(P[i * 3] / cell) + 200) * 1048576 + (Math.round(P[i * 3 + 1] / (cell * 1.25)) + 200) * 1024 + (Math.round(P[i * 3 + 2] / cell) + 60) * 8 + (N[i * 3 + 2] > 0 ? 1 : 0) + (W[i] === 3 ? 2 : W[i] > 0 ? 4 : 0); const q = seen.get(k); if (q === undefined) { seen.set(k, i); rep[i] = i; } else rep[i] = q; }
-  for (let t = 0; t < I.length; t += 3) { const a = rep[I[t]], b = rep[I[t + 1]], c = rep[I[t + 2]]; if (a !== b && b !== c && a !== c) out.push(a, b, c); }
-  const q = new THREE.BufferGeometry(); for (const k in g.attributes) q.setAttribute(k, g.attributes[k]); q.setIndex(out); q.boundingSphere = g.boundingSphere; q.boundingBox = g.boundingBox; return q;
-}
-
-let hangers;
-/** a wooden hanger and a trouser hanger, hook at the origin */
-export function hangerGeometry() {
-  if (hangers) return hangers;
-  const col = (g, c) => { g = g.index ? g.toNonIndexed() : g; const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set(c, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; }, tube = (p, r, s = 24) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p.map((q) => new THREE.Vector3(...q))), s, r, 6);
-  const hook = () => col(tube([[-0.017, -0.004, 0], [-0.012, 0.012, 0], [0.002, 0.018, 0], [0.015, 0.009, 0], [0.015, -0.008, 0], [0.004, -0.022, 0], [0, -0.034, 0], [0, -0.055, 0]], 0.0017), [0.86, 0.66, 0.3]);
-  const wood = [0.5, 0.035, 0.06], bar = tube([[-0.19, -0.115, 0], [-0.13, -0.082, 0], [-0.05, -0.058, 0], [0, -0.052, 0], [0.05, -0.058, 0], [0.13, -0.082, 0], [0.19, -0.115, 0]], 0.0075, 30); bar.scale(1, 1, 0.8);
-  const low = tube([[-0.165, -0.105, 0], [0, -0.105, 0], [0.165, -0.105, 0]], 0.004, 6), top = mergeGeometries([hook(), col(bar, wood), col(low, wood)]);
-  const b2 = new THREE.BoxGeometry(0.29, 0.012, 0.011); b2.translate(0, -0.06, 0); const clip = (x) => { const q = new THREE.BoxGeometry(0.02, 0.042, 0.028); q.translate(x, -0.078, 0); return col(q, [0.86, 0.66, 0.3]); }, bot = mergeGeometries([hook(), col(b2, wood), clip(-0.115), clip(0.115)]);
-  return (hangers = { top, bot, mat: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45 }) });
-}
-
-/** a display model for any piece: garment on a hanger, pair of shoes, or an accessory */
-export function pieceModel(item, { fine = false, hanger = true } = {}) {
-  const s = item.spec, g = new THREE.Group();
-  if (s.kind === 'shoes') g.add(shoePair(s)); else if (s.type === 'socks') g.add(sockPair(s)); else if (s.kind === 'acc') g.add(accessoryModel(s)); else {
-    const geo = hangGeometry(s, fine), m = new THREE.Mesh(geo, clothMaterial(resolve(s))); m.castShadow = m.receiveShadow = true; if (s.art) setArt(m.material, s, getForm('f', false)); if (s.fur) m.add(new THREE.Mesh(furGeometry(geo, s.fur, fine ? 16 : 9), furMaterial(m.material, s))); g.add(m); g.userData.cloth = m;
-    if (hanger) { const h = hangerGeometry(), o = new THREE.Mesh(geo.userData.up ? h.top : h.bot, h.mat); o.castShadow = true; g.add(o); }
-  }
-  return g;
+/** a display model for any piece: garment on a hanger, pair of shoes, an accessory, or a product */
+export function pieceModel(item, { hanger = true, onload } = {}) {
+  const s = item.spec; if (s.ph) return flatPiece(s, { hanger, onload });
+  const g = new THREE.Group(); if (s.good) g.add(goodsMesh([{ code: s.good, x: 0, y: -0.09, z: 0, s: 0.18 }])); else if (s.kind === 'shoes') g.add(shoePair(s)); else if (s.type === 'socks') g.add(sockPair(s)); else if (s.kind === 'acc') g.add(accessoryModel(s)); return g;
 }
 function sockPair(s) { // laid side by side on a card
   const f = getForm('f', false), q = sockSpec(s, f), c = cut(q, 'f', { fine: false, layer: 0 }), o = new THREE.Group(), m = new THREE.Mesh(c.geometry, clothMaterial(q)); c.pin = true; m.castShadow = m.receiveShadow = true; m.position.y = -f.ankle * 0.6; o.add(m); return o;
@@ -69,69 +26,58 @@ export function shoePair(s) {
   return o;
 }
 
-const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1), NO = new THREE.Vector3(0, 0, 0);
-/** A rail along local x at height `y`. Shoppers stand on the +z side. */
+const Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1), T = new THREE.Quaternion(), Z = new THREE.Vector3(0, 0, 1);
+const slot = (it, x = 0) => { const z = it.spec.ph ? sizeOf(it.spec.ph) : { h: 0.7, w: 0.5, d: 0.04, drop: 0.05 }; return { it, x, v: 0, a: 0, w: 0, turn: 0, out: 0, th: clamp(z.d * 1.55 + 0.012, 0.05, 0.13), H: z.h + z.drop, low: z.low, k: z.k || 1, L: Math.max(0.3, z.h * 0.6), M: new THREE.Matrix4(), D: new THREE.Matrix4().makeTranslation(0, -z.drop, 0) }; };
+/** A rail along local x at height `y`. Shoppers stand on the +z side. The clothes are drawn by the place's Field. */
 export class Rail {
-  constructor({ len = 1.7, y = 1.62, items = [], kit = true, max = 14 } = {}) {
-    this.group = new THREE.Group(); this.len = len; this.y = y; this.slots = []; this.focus = -1; this.live = 0; this.side = 1;
-    const h = hangerGeometry(); this.hT = new THREE.InstancedMesh(h.top, h.mat, max + 2); this.hB = new THREE.InstancedMesh(h.bot, h.mat, max + 2); for (const m of [this.hT, this.hB]) { m.frustumCulled = false; m.count = 0; this.group.add(m); }
-    this.max = max; void kit; this.setItems(items);
-  }
-
-  setItems(items) { for (const s of this.slots) if (s.mesh) { s.mesh.removeFromParent(); s.mesh.material.dispose(); } this.slots = items.slice(0, this.max).map((it) => ({ it, x: 0, v: 0, a: 0, w: 0, yaw: Math.PI / 2, turn: 0, out: 0, th: clamp(0.046 + 0.03 * (it.spec.fit ?? 0.3) + (it.spec.kind === 'coat' ? 0.014 : 0), 0.045, 0.085) })); this.rest(true); return this; }
-
-  /** sews the next garment that has no mesh yet; returns false when all are done */
-  sewNext() {
-    const s = this.slots.find((q) => !q.mesh); if (!s) return false;
-    const geo = hangGeometry(s.it.spec), m = new THREE.Mesh(geo, clothMaterial(resolve(s.it.spec))); m.userData.slot = s; s.geo = geo; if (this.far) m.geometry = geo.lod; if (s.it.spec.art) setArt(m.material, s.it.spec, getForm('f', false)); if (s.it.spec.fur) { s.fur = new THREE.Mesh(furGeometry(geo, s.it.spec.fur, this.far ? 4 : 9), furMaterial(m.material, s.it.spec)); m.add(s.fur); } s.up = geo.userData.up; s.mesh = m; s.L = Math.max(0.3, -geo.boundingBox.min.y * 0.6); this.group.add(m); this.place(); return true;
-  }
-
-  remove(it) { const i = this.slots.findIndex((s) => s.it === it); if (i < 0) return; const s = this.slots[i]; s.mesh?.removeFromParent(); this.slots.splice(i, 1); if (this.focus >= this.slots.length) this.focus = this.slots.length - 1; this.live = 2.5; }
-  insert(it, at = this.slots.length) { const s = { it, x: this.slots[at]?.x ?? 0, v: 0, a: 0, w: 0, yaw: Math.PI / 2, turn: 0, out: 0, th: clamp(0.046 + 0.03 * (it.spec.fit ?? 0.3), 0.045, 0.085) }; this.slots.splice(at, 0, s); while (this.sewNext()); this.live = 2.5; }
+  constructor({ len = 1.7, y = 1.62, items = [], max = 16 } = {}) { this.group = new THREE.Group(); this.len = len; this.y = y; this.slots = []; this.focus = -1; this.live = 0; this.side = 1; this.max = max; this.setItems(items); }
+  setItems(items) { this.clearBig(); for (const s of this.slots) s.own?.removeFromParent(); this.slots = items.slice(0, this.max).map((it) => slot(it)); for (const s of this.slots) this.ownModel(s); this.rest(true); return this; }
+  /** pieces that are not in the photo atlas (your own designs) carry their own model */
+  ownModel(s) { if (!s.it.spec.tex) return; s.own = pieceModel(s.it, { hanger: true }); s.own.matrixAutoUpdate = false; this.group.add(s.own); }
+  remove(it) { const i = this.slots.findIndex((s) => s.it === it || s.it.id === it.id); if (i < 0) return; this.clearBig(); const s = this.slots[i]; s.own?.removeFromParent(); this.slots.splice(i, 1); if (this.focus >= this.slots.length) this.focus = this.slots.length - 1; this.showBig(); this.live = 2.5; }
+  insert(it, at = this.slots.length) { const s = slot(it, this.slots[at]?.x ?? 0); this.ownModel(s); this.slots.splice(at, 0, s); this.live = 2.5; }
 
   /** where each hanger wants to be. With a focus, the others part to either side of it. */
   goals() {
-    const S = this.slots, f = this.focus, tot = S.reduce((a, s) => a + s.th, 0), k = Math.min(1.55, (this.len - 0.16) / Math.max(tot, 0.01));
+    const S = this.slots, f = this.focus, tot = S.reduce((a, s) => a + s.th, 0), k = Math.min(1.7, (this.len - 0.12) / Math.max(tot, 0.01));
     if (f < 0) { let x = (-tot * k) / 2; for (const s of S) { s.g = x + (s.th * k) / 2; x += s.th * k; } return; }
-    const c = clamp(lerp(-this.len * 0.18, this.len * 0.18, S.length > 1 ? f / (S.length - 1) : 0.5), -this.len / 2 + 0.3, this.len / 2 - 0.3), gap = 0.17; S[f].g = c;
-    let x = c - gap; for (let i = f - 1; i >= 0; i--) { x -= S[i].th / 2; S[i].g = x; x -= S[i].th / 2; } x = c + gap; for (let i = f + 1; i < S.length; i++) { x += S[i].th / 2; S[i].g = x; x += S[i].th / 2; }
+    const q = Math.min(1, (this.len - 0.6) / Math.max(tot, 0.01)), c = clamp(lerp(-this.len * 0.2, this.len * 0.2, S.length > 1 ? f / (S.length - 1) : 0.5), -this.len / 2 + 0.3, this.len / 2 - 0.3), gap = 0.3; S[f].g = c;
+    let x = c - gap; for (let i = f - 1; i >= 0; i--) { x -= (S[i].th * q) / 2; S[i].g = x; x -= (S[i].th * q) / 2; } x = c + gap; for (let i = f + 1; i < S.length; i++) { x += (S[i].th * q) / 2; S[i].g = x; x += (S[i].th * q) / 2; }
   }
-
-  /** fewer triangles when nobody is close */
-  setFar(f) { if (f === this.far) return; this.far = f; for (const s of this.slots) if (s.mesh) { s.mesh.geometry = f ? s.geo.lod : s.geo; if (s.fur) s.fur.geometry = furGeometry(s.geo, s.it.spec.fur, f ? 4 : 9); } }
+  /** the piece in front is shown from its big photograph */
+  clearBig() { const b = this.bigM; if (!b) return; this.bigM = null; b.o.removeFromParent(); b.o.traverse((q) => { if (q.userData.cloth) { q.geometry.dispose(); q.material.dispose(); } }); b.s.big = false; }
+  showBig() { const s = this.slots[this.focus]; if (this.bigM?.s === s) return; this.clearBig(); if (!s || s.own || !s.it.spec.ph) return; const o = pieceModel(s.it, { hanger: false, onload: () => { if (this.bigM?.o === o) s.big = true; } }); o.matrixAutoUpdate = false; this.group.add(o); this.bigM = { s, o }; if (o.children[0]?.visible) s.big = true; }
   rest(now) { this.goals(); if (now) { for (const s of this.slots) { s.x = s.g; s.v = 0; } this.place(); } }
-  setFocus(i) { i = clamp(Math.round(i), -1, this.slots.length - 1); if (i === this.focus) return false; this.focus = i; this.live = 3; return true; }
+  setFocus(i) { i = clamp(Math.round(i), -1, this.slots.length - 1); if (i === this.focus) return false; this.focus = i; this.showBig(); this.live = 3; return true; }
   nudge(v) { this.live = 3; for (const s of this.slots) s.v += v; }
 
   update(dt) {
     if (this.live <= 0) return false;
-    this.live -= dt; this.goals(); const S = this.slots, n = Math.max(1, Math.ceil(dt / 0.008)), h = Math.min(dt, 0.05) / n, half = this.len / 2 - 0.03; let bump = 0;
+    this.live -= dt; this.goals(); const S = this.slots, n = Math.max(1, Math.ceil(dt / 0.008)), h = Math.min(dt, 0.05) / n, half = this.len / 2 - 0.03, pack = Math.min(0.42, ((this.len - (this.focus < 0 ? 0.1 : 0.62)) / Math.max(0.01, S.reduce((a, s) => a + s.th, 0))) * 0.48); let bump = 0;
     for (let k = 0; k < n; k++) {
       for (let i = 0; i < S.length; i++) { const s = S[i], F = (s.g - s.x) * 90 - s.v * 13; s.acc = F; s.v += F * h; s.x += s.v * h; }
       // hangers knock into each other and the ends of the rail
       for (let it = 0; it < 2; it++) for (let i = 0; i < S.length; i++) {
         const s = S[i]; if (s.x < -half) { s.x = -half; s.v = Math.abs(s.v) * 0.3; } if (s.x > half) { s.x = half; s.v = -Math.abs(s.v) * 0.3; }
-        const q = S[i + 1]; if (!q) continue; const need = (s.th + q.th) * 0.42, d = q.x - s.x; if (d < need) { const p = (need - d) / 2; s.x -= p; q.x += p; const rv = s.v - q.v; if (rv > 0) { const j = rv * 0.62; s.v -= j; q.v += j; s.w -= j * 1.6; q.w += j * 1.6; if (rv > bump) bump = rv; } }
+        const q = S[i + 1]; if (!q) continue; const need = (s.th + q.th) * pack, d = q.x - s.x; if (d < need) { const p = (need - d) / 2; s.x -= p; q.x += p; const rv = s.v - q.v; if (rv > 0) { const j = rv * 0.62; s.v -= j; q.v += j; s.w -= j * 1.6; q.w += j * 1.6; if (rv > bump) bump = rv; } }
       }
       for (const s of S) { const L = s.L || 0.5; s.w += (-(9.8 / L) * Math.sin(s.a) - s.w * 2.4 - (s.acc / L) * 0.16 * Math.cos(s.a)) * h; s.a = clamp(s.a + s.w * h, -0.5, 0.5); }
     }
-    const e = 1 - Math.exp(-dt * 9); for (let i = 0; i < S.length; i++) { const s = S[i], on = i === this.focus ? 1 : 0; s.turn += (on - s.turn) * e; s.out += (on - s.out) * e; }
+    const e = 1 - Math.exp(-dt * 9); for (let i = 0; i < S.length; i++) { const s = S[i], on = i === this.focus ? 1 : 0; s.turn += (on - s.turn) * e; }
     this.bump = bump; this.place(); return true;
   }
 
   place() {
-    let a = 0, b = 0;
     for (let i = 0; i < this.slots.length; i++) {
-      const s = this.slots[i], yaw = lerp(Math.PI / 2 - 0.05 + ((i * 7) % 5) * 0.03, this.side < 0 ? Math.PI - 0.12 : 0.12, s.turn); V.set(s.x, this.y, 0.0); Q.setFromEuler(E.set(0, yaw, 0, 'YXZ')); const T = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), s.a); M.compose(V, T.multiply(Q), ONE);
-      if (!s.mesh) continue; s.mesh.matrixAutoUpdate = false; s.mesh.matrix.copy(M); s.mesh.matrixWorldNeedsUpdate = true;
-      if (s.hide) M.scale(NO); if (s.up) this.hT.setMatrixAt(a++, M); else this.hB.setMatrixAt(b++, M); s.mesh.visible = !s.hide;
+      const s = this.slots[i], yaw = lerp(Math.PI / 2 - 0.06 + ((i * 7) % 5) * 0.035, this.side < 0 ? Math.PI - 0.06 : 0.06, s.turn); V.set(s.x, this.y, 0); Q.setFromEuler(E.set(0, yaw, 0, 'YXZ')); T.setFromAxisAngle(Z, s.a); s.M.compose(V, T.multiply(Q), ONE);
+      if (s.own) { s.own.matrix.copy(s.M); s.own.matrixWorldNeedsUpdate = true; s.own.visible = !s.hide; }
+      if (this.bigM?.s === s) { this.bigM.o.matrix.copy(s.M); this.bigM.o.matrixWorldNeedsUpdate = true; this.bigM.o.visible = !s.hide; }
     }
-    this.hT.count = a; this.hB.count = b; this.hT.instanceMatrix.needsUpdate = this.hB.instanceMatrix.needsUpdate = true;
+    if (this.field) this.field.dirty = true;
   }
   /** the hook of the focused hanger, for a hand to hold */
   hook(out) { const s = this.slots[this.focus]; if (!s) return null; return this.group.localToWorld(out.set(s.x + 0.05, this.y - 0.055, 0.03 * this.side)); }
-  world(i, out) { const s = this.slots[i]; return this.group.localToWorld(out.set(s.x, this.y - 0.35, 0.05)); }
-  dispose() { for (const s of this.slots) s.mesh?.material.dispose(); this.hT.dispose(); this.hB.dispose(); this.group.removeFromParent(); }
+  dispose() { this.clearBig(); this.group.removeFromParent(); }
 }
 
 export function railFrame(k, len, y, m = mat('brass', '#d9a94e')) {

@@ -195,7 +195,7 @@ def main():
         at.paste(im, (cx * CW, cy * CH)); hi.paste(t.resize((CW // 2, CH // 2), Image.BILINEAR), (cx * CW // 2, cy * CH // 2))
     at.save(OUT + '/rack.webp', quality=86, method=6, exact=True); hi.save(OUT + '/rackh.png', optimize=True)
     # goods: 6 x 4 squares
-    S = 256; gs = Image.new('RGB', (S * 6, S * 4), 'white')
+    S = 256; gs = Image.new('RGBA', (S * 6, S * 4), (255, 255, 255, 0))
     for n, (code, cell) in enumerate(goods):
         H, W = cell.shape[:2]; ink = np.abs(cell.astype(int) - 253).max(-1) > 26
         # the label is the lowest band of ink
@@ -205,6 +205,14 @@ def main():
         if y1 < H * .6: y1 = H - 44
         a2 = cell[:y1 + 1]; im = Image.fromarray(a2); w, h = im.size; k = S / max(w, h) * .98
         im = sharpen(im.resize((int(w * k), int(h * k)), Image.LANCZOS), 40); q, r = n % 6, n // 6
+        d = 255 - np.asarray(im).astype(int).min(-1); out = flood(np.pad(np.zeros((im.height - 2, im.width - 2), bool), 1, constant_values=True) & (d < 24), d < 15)
+        # the open middle of a chain, bracelet or hoop is paper too
+        hh, ww = d.shape; yy, xx = np.mgrid[0:hh, 0:ww]
+        for cx, cy, cr in {'J01': [(.5, .4, .16)], 'J03': [(.5, .5, .2)], 'J08': [(.5, .4, .14)], 'J09': [(.5, .5, .14)], 'J06': [(.27, .5, .04), (.73, .5, .04)], 'J12': []}.get(code, []):
+            out |= flood((np.hypot(xx / ww - cx, yy / hh - cy) < cr) & (d < 8), d < 15)
+        # and so is the soft shadow each piece stands on: pale, colourless, and changing slowly
+        g = np.asarray(im).astype(int); L = g.sum(-1) / 3; sm = np.abs(np.diff(L, axis=1, append=L[:, -1:])) + np.abs(np.diff(L, axis=0, append=L[-1:])); out = flood(out, out | ((d < 62) & (g.max(-1) - g.min(-1) < 16) & (sm < 9) & (yy > hh * .3)))
+        im.putalpha(Image.fromarray((~out * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(.7)))
         gs.paste(im, (q * S + (S - im.width) // 2, r * S + (S - im.height) // 2))
     gs.save(OUT + '/goods.webp', quality=88, method=6)
     json.dump({'cols': NX, 'rows': NY, 'cw': CW, 'ch': CH, 'order': order, 'goods': [c for c, _ in goods], 'g': info}, open(OUT + '/wear.json', 'w'), default=int, separators=(',', ':'))
