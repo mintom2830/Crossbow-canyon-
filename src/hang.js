@@ -46,7 +46,7 @@ export class Rail {
   }
   /** the piece in front is shown from its big photograph */
   clearBig() { const b = this.bigM; if (!b) return; this.bigM = null; b.o.removeFromParent(); b.o.traverse((q) => { if (q.userData.cloth) { q.geometry.dispose(); q.material.dispose(); } }); b.s.big = false; }
-  showBig() { const s = this.slots[this.focus]; if (this.bigM?.s === s) return; this.clearBig(); if (!s || s.own || !s.it.spec.ph) return; const o = pieceModel(s.it, { hanger: false, onload: () => { if (this.bigM?.o === o) s.big = true; } }); o.matrixAutoUpdate = false; this.group.add(o); this.bigM = { s, o }; if (o.children[0]?.visible) s.big = true; }
+  showBig() { const s = this.slots[this.focus]; if (this.bigM?.s === s) return; this.clearBig(); if (!s || s.own || !s.it.spec.ph) return; let o = null; o = pieceModel(s.it, { hanger: false, onload: () => { if (o && this.bigM?.o === o) s.big = true; } }); o.matrixAutoUpdate = false; this.group.add(o); this.bigM = { s, o }; if (o.children[0]?.visible) s.big = true; }
   rest(now) { this.goals(); if (now) { for (const s of this.slots) { s.x = s.g; s.v = 0; } this.place(); } }
   setFocus(i) { i = clamp(Math.round(i), -1, this.slots.length - 1); if (i === this.focus) return false; this.focus = i; this.showBig(); this.live = 3; return true; }
   nudge(v) { this.live = 3; for (const s of this.slots) s.v += v; }

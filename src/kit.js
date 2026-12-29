@@ -61,6 +61,8 @@ function softCloth(m, w, size) {
 }
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1);
+// small round things need few sides
+const sides = (n, r) => Math.min(n, r < 0.016 ? 7 : r < 0.03 ? 9 : r < 0.06 ? 14 : r < 0.15 ? 22 : 999);
 /** collects parts, then bakes them into one mesh per material */
 export class Kit {
   constructor() { this.parts = new Map(); this.boxes = []; }
@@ -76,11 +78,11 @@ export class Kit {
   soft(w, h, d, x, y, z, m, o = {}) { // cushions: rounded and slightly domed
     const g = new RoundedBoxGeometry(w, h, d, 6, Math.min(o.r ?? 0.06, w / 2.05, h / 2.05, d / 2.05)), P = g.attributes.position, dome = o.dome ?? 0.18; for (let i = 0; i < P.count; i++) { const u = P.getX(i) / w, v = P.getZ(i) / d, t = P.getY(i) / h; P.setY(i, P.getY(i) + t * h * dome * (Math.cos(u * Math.PI) * Math.cos(v * Math.PI) - 0.35)); P.setX(i, P.getX(i) * (1 + 0.03 * Math.cos(t * Math.PI))); P.setZ(i, P.getZ(i) * (1 + 0.03 * Math.cos(t * Math.PI))); } g.computeVertexNormals(); return this.add(g, m, x, y + h / 2, z, o);
   }
-  cyl(r0, r1, h, x, y, z, m, o = {}) { return this.add(new THREE.CylinderGeometry(r1, r0, h, o.n || 24, 1, !!o.open), m, x, y + h / 2, z, o); }
-  rod(a, b, r, m, o = {}) { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), L = A.distanceTo(B), g = new THREE.CylinderGeometry(r, o.r1 ?? r, L, o.n || 12); g.applyMatrix4(new THREE.Matrix4().compose(A.clone().add(B).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize()), new THREE.Vector3(1, 1, 1))); return this.add(g, m); }
+  cyl(r0, r1, h, x, y, z, m, o = {}) { return this.add(new THREE.CylinderGeometry(r1, r0, h, sides(o.n || 24, Math.max(r0, r1)), 1, !!o.open), m, x, y + h / 2, z, o); }
+  rod(a, b, r, m, o = {}) { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), L = A.distanceTo(B), g = new THREE.CylinderGeometry(r, o.r1 ?? r, L, sides(o.n || 12, r)); g.applyMatrix4(new THREE.Matrix4().compose(A.clone().add(B).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize()), new THREE.Vector3(1, 1, 1))); return this.add(g, m); }
   lathe(pts, x, y, z, m, o = {}) { return this.add(new THREE.LatheGeometry(pts.map((p) => new THREE.Vector2(...p)), o.n || 32), m, x, y, z, o); }
   tube(pts, r, m, o = {}) { return this.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)), !!o.closed), o.seg || 40, r, o.n || 8, !!o.closed), m); }
-  sphere(r, x, y, z, m, o = {}) { return this.add(new THREE.SphereGeometry(r, o.n || 24, o.n ? o.n / 2 : 16), m, x, y, z, o); }
+  sphere(r, x, y, z, m, o = {}) { return this.add(new THREE.SphereGeometry(r, sides(o.n || 24, r), Math.max(5, Math.round(sides(o.n || 24, r) / 2))), m, x, y, z, o); }
   /** drops another kit in, turned and moved (quarter turns keep its light blockers exact) */
   place(k, x, y, z, ry = 0) {
     const m = new THREE.Matrix4().makeRotationY(ry).setPosition(x, y, z), c = Math.cos(ry), s = Math.sin(ry);
