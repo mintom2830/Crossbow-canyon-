@@ -13,7 +13,7 @@ import { Avatar } from './avatar.js';
 
 export const NAME = 'FORMA';
 const both = [-1, 1], TAU = Math.PI * 2;
-const gold = () => mat('brass', '#d9ac5c'), cream = () => mat('marble', '#efe2cd'), stone = () => mat('concrete', '#e6d6c1'), warm = (e = 1.5) => mat('light', '#ffdca6', { e }), wood = () => mat('wood', '#9a5a2c'), dark = () => mat('black', '#2c241f');
+const gold = () => { const m = mat('brass', '#f0cc88'); m.metalness = 0.82; m.roughness = 0.3; return m; }, cream = () => mat('plaster', '#f0e3ce'), stone = () => mat('concrete', '#e6d6c1'), warm = (e = 1.5) => mat('light', '#ffdca6', { e }), wood = () => mat('wood', '#9a5a2c'), dark = () => mat('black', '#2c241f');
 
 /** a box-shaped profile pulled along a path; n0..n1 is measured to the left of the way you walk */
 export function sweep(path, n0, n1, y0, y1) {
@@ -33,7 +33,7 @@ export class Store {
     this.levels = [{ y: 0, room: { ...R, z1: 19.6, h: S.c0 }, nav0: { ...R, z1: 19.6 } }, { y: S.f1, room: { ...R, h: S.c1 - S.f1 } }].map((l) => ({ ...l, colliders: [], spots: [], walls: [], rails: [] }));
     this.spawn = { x: 0, z: 16.2, yaw: Math.PI, level: 0 }; this.setLevel(0);
   }
-  setLevel(i) { const l = this.levels[i]; this.level = i; this.floor = l.y; this.room = l.room; this.colliders = l.colliders; this.spots = l.spots; this.walls = l.walls; this.nav = l.nav; this.hideFar(); }
+  setLevel(i) { const l = this.levels[i]; this.level = i; this.floor = l.y; this.room = l.room; this.colliders = l.colliders; this.spots = l.spots; this.walls = l.walls; this.nav = l.nav; this.hideFar(); for (const r of this.rails) r.off = r.level !== i && (Math.abs(r.group.position.x) > (i ? 6.5 : 9.5) || (i && r.group.position.z < -5)); if (this.field) this.field.dirty = true; }
   hideFar() { for (const d of this.dolls) d.a.group.visible = d.l === this.level; }
 
   async build(step, pause, { lite = false } = {}) {
@@ -84,7 +84,7 @@ export class Store {
         const gl = stadium(x, z, W, D); k.add(sweep([...gl, gl[0]], -0.004, 0.004, 0.79, 0.99), mat('glass', '#dfeef2')); k.add(sweep([...gl, gl[0]], -0.014, 0.014, 0.985, 1.005), gold()); k.add(sweep([...gl, gl[0]], -0.03, -0.018, 0.972, 0.984), warm(2.4));
         for (const sd of both) for (let i = 0; i < 9; i++) list.push({ code: all[(i + (sd > 0 ? 0 : 5) + j * 4) % 12], x: x + (i - 4) * 0.285, y: 0.8, z: z + sd * 0.29, s: 0.2, ry: sd > 0 ? 0 : Math.PI, rx: -0.62 });
         C.push([x - W / 2 - 0.04, z - D / 2 - 0.04, x + W / 2 + 0.04, z + D / 2 + 0.04]);
-        L.spots.push({ type: 'goods', items, title: key === 'jewelry' ? 'Jewelry' : 'Beauty', x, z: z + 1.0, x2: x, z2: z - 0.95, r: 1.5, label: key === 'jewelry' ? 'Look at the jewelry' : 'Look at the beauty bar', at: [x, 0.85, z], hit: [W, 0.8, D], view: { x, y: 1.16, z, d: 1.35 } });
+        L.spots.push({ type: 'goods', items, title: key === 'jewelry' ? 'Jewelry' : 'Beauty', x, z: j ? z - 0.95 : z + 1.0, x2: x, z2: z - 0.95, r: 1.5, label: key === 'jewelry' ? 'Look at the jewelry' : 'Look at the beauty bar', at: [x, 0.85, z], hit: [W, 0.8, D], view: { x, y: 1.16, z, d: 1.35 } });
         if (!j) { flowers(k, x, 0.8, z, key === 'beauty' ? ['#f4a9b8', '#f9c9cf', '#ee8ea4'] : ['#fff6e2', '#fbeac6', '#ffffff']); } else for (const q of [-0.42, 0.42]) { const vm = mat('velvet', key === 'beauty' ? '#6b3a44' : '#222b45'); k.cyl(0.13, 0.13, 0.02, x + q, 0, z + 0.98, gold()); k.cyl(0.022, 0.022, 0.4, x + q, 0.02, z + 0.98, gold(), { n: 12 }); k.soft(0.44, 0.13, 0.4, x + q, 0.42, z + 0.98, vm, { r: 0.09 }); C.push([x + q - 0.2, z + 0.8, x + q + 0.2, z + 1.16]); }
       }
       void cards; const mesh = goodsMesh(list); mesh.receiveShadow = false; this.group.add(mesh);
@@ -114,6 +114,15 @@ export class Store {
       }
     }
   }
+  /** from across the room a whole shelf is one light mesh; walk up and the real pieces take over */
+  farShelf(sp) {
+    sp.far?.geometry.dispose(); sp.far?.removeFromParent(); const P = [], N = [], C = [], c = new THREE.Color(), c2 = new THREE.Color(), v = new THREE.Vector3(), n3 = new THREE.Matrix3(), cell = 0.011; sp.n = 0;
+    for (const s of sp.items) { if (s.gone) continue; sp.n++; const sole = s.it.spec.kind === 'shoes' ? c2.set(s.it.spec.sole || '#efece6').clone() : null; s.model.visible = true; s.model.updateMatrixWorld(true); s.model.traverse((m) => { if (!m.isMesh || m.isInstancedMesh || !m.geometry.attributes.normal) return; const g = m.geometry, A = g.attributes.position, B = g.attributes.normal, I = g.index?.array, L = I ? I.length : A.count, key = new Map(), id = new Int32Array(A.count).fill(-1), cl = []; c.copy(m.material.color || c.set('#999')); if (m.userData.cloth || m.material.userData?.U?.uC0) c.set(s.it.spec.colors?.[0] || '#999'); n3.getNormalMatrix(m.matrixWorld);
+      const of = (i) => { if (id[i] >= 0) return id[i]; v.fromBufferAttribute(A, i); const y = v.y; v.applyMatrix4(m.matrixWorld); const k = Math.round(v.x / cell) + ',' + Math.round(v.y / cell) + ',' + Math.round(v.z / cell); let q = key.get(k); if (q === undefined) { q = cl.length; key.set(k, q); cl.push([v.x, v.y, v.z, 0, 0, 0, sole && y < 0.02 ? 1 : 0]); } v.fromBufferAttribute(B, i).applyMatrix3(n3); cl[q][3] += v.x; cl[q][4] += v.y; cl[q][5] += v.z; return (id[i] = q); };
+      for (let i = 0; i < L; i += 3) { const t = [0, 1, 2].map((q) => of(I ? I[i + q] : i + q)); if (t[0] === t[1] || t[1] === t[2] || t[0] === t[2]) continue; for (const q of t) { const e = cl[q], l = Math.hypot(e[3], e[4], e[5]) || 1; P.push(e[0], e[1], e[2]); N.push(e[3] / l, e[4] / l, e[5] / l); const k = e[6] ? sole : c; C.push(k.r, k.g, k.b); } } }); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); sp.far = new THREE.Mesh(g, (this.farMat ||= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, side: 2 }))); this.group.add(sp.far); sp.near = null;
+  }
+  shelfLod(cam) { for (const s of this.levels[0].spots) { if (s.type !== 'shelf' || !s.view) continue; if (!s.far || s.n !== s.items.reduce((a, q) => a + !q.gone, 0)) this.farShelf(s); const d = Math.hypot(cam.position.x - s.view.x, cam.position.z - s.view.z) - (s.view.w || 0) * 0.6, near = this.level === 0 && d < (this.lite ? 2.6 : 3.6) + (s.near ? 0.5 : 0); if (near === s.near) continue; s.near = near; s.far.visible = !near; for (const q of s.items) if (!q.gone) q.model.visible = near; } }
   /** sits a shoe, bag, hat or pair of glasses naturally on a shelf */
   stand(m, it) { const s = it.spec; if (s.kind === 'shoes') { if (s.shaft > 0.6) m.scale.setScalar(0.8); return; } if (s.type === 'scarf') return; const b = new THREE.Box3().setFromObject(m); m.position.y = -b.min.y; if (s.type === 'bag') { const h = b.max.y - b.min.y; m.scale.setScalar(Math.min(1, 0.42 / h)); m.position.y *= Math.min(1, 0.42 / h); } if (s.type === 'hat' && s.shape === 'bow') m.position.y += 0.02; if (s.type === 'glasses') { m.position.y += 0.012; m.scale.setScalar(1.2); } }
 
@@ -185,6 +194,7 @@ export class Store {
       const z = S.z1; for (const s of both) { const xs = [3.15, 5.65, 8.05, 10.45, 12.85, 15]; for (let i = 0; i < 5; i++) { const a = xs[i], b = xs[i + 1], cx = (s * (a + b)) / 2, w = b - a - 0.5, y0 = l ? y + 0.35 : 0.5, y1 = l ? 7.3 : 3.7; if (i === 0) { k.box(b - a, h + 0.3, 0.12, cx, y, z + 0.1, cream(), { r: 0 }); continue; } k.box(b - a, y0 - y, 0.16, cx, y, z + 0.1, cream(), { r: 0 }); k.box(b - a, y + h + 0.3 - y1, 0.16, cx, y1, z + 0.1, cream(), { r: 0 }); this.window(k, cx, y0, z + 0.12, w, y1 - y0); k.box(w + 0.1, 0.05, 0.26, cx, y0 - 0.02, z, gold(), { r: 0 }); } for (const x of xs) k.box(0.52, h + 0.3, 0.3, s * Math.min(14.85, x), y, z, cream(), { r: 0.01 }); }
       if (l) { k.box(6.2, 1.02, 0.1, 0, y - 0.4, z + 0.1, cream(), { r: 0 }); k.box(6.2, 0.05, 0.16, 0, y + 0.62, z + 0.08, gold(), { r: 0 }); L.colliders.push([S.x0, 10.75, S.x1, 11.3]); L.walls.push([S.x0, y, S.z1, S.x1, y + 4, S.z1 + 1]); }
     }
+    for (const s of both) K[0].box(0.62, 2.62, 0.86, s * 14.72, 0, 4.66, cream(), { r: 0.01 });
     const L0 = this.levels[0]; for (const s of both) { L0.colliders.push([Math.min(s * 1.62, s * 15), 10.7, Math.max(s * 1.62, s * 15), 11.6]); L0.walls.push([Math.min(s * 1.62, s * 15), 0, 10.95, Math.max(s * 1.62, s * 15), 9, 11.35]); L0.walls.push([Math.min(s * 14.3, s * 15.2), 0, -11, Math.max(s * 14.3, s * 15.2), 2.6, 11]); } L0.walls.push([-1.62, 2.75, 10.95, 1.62, 9, 11.35]);
   }
   window(k, x, y, z, w, h) { const nx = Math.max(2, Math.round(w / 0.62)); k.box(w, h, 0.012, x, y, z, mat('glass', '#dbe9ee'), { r: 0 }); for (let i = 0; i <= nx; i++) k.box(i % nx ? 0.028 : 0.06, h, 0.08, x - w / 2 + (i / nx) * w, y, z, dark(), { r: 0 }); for (const t of [0, 0.72, 1]) k.box(w, 0.05, 0.08, x, y + t * h - (t ? 0.05 : 0), z, dark(), { r: 0 }); }
@@ -198,10 +208,10 @@ export class Store {
 
   // ------------------------------------------------------------------ the street front
   facade(k) {
-    const st = mat('concrete', '#ead9c3'), br = mat('wood', '#8c4a1a'), z = 11.42, H = 8.75;
+    const st = mat('concrete', '#ead9c3'), br = mat('wood', '#b87440'), z = 11.42, H = 8.75;
     for (const s of both) {
       const xs = [3.15, 5.65, 8.05, 10.45, 12.85, 15.25]; for (const [i, x] of xs.entries()) { const w = i ? 0.62 : 0.8; k.box(w, H + (i ? 0 : 0.35), 0.75, s * x, 0, z, st, { r: 0.02 }); k.box(w + 0.16, 0.34, 0.92, s * x, H + (i ? 0 : 0.35), z, st, { r: 0.03 }); k.box(w + 0.12, 0.4, 0.88, s * x, 0, z, st, { r: 0.02 }); if (i) this.planter(k, s * x, 12.55, 0.85); }
-      for (let i = 0; i < 5; i++) { const a = xs[i], b = xs[i + 1], cx = (s * (a + b)) / 2, w = b - a; k.box(w, 0.42, 0.5, cx, 0, z - 0.05, st, { r: 0 }); k.box(w, 0.5, 0.42, cx, 3.75, z - 0.1, br, { r: 0 }); k.box(w, 0.06, 0.5, cx, 3.72, z - 0.08, gold(), { r: 0 }); k.box(w, 0.06, 0.5, cx, 4.25, z - 0.08, gold(), { r: 0 }); k.box(w, 1.1, 0.3, cx, 7.3, z - 0.1, br, { r: 0 }); for (let j = 0; j < 12; j++) k.box(0.05, 1.1, 0.05, cx - w / 2 + (j + 0.5) * (w / 12), 7.3, z + 0.08, mat('wood', '#6d3711'), { r: 0 }); k.box(w, 0.06, 0.5, cx, 7.28, z - 0.05, gold(), { r: 0 }); k.box(w, 0.36, 0.55, cx, 8.4, z - 0.05, st, { r: 0 }); if (i) k.box(w, 0.36, 0.3, cx, 4.3, z - 0.12, st, { r: 0 }); }
+      for (let i = 0; i < 5; i++) { const a = xs[i], b = xs[i + 1], cx = (s * (a + b)) / 2, w = b - a; k.box(w, 0.42, 0.5, cx, 0, z - 0.05, st, { r: 0 }); if (i) { k.box(w, 0.5, 0.42, cx, 3.75, z - 0.1, br, { r: 0 }); k.box(w, 0.06, 0.5, cx, 3.72, z - 0.08, gold(), { r: 0 }); k.box(w, 0.06, 0.5, cx, 4.25, z - 0.08, gold(), { r: 0 }); } k.box(w, 1.1, 0.3, cx, 7.3, z - 0.1, br, { r: 0 }); for (let j = 0; j < 12; j++) k.box(0.05, 1.1, 0.05, cx - w / 2 + (j + 0.5) * (w / 12), 7.3, z + 0.08, mat('wood', '#8f5226'), { r: 0 }); k.box(w, 0.06, 0.5, cx, 7.28, z - 0.05, gold(), { r: 0 }); k.box(w, 0.36, 0.55, cx, 8.4, z - 0.05, st, { r: 0 }); if (i) k.box(w, 0.36, 0.3, cx, 4.3, z - 0.12, st, { r: 0 }); }
       this.poster(k, s, s * 4.4, z + 0.1);
     }
     // the arch
@@ -220,7 +230,7 @@ export class Store {
     k.box(80, 0.1, 40, 0, -0.35, -31.5, mat('carpet', '#7d9a57'), { r: 0 }); for (const [x, h, zz] of [[-6, 3.2, -17], [-2.6, 2.6, -19], [1.4, 3.4, -18], [4.6, 2.8, -16], [8, 3.6, -20], [-10, 3.4, -20]]) { k.rod([x, -0.3, zz], [x, h * 0.55, zz], 0.11, mat('wood', '#5b3d22')); leafBall(k, x, h, zz, 1.35, 60, 2.4); }
     for (const s of both) for (const x of [6.8, 11.6]) { k.box(1.6, 0.44, 0.44, s * x, 0, 15.4, mat('wood', '#9a6a3c'), { r: 0.03 }); this.levels[0].colliders.push([s * x - 0.85, 15.15, s * x + 0.85, 15.65]); }
     this.levels[0].spots.push({ type: 'exit', x: 0, z: 18.6, r: 1.7, label: 'Call a ride home', at: [0, 1, 19.6], hit: [4, 0.3, 1] }, { type: 'exit', x: 0, z: 10.0, r: 0.9, label: 'Leave the store', at: [0, 1.3, 11.4], hit: [1.6, 2.4, 0.3], quiet: 0 });
-    const sky = new THREE.Mesh(new THREE.SphereGeometry(62, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, vertexShader: 'varying vec3 v; void main(){ v = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: `varying vec3 v; float h(vec2 p){ return fract(sin(dot(p,vec2(12.99,78.23)))*43758.5); } float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y); }
+    const sky = new THREE.Mesh(new THREE.SphereGeometry(62, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, vertexShader: 'varying vec3 v; void main(){ v = position; gl_Position = projectionMatrix*vec4(mat3(viewMatrix)*position*.5,1.); gl_Position.z = gl_Position.w*.99999; }', fragmentShader: `varying vec3 v; float h(vec2 p){ return fract(sin(dot(p,vec2(12.99,78.23)))*43758.5); } float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y); }
 void main(){ vec3 d = normalize(v); float y = max(d.y,0.); vec3 c = mix(vec3(1.25,1.2,1.1), vec3(.33,.62,1.05), pow(y,.55)); vec2 p = d.xz/(y+.25)*2.2; float f = n(p)*.5+n(p*2.1)*.27+n(p*4.3)*.15+n(p*8.7)*.08; c = mix(c, vec3(1.35), smoothstep(.5,.78,f)*smoothstep(.02,.3,y)*.8); if (d.y<0.) c = vec3(.55,.52,.46); gl_FragColor = vec4(c,1.); }` })); sky.renderOrder = -5; sky.frustumCulled = false; this.group.add(sky); town(this.group);
   }
   planter(k, x, z, s) { k.box(0.86 * s, 0.46 * s, 0.86 * s, x, 0, z, gold(), { r: 0.03 }); k.box(0.92 * s, 0.06, 0.92 * s, x, 0.44 * s, z, gold(), { r: 0.01 }); k.box(0.76 * s, 0.02, 0.76 * s, x, 0.47 * s, z, mat('carpet', '#4a3320'), { r: 0 }); k.rod([x, 0.45 * s, z], [x, 1.0 * s, z], 0.03, mat('wood', '#5b3d22'), { n: 7 }); leafBall(k, x, 0.62 * s, z, 0.4 * s, 46); leafBall(k, x, 1.25 * s, z, 0.46 * s, 70); this.levels[0].colliders.push([x - 0.46 * s, z - 0.46 * s, x + 0.46 * s, z + 0.46 * s]); }
@@ -241,9 +251,9 @@ void main(){ vec3 d = normalize(v); float y = max(d.y,0.); vec3 c = mix(vec3(1.2
   }
 
   addDoll(i, l, x, z, ry, build, pose, look) {
-    const L = this.levels[l], y = L.y, k = new Kit(); k.cyl(0.52, 0.52, 0.12, 0, 0, 0, cream(), { n: 48 }); k.cyl(0.53, 0.53, 0.02, 0, 0.1, 0, gold(), { n: 48 }); const b = k.build(); b.position.set(x, y, z); this.group.add(b); L.colliders.push([x - 0.42, z - 0.42, x + 0.42, z + 0.42]);
+    const L = this.levels[l], y = L.y, k = new Kit(); k.cyl(0.52, 0.52, 0.12, 0, 0, 0, cream(), { n: 48 }); k.cyl(0.53, 0.53, 0.02, 0, 0.085, 0, gold(), { n: 48 }); const b = k.build(); b.position.set(x, y, z); this.group.add(b); L.colliders.push([x - 0.42, z - 0.42, x + 0.42, z + 0.42]);
     const a = new Avatar({ build, hair: 'none', doll: 1, tex: build[0] === 'f' ? 'f1' : 'm1' }, { fine: !this.lite, sim: true }); a.isDoll = true; a.setPose(pose); a.setOutfit(look.map((q) => q.spec)); a.group.position.set(x, y + 0.12, z); a.group.rotation.y = ry; this.group.add(a.group); a.settle(30);
-    const d = { a, look, i, l, base: b }; this.dolls[i] = d; d.spot = { type: 'doll', doll: d, x: x + Math.sin(ry) * 1.3, z: z + Math.cos(ry) * 1.3, r: 1.05, label: 'See this outfit', at: [x, y + 1.0, z], hit: [0.6, 1.9, 0.5] }; L.spots.push(d.spot); return d;
+    const va = z > 9 ? Math.atan2(-x, 6.4 - z) : l && z > 8 ? Math.atan2(-Math.sign(x) * 0.2, -1) : ry, d = { a, look, i, l, base: b, va }; this.dolls[i] = d; d.spot = { type: 'doll', doll: d, x: x + Math.sin(va) * 1.3, z: z + Math.cos(va) * 1.3, r: 1.05, label: 'See this outfit', at: [x, y + 1.0, z], hit: [0.6, 1.9, 0.5] }; L.spots.push(d.spot); return d;
   }
 
   take(it) {
@@ -254,7 +264,7 @@ void main(){ vec3 d = normalize(v); float y = max(d.y,0.); vec3 c = mix(vec3(1.2
   async after(game, step, pause) { const { peopleShop } = await import('./shop.js'); await peopleShop(game, pause); }
 
   update(dt) {
-    for (const r of this.rails) r.update(dt); const G = this.game, c = G.cam, p = G.av?.group.position; this.field.update(c);
+    for (const r of this.rails) r.update(dt); const G = this.game, c = G.cam, p = G.av?.group.position; this.field.update(c); if (G.frame % 6 === 0) this.shelfLod(c);
     for (const E of this.esc) { E.st.visible = c.position.distanceToSquared(E.a) < 400; if (!E.st.visible) continue; E.t = (E.t + dt * 0.55 * (E.dir ?? (E.up ? 1 : -1)) + 100) % 1; const T = this.esc[0].st.count, run = E.p1 - E.p0, tot = run + 1.7, sp = tot / T; for (let i = 0; i < T; i++) { const d = -0.75 + (((i + E.t * 1) % T) * sp), h = Math.min(1, Math.max(0, (d - E.p0) / run)) * S.f1; MX.makeTranslation(0, h - 0.092, d); E.st.setMatrixAt(i, MX); } E.st.instanceMatrix.needsUpdate = true; }
     const D = this.doors, near = p && this.level === 0 && Math.abs(p.x) < 1.8 && Math.abs(p.z - 11.2) < 2.4; D.o += ((near ? 1 : 0) - D.o) * (1 - Math.exp(-dt * 5)); for (const q of D.list) q.m.position.x = q.s * (0.76 + D.o * 0.8); if (near !== D.was) { D.was = near; if (near) G.onDoor?.(); }
     if (p && this.level === 0) this.kits[1].visible = true;

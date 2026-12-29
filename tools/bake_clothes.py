@@ -143,6 +143,16 @@ def sharpen(im, amt):
     return im.filter(ImageFilter.UnsharpMask(1.5, amt, 2))
 
 
+def bleed(im, n=26):
+    """spreads each edge colour out under the transparent part, so small mip levels keep the gold gold"""
+    a = np.asarray(im).astype(np.float32); c = a[..., :3].copy(); on = (a[..., 3] > 170).astype(np.float32); c *= on[..., None]; w = on.copy()
+    for _ in range(n):
+        C = np.zeros_like(c); W = np.zeros_like(w)
+        for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0), (1, 1), (-1, -1), (1, -1), (-1, 1)): C += np.roll(c, (dy, dx), (0, 1)); W += np.roll(w, (dy, dx), (0, 1))
+        m = (w == 0) & (W > 0); c[m] = C[m] / W[m][:, None]; w[m] = 1
+    keep = a[..., 3] > 170; c[keep] = a[..., :3][keep]; return Image.fromarray(np.dstack([np.clip(c, 0, 255), a[..., 3]]).astype(np.uint8), 'RGBA')
+
+
 def main():
     os.makedirs(OUT + '/wear', exist_ok=True)
     info = {}; small = []; goods = []
@@ -214,7 +224,7 @@ def main():
         g = np.asarray(im).astype(int); L = g.sum(-1) / 3; sm = np.abs(np.diff(L, axis=1, append=L[:, -1:])) + np.abs(np.diff(L, axis=0, append=L[-1:])); out = flood(out, out | ((d < 62) & (g.max(-1) - g.min(-1) < 16) & (sm < 9) & (yy > hh * .3)))
         im.putalpha(Image.fromarray((~out * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(.7)))
         gs.paste(im, (q * S + (S - im.width) // 2, r * S + (S - im.height) // 2))
-    gs.save(OUT + '/goods.webp', quality=88, method=6)
+    bleed(gs).save(OUT + '/goods.webp', quality=88, method=6, exact=True)
     json.dump({'cols': NX, 'rows': NY, 'cw': CW, 'ch': CH, 'order': order, 'goods': [c for c, _ in goods], 'g': info}, open(OUT + '/wear.json', 'w'), default=int, separators=(',', ':'))
     tot = lambda d: sum(os.path.getsize(os.path.join(d, f)) for f in os.listdir(d)) // 1024
     print('photos', tot(OUT + '/wear'), 'KB; atlas', os.path.getsize(OUT + '/rack.webp') // 1024, 'KB; heights', os.path.getsize(OUT + '/rackh.png') // 1024, 'KB; goods', os.path.getsize(OUT + '/goods.webp') // 1024, 'KB; json', os.path.getsize(OUT + '/wear.json') // 1024, 'KB')

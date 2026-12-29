@@ -135,7 +135,7 @@ export class Game {
     if (this.jobs.length && this.frame % (m ? 4 : 2) === 0) { if (this.jobs[0]() === false) this.jobs.shift(); }
     if (this.frame % 10 === 0) this.measure(); this.camera(dt); this.pickMirror(); this.drawBubbles(dt);
     if (g) { this.key.target.position.set(g.position.x, g.position.y + 0.9, g.position.z); if (m?.focus) this.key.target.position.copy(m.focus); this.key.position.copy(this.key.target.position).addScaledVector(this.keyDir, 7); }
-    if (this.frame % 60 === 0) this.hooks.forEach((f) => f('second')); if (draw) this.r.render(this.scene, this.cam); if (this.frame % 2) stepThumbs();
+    if (this.frame % 20 === 0) for (const q of [...this.people.map((p) => p.av), ...(this.place?.dolls || []).map((d) => d.a)]) { const o = q.group.position.distanceToSquared(this.key.target.position) < 20; if (q.sh !== o) { q.sh = o; q.group.traverse((z) => { if (z.isMesh) z.castShadow = o && !z.userData.fur; }); } } if (this.frame % 60 === 0) this.hooks.forEach((f) => f('second')); if (draw) this.r.render(this.scene, this.cam); if (this.frame % 2) stepThumbs();
   }
   lookAt() { const s = this.near; if (!s || this.av.v > 1) return null; const p = this.av.group.position, a = wrap(Math.atan2(s.at[0] - p.x, s.at[2] - p.z) - this.av.group.rotation.y); return Math.abs(a) < 1.3 ? [a, 0.1] : null; }
   walk(dt) {

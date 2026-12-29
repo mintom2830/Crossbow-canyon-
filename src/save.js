@@ -10,8 +10,8 @@ export const rankOf = (fame) => { let i = 0; while (i < 9 && fame >= STEPS[i + 1
 function starter() {
   const it = (id, cat, name, base, spec) => ({ id, cat, name, label: 'FORMA', rarity: 'common', cond: 'new', base, value: base, spec: { size: 2, seed: 7, ...spec } }), c = '#3d3c40';
   return [
-    it('starttee', 'tee', 'Fit tee, charcoal', 14, { kind: 'top', neck: 'crew', slv: 0.3, slvW: 0.16, slvShape: 'straight', fit: 0.14, len: 0.92, tuck: 1, fabric: 'cotton', pattern: 'plain', colors: [c], rib: [0, 0, 0.016, 0], stitch: [0.02, 0.02, 0, 0], cuff: 0, crease: 0.5 }),
-    it('startshorts', 'shorts', 'Fit shorts, charcoal', 14, { kind: 'legs', legShape: 'straight', len: 1.02, fit: 0.1, fabric: 'cotton', pattern: 'plain', pockets: 'none', colors: [c], stitch: [0.02, 0, 0, 0], crease: 0.4 }),
+    it('starttee', 'tee', 'Fit tee, charcoal', 14, { kind: 'top', neck: 'crew', slv: 0.3, slvW: 0.16, slvShape: 'straight', fit: 0.2, len: 0.92, tuck: 1, fabric: 'cotton', pattern: 'plain', colors: [c], rib: [0, 0, 0.016, 0], stitch: [0.02, 0.02, 0, 0], cuff: 0, crease: 0.5 }),
+    it('startshorts', 'shorts', 'Fit shorts, charcoal', 14, { kind: 'legs', legShape: 'straight', len: 1.42, fit: 0.1, fabric: 'cotton', pattern: 'plain', pockets: 'none', colors: [c], stitch: [0.02, 0, 0, 0], crease: 0.4 }),
     { id: 'startshoes', cat: 'shoes', cut: 'shoes', name: 'White canvas sneakers', label: 'FORMA', rarity: 'common', cond: 'new', base: 32, value: 32, spec: { kind: 'shoes', base: 2, colors: ['#f2efe9'], sole: '#f2efe9', rough: 0.85, fabric: 'cotton' } },
   ];
 }

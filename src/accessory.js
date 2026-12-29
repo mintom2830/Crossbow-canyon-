@@ -1,5 +1,6 @@
 // Glasses, jewellery, hats and bags
 import * as THREE from 'three';
+import { lerp } from './form.js';
 import { BI } from './human.js';
 import { clamp } from './form.js';
 
@@ -40,7 +41,7 @@ export function accessoryModel(s) {
     case 'ring': { const m = metal(c); add(new THREE.TorusGeometry(0.0088, 0.0015, 8, 26), m, (o) => { o.rotation.x = Math.PI / 2; }); if (s.kind2 === 'gem') { add(new THREE.OctahedronGeometry(0.005, 1), std(c2, { roughness: 0.04, metalness: 0.2 }), (o) => { o.position.z = 0.0105; o.scale.set(1.15, 1.35, 0.7); }); } else add(new THREE.BoxGeometry(0.0105, 0.0105, 0.004), m, (o) => { o.position.z = 0.0092; }); break; }
     case 'scarf': { // hangs doubled over a rail; worn it is wrapped once with two tails
       const mt = std('#ffffff', { map: scarfTex(s), roughness: 0.95, side: 2 }), W = 0.13, sheet = (f, nx, ny) => { const P = [], U = [], I = []; for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { P.push(...f(i / nx, j / ny)); U.push(i / nx, j / ny * 2.4); } for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, b = a + nx + 1; I.push(a, b, b + 1, a, b + 1, a + 1); } const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); q.setIndex(I); q.computeVertexNormals(); return q; };
-      if (s.worn) { add(sheet((u, v) => { const a = v * Math.PI * 2, b = u * Math.PI * 2, r = 0.031 + 0.008 * Math.sin(a * 5 + b * 2) + 0.004 * Math.sin(b * 4 + a * 3); return [Math.sin(a) * (0.071 + Math.cos(b) * r * 0.8), Math.sin(b) * r * 1.25 - 0.012 * Math.cos(a), Math.cos(a) * (0.066 + Math.cos(b) * r * 0.8) + 0.004]; }, 18, 60), mt); for (const sd of [-1, 1]) add(sheet((u, v) => [sd * 0.028 + (u - 0.5) * W * (0.55 + v * 0.45) + sd * v * 0.02, -0.02 - v * (sd > 0 ? 0.36 : 0.3), 0.108 + Math.sin(v * 1.9) * 0.03 + Math.sin(u * 9 + v * 3) * 0.007 + (sd > 0 ? 0.008 : 0)], 10, 24), mt); }
+      if (s.worn) { add(sheet((u, v) => { const a = v * Math.PI * 2, b = u * Math.PI * 2, r = 0.031 + 0.008 * Math.sin(a * 5 + b * 2) + 0.004 * Math.sin(b * 4 + a * 3); return [Math.sin(a) * (0.071 + Math.cos(b) * r * 0.8), Math.sin(b) * r * 1.25 - 0.012 * Math.cos(a), Math.cos(a) * (0.066 + Math.cos(b) * r * 0.8) + 0.004]; }, 18, 60), mt); for (const sd of [-1, 1]) add(sheet((u, v) => [sd * 0.028 + (u - 0.5) * W * (0.55 + v * 0.45) + sd * v * 0.02, -0.02 - v * (sd > 0 ? 0.36 : 0.3), lerp(0.1, s.front(-0.02 - v * (sd > 0 ? 0.36 : 0.3)), Math.min(1, v * 3.2)) + Math.sin(u * 9 + v * 3) * 0.006 + (sd > 0 ? 0.01 : 0)], 10, 24), mt); }
       else add(sheet((u, v) => { const t = v * 2 - 1, a = Math.abs(t), k = a < 0.05 ? a / 0.05 : 1; return [(u - 0.5) * W + Math.sin(a * 6 + u * 3) * 0.004, 0.016 - a * 0.62 * (t > 0 ? 1 : 0.92), Math.sign(t) * k * (0.018 + 0.006 * Math.sin(u * 14 + a * 4))]; }, 12, 40), mt, (o) => { o.rotation.y = Math.PI / 2; }); break;
     }
     case 'hat': {
@@ -79,7 +80,7 @@ export function bowGeometry(size) {
 }
 
 export function makeAccessory(s, av) {
-  const obj = accessoryModel(s.type === 'scarf' ? { ...s, worn: 1 } : s); if (!obj) return null;
+  const F = av.form, sk = av.rig.k * (av.look.build[0] === 'f' ? 1 : 1.16), hull = s.type === 'scarf' ? F.torso.hull() : null, obj = accessoryModel(s.type === 'scarf' ? { ...s, worn: 1, front: (dy) => { const y = Math.min(av.rig.J[BI.neck].y + 0.012 + dy * sk, F.armpit + 0.05); return (F.zc(y) + F.torso.at(y, 0, hull) + (av.items.some((q) => q.kind === 'coat') ? 0.045 : 0.026) - 0.004) / sk; } } : s); if (!obj) return null;
   const B = av.rig.B, J = av.rig.J, k = av.rig.k, H = J[BI.head], fem = av.look.build[0] === 'f';
   obj.scale.setScalar(k);
   const rideTo = (bone, p) => { obj.position.set(p[0] - J[BI[bone]].x, p[1] - J[BI[bone]].y, p[2] - J[BI[bone]].z); B[bone].add(obj); };

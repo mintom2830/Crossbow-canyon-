@@ -106,4 +106,4 @@ export function goodsMesh(list) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I);
   return new THREE.Mesh(g, goodsMat());
 }
-let gm; const goodsMat = () => (gm ||= new THREE.MeshStandardMaterial({ map: sheet('goods.webp'), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.35, emissiveMap: sheet('goods.webp'), emissive: '#ffffff', emissiveIntensity: 0.18 }));
+let gm; const goodsMat = () => (gm ||= new THREE.MeshStandardMaterial({ map: sheet('goods.webp'), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.7, envMapIntensity: 0.55, emissiveMap: sheet('goods.webp'), emissive: '#ffffff', emissiveIntensity: 0.32 }));

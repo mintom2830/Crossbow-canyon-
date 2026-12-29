@@ -72,7 +72,7 @@ export class Avatar {
     this.eyes = this.skinned(proxy('eyes', b), look.doll ? dollMaterial() : eyeMaterial(look.eyes), false);
     this.brow = this.skinned(proxy('brow.' + look.brow, b), hairMaterial('brow_' + look.brow, new THREE.Color(look.hairColor).multiplyScalar(0.55), true), false);
     this.lash = this.skinned(proxy('lash.' + look.lash, b), hairMaterial('lash_' + look.lash, '#0a0706', true), false);
-    if (look.doll) this.brow.visible = this.lash.visible = false;
+    if (look.doll) { this.brow.visible = this.lash.visible = false; const w = this.skin.material.userData.wr, a = this.rig.J[BI.handL], q = this.rig.J[BI.farmL]; w.uWn.value.subVectors(q, a).normalize(); w.uWa.value.set(Math.abs(a.x), a.y, a.z, 0).addScaledVector?.(w.uWn.value, 0.012); w.uWn.value.x = Math.abs(w.uWn.value.x) * Math.sign(q.x - a.x) * Math.sign(a.x); }
     this.person = [this.skin, this.eyes, this.brow, this.lash]; this.hair = null;
     if (look.hair !== 'none' && has('hair.' + look.hair + '.' + b)) { this.hair = this.skinned(proxy('hair.' + look.hair, b), hairMaterial('hair_' + look.hair, look.hairColor)); this.hair.material.userData.U.uSwayY.value = this.rig.J[BI.head].y - 0.02; this.person.push(this.hair); }
     this.setOutfit(this.items);
@@ -131,7 +131,7 @@ export class Avatar {
   addShoes(s) {
     const b = this.look.build, mat = shoeMaterial(s, this.items.some((q) => q.type === 'socks') || s.shaft ? 'none' : this.items.some((q) => q.kind === 'legs' && (q.len ?? 3) > 2.5) ? '' : 'soft');
     this.meshes.push(this.skinned(proxy('shoe.' + s.base, b), mat));
-    if (s.shaft) { const f = this.form, sh = { kind: 'legs', legShape: 'shaft', pockets: 'none', fabric: s.fabric || 'leather', colors: s.colors, fit: 0.2, len: 2.86, topY: lerp(f.ankle + 0.1, f.knee - 0.02, s.shaft), stitch: [0, 0, 0.008, 0], seed: 3, crease: 0.35 }, g = cut(sh, b, { fine: this.fine, layer: 2 }); this.meshes.push(this.skinned(g.geometry, clothMaterial(sh))); }
+    if (s.shaft) { const f = this.form, sh = { kind: 'legs', legShape: 'shaft', pockets: 'none', fabric: s.fabric || 'leather', colors: s.colors.map(shaftCol), fit: 0.2, len: 3.02, topY: lerp(f.ankle + 0.1, f.knee - 0.02, s.shaft), stitch: [0, 0, 0.008, 0], seed: 3, crease: 0.35 }, g = cut(sh, b, { fine: this.fine, layer: 2 }); this.meshes.push(this.skinned(g.geometry, clothMaterial(sh))); }
   }
 
   setPose(name) { this.goal = pose(POSES[name]?.p || {}); this.poseName = name; return this; }
@@ -198,6 +198,8 @@ export class Avatar {
 
 /** knee socks, frilly ankle socks and leg warmers are all one knitted tube */
 export const sockSpec = (s, f) => ({ kind: 'legs', legShape: 'shaft', pockets: 'none', fabric: s.fabric || 'knit', pattern: s.pattern, colors: s.colors, fit: s.warm ? 0.55 : 0, thick: s.warm ? 0.8 : 0.05, len: s.warm ? 2.93 : 3, topY: s.h > 0.9 ? f.knee + 0.09 : s.h < 0.3 ? f.ankle + 0.09 : lerp(f.ankle + 0.1, f.knee - 0.04, s.h), stitch: [0, 0, 0, 0], rib: s.warm ? [0.03, 0, 0.03, 0] : [0, 0, s.lace ? 0 : 0.025, 0], ribColor: s.colors[1], ruffle: s.lace ? [0, 0, 0.034, 0] : undefined, lace: s.lace, ruffleColor: s.lace ? s.colors[1] || '#fff' : undefined, seed: 5, crease: s.warm ? 1 : 0.1 });
+/** the shoe photo texture is darker than its tint, so the leather above it is too */
+export const shaftCol = (c) => '#' + new THREE.Color(c).multiplyScalar(0.42).getHexString();
 /** sock: 'none' leaves it out */
 export function shoeMaterial(s, sock) {
   const U = { uSole: { value: new THREE.Color(s.sole || '#efece6') }, uSoleY: { value: s.base === 2 ? 0.026 : 0.012 }, uSock: { value: new THREE.Vector4() } }, c = new THREE.Color(s.sock || (s.base === 2 || sock === 'soft' ? '#f6f2ea' : '#2b2627')); U.uSock.value.set(c.r, c.g, c.b, sock === 'none' ? 0 : 1);

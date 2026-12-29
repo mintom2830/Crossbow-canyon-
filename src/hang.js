@@ -1,6 +1,6 @@
 // Clothes on hangers: how a garment looks when it hangs, and a rail whose hangers slide, bump and swing.
 import * as THREE from 'three';
-import { cut, sockSpec, shoeMaterial } from './avatar.js';
+import { cut, sockSpec, shoeMaterial, shaftCol } from './avatar.js';
 import { getForm, clamp, lerp } from './form.js';
 import { clothMaterial } from './fabric.js';
 import { proxyGeometry } from './human.js';
@@ -22,7 +22,7 @@ export function shoePair(s) {
   if (!g) { g = proxyGeometry('shoe.' + s.base, 'f').clone(); g.deleteAttribute('skinIndex'); g.deleteAttribute('skinWeight'); g.translate(0, 0, -0.03); g.computeBoundingSphere(); shoes.set(k, g); }
   const o = new THREE.Group(), m = shoeMaterial(s, 'none');
   const a = new THREE.Mesh(g, m); a.castShadow = a.receiveShadow = true; o.add(a);
-  if (s.shaft) { const f = getForm('f', false), sh = { kind: 'legs', legShape: 'shaft', pockets: 'none', fabric: s.fabric || 'leather', colors: s.colors, fit: 0.2, len: 2.86, topY: lerp(f.ankle + 0.1, f.knee - 0.02, s.shaft), stitch: [0, 0, 0.008, 0], seed: 3, crease: 0.35 }, q = cut(sh, 'f', { fine: false, layer: 2 }); q.pin = true; const b = new THREE.Mesh(q.geometry, clothMaterial(sh)); b.position.z = -0.03; b.castShadow = b.receiveShadow = true; o.add(b); }
+  if (s.shaft) { const f = getForm('f', false), sh = { kind: 'legs', legShape: 'shaft', pockets: 'none', fabric: s.fabric || 'leather', colors: s.colors.map(shaftCol), fit: 0.2, len: 3.02, topY: lerp(f.ankle + 0.1, f.knee - 0.02, s.shaft), stitch: [0, 0, 0.008, 0], seed: 3, crease: 0.35 }, q = cut(sh, 'f', { fine: false, layer: 2 }); q.pin = true; const b = new THREE.Mesh(q.geometry, clothMaterial(sh)); b.position.z = -0.03; b.castShadow = b.receiveShadow = true; o.add(b); }
   return o;
 }
 

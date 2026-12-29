@@ -183,10 +183,10 @@ void BONES;
 
 /** the smooth cream finish of the FORMA fit mannequins, with the fine joint at the wrist */
 export function dollMaterial() {
-  const m = new THREE.MeshStandardMaterial({ color: '#e2d6c3', roughness: 0.62 });
-  m.onBeforeCompile = (s) => {
+  const m = new THREE.MeshStandardMaterial({ color: '#e2d6c3', roughness: 0.62 }); m.userData.wr = { uWa: { value: new THREE.Vector4(0, -9, 0, 0) }, uWn: { value: new THREE.Vector3(0, 1, 0) } };
+  m.onBeforeCompile = (s) => { Object.assign(s.uniforms, m.userData.wr);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vDp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvDp = position;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vDp;').replace('#include <opaque_fragment>', 'float df = pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 3.); outgoingLight = mix(outgoingLight, outgoingLight*vec3(.93,.84,.74), .5*df);\n#include <opaque_fragment>');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vDp; uniform vec4 uWa; uniform vec3 uWn;').replace('#include <opaque_fragment>', 'vec3 wq = vec3(abs(vDp.x), vDp.yz) - uWa.xyz; float wd = abs(dot(wq, uWn)), wl = length(wq) < .07 ? 1. - smoothstep(.0007, .0007 + fwidth(wd)*1.4, wd) : 0.; outgoingLight *= 1. - wl*.62; float df = pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 3.); outgoingLight = mix(outgoingLight, outgoingLight*vec3(.93,.84,.74), .5*df);\n#include <opaque_fragment>');
   };
   m.customProgramCacheKey = () => 'doll'; return m;
 }
