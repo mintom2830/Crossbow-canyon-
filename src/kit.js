@@ -25,10 +25,14 @@ const SURF = {
   tile: () => surface('tile', 256, 3, (u, v) => { const n = 4, x = u * n, y = v * n, fu = x - Math.floor(x), fv = y - Math.floor(y), e = smooth(0.012, 0.035, Math.min(fu, 1 - fu, fv, 1 - fv)); return [lerp(0.7, 0.98, e), e, 0.4]; }),
   marble: () => surface('marble', 512, 0.4, (u, v) => { const w = fbm(u * 4, v * 4, 4, 5), a = 1 - Math.abs(noise(u * 3 + w * 3, v * 3 + w * 2, 3) * 2 - 1), k = Math.pow(a, 9) * 0.5 + 0.1 * (w - 0.5); return [0.97 - k * 0.7, 0, 0.42 + k * 0.2]; }),
   carpet: () => surface('carpet', 256, 3, (u, v) => { const f = fbm(u * 60, v * 60, 60, 2), g = fbm(u * 6, v * 6, 6, 3); return [0.8 + 0.2 * (f - 0.5) + 0.12 * (g - 0.5), f, 0.6]; }),
+  terrazzo: () => surface('terrazzo', 512, 0.25, (u, v) => { // stone chips set in pale cement
+    let c = [0.925, 0.89, 0.835], ro = 0.42; const f = fbm(u * 5, v * 5, 5, 4), k0 = 1 + 0.06 * (f - 0.5); c = c.map((q) => q * k0);
+    for (const [n, dens, r0, r1] of [[64, 0.5, 0.12, 0.3], [30, 0.6, 0.16, 0.38], [16, 0.16, 0.14, 0.26]]) { const X = u * n, Y = v * n, I = Math.floor(X), J = Math.floor(Y); for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const i = (I + a + n) % n, j = (J + b + n) % n, h = (q) => { const t = Math.sin(i * 127.1 + j * 311.7 + n * 17.3 + q * 74.7) * 43758.5453; return t - Math.floor(t); }; if (h(1) > dens) continue; const dx = X - (I + a + 0.2 + 0.6 * h(2)), dy = Y - (J + b + 0.2 + 0.6 * h(3)), an = Math.atan2(dy, dx) + h(4) * 6, R = (r0 + (r1 - r0) * h(5)) * (1 + 0.16 * Math.sin(an * 3) + 0.1 * Math.sin(an * 5 + h(6) * 6)); if (Math.hypot(dx * (1 + h(7) * 0.5), dy) < R) { const t = h(8), m = 0.94 + 0.12 * h(9); c = (t < 0.26 ? [0.7, 0.6, 0.49] : t < 0.42 ? [0.55, 0.5, 0.46] : t < 0.54 ? [0.62, 0.45, 0.34] : t < 0.62 ? [0.4, 0.37, 0.35] : t < 0.84 ? [0.97, 0.95, 0.91] : [0.83, 0.74, 0.62]).map((q) => q * m); ro = 0.36; } } }
+    return [c, 0, ro]; }),
   concrete: () => surface('concrete', 512, 1.2, (u, v) => { const f = fbm(u * 5, v * 5, 5, 6), p = noise(u * 90, v * 90, 90); return [0.86 + 0.26 * (f - 0.5) - (p > 0.93 ? 0.12 : 0), f * 0.5, 0.45 + 0.2 * (f - 0.5)]; }),
 };
 const DEF = { // tile size in metres, roughness, normal strength
-  planks: [1.6, 0.62, 0.7], herring: [1.5, 0.6, 0.6], wood: [0.9, 0.56, 0.35], plaster: [2, 0.95, 0.25], brick: [1.0, 0.95, 1], tile: [0.8, 0.3, 0.6], marble: [1.6, 0.24, 0.1], carpet: [0.5, 1, 0.6], concrete: [2.4, 0.7, 0.3],
+  terrazzo: [1.05, 0.5, 0.05], planks: [1.6, 0.62, 0.7], herring: [1.5, 0.6, 0.6], wood: [0.9, 0.56, 0.35], plaster: [2, 0.95, 0.25], brick: [1.0, 0.95, 1], tile: [0.8, 0.3, 0.6], marble: [1.6, 0.24, 0.1], carpet: [0.5, 1, 0.6], concrete: [2.4, 0.7, 0.3],
   paint: [1, 0.6], metal: [1, 0.3], brass: [1, 0.26], black: [1, 0.45], glass: [1, 0.05], ceramic: [1, 0.2], leaf: [1, 0.55], cloth: [0.05, 0.95], leather: [0.12, 0.5], velvet: [0.06, 0.85], light: [1, 1], mirror: [1, 0.03], skin: [1, 0.55],
 };
 const mats = new Map();

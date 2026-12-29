@@ -60,13 +60,13 @@ const EXTRAS = [
   { name: 'frilly socks', type: 'socks', h: 0.1, lace: 1, b: 6, fabric: 'cotton', cols: { '#ffffff': 'White', '#f59ab2': 'Pink', '#17151a': 'Black' } }, { name: 'knee socks', type: 'socks', h: 1, b: 8, fabric: 'cotton', cols: { '#ffffff': 'White', '#17151a': 'Black', '#8e2a2a': 'Apple' } }, { name: 'leg warmers', type: 'socks', h: 0.6, warm: 1, b: 11, cols: { '#fdf1d9': 'Cream', '#f59ab2': 'Pink', '#8c8f94': 'Grey', '#17151a': 'Black' } },
   { name: 'chain necklace', type: 'necklace', b: 22, cols: { '#d9b25a': 'Gold', '#c9ccd0': 'Silver' } }, { name: 'pearl pendant', type: 'necklace', long: 1, pearl: 1, b: 30, cols: { '#d9b25a': 'Gold', '#c9ccd0': 'Silver' } }, { name: 'hoop earrings', type: 'earrings', big: 1, b: 16, cols: { '#d9b25a': 'Gold', '#c9ccd0': 'Silver' } },
 ];
-export function makeShoes(r) {
-  const T = pick(r, SHOES), c = pick(r, Object.keys(T.cols)), rarity = r() < 0.12 ? 'rare' : 'common', cond = pick(r, ['new', 'great', 'good']);
+export function makeShoes(r, o) {
+  const T = o?.name ? SHOES.find((q) => q.name === o.name) : pick(r, SHOES), c = o?.c || pick(r, Object.keys(T.cols)), rarity = r() < 0.12 ? 'rare' : 'common', cond = pick(r, ['new', 'great', 'good']);
   const it = { id: 's' + (r() * 2 ** 40).toString(36), cat: 'shoes', cut: 'shoes', name: cap(`${T.cols[c].toLowerCase()} ${T.name}`), label: 'FORMA', rarity, cond, base: T.b, spec: { kind: 'shoes', base: T.base, shaft: T.shaft, colors: [c], sole: T.sole, rough: T.rough, fabric: T.fabric || (T.base === 2 ? 'cotton' : 'leather') } };
   it.value = valueOf(it); it.price = Math.round(it.value * (0.7 + r() * 0.4)); return it;
 }
-export function makeExtra(r, type) {
-  const T = pick(r, type ? EXTRAS.filter((e) => e.type === type) : EXTRAS), c = pick(r, Object.keys(T.cols)), rarity = r() < 0.12 ? 'rare' : 'common', cond = pick(r, ['new', 'great', 'good']), { name, b, cols, ...s } = T;
+export function makeExtra(r, type, o) {
+  const T = o ? EXTRAS.find((q) => q.name === o.name) : pick(r, type ? EXTRAS.filter((e) => e.type === type) : EXTRAS), c = o?.c || pick(r, Object.keys(T.cols)), rarity = r() < 0.12 ? 'rare' : 'common', cond = pick(r, ['new', 'great', 'good']), { name, b, cols, ...s } = T;
   const it = { id: 'x' + (r() * 2 ** 40).toString(36), cat: 'extras', cut: 'extra', name: cap(`${cols[c].toLowerCase()} ${name}`), label: 'FORMA', rarity, cond, base: b, spec: { kind: 'acc', ...s, colors: [c] } };
   it.value = valueOf(it); it.price = Math.round(it.value * (0.7 + r() * 0.4)); return it;
 }

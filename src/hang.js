@@ -69,11 +69,11 @@ export class Rail {
 
   place() {
     for (let i = 0; i < this.slots.length; i++) {
-      const s = this.slots[i], yaw = lerp(Math.PI / 2 - 0.06 + ((i * 7) % 5) * 0.035, this.side < 0 ? Math.PI - 0.06 : 0.06, s.turn); V.set(s.x, this.y, 0); Q.setFromEuler(E.set(0, yaw, 0, 'YXZ')); T.setFromAxisAngle(Z, s.a); s.M.compose(V, T.multiply(Q), ONE);
+      const s = this.slots[i], yaw = lerp(Math.PI / 2 + (this.fan || 0) - 0.06 + ((i * 7) % 5) * 0.035, this.side < 0 ? Math.PI - 0.06 : 0.06, s.turn); V.set(s.x, this.y, 0); Q.setFromEuler(E.set(0, yaw, 0, 'YXZ')); T.setFromAxisAngle(Z, s.a); s.M.compose(V, T.multiply(Q), ONE);
       if (s.own) { s.own.matrix.copy(s.M); s.own.matrixWorldNeedsUpdate = true; s.own.visible = !s.hide; }
       if (this.bigM?.s === s) { this.bigM.o.matrix.copy(s.M); this.bigM.o.matrixWorldNeedsUpdate = true; this.bigM.o.visible = !s.hide; }
     }
-    if (this.field) this.field.dirty = true;
+    this.cache = null; if (this.field) this.field.dirty = true;
   }
   /** the hook of the focused hanger, for a hand to hold */
   hook(out) { const s = this.slots[this.focus]; if (!s) return null; return this.group.localToWorld(out.set(s.x + 0.05, this.y - 0.055, 0.03 * this.side)); }

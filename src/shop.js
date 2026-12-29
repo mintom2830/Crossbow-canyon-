@@ -90,7 +90,7 @@ export const Shop = (game) => {
   // ------------------------------------------------------------ up and down the escalator
   function ride(s) {
     const E = s.esc, P = game.place, g = game.av.group; let t = s.up ? 0 : 1, on = 0; const to = s.up ? 1 : 0, dir = s.up ? 1 : -1, end = s.up ? E.head : E.foot; E.dir = dir; audio.slide(0.6);
-    game.setMode({ name: 'ride', hud: true, back() {}, look: [s.up ? -0.5 : 0.5, 0.1], cam(c) { c.x = g.position.x; c.z = g.position.z; c.y = g.position.y + 1.45; c.yaw = E.yaw + (s.up ? 0.55 : Math.PI - 0.55) * (E.s < 0 ? -1 : 1) + (s.up ? 0 : 0); c.pitch = s.up ? 0.02 : 0.2; c.d = game.portrait ? 3.1 : 3.0; c.fov = game.portrait ? 66 : 54; },
+    game.setMode({ name: 'ride', free: true, hud: true, back() {}, look: [s.up ? -0.5 : 0.5, 0.1], cam(c) { c.x = g.position.x; c.z = g.position.z; c.y = g.position.y + 1.45; c.yaw = E.yaw + (s.up ? 0.55 : Math.PI - 0.55) * (E.s < 0 ? -1 : 1) + (s.up ? 0 : 0); c.pitch = s.up ? 0.02 : 0.2; c.d = game.portrait ? 3.1 : 3.0; c.fov = game.portrait ? 66 : 54; },
       update(dt) { P.stairAt(E, t, V); if (on < 1) { on = Math.min(1, on + dt * 2.2); g.position.lerp(V, 1 - Math.exp(-dt * 9)); game.av.v = damp(game.av.v, 0.9, 8, dt); } else { t += (dir * dt) / 5.2; P.stairAt(E, clamp(t, 0, 1), g.position); const edge = t < 0.1 || t > 0.9; game.av.v = damp(game.av.v, edge ? 0.9 : 0, 8, dt); } g.rotation.y += wrap(E.yaw + (s.up ? 0 : Math.PI) - g.rotation.y) * (1 - Math.exp(-dt * 8));
         if (P.level !== to && Math.abs(t - to) < 0.42) game.setLevel(to); if (on >= 1 && (s.up ? t >= 1 : t <= 0)) { g.position.set(end.x, P.floor, end.z); game.av.v = 0.6; game.yaw = g.rotation.y; game.setMode(null); game.yaw = g.rotation.y; } } });
   }

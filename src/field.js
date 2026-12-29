@@ -49,16 +49,19 @@ vec3 objectNormal = normalize(vec3(-gd.x*aS, -gd.y, aS)); vAO = .55 + .45*gh;`)
       .replace('#include <begin_vertex>', `vec3 transformed = vec3((mix(eb.x, eb.y, uv.x)-.5)*aI.y*aS, position.y*aI.z, aS*gh*aI.w*(.8+.2*gu.y) + uFlap*sin(gu.y*3.+gu.x*2.)*gu.y);
 vU = ${big ? "vec2((gu.x + (aS < 0. ? 1. : 0.)) * .5, 1.-gu.y)" : 'cellUv(gn, gu)'}; vDye = mat3(aD0, aD1, aD2);`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uMap; varying vec2 vU; varying mat3 vDye; varying float vAO;')
-      .replace('#include <map_fragment>', `vec4 gt = texture2D(uMap, vU); if (gt.a < ${big ? '.5' : '.42'}) discard; if (!gl_FrontFacing) gt.rgb *= .62; ${big ? 'gt.rgb /= gt.a;' : ''} diffuseColor.rgb = clamp(vDye*gt.rgb, 0., 1.) * 1.06;`)
+      .replace('#include <map_fragment>', `vec4 gt = texture2D(uMap, vU); if (gt.a < ${big ? '.5' : '.42'}) discard; if (!gl_FrontFacing) gt.rgb *= .62; ${big ? 'gt.rgb /= gt.a;' : ''} diffuseColor.rgb = clamp(vDye*gt.rgb, 0., 1.) * 1.3;`)
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= vAO; reflectedLight.directDiffuse *= .6+.4*vAO; reflectedLight.indirectSpecular *= vAO*.7;');
   };
   m.customProgramCacheKey = () => 'piece' + (big ? 1 : 0); return m;
 }
-const D = new THREE.Matrix3(), M = new THREE.Matrix4(), V = new THREE.Vector3(), N = new THREE.Matrix4(), S = new THREE.Matrix4();
+const D = new THREE.Matrix3(), M = new THREE.Matrix4(), N = new THREE.Matrix4(), SC = new THREE.Matrix4();
 class Batch {
   constructor(geo, max, mat) { this.geo = geo.clone(); this.max = max; this.i = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); this.d = [0, 1, 2].map(() => new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3)); this.geo.setAttribute('aI', this.i); this.d.forEach((a, k) => this.geo.setAttribute('aD' + k, a)); this.mesh = new THREE.InstancedMesh(this.geo, mat, max); this.mesh.frustumCulled = false; this.mesh.count = 0; this.n = 0; }
   put(mat, code, dye) { const n = this.n; if (n >= this.max) return; const z = sizeOf(code); this.mesh.setMatrixAt(n, mat); this.i.setXYZW(n, ORD.get(code), z.w, z.h, z.d); const e = dyeMatrix(dye, D).elements; for (let c = 0; c < 3; c++) this.d[c].setXYZ(n, e[c * 3], e[c * 3 + 1], e[c * 3 + 2]); this.n++; }
-  done() { this.mesh.count = this.n; this.n = 0; this.mesh.visible = this.mesh.count > 0; this.mesh.instanceMatrix.needsUpdate = this.i.needsUpdate = true; for (const a of this.d) a.needsUpdate = true; }
+  /** a whole rail that has not moved since its numbers were written down */
+  add(c) { const n = this.n, m = Math.min(c.n, this.max - n); if (m <= 0) return; if (m < c.n) { for (let i = 0; i < m; i++) this.putRaw(c, i); return; } this.mesh.instanceMatrix.array.set(c.m, n * 16); this.i.array.set(c.i, n * 4); for (let k = 0; k < 3; k++) this.d[k].array.set(c.d[k], n * 3); this.n += m; }
+  putRaw(c, i) { const n = this.n++; this.mesh.instanceMatrix.array.set(c.m.subarray(i * 16, i * 16 + 16), n * 16); this.i.array.set(c.i.subarray(i * 4, i * 4 + 4), n * 4); for (let k = 0; k < 3; k++) this.d[k].array.set(c.d[k].subarray(i * 3, i * 3 + 3), n * 3); }
+  done() { this.mesh.count = this.n; this.n = 0; this.mesh.visible = this.mesh.count > 0; for (const a of [this.mesh.instanceMatrix, this.i, ...this.d]) { a.clearUpdateRanges(); a.addUpdateRange(0, this.mesh.count * a.itemSize); a.needsUpdate = true; } }
 }
 
 let hangers;
@@ -74,25 +77,33 @@ export function hangerGeometry() {
   return (hangers = { fine: make(22, 6), lite: make(7, 3), mat: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.25 }) });
 }
 
-/** every hanging garment in a place */
+/** every hanging garment in a place: fine up close, light a few steps away, very light across the hall */
 export class Field {
-  constructor({ near = 90, far = 640, lite = false } = {}) {
-    this.group = new THREE.Group(); this.rails = []; const m = material(false, sheet('rack.webp')); this.mat = m; this.nearD = lite ? 3.2 : 5; this.farD = lite ? 15 : 24;
-    this.near = new Batch(grid(18, 26), near, m); this.far = new Batch(grid(6, 8), far, m); const h = hangerGeometry(), im = (g, n) => { const o = new THREE.InstancedMesh(g, h.mat, n); o.frustumCulled = false; o.count = 0; return o; };
-    this.h = [im(h.fine.top, near), im(h.fine.bot, near), im(h.lite.top, far), im(h.lite.bot, far)]; this.group.add(this.near.mesh, this.far.mesh, ...this.h); this.at = new THREE.Vector3(1e9, 0, 0); this.fr = new THREE.Frustum(); this.sp = new THREE.Sphere();
+  constructor({ near = 90, far = 420, tiny = 0, lite = false } = {}) {
+    this.group = new THREE.Group(); this.rails = []; const m = material(false, sheet('rack.webp')); this.mat = m; this.nearD = lite ? 3.2 : 5; this.farD = tiny ? (lite ? 8 : 13) : lite ? 15 : 24; this.tinyD = tiny ? 66 : 0;
+    this.near = new Batch(grid(18, 26), near, m); this.far = new Batch(grid(6, 8), far, m); this.tiny = new Batch(grid(2, 3), Math.max(1, tiny), m); const h = hangerGeometry(), im = (g, n, mt = h.mat) => { const o = new THREE.InstancedMesh(g, mt, n); o.frustumCulled = false; o.count = 0; return o; };
+    this.red = new THREE.MeshStandardMaterial({ color: '#8e1220', roughness: 0.75 }); this.h = [im(h.fine.top, near), im(h.fine.bot, near), im(h.lite.top, far), im(h.lite.bot, far), im(h.fine.top, 40, this.red)]; this.group.add(this.near.mesh, this.far.mesh, this.tiny.mesh, ...this.h); this.fr = new THREE.Frustum(); this.sp = new THREE.Sphere();
   }
-  add(rail) { this.rails.push(rail); rail.field = this; rail.group.updateMatrixWorld(true); this.dirty = true; return rail; }
-  /** refills the instance lists: only rails in view, near ones in detail */
+  add(rail) { this.rails.push(rail); rail.field = this; rail.group.updateMatrixWorld(true); rail.at = new THREE.Vector3().setFromMatrixPosition(rail.group.matrixWorld); rail.at.y += rail.y - 0.6; this.dirty = true; return rail; }
+  /** writes a resting rail down once, so that most frames only copy numbers */
+  note(r) {
+    const S = r.slots.filter((s) => !s.hide && !s.own && !s.big && !s.it.spec.tex && s.it.spec.ph), n = S.length, c = { n, m: new Float32Array(n * 16), i: new Float32Array(n * 4), d: [0, 1, 2].map(() => new Float32Array(n * 3)), h: [] };
+    S.forEach((s, k) => { M.multiplyMatrices(r.group.matrixWorld, s.M); const H = s.k === 1 ? M : N.multiplyMatrices(M, SC.makeScale(s.k, 1, 1)); c.h.push([s.low ? 1 : 0, H.clone()]); M.multiply(s.D); M.toArray(c.m, k * 16); const z = sizeOf(s.it.spec.ph); c.i.set([ORD.get(s.it.spec.ph), z.w, z.h, z.d], k * 4); const e = dyeMatrix(s.it.spec.dye, D).elements; for (let q = 0; q < 3; q++) c.d[q].set([e[q * 3], e[q * 3 + 1], e[q * 3 + 2]], k * 3); });
+    return (r.cache = c);
+  }
+  /** refills the instance lists: only rails in view */
   update(cam, force) {
     this.tick = (this.tick || 0) + 1; const live = this.rails.some((r) => r.live > 0); if (!force && !this.dirty && !live && this.tick % 6) return; this.dirty = false;
-    this.fr.setFromProjectionMatrix(M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const c = [0, 0, 0, 0];
+    this.fr.setFromProjectionMatrix(M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const c = [0, 0, 0, 0, 0], put = (k, m) => { const H = this.h[k]; if (c[k] < H.instanceMatrix.count) H.setMatrixAt(c[k]++, m); };
     for (const r of this.rails) {
-      if (!r.slots.length || r.off) continue; r.group.getWorldPosition(V); V.y += r.y - 0.6; const d = V.distanceTo(cam.position); if (d > this.farD) continue; this.sp.set(V, r.len * 0.5 + 0.9); if (!this.fr.intersectsSphere(this.sp)) continue;
-      const near = d < this.nearD || r.focus >= 0, B = near ? this.near : this.far; for (const s of r.slots) { if (s.hide || s.own) continue; if (!s.it.spec.ph) continue; M.multiplyMatrices(r.group.matrixWorld, s.M); const k = (near ? 0 : 2) + (s.low ? 1 : 0), H = this.h[k]; if (c[k] < H.instanceMatrix.count) H.setMatrixAt(c[k]++, s.k === 1 ? M : N.multiplyMatrices(M, S.makeScale(s.k, 1, 1))); if (s.it.spec.tex || s.big) continue; M.multiply(s.D); B.put(M, s.it.spec.ph, s.it.spec.dye); }
+      if (!r.slots.length || r.off) continue; const d = r.at.distanceTo(cam.position); if (d > (this.tinyD || this.farD)) continue; this.sp.set(r.at, r.len * 0.5 + 0.9); if (!this.fr.intersectsSphere(this.sp)) continue;
+      const near = d < this.nearD || r.focus >= 0, tiny = !near && d > this.farD, B = near ? this.near : tiny ? this.tiny : this.far;
+      if (r.live <= 0 && r.focus < 0) { const q = r.cache || this.note(r); B.add(q); if (!tiny || r.red) for (const [low, m] of q.h) put(r.red && !low ? 4 : (near ? 0 : 2) + low, m); continue; }
+      for (const s of r.slots) { if (s.hide || s.own) continue; if (!s.it.spec.ph) continue; M.multiplyMatrices(r.group.matrixWorld, s.M); put(r.red && !s.low ? 4 : (near ? 0 : 2) + (s.low ? 1 : 0), s.k === 1 ? M : N.multiplyMatrices(M, SC.makeScale(s.k, 1, 1))); if (s.it.spec.tex || s.big) continue; M.multiply(s.D); B.put(M, s.it.spec.ph, s.it.spec.dye); }
     }
-    this.near.done(); this.far.done(); this.h.forEach((o, i) => { o.count = c[i]; o.instanceMatrix.needsUpdate = true; });
+    this.near.done(); this.far.done(); this.tiny.done(); this.h.forEach((o, i) => { o.count = c[i]; o.instanceMatrix.needsUpdate = true; });
   }
-  dispose() { this.near.geo.dispose(); this.far.geo.dispose(); this.mat.dispose(); for (const o of this.h) o.dispose(); this.group.removeFromParent(); }
+  dispose() { for (const b of [this.near, this.far, this.tiny]) b.geo.dispose(); this.mat.dispose(); this.red.dispose(); for (const o of this.h) o.dispose(); this.group.removeFromParent(); }
 }
 const fineGrid = grid(30, 42);
 /** one garment from its big photograph (or a design drawn on top of it) */

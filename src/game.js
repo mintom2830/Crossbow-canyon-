@@ -56,7 +56,7 @@ export class Game {
     this.place = place; this.mir.visible = false; if (!place.ready) { await place.build(step, pause, { lite: this.lite }); place.ready = true; } this.scene.add(place.group);
     if (place.levels) { for (const l of place.levels) l.nav = new Nav(l.room, l.colliders); place.setLevel((spawn || place.spawn).level || 0); } else place.nav = new Nav(place.room, place.colliders); const L = place.keyLight; this.key.color.set(L.c); this.key.intensity = L.i; this.keyDir = new THREE.Vector3(...L.d).normalize(); this.scene.environmentIntensity = place.envI;
     await this.probe(place); step?.(0.62);
-    const sp = spawn || place.spawn; if (this.player) { const g = this.av.group; g.position.set(sp.x, this.floor, sp.z); g.rotation.y = sp.yaw; this.yaw = sp.yaw; this.av.v = 0; this.player.stop(); if (this.av.group.parent !== this.scene) this.scene.add(this.av.group); this.av.fresh = true; this.snap(); }
+    const sp = spawn || place.spawn; if (this.player) { const g = this.av.group; g.position.set(sp.x, this.floor, sp.z); this.settleY(g.position); g.rotation.y = sp.yaw; this.yaw = sp.yaw; this.av.v = 0; this.player.stop(); if (this.av.group.parent !== this.scene) this.scene.add(this.av.group); this.av.fresh = true; this.snap(); }
     await place.after?.(this, step, pause); step?.(1);
     this.busy = false; this.drawHud(); this.snap(); if (!quiet) { this.tick(0.016); this.fadeEl.classList.remove('on'); } this.arrive?.(place);
   }
@@ -68,6 +68,8 @@ export class Game {
   }
 
   get floor() { return this.place?.floor || 0; }
+  /** steps and raised entrances */
+  settleY(p) { p.y = this.floor + (this.place?.ground?.(p.x, p.z) || 0); }
   /** the other storey: its rails, walls and people take over */
   setLevel(i) { const P = this.place; if (!P.levels || P.level === i) return; P.setLevel(i); for (const p of this.people) p.changeFloor?.(); this.near = null; this.actK = ''; }
 
@@ -130,7 +132,7 @@ export class Game {
   start() { this.lastT = 0; this.r.setAnimationLoop((t) => { if (document.hidden) return; const ms = this.lastT ? t - this.lastT : 16; this.lastT = t; if (this.busy) return; if (this.phoneFull && this.frame++ % 3) return; this.tuneQuality(ms); this.tick(Math.min(ms / 1000, 0.05)); }); }
   tick(dt, draw = true) {
     this.frame++; const m = this.modeObj, a = this.av, g = a?.group;
-    if (a) { if (!m) this.walk(dt); else { this.player.move(dt); m.update?.(dt); } a.update(dt, { look: m?.look || this.lookAt(dt), wind: this.place?.wind }); if (a.v > 0.4) { const s = Math.floor(a.ph * 2); if (s !== this.stp) { this.stp = s; audio.step(clamp(a.v / 3)); } } }
+    if (a) { if (!m) { this.walk(dt); this.settleY(g.position); } else { this.player.move(dt); m.update?.(dt); if (!m.free) this.settleY(g.position); } a.update(dt, { look: m?.look || this.lookAt(dt), wind: this.place?.wind }); if (a.v > 0.4) { const s = Math.floor(a.ph * 2); if (s !== this.stp) { this.stp = s; audio.step(clamp(a.v / 3)); } } }
     const others = []; if (a) others.push([g.position.x, g.position.z]); for (const p of this.people) others.push([p.x, p.z]); for (const p of this.people) p.update(dt, others.filter((o) => Math.abs(o[0] - p.x) + Math.abs(o[1] - p.z) > 0.01));
     this.place?.update(dt); let k = 0; for (const r of this.place?.rails || []) { if (r.bump > 0.12 && r.live > 0) k = Math.max(k, r.bump);  } if (k) { const w = performance.now(); if (w - (this.clk || 0) > 45) { this.clk = w; audio.hanger(k); } }
     if (this.jobs.length && this.frame % (m ? 4 : 2) === 0) { if (this.jobs[0]() === false) this.jobs.shift(); }
@@ -157,7 +159,7 @@ export class Game {
     const c = this.c, m = this.modeObj, port = this.portrait;
     if (m?.cam) m.cam(c); else if (this.av) { const p = this.av.group.position; c.x = p.x; c.z = p.z; c.y = p.y + 1.36 - Math.max(0, this.look) * 0.3; c.yaw = this.yaw; c.pitch = this.look; c.d = (port ? 3.3 : 3.35) * this.zoom; c.fov = port ? 66 : 52; }
     if (!m && this.av && c.d > 0) { // stay inside the room and in front of tall furniture
-      const cp = Math.cos(c.pitch), dx = -Math.sin(c.yaw) * cp, dy = Math.sin(c.pitch), dz = -Math.cos(c.yaw) * cp, R = this.place.room; let t = c.d; const lim = (o, d, a, b) => { if (d > 1e-4) t = Math.min(t, (b - o) / d); else if (d < -1e-4) t = Math.min(t, (a - o) / d); }; lim(c.x, dx, R.x0 + 0.2, R.x1 - 0.2); lim(c.z, dz, R.z0 + 0.2, R.z1 - 0.2); const f = this.floor, out = this.place.levels && this.place.level === 0 && c.z > 11.3; lim(c.y, dy, f + 0.15, out ? 14 : f + R.h - 0.25);
+      const cp = Math.cos(c.pitch), dx = -Math.sin(c.yaw) * cp, dy = Math.sin(c.pitch), dz = -Math.cos(c.yaw) * cp, R = this.place.room; let t = c.d; const lim = (o, d, a, b) => { if (d > 1e-4) t = Math.min(t, (b - o) / d); else if (d < -1e-4) t = Math.min(t, (a - o) / d); }; lim(c.x, dx, R.x0 + 0.2, R.x1 - 0.2); lim(c.z, dz, R.z0 + 0.2, R.z1 - 0.2); const f = this.floor, top = this.place.open?.(c.x, c.z) ?? f + R.h; lim(c.y, dy, f + 0.15 + (this.place.ground?.(c.x, c.z) || 0), top - 0.25);
       const ray = { origin: { x: c.x, y: c.y, z: c.z }, direction: { x: dx, y: dy, z: dz } }; for (const b of this.place.walls || []) { const q = slab(ray, [(b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2], [b[3] - b[0] + 0.2, b[4] - b[1] + 0.2, b[5] - b[2] + 0.2]); if (q > 0 && q < t) t = q; } c.d = Math.max(0.75, t);
     }
   }
