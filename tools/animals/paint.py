@@ -65,9 +65,14 @@ def turned(q,deg,pitch=0):
     return q
 def light(k):
     """a light model with its own flat picture; soft shadows and lost detail are painted in"""
-    t0=time.time(); D,O=DIR+'raw',DIR+'low'; q=turned(dict(np.load(f'{D}/{k}.npz')),*[SPEC.get(k,{}).get(x,0) for x in ('turn','pitch')]); off=-.5 if q['gx'].min()>-.1 else 0.; v,f,_,_=body(q['v'],q['f']); paint=Paint(q,off); hv=G(v).astype(np.float64); hn=vnorm(hv,f); ao,cnt=sees(hv,hn,f,sphere(90))
+    t0=time.time(); D,O=DIR+'raw',DIR+'low'; q=turned(dict(np.load(f'{D}/{k}.npz')),*[SPEC.get(k,{}).get(x,0) for x in ('turn','pitch')]); off=-.5 if q['gx'].min()>-.1 else 0.; v,f,_,_=body(q['v'],q['f']); paint=Paint(q,off); hv=G(v).astype(np.float64); y0=np.quantile(hv[:,1],.002)
+    for (x,y,z,r),box in SPEC.get(k,{}).get('tuck',[]):
+        d=hv-[x,y+y0,z]; l=np.linalg.norm(d,axis=1); w=(l>r)&np.all([(hv[:,i]-(y0 if i==1 else 0)-a)*(1 if up else -1)>0 for i,a,up in box],0); hv[w]=[x,y+y0,z]+d[w]*(r+(l[w,None]-r)*.03)/l[w,None]; v[w]=np.stack([hv[w,0],-hv[w,2],hv[w,1]],1)
+    hn=vnorm(hv,f); ao,cnt=sees(hv,hn,f,sphere(90))
     # what nobody can ever see goes away before the triangles are thinned out
-    seen=cnt>0; near=KD(hv[seen]); fk=seen[f].any(1); f2=f[fk]; u=np.unique(f2); r=np.full(len(hv),-1); r[u]=np.arange(len(u)); lv,lf=fs.simplify(hv[u].astype(np.float32),r[f2].astype(np.int32),target_count=TRI,agg=3); lv=lv.astype(np.float64); lv,lf,_,_=body(lv,lf,.01)
+    tri=SPEC.get(k,{}).get('tri',TRI); seen=cnt>0; near=KD(hv[seen]); fk=seen[f].any(1); f2=f[fk]; u=np.unique(f2); r=np.full(len(hv),-1); r[u]=np.arange(len(u)); lv,lf=fs.simplify(hv[u].astype(np.float32),r[f2].astype(np.int32),target_count=tri,agg=3)
+    if len(lf)>tri*1.4: lv,lf=fs.simplify(lv,lf,target_count=tri,agg=5)
+    lv=lv.astype(np.float64); lv,lf,_,_=body(lv,lf,.01)
     a=xatlas.Atlas(); a.add_mesh(lv.astype(np.float32),lf.astype(np.uint32),vnorm(lv,lf).astype(np.float32)); po=xatlas.PackOptions(); po.resolution=TEX; po.padding=3; po.bruteForce=False; co=xatlas.ChartOptions(); co.max_iterations=2; co.normal_deviation_weight=1.2; a.generate(co,po); vm,ix,uv=a[0]; W,H=a.width,a.height; pv=lv[vm]; ix=ix.astype(np.int32)
     ht=KD(hv); _,j=ht.query(lv,k=24); wn=hn[j].sum(1); ln=wn/(np.linalg.norm(wn,axis=1,keepdims=True)+1e-9); fl=vnorm(lv,lf); ln=np.where((ln*fl).sum(1,keepdims=True)<.2,fl,ln)
     S=TEX; pix=uv*np.array([W,H])/max(W,H)*S if uv.max()<=1.01 else uv/max(W,H)*S; T,B=uvras(pix.astype(np.float64),ix,S); ok=T>=0; t=T[ok]; b=B[ok]; w=np.stack([1-b.sum(1),b[:,0],b[:,1]],1); P=(pv[ix[t]]*w[...,None]).sum(1); N=(ln[vm][ix[t]]*w[...,None]).sum(1); N/=np.linalg.norm(N,axis=1,keepdims=True)+1e-9
@@ -108,11 +113,12 @@ def cut(k,n):
 def fit(k,q,T):
     n=128; im,m=cut(k,n); L=lab(im).reshape(n,n,3); v=q['v'].astype(np.float64); f=q['f']; uv=q['uv'].astype(np.float64); Ts=cv2.resize(T,(256,256),interpolation=cv2.INTER_AREA)
     mb=cv2.GaussianBlur(m,(0,0),1.5); fine=np.abs(cv2.GaussianBlur(L,(0,0),1.)-cv2.GaussianBlur(L,(0,0),9.)).sum(2)*cv2.erode((m>.5).astype(np.float32),np.ones((7,7))); fine=1+4*np.clip(fine/40,0,1.5) # eyes, noses and stripes count for more than plain fur
+    dark=lambda L,s:cv2.GaussianBlur(np.clip((48-L[...,0])/30,0,1)*s,(0,0),2.2); D0=dark(L,m)
     def cost(p,full=False):
-        r,z=ras(Cam(p)(v,n),uv,f,Ts,n,0.); s=(z<1e8).astype(np.float32); inter=(s*m).sum(); iou=inter/(np.maximum(s,m).sum()+1e-6); w=s*m*fine; d=np.abs(cv2.GaussianBlur(lab(r).reshape(n,n,3),(0,0),1.2)-cv2.GaussianBlur(L,(0,0),1.2)); c=(d*w[...,None]).sum()/(w.sum()*3+1e-6)/40; e=(np.abs(cv2.GaussianBlur(s,(0,0),1.5)-mb)).mean()*6; c=1-iou+c+e+max(0,abs(p[2])-6)*.05+max(0,abs(p[1])-14)*.008+max(0,1.5-p[3])+max(0,p[3]-7)*.1; return (c,iou) if full else c
-    ys,xs=np.where(m>.5); best=[]
-    for az in range(-85,0,8):
-        for el in (-4,4,12,20):
+        r,z=ras(Cam(p)(v,n),uv,f,Ts,n,0.); s=(z<1e8).astype(np.float32); inter=(s*m).sum(); iou=inter/(np.maximum(s,m).sum()+1e-6); w=s*m*fine; R=lab(r).reshape(n,n,3); D1=dark(R,s); d=np.abs(cv2.GaussianBlur(R,(0,0),1.2)-cv2.GaussianBlur(L,(0,0),1.2)); c=(d*w[...,None]).sum()/(w.sum()*3+1e-6)/40; e=(np.abs(cv2.GaussianBlur(s,(0,0),1.5)-mb)).mean()*6; c=1-iou+c+e+.45*np.abs(D1-D0).sum()/(D1.sum()+D0.sum()+1e-6)+max(0,abs(p[2])-6)*.05+max(0,abs(p[1])-14)*.008+max(0,1.5-p[3])+max(0,p[3]-7)*.1; return (c,iou) if full else c
+    ys,xs=np.where(m>.5); best=[]; hint=SPEC.get(k,{}).get('cam')
+    for az in [hint[0]-4,hint[0],hint[0]+4] if hint else range(-85,0,8):
+        for el in [hint[1]] if hint else (-10,-3,4,12,20):
             C=Cam([az,el,0,3,0,0,1.]); P=C(v,1.); w=np.ptp(P[:,0]),np.ptp(P[:,1]); zm=np.ptp(ys)/n/w[1]; p=[az,el,0,3,0,0,zm]; P=Cam(p)(v,1.); p[4]=(xs.min()+xs.max())/2/n-(P[:,0].min()+P[:,0].max())/2; p[5]=(ys.min()+ys.max())/2/n-(P[:,1].min()+P[:,1].max())/2; best.append((cost(p),p))
     best.sort(key=lambda b:b[0]); out=[]
     pick=[]
@@ -129,6 +135,12 @@ def fill(im,m):
     for s in (1.,2.,4.,8.,16.):
         b=cv2.GaussianBlur(im,(0,0),s); bw=cv2.GaussianBlur(w,(0,0),s); h=(w<.5)&(bw>.02); im[h]=(b/(bw[...,None]+1e-6))[h]; w[h]=1
     return im
+def twin(P,c,low,S=2600):
+    """the plane that the head (all above low) is symmetric about: its direction and place. Heads often look a little to one side"""
+    rn=np.random.default_rng(3); i=np.where(P[:,1]>low)[0]; i=rn.choice(i,min(len(i),S*4),replace=False); X=np.concatenate([P[i],lab(c[i])*[.0016,.0022,.0022]],1); t=KD(X); A=X[:S]; m=X[:,:3].mean(0)
+    def flip(p,X): a,r=np.radians(p[:2]); n=np.array([np.cos(a)*np.cos(r),np.sin(r),np.sin(a)*np.cos(r)]); return n,m@n+p[2]
+    def cost(p): n,d=flip(p,X); B=A.copy(); B[:,:3]-=2*((B[:,:3]@n-d)[:,None])*n; return np.minimum(t.query(B,workers=2)[0],.09).mean()+1e-5*(p[0]**2+p[1]**2)*.02
+    b=min((cost([a,r,x]),(a,r,x)) for a in range(-40,41,10) for r in (-12,0,12) for x in (-.04,0,.04))[1]; r=minimize(cost,b,method='Nelder-Mead',options=dict(initial_simplex=np.array(b)+np.vstack([np.zeros(3),np.diag([6,5,.03])]),maxiter=90)); return flip(r.x,X)+(r.x,r.fun)
 def heal(k,L,P,v,what=('fix','seam','bars','calm')):
     """places where the back has colours that the picture does not: [|x|, y, z, radius, colour, how far off is too far]"""
     y0=np.quantile(v[:,1],.002); Q=np.stack([P[:,0] if 'last' in what else np.abs(P[:,0]),P[:,1]-y0,P[:,2]],1); rn=np.random.default_rng(1); th=rn.uniform(0,6.28,(6,)); fr=rn.normal(size=(6,3))*[60,18,60]; n=np.sin(P@fr.T+th).mean(1)
@@ -159,7 +171,10 @@ def paint(k,mirror=True):
     fz=cv2.erode(s.astype(np.uint8),np.ones((5,5))).astype(np.float32)
     def look(P,Nn):
         X=C(P,N); xi,yi=X[:,0],X[:,1]; c=remap(W,xi,yi,cv2.INTER_CUBIC); zz=remap(z,xi,yi,cv2.INTER_NEAREST); e=C.eye-P; e/=np.linalg.norm(e,axis=1,keepdims=True); co=(Nn*e).sum(1); vis=X[:,2]<zz+.012+.02*(1-np.clip(co,0,1)); g=remap((fz*wm).astype(np.float32),xi,yi,cv2.INTER_LINEAR); return np.clip(c,0,1),np.clip((co-.12)/.35,0,1)*vis*(g>.6),co
-    c0=T[ok]; c1,w1,v1=look(P,Nn); cm,wm_,vm=look(P*[-1,1,1],Nn*[-1,1,1]) if mirror else (c1,w1*0,v1)
+    c0=T[ok]; c1,w1,v1=look(P,Nn); flat=np.array([1.,0,0]); n_=np.repeat(flat[None],len(P),0); d_=np.zeros(len(P))
+    if mirror and 'twin' in SPEC.get(k,{}):
+        y=P[:,1]-np.quantile(v[:,1],.002); top=y.max(); neck=SPEC[k].get('neck',.45*top); pn,pd,px,pc=twin(np.c_[P[:,0],y,P[:,2]],c0,neck); pd=pd+np.quantile(v[:,1],.002)*pn[1]; h=y>neck; n_[h]=pn; d_[h]=pd; print('head turned %.0f, tilted %.0f, aside %.3f, off %.4f'%(*px,pc),end=' ')
+    cm,wm_,vm=look(P-2*((P*n_).sum(1)-d_)[:,None]*n_,Nn-2*(Nn*n_).sum(1)[:,None]*n_) if mirror else (c1,w1*0,v1)
     for x_,y_,z_,r_ in SPEC.get(k,{}).get('once',[]): wm_=wm_*np.clip((np.linalg.norm(P-[x_,np.quantile(v[:,1],.002)+y_,z_],axis=1)-r_)/(r_*.2),0,1)
     # a mirrored patch only counts where the model's own colours agree that the two sides match
     # (thin lines, like the stars on the dragon, never sit in exactly the same place: there only the broad colours are compared)
