@@ -1,3 +1,4 @@
 node_modules/
 shots/
 *.log
+__pycache__/
