@@ -49,41 +49,38 @@ class Field {
   }
   at(u, v) { const { n, m, a } = this, y = clamp(v / CM, 0, n - 1.001), x = ((((u / TAU) * m) % m) + m) % m, j = y | 0, i = x | 0, fy = y - j, fx = x - i, i1 = (i + 1) % m, p = j * m, q = p + m; return (a[p + i] * (1 - fx) + a[p + i1] * fx) * (1 - fy) + (a[q + i] * (1 - fx) + a[q + i1] * fx) * fy; }
 }
-const fields = () => { const o = { c: new Field(YN, TH), l: new Field(YN, TH), r: new Field(YN, TH), al: new Field(AN, PH), ar: new Field(AN, PH), h: new Field(60, 160) }; return o; };
-const KEYS = ['c', 'l', 'r', 'al', 'ar', 'h']; // h looks down on the shoulders
+const fields = () => { const o = { c: new Field(YN, TH), l: new Field(YN, TH), r: new Field(YN, TH), al: new Field(AN, PH), ar: new Field(AN, PH) }; return o; };
+const KEYS = ['c', 'l', 'r', 'al', 'ar'];
 
-const e3 = (q, o, P, i) => { q[o] = P[i * 3] * 4; q[o + 1] = P[i * 3 + 2] + 0.3; q[o + 2] = P[i * 3 + 1] - 0.9; };
 /** draws a surface into the views. part: which vertices are sleeve; legs: whether it splits below the crotch */
 function paint(F, f, P, I, part, legs, keep, both) {
   const n = P.length / 3, A = paint, cap = (A.n || 0) < n ? ((A.n = n), (A.c = new Float32Array(n * 3)), (A.g = new Float32Array(n * 3)), (A.s = new Int8Array(n))) : 0, { c, g, s } = A, cr = f.crotch - 0.004; void cap;
   for (let i = 0; i < n; i++) { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], a = part ? part[i] > 0.5 && part[i] < 2.5 : f.arm[i], sd = x >= 0 ? 1 : -1; let k = 0; if (a) { arm(f, x, y, z, sd); g[i * 3] = pt.u; g[i * 3 + 1] = pt.v; g[i * 3 + 2] = pt.r; k = sd > 0 ? 3 : 4; } else { mid(f, x, y, z); c[i * 3] = pt.u; c[i * 3 + 1] = pt.v; c[i * 3 + 2] = pt.r; if (legs && y < cr + 0.05) { leg(f, x, y, z, sd); g[i * 3] = pt.u; g[i * 3 + 1] = pt.v; g[i * 3 + 2] = pt.r; k = sd > 0 ? 1 : 2; } } s[i] = k; }
   const q = new Float32Array(9), put = (T, W, a, b, d) => { for (let e = 0; e < 3; e++) { q[e] = W[a * 3 + e]; q[3 + e] = W[b * 3 + e]; q[6 + e] = W[d * 3 + e]; } T.tri(q, keep); };
-  for (let t = 0; t < I.length; t += 3) { const a = I[t], b = I[t + 1], d = I[t + 2]; if (part && (Math.abs(part[a]) > 2.5 || part[a] === 0.25)) continue; const k = s[a]; if (k === s[b] && k === s[d] && k) put(F[KEYS[k]], g, a, b, d); if (P[a * 3 + 1] > f.bust && P[b * 3 + 1] > f.bust && P[d * 3 + 1] > f.bust) { const x0 = P[a * 3], y0 = P[a * 3 + 1], z0 = P[a * 3 + 2], ux = P[b * 3] - x0, uy = P[b * 3 + 1] - y0, uz = P[b * 3 + 2] - z0, vx = P[d * 3] - x0, vy = P[d * 3 + 1] - y0, vz = P[d * 3 + 2] - z0, X = uy * vz - uz * vy, Y = uz * vx - ux * vz, Z = ux * vy - uy * vx; if (Y > 0.45 * Math.hypot(X, Y, Z)) { e3(q, 0, P, a); e3(q, 3, P, b); e3(q, 6, P, d); F.h.tri(q, keep); } }
-    if (k < 3 && s[b] < 3 && s[d] < 3 && (both || !k || k !== s[b])) put(F.c, c, a, b, d); }
+  for (let t = 0; t < I.length; t += 3) { const a = I[t], b = I[t + 1], d = I[t + 2]; if (part && (Math.abs(part[a]) > 2.5 || part[a] === 0.25)) continue; const k = s[a]; if (k === s[b] && k === s[d] && k) put(F[KEYS[k]], g, a, b, d); if (k < 3 && s[b] < 3 && s[d] < 3 && (both || !k || k !== s[b])) put(F.c, c, a, b, d); }
 }
 
 export class Shells {
   constructor(f) { this.f = f; let b = f.shells; if (!b) { b = fields(); paint(b, f, f.P, f.tris, null, true, 1, true); f.shells = b; } this.F = Object.fromEntries(KEYS.map((k) => [k, b[k].clone()])); this.W = null; }
-  get wide() { return (this.W ||= Object.fromEntries(KEYS.map((k) => [k, k === 'h' ? this.F[k] : this.F[k].wide(1)]))); }
+  get wide() { return (this.W ||= Object.fromEntries(KEYS.map((k) => [k, this.F[k].wide(1)]))); }
   /** lets a garment out until it clears what is under it. Returns its new positions and leaves the shells as they were. */
   fit(geo, spec, eps = 0.0045) {
-    const f = this.f, P = geo.attributes.position.array, part = geo.attributes.aPart.array, I = geo.index.array, n = part.length, legs = spec.kind === 'legs', U = this.wide, own = fields(), use = legs ? ['c', 'l', 'r'] : spec.kind === 'skirt' || !(spec.slv > 0) ? ['c', 'h'] : ['c', 'al', 'ar', 'h'], nr = geo.attributes.normal.array;
+    const f = this.f, P = geo.attributes.position.array, part = geo.attributes.aPart.array, I = geo.index.array, n = part.length, legs = spec.kind === 'legs', U = this.wide, own = fields(), use = legs ? ['c', 'l', 'r'] : spec.kind === 'skirt' || !(spec.slv > 0) ? ['c'] : ['c', 'al', 'ar'];
     paint(own, f, P, I, part, legs, -1, false); const D = { ...own }; let any = false;
-    for (const k of KEYS) if (!use.includes(k)) D[k] = new Field(own[k].n, own[k].m); for (const k of use) { if (k === 'h' && !this.worn) { D[k] = new Field(own[k].n, own[k].m); continue; } const d = new Field(own[k].n, own[k].m), a = own[k].a, b = U[k].a; for (let i = 0; i < a.length; i++) if (a[i] > 0 && b[i] > 0) { const q = b[i] + (k === 'h' ? 0.002 : eps) - a[i]; if (q > 0) { d.a[i] = Math.min(q, 0.09); any = true; } } if (k === 'c' && spec.kind !== 'legs') for (let j = Math.min(YN - 2, Math.round(f.hip / CM)); j >= 0; j--) for (let i = 0; i < TH; i++) { const q = d.a[(j + 1) * TH + i] * 0.985; if (own[k].a[j * TH + i] > 0 && d.a[j * TH + i] < q) d.a[j * TH + i] = q; } D[k] = d.wide(2); }
+    for (const k of KEYS) if (!use.includes(k)) D[k] = new Field(own[k].n, own[k].m); for (const k of use) { const d = new Field(own[k].n, own[k].m), a = own[k].a, b = U[k].a; for (let i = 0; i < a.length; i++) if (a[i] > 0 && b[i] > 0) { const q = b[i] + eps - a[i]; if (q > 0) { d.a[i] = Math.min(q, 0.09); any = true; } } if (k === 'c' && spec.kind !== 'legs') for (let j = Math.min(YN - 2, Math.round(f.hip / CM)); j >= 0; j--) for (let i = 0; i < TH; i++) { const q = d.a[(j + 1) * TH + i] * 0.985; if (own[k].a[j * TH + i] > 0 && d.a[j * TH + i] < q) d.a[j * TH + i] = q; } D[k] = d.wide(2); }
     const out = P.slice(); if (!any) return out;
     for (let i = 0; i < n; i++) {
       const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], sd = x >= 0 ? 1 : -1; let k = 0, dx = 0, dy = 0, dz = 0;
       if (part[i] > 0.5 && part[i] < 2.5) { arm(f, x, y, z, sd); k = D[sd > 0 ? 'al' : 'ar'].at(pt.u, pt.v) * smooth(0.05, 0.12, pt.v); dx = pt.dx * k; dy = pt.dy * k; dz = pt.dz * k; } else {
         const w = legs ? smooth(f.crotch + 0.03, f.crotch - 0.05, y) : 0; mid(f, x, y, z); k = D.c.at(pt.u, pt.v) * (1 - w) * smooth(f.S.y + 0.01, f.bust + 0.03, y); dx = pt.dx * k; dz = pt.dz * k; if (w) { leg(f, x, y, z, sd); k = D[sd > 0 ? 'l' : 'r'].at(pt.u, pt.v) * w; dx += pt.dx * k; dz += pt.dz * k; if ((x + dx) * sd < 0.003) dx = 0.003 * sd - x; }
       }
-      if (!legs && y > f.bust && nr[i * 3 + 1] > 0.1) dy += Math.min(0.05, D.h.at(x * 4, z + 0.3)) * smooth(0.15, 0.5, nr[i * 3 + 1]) * smooth(f.bust, f.armpit, y);
       out[i * 3] = x + dx; out[i * 3 + 1] = y + dy; out[i * 3 + 2] = z + dz;
     }
     return out;
   }
   /** room between a point of a garment and whatever is under it */
   room(x, y, z, sleeve, legs) { const f = this.f, W = this.wide, sd = x >= 0 ? 1 : -1; if (sleeve) { arm(f, x, y, z, sd); return pt.r - W[sd > 0 ? 'al' : 'ar'].at(pt.u, pt.v); } if (legs && y < f.crotch) { leg(f, x, y, z, sd); return pt.r - W[sd > 0 ? 'l' : 'r'].at(pt.u, pt.v); } mid(f, x, y, z); return pt.r - W.c.at(pt.u, pt.v); }
-  add(P, geo, spec) { if (spec.kind !== 'legs' && spec.kind !== 'skirt') this.worn = true; paint(this.F, this.f, P, geo.index.array, geo.attributes.aPart.array, spec.kind === 'legs', 1, true); this.W = null; }
+  add(P, geo, spec) { paint(this.F, this.f, P, geo.index.array, geo.attributes.aPart.array, spec.kind === 'legs', 1, true); this.W = null; }
   /** a frozen copy for cloth to press against */
   snap() { const w = this.wide; return w; }
 }
@@ -121,7 +118,7 @@ const half = THREE.DataUtils.toHalfFloat;
 export class Cloth {
   /** o: {geo, pos, spec, f, W: weave, under: views of every layer below, room(x,y,z,...), covered(x,y,z,A,arm), stiff} */
   constructor(o) {
-    const { geo, pos, spec, f, W } = o, n = (this.n = W.n), si = geo.attributes.skinIndex.array, sw = geo.attributes.skinWeight.array, part = geo.attributes.aPart.array, nr = geo.attributes.normal.array; this.f = f; this.W = W; this.under = o.under; this.legs = spec.kind === 'legs'; this.gap = spec.kind === 'coat' ? 0.013 : 0.009;
+    const { geo, pos, spec, f, W } = o, n = (this.n = W.n), si = geo.attributes.skinIndex.array, sw = geo.attributes.skinWeight.array, part = geo.attributes.aPart.array, nr = geo.attributes.normal.array; this.f = f; this.W = W; this.under = o.under; this.legs = spec.kind === 'legs'; this.gap = o.gap || 0.011;
     this.rest = new Float32Array(n * 3); this.nor = new Float32Array(n * 3); this.b = new Uint8Array(n * 4); this.w = new Float32Array(n * 4); this.mob = new Float32Array(n); this.max = new Float32Array(n); this.back = new Float32Array(n); this.cls = new Uint8Array(n); this.dir = new Float32Array(n * 2); // 0 trunk, 1 hanging free, 2/3 leg, 4/5 sleeve
     const yFree = Math.min(f.crotch + 0.09, 9), hem = o.hemY, stiff = o.stiff || 0; const bones = new Set();
     for (let i = 0; i < n; i++) {

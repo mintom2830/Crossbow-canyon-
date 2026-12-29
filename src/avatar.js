@@ -130,11 +130,11 @@ export class Avatar {
       const full = l.g.geometry, sim = i >= nb && this.simOn, W = sim ? weave(full, fine ? 0.05 : 0.085) : null; if (W && !full.attributes.aN) { full.setAttribute('aN', W.aN); full.setAttribute('aNw', W.aNw); }
       const pos = i >= nb ? shells.fit(full, l.s, 0.004 + (l.s.thick ?? 0.4) * 0.004) : full.attributes.position.array, base = eased(full, pos), geo = over.length ? visible(base, f, over) : base; geo.userData.own = geo !== full;
       if (geo.index.count) {
-        const mat = l.s.nude ? nudeMaterial(this.look) : clothMaterial(l.s), U = mat.userData.U, m = this.skinned(geo, mat); m.userData.spec = l.s; this.meshes.push(m); if (l.s.nude) return; U.uLay.value = i >= nb ? i - nb + 1 : 0.4; U.uHang.value = l.g.tube && l.g.tube.y0 - l.g.tube.y1 > 0.2 ? 2.4 : 0;
+        const mat = l.s.nude ? nudeMaterial(this.look) : clothMaterial(l.s), U = mat.userData.U, m = this.skinned(geo, mat); m.userData.spec = l.s; this.meshes.push(m); if (l.s.nude) return; U.uLay.value = i >= nb ? i - nb + 1 : 0.4; U.uHang.value = !l.g.tube ? 0 : l.g.tube.y0 - l.g.tube.y1 < 0.2 ? 1.2 : l.s.kind === 'coat' ? 4 : 2.4;
         U.uJy.value.set(f.armpit, l.g.tube ? l.g.tube.y0 - l.g.tube.y1 : 0.5); m.userData.loose = i < nb ? 0 : clamp((l.s.fit ?? 0.4) * 1.1) * (l.s.stiff ? 0.4 : 1);
         if (l.s.art) setArt(mat, l.s, f);
         if (l.s.fur) { const fg = furGeometry(base, l.s.fur, fine ? 14 : 8), fm = this.skinned(fg, furMaterial(mat, l.s), false); fg.userData.own = base !== full; fm.userData.fur = true; this.meshes.push(fm); }
-        if (sim) { const c = new Cloth({ geo: full, pos, spec: l.s, f, W, under: shells.snap(), room: (...a) => shells.room(...a), covered: over.length ? (x, y, z, arm) => { const A = arm ? along(f, x, y, z) : 0; return over.some((t) => t(x, y, z, A, arm, true)); } : null, stiff: l.s.stiff ? 0.8 : l.s.pleats ? 0.3 : 0, top: l.g.tube?.y0 }); U.uSim.value = c.tex; c.U = U; sims.push(c); this.drapes.push(c); if (this.shadow) m.customDepthMaterial = clothShadow(U); }
+        if (sim) { const c = new Cloth({ geo: full, pos, spec: l.s, f, W, under: shells.snap(), room: (...a) => shells.room(...a), covered: over.length ? (x, y, z, arm) => { const A = arm ? along(f, x, y, z) : 0; return over.some((t) => t(x, y, z, A, arm, true)); } : null, stiff: l.s.stiff ? 0.8 : l.s.pleats ? 0.3 : 0, top: l.g.tube?.y0, gap: l.s.kind !== 'coat' ? 0.011 : layers.slice(nb, i).some((q) => q.g.tube && q.s.kind !== 'top') ? 0.03 : 0.014 }); U.uSim.value = c.tex; c.U = U; sims.push(c); this.drapes.push(c); if (this.shadow) m.customDepthMaterial = clothShadow(U); }
       }
       if (i >= nb) shells.add(pos, full, l.s);
     });

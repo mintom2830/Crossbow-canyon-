@@ -396,7 +396,7 @@ export function buildGarment(spec, build, { fine = true, layer = 0, tuck = false
     out.covers = (x, y, z, A, arm, still) => {
       if (spec.off && y > f.S.y - spec.off - 0.035) return false;
       if (spec.ph && y > openLevel(spec, f, hemY, z < f.zc(y)) - (z < f.zc(y) ? 0.17 : 0.12)) return false;
-      if (arm) return slv > 0 && A < end - 0.035 && A > 0.0;
+      if (arm) return slv > 0 && A < end - 0.035;
       if (y > f.armpit && Math.abs(x) > f.S.x - (slv > 0 ? 0 : inset + 0.03)) return slv > 0;
       if (y < (out.tube && (!dress || (spec.flare ?? 0.4) < 0.3) ? hemY + 0.014 : Math.max(yCut, tuck ? f.waist - 0.05 : 0) + 0.03)) return false;
       const nf = nk.up && !spec.under ? yN + nk.up - 0.02 - y : f.neckField(x, y, z, nk);
