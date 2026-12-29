@@ -62,6 +62,8 @@ export function patch(m, { frag = '', head = '', fragHead = '', vert = '', unifo
         outgoingLight+=diffuseColor.rgb*glow*(1.5+.35*sin(uTime*2.+vW.x+vW.z))+addE;
         outgoingLight+=(uTint2.rgb*fr*1.6+uTint2.rgb*uTint.a*.12)*(1.-cutK);
         if(uGlowP.w>0.){ vec3 gl=uGlowP.xyz-vW; float gd=length(gl), ga=max(0.,1.-gd/uGlowP.w); outgoingLight+=(diffuseColor.rgb+.04)*uGlowC*ga*ga*(.3+.7*max(dot(wN,gl/max(gd,.01)),0.)); }
+        // a pixel that could not be worked out (no direction to face) takes the plain colour, so it never turns black and glows
+        if(!(dot(outgoingLight,vec3(1.))<999.)) outgoingLight=diffuseColor.rgb*.6;
         #include <opaque_fragment>
         gl_FragColor.rgb=applyFog(gl_FragColor.rgb,vW,cameraPosition);`);
   };

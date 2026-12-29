@@ -6,7 +6,7 @@ import { XITEMS, XPETS, XBOOST, CHOC, PET, AXES, BATS, MOUNTS, baseInc, xmasOn }
 import { PLOTS, PLOT, plotW, height, pathX } from './land.js';
 import { solid, snowy, fir, U } from './mats.js';
 import { starShape } from './flora.js';
-import { critter } from './critters.js';
+import { animal, getAnimal, hasAnimal } from './animals.js';
 import { villager, Anim, HATS } from './chars.js';
 import { sign, label } from './village.js';
 import { R, rng, clamp, damp, lerp, dist2, TAU } from './util.js';
@@ -59,7 +59,7 @@ function decor(scene) {
   setDetail(1); const m = new T.Mesh(M.geo(), snowy); const ft = new T.Mesh(F.geo(), fir); m.castShadow = m.receiveShadow = ft.castShadow = ft.receiveShadow = true; G.add(m, ft); const sb = sign(4.6, 1, (g, w, h) => { g.fillStyle = '#8f1c22'; g.beginPath(); g.roundRect(0.05, 0.08, w - 0.1, h - 0.16, 0.2); g.fill(); g.lineWidth = 0.05; g.strokeStyle = '#ffe58a'; g.stroke(); label(g, 'Christmas Shop', w / 2, h * 0.53, 0.54, '#fff6ea', w - 0.5); }); sb.position.set(XSTALL.x + 2.45, height(XSTALL.x, XSTALL.z) + 4.0, XSTALL.z); sb.rotation.y = Math.PI / 2; G.add(sb); scene.add(G); return G;
 }
 export function makeXmas({ scene, G, S, fx, hooks, trees, walls }) {
-  const P = G.P, E = S.ev, set = decor(scene); let house = null, sled = null, drops = [], next = 40, first = true, ck = 30;
+  const P = G.P, E = S.ev, set = decor(scene); let house = null, sled = null, drops = [], next = 40, first = true, asked = false, ck = 30;
   const owns = (k) => !!E.own[k], on = (k) => !!(E.own[k] && E.on[k]);
   const X = {
     owns, on, get stall() { return G.xmas && dist2(P.x, P.z, XSTALL.x + 3.2, XSTALL.z) < 3; },
@@ -79,7 +79,9 @@ export function makeXmas({ scene, G, S, fx, hooks, trees, walls }) {
     /** a gift is worth what your best pet is worth today */
     gift() { let w = R() * XPETS.reduce((a, q) => a + q.w, 0), p = XPETS[0]; for (const q of XPETS) if ((w -= q.w) < 0) { p = q; break; } const best = S.pets.reduce((a, q) => (PET[q.k].ev ? a : Math.max(a, baseInc(q))), 1), pet = { k: p.id, m: R() < 0.12 ? ['choco'] : [], g: R() < 0.08 ? 1 : 0, b: +(best * p.x).toPrecision(4) }, isNew = !E.dex.includes(p.id); if (isNew) E.dex.push(p.id); G.reveal(pet, 4, isNew, giftGeo(XPETS.indexOf(p))); },
     // ---------- the sleigh ----------
-    fly() { if (!sled) { const g = new T.Group(), s = new T.Mesh(sleighGeo(), solid), v = villager({ skin: '#ffd3b0', shirt: RED, pants: '#b8242a', hat: 'santa', hair: '#ffffff' }), d = [critter('yule'), critter('yule')], a = new Anim(v); s.castShadow = true; v.mesh.position.set(0, 0.62, -0.35); g.add(s, v.mesh); d.forEach((q, i) => { q.mesh.position.set(i ? 0.75 : -0.75, 0.55, 4.4); g.add(q.mesh); }); sled = { g, a, d }; scene.add(g); } Object.assign(sled, { t: 0, z: P.z - 82, x: (P.z > 0 ? 0 : pathX(P.z)) + R.s(4), n: 0, by: P.y }); sled.g.visible = true; play('bells', 1); if (first || !S.seen.sled) { S.seen.sled = 1; hooks.toast('A sleigh! Catch the presents it drops for chocolate.', 'good'); } first = false; },
+    /** the reindeer join as soon as their file is here; the presents never wait for them */
+    team() { if (hasAnimal('yule')) { if (sled && !sled.d.length) for (const x of [-0.75, 0.75]) { const q = animal('yule'); q.mesh.position.set(x, 0.55, 4.4); sled.g.add(q.mesh); sled.d.push(q); } } else if (!asked) { asked = true; getAnimal('yule').then(X.team, () => {}); } return sled ? sled.d.length : 0; },
+    fly() { if (!sled) { const g = new T.Group(), s = new T.Mesh(sleighGeo(), solid), v = villager({ skin: '#ffd3b0', shirt: RED, pants: '#b8242a', hat: 'santa', hair: '#ffffff' }), d = [], a = new Anim(v); s.castShadow = true; v.mesh.position.set(0, 0.62, -0.35); g.add(s, v.mesh); sled = { g, a, d }; scene.add(g); } asked = false; X.team(); Object.assign(sled, { t: 0, z: P.z - 82, x: (P.z > 0 ? 0 : pathX(P.z)) + R.s(4), n: 0, by: P.y }); sled.g.visible = true; play('bells', 1); if (first || !S.seen.sled) { S.seen.sled = 1; hooks.toast('A sleigh! Catch the presents it drops for chocolate.', 'good'); } first = false; },
     present(x, z, y) { const m = new T.Mesh(giftGeo(R.i(4)), solid); m.castShadow = true; m.position.set(x, y, z); scene.add(m); drops.push({ m, x, z, y, vy: 0, t: 0, sp: R.s(2), life: 60 }); },
     toggle(v) { set.visible = v; walls(v); G.xmas = v; trees.xmas(v); if (!v) { if (sled) sled.g.visible = false; for (const d of drops) scene.remove(d.m); drops = []; } next = 25; },
     /** the setting or the date may have changed */
@@ -87,7 +89,7 @@ export function makeXmas({ scene, G, S, fx, hooks, trees, walls }) {
     drops: () => drops, next: (t) => (next = t),
     update(dt, t) {
       U.uSnow.value = damp(U.uSnow.value, G.xmas ? 1 : 0, 1.3, dt); set.visible = G.xmas && P.z > -95; if ((ck -= dt) < 0) { ck = 30; X.check(); } if (!G.xmas) return;
-      if (S.st.fed > 1 && !G.hatch && (next -= dt) < 0) { next = R.r(130, 190); X.fly(); }
+      if (S.st.fed > 1 && !G.hatch && (next -= dt) < 12) { X.team(); if (next < 0) { next = R.r(130, 190); X.fly(); } }
       if (sled?.g.visible) { sled.t += dt; const s = sled, z = s.z + s.t * 15.5; s.g.position.set(s.x + Math.sin(s.t * 0.7) * 1.6, s.by + 13 + Math.sin(s.t * 1.3) * 0.9, z); s.g.rotation.set(Math.sin(s.t * 1.3 + 1) * 0.06, 0, Math.sin(s.t * 0.9) * 0.05); s.a.update(dt, { speed: 0, swing: -1, bonk: -1, lift: -1, ride: true, cheer: s.t % 3 > 1.6 }); for (const d of s.d) d.update(dt, t, 1.1); if (R() < dt * 40) fx.spark(s.g.position.clone().add(new T.Vector3(R.s(1), 0.4, -2)), 1, ['#ffe58a', '#ffffff', '#8fe3ff'], { sp: 0.8, grav: 1, life: 1.6 }); if (s.n < 3 && z > P.z - 21 + s.n * 7) { s.n++; const q = clamp((P.z > 0 ? 0 : pathX(z)) + R.s(5), -24, 24); X.present(z > 0 && Math.abs(z - XTREE.z) < 4 ? 5 : q, z, s.g.position.y); play('bells', 0.6); } if (z > P.z + 75) s.g.visible = false; }
       for (let i = drops.length - 1; i >= 0; i--) { const d = drops[i], gy = height(d.x, d.z); d.t += dt; d.life -= dt; d.vy = Math.max(d.vy - 9 * dt, -4.4); d.y += d.vy * dt; if (d.y < gy) { if (d.vy < -2) { fx.dust({ x: d.x, y: gy, z: d.z }, 6, '#ffffff', { size: 0.35 }); play('land', 0.7); } d.y = gy; d.vy = d.vy < -1.5 ? -d.vy * 0.42 : 0; } const air = d.y > gy + 0.3; d.m.position.set(d.x, d.y + (air ? 0 : Math.abs(Math.sin(d.t * 3)) * 0.12), d.z); d.m.rotation.set(air ? Math.sin(d.t * 3) * 0.25 : 0, d.m.rotation.y + dt * (air ? 2 : 0.8), 0); d.m.scale.setScalar(1.05); if (R() < dt * 5) fx.spark(d.m.position.clone().add(new T.Vector3(0, 0.6, 0)), 1, ['#ffe58a', '#ffffff'], { sp: 1, size: 0.16, r: 0.5 });
         if (!P.busy && dist2(d.x, d.z, P.x, P.z) < 1.9 && d.y - P.y < 2.6) { X.earn(CHOC.gift, P.pos(2.4)); fx.chip(d.m.position, 14, ['#ff5f5f', '#ffe58a', '#7fe08a', '#ffffff'], { sp: 4 }); play('buy'); d.life = 0; } else if (d.life < 5) d.m.visible = Math.sin(d.life * 14) > -0.3; if (d.life <= 0) { scene.remove(d.m); drops.splice(i, 1); } }

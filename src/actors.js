@@ -4,7 +4,7 @@ import { AXES, BATS, MOUNTS, MUT, ZL } from './data.js';
 import { height, HALF, pathX, PLOTS, PLOT, STALL, plotW } from './land.js';
 import { villager, Anim, batGeo } from './chars.js';
 import { axeGeo, axeMat, Glow } from './axes.js';
-import { critter } from './critters.js';
+import { animal, getAnimal, hasAnimal } from './animals.js';
 import { fruitGeo } from './flora.js';
 import { solid, mutMat } from './mats.js';
 const unseen = new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); // still casts a shadow
@@ -17,7 +17,8 @@ export class Actor {
   setLook(l) { if (this.v) { this.tilt.remove(this.v.mesh); this.v.geo.dispose(); } this.look = l; this.v = villager(l); this.anim = new Anim(this.v); this.tm = new T.Mesh(axeGeo('twig'), solid); this.tm.castShadow = true; this.glow = new Glow(this.tm); this.v.grip.add(this.tm); this.tilt.add(this.v.mesh); this.setTool(this.tool, true); if (this.gone) this.ghost(true); }
   setTool(k, force) { if (!force && this.tool === k) return; this.tool = k; const id = this.axeId, b = k === 'bat'; this.tm.geometry = b ? batGeo(this.xbat || BATS[this.bat].id) : axeGeo(id); this.tm.material = this.gone ? unseen : b ? solid : axeMat(id); this.glow.set(b ? null : id); this.glow.show(!this.gone); }
   get axeId() { return this.xaxe || AXES[this.axe].id; }
-  setMount(id) { if (this.mount?.id === id) return; if (this.mount) { this.tilt.remove(this.mount.mesh); this.mount = null; } if (id) { this.mount = critter(id); this.tilt.add(this.mount.mesh); } }
+  /** its file may still be on the way: then you run on foot until it is here */
+  setMount(id) { this.want = id; if (this.mount?.id === id) return; if (this.mount) { this.tilt.remove(this.mount.mesh); this.mount.mesh.skeleton.dispose(); this.mount = null; } if (!id) return; if (hasAnimal(id)) { this.mount = animal(id); this.tilt.add(this.mount.mesh); } else getAnimal(id).then(() => { if (this.want === id && !this.mount) this.setMount(id); }, () => {}); }
   /** first person: hide the body but keep its shadow */
   ghost(on) { this.gone = on; const m = on ? unseen : solid; this.v.mesh.material = m; this.tm.material = on ? m : this.tool === 'bat' ? solid : axeMat(this.axeId); this.glow.show(!on); }
   get busy() { return this.stun > 0 || this.trapped > 0; }
@@ -40,7 +41,7 @@ export class Actor {
   draw(dt, t, extra = {}) {
     const sp = Math.hypot(this.vx, this.vz), run = sp / 8.6, st = { speed: this.stun > 0 ? 0 : Math.min(1.7, run), swing: this.swing, bonk: this.bonk, lift: this.lift, carry: this.stack.length > 0 && this.bonk < 0 && this.swing < 0, stun: this.stun > 0.35, ride: !!this.mount && this.stun <= 0, air: !this.ground && this.stun <= 0, ...extra };
     this.anim.update(dt, st); this.sqv += (-this.sq * 190 - this.sqv * 13) * dt; this.sq += this.sqv * dt; const sq = clamp(this.sq, -0.32, 0.3); this.root.position.set(this.x, this.y, this.z); this.root.rotation.y = this.yaw; this.root.scale.set(1 - sq * 0.5, 1 + sq, 1 - sq * 0.5); const seat = this.seat();
-    if (this.mount) { this.mount.update(dt, t, Math.min(1.6, run * 0.8)); this.mount.mesh.visible = true; this.v.mesh.position.set(0, damp(this.v.mesh.position.y, seat + (this.stun > 0 ? 0 : (this.mount.bones.body.position.y - this.mount.info.bones[1][3])), 20, dt), -0.05); } else this.v.mesh.position.y = damp(this.v.mesh.position.y, 0, 20, dt);
+    if (this.mount) { this.mount.update(dt, t, Math.min(1.6, run * 0.8)); this.mount.mesh.visible = true; this.v.mesh.position.set(0, damp(this.v.mesh.position.y, seat + (this.stun > 0 ? 0 : (this.mount.bones.body.position.y - this.mount.info.bones[1][3])), 20, dt), -0.05 - this.mount.info.back); } else this.v.mesh.position.y = damp(this.v.mesh.position.y, 0, 20, dt);
     if (this.stun > 0) { if (!this.ground) this.spin += this.spinV * dt; else this.spin = damp(this.spin, Math.round(this.spin / Math.PI - 0.5) * Math.PI + Math.PI / 2, 12, dt); const up = smooth(0.32, 0, this.stun); this.tilt.rotation.x = lerp(this.spin, Math.round(this.spin / (Math.PI * 2)) * Math.PI * 2, up); this.tilt.position.y = 0.42 * Math.abs(Math.sin(this.tilt.rotation.x)); } else { this.tilt.rotation.x = damp(wrapA(this.tilt.rotation.x), clamp(run * 0.06), 14, dt); this.tilt.position.y = damp(this.tilt.position.y, 0, 14, dt); } this.tilt.rotation.z = damp(this.tilt.rotation.z, this.stun > 0 ? 0 : this.lean, 8, dt);
     // springy stack over the head
     let bx = this.x, bz = this.z, by = this.y + seat + 1.98 * (1 + sq) + (this.mount ? 0.0 : 0); for (const [i, s] of this.stack.entries()) { s.t += dt; const h = s.f.g ? 1.08 : 0.68; by += h * 0.5; const k = 210 / (1 + i * 0.12); s.vx += ((bx - s.x) * k - (s.vx - this.vx) * 15) * dt; s.vz += ((bz - s.z) * k - (s.vz - this.vz) * 15) * dt; s.x += s.vx * dt; s.z += s.vz * dt; const mx = 0.4; if (s.t > 0.35) { s.x = clamp(s.x, bx - mx, bx + mx); s.z = clamp(s.z, bz - mx, bz + mx); } s.y = s.t < 0.35 ? lerp(s.y, by, clamp(dt * 14)) : by; s.m.position.set(s.x, s.y, s.z); s.m.rotation.set((s.z - bz) * 0.9, this.yaw + i * 0.7, -(s.x - bx) * 0.9); bx = s.x; bz = s.z; by += h * 0.46; }

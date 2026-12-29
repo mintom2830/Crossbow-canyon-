@@ -85,7 +85,7 @@ export const MOUNTS = [
   { id: 'goat', name: 'Hill Goat', cost: 1500, x: 1.5, v: 1.15 }, { id: 'boar', name: 'Mud Boar', cost: 2.2e4, x: 2, v: 1.2 }, { id: 'ostrich', name: 'Dash Ostrich', cost: 2.6e5, x: 2.8, v: 1.32 },
   { id: 'stag', name: 'Moss Stag', cost: 3e6, x: 4, v: 1.36 }, { id: 'bear', name: 'Honey Bear', cost: 3e7, x: 6, v: 1.38 }, { id: 'wolf', name: 'Frost Wolf', cost: 3e8, x: 9, v: 1.5 },
   { id: 'rhino', name: 'Canyon Rhino', cost: 3e9, x: 14, v: 1.5 }, { id: 'tiger', name: 'Ember Tiger', cost: 2.8e10, x: 22, v: 1.62 }, { id: 'griffin', name: 'Dawn Griffin', cost: 2.6e11, x: 35, v: 1.75 }, { id: 'dragon', name: 'Star Dragon', cost: 2.4e12, x: 60, v: 1.9 },
-  { id: 'reef', name: 'Reef Turtle', cost: 1e13, x: 100, v: 1.92 }, { id: 'pegasus', name: 'Cloud Pegasus', cost: 4.5e13, x: 170, v: 2.05 }, { id: 'clock', name: 'Clockwork Ram', cost: 1.3e14, x: 280, v: 2.1 },
+  { id: 'reef', name: 'Reef Turtle', cost: 1e13, x: 100, v: 1.92 }, { id: 'pegasus', name: 'Cloud Pegasus', cost: 4.5e13, x: 170, v: 2.05 }, { id: 'clock', name: 'Clockwork Bear', cost: 1.3e14, x: 280, v: 2.1 },
 ];
 const up = (id, name, text, base, grow, max) => ({ id, name, text, base, grow, max });
 export const UPS = [

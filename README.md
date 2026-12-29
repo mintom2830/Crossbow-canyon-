@@ -2,7 +2,7 @@
 
 A 3D browser game for phone and computer. Chop fruit trees, run the fruit home before a rival bonks you, feed your egg, hatch pets, and get strong enough to open 17 forest zones.
 
-It is inspired by the Roblox game "Chop a Tree and Grow an Egg" but has its own name, world, characters and code. The world, characters and animals are modelled in code and every sound is made in code. The axes are the one exception: they come from pictures supplied by the owner of this repository.
+It is inspired by the Roblox game "Chop a Tree and Grow an Egg" but has its own name, world, characters and code. The world, characters and pets are modelled in code and every sound is made in code. The axes and the animals you ride are the exceptions: they come from pictures supplied by the owner of this repository.
 
 ## Play
 
@@ -26,6 +26,22 @@ Every hit carves a real bite out of the trunk, at the height you aim at in first
 There are 18 axes in the Timber Store and the Holly Axe in the Christmas Shop. Each one is a 3D shape made from its picture, with its own aura: a glow that hugs the axe, small things that drift off it (leaves, snowflakes, embers, stars, bubbles) and a burst when it hits a tree. You can go back to any axe you own.
 
 Two are Epic and have an ability. The Cloverwood Axe has x15 strength, chops 35% faster and has a 10% chance to collect double fruit. The Maplewood Axe has x22 strength, chops 42% faster and lands twice as many Crits.
+
+## Animals to ride
+
+There are 13 in the Timber Store, from the goat to the Clockwork Bear, and the Yule Reindeer in the Christmas Shop. Each one is a full 3D model made from its picture, with bones, so it walks, gallops, looks around, swings its tail and flaps its wings. Each is a file of its own in `animals/`, fetched the first time it is needed, so they do not slow down the start of the game.
+
+To make one from a new picture (Python with numpy, scipy, opencv-python-headless, pillow, numba, xatlas, fast-simplification, torch, safetensors, easydict, tqdm and plyfile):
+
+```
+export ANIMALS=work                          # work/pic/NAME.png and NAME_m.png (white where the animal is)
+python3 tools/animals/shape.py NAME          # the 3D shape, with Microsoft's TRELLIS model (MIT licence); no graphics card needed
+python3 tools/animals/paint.py NAME          # makes it light enough for a phone and paints it with the picture
+python3 tools/animals/bones.py src/animals NAME   # bones, and the file for the game (first describe it in tools/animals/spec.py)
+python3 tools/animals/look.py sheet.png NAME      # look at it from all sides
+```
+
+`tools/animals/trellis_cpu.py` says which downloads the first step needs. The original pictures are not in this repository because they are large.
 
 ## Christmas event
 
@@ -52,6 +68,7 @@ npm run balance          # quick economy simulation
 | `src/actors.js`, `src/trees.js` | movement and carrying; chopping, falling and fruit |
 | `src/show.js` | the look of a chop: bites' wood colours, dust, splinters, light bursts and titles |
 | `src/axes.js`, `src/axes/` | the axes: pictures, shapes and auras (`tools/axes.py` makes the shapes) |
+| `src/animals.js`, `src/animals/` | the animals you ride: loading, walking and galloping, and one file for each |
 | `src/hands.js` | first person: your hands, the tool and how it swings |
 | `src/xmas.js` | the Christmas event: decorations, shop items, chocolate, sleigh |
 | `src/ui.js`, `src/style.css` | screen display, store, pets, map, settings |
