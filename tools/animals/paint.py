@@ -63,6 +63,17 @@ def turned(q,deg,pitch=0):
         for x in ('v','gx'): p=q[x].copy(); p[:,j]=q[x][:,j]*c+q[x][:,i]*s; p[:,i]=q[x][:,i]*c-q[x][:,j]*s; q[x]=p.astype(np.float32)
         w,x,y,z=q['gr'].T; C,S=np.cos(a/2),np.sin(a/2); q['gr']=(np.stack([C*w+S*z,C*x+S*y,C*y-S*x,C*z-S*w],1) if j==0 else np.stack([C*w-S*x,C*x+S*w,C*y-S*z,C*z+S*y],1)).astype(np.float32)
     return q
+def whole(n,f,part=.01):
+    """only pieces with at least this share of all triangles"""
+    _,l=cc(ss.coo_matrix((np.ones(len(f)*2,np.int8),(np.r_[f[:,0],f[:,1]],np.r_[f[:,1],f[:,2]])),shape=(n,n)),False); c=np.bincount(l[f[:,0]],minlength=l.max()+1); return f[c[l[f[:,0]]]>=part*len(f)]
+def thinner(v,f,tri):
+    """about so many triangles, in small steps: one hard step would crush thin and pointed parts"""
+    v,f=fs.simplify(v,f,target_count=tri,agg=3); a=3
+    while len(f)>tri*1.25 and a<7:
+        n=len(f); V,F=fs.simplify(v.astype(np.float32),f.astype(np.int32),target_count=max(tri,int(n*.8)),agg=a)
+        if len(F)<tri*.75: break
+        v,f=V,F; a+=len(f)>n*.93
+    return v,f
 def light(k):
     """a light model with its own flat picture; soft shadows and lost detail are painted in"""
     t0=time.time(); D,O=DIR+'raw',DIR+'low'; q=turned(dict(np.load(f'{D}/{k}.npz')),*[SPEC.get(k,{}).get(x,0) for x in ('turn','pitch')]); off=-.5 if q['gx'].min()>-.1 else 0.; v,f,_,_=body(q['v'],q['f']); paint=Paint(q,off); hv=G(v).astype(np.float64); y0=np.quantile(hv[:,1],.002)
@@ -70,13 +81,15 @@ def light(k):
         d=hv-[x,y+y0,z]; l=np.linalg.norm(d,axis=1); w=(l>r)&np.all([(hv[:,i]-(y0 if i==1 else 0)-a)*(1 if up else -1)>0 for i,a,up in box],0); hv[w]=[x,y+y0,z]+d[w]*(r+(l[w,None]-r)*.03)/l[w,None]; v[w]=np.stack([hv[w,0],-hv[w,2],hv[w,1]],1)
     hn=vnorm(hv,f); ao,cnt=sees(hv,hn,f,sphere(90))
     # what nobody can ever see goes away before the triangles are thinned out
-    tri=SPEC.get(k,{}).get('tri',TRI); seen=cnt>0; near=KD(hv[seen]); fk=seen[f].any(1); f2=f[fk]; u=np.unique(f2); r=np.full(len(hv),-1); r[u]=np.arange(len(u)); lv,lf=fs.simplify(hv[u].astype(np.float32),r[f2].astype(np.int32),target_count=tri,agg=3)
-    if len(lf)>tri*1.4: lv,lf=fs.simplify(lv,lf,target_count=tri,agg=5)
+    tri=SPEC.get(k,{}).get('tri',TRI); seen=cnt>0; near=KD(hv[seen]); sk=seen.copy()
+    for _ in range(6): g=sk[f].any(1); sk[f[g].ravel()]=True   # a rim around what can be seen, so that no loose flakes are left over
+    f2=f[sk[f].any(1)]; f2=whole(len(hv),f2); u=np.unique(f2); r=np.full(len(hv),-1); r[u]=np.arange(len(u)); lv,lf=thinner(hv[u].astype(np.float32),r[f2].astype(np.int32),tri)
     lv=lv.astype(np.float64); lv,lf,_,_=body(lv,lf,.01)
     a=xatlas.Atlas(); a.add_mesh(lv.astype(np.float32),lf.astype(np.uint32),vnorm(lv,lf).astype(np.float32)); po=xatlas.PackOptions(); po.resolution=TEX; po.padding=3; po.bruteForce=False; co=xatlas.ChartOptions(); co.max_iterations=2; co.normal_deviation_weight=1.2; a.generate(co,po); vm,ix,uv=a[0]; W,H=a.width,a.height; pv=lv[vm]; ix=ix.astype(np.int32)
+    hv,hn,ao=hv[seen],hn[seen],ao[seen]   # only what can be seen gives its color: there are gray leftovers inside
     ht=KD(hv); _,j=ht.query(lv,k=24); wn=hn[j].sum(1); ln=wn/(np.linalg.norm(wn,axis=1,keepdims=True)+1e-9); fl=vnorm(lv,lf); ln=np.where((ln*fl).sum(1,keepdims=True)<.2,fl,ln)
     S=TEX; pix=uv*np.array([W,H])/max(W,H)*S if uv.max()<=1.01 else uv/max(W,H)*S; T,B=uvras(pix.astype(np.float64),ix,S); ok=T>=0; t=T[ok]; b=B[ok]; w=np.stack([1-b.sum(1),b[:,0],b[:,1]],1); P=(pv[ix[t]]*w[...,None]).sum(1); N=(ln[vm][ix[t]]*w[...,None]).sum(1); N/=np.linalg.norm(N,axis=1,keepdims=True)+1e-9
-    dd,j=ht.query(P,k=10,workers=3); g=(hn[j]*N[:,None]).sum(-1); ww=np.exp(-(dd/.0035)**2)*np.clip(g,.02,1)*np.where(seen[j],1,.05)+1e-9; ww/=ww.sum(1,keepdims=True); Q=(hv[j]*ww[...,None]).sum(1); Qn=(hn[j]*ww[...,None]).sum(1); Qa=(ao[j]*ww).sum(1)
+    dd,j=ht.query(P,k=10,workers=3); g=(hn[j]*N[:,None]).sum(-1); ww=np.exp(-(dd**2-dd[:,:1]**2)/.0035**2)*np.clip(g,.02,1)+1e-9; ww/=ww.sum(1,keepdims=True); Q=(hv[j]*ww[...,None]).sum(1); Qn=(hn[j]*ww[...,None]).sum(1); Qa=(ao[j]*ww).sum(1)
     c=paint.at(np.stack([Q[:,0],-Q[:,2],Q[:,1]],1))
     # the same colours as in the picture
     im=np.asarray(Image.open(f'{DIR}pic/{k}.png').convert('RGB')).astype(np.float32)/255; m=np.asarray(Image.open(f'{DIR}pic/{k}_m.png'))>240; A_=lab(im[m]); L=lab(c); sL=L
@@ -88,7 +101,7 @@ def light(k):
     img=np.zeros((S,S,3),np.float32); img[ok]=c; mk=ok.astype(np.uint8)
     for _ in range(12):
         bl=cv2.blur(img*mk[...,None],(3,3)); bw=cv2.blur(mk.astype(np.float32),(3,3)); new=(mk==0)&(bw>0); img[new]=(bl/(bw[...,None]+1e-9))[new]; mk[new]=1
-    img[mk==0]=c.mean(0); os.makedirs(O,exist_ok=True); Image.fromarray((img*255+.5).astype(np.uint8)).save(f'{O}/{k}.png'); np.savez(f'{O}/{k}.npz',v=pv,n=ln[vm],uv=pix/S,f=ix); print(k,'%.0fs'%(time.time()-t0),'hi',len(f),'seen %.2f'%fk.mean(),'low',len(lf),'points',len(lv),'->',len(pv),'atlas',W,H,'filled %.2f'%ok.mean(),flush=True)
+    img[mk==0]=c.mean(0); os.makedirs(O,exist_ok=True); Image.fromarray((img*255+.5).astype(np.uint8)).save(f'{O}/{k}.png'); np.savez(f'{O}/{k}.npz',v=pv,n=ln[vm],uv=pix/S,f=ix); print(k,'%.0fs'%(time.time()-t0),'hi',len(f),'seen %.2f'%(len(f2)/len(f)),'low',len(lf),'points',len(lv),'->',len(pv),'atlas',W,H,'filled %.2f'%ok.mean(),flush=True)
 @nb.njit(cache=True)
 def ras(P,UV,F,T,S,bg):
     z=np.full((S,S),1e9,np.float32); im=np.full((S,S,3),bg,np.float32); H,W=T.shape[:2]
