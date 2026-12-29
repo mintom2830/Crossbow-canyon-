@@ -11,10 +11,15 @@ Open `dist/index.html` in a browser.
 | | Computer | Phone |
 |---|---|---|
 | Move | WASD or arrows | drag on the left side |
-| Look | drag the mouse, wheel to zoom | drag on the right side |
+| Look | move the mouse (drag it in third person), wheel to zoom | drag on the right side |
+| First or third person | V, the eye button, or zoom all the way in | the eye button |
 | Chop | hold click (or J) | hold the axe button |
 | Bonk, trap, jump | F, R, Space | buttons |
 | Hatch, open store | E | tap the card |
+
+## Chopping
+
+Every hit carves a real bite out of the trunk, at the height you aim at in first person, and you can see the rings of the wood inside. Some trees hide a surprise: cut about a third of the way through and they burst open as golden, candy and so on, with fruit to match. Every player meets a golden tree early on (about the 2nd they chop), then a candy one (about the 5th).
 
 ## Christmas event
 
@@ -39,6 +44,8 @@ npm run balance          # quick economy simulation
 | `src/data.js` | every number: zones, eggs, pets, prices, goals |
 | `src/game.js` | the rules, rivals, hatching, weather, camera |
 | `src/actors.js`, `src/trees.js` | movement and carrying; chopping, falling and fruit |
+| `src/show.js` | the look of a chop: bites' wood colours, dust, splinters, light bursts and titles |
+| `src/hands.js` | first person: your hands, the tool and how it swings |
 | `src/xmas.js` | the Christmas event: decorations, shop items, chocolate, sleigh |
 | `src/ui.js`, `src/style.css` | screen display, store, pets, map, settings |
 | `src/world.js`, `src/land.js`, `src/mats.js`, `src/pipeline.js` | ground, sky, water, grass, light and picture |

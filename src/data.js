@@ -57,7 +57,8 @@ export const MUTS = [
 ];
 export const MUT = Object.fromEntries(MUTS.map((m) => [m.id, m]));
 export const mutMult = (ids) => ids.reduce((a, id) => a + (MUT[id]?.x ?? 1) - 1, 1);
-export const MUT_CHANCE = 0.09, GIANT_CHANCE = 0.035;
+// special trees: some show it from afar, others only turn out to be special while you chop
+export const MUT_CHANCE = 0.05, HIDDEN_CHANCE = 0.09, GIANT_CHANCE = 0.035;
 export const WEATHER = [
   { id: 'rain', name: 'Spring Rain', mut: 'dewy', text: 'Fruit can turn Dewy' }, { id: 'golden', name: 'Golden Hour', mut: 'gold', text: 'Fruit can turn Golden' },
   { id: 'snow', name: 'Snow Flurry', mut: 'frost', text: 'Fruit can turn Frozen' }, { id: 'storm', name: 'Thunderstorm', mut: 'volt', text: 'Lightning charges the trees' },
@@ -84,7 +85,7 @@ export const MOUNTS = [
 const up = (id, name, text, base, grow, max) => ({ id, name, text, base, grow, max });
 export const UPS = [
   up('bag', 'Bigger Basket', (l) => `Carry ${2 + l} fruit at once`, 40, 7.5, 8), up('pads', 'Pet Pads', (l) => `${4 + l} pets can earn cash`, 150, 5.2, 10),
-  up('luck', 'Lucky Nest', (l) => `Luck ${l}: better hatch odds`, 500, 8.5, 10), up('shine', 'Shiny Soil', (l) => `${Math.round(MUT_CHANCE * 100 * (1 + l * 0.25))}% of fruit mutates`, 1200, 9, 8),
+  up('luck', 'Lucky Nest', (l) => `Luck ${l}: better hatch odds`, 500, 8.5, 10), up('shine', 'Shiny Soil', (l) => `${Math.round((MUT_CHANCE + HIDDEN_CHANCE) * 100 * (1 + l * 0.25))}% of fruit mutates`, 1200, 9, 8),
   up('boots', 'Runner Boots', (l) => `Run ${l * 4}% faster`, 250, 6.5, 8), up('trap', 'Trap Pouch', (l) => `Hold ${3 + l * 2} bear traps`, 400, 7, 4),
 ];
 export const UP = Object.fromEntries(UPS.map((u) => [u.id, u]));

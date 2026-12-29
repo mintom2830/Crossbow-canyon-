@@ -15,7 +15,7 @@ export function play(seed, hours = 8, log) {
     for (let i = 0; i < bag; i++) { let hp = Z.hp; while (hp > 0) { hp -= D.hitDamage(s.str) * (r() < 0.12 ? 2 : 1); s.str += D.swingGain(s.zone, ax, mt); pass(0.55 / ax.sp); } pass(3.6); }
     pass(far / (speed * 0.94) + 1.5);
     const got = r() < 0.12 ? Math.ceil(bag / 2) : bag; // sometimes robbed
-    for (let i = 0; i < got; i++) { const f = { z: s.zone, g: r() < D.GIANT_CHANCE, m: r() < D.MUT_CHANCE * (1 + lv('shine') * 0.25) * 1.4 ? pickMut() : null }; s.food += D.fruitFood(f); if (f.g) s.eg = 1; if (f.m && !s.em.includes(f.m)) { s.em.push(f.m); s.em.sort((a, b) => D.MUT[b].x - D.MUT[a].x); s.em.length = Math.min(3, s.em.length); } }
+    for (let i = 0; i < got; i++) { const f = { z: s.zone, g: r() < D.GIANT_CHANCE, m: r() < (D.MUT_CHANCE + D.HIDDEN_CHANCE) * (1 + lv('shine') * 0.25) * 1.4 ? pickMut() : null }; s.food += D.fruitFood(f); if (f.g) s.eg = 1; if (f.m && !s.em.includes(f.m)) { s.em.push(f.m); s.em.sort((a, b) => D.MUT[b].x - D.MUT[a].x); s.em.length = Math.min(3, s.em.length); } }
     while (s.egg < D.TOP_EGG && s.food >= EGGS[s.egg].need) { s.food -= EGGS[s.egg].need; s.egg++; }
     // hatch once the next stage would take more than about four more runs
     const per = Z.xp * bag; if (s.egg >= 1 && (EGGS[s.egg].need - s.food) / per > 2.2 || s.egg === D.TOP_EGG) {
