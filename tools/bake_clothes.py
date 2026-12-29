@@ -74,6 +74,16 @@ def blur(a, r):
     return np.asarray(Image.fromarray(a).filter(ImageFilter.GaussianBlur(r)))
 
 
+def smear(a, r):
+    """three box blurs along each axis: close to a gaussian of size r, on float pictures"""
+    n = max(1, int(round((np.sqrt(4 * r * r + 1) - 1) / 2)))
+    for _ in range(3):
+        for ax in (0, 1):
+            c = np.cumsum(np.concatenate([np.repeat(np.take(a, [0], ax), n + 1, ax), a, np.repeat(np.take(a, [-1], ax), n, ax)], ax).astype(np.float64), ax); k = a.shape[ax]
+            a = ((np.take(c, np.arange(2 * n + 1, 2 * n + 1 + k), ax) - np.take(c, np.arange(0, k), ax)) / (2 * n + 1)).astype(np.float32)
+    return a
+
+
 SOLID = {'W32', 'W26', 'M28', 'W19', 'W31', 'W35', 'M20', 'M10', 'M26', 'M32', 'M34', 'M31', 'W09', 'W22'}  # white lace, piping, prints: never cut holes inside
 
 THR = {'W14': 34, 'M26': 28, 'M31': 26, 'M32': 22, 'M34': 22, 'M10': 20, 'M20': 20, 'W25': 34, 'W35': 20, 'W31': 20, 'W22': 16, 'M12': 20, 'W09': 26, 'M08': 34, 'W36': 34, 'W24': 34}
@@ -153,10 +163,104 @@ def bleed(im, n=26):
     keep = a[..., 3] > 170; c[keep] = a[..., :3][keep]; return Image.fromarray(np.dstack([np.clip(c, 0, 255), a[..., 3]]).astype(np.uint8), 'RGBA')
 
 
-def main():
-    os.makedirs(OUT + '/wear', exist_ok=True)
-    info = {}; small = []; goods = []
-    for key, codes in SHEETS.items():
+# the cloth in the game folds by itself, so folds that were only light and shadow in the photograph are taken out:
+# plain cloth keeps its weave and edges, garments with pockets and seams keep those, prints are left alone
+PLAIN = {'M01', 'M02', 'W01', 'W02', 'W20', 'M24', 'W24', 'W08'}
+KEEP = {c: 0 for c in 'M03 M05 M10 M12 M26 M28 M31 M32 M33 M34 M35 M20 W05 W12 W17 W22 W26 W29 W32 W35 W36'.split()}
+KEEP.update({'M11': .3, 'W10': .3, 'W28': .3, 'W33': .3, 'M13': .45, 'M14': .3, 'M15': .5, 'M22': .4, 'M30': .4, 'M09': .4, 'W09': .4, 'W13': .5, 'W14': .6, 'W18': .5, 'W27': .4, 'W34': .5, 'W20': .8, 'W23': .8, 'W03': .6, 'W19': .55, 'W21': .7})
+TOP = {'W23': .3, 'W21': .46}  # above this the folds are part of the cut
+
+
+def unfold(im, code):
+    k = 1 if code in PLAIN else KEEP.get(code, .6)
+    if not k: return im
+    a = np.asarray(im).astype(np.float32); m = (a[..., 3] > 128); on = m.astype(np.float32); rgb = a[..., :3]; L = np.log(rgb @ np.array([.3, .59, .11], np.float32) + 6); H, W = L.shape
+    def soft(x, r):
+        n = smear(on, r); return np.where(n > 1e-3, smear(x * on, r) / np.maximum(n, 1e-3), x)
+    base = soft(L, W * .09); mean = L[m].mean()
+    if code in PLAIN:
+        d = L - base; inn = np.clip((dist(m, 26) - 9) / 13, 0, 1); q = np.median(np.abs(d[inn > .9])) * 1.48 * 1.5; out = mean + .3 * (base - mean) + d * (1 - inn) + inn * q * np.tanh(d / q) * .8
+    else:
+        s = soft(L, 2.4); out = mean + (1 - .6 * k) * (base - mean) + (1 - k) * (s - base) + (L - s)
+    y = np.linspace(0, 1, H)[:, None]; t = TOP.get(code, 0); w = np.clip((y - t) / .06, 0, 1) if t else 1
+    rgb = rgb * np.exp(np.clip((out - L) * w, -1.2, 1.2))[..., None]; return Image.fromarray(np.dstack([np.clip(rgb, 0, 255), a[..., 3]]).astype(np.uint8), 'RGBA')
+
+
+# more of the line, made from the pictures above: a plain tee, mid-blue jeans and a rose print dress
+MORE = {'W01': ['W37', 'M37'], 'W13': ['W38', 'M38'], 'W22': ['W39']}
+
+
+def rose_print(H, W, seed, K=6, size=None):
+    """off-white cotton with bunches of red and pink peonies, leaves, small cream flowers and sprigs, drawn large and scaled down"""
+    from PIL import ImageDraw
+    R = np.random.default_rng(seed); im = Image.new('RGB', (W * K, H * K), (243, 238, 230)); D = ImageDraw.Draw(im)
+    class d:  # with a size the print repeats, so whatever leaves on one side comes back on the other
+        off = [(i * W * K, j * H * K) for i in (-1, 0, 1) for j in (-1, 0, 1)] if size else [(0, 0)]
+        def polygon(q, fill):
+            xs = [a for a, _ in q]; ys = [b for _, b in q]
+            for x, y in d.off:
+                if max(xs) + x > 0 and min(xs) + x < W * K and max(ys) + y > 0 and min(ys) + y < H * K: D.polygon([(a + x, b + y) for a, b in q], fill=fill)
+        def line(q, fill, width):
+            for x, y in d.off: D.line([(a + x, b + y) for a, b in q], fill=fill, width=width)
+        def ellipse(q, fill):
+            for x, y in d.off: D.ellipse([q[0] + x, q[1] + y, q[2] + x, q[3] + y], fill=fill)
+    mix = lambda c, t: tuple(int(np.clip(v * t, 0, 255)) for v in c); to = lambda c, e, t: tuple(int(c[i] + (e[i] - c[i]) * t) for i in range(3))
+    def petal(x, y, a, L, w, c):  # a wavy shell with a pale rim and darker root
+        for k, cc in ((1, to(c, (255, 244, 240), .42)), (.9, c), (.6, mix(c, .88)), (.34, mix(c, .72))):
+            q = [(x, y)]
+            for i in range(-6, 7): t = i / 6; r = L * k * (1 - .28 * t * t) * (1 + .05 * np.sin(i * 2.1 + a * 5)); q.append((x + np.cos(a + t * w) * r, y + np.sin(a + t * w) * r))
+            d.polygon(q, fill=cc)
+    def leaf(x, y, a, L, c, w=.24):
+        s, e = np.sin(a), np.cos(a); P = lambda t, u: (x + e * L * t - s * u * L, y + s * L * t + e * u * L); T = [(0, 0), (.25, .85), (.5, 1), (.75, .62), (1, 0)]
+        d.polygon([P(t, u * w) for t, u in T] + [P(t, -u * w) for t, u in T[::-1]], fill=c); d.polygon([P(t, u * w) for t, u in T] + [P(1, 0), P(0, 0)], fill=mix(c, 1.16)); d.line([P(0, 0), P(.92, 0)], fill=mix(c, .75), width=max(1, int(L * .035)))
+    G = [(98, 146, 88), (122, 168, 108), (76, 120, 74), (146, 182, 126)]; red, pink, cream = (206, 52, 54), (236, 132, 146), (246, 226, 176)
+    def peony(x, y, r, c):
+        a0 = R.uniform(0, 6.28)
+        for ring, (n, L, o) in enumerate(((8, 1., .0), (7, .84, .06), (6, .66, .08), (5, .48, .08), (4, .3, .05))):
+            for i in range(n): a = a0 + ring * .5 + i / n * 2 * np.pi; petal(x - np.cos(a) * r * o, y - np.sin(a) * r * o, a, r * L * R.uniform(.92, 1.08), 3.3 / n, mix(c, 1.04 - .05 * ring + R.uniform(-.05, .05)))
+    def daisy(x, y, r):
+        a0 = R.uniform(0, 6.28)
+        for i in range(7): leaf(x, y, a0 + i * .9, r, cream, .2)
+        d.ellipse([x - r * .22, y - r * .22, x + r * .22, y + r * .22], fill=(222, 178, 96))
+    def sprig(x, y, a, L):
+        for i in range(7): t = (i + 1) / 7; u, v = x + np.cos(a + t * .4) * L * t, y + np.sin(a + t * .4) * L * t; leaf(u, v, a + .9, L * .24, G[i % 4]); leaf(u, v, a - .7, L * .24, G[(i + 1) % 4])
+    pts = []; wr = lambda v, n: min(abs(v), n - abs(v)) if size else v; far = lambda x, y, g: all(wr(x - a, W) ** 2 + wr(y - b, H) ** 2 > (g + c) ** 2 for a, b, c in pts)
+    for _ in range(4000):  # bunches
+        x, y = R.uniform(0, W), R.uniform(0, H)
+        if not far(x, y, 27): continue
+        pts.append((x, y, 25)); a = R.uniform(0, 6.28); kinds = [red, pink, pink if R.uniform() < .5 else red]
+        for i in range(7): leaf(x * K, y * K, a + i * .9 + R.uniform(-.2, .2), R.uniform(24, 32) * K, G[int(R.integers(4))])
+        for i in range(2): sprig(x * K, y * K, a + 1.2 + i * 3, 36 * K)
+        for i in range(3): r = (15, 13.5, 11)[i]; peony((x + np.cos(a + i * 2.1) * 13) * K, (y + np.sin(a + i * 2.1) * 13) * K, r * K, kinds[i])
+    for _ in range(4000):
+        x, y = R.uniform(0, W), R.uniform(0, H)
+        if not far(x, y, 9): continue
+        pts.append((x, y, 7)); q = R.uniform()
+        if q < .5: sprig(x * K, y * K, R.uniform(0, 6.28), 11 * K); daisy(x * K, y * K, 7.5 * K)
+        else: sprig(x * K, y * K, R.uniform(0, 6.28), 12 * K); peony(x * K, y * K, 4.4 * K, red if q < .72 else pink)
+    if size: return im.resize(size, Image.LANCZOS)
+    return np.asarray(im.resize((W, H), Image.LANCZOS)).astype(np.float32)
+
+
+def remake(big, code):
+    """a new garment from the finished picture (front | back) of another"""
+    a = np.asarray(big).astype(np.float32); rgb, al = a[..., :3], a[..., 3:]; m = al[..., 0] > 128; L = rgb @ np.array([.3, .59, .11], np.float32); q = L / np.median(L[m])
+    if code in ('W37', 'M37'): c = np.array((110, 112, 90) if code == 'W37' else (236, 234, 229), np.float32); inn = np.clip((dist(m, 14) - 3) / 8, 0, 1); q = 1 + (q - 1) * (.6 * (1 - inn)); out = c * np.clip(q[..., None], .3, 1.12)
+    elif code in ('W38', 'M38'): s1 = smear(L, 1.2); s2 = smear(L, 5); R = np.random.default_rng(3); yy, xx = np.mgrid[0:L.shape[0], 0:L.shape[1]]; calm = np.clip(1 - np.abs(L - s2) / 22, 0, 1); tw = (R.normal(0, 1, L.shape) * .5 + np.sin((xx + yy) * 1.9) * .6) * 5; rgb = rgb * ((s2 * (1 - 0) + (L - s2) * (1 - .85 * calm) + tw * calm) / np.maximum(L, 1))[..., None]; c = np.clip(rgb, 0, 255) / 255; out = 255 * (c ** 1.5) * np.array((.66, .79, .89) if code == 'W38' else (.5, .6, .74), np.float32)
+    else:
+        H, W = L.shape; w = W // 2; y = np.arange(H)[:, None] / H; out = np.zeros_like(rgb); R = np.random.default_rng(4)
+        for k in (0, 1):
+            pr = rose_print(H, w, 11 + k); x = np.arange(w)[None] / w; sh = np.ones((H, w), np.float32); bow = 4 * (x - .5) ** 2
+            for y0, dep in ((.275, .13), (.735, .08)):  # seams: the cloth is gathered under each
+                t = y - (y0 - .012 * bow * (y0 > .3)); g = smear(R.normal(0, 1, (1, w)).astype(np.float32).repeat(3, 0), 1.6)[1]; g = g / g.std(); fall = np.where(t > 0, np.exp(-np.maximum(t, 0) / dep * 1.6), 0); sh *= 1 - .1 * fall * (g[None] * .9 + .35); sh *= 1 - .34 * np.exp(-((t * H) / 1.6) ** 2)
+            g = smear(R.normal(0, 1, (H, w)).astype(np.float32), 1.3); g = smear(g / g.std(), 1); sh *= np.where((y < .27), 1 - .018 * g / g.std(), 1)
+            out[:, k * w:k * w + w] = pr * np.clip(sh, .45, 1.1)[..., None]
+    return Image.fromarray(np.dstack([np.clip(out, 0, 255), al]).astype(np.uint8), 'RGBA')
+
+
+def sheet(key):
+    info = {}; small = []; goods = []; codes = SHEETS[key]
+    if 1:
         f = [x for x in os.listdir(SRC) if x.startswith(key)][0]
         a = np.asarray(Image.open(os.path.join(SRC, f)).convert('RGB')); H, W = a.shape[:2]
         ys = lines(a, 1, 4); xs = lines(a[ys[0][1]:], 0, 5)
@@ -188,12 +292,46 @@ def main():
                     C[:ty] = C[ty]; C[ty + ey:] = C[ty + ey - 1]; C[:, :tx] = C[:, tx:tx + 1]; C[:, tx + ex:] = C[:, tx + ex - 1:tx + ex]
                 ci = Image.fromarray(np.clip(C, 0, 255).astype(np.uint8)); ai = Image.fromarray((A * 255).astype(np.uint8))
                 T = dist(M, 24); T = np.sqrt(np.clip(1 - (1 - T / 24) ** 2, 0, 1)); T = np.asarray(Image.fromarray((T * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.2))) * M
-                u = sharpen(ci.resize((cw * 2, ch * 2), Image.LANCZOS), 95); u.putalpha(ai.resize((cw * 2, ch * 2), Image.BICUBIC)); big.paste(u, (k * cw * 2, 0))
+                u = sharpen(ci.resize((cw * 2, ch * 2), Image.LANCZOS), 95); u.putalpha(ai.resize((cw * 2, ch * 2), Image.BICUBIC)); u = unfold(u, code); big.paste(u, (k * cw * 2, 0))
                 small.append((code, k, ci, ai, Image.fromarray(T.astype(np.uint8))))
                 rec['fb'[k]] = outline(M)
                 if not k: rec['c'] = '#%02x%02x%02x' % tuple(int(v) for v in np.median(C[M], 0))
-            big.save(f'{OUT}/wear/{code}.webp', quality=86, alpha_quality=90, method=6)
-            info[code] = rec
+            big.save(f'{OUT}/wear/{code}.webp', quality=86, alpha_quality=90, method=6); rec['s'] = swatch(big, code); info[code] = rec
+            for c2 in MORE.get(code, []):
+                b2 = remake(big, c2); b2.save(f'{OUT}/wear/{c2}.webp', quality=86, alpha_quality=90, method=6); half = np.asarray(b2.resize((b2.width // 2, b2.height // 2), Image.LANCZOS)); cw = rec['w'] + 0; cw = half.shape[1] // 2
+                on = half[half[..., 3] > 200][:, :3]; info[c2] = {**rec, 's': swatch(b2, c2), 'c': '#%02x%02x%02x' % tuple(int(v) for v in np.median(on, 0))}
+                for s2 in small[-2 * (1 + MORE[code].index(c2)):][:2]: k = s2[1]; small.append((c2, k, Image.fromarray(half[:, k * cw:k * cw + cw, :3].copy()), s2[3], s2[4]))
+    return info, small, goods
+
+
+STRIPED = set('M03 M33 M12 M35 W12 M20 W31 W35 M31 M32 W36 W32 W26 W28 M02'.split())  # what runs round the body must go on running
+PATCH = {'W22': (.3, .53, .4, .13), 'W17': (.22, .42, .56, .4), 'W29': (.3, .45, .4, .3), 'M05': (.36, .66, .28, .22), 'M28': (.3, .55, .16, .3), 'M10': (.3, .45, .14, .2)}
+
+
+def swatch(pic, code):
+    """a clean piece of cloth in the front picture: x, y, width, height in fractions of front | back"""
+    if code in STRIPED: return None
+    if code in PATCH: x, y, w, h = PATCH[code]; return [round(v, 4) for v in (x / 2, y, w / 2, h)]
+    a = np.asarray(pic).astype(np.float32); W = a.shape[1] // 2; H = a.shape[0]; a = a[:, :W]; L = a[..., :3] @ np.array([.3, .59, .11], np.float32); m = a[..., 3] > 200; edge = dist(m, 14) < 12; s = smear(L, 2.5); S = lambda q: np.pad(np.cumsum(np.cumsum(q.astype(np.float64), 0), 1), ((1, 0), (1, 0))); I1, I2, E = S(s), S(s * s), S(edge); best = None
+    for w, h in ((int(W * .24), int(H * .2)), (int(W * .17), int(H * .15))):
+        box = lambda C: C[h:, w:] - C[:-h, w:] - C[h:, :-w] + C[:-h, :-w]; n = w * h; mu = box(I1) / n; v = np.sqrt(np.maximum(box(I2) / n - mu * mu, 0)) / (mu + 12) + .1 * np.abs(mu / np.median(L[m]) - 1); v[box(E) > .5] = 9; y, x = np.unravel_index(v.argmin(), v.shape)
+        if v[y, x] < 9: best = (v[y, x], x / W / 2, y / H, w / W / 2, h / H)
+        if best: break
+    return best and [round(float(v), 4) for v in best[1:]]
+
+
+def job(key):
+    try: return sheet(key)
+    except Exception as e: raise RuntimeError(f'{key}: {e!r}')
+
+
+def main():
+    os.makedirs(OUT + '/wear', exist_ok=True)
+    from multiprocessing import Pool
+    rose_print(156, 156, 5, 13, (1024, 1024)).save(OUT + '/wear/rose.webp', quality=84, method=6)
+    info = {}; small = []; goods = []
+    with Pool(min(4, os.cpu_count() or 1)) as pool:
+        for i2, s2, g2 in pool.imap(job, SHEETS): info.update(i2); small += s2; goods += g2
     # rack atlas: 12 x 10 cells
     CW, CH, NX, NY = 170, 204, 12, 10
     order = sorted(info); at = Image.new('RGBA', (2048, 2048)); hi = Image.new('L', (1024, 1024))
@@ -231,4 +369,4 @@ def main():
     print({c: info[c]['gap'] for c in order if info[c]['gap']})
 
 
-main()
+if __name__ == '__main__': main()

@@ -137,6 +137,15 @@ class Sew {
     for (const [a, b] of B) { if (skip && skip(V[a]) && skip(V[b])) continue; const [a1, a2] = mk(a), [b1, b2] = mk(b); this.T.push(b, a, a1, b, a1, b1, b1, a1, a2, b1, a2, b2); }
   }
 
+  /** under the arm the sleeve and the side follow different bones: share the pull out over a hand's width */
+  easeArmpit(f) {
+    const { V, T } = this, R = 0.15, y0 = f.armpit, x0 = Math.abs(f.S.x) - 0.005, zc = f.S.z, near = new Map(), key = (p) => Math.round(p[0] * 4000) + ',' + Math.round(p[1] * 4000) + ',' + Math.round(p[2] * 4000);
+    const g = [], id = new Map(); const of = (i) => { let a = near.get(i); if (a !== undefined) return a; const v = V[i], d = Math.hypot(Math.abs(v.p[0]) - x0, (v.p[1] - y0) * (v.p[1] > y0 ? 1.5 : 1), (v.p[2] - zc) * 0.8); if (d > R || v.trim || v.part === 0.25 || v.part < -0.5) { near.set(i, -1); return -1; } const k = key(v.p); a = id.get(k); if (a === undefined) { id.set(k, (a = g.length)); const w = new Map(); for (let q = 0; q < v.w.length; q += 2) w.set(v.w[q], (w.get(v.w[q]) || 0) + v.w[q + 1]); g.push({ v: [], w, w0: w, m: 1 - d / R, n: new Set() }); } g[a].v.push(i); near.set(i, a); return a; };
+    for (let t = 0; t < T.length; t += 3) { const a = of(T[t]), b = of(T[t + 1]), c = of(T[t + 2]); if (a >= 0 && b >= 0 && a !== b) { g[a].n.add(b); g[b].n.add(a); } if (b >= 0 && c >= 0 && b !== c) { g[b].n.add(c); g[c].n.add(b); } if (a >= 0 && c >= 0 && a !== c) { g[a].n.add(c); g[c].n.add(a); } }
+    for (let it = 0; it < 26; it++) { const nx = g.map((q) => { if (!q.n.size) return q.w; const w = new Map(), k = Math.min(1, q.m * 2.2) * 0.8; for (const [b, x] of q.w) w.set(b, x * (1 - k)); for (const j of q.n) for (const [b, x] of g[j].w) w.set(b, (w.get(b) || 0) + (x * k) / q.n.size); return w; }); g.forEach((q, i) => (q.w = nx[i])); }
+    for (const q of g) { const w = [...q.w].filter((e) => e[1] > 0.004).sort((a, b) => b[1] - a[1]).slice(0, 4).flat(); for (const i of q.v) V[i].w = w; }
+  }
+
   geometry() {
     // drop unused vertices
     const used = new Map(), idx = new Uint32Array(this.T.length);
@@ -207,8 +216,8 @@ export function buildGarment(spec, build, { fine = true, layer = 0, tuck = false
   const lay = layer * 0.0055, thick = (spec.thick ?? 0.4) * 0.006;
   const fit = clamp((spec.fit ?? 0.4) + ((spec.size ?? 2) - 2) * 0.09, 0, 1.25);
   const ph = [R() * 6.3, R() * 6.3, R() * 6.3, R() * 6.3, R() * 6.3];
-  if (isTop || isLeg) (isTop ? sewTop : sewLegs)(); else if (kind === 'skirt') sewSkirt(f.waist + 0.012 - (spec.rise ?? 0) * 0.05);
-  if (sew.T.length) { const fr = frills(); details(); sew.hemEdges(0.0022 + thick * 0.55, out.seam && ((v) => Math.abs(v.p[1] - out.seam) < 0.0095 && v.f[0] > 0.02 && v.part < 1)); for (const q of fr) ruffle(q); if (spec.bow) bow(); out.geometry = sew.geometry(); }
+  if (isTop || isLeg) (isTop ? sewTop : sewLegs)(); else if (kind === 'belt') sewBelt(); else if (kind === 'skirt') sewSkirt(f.waist + 0.012 - (spec.rise ?? 0) * 0.05);
+  if (sew.T.length && kind === 'belt') out.geometry = sew.geometry(); else if (sew.T.length) { const fr = frills(); details(); sew.hemEdges(0.0022 + thick * 0.55, out.seam && ((v) => Math.abs(v.p[1] - out.seam) < 0.0095 && v.f[0] > 0.02 && v.part < 1)); for (const q of fr) ruffle(q); if (spec.bow) bow(); if (kind === 'top' || kind === 'coat' || kind === 'dress') sew.easeArmpit(f); out.geometry = sew.geometry(); }
   return out;
 
   // -------- ruffles and bows
@@ -283,6 +292,20 @@ export function buildGarment(spec, build, { fine = true, layer = 0, tuck = false
     };
   }
 
+  /** a leather belt through loops, with a buckle */
+  function sewBelt() {
+    const w = spec.wide || 0.031, y0 = f.waist - 0.014, n = 72, tk = 0.0032, hull = f.torso.hull(), J = [BI.hips, 0.62, BI.spine, 0.38], M = [...(spec.trim || [0.78, 0.6, 0.32]), 0.66], Lc = [...(spec.loops || [0.2, 0.32, 0.46]), 0.33];
+    const at = (a, y, o) => { const r = f.torso.at(y, a, hull) + 0.007 + lay + o; return [Math.sin(a) * r, y, f.zc(y) + Math.cos(a) * r]; }, put = (p, u, e, t) => sew.add(p, u, [e, FAR, FAR, FAR], 0, J, t || null);
+    const prof = [[-0.5, 0], [-0.47, 1], [-0.25, 1.12], [0, 1.16], [0.25, 1.12], [0.47, 1], [0.5, 0]], ids = [], a0 = 0.09, per = f.arc(y0, 0.012)(Math.PI) / Math.PI;
+    for (let i = 0; i <= n; i++) { const a = lerp(-0.2, Math.PI * 2 + 0.02, i / n), lift = a > Math.PI * 2 - 0.2 ? 0.0026 : 0; for (const [v, o] of prof) ids.push(put(at(a, y0 + v * w, o * tk + lift), [a * per, v * w, a * per, a], (0.5 - Math.abs(v)) * w)); }
+    const R = prof.length; for (let i = 0; i < n; i++) for (let j = 0; j < R - 1; j++) { const q = ids[i * R + j], b = q + R; sew.T.push(q, b + 1, q + 1, q, b, b + 1); }
+    // boxes: [angle, half width in angle, y0, y1, out0, out1]
+    const box = (a, da, ya, yb, o0, o1, t) => { const q = []; for (const o of [o0, o1]) for (const [s, y] of [[-1, ya], [1, ya], [1, yb], [-1, yb]]) q.push(put(at(a + s * da, y, o), [0, 0, 0, 0], FAR, t)); const F = (a, b, c, d) => sew.T.push(q[a], q[b], q[c], q[a], q[c], q[d]); F(4, 5, 6, 7); F(0, 4, 7, 3); F(1, 2, 6, 5); F(3, 7, 6, 2); F(0, 1, 5, 4); };
+    const h = w / 2 + 0.0045, b = 0.0042, o0 = tk + 0.0012, o1 = tk + 0.0062, x = 0.02 / 0.12, c = a0 - 0.06; for (const s of [-1, 1]) { box(c, x, y0 + s * h - b / 2, y0 + s * h + b / 2, o0, o1, M); box(c + s * x, b / 2 / 0.12, y0 - h, y0 + h, o0, o1, M); } box(c - x * 0.05, x * 0.98, y0 - 0.0014, y0 + 0.0014, o1 - 0.002, o1 + 0.0012, M);
+    if (spec.loops !== 0) for (const a of [0.62, -0.62, 1.75, -1.75, Math.PI]) box(a, 0.0052 / 0.13, y0 - w / 2 - 0.007, y0 + w / 2 + 0.007, tk * 0.9, tk + 0.0032, Lc);
+    out.hemY = out.yCut = y0;
+  }
+
   // -------- tops, dresses, coats
   function sewTop() {
     const V = sew.V, { P, N } = f, nk = { ...NECKS[spec.neck || 'crew'] };
@@ -291,7 +314,7 @@ export function buildGarment(spec, build, { fine = true, layer = 0, tuck = false
     for (const k of ['w', 'f', 'b']) nk[k] *= f.k;
     nk.w += fit * 0.004;
     if ((spec.slv ?? 0) <= 0) nk.w = Math.min(nk.w, f.S.x - (spec.inset ?? 0.03) - (spec.strap || 0.026));
-    const slv = spec.slv ?? 0, hemY = levelY(f, spec.len ?? 1), dress = kind === 'dress', yCut = Math.max(hemY, dress && !spec.sheath ? f.waist - 0.005 : f.hip + 0.035);
+    const slv = spec.slv ?? 0, half = spec.half && kind === 'top', dress = kind === 'dress', hemY = half ? f.hip + 0.036 : levelY(f, spec.len ?? 1), yCut = Math.max(hemY, dress && !spec.sheath ? f.waist - 0.005 : f.hip + 0.035);
     const ease = spec.nude ? 0.0006 : 0.004 + lay + thick + 0.02 * fit, hangA = smooth(0.12, 0.62, fit);
     const target = torsoTarget({ hang: hangA, ease, flare: spec.flareTop ?? (fit > 0.55 ? 0.03 * (fit - 0.55) : 0), top: f.bust, hem: hemY, cinch: spec.cinch, belt: spec.belt, tuck: tuck && !dress });
     const amp = (0.0015 + 0.0105 * fit) * (spec.stiff ? 0.45 : 1), slvLen = slv <= 0 ? 0 : 0.03 + slv * (f.armLen - 0.02);
@@ -300,6 +323,8 @@ export function buildGarment(spec, build, { fine = true, layer = 0, tuck = false
     const openG = spec.open ? spec.openAmt || 0 : 0, yN = f.neck;
     const gap = (y) => openG * (0.03 + 0.055 * smooth(yN, f.waist, y) + 0.03 * smooth(f.waist, hemY, y));
     shellVerts();
+    // half tucked: the middle of the front goes behind the belt, the rest hangs over it
+    const tk = (x, z, y) => (half && z > f.zc(y) ? smooth(0.2, 0.035, Math.abs(x + 0.015)) ** 1.5 : 0), hem = (x, z, y) => lerp(hemY, f.waist + 0.012, tk(x, z, y)); if (half) out.tk = tk;
     const inset = spec.inset ?? 0.03;
     for (const v of V) {
       const i = v.i, x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], A = f.A[i], sd = f.side[i];
@@ -332,6 +357,7 @@ export function buildGarment(spec, build, { fine = true, layer = 0, tuck = false
         const chest = smooth(f.S.y + 0.055, f.bust, y), n0 = ease * (0.4 + 0.6 * chest);
         const b = smooth(f.armpit + 0.035, f.armpit - 0.07, y);
         let q = Math.max(target(y, th), 0) + amp * folds(th, y, y * 6) * smooth(f.bust + 0.02, Math.min(hemY, f.waist) - 0.02, y);
+        if (half) { const w = tk(x, z, y); if (w) { q += 0.012 * w * smooth(f.waist + 0.02, f.waist + 0.06, y) * smooth(f.waist + 0.15, f.waist + 0.08, y); q = lerp(q, Math.min(q, r + 0.004 + lay), w * smooth(f.waist + 0.07, f.waist + 0.02, y)); } }
         q = Math.max(q, r + (spec.nude ? 0.0004 : 0.0025 + lay + thick * 0.6)); if (spec.nude) q = r + 0.0006;
         const dx = x / (r || 1), dz = (z - zc) / (r || 1);
         d = [lerp(N[i * 3] * n0, dx * (q - r), b), lerp(N[i * 3 + 1] * n0, 0, b), lerp(N[i * 3 + 2] * n0, dz * (q - r), b)];
@@ -341,7 +367,7 @@ export function buildGarment(spec, build, { fine = true, layer = 0, tuck = false
         const upper = nk.up ? Math.min(yN + nk.up * f.k + 0.03 - y, FAR) : Math.min(nf, y > yN + 0.03 && Math.abs(x) < nk.w ? -1 : FAR);
         const lapel = spec.neck === 'lapel' && openG < 0.05;
         void lapel;
-        v.f = [y - hemY, FAR, upper, front && spec.open ? Math.abs(x) - gap(y) : FAR];
+        v.f = [y - hem(x, z, y), FAR, upper, front && spec.open ? Math.abs(x) - gap(y) : FAR];
         v.th = Math.abs(th);
       }
       v.p = [x + d[0], y + d[1], z + d[2]]; if (!f.arm[i] && v.f[3] < 8) v.f[3] = Math.abs(v.p[0]) - gap(y);
@@ -361,7 +387,7 @@ export function buildGarment(spec, build, { fine = true, layer = 0, tuck = false
       sew.V.forEach((v) => { v.s0 = v.s; });
       sew.clip((v) => v.s, (slvSet, bodySet) => {
         for (const i of slvSet) { const v = V[i]; v.part = v.p[0] > 0 ? 1 : 2; if (v.f[1] > 8 || v.f[0] < 8) { v.f = [FAR, end, FAR, FAR]; } }
-        for (const i of bodySet) { const v = V[i]; if (v.f[1] < 8) v.f[1] = FAR; if (v.f[0] > 2) v.f[0] = v.p[1] - hemY; if (v.f[2] > 2) v.f[2] = FAR; }
+        for (const i of bodySet) { const v = V[i]; if (v.f[1] < 8) v.f[1] = FAR; if (v.f[0] > 2) v.f[0] = v.p[1] - hem(v.p[0], v.p[2], v.p[1]); if (v.f[2] > 2) v.f[2] = FAR; }
       });
     } else {
       // sleeveless: the armhole edge takes the cuff slot
@@ -394,6 +420,7 @@ export function buildGarment(spec, build, { fine = true, layer = 0, tuck = false
     out.yCut = yCut; out.hemY = hemY;
     const yHid = out.tube ? yCut - (yCut - hemY) * (dress ? 0.3 : hemY > f.crotch - 0.12 ? 0.55 : 0.12) : 0; // cloth that swings may uncover what is under it
     out.covers = (x, y, z, A, arm, still) => {
+      if (half && !arm && y < hem(x, z, y) + 0.045) return false;
       if (spec.off && y > f.S.y - spec.off - 0.035) return false;
       if (spec.ph && y > openLevel(spec, f, hemY, z < f.zc(y)) - (z < f.zc(y) ? 0.17 : 0.12)) return false;
       if (arm) return slv > 0 && A < end - 0.035;
@@ -425,7 +452,7 @@ export function buildGarment(spec, build, { fine = true, layer = 0, tuck = false
 
   // -------- hanging tube: skirts, dress skirts, coat tails. Kept apart so it can be simulated.
   function hangTube(y0, y1, target, o) {
-    const cols = fine ? (o.pleats ? 132 : 88) : 40, rows = clamp(Math.ceil((y0 - y1) / (fine ? 0.032 : 0.075)), 2, 30);
+    const cols = fine ? (o.pleats ? 132 : clamp(Math.round(((0.2 + o.flare * (y0 - y1)) * 6.28 * 0.8) / 0.02 / 4) * 4, 80, 132)) : 40, rows = clamp(Math.ceil((y0 - y1) / (fine ? 0.024 : 0.075)), 2, 42);
     const hips = f.crotch + 0.05, half = cols / 2, tube = { cols, rows, y0, y1, pos: [], nor: [], base: new Float32Array((cols + 2) * (rows + 1) * 3), fold: new Float32Array((cols + 2) * (rows + 1)), out: new Float32Array((cols + 2) * (rows + 1) * 3), };
     const tor = f.torso, hull = tor.hull(), idx = [];
     const zAt = (y) => lerp(f.zc(Math.max(y, hips)), f.zc(y0), 0.5), rings = new Map();

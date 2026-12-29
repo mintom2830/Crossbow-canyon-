@@ -22,6 +22,8 @@ export function photoTex(code, cb) {
   if (cb) e.ok ? cb(e.t, e.im) : e.w.push(cb);
   return e.t;
 }
+/** a printed cloth that repeats every `m` metres */
+export function printTex(name, cb) { const t = photoTex(name, cb); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.premultiplyAlpha = false; t.anisotropy = 8; return t; }
 const src = (code) => cfg.base + 'wear/' + code + '.webp';
 /** the shared sheets: rack (all garments small), rackh (their thickness), goods (jewellery and beauty) */
 const sheets = new Map();
@@ -30,7 +32,7 @@ export function sheet(name, cb) {
   if (cb) e.ok ? cb(e.im) : e.w.push(cb); return e.t;
 }
 export const sheetsReady = () => Promise.all(['rack.webp', 'rackh.png', 'goods.webp', 'light.webp'].map((n) => new Promise((r) => sheet(n, r))));
-export const photoReady = (codes) => Promise.all([...new Set(codes)].map((c) => new Promise((r) => photoTex(c, () => r()))));
+export const photoReady = (codes) => Promise.all([...new Set(codes.flatMap((c) => (LOOK[c]?.print ? [c, LOOK[c].print] : [c])))].map((c) => new Promise((r) => photoTex(c, () => r()))));
 export const blank = px;
 
 /** other colourways are one matrix applied to the picture's (linear) colours */
@@ -57,6 +59,7 @@ const HINT = {
   W08: { pit: [0.42, 0.31], half: 0.3 }, W09: { pit: [0.38, 0.28], half: 0.26 }, W10: { pit: [0.36, 0.29], half: 0.31 }, W11: { pit: [0.35, 0.28], half: 0.35 }, W12: { pit: [0.38, 0.28], half: 0.26 },
   W25: { pit: [0.38, 0.28], half: 0.23 }, W26: { pit: [0.35, 0.29], half: 0.27 }, W31: { pit: [0.35, 0.26], half: 0.23 }, W32: { pit: [0.32, 0.25], half: 0.22 }, W24: { pit: [0.18, 0.28], cuff: 0.485, half: 0.4 },
   W22: { pit: [0.19, 0.21], waist: 0.265, half: 0.45, cuff: 0.215 }, W30: { waist: 0.315, pit: [0.22, 0.24], half: 0.4, cuff: 0.51 }, W36: { pit: [0.35, 0.27], half: 0.37, cuff: 0.68 },
+  W37: { pit: [0.34, 0.31], half: 0.34, cuff: 0.385 }, M37: { pit: [0.34, 0.31], half: 0.34, cuff: 0.385 }, W39: { pit: [0.19, 0.21], waist: 0.265, half: 0.45, cuff: 0.215 },
   W21: { pit: [0.24], waist: 0.49, open: [0.25, 0.28] }, W23: { pit: [0.155], waist: 0.27, open: [0.12, 0.2] }, W29: { pit: [0.235], waist: 0.42, open: [0.23, 0.28] }, W35: { pit: [0.27], waist: 0.48 }, W02: { pit: [0.33], open: [0.27, 0.27] }, M02: { pit: [0.37] }, M29: { pit: [0.47] }, M35: { pit: [0.5] },
 };
 const outlines = new Map();
@@ -152,7 +155,7 @@ export function mapPhoto(out, spec, f) {
   const row = (T, y) => { const l = clamp((y - y0) / R, 0, H - 1.01), i = l | 0; return lerp(T[i], T[i + 1], l - i); };
   if (cuff > 8) cuff = hem;
   const pitY = up ? (L.off ? f.armpit - 0.02 : f.armpit - 0.005 - 0.03 * clamp(spec.fit ?? 0.4)) : f.crotch, gp = [row(B[1], pitY), row(B[0], pitY)];
-  const ph = new Float32Array(n * 4), w = new Float32Array(n), IN = 0.94;
+  const ph = new Float32Array(n * 4), w = new Float32Array(n), sw = new Float32Array(n * 4), IN = 0.94;
   const wide = meta.g[code].w, tall = meta.g[code].h;
   for (const back of [0, 1]) {
     const o = outline(code, back), mir = back ? -1 : 1, sm = L.slv > 0 && slv;
@@ -178,8 +181,10 @@ export function mapPhoto(out, spec, f) {
     else if (up && Math.abs(a - 0.4) < 1e-4) w[i] = smooth(f.neckZ - 0.012, f.neckZ + 0.012, z);
     else w[i] = smooth(-0.2, 0.2, Math.cos(a));
   }
-  // hems turned under and collar linings keep the side they belong to
-  G.setAttribute('aPh', new THREE.BufferAttribute(ph, 4)); G.setAttribute('aPw', new THREE.BufferAttribute(w, 1));
+  // a picture taken from the front says nothing about cloth that faces sideways: there a clean piece of the same cloth takes over
+  const o = outline(code, 0), kv = (o.hem - o.r0) / N / Math.max(top - hem, 0.05), ku = (kv * tall) / wide / 2;
+  for (let i = 0; i < n; i++) { const pt = part[i], c = up && pt > 0.5 && pt < 2.5 ? Math.abs(Math.sin(UV[i * 4] / (out.ra || 0.06))) : pt === 0.25 ? 1 : Math.abs(Math.cos(UV[i * 4 + 3])); sw[i * 4] = w[i]; sw[i * 4 + 1] = smooth(0.62, 0.3, c); sw[i * 4 + 2] = UV[i * 4] * ku; sw[i * 4 + 3] = UV[i * 4 + 1] * kv; }
+  G.setAttribute('aPh', new THREE.BufferAttribute(ph, 4)); G.setAttribute('aPw', new THREE.BufferAttribute(sw, 4));
   return out;
 }
 /** eases the smear a flat picture leaves where cloth turns away */

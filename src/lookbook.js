@@ -85,9 +85,15 @@ export const LOOK = {
   W34: { n: 'Pink cargo jeans', d: 'w', t: 'jeans', $: 82, ...denim, cut: legs({ legShape: 'baggy', fit: 0.8 }), dyes: [hue(-130, 'Washed blue', 0.9), hue(120, 'Moss', 0.7), hue(-60, 'Grape', 0.9)] },
   W35: { n: 'Racer stripe dress', d: 'w', t: 'dress', $: 74, ...jersey, r: 0.72, cut: dress({ neck: 'stand', slv: 0, inset: 0.004, fit: 0.02, len: 1.42, flare: 0.03, full: 0.03, sheath: true }), dyes: [hue(-130, 'Royal', 1), hue(130, 'Bottle green', 0.8)] },
   W36: { n: 'Faux fur coat', d: 'w', t: 'coat', $: 264, r: 1, sh: 0.3, f: 'Faux fur', cut: coat({ neck: 'lapel', nk: [0.076, 0.16, 0.014], lapel: 1, open: 'button', slv: 0.86, slvW: 0.85, fit: 0.85, len: 1.95, thick: 1.6 }), dyes: [hue(0, 'Honey', 1.3, 2.6), hue(170, 'Silver fox', 0.35, 2.4)] },
+  // ---- everyday pieces
+  W37: { n: 'Soft cotton tee', d: 'w', t: 'tee', $: 26, ...jersey, plain: 1, cut: top({ neck: 'crew', slv: 0.24, slvW: 0.3, fit: 0.3, len: 0.9, rib: [0, 0, 0.013, 0], stitch: [0.017, 0.015, 0, 0] }), dyes: [mul('#ffffff', 'Olive'), mul('#e6d2f0', 'Plum grey')].slice(1) },
+  M37: { n: 'Everyday white tee', d: 'm', t: 'tee', $: 24, ...jersey, plain: 1, cut: top({ neck: 'crew', slv: 0.28, slvW: 0.4, fit: 0.42, len: 0.98, rib: [0, 0, 0.014, 0], stitch: [0.018, 0.016, 0, 0] }), dyes: [mul('#76795f', 'Olive'), mul('#3c4356', 'Navy'), mul('#a8584a', 'Brick'), mul('#8fa3b8', 'Dusk')] },
+  W38: { n: 'Mid-blue straight jeans', d: 'w', t: 'jeans', $: 82, ...denim, cut: legs({ legShape: 'straight', fit: 0.24 }) },
+  M38: { n: 'Dark-blue straight jeans', d: 'm', t: 'jeans', $: 84, ...denim, cut: legs({ legShape: 'straight', fit: 0.4 }) },
+  W39: { n: 'Rose garden midi dress', d: 'w', t: 'dress', $: 118, ...poplin, print: 'rose', every: 0.6, cut: dress({ neck: 'square', nk: [0.104, 0.115, 0.07], slv: 0.3, slvW: 0.8, slvShape: 'puff', fit: 0.05, len: 2.62, flare: 0.3, full: 0.6 }) },
 };
 
 const WEAVE = { Denim: 'denim', 'Heavy fleece': 'fleece', 'Wool knit': 'wool', Mohair: 'wool', Crochet: 'cotton', Satin: 'silk', Leather: 'leather', Nylon: 'nylon', Wool: 'wool', Corduroy: 'cotton', 'Faux fur': 'wool', Shearling: 'fleece', Sequins: 'sequin' };
 /** the spec a garment is sewn from; dye: index into its colourways, 0 is the photograph as taken */
-export const photoSpec = (code, dye = 0, o) => { const L = LOOK[code]; return { ph: code, ...L.cut, fabric: WEAVE[L.f] || 'cotton', colors: ['#ffffff'], stitch: [0, 0, 0, 0], thick: L.cut.thick, pockets: 'none', dye: typeof dye === 'object' ? dye : dye ? L.dyes?.[dye - 1] : null, ...o }; };
+export const photoSpec = (code, dye = 0, o) => { const L = LOOK[code]; return { ph: code, ...L.cut, fabric: WEAVE[L.f] || 'cotton', colors: ['#ffffff'], stitch: L.cut.stitch || [0, 0, 0, 0], thick: L.cut.thick, pockets: 'none', dye: typeof dye === 'object' ? dye : dye ? L.dyes?.[dye - 1] : null, ...o }; };
 export const CODES = Object.keys(LOOK);
