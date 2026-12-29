@@ -167,6 +167,7 @@ export class Form {
     const rd = new Float32Array(41).fill(0);
     for (let i = 0; i < n; i++) if (!this.arm[i]) { const b = Math.round(Math.abs(P[i * 3]) / 0.005); if (b < 41) rd[b] = Math.max(rd[b], P[i * 3 + 1]); }
     for (let i = 0; i < 41; i++) rd[i] = Math.min(rd[i] || rd[i - 1] || 9, this.neck + 0.012);
+    for (let i = 39; i >= 0; i--) rd[i] = Math.max(rd[i], rd[i + 1]); // shoulders only ever slope outwards
     for (let k = 0; k < 3; k++) for (let i = 1; i < 40; i++) rd[i] = (rd[i - 1] + rd[i] * 2 + rd[i + 1]) / 4;
     this.ridge = (x) => { const t = clamp(x / 0.005, 0, 39.9), i = t | 0; return lerp(rd[i], rd[i + 1], t - i); };
     // leg axis

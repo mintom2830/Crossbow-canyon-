@@ -180,3 +180,13 @@ export function hairMaterial(key, color, brow) {
   return m;
 }
 void BONES;
+
+/** the smooth cream finish of the FORMA fit mannequins, with the fine joint at the wrist */
+export function dollMaterial() {
+  const m = new THREE.MeshStandardMaterial({ color: '#e2d6c3', roughness: 0.62 });
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vDp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvDp = position;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vDp;').replace('#include <opaque_fragment>', 'float df = pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 3.); outgoingLight = mix(outgoingLight, outgoingLight*vec3(.93,.84,.74), .5*df);\n#include <opaque_fragment>');
+  };
+  m.customProgramCacheKey = () => 'doll'; return m;
+}

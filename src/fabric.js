@@ -1,5 +1,7 @@
 // Cloth: weave textures, print patterns and the shader every garment shares.
 import * as THREE from 'three';
+import { blank as noPhoto, dyeMatrix, photoTex } from './photo.js';
+import { LOOK } from './lookbook.js';
 import { clamp, lerp, smooth } from './form.js';
 import { DRAPE_VERT_HEAD, DRAPE_NORMAL } from './cloth.js';
 import { graphic, ICONS } from './graphics.js';
@@ -66,7 +68,7 @@ export function creases() {
   return (creaseTex ||= bump(isPhone ? 256 : 512, (u, v) => {
     const wx = fbm(u * 3 + 7, v * 3, 3, 2) - 0.5, wy = fbm(u * 3, v * 3 + 3, 3, 2) - 0.5;
     const ridge = (n) => { const r = 1 - abs(n * 2 - 1); return r * r * (3 - 2 * r); };
-    return ridge(noise(u * 6 + wx * 2, v * 2 + wy * 1.5, 6, 2)) * 0.55 + ridge(noise(u * 9 + wy * 2, v * 4 + wx * 2, 9, 4)) * 0.3 + fbm(u * 5, v * 4, 20, 3) * 0.5 + 0.08 * fbm(u * 24, v * 24, 24, 2);
+    return ridge(noise(u * 6 + wx * 2, v * 2 + wy * 1.5, 6, 2)) * 0.55 + ridge(noise(u * 9 + wy * 2, v * 4 + wx * 2, 9, 4)) * 0.3 + fbm(u * 5, v * 5, 5, 3) * 0.5 + 0.08 * fbm(u * 24, v * 24, 24, 2);
   }, isPhone ? 4 : 8));
 }
 
@@ -118,13 +120,23 @@ export const blankTex = () => (blank ||= finish(new THREE.DataTexture(new Uint8A
 export const pattern = (k) => { const p = PATTERNS[k]; if (!p?.make) return blankTex(); if (!pats.has(k)) pats.set(k, p.make()); return pats.get(k); };
 
 // ------------------------------------------------------------------ the shader
-const VERT_HEAD = `attribute vec4 aUV; attribute vec4 aF; attribute float aPart; attribute vec4 aTrim;
+const VERT_HEAD = `
+#ifdef PHOTO
+attribute vec4 aPh; attribute float aPw; varying vec4 vPh; varying float vPw;
+#endif
+attribute vec4 aUV; attribute vec4 aF; attribute float aPart; attribute vec4 aTrim;
 varying vec4 vUV4; varying vec4 vF; varying float vPart; varying vec4 vTrim;
 #ifdef FUR
 attribute float aShell; varying float vSh; uniform float uFurL;
 #endif
 ${DRAPE_VERT_HEAD}`;
-const FRAG_HEAD = `varying vec4 vUV4; varying vec4 vF; varying float vPart; varying vec4 vTrim;
+const FRAG_HEAD = `
+#ifdef PHOTO
+varying vec4 vPh; varying float vPw; uniform sampler2D uPh; uniform mat3 uDye; uniform float uFlat;
+uniform float uCutout;
+vec4 phs(vec2 u){ vec4 a = texture2D(uPh, u); if (uCutout > .5 && a.a < .45) discard; if (a.a < .55) a = textureLod(uPh, u, 3.2); if (a.a < .3) a = textureLod(uPh, u, 5.); return vec4(a.rgb/max(a.a, .02), 1.); }
+#endif
+varying vec4 vUV4; varying vec4 vF; varying float vPart; varying vec4 vTrim;
 uniform vec3 uC0, uC1, uC2, uRibC, uThread; uniform sampler2D uPat, uWeave, uCrease, uArt;
 uniform vec4 uWv; // 1/tile, bump, crease, dark
 uniform vec4 uPt; // 1/size, rotation, ombre from, ombre span
@@ -139,6 +151,12 @@ float vno(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(
 mat3 clothFrame(vec3 p, vec3 N, vec2 uv){ vec3 q0=dFdx(p), q1=dFdy(p); vec2 s0=dFdx(uv), s1=dFdy(uv); vec3 q1p=cross(q1,N), q0p=cross(N,q0);
   vec3 T=q1p*s0.x+q0p*s1.x, B=q1p*s0.y+q0p*s1.y; float d=max(dot(T,T),dot(B,B)); float k = d==0. ? 0. : inversesqrt(d); return mat3(T*k,B*k,N); }`;
 const FRAG_COLOR = `
+#ifdef PHOTO
+gCloth = 1. - step(.1, vTrim.a); gN = vec2(0.); gRib = 0.; gStitch = 0.; gSl = step(.5, vPart)*step(vPart, 2.5); gPc = 0.; gRu = 0.; vec2 cuv = vUV4.xy;
+gW = texture2D(uWeave, cuv*uWv.x);
+{ vec3 col; if (vPw > .98) col = phs(vPh.xy).rgb; else if (vPw < .02) col = phs(vPh.zw).rgb; else col = mix(phs(vPh.zw).rgb, phs(vPh.xy).rgb, vPw);
+  col = max(uDye*col, vec3(0.)); diffuseColor.rgb = col * mix(1., gW.b*2., .35); }
+#else
 gCloth = 1. - step(.1, vTrim.a); gN = vec2(0.); gRib = 0.; gStitch = 0.; gSl = step(.5, vPart) * step(vPart, 2.5); gPc = step(2.5, vPart) * step(vPart, 3.5); gRu = step(3.5, abs(vPart));
 #ifdef FUR
   { vec4 e = mix(vec4(-9.), uFurW - vF, step(.001, uFurW)); float edge = max(max(e.x,e.y),max(e.z,e.w)); vec2 q = vUV4.xy; vec3 cl = texture2D(uFur, q*2.3).rgb; q += (cl.gb - .5)*.05*vSh*vSh + vec2(0., .016)*vSh; vec3 st = texture2D(uFur, q*11.).rgb;
@@ -181,12 +199,13 @@ gW = texture2D(uWeave, cuv * uWv.x);
   { float cl = texture2D(uFur, vUV4.xy*2.3).r; if (uFurC.a > .5) col = uFurC.rgb; col *= mix(.62, 1.16, pow(vSh, .7)) * (.86 + .3*cl); }
 #endif
   diffuseColor.rgb = col;
-}`;
+}
+#endif`;
 export function patchCloth(m, U) {
   m.userData.U = U;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + VERT_HEAD).replace('#include <begin_vertex>', '#include <begin_vertex>\nvUV4=aUV; vF=aF; vPart=aPart; vTrim=aTrim;')
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + VERT_HEAD).replace('#include <begin_vertex>', '#include <begin_vertex>\n\n#ifdef PHOTO\nvPh=aPh; vPw=aPw;\n#endif\nvUV4=aUV; vF=aF; vPart=aPart; vTrim=aTrim;')
       .replace('#include <skinnormal_vertex>', '#include <skinnormal_vertex>\n' + DRAPE_NORMAL)
       .replace('#include <skinning_vertex>', `#include <skinning_vertex>
         if (uSimOn > .5 && aPart < -.5) transformed = position + simD(aSim);
@@ -203,7 +222,7 @@ export function patchCloth(m, U) {
         outgoingLight += uGlow * vec3(1.,.82,.45) * (.12 + .7*pow(1. - abs(dot(normalize(normal), normalize(vViewPosition))), 2.));
         #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'cloth6' + (m.defines?.FUR ? 'f' : '');
+  m.customProgramCacheKey = () => 'cloth6' + (m.defines?.FUR ? 'f' : '') + (m.defines?.PHOTO ? 'p' : '');
   return m;
 }
 
@@ -216,7 +235,9 @@ export function clothMaterial(spec) {
     uWv: { value: new THREE.Vector4() }, uPt: { value: new THREE.Vector4() }, uRib: { value: new THREE.Vector4() }, uSt: { value: new THREE.Vector4() }, uSh: { value: new THREE.Vector4() }, uArtR: { value: new THREE.Vector3(0, 1 / ART_SPAN, 0) }, uSim: { value: null }, uSimOn: { value: 0 }, uSimR: { value: 2 }, uJig: { value: new THREE.Vector3() }, uJy: { value: new THREE.Vector2(1.35, 0.5) }, uRufC: { value: new THREE.Vector4() }, uBowC: { value: C('#fff') }, uGfx: { value: blankTex() }, uGfxR: { value: new THREE.Vector4() }, uWorn: { value: 0 }, uFade: { value: 0 }, uGlow: { value: 0 },
   };
   const m = patchCloth(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 1 }), U);
+  if (spec.ph) { m.defines = { ...m.defines, PHOTO: 1 }; Object.assign(U, { uPh: { value: noPhoto() }, uCutout: { value: spec.strap && !spec.tex ? 1 : 0 }, uDye: { value: dyeMatrix(spec.dye) } }); }
   updateCloth(m, spec);
+  if (spec.ph) { const L = LOOK[spec.ph]; m.roughness = L.r; m.metalness = L.metal || 0; U.uSh.value.w = L.sh || 0; U.uWv.value.z *= 0.5; U.uWv.value.y *= 0.45; if (spec.tex) U.uPh.value = spec.tex; else photoTex(spec.ph, (t) => { U.uPh.value = t; }); }
   return m;
 }
 export function updateCloth(m, spec) {

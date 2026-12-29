@@ -6,14 +6,15 @@ import { buildGarment } from './garment.js';
 import { clothMaterial, FABRICS, ART_SPAN, furGeometry, furMaterial } from './fabric.js';
 import { Drape } from './cloth.js';
 import { Rig, pose, mix, stride, cycleLen, POSES, REST } from './rig.js';
-import { skinMaterial, eyeMaterial, hairMaterial } from './face.js';
+import { skinMaterial, eyeMaterial, hairMaterial, dollMaterial } from './face.js';
 import { tex } from './textures.js';
 import { makeAccessory } from './accessory.js';
+import { mapPhoto, dyeMatrix, META } from './photo.js';
 
 export const HAIR = { short01: 'Textured crop', short02: 'Side part', short03: 'Pixie', short04: 'Layered shag', bob01: 'Sleek bob', bob02: 'Blunt bob', long01: 'Long & straight', ponytail01: 'Ponytail', braid01: 'Crown braid', afro01: 'Natural afro', none: 'Shaved' };
 
 // ---- garment geometry, shared by everyone wearing the same cut on the same body
-const SHAPE = ['kind', 'neck', 'neckDepth', 'slv', 'slvW', 'slvShape', 'fit', 'size', 'len', 'flare', 'flareTop', 'full', 'pleats', 'balloon', 'rise', 'legShape', 'cuff', 'cinch', 'roll', 'open', 'openAmt', 'inset', 'collar', 'collarSize', 'hood', 'lapel', 'lapelDrop', 'double', 'buttons', 'pockets', 'chain', 'belt', 'beltColor', 'trim', 'cordColor', 'seed', 'sheath', 'thick', 'stiff', 'ruffle', 'tiers', 'tierLen', 'bow'];
+const SHAPE = ['ph', 'nk', 'strap', 'off', 'bib', 'kind', 'neck', 'neckDepth', 'slv', 'slvW', 'slvShape', 'fit', 'size', 'len', 'flare', 'flareTop', 'full', 'pleats', 'balloon', 'rise', 'legShape', 'cuff', 'cinch', 'roll', 'open', 'openAmt', 'inset', 'collar', 'collarSize', 'hood', 'lapel', 'lapelDrop', 'double', 'buttons', 'pockets', 'chain', 'belt', 'beltColor', 'trim', 'cordColor', 'seed', 'sheath', 'thick', 'stiff', 'ruffle', 'tiers', 'tierLen', 'bow'];
 const cache = new Map();
 export const resolve = (s) => { const f = FABRICS[s.fabric] || FABRICS.cotton; return { ...s, thick: s.thick ?? f.thick, stiff: s.stiff ?? f.stiff ?? 0 }; };
 export const shapeKey = (s) => SHAPE.map((k) => (s[k] === undefined ? '' : typeof s[k] === 'number' ? +s[k].toFixed(3) : s[k])).join('|');
@@ -21,7 +22,7 @@ export function cut(spec, build, o) {
   const s = resolve(spec), k = [build, o.fine ? 1 : 0, o.layer, o.tuck ? 1 : 0, shapeKey(s)].join('~');
   let g = cache.get(k);
   if (g) { cache.delete(k); cache.set(k, g); return g; }
-  g = buildGarment(s, build, o); cache.set(k, g);
+  g = buildGarment(s, build, o); if (s.ph && g.geometry) mapPhoto(g, s, getForm(build, o.fine)); cache.set(k, g);
   if (cache.size > 160) { const [k0, g0] = cache.entries().next().value; cache.delete(k0); if (!g0.pin) g0.geometry?.dispose(); }
   return g;
 }
@@ -40,6 +41,8 @@ function visible(geo, f, tests) {
   return g;
 }
 
+/** the main colour of a photographed piece, for linings */
+const tone = (s) => { const c = new THREE.Color(META.g[s.ph].c), v = new THREE.Vector3(c.r, c.g, c.b).applyMatrix3(dyeMatrix(s.dye)); return '#' + c.setRGB(clamp(v.x), clamp(v.y), clamp(v.z)).multiplyScalar(0.8).getHexString(); };
 const ORDER = { socks: 0, legs: 1, skirt: 1, top: 2, dress: 2, coat: 3 };
 export const slotOf = (s) => ({ legs: 'bottom', skirt: 'bottom', top: 'top', dress: 'dress', coat: 'coat', shoes: 'shoes', acc: s.type }[s.kind]);
 const bodyGeo = new Map(), prox = new Map();
@@ -65,10 +68,11 @@ export class Avatar {
     for (const m of this.person || []) { this.group.remove(m); if (m.material.userData.own) m.material.userData.U.uFace.value.dispose(); m.material.dispose(); }
     const b = look.build, gk = b + JSON.stringify(look.face);
     if (!bodyGeo.has(gk)) { bodyGeo.set(gk, bodyGeometry(b, look.face)); if (bodyGeo.size > 24) { const k = bodyGeo.keys().next().value; if (k !== gk) bodyGeo.delete(k); } }
-    this.skin = this.skinned(bodyGeo.get(gk), skinMaterial({ tex: look.tex, skin: look.skin, hairColor: look.hairColor, bald: look.hair === 'none' && !look.buzz, stubble: look.stubble || 0, lip: look.lip || null, lipA: look.lipA, blush: look.blush || null, shadow: look.shadow || null, liner: look.liner || 0, freckles: look.freckles || 0 }, this.big));
-    this.eyes = this.skinned(proxy('eyes', b), eyeMaterial(look.eyes), false);
+    this.skin = this.skinned(bodyGeo.get(gk), look.doll ? dollMaterial() : skinMaterial({ tex: look.tex, skin: look.skin, hairColor: look.hairColor, bald: look.hair === 'none' && !look.buzz, stubble: look.stubble || 0, lip: look.lip || null, lipA: look.lipA, blush: look.blush || null, shadow: look.shadow || null, liner: look.liner || 0, freckles: look.freckles || 0 }, this.big));
+    this.eyes = this.skinned(proxy('eyes', b), look.doll ? dollMaterial() : eyeMaterial(look.eyes), false);
     this.brow = this.skinned(proxy('brow.' + look.brow, b), hairMaterial('brow_' + look.brow, new THREE.Color(look.hairColor).multiplyScalar(0.55), true), false);
     this.lash = this.skinned(proxy('lash.' + look.lash, b), hairMaterial('lash_' + look.lash, '#0a0706', true), false);
+    if (look.doll) this.brow.visible = this.lash.visible = false;
     this.person = [this.skin, this.eyes, this.brow, this.lash]; this.hair = null;
     if (look.hair !== 'none' && has('hair.' + look.hair + '.' + b)) { this.hair = this.skinned(proxy('hair.' + look.hair, b), hairMaterial('hair_' + look.hair, look.hairColor)); this.hair.material.userData.U.uSwayY.value = this.rig.J[BI.head].y - 0.02; this.person.push(this.hair); }
     this.setOutfit(this.items);
@@ -85,14 +89,14 @@ export class Avatar {
     for (const m of this.meshes) { this.group.remove(m); if (m.geometry.userData.own) m.geometry.dispose(); m.material.dispose(); } this.meshes = [];
     for (const d of this.drapes) d.tex.dispose(); this.drapes = [];
     for (const a of this.acc) a.obj.removeFromParent(); this.acc = [];
-    const b = this.look.build, f = this.form, fine = this.fine, cloth = items.filter((s) => s.kind in ORDER).map((s) => ({ s, o: ORDER[s.kind] }));
-    const top = cloth.find((c) => c.s.kind === 'top'), bot = cloth.find((c) => c.o === 1), coat = cloth.find((c) => c.s.kind === 'coat'), dress = cloth.find((c) => c.s.kind === 'dress');
-    if (top && bot && top.s.tuck) { top.o = 1; bot.o = 2; }
+    const b = this.look.build, f = this.form, fine = this.fine, cloth = items.filter((s) => s.kind in ORDER).map((s) => ({ s, o: s.bib ? 2.5 : ORDER[s.kind] }));
+    const top = cloth.find((c) => c.s.kind === 'top'), bot = cloth.find((c) => c.o === 1 || c.s.bib), coat = cloth.find((c) => c.s.kind === 'coat'), dress = cloth.find((c) => c.s.kind === 'dress');
+    if (top && bot && top.s.tuck && !bot.s.bib) { top.o = 1; bot.o = 2; }
     cloth.sort((p, q) => p.o - q.o);
     const main = dress || top, layers = [];
     const base = (s) => ({ seed: 1, fabric: 'cotton', fit: 0, colors: [s], crease: 0.15, stitch: [0, 0, 0, 0] });
-    const camCol = dress ? dress.s.colors[0] : top ? (top.s.neck === 'v' || top.s.neck === 'deepv' ? top.s.colors[0] : '#efe9df') : '#f1ece3';
-    const cami = { ...base(camCol), kind: 'top', neck: 'base', slv: 0, inset: 0.034, len: 0.9, thick: 0 }, shorts = { ...base(dress ? dress.s.colors[0] : bot ? bot.s.colors[0] : '#2a2a2e'), kind: 'legs', legShape: 'legging', len: 1.12, pockets: 'none', thick: 0 };
+    const colOf = (q) => (q.s.ph ? tone(q.s) : q.s.colors[0]), camCol = dress ? colOf(dress) : top ? (top.s.ph || top.s.neck === 'v' || top.s.neck === 'deepv' ? colOf(top) : '#efe9df') : '#f1ece3';
+    const cami = { ...base(camCol), kind: 'top', neck: 'base', slv: 0, inset: 0.034, len: 0.9, thick: 0, off: main?.s.ph && !main.s.nk?.[3] ? 0.1 : undefined }, shorts = { ...base(dress ? colOf(dress) : bot ? colOf(bot) : '#2a2a2e'), kind: 'legs', legShape: 'legging', len: 1.12, pockets: 'none', thick: 0 };
     layers.push({ s: cami, g: cut(cami, b, { fine, layer: 0 }) }, { s: shorts, g: cut(shorts, b, { fine: false, layer: 0 }) });
     cloth.forEach((c, i) => {
       let s = c.s; if (coat && c !== coat && (c === top || c === dress)) s = { ...s, fit: Math.min(s.fit ?? 0.4, Math.max(0.05, (coat.s.fit ?? 0.5) - 0.3)), slvW: Math.min(s.slvW ?? 0.3, 0.2), slvShape: s.slvShape === 'puff' || s.slvShape === 'balloon' || s.slvShape === 'bell' ? 'straight' : s.slvShape, cinch: 0, size: 2 };
