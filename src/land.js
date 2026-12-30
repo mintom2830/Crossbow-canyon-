@@ -17,7 +17,7 @@ export const zoneMid = (i) => -(i + 0.5) * ZL;
 // village: six plots, two columns of three
 export const PLOT = 10.4;
 export const PLOTS = [-1, 1].flatMap((s) => [17, 43, 69].map((z) => ({ x: s * 21.5, z, ry: s < 0 ? Math.PI / 2 : -Math.PI / 2 }))).sort((a, b) => a.z - b.z || a.x - b.x);
-export const STALL = { x: 9.6, z: 30 };
+export const STALL = { x: 9.6, z: 30 }, CART = { x: 5.55, z: 30, r: 0.92 }; // the Timber Store, and the gold pad in front of it
 /** plot-local to world: local +z faces the road */
 export function plotW(i, x, z) { const p = PLOTS[i], s = Math.sin(p.ry), c = Math.cos(p.ry); return [p.x + x * c + z * s, p.z - x * s + z * c]; }
 

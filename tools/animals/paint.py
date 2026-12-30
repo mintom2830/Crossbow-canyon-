@@ -1,6 +1,6 @@
 # raw shape -> light model painted with its picture: python3 tools/animals/paint.py NAME...   (add "again" to repaint only)
 # Reads raw/ and pic/ in the work folder, writes low/ and fin/. fin/NAME_fit.png shows how well the picture lined up.
-import sys, os, time, numpy as np, numba as nb, cv2, xatlas, fast_simplification as fs; from PIL import Image; from scipy import sparse as ss; from scipy.optimize import minimize; from scipy.sparse.csgraph import connected_components as cc; from scipy.spatial import cKDTree as KD
+import sys, os, time, numpy as np, numba as nb, cv2, xatlas, fast_simplification as fs; from PIL import Image; from scipy import sparse as ss; from scipy.optimize import minimize; from scipy.sparse.csgraph import connected_components as cc; from scipy.spatial import cKDTree as KD; from scipy.interpolate import RBFInterpolator
 from importlib import import_module
 SPEC=import_module(os.environ.get('SPECS','spec')).SPEC # which list: spec (animals to ride) or petspec (pets)
 DIR=os.environ.get('ANIMALS','work')+'/'; TRI=int(os.environ.get('TRI','9000')); TEX=int(os.environ.get('TEX','1024'))
@@ -130,6 +130,7 @@ def fit(k,q,T):
     def cost(p,full=False):
         r,z=ras(Cam(p)(v,n),uv,f,Ts,n,0.); s=(z<1e8).astype(np.float32); inter=(s*m).sum(); iou=inter/(np.maximum(s,m).sum()+1e-6); w=s*m*fine; R=lab(r).reshape(n,n,3); D1=dark(R,s); d=np.abs(cv2.GaussianBlur(R,(0,0),1.2)-cv2.GaussianBlur(L,(0,0),1.2)); c=(d*w[...,None]).sum()/(w.sum()*3+1e-6)/40; e=(np.abs(cv2.GaussianBlur(s,(0,0),1.5)-mb)).mean()*6; c=1-iou+c+e+.45*np.abs(D1-D0).sum()/(D1.sum()+D0.sum()+1e-6)+max(0,abs(p[2])-6)*.05+max(0,abs(p[1])-14)*.008+max(0,1.5-p[3])+max(0,p[3]-7)*.1; return (c,iou) if full else c
     ys,xs=np.where(m>.5); best=[]; hint=SPEC.get(k,{}).get('cam')
+    if SPEC.get(k,{}).get('hold'): free=cost; cost=lambda p,full=False: free(p,True) if full else free(p)+.03*max(0,abs(p[0]-hint[0])-1.5)**2
     for az in [hint[0]-4,hint[0],hint[0]+4] if hint else range(-85,0,8):
         for el in [hint[1]] if hint else (-10,-3,4,12,20):
             C=Cam([az,el,0,3,0,0,1.]); P=C(v,1.); w=np.ptp(P[:,0]),np.ptp(P[:,1]); zm=np.ptp(ys)/n/w[1]; p=[az,el,0,3,0,0,zm]; P=Cam(p)(v,1.); p[4]=(xs.min()+xs.max())/2/n-(P[:,0].min()+P[:,0].max())/2; p[5]=(ys.min()+ys.max())/2/n-(P[:,1].min()+P[:,1].max())/2; best.append((cost(p),p))
@@ -189,9 +190,13 @@ def paint(k,mirror=True):
     """the picture itself goes onto the side that it shows, mirrored onto the other side"""
     t0=time.time(); D,O=DIR+'low',DIR+'fin'; q=dict(np.load(f'{D}/{k}.npz')); T=np.asarray(Image.open(f'{D}/{k}.png').convert('RGB')).astype(np.float32)/255; p,iou=fit(k,q,T); S=T.shape[0]; N=1024; im,m=cut(k,N); hard=(m>.96).astype(np.float32); hard=cv2.erode(hard,np.ones((3,3))); im=fill(im,hard); C=Cam(p); v=q['v'].astype(np.float64)
     r,z=ras(C(v,N),q['uv'].astype(np.float64),q['f'],T,N,0.); s=z<1e8
+    # points that must land exactly (nose, eyes, mouth): the picture is stretched like a rubber sheet until they do
+    pin=SPEC.get(k,{}).get('pin')
+    if pin:
+        A_=np.array(pin,float)*N/512; edge=np.array([(x,y) for x in np.linspace(0,N,6) for y in np.linspace(0,N,6) if np.linalg.norm(A_[:,:2]-[x,y],axis=1).min()>N*.17]); rb=RBFInterpolator(np.r_[A_[:,:2],edge],np.r_[A_[:,2:]-A_[:,:2],edge*0],smoothing=1.,kernel='thin_plate_spline'); gx=np.linspace(0,N-1,96); G=np.stack(np.meshgrid(gx,gx),-1).reshape(-1,2); D_=cv2.resize(rb(G).reshape(96,96,2).astype(np.float32),(N,N),interpolation=cv2.INTER_CUBIC); yy,xx=np.mgrid[:N,:N].astype(np.float32); im,m,hard=[np.clip(cv2.remap(x,xx+D_[...,0],yy+D_[...,1],cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE),0,1) for x in (im,m,hard)]
     # small differences in shape: slide the picture onto the model
     a=lab(r).reshape(N,N,3); b=lab(im).reshape(N,N,3); a[~s]=[60,0,0]; b[m<.5]=[60,0,0]; g=lambda x:np.clip(x[...,0]*1.6+x[...,1]*.5+x[...,2]*.5+20,0,255).astype(np.uint8); ga,gb=g(a),g(b); ga[~s]=255; gb[m<.5]=255; h=N//2; ga,gb=[cv2.resize(x,(h,h),interpolation=cv2.INTER_AREA) for x in (ga,gb)]
-    dis=cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM); dis.setFinestScale(1); dis.setPatchSize(12); dis.setVariationalRefinementAlpha(40.); fl=dis.calc(ga,gb,None); fl=cv2.GaussianBlur(cv2.medianBlur(fl,5),(0,0),5)*2; lim=36; l=np.linalg.norm(fl,axis=2,keepdims=True); fl*=np.minimum(1,lim/(l+1e-6)); fl=cv2.resize(fl,(N,N)); yy,xx=np.mgrid[:N,:N].astype(np.float32); W=cv2.remap(im,xx+fl[...,0],yy+fl[...,1],cv2.INTER_LANCZOS4,borderMode=cv2.BORDER_REPLICATE); W=np.clip(W,0,1); wm=cv2.remap(hard,xx+fl[...,0],yy+fl[...,1],cv2.INTER_LINEAR)
+    dis=cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM); dis.setFinestScale(1); dis.setPatchSize(12); dis.setVariationalRefinementAlpha(40.); fl=dis.calc(ga,gb,None); fl=cv2.GaussianBlur(cv2.medianBlur(fl,5),(0,0),5)*2; lim=14 if pin else 36; l=np.linalg.norm(fl,axis=2,keepdims=True); fl*=np.minimum(1,lim/(l+1e-6)); fl=cv2.resize(fl,(N,N)); yy,xx=np.mgrid[:N,:N].astype(np.float32); W=cv2.remap(im,xx+fl[...,0],yy+fl[...,1],cv2.INTER_LANCZOS4,borderMode=cv2.BORDER_REPLICATE); W=np.clip(W,0,1); wm=cv2.remap(hard,xx+fl[...,0],yy+fl[...,1],cv2.INTER_LINEAR)
     # onto the texture
     pix=q['uv'].astype(np.float64)*S; TT,B=uvras(pix,q['f'],S); ok=TT>=0; t=TT[ok]; bb=B[ok]; w=np.stack([1-bb.sum(1),bb[:,0],bb[:,1]],1); f=q['f'][t]; P=(v[f]*w[...,None]).sum(1); Nn=(q['n'][f]*w[...,None]).sum(1); Nn/=np.linalg.norm(Nn,axis=1,keepdims=True)+1e-9
     fz=cv2.erode(s.astype(np.uint8),np.ones((5,5))).astype(np.float32)
@@ -199,7 +204,7 @@ def paint(k,mirror=True):
         X=C(P,N); xi,yi=X[:,0],X[:,1]; c=remap(W,xi,yi,cv2.INTER_CUBIC); zz=remap(z,xi,yi,cv2.INTER_NEAREST); e=C.eye-P; e/=np.linalg.norm(e,axis=1,keepdims=True); co=(Nn*e).sum(1); vis=X[:,2]<zz+.012+.02*(1-np.clip(co,0,1)); g=remap((fz*wm).astype(np.float32),xi,yi,cv2.INTER_LINEAR); return np.clip(c,0,1),np.clip((co-.12)/.35,0,1)*vis*(g>.6),co
     c0=T[ok]; c1,w1,v1=look(P,Nn); flat=np.array([1.,0,0]); n_=np.repeat(flat[None],len(P),0); d_=np.zeros(len(P))
     if mirror and 'twin' in SPEC.get(k,{}):
-        y=P[:,1]-np.quantile(v[:,1],.002); top=y.max(); neck=SPEC[k].get('neck',.45*top); pn,pd,px,pc=twin(np.c_[P[:,0],y,P[:,2]],c0,neck); pd=pd+np.quantile(v[:,1],.002)*pn[1]; h=y>neck; n_[h]=pn; d_[h]=pd; print('head turned %.0f, tilted %.0f, aside %.3f, off %.4f'%(*px,pc),end=' ')
+        y=P[:,1]-np.quantile(v[:,1],.002); top=y.max(); neck=SPEC[k].get('neck',.45*top); pl=SPEC[k].get('plane'); pn,pd,px,pc=(np.array(pl[:3]),pl[3],(0,0,0),0) if pl else twin(np.c_[P[:,0],y,P[:,2]],c0,neck); pd=pd+np.quantile(v[:,1],.002)*pn[1]; h=y>neck; n_[h]=pn; d_[h]=pd; print('head turned %.0f, tilted %.0f, aside %.3f, off %.4f'%(*px,pc),end=' ')
     cm,wm_,vm=look(P-2*((P*n_).sum(1)-d_)[:,None]*n_,Nn-2*(Nn*n_).sum(1)[:,None]*n_) if mirror else (c1,w1*0,v1)
     for x_,y_,z_,r_ in SPEC.get(k,{}).get('once',[]): wm_=wm_*np.clip((np.linalg.norm(P-[x_,np.quantile(v[:,1],.002)+y_,z_],axis=1)-r_)/(r_*.2),0,1)
     # a mirrored patch only counts where the model's own colours agree that the two sides match
@@ -218,6 +223,8 @@ def paint(k,mirror=True):
     # colours of what is not in the picture follow the part that is
     ref=w1>.8; A,Bb=lab(c0[ref]),lab(c1[ref]); L0=lab(c0); 
     for ch in range(3): qs=np.linspace(.02,.98,25); x=np.maximum.accumulate(np.quantile(A[:,ch],qs)+np.arange(25)*1e-4); L0[:,ch]+=(np.interp(L0[:,ch],x,np.quantile(Bb[:,ch],qs))-L0[:,ch])*(.55 if ch==0 else .5)
+    for x_,y_,z_,r_ in SPEC.get(k,{}).get('own',[]):
+        g=np.clip((np.linalg.norm(P-[x_,np.quantile(v[:,1],.002)+y_,z_],axis=1)-r_)/(r_*.35),0,1); w1=w1*g; wm_=wm_*g
     base=heal(k,L0,P,v); wm_=wm_*(1-w1); w0=np.clip(1-w1-wm_,0,1)
     # wings and fans are thin: their back shows the same pattern as their front
     for x_,y_,z_,r_,far in SPEC.get(k,{}).get('sheet',[]):
@@ -230,7 +237,12 @@ def paint(k,mirror=True):
     img=np.zeros((S,S,3),np.float32); img[ok]=c; mk=ok.astype(np.uint8)
     for _ in range(12):
         bl=cv2.blur(img*mk[...,None],(3,3)); bw=cv2.blur(mk.astype(np.float32),(3,3)); new=(mk==0)&(bw>0); img[new]=(bl/(bw[...,None]+1e-9))[new]; mk[new]=1
-    img[mk==0]=c.mean(0); os.makedirs(O,exist_ok=True); Image.fromarray((np.clip(img,0,1)*255+.5).astype(np.uint8)).save(f'{O}/{k}.png'); np.savez(f'{O}/{k}.npz',cam=p,**{x:q[x] for x in ('v','n','uv','f')})
+    img[mk==0]=c.mean(0); os.makedirs(O,exist_ok=True); Image.fromarray((np.clip(img,0,1)*255+.5).astype(np.uint8)).save(f'{O}/{k}.png'); 
+    # an ear that the picture does not show: the other one, mirrored
+    if 'copy' in SPEC.get(k,{}):
+        x_,y_,z_,r_=SPEC[k]['copy']; pn=np.array(SPEC[k]['plane'][:3]); y0=np.quantile(v[:,1],.002); pd=SPEC[k]['plane'][3]+y0*pn[1]; i=np.linalg.norm(v-[x_,y0+y_,z_],axis=1)<r_; j=np.where(i)[0]; new=np.full(len(v),-1); new[j]=np.arange(len(j))+len(v); f_=q['f'][i[q['f']].all(1)]; fl_=lambda X,d:X-2*((X@pn-d)[:,None])*pn
+        q.update(v=np.r_[v,fl_(v[j],pd)].astype(q['v'].dtype),n=np.r_[q['n'],fl_(q['n'][j].astype(float),0)].astype(q['n'].dtype),uv=np.r_[q['uv'],q['uv'][j]],f=np.r_[q['f'],new[f_][:,::-1]].astype(q['f'].dtype))
+    np.savez(f'{O}/{k}.npz',cam=p,**{x:q[x] for x in ('v','n','uv','f')})
     dbg=np.concatenate([im*m[...,None]+(1-m[...,None])*.9,r+(~s)[...,None]*.9,W*s[...,None]+(~s)[...,None]*.9],1); Image.fromarray((np.clip(dbg,0,1)*255).astype(np.uint8)).resize((1536,512),Image.LANCZOS).save(f'{O}/{k}_fit.png')
     print(k,'%.0fs'%(time.time()-t0),'overlap %.3f'%iou,'cam',np.round(p,2).tolist(),'own %.2f mirrored %.2f'%((w1>.5).mean(),(wm_>.5).mean()),flush=True)
 if __name__=='__main__':

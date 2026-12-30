@@ -11,12 +11,20 @@
 #   twin: 1 if the far half of the face should be the near half, mirrored (it is, unless it says 0)
 #   last: like fix, but on top of everything, also where the picture itself was painted on, and with x as it is (left is -, right is +)
 #   neck: the head above this height has its own symmetry (heads often look a little to one side)     cam: where the picture was seen from (degrees), if it is not found by itself
+#   pin: points of the picture that must land exactly there on the model: [x, y on the model, x, y in the picture] in 1/512 of the frame, both read off the check picture     hold: keep the direction given with cam
+#   plane: the middle of the head, if it is not found by itself: direction to the right and distance     copy: a ball around an ear to mirror onto the other side
+#   own: balls in which the raw shape's own colours are better than the picture (seen from too far aside)
+#   signed: the first number of every ramp is x as it is (left is -), not its distance from the middle
 #   sheet: thin parts like wings, painted on the back like on the front: [|x|, y, z, radius, how thick]
 #   tuck: parts of the raw shape to push in, like a second tail: everything inside a box ends up inside a ball: ([x, y, z, radius], [(axis, limit, 1 above or 0 below),...])
 #   fix, once, plug, calm, lit, thin: as in spec.py
 import numpy as np
 up=lambda x,a,b:np.clip((x-a)/(b-a),0,1)
 SPEC=dict(
+ # the two from the Timber Store: the beaver behind the counter and the saddled wolf in front of it
+ keeper=dict(size=1.65,cam=[-22,3],hold=1,twin=0,neck=.29,plane=[.9888,.1009,-.1098,.0212],copy=[-.245,.46,.02,.075],pin=[[312,202,292,189],[322,216,298,205],[322,228,297,220],[255,202,242,179],[339,190,311,163],[284,250,251,230],[344,238,325,224],[311,291,293,287],[322,247,298,245],[366,135,337,120],[203,170,193,165],[290,124,268,100],[330,120,300,93],[265,105,250,80],[260,67,250,50],[160,188,125,170],[127,190,102,170],[152,221,130,208],[195,82,200,62],[396,235,374,215],[303,316,290,318],[148,262,155,255],[269,367,256,387],[376,356,363,373],[241,440,231,450],[204,419,190,426],[87,249,94,238],[75,452,80,464],[142,323,157,327],[464,248,440,265],[440,217,409,224],[324,341,303,352],[399,440,397,466],[169,306,176,317],[125,399,130,406],[426,275,399,275],[396,347,395,385]],tri=9000,tex=1024,signed=1,head=dict(p=[0,.3,0],w=[[0,1,0,.265,.32],[1,.8,0,-.025,.01]]),tail=dict(p=[-.3,.05,0],w=[[-1,-.8,0,-.01,.025]]),wing=dict(p=[.22,.25,.02],w=[[1,-.6,0,.055,.09],[0,1,0,.14,.2]],also=[[[1,0,0,.27,.3],[0,1,0,.28,.33]]]),
+  fix=[[.245,.47,-.03,.09,'#b5642c',22],[.24,.33,0,.07,'#c06a2c',20]],last=[[-.41,.3,-.02,.13,'#6e3c28',14],[-.4,.18,-.02,.115,'#6e3c28',14],[-.37,.06,-.02,.1,'#6e3c28',14],[.42,.4,-.02,.12,'#74402f',18]]),
+ husky=dict(size=2.2,cam=[52,1],twin=0,neck=.47,plane=[.9551,-.1648,-.246,-.1666],own=[[.045,.56,.5,.075],[.05,.5,.46,.062],[.015,.62,.4,.045],[-.035,.52,.44,.05],[-.02,.64,.39,.03]],pin=[[55,130,83,133],[42,133,71,136],[70,138,96,138],[55,155,80,165],[60,170,80,170],[107,168,123,166],[70,194,87,192],[66,119,83,121],[118,133,121,138],[131,133,134,131],[142,138,147,144],[113,37,117,38],[205,58,208,60],[150,82,163,86],[210,132,208,135],[30,163,36,160],[182,190,196,186]],tri=9000,tex=1024,head=dict(p=[0,.48,.2],w=[[0,.7,.5,.47,.56],[0,1,0,.42,.52]]),tail=dict(p=[0,.42,-.26],w=[[0,0,-1,.26,.34]])),
  tigerc=dict(size=1.25,head=dict(p=[0,.36,.16],w=[[0,1,0,.33,.43],[0,0,1,-.05,.05]]),tail=dict(p=[0,.24,-.17],w=[[0,0,-1,.14,.24],[0,1,0,.1,.18]]),ear=dict(p=[.19,.56,.24],w=[[.7,.7,0,.54,.63]]),
   fix=[[0,.55,.1,.24,'#e08c20',12],[.1,.32,.0,.14,'#e08c20',30]],bars=[[0,.56,.08,.2,62,.5,'#3a241d']]),
  cow=dict(size=1.15,turn=90,pitch=10,head=dict(p=[0,.37,.1],w=[[0,1,0,.31,.4],[0,0,1,-.06,.03]]),tail=dict(p=[0,.3,-.28],w=[[0,0,-1,.27,.36],[0,1,0,.15,.22]]),ear=dict(p=[.24,.62,.25],w=[[1,0,0,.23,.3],[0,1,0,.46,.52]]),last=[[.055,.48,.49,.055,'#eda294',22]]),

@@ -51,7 +51,7 @@ export class Actor {
 export function floorAt(x, z) { const h = height(x, z); if (z > 0) { if (Math.abs(Math.abs(x) - 21.5) < PLOT) for (const p of PLOTS) if (Math.abs(x - p.x) < PLOT && Math.abs(z - p.z) < PLOT) return height(p.x, p.z) + 0.275; } return h; }
 const W = []; // cottages, nests, fences and the store as circles and boxes
 for (let i = 0; i < 6; i++) { const [cx, cz] = plotW(i, 0, -7.6), [nx, nz] = plotW(i, 0, 5.4); W.push({ x: cx, z: cz, w: 1.95, d: 3.45 }, { x: nx, z: nz, r: 1.0 }); const e = PLOT - 0.35; for (const [x, z, w, d] of [[0, -e, e, 0.12], [-e, 0, 0.12, e], [e, 0, 0.12, e], [-(e + 4.2) / 2, e, (e - 4.2) / 2, 0.12], [(e + 4.2) / 2, e, (e - 4.2) / 2, 0.12]]) { const [a, b] = plotW(i, x, z); W.push({ x: a, z: b, w: d, d: w }); } } // plots are turned a quarter, so w and d swap
-W.push({ x: STALL.x, z: STALL.z, w: 2.1, d: 2.85 }, { x: 0, z: 82, r: 2.7 });
+W.push({ x: STALL.x - 0.1, z: STALL.z, w: 1.95, d: 4.45 }, { x: STALL.x - 2.3, z: STALL.z - 3.2, w: 0.62, d: 1.0 }, { x: STALL.x - 2.5, z: STALL.z + 3.45, w: 0.5, d: 1.15 }, { x: STALL.x - 2.0, z: STALL.z - 4.72, r: 0.46 }, { x: STALL.x - 1.5, z: STALL.z + 4.72, r: 0.44 }, { x: 0, z: 82, r: 2.7 });
 const XW = [{ x: XSTALL.x, z: XSTALL.z, w: 2.0, d: 2.75 }, { x: XTREE.x, z: XTREE.z, r: XTREE.r }];
 /** the Christmas stall and tree are only solid while they stand there */
 export function festive(v) { for (const s of XW) { const i = W.indexOf(s); if (i >= 0) W.splice(i, 1); if (v) W.push(s); } }

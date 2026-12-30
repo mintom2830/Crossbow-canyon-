@@ -7,7 +7,7 @@ const root = path.dirname(path.dirname(fileURLToPath(import.meta.url))), at = (.
 export const options = { bundle: true, format: 'iife', target: 'es2022', legalComments: 'none', logLevel: 'warning', loader: { '.webp': 'dataurl' }, absWorkingDir: root, entryPoints: [at('src/main.js')], outfile: at('dist/game.js') };
 export function html() {
   const font = (f) => fs.readFileSync(at('node_modules', f)).toString('base64');
-  const faces = [['Paytone One', '400', '@fontsource/paytone-one/files/paytone-one-latin-400-normal.woff2'], ['Nunito', '200 1000', '@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2']]
+  const faces = [['Paytone One', '400', '@fontsource/paytone-one/files/paytone-one-latin-400-normal.woff2'], ['Fredoka', '700', '@fontsource/fredoka/files/fredoka-latin-700-normal.woff2'], ['Nunito', '200 1000', '@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2']]
     .map(([n, w, f]) => `@font-face{font-family:"${n}";font-weight:${w};font-display:swap;src:url(data:font/woff2;base64,${font(f)}) format("woff2")}`).join('\n');
   return fs.readFileSync(at('src/index.html'), 'utf8').replace('/*FONTS*/', () => faces).replace('/*CSS*/', () => fs.readFileSync(at('src/style.css'), 'utf8'));
 }

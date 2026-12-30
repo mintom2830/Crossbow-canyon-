@@ -4,7 +4,7 @@ import sys, os, json, numpy as np; from PIL import Image
 from bones import DIR, SPEC, sm, mend, soften, pack
 BONES=['root','body','head','tail','wL','wR','eL','eR']
 def rigged(k,q):
-    s=SPEC[k]; v=q['v'].astype(np.float64).copy(); y0=np.quantile(v[:,1],.002); v[:,1]-=y0; H=s.get('H') or v[:,1].max(); n=len(v); A=np.abs(v[:,0]); W=np.zeros((n,len(BONES))); right=v[:,0]>=0
+    s=SPEC[k]; v=q['v'].astype(np.float64).copy(); y0=np.quantile(v[:,1],.002); v[:,1]-=y0; H=s.get('H') or v[:,1].max(); n=len(v); A=v[:,0] if s.get('signed') else np.abs(v[:,0]); W=np.zeros((n,len(BONES))); right=v[:,0]>=0
     ramp=lambda P:np.prod([sm(p[3],p[4],A*p[0]+v[:,1]*p[1]+v[:,2]*p[2]) for p in P],0)
     part=lambda x:np.max([ramp(P) for P in [s[x]['w']]+s[x].get('also',[])],0) if x in s else np.zeros(n)
     head,tail,wing,ear=[part(x) for x in ('head','tail','wing','ear')]; rest=np.ones(n)
