@@ -85,7 +85,9 @@ export function makeFolk(root, hAt, keep) {
   let asked = false, far = 99, chat = 4, bye = 0;
   // where the dog may walk: the yard in front of the store, not into the crates on the left or the gold pad's cart
   const free = (x, z) => x > -4.3 && x < 4.6 && z > (x < -1.7 ? 3.7 : 2.45) && z < 6.4 && Math.hypot(x - 0, z - 4.05) > 1.25;
-  const spot = () => { for (let i = 0; i < 20; i++) { const x = R.r(-4.2, 4.5), z = R.r(2.5, 6.3); if (free(x, z)) return [x, z]; } return HOME; };
+  // a place worth walking to, with nothing in the way
+  const open = (x, z) => { for (let k = 1; k < 13; k++) if (!free(lerp(D.x, x, k / 12), lerp(D.z, z, k / 12))) return false; return true; };
+  const spot = () => { for (let i = 0; i < 40; i++) { const x = R.r(-4.2, 4.5), z = R.r(2.5, 6.3); if (Math.hypot(x - D.x, z - D.z) > 1.8 && open(x, z)) return [x, z]; } return HOME; };
   const D = { x: HOME[0], z: HOME[1], a: -0.72, v: 0, st: 'stand', t: 3, to: null, fast: 0, bark: 0, barks: 0, glad: 0, met: 0, cool: 0, wait: 0, look: 0 }; X.dog = D;
   async function come() {
     asked = true;
@@ -105,7 +107,7 @@ export function makeFolk(root, hAt, keep) {
       const dx = D.to[0] - D.x, dz = D.to[1] - D.z, l = Math.hypot(dx, dz); if (l < 0.18 || D.t < 0) rest(D.fast ? 'greet' : R.pick(['sniff', 'stand', 'sit', 'sniff']), R.r(2.2, 5)); else { face = Math.atan2(dx, dz); const off = Math.abs(wrapA(face - D.a)); want = (D.fast ? 4.4 : 1.55) * (off > 1 ? 0.15 : 1) * clamp(l * 2.2, 0.35, 1); }
     } else {
       if (D.st === 'greet' || D.st === 'glad' || (d < 7 && D.st !== 'sniff' && D.st !== 'shake')) { if (you > 0.5 && (D.st === 'greet' || D.st === 'glad' || Math.abs(wrapA(Y - D.a)) > 1.1)) face = Y; }
-      if (D.t < 0) { const k = R(); if (D.st === 'greet' && k < 0.5) rest('sit', R.r(4, 7)); else if (k < 0.12) rest('shake', 1.1); else if (k < 0.24 && d < 14) rest('bow', 1.9); else if (k < 0.32) { rest('stand', 2); woof(R() < 0.5 ? 1 : 2); } else if (k < 0.5) rest('sit', R.r(4, 8)); else go(R() < 0.25 ? HOME : spot(), 0); }
+      if (D.t < 0) { const k = R(); if (D.st === 'greet' && k < 0.5) rest('sit', R.r(4, 7)); else if (k < 0.12) rest('shake', 1.1); else if (k < 0.24 && d < 14) rest('bow', 1.9); else if (k < 0.32) { rest('stand', 2); woof(R() < 0.5 ? 1 : 2); } else if (k < 0.5) rest('sit', R.r(4, 8)); else go(R() < 0.2 && open(...HOME) ? HOME : spot(), 0); }
     }
     if (face !== null) D.a = dampA(D.a, face, D.st === 'go' ? 7 : 4.5, dt); D.v = damp(D.v, want, 8, dt); const nx = D.x + Math.sin(D.a) * D.v * dt, nz = D.z + Math.cos(D.a) * D.v * dt; if (want) { if (free(nx, nz) || !free(D.x, D.z)) { D.x = nx; D.z = nz; } else if (free(nx, D.z)) D.x = nx; else if (free(D.x, nz)) D.z = nz; else rest('stand', 1); }
     // a bark is a short snap of the head
