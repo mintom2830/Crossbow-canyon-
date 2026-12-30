@@ -4,9 +4,9 @@ import { rng, fmt } from '../src/util.js';
 const { ZONES, EGGS, AXES, MOUNTS, UPS, PETS, RAR, MUTS } = D;
 export function play(seed, hours = 8, log) {
   const r = rng(seed), s = { t: 0, str: 0, cash: 0, axe: 0, mount: -1, up: {}, pets: [], egg: 0, food: 0, em: [], eg: 0, best: -1, zone: 0 }, seen = {};
-  const mark = (k) => { if (!(k in seen)) { seen[k] = s.t; if (log) console.log((s.t / 60).toFixed(1).padStart(7) + 'm', k, '| str', fmt(s.str), 'inc', fmt(inc()) + '/s', 'axe', s.axe, 'mount', s.mount, 'egg', s.egg); } };
+  const mark = (k) => { if (!(k in seen)) { seen[k] = s.t; if (log) console.log((s.t / 60).toFixed(1).padStart(7) + 'm', k, '| str', fmt(s.str), 'inc', fmt(inc()) + '/s', 'axe', s.axe, 'mount', s.mount, 'egg', s.egg, 'warmer', lv('warm'), 'xp from it', Math.round(100 * (s.warm || 0) / ((s.warm || 0) + (s.fed || 0) || 1)) + '%'); s.warm = s.fed = 0; } };
   const lv = (k) => s.up[k] || 0, inc = () => s.pets.map(D.income).sort((a, b) => b - a).slice(0, 4 + lv('pads')).reduce((a, b) => a + b, 0);
-  const pass = (dt) => { s.t += dt; s.cash += inc() * dt; };
+  const grow = () => { while (s.egg < D.TOP_EGG && s.food >= EGGS[s.egg].need) { s.food -= EGGS[s.egg].need; s.egg++; } }, pass = (dt) => { s.t += dt; s.cash += inc() * dt; const w = D.warmth(lv('warm')) * dt; s.food += w; s.warm = (s.warm || 0) + w; grow(); };
   const pickMut = () => { let w = r() * MUTS.reduce((a, m) => a + m.w, 0); for (const m of MUTS) if ((w -= m.w) < 0) return m.id; };
   while (s.t < hours * 3600) {
     while (s.zone < ZONES.length - 1 && s.str >= ZONES[s.zone + 1].req) { s.zone++; mark('zone ' + (s.zone + 1) + ' ' + ZONES[s.zone].name); }
@@ -15,8 +15,8 @@ export function play(seed, hours = 8, log) {
     for (let i = 0; i < bag; i++) { let hp = Z.hp; while (hp > 0) { hp -= D.hitDamage(s.str) * (r() < 0.12 ? 2 : 1); s.str += D.swingGain(s.zone, ax, mt); pass(0.55 / ax.sp); } pass(3.6); }
     pass(far / (speed * 0.94) + 1.5);
     const got = r() < 0.12 ? Math.ceil(bag / 2) : bag; // sometimes robbed
-    for (let i = 0; i < got; i++) { const f = { z: s.zone, g: r() < D.GIANT_CHANCE, m: r() < (D.MUT_CHANCE + D.HIDDEN_CHANCE) * (1 + lv('shine') * 0.25) * 1.4 ? pickMut() : null }; s.food += D.fruitFood(f); if (f.g) s.eg = 1; if (f.m && !s.em.includes(f.m)) { s.em.push(f.m); s.em.sort((a, b) => D.MUT[b].x - D.MUT[a].x); s.em.length = Math.min(3, s.em.length); } }
-    while (s.egg < D.TOP_EGG && s.food >= EGGS[s.egg].need) { s.food -= EGGS[s.egg].need; s.egg++; }
+    for (let i = 0; i < got; i++) { const f = { z: s.zone, g: r() < D.GIANT_CHANCE, m: r() < (D.MUT_CHANCE + D.HIDDEN_CHANCE) * (1 + lv('shine') * 0.25) * 1.4 ? pickMut() : null }; s.food += D.fruitFood(f); s.fed = (s.fed || 0) + D.fruitFood(f); if (f.g) s.eg = 1; if (f.m && !s.em.includes(f.m)) { s.em.push(f.m); s.em.sort((a, b) => D.MUT[b].x - D.MUT[a].x); } }
+    grow();
     // hatch once the next stage would take more than about four more runs
     const per = Z.xp * bag; if (s.egg >= 1 && (EGGS[s.egg].need - s.food) / per > 2.2 || s.egg === D.TOP_EGG) {
       const o = D.odds(s.egg, lv('luck')); let w = r(), k = 0; while (k < D.TOP_RAR && (w -= o[k]) > 0) k++; while (!o[k]) k--;

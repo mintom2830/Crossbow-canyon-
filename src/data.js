@@ -95,7 +95,7 @@ export const MOUNTS = [
 const up = (id, name, text, base, grow, max) => ({ id, name, text, base, grow, max });
 /** the Nest Warmer: a stove that gives the egg XP every second. Level 0 is the straw alone */
 const WARM = [40, 420, 3900, 3.6e4, 3.3e5, 3e6, 2.7e7, 2.4e8, 2.2e9, 1.9e10, 1.8e11, 1.4e12, 9e12, 3e13, 8e13, 1.6e14];
-export const warmth = (l) => (l < 1 ? 0.01 : 0.04 * 3.05 ** (l - 1));
+export const warmth = (l) => (l < 1 ? 0.02 : 0.08 * 3.05 ** (l - 1));
 export const UPS = [
   { id: 'warm', name: 'Nest Warmer', text: (l) => `${xpf(warmth(l) * XP)} XP a second for your egg`, max: WARM.length, cost: (l) => WARM[l] },
   up('bag', 'Bigger Basket', (l) => `Carry ${2 + l} fruit at once`, 40, 7.5, 8), up('pads', 'Pet Pads', (l) => `${4 + l} pets can earn cash`, 150, 5.2, 10),
@@ -128,7 +128,7 @@ export const baseInc = (q) => q.b ?? RAR[PET[q.k].r].inc * PET[q.k].x;
 export const income = (q) => baseInc(q) * mutMult(q.m) * (q.g ? 2.5 : 1);
 export const sellPrice = (q) => Math.round(income(q) * 45);
 
-/** Christmas: runs by the calendar from 1 December to 7 January, or by hand in the More menu */
+/** Christmas: runs by the calendar from 1 December to 7 January, or by hand in the settings */
 export const xmasByDate = (d = new Date()) => d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 7);
 export const xmasOn = (set, d) => (set.xmas === 'on' ? true : set.xmas === 'off' ? false : xmasByDate(d));
 export const xmasDays = (d = new Date()) => Math.max(1, Math.ceil((new Date(d.getFullYear() + (d.getMonth() === 11 ? 1 : 0), 0, 8) - d) / 864e5));

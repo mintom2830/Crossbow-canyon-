@@ -2,7 +2,7 @@
 
 A 3D browser game for phone and computer. Chop fruit trees, run the fruit home before a rival bonks you, feed your egg, hatch pets, and get strong enough to open 17 forest zones.
 
-It is inspired by the Roblox game "Chop a Tree and Grow an Egg" but has its own name, world, characters and code. The world and characters are modelled in code and every sound is made in code. The axes, the pets and the animals you ride are the exceptions: they come from pictures supplied by the owner of this repository.
+It is inspired by the Roblox game "Chop a Tree and Grow an Egg" but has its own name, world, characters and code. The world and characters are modelled in code and every sound is made in code. The axes, the pets, the animals you ride, the store, its beaver and his dog are the exceptions: they come from pictures supplied by the owner of this repository.
 
 ## Play
 
@@ -15,7 +15,21 @@ Open `dist/index.html` in a browser.
 | First or third person | V, the eye button, or zoom all the way in | the eye button |
 | Chop | hold click (or J) | hold the axe button |
 | Bonk, trap, jump | F, R, Space | buttons |
-| Hatch, open store | E | tap the card |
+| Ride or hop off | G | tap the animal at the bottom |
+| Do what the card says (take egg, open the store, upgrade, pat the dog) | E | tap the card |
+| Store, pets, index, eggs, map | B, P, I, N, M | buttons |
+
+## The buttons
+
+**Home** and **Forest** at the top take you there and back, unless you carry fruit. On the left: settings, map, first or third person, what is new, the store, the index of pets, and what you own. On the right: your goal, Christmas gifts, your eggs and your pets. At the bottom: the tools you carry. Everything grows and shrinks with the screen (`--k` in `src/style.css`), and the tests check that no button covers another on six screen sizes.
+
+## The egg
+
+The sign over every egg shows its level (1 to 21), its XP and its mutations. Fruit gives XP at once. The **Nest Warmer**, a clay stove beside the nest, gives XP every second, wherever you are; its sign sells the next level. The board on the other side shows the chance of every rarity right now. From level 2 you can take the egg: it goes into your basket (12 fit), a new egg is laid, and you hatch it when you like. An egg keeps every kind of mutation you feed it. For up to an hour after you leave, the egg keeps getting half of its XP.
+
+## The Timber Store
+
+Bucky the beaver runs it and his dog Scout lives in front of it (`src/folk.js`). Bucky looks at you, blinks, talks, laughs, waves, and thanks you when you buy something, also on the store screen (`src/bust.js`). Scout walks about, sniffs, sits, barks, runs up to greet you, and likes to be patted.
 
 ## Chopping
 
@@ -53,7 +67,7 @@ A pet is made the same way, with `SPECS=petspec TRI=5000 TEX=768` in front of `p
 
 ## Christmas event
 
-Runs by itself from 1 December to 7 January, or any time from **More > Christmas event**. Snow covers the village and most zones, some trees turn to chocolate, and a sleigh drops presents. Feeding chocolate fruit to your egg and catching presents earns chocolate for the Christmas Shop: Santa Hat, Candy Cane, Gingerbread House, Holly Axe, Yule Reindeer and Gift Boxes with 4 Christmas pets. What you buy stays with you after the event.
+Runs by itself from 1 December to 7 January, or any time from **Settings > Christmas event**. Snow covers the village and most zones, some trees turn to chocolate, and a sleigh drops presents. Feeding chocolate fruit to your egg and catching presents earns chocolate for the Christmas Shop: Santa Hat, Candy Cane, Gingerbread House, Holly Axe, Yule Reindeer and Gift Boxes with 4 Christmas pets. What you buy stays with you after the event.
 
 ## Work on it
 
