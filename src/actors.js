@@ -12,6 +12,7 @@ import { R, clamp, damp, dampA, lerp, smooth, wrapA } from './util.js';
 import { play } from './audio.js';
 import { ROCKS, LIFT } from './village.js';
 import { XSTALL, XTREE } from './xmas.js';
+import { SHOPS, STAND, BOARD, MUTB } from './market.js';
 import { WARMER, TICKET, ODDS } from './nest.js';
 import { PAD, SHOULDER, COACH, SIGNZ } from './gym.js';
 export class Actor {
@@ -34,7 +35,8 @@ export class Actor {
   shed() { const s = this.stack.pop(); if (s) this.scene.remove(s.m); return s; }
   knock(dx, dz, pow) { this.stun = 1.35 + pow * 0.25; this.vx = dx * (5 + pow * 3.2); this.vz = dz * (5 + pow * 3.2); this.vy = 4.6 + pow * 1.3; this.ground = false; this.spinV = (R() < 0.5 ? -1 : 1) * (7 + pow * 2); this.kd = Math.atan2(dx, dz); this.swing = this.bonk = this.press = -1; this.land = 0; }
   /** mx,mz desired direction (0..1), sp top speed */
-  move(dt, mx, mz, sp, trees, gateZ, acc = 11) {
+  move(dt, mx, mz, sp, trees, gateZ, acc = 11, part = false) {
+    if (!part) { const n = Math.min(6, Math.ceil((Math.hypot(this.vx, this.vz) * dt) / 0.45)); if (n > 1) { for (let i = 0; i < n; i++) this.move(dt / n, mx, mz, sp, trees, gateZ, acc, true); return; } } // at high speed in small steps, so nobody runs through a fence
     this.safe = Math.max(0, this.safe - dt); this.cd = Math.max(0, this.cd - dt); if (this.trapped > 0) { this.trapped -= dt; mx = mz = 0; this.vx = this.vz = 0; }
     if (this.stun > 0) { this.stun -= dt; if (this.ground) { this.vx = damp(this.vx, 0, 5, dt); this.vz = damp(this.vz, 0, 5, dt); } if (this.stun <= 0) { this.safe = 2.6; this.spin = 0; } }
     else { const k = this.ground ? acc : 3.5; this.vx = damp(this.vx, mx * sp, k, dt); this.vz = damp(this.vz, mz * sp, k, dt); }
@@ -65,6 +67,8 @@ export const DOG = { x: 0, z: -999, r: 0.62 }; W.push(DOG);
 for (let i = 0; i < 6; i++) { const [x, z] = plotW(i, ...WARMER); W.push({ x, z, r: 0.95 }); if (!i) for (const [a, b, r] of [[...TICKET, 0.4], [ODDS[0] - 1.15, ODDS[1] - 0.45, 0.3], [ODDS[0], ODDS[1] - 0.1, 0.45], [ODDS[0] + 1.15, ODDS[1] + 0.25, 0.3]]) { const [c, d] = plotW(0, a, b); W.push({ x: c, z: d, r }); } }
 /** the bench, its spare weights, and in your own corner the coach and the sign */
 for (let i = 0; i < 6; i++) { const at = (x, z, o) => { const [a, b] = plotW(i, LIFT[0] + x, LIFT[1] + z); W.push({ x: a, z: b, ...o }); }; at(0, -0.42, { w: 1.0, d: 0.42 }); at(0, -0.98, { w: 0.12, d: 0.82 }); at(1.42, -1.3, { r: 0.36 }); if (!i) { at(...COACH, { r: 0.42 }); for (const s of [-1.36, 1.36]) at(s, SIGNZ, { r: 0.14 }); } }
+for (const k in SHOPS) W.push({ x: SHOPS[k].x, z: SHOPS[k].z, w: 1.72, d: 2.5 });
+W.push({ x: -9.9, z: 27.2, w: 0.75, d: 0.55 }, { x: STAND.x, z: STAND.z, r: STAND.r + 0.1 }, { x: BOARD.x, z: BOARD.z, w: 0.2, d: 1.75 }, { x: MUTB.x, z: MUTB.z, w: 0.2, d: 1.7 });
 const XW = [{ x: XSTALL.x, z: XSTALL.z, w: 2.0, d: 2.75 }, { x: XTREE.x, z: XTREE.z, r: XTREE.r }];
 /** the Christmas stall and tree are only solid while they stand there */
 export function festive(v) { for (const s of XW) { const i = W.indexOf(s); if (i >= 0) W.splice(i, 1); if (v) W.push(s); } }

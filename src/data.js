@@ -104,10 +104,18 @@ export const BATS = priced([
   { id: 'fish', name: 'Frozen Fish', cost: 1.5e6, pow: 2, cd: 0.85, reach: 3 }, { id: 'pop', name: 'Giant Lollipop', cost: 9e7, pow: 2.5, cd: 0.8, reach: 3.2 }, { id: 'comet', name: 'Comet Hammer', cost: 8e9, pow: 3.4, cd: 0.75, reach: 3.5 },
 ]);
 export const MOUNTS = priced([
-  { id: 'goat', name: 'Hill Goat', cost: 1500, x: 1.5, v: 1.15 }, { id: 'boar', name: 'Mud Boar', cost: 2.2e4, x: 2, v: 1.2 }, { id: 'ostrich', name: 'Dash Ostrich', cost: 2.6e5, x: 2.8, v: 1.32 },
-  { id: 'stag', name: 'Moss Stag', cost: 3e6, x: 4, v: 1.36 }, { id: 'bear', name: 'Honey Bear', cost: 3e7, x: 6, v: 1.38 }, { id: 'wolf', name: 'Frost Wolf', cost: 3e8, x: 9, v: 1.5 },
-  { id: 'rhino', name: 'Canyon Rhino', cost: 3e9, x: 14, v: 1.5 }, { id: 'tiger', name: 'Ember Tiger', cost: 2.8e10, x: 22, v: 1.62 }, { id: 'griffin', name: 'Dawn Griffin', cost: 2.6e11, x: 35, v: 1.75 }, { id: 'dragon', name: 'Star Dragon', cost: 2.4e12, x: 60, v: 1.9 },
-  { id: 'reef', name: 'Reef Turtle', cost: 1e13, x: 100, v: 1.92 }, { id: 'pegasus', name: 'Cloud Pegasus', cost: 4.5e13, x: 170, v: 2.05 }, { id: 'clock', name: 'Clockwork Bear', cost: 1.3e14, x: 280, v: 2.1 },
+  { id: 'goat', name: 'Hill Goat', rar: 0, cost: 1500, x: 1.5, v: 1.15 }, { id: 'boar', name: 'Mud Boar', rar: 1, cost: 2.2e4, x: 2, v: 1.2 }, { id: 'ostrich', name: 'Dash Ostrich', rar: 1, cost: 2.6e5, x: 2.8, v: 1.32 },
+  { id: 'stag', name: 'Moss Stag', rar: 2, cost: 3e6, x: 4, v: 1.36 }, { id: 'bear', name: 'Honey Bear', rar: 2, cost: 3e7, x: 6, v: 1.38 }, { id: 'wolf', name: 'Frost Wolf', rar: 3, cost: 3e8, x: 9, v: 1.5 },
+  { id: 'rhino', name: 'Canyon Rhino', rar: 3, cost: 3e9, x: 14, v: 1.5 }, { id: 'tiger', name: 'Ember Tiger', rar: 4, cost: 2.8e10, x: 22, v: 1.62 }, { id: 'griffin', name: 'Dawn Griffin', rar: 4, cost: 2.6e11, x: 35, v: 1.75 }, { id: 'dragon', name: 'Star Dragon', rar: 5, cost: 2.4e12, x: 60, v: 1.9 },
+  { id: 'reef', name: 'Reef Turtle', rar: 5, cost: 1e13, x: 100, v: 1.92 }, { id: 'pegasus', name: 'Cloud Pegasus', rar: 6, cost: 4.5e13, x: 170, v: 2.05 }, { id: 'clock', name: 'Clockwork Bear', rar: 7, cost: 1.3e14, x: 280, v: 2.1 },
+]);
+/** the Mount Shop shows a few animals at a time and changes them on the clock; w: how often each rarity turns up */
+export const STOCK = { every: 360, n: 4, w: [30, 25, 19, 12, 7, 3.6, 1.7, 0.8] };
+/** ribbons of light you leave behind you; v: how much faster you run */
+export const TRAILS = priced([
+  { id: 'leaf', name: 'Leaf Trail', rar: 0, cost: 3000, v: 0.04, c: ['#7be04e', '#d6ff9a'] }, { id: 'sun', name: 'Sunny Trail', rar: 1, cost: 1.2e5, v: 0.07, c: ['#ffc21e', '#fff3a6'] }, { id: 'splash', name: 'Splash Trail', rar: 2, cost: 5e6, v: 0.1, c: ['#1f9bff', '#a8ecff'] },
+  { id: 'berry', name: 'Berry Trail', rar: 3, cost: 2e8, v: 0.13, c: ['#b13cff', '#ffa6ee'] }, { id: 'gold', name: 'Golden Trail', rar: 4, cost: 9e9, v: 0.17, c: ['#ff9a0a', '#ffe566', '#fffbe0'] }, { id: 'flame', name: 'Flame Trail', rar: 5, cost: 4e11, v: 0.21, c: ['#ff2a1a', '#ff8a1a', '#ffe45a'] },
+  { id: 'galaxy', name: 'Galaxy Trail', rar: 6, cost: 9e12, v: 0.25, c: ['#3a2bff', '#c04cff', '#5af0ff'] }, { id: 'rainbow', name: 'Rainbow Trail', rar: 7, cost: 7e13, v: 0.3, c: ['#ff3b3b', '#ff9d1e', '#ffe93b', '#46e35a', '#35b8ff', '#a855ff'] },
 ]);
 const up = (id, name, text, base, grow, max) => ({ id, name, text, base, grow, max });
 /** the Nest Warmer: a stove that gives the egg XP every second. Level 0 is the straw alone */
@@ -173,7 +181,7 @@ export const hitDamage = (str) => 5 + str;
 export const swingGain = (zone, axe, mount) => ZONES[zone].gain * axe.x * (mount ? mount.x : 1);
 /** f: { z: zone, m: mutation, g: giant, r: rarity of the tree it grew on } */
 export const fruitFood = (f) => ZONES[f.z].xp * TREES[f.r || 0].xp * (f.g ? 5 : 1) * (f.m ? 1 + (MUT[f.m].x - 1) * 0.35 : 1);
-export const OFFLINE = { rate: 0.5, cap: 8 * 3600, egg: 3600 }; // the egg stays warm for the first hour
+export const OFFLINE = { rate: 0.5, cap: 8 * 3600, egg: 3600, show: 180 }; // the egg stays warm for the first hour
 export const SPEED = 8.6;
 
 /** small goals that teach the loop, then nudge along it */
@@ -181,7 +189,7 @@ export const GOALS = [
   { id: 'chop', text: 'Chop down an apple tree', n: 1, stat: 'felled', cash: 5 }, { id: 'grab', text: 'Pick up the fruit', n: 1, stat: 'picked', cash: 5 }, { id: 'feed', text: 'Run home and feed your egg', n: 1, stat: 'fed', cash: 10 },
   { id: 'grow', text: 'Grow your egg to a Clover Egg', n: 1, stat: 'bestEgg', cash: 15 }, { id: 'hatch', text: 'Take your egg and hatch it', n: 1, stat: 'hatched', cash: 25 }, { id: 'axe', text: 'Buy a Stone Chopper in the shop', n: 1, stat: 'axe', cash: 20 },
   { id: 'z2', text: 'Get strong enough for Lemon Terrace', n: 1, stat: 'zone', cash: 60 }, { id: 'bonk', text: 'Bonk a rival', n: 1, stat: 'bonks', cash: 80 }, { id: 'warm', text: 'Upgrade the Nest Warmer', n: 1, stat: 'warm', cash: 100 }, { id: 'pets4', text: 'Own 4 pets', n: 4, stat: 'pets', cash: 150 },
-  { id: 'honey', text: 'Grow a Coral Egg', n: 3, stat: 'bestEgg', cash: 400 }, { id: 'mount', text: 'Buy a mount', n: 1, stat: 'mounts', cash: 800 }, { id: 'z3', text: 'Reach Blossom Dell', n: 2, stat: 'zone', cash: 1500 },
+  { id: 'honey', text: 'Grow a Coral Egg', n: 3, stat: 'bestEgg', cash: 400 }, { id: 'mount', text: 'Get an animal at the Mount Shop', n: 1, stat: 'mounts', cash: 800 }, { id: 'z3', text: 'Reach Blossom Dell', n: 2, stat: 'zone', cash: 1500 },
   { id: 'rare', text: 'Hatch a Rare pet', n: 2, stat: 'bestRar', cash: 3000 }, { id: 'mut', text: 'Feed 5 mutated fruit', n: 5, stat: 'mutFed', cash: 6000 }, { id: 'z5', text: 'Reach Palm Shore', n: 4, stat: 'zone', cash: 4e4 },
   { id: 'epic', text: 'Hatch an Epic pet', n: 3, stat: 'bestRar', cash: 2e5 }, { id: 'z7', text: 'Reach Frostpine Pass', n: 6, stat: 'zone', cash: 3e6 }, { id: 'leg', text: 'Hatch a Legendary pet', n: 4, stat: 'bestRar', cash: 2e7 },
   { id: 'dex', text: 'Discover 20 pets', n: 20, stat: 'dex', cash: 5e7 }, { id: 'z10', text: 'Reach Ember Ridge', n: 9, stat: 'zone', cash: 4e8 }, { id: 'myth', text: 'Hatch a Mythic pet', n: 5, stat: 'bestRar', cash: 2e8 },

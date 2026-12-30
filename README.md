@@ -17,7 +17,7 @@ Open `dist/index.html` in a browser.
 | Bonk, trap, jump | F, R, Space | buttons |
 | Ride or hop off | G | tap the animal at the bottom |
 | Do what the card says (train, take egg, open the store, upgrade, pat the dog) | E | tap the card |
-| Store, pets, index, eggs, map | B, P, I, N, M | buttons |
+| Shops, pets, index, eggs, map | B, P, I, N, M | buttons |
 
 ## The buttons
 
@@ -73,7 +73,7 @@ Special trees (golden, candy and so on) are at least Uncommon, Rare or Epic, so 
 
 ## Axes
 
-**Everything is free for now.** Axes, animals, bonkers, upgrades, bear traps and the Christmas shelf cost nothing. To bring all the prices back, set `free` to `false` in `SALE` at the top of `src/data.js` and build again. Strength still opens the zones.
+**Everything is free for now.** Axes, animals, speed trails, bonkers, upgrades, bear traps and everything in the Christmas Shop cost nothing. To bring all the prices back, set `free` to `false` in `SALE` at the top of `src/data.js` and build again. Strength still opens the zones.
 
 There are 18 axes in the Timber Store and the Holly Axe in the Christmas Shop. Each one is a 3D shape made from its picture, with its own aura: a glow that hugs the axe, small things that drift off it (leaves, snowflakes, embers, stars, bubbles) and a burst when it hits a tree. You can go back to any axe you own.
 
@@ -87,7 +87,7 @@ Older saves had other pets. `WAS` in `src/data.js` says which new pet each of th
 
 ## Animals to ride
 
-There are 13 in the Timber Store, from the goat to the Clockwork Bear, and the Yule Reindeer in the Christmas Shop. Each one is a full 3D model made from its picture, with bones, so it walks, gallops, looks around, swings its tail and flaps its wings. Each is a file of its own in `animals/`, fetched the first time it is needed, so they do not slow down the start of the game.
+There are 13 in the Mount Shop, from the goat to the Clockwork Bear, and the Yule Reindeer in the Christmas Shop. Each one is a full 3D model made from its picture, with bones, so it walks, gallops, looks around, swings its tail and flaps its wings. Each is a file of its own in `animals/`, fetched the first time it is needed, so they do not slow down the start of the game.
 
 To make one from a new picture (Python with numpy, scipy, opencv-python-headless, pillow, numba, xatlas, fast-simplification, torch, safetensors, easydict, tqdm and plyfile):
 
@@ -113,7 +113,7 @@ Runs by itself from 1 December to 7 January, or any time from **Settings > Chris
 npm install
 npm run build            # src/ -> dist/
 npm run dev              # rebuilds as you edit, on http://localhost:8080
-npm test                 # plays the real game in a headless browser, in nine parts, three at a time
+npm test                 # plays the real game in a headless browser, in ten parts, three at a time
 npm test -- screen       # one part (the list is at the top of tools/playtest.mjs)
 npm test -- pace 45      # a robot plays 45 game-minutes and prints the pace
 npm run balance          # quick economy simulation
@@ -131,6 +131,8 @@ npm run balance          # quick economy simulation
 | `src/animals.js`, `src/animals/` | the animals you ride: loading, walking and galloping, and one file for each |
 | `src/pets.js`, `src/pets/` | the pets: how they move, what floats over them, their pictures in the menus, and one file for each |
 | `src/hands.js` | first person: your hands, the tool and how it swings |
+| `src/market.js`, `src/stalls.js`, `src/shops.js` | the separate shops: rules, stalls in the village, screens and the welcome back card |
+| `src/trails.js` | the ribbon of light behind you |
 | `src/xmas.js` | the Christmas event: decorations, shop items, chocolate, sleigh |
 | `src/ui.js`, `src/style.css` | screen display, store, pets, map, settings |
 | `src/world.js`, `src/land.js`, `src/mats.js`, `src/pipeline.js` | ground, sky, water, grass, light and picture |

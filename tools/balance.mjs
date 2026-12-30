@@ -1,10 +1,11 @@
 // Plays the economy with a sensible but not perfect player and prints when each milestone arrives.
 import * as D from '../src/data.js';
 import { rng, fmt } from '../src/util.js';
+import { restock, topMount } from '../src/market.js';
 D.SALE.free = false; // the pace only means something with prices
 const { ZONES, EGGS, AXES, MOUNTS, UPS, PETS, RAR, MUTS } = D;
 export function play(seed, hours = 8, log) {
-  const r = rng(seed), s = { t: 0, str: 0, cash: 0, axe: 0, mount: -1, up: {}, pets: [], egg: 0, food: 0, em: [], eg: 0, best: -1, zone: 0 }, seen = {};
+  const r = rng(seed), s = { t: 0, str: 0, cash: 0, axe: 0, mount: -1, herd: [], shelf: [], n: -1, up: {}, pets: [], egg: 0, food: 0, em: [], eg: 0, best: -1, zone: 0 }, seen = {};
   const mark = (k) => { if (!(k in seen)) { seen[k] = s.t; if (log) console.log((s.t / 60).toFixed(1).padStart(7) + 'm', k, '| str', fmt(s.str), 'inc', fmt(inc()) + '/s', 'axe', s.axe, 'mount', s.mount, 'egg', s.egg, 'warmer', lv('warm'), 'xp from it', Math.round(100 * (s.warm || 0) / ((s.warm || 0) + (s.fed || 0) || 1)) + '%'); s.warm = s.fed = 0; } };
   const lv = (k) => s.up[k] || 0, inc = () => s.pets.map(D.income).sort((a, b) => b - a).slice(0, 4 + lv('pads')).reduce((a, b) => a + b, 0);
   const grow = () => { while (s.egg < D.TOP_EGG && s.food >= EGGS[s.egg].need) { s.food -= EGGS[s.egg].need; s.egg++; } }, pass = (dt) => { s.t += dt; s.cash += inc() * dt; const w = D.warmth(lv('warm')) * dt; s.food += w; s.warm = (s.warm || 0) + w; grow(); };
@@ -27,7 +28,7 @@ export function play(seed, hours = 8, log) {
       s.egg = 0; s.food = 0; s.em = []; s.eg = 0; pass(9);
     }
     for (let n = 0; n < 12; n++) { // buy the cheapest useful thing that costs under ~4 minutes of income
-      const o = []; if (AXES[s.axe + 1]) o.push([AXES[s.axe + 1].cost * 0.6, AXES[s.axe + 1].cost, () => { s.axe++; mark('axe ' + AXES[s.axe].name); }]); if (MOUNTS[s.mount + 1]) o.push([MOUNTS[s.mount + 1].cost * 0.7, MOUNTS[s.mount + 1].cost, () => { s.mount++; mark('mount ' + MOUNTS[s.mount].name); }]);
+      const o = []; if (AXES[s.axe + 1]) o.push([AXES[s.axe + 1].cost * 0.6, AXES[s.axe + 1].cost, () => { s.axe++; mark('axe ' + AXES[s.axe].name); }]); const pd = Math.floor(s.t / D.STOCK.every); if (pd !== s.n) { s.n = pd; s.shelf = restock(s.herd, r); } for (const id of s.shelf) { const i = MOUNTS.findIndex((q) => q.id === id); if (i > s.mount) o.push([MOUNTS[i].cost * 0.7, MOUNTS[i].cost, () => { s.herd.push(id); s.mount = topMount(s.herd); mark('mount ' + MOUNTS[i].name); }]); }
       for (const u of UPS) if (u.id !== 'trap' && lv(u.id) < u.max) o.push([D.upCost(u, lv(u.id)), D.upCost(u, lv(u.id)), () => { s.up[u.id] = lv(u.id) + 1; }]);
       o.sort((a, b) => a[0] - b[0]); const b = o.find((q) => q[1] <= s.cash); if (!b) break; s.cash -= b[1]; b[2]();
     }

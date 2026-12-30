@@ -1,6 +1,7 @@
 // The Christmas event: a decorated village, the Christmas Shop stall, a sleigh that drops presents,
 // chocolate to earn, and the things you can buy with it.
 import * as T from 'three';
+import { topMount } from './market.js';
 import { Mesher, ball, ico, cyl, cone, box, cap, torus, lathe, tube, lump, col, mixc, setDetail } from './geo.js';
 import { XITEMS, XPETS, XBOOST, CHOC, PET, AXES, BATS, MOUNTS, baseInc, xmasOn } from './data.js';
 import { PLOTS, PLOT, plotW, height, pathX } from './land.js';
@@ -11,7 +12,7 @@ import { villager, Anim, HATS } from './chars.js';
 import { sign, label } from './village.js';
 import { R, rng, clamp, damp, lerp, dist2, TAU } from './util.js';
 import { play } from './audio.js';
-export const XSTALL = { x: -9.6, z: 30 }, XTREE = { x: 0, z: 35.5, r: 2.5 };
+export const XSTALL = { x: -10.4, z: 3.4 }, XTREE = { x: 0, z: 35.5, r: 2.5 };
 const BULB = ['#ff4040', '#ffd23f', '#3fd06a', '#4fb4ff', '#ff7fe0'], RED = '#d8302c', WHITE = '#ffffff', GREEN = ['#1f7a34', '#58b84a'];
 const candy = (a = RED, b = WHITE, f = 9) => (x, y, z) => (Math.sin(y * f + Math.atan2(z, x)) > 0 ? col(a) : col(b));
 const gifts = new Map();
@@ -48,12 +49,12 @@ function decor(scene) {
   }));
   // candy canes along the road, garlands across it
   const cane = (x, z, s, a = 0) => at(x, z, a, s, () => M.add(tube([[0, -0.2, 0], [0, 0.9, 0], [0, 1.8, 0], [0.12, 2.12, 0], [0.42, 2.22, 0], [0.7, 2.05, 0], [0.76, 1.75, 0]], 0.13, 44, 10), candy(RED, WHITE, 11), { gloss: 1 })); for (const z of [9, 21.5, 46, 64]) for (const s of [-1, 1]) cane(s * 8.8, z, 1.1, s > 0 ? Math.PI : 0);
-  for (const z of [4, 52]) { for (const s of [-1, 1]) at(s * 6.3, z, 0, 1, () => { M.add(new T.CylinderGeometry(0.14, 0.16, 5.2, 12, 40), candy(RED, WHITE, 5), { p: [0, 2.5, 0], gloss: 1 }); M.add(ball(14), '#ffd23f', { p: [0, 5.2, 0], s: 0.26, gloss: 1 }); }); const y = height(0, z); lights([[-6.3, y + 5, z], [0, y + 5.4, z], [6.3, y + 5, z]], 9, 0.75); M.add(starShape(0.4, 0.12), '#ffe58a', { p: [0, y + 5.3, z], glow: 1.8 }); }
+  for (const z of [7.4, 52]) { for (const s of [-1, 1]) at(s * 6.3, z, 0, 1, () => { M.add(new T.CylinderGeometry(0.14, 0.16, 5.2, 12, 40), candy(RED, WHITE, 5), { p: [0, 2.5, 0], gloss: 1 }); M.add(ball(14), '#ffd23f', { p: [0, 5.2, 0], s: 0.26, gloss: 1 }); }); const y = height(0, z); lights([[-6.3, y + 5, z], [0, y + 5.4, z], [6.3, y + 5, z]], 9, 0.75); M.add(starShape(0.4, 0.12), '#ffe58a', { p: [0, y + 5.3, z], glow: 1.8 }); }
   // snowmen
   for (const [x, z, a, s] of [[6.2, 12, -0.9, 1], [-6.4, 41, 1.1, 1.15], [5.6, 70, -2.3, 1.05]]) at(x, z, a, s, () => { const w = ['#dfeaf6', WHITE]; M.add(ball(20), w, { p: [0, 0.5, 0], s: 0.66 }); M.add(ball(20), w, { p: [0, 1.3, 0], s: 0.48 }); M.add(ball(20), w, { p: [0, 1.93, 0], s: 0.35 }); M.add(cone(0.07, 0.42, 9), '#ff8a1e', { p: [0, 1.92, 0.5], r: [Math.PI / 2, 0, 0] }); M.pair(ball(8), '#1c1e28', { p: [0.12, 2.03, 0.31], s: 0.045, gloss: 1 }); for (let k = -2; k < 3; k++) M.add(ball(7), '#1c1e28', { p: [k * 0.065, 1.77 + Math.abs(k) * 0.022, 0.31], s: 0.025 }); for (const y of [1.15, 1.35, 1.52]) M.add(ball(8), '#1c1e28', { p: [0, y, 0.46], s: 0.045, gloss: 1 }); M.add(torus(0.3, 0.09, 8, 22), RED, { p: [0, 1.66, 0], r: [Math.PI / 2, 0, 0] }); M.add(cap(0.08, 0.4), RED, { p: [0.2, 1.4, 0.38], r: [0.15, 0, 0.2] }); M.add(cyl(0.44, 0.44, 0.05, 22), '#23252f', { p: [0, 2.2, 0], r: [0.08, 0, 0.1] }); M.add(cyl(0.29, 0.27, 0.44, 20), '#23252f', { p: [-0.02, 2.42, 0], r: [0.08, 0, 0.1] }); M.add(cyl(0.285, 0.285, 0.09, 20), RED, { p: [0, 2.27, 0], r: [0.08, 0, 0.1] }); M.pair(tube([[0.42, 1.38, 0], [0.75, 1.6, 0.05], [1.0, 1.9, 0]], 0.035), '#6b4327'); });
   // cottages, fences and lamp posts
   PLOTS.forEach((p, i) => { M.at([p.x, height(p.x, p.z), p.z], p.ry, 1, () => { lights([[-3.75, 3.1, -5.3], [0, 3.1, -5.3], [3.75, 3.1, -5.3]], 9, 0.22, i); M.add(torus(0.32, 0.1, 8, 22), GREEN, { p: [0, 1.9, -5.72] }); for (let k = 0; k < 6; k++) M.add(ball(7), RED, { p: [Math.cos(k * 1.047) * 0.32, 1.9 + Math.sin(k * 1.047) * 0.32, -5.62], s: 0.05, gloss: 1, glow: 0.4 }); M.add(ball(9), '#ffd23f', { p: [0, 1.58, -5.6], s: 0.09, gloss: 1 }); const e = PLOT - 0.35; for (const s of [-1, 1]) lights([[s * 4.2, 1.42, e], [s * ((e + 4.2) / 2), 1.42, e], [s * e, 1.42, e]], 6, 0.3, i); }); });
-  for (const [x, z] of [[-7.4, 5], [7.4, 5], [-7.4, 25.4], [-7.4, 56], [7.4, 56], [-9, 80], [9, 80]]) at(x, z, 0, 1, () => { M.add(torus(0.24, 0.08, 7, 18), GREEN, { p: [0, 2.35, 0.14] }); M.add(ball(8), RED, { p: [0, 2.1, 0.2], s: 0.09, gloss: 1 }); });
+  for (const [x, z] of [[-7.4, 10.5], [7.4, 10.5], [-7.4, 25.2], [-7.4, 49], [7.4, 49], [-9, 80], [9, 80]]) at(x, z, 0, 1, () => { M.add(torus(0.24, 0.08, 7, 18), GREEN, { p: [0, 2.35, 0.14] }); M.add(ball(8), RED, { p: [0, 2.1, 0.2], s: 0.09, gloss: 1 }); });
   // the stall
   M.at([XSTALL.x, height(XSTALL.x, XSTALL.z), XSTALL.z], Math.PI / 2, 1, () => { M.add(box(5.2, 0.3, 3.7, 0.06), '#7a4a2c', { p: [0, 0.1, 0] }); for (const [x, z] of [[-2.4, 1.6], [2.4, 1.6], [-2.4, -1.6], [2.4, -1.6]]) M.add(new T.CylinderGeometry(0.14, 0.15, 3, 10, 24), candy('#2f9b4a', WHITE, 6), { p: [x, 1.7, z], gloss: 0.8 }); M.add(box(4.9, 2.4, 0.16, 0.05), ['#5a2f1c', '#8a5230'], { p: [0, 1.4, -1.65] }); M.add(box(4.5, 1.0, 0.7, 0.08), ['#8f1c22', '#d8403a'], { p: [0, 0.72, 1.3] }); M.add(box(4.8, 0.12, 0.95, 0.05), '#fff4e4', { p: [0, 1.27, 1.3] }); for (let k = 0; k < 10; k++) { const x = -2.7 + k * 0.6; M.add(box(0.6, 0.1, 4.5, 0.03, 1), k % 2 ? WHITE : '#2f9b4a', { p: [x, 3.3, 0.1], r: [0.12, 0, 0] }); M.add(new T.CylinderGeometry(0.3, 0.3, 0.09, 14, 1, false, -Math.PI / 2, Math.PI).rotateX(Math.PI / 2), k % 2 ? WHITE : '#2f9b4a', { p: [x, 3.0, 2.34] }); } lights([[-2.7, 2.75, 2.42], [0, 2.75, 2.42], [2.7, 2.75, 2.42]], 7, 0.2); for (let k = 0; k < 5; k++) M.at([-1.8 + k * 0.9, 1.33, 1.3], k, 0.55, () => (k % 2 ? present(M, '#8f5fd8', '#ffe58a') : present(M, RED, WHITE))); for (let k = 0; k < 3; k++) for (let j = 0; j < 2; j++) M.add(box(0.56, 0.36, 0.12, 0.03), '#6b3a1c', { p: [-1.5 + k * 1.5, 1.7 + j * 0.62, -1.5], gloss: 0.7 }); });
   setDetail(1); const m = new T.Mesh(M.geo(), snowy); const ft = new T.Mesh(F.geo(), fir); m.castShadow = m.receiveShadow = ft.castShadow = ft.receiveShadow = true; G.add(m, ft); const sb = sign(4.6, 1, (g, w, h) => { g.fillStyle = '#8f1c22'; g.beginPath(); g.roundRect(0.05, 0.08, w - 0.1, h - 0.16, 0.2); g.fill(); g.lineWidth = 0.05; g.strokeStyle = '#ffe58a'; g.stroke(); label(g, 'Christmas Shop', w / 2, h * 0.53, 0.54, '#fff6ea', w - 0.5); }); sb.position.set(XSTALL.x + 2.45, height(XSTALL.x, XSTALL.z) + 4.0, XSTALL.z); sb.rotation.y = Math.PI / 2; G.add(sb); scene.add(G); return G;
@@ -65,7 +66,9 @@ export function makeXmas({ scene, G, S, fx, hooks, trees, walls }) {
     owns, on, get stall() { return G.xmas && dist2(P.x, P.z, XSTALL.x + 3.2, XSTALL.z) < 3; },
     // ---------- what you wear, ride and swing ----------
     axe: () => (on('holly') ? { ...AXES[S.axe], id: 'holly', name: 'Holly Axe', x: AXES[S.axe].x * XBOOST } : AXES[S.use]), bat: () => (on('cane') ? { ...BATS[S.bat], id: 'cane', name: 'Candy Cane', pow: +(BATS[S.bat].pow * XBOOST).toFixed(2) } : BATS[S.bat]),
-    mount: () => { if (!on('yule')) return MOUNTS[S.mount]; const b = MOUNTS[Math.max(0, S.mounts - 1)]; return { id: 'yule', name: 'Yule Reindeer', x: b.x * XBOOST, v: +(b.v + 0.05).toFixed(2) }; },
+    mount: () => { if (!on('yule')) return MOUNTS[S.mount]; const b = MOUNTS[Math.max(0, topMount(S.herd))]; return { id: 'yule', name: 'Yule Reindeer', x: b.x * XBOOST, v: +(b.v + 0.05).toFixed(2) }; },
+    /** how much stronger your animals make you: the best one counts, even while you walk or ride another */
+    boost: () => Math.max(MOUNTS[topMount(S.herd)]?.x || 1, on('yule') ? X.mount().x : 1),
     dress() { P.xaxe = on('holly') ? 'holly' : null; P.xbat = on('cane') ? 'cane' : null; P.setTool(P.tool, true); P.setMount(X.mount()?.id || null); const h = on('house'); if (h && !house) { house = new T.Mesh(houseGeo(), snowy); house.castShadow = house.receiveShadow = true; const p = PLOTS[0], [x, z] = plotW(0, 0, -7.6); house.position.set(x, height(p.x, p.z) + 0.25, z); house.rotation.y = p.ry; scene.add(house); } if (house) house.visible = h; },
     // ---------- chocolate ----------
     earn(n, p) { E.c += n; fx.text(p, `+${n} chocolate`, 'choc', 1.3); fx.spark(p, 14, ['#c98452', '#fff4e4', '#ffd23f'], { sp: 3.4 }); hooks.hud(); },

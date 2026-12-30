@@ -1,19 +1,22 @@
 // Ground, sky, water, sun and grass; every colour slides from zone to zone as you walk.
 import * as T from 'three';
 import { ZONES, ZL, NZ } from './data.js';
+import { SHOPS, STAND, MUTB } from './market.js';
 import { X0, X1, Z0, Z1, W, D, LOOKS, height, heightTex, paletteTex, noiseTex, zmix, PATH_GLSL, PLOTS, PLOT, STALL } from './land.js';
 import { U, patch, FOG } from './mats.js';
 import { col } from './geo.js';
 import { lerp, clamp, rng } from './util.js';
 const { pal, flc } = paletteTex(), hTex = heightTex(), nTex = noiseTex(); U.uNoise.value = nTex;
 const G = { uPal: { value: pal }, uFlc: { value: flc }, uH: { value: hTex } };
+/** trodden ground round the stalls: middle and half sizes */
+const APRON = [...Object.values(SHOPS).map((s) => [s.x * 0.84, s.z, 4.9, 3.5]), [STAND.x + 0.4, STAND.z + 0.1, 3.5, 2.9], [MUTB.x - 1, MUTB.z, 3.2, 2.7], [-9.4, 3.4, 4.6, 3.3]];
 const LOOK_GLSL = `uniform sampler2D uPal; uniform sampler2D uFlc; ${PATH_GLSL}
 struct Zn{ int a; int b; float t; };
 Zn zoneOf(float z, float wob){ float f=clamp(-z/${ZL}.+1.+wob,0.,${NZ}.999); float k=floor(f); Zn r; r.a=int(k); r.b=min(r.a+1,${LOOKS.length - 1}); r.t=smoothstep(.88,1.,f-k); return r; }
 vec4 pal(int row, Zn q){ return mix(texelFetch(uPal,ivec2(q.a,row),0),texelFetch(uPal,ivec2(q.b,row),0),q.t); }
 float plotMask(vec2 p){ if(p.y<1.) return 0.; float m=0.; ${[...new Set(PLOTS.map((p) => p.z))].map((z) => `m=max(m,step(abs(abs(p.x)-21.5),${PLOT.toFixed(2)})*step(abs(p.y-${z}.),${PLOT.toFixed(2)}));`).join('')} m=max(m,step(length((p-vec2(${(STALL.x - 2).toFixed(2)},${STALL.z}.))*vec2(.262,.178)),1.)); return m; }
 vec3 groundCol(vec2 p, vec4 n1, vec4 n2, out float path, out Zn q){ q=zoneOf(p.y,(n2.r-.5)*.16); vec3 A=pal(0,q).rgb,B=pal(1,q).rgb; float g=smoothstep(.34,.66,n1.r*.62+n2.g*.42); vec3 c=mix(A,B,g);
-  float w=p.y>0.?mix(5.2,3.,smoothstep(8.,0.,p.y)):2.9; float d=abs(p.x-pathX(p.y))+(n2.r-.5)*2.4+(n2.b-.5)*.35; path=1.-smoothstep(w-.35,w+.25,d); path=max(path,(1.-smoothstep(7.5,8.2,length(p-vec2(0.,82.))+(n2.r-.5)*2.)));
+  float w=p.y>0.?mix(5.2,3.,smoothstep(8.,0.,p.y)):2.9; float d=abs(p.x-pathX(p.y))+(n2.r-.5)*2.4+(n2.b-.5)*.35; path=1.-smoothstep(w-.35,w+.25,d); path=max(path,(1.-smoothstep(7.5,8.2,length(p-vec2(0.,82.))+(n2.r-.5)*2.))); if(p.y>0.){ ${APRON.map(([x, z, a, b]) => `path=max(path,1.-smoothstep(.86,1.02,length((p-vec2(${x.toFixed(2)},${z.toFixed(2)}))*vec2(${(1 / a).toFixed(4)},${(1 / b).toFixed(4)}))+(n2.r-.5)*.3));`).join(' ')} }
   return c; }
 `;
 function ground(scene) {
