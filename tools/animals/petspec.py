@@ -6,6 +6,8 @@
 #   kind: f floats, j breathes like a jellyfish, u moves its tail up and down     flap, beat: how far and how fast the wings move
 #   add: things that hang over it: [halo, clouds or planet, x, y, z, radius, tilt, roll]
 #   bars: painted stripes: [|x|, y, z, radius, how many, how steep, colour]
+#   bands: colours side by side: [|x|, y, z, radius, direction, from, to, colours]
+#   spots: painted leopard spots: [|x|, y, z, radius, size, distance between them, colour]     (fix with a minus before its last number: only what is paler, dark spots stay)
 #   twin: 1 if the far half of the face should be the near half, mirrored (it is, unless it says 0)
 #   last: like fix, but on top of everything, also where the picture itself was painted on, and with x as it is (left is -, right is +)
 #   neck: the head above this height has its own symmetry (heads often look a little to one side)     cam: where the picture was seen from (degrees), if it is not found by itself
@@ -38,11 +40,13 @@ SPEC=dict(
   fix=[[.12,.14,-.36,.24,'#c98148',13],[.3,.45,.18,.17,'#a04f22',20],[0,.5,.08,.2,'#8c4420',14]]),
  penguin=dict(size=1.15,twin=0,neck=.43,flap=.55,head=dict(p=[0,.43,0],w=[[0,1,0,.4,.48]]),tail=dict(p=[0,.12,-.18],w=[[0,0,-1,.19,.26],[0,-1,0,-.3,-.22]]),wing=dict(p=[.26,.41,.03],w=[[1,0,0,.25,.31],[0,-1,0,-.485,-.455],[0,1,0,.17,.22]]),fix=[[0,.6,-.12,.5,'#3b55a4',9],[0,.25,-.17,.26,'#34509c',9]]),
  panda=dict(size=1.2,twin=0,neck=.41,head=dict(p=[0,.42,-.02],w=[[0,1,0,.39,.45],[0,0,-1,-.2,-.16]],also=[[[0,1,0,.53,.6]]]),tail=dict(p=[0,.3,-.3],w=[[0,0,-1,.6,.7]]),ear=dict(p=[.22,.78,-.08],w=[[1,0,0,.12,.21],[0,1,0,.68,.77]]),fix=[[.25,.8,-.1,.2,'#2b2730',12]]),
- redpanda=dict(size=1.2),
- turtle=dict(size=1.0),
- leopard=dict(size=1.25),
- lion=dict(size=1.3),
- unicorn=dict(size=1.35),
+ redpanda=dict(size=1.2,twin=0,neck=.45,once=[[.25,.79,.25,.17]],head=dict(p=[0,.42,.1],w=[[0,1,0,.39,.47],[0,0,1,-.1,-.04]]),tail=dict(p=[.03,.12,-.1],w=[[0,0,-1,.115,.18]]),ear=dict(p=[.28,.76,.12],w=[[1,0,0,.27,.36],[0,1,0,.57,.64]]),
+  fix=[[.13,.13,-.34,.24,'#c9652c',18],[0,.7,-.02,.24,'#c4531f',13],[.34,.83,.2,.17,'#e9d3c2',24]]),
+ turtle=dict(size=1.0,flap=.4,head=dict(p=[0,.4,.18],w=[[0,.5,1,.35,.46],[0,1,0,.36,.44]]),tail=dict(p=[0,.13,-.2],w=[[0,0,-1,.2,.28],[0,-1,0,-.18,-.14]]),wing=dict(p=[.15,.28,.2],w=[[1,0,0,.13,.21],[0,-1,1,-.13,-.05],[0,-1,0,-.36,-.3]]),fix=[[0,.42,-.24,.32,'#e08279',-42]]),
+ leopard=dict(size=1.2,head=dict(p=[0,.35,.16],w=[[0,1,0,.32,.4],[0,0,1,.03,.09]]),tail=dict(p=[0,.22,-.13],w=[[0,0,-1,.14,.22]]),ear=dict(p=[.2,.58,.2],w=[[1,1,0,.77,.87],[1,0,0,.1,.15]]),
+  fix=[[0,.25,-.42,.2,'#b397df',-14],[0,.56,.12,.26,'#b9a0e6',-14],[.1,.22,-.1,.14,'#b397df',-14]],spots=[[0,.25,-.45,.17,.034,.075,'#43306f']]),
+ lion=dict(size=1.3,tri=7000,once=[[.15,.7,.24,.14]],head=dict(p=[0,.38,.06],w=[[0,1,0,.29,.37],[0,0,1,-.1,-.04]],also=[[[0,0,1,.24,.29],[0,1,0,.15,.2]],[[1,0,0,.19,.24],[0,1,0,.15,.21],[0,0,1,.04,.1]]]),tail=dict(p=[0,.2,-.17],w=[[0,0,-1,.19,.25]])),
+ unicorn=dict(size=1.35,twin=1,neck=.45,bands=[[0,.72,-.03,.27,[1,0,0],0,.27,['#ef6fb0','#f0705f','#f59a3f','#f6cb48','#7cc65a']]],head=dict(p=[0,.42,.18],w=[[0,1,0,.4,.5],[0,0,1,-.13,-.09]],also=[[[1,0,0,.11,.15],[0,1,0,.3,.36],[0,0,1,-.12,-.06]]]),tail=dict(p=[0,.42,-.12],w=[[0,0,-1,.13,.18],[0,-1,0,-.52,-.5]]),ear=dict(p=[.15,.74,.15],w=[[1,0,0,.12,.17],[0,1,0,.75,.8]])),
  wolfc=dict(size=1.3),
  jackal=dict(size=1.35),
  moth=dict(size=1.2),

@@ -158,17 +158,27 @@ def heal(k,L,P,v,what=('fix','seam','bars','calm')):
     """places where the back has colours that the picture does not: [|x|, y, z, radius, colour, how far off is too far]"""
     y0=np.quantile(v[:,1],.002); Q=np.stack([P[:,0] if 'last' in what else np.abs(P[:,0]),P[:,1]-y0,P[:,2]],1); rn=np.random.default_rng(1); th=rn.uniform(0,6.28,(6,)); fr=rn.normal(size=(6,3))*[60,18,60]; n=np.sin(P@fr.T+th).mean(1)
     for x,y,z,r,c,far in sum([SPEC.get(k,{}).get(x,[]) for x in what if x in ('fix','last')],[]):
-        d=np.linalg.norm(Q-[x,y,z],axis=1); t=lab(np.array([[int(c[i:i+2],16)/255 for i in (1,3,5)]]))[0]; off=np.hypot(L[:,1]-t[1],L[:,2]-t[2])+np.maximum(0,np.abs(L[:,0]-t[0])-14)
+        d=np.linalg.norm(Q-[x,y,z],axis=1); t=lab(np.array([[int(c[i:i+2],16)/255 for i in (1,3,5)]]))[0]; pale=far<0; far=abs(far); keep=L[:,0]<t[0]-9; off=np.hypot(L[:,1]-t[1],L[:,2]-t[2])+np.maximum(0,np.abs(L[:,0]-t[0])-14)
         # the good colours nearby say what the bad ones become
         good=(d<r*1.4)&(off<far*.8); sd=5.
         if good.sum()>400: t=L[good].mean(0); sd=L[good,0].std()
-        w=np.clip((r-d)/(r*.3),0,1)*np.clip((off-far*.55)/(far*.45),0,1); L=L*(1-w[:,None])+(t+np.stack([n*sd*1.6,n*0,n*0],1))*w[:,None]
+        w=np.clip((r-d)/(r*.3),0,1)*np.clip((off-far*.55)/(far*.45),0,1)*(1-keep*pale); L=L*(1-w[:,None])+(t+np.stack([n*sd*1.6,n*0,n*0],1))*w[:,None]
     for x,y,z,r,n,at in (SPEC.get(k,{}).get('seam',[]) if 'seam' in what else []):
         # a dark groove with a shiny edge on both sides, like between plates of armour
         w=np.clip((r-np.linalg.norm(Q-[x,y,z],axis=1))/(r*.25),0,1); n=np.array(n)/np.linalg.norm(n); t=np.abs(Q@n-at); L[:,0]+=w*(12*np.exp(-((t-.0095)/.004)**2)-30*np.exp(-(t/.0042)**2)); L[:,2]+=w*9*np.exp(-((t-.0095)/.004)**2)
     for x,y,z,r,many,tilt,c in (SPEC.get(k,{}).get('bars',[]) if 'bars' in what else []):
         # a few painted stripes, like on the back of a tiger's head
         t=lab(np.array([[int(c[i:i+2],16)/255 for i in (1,3,5)]]))[0]; w=np.clip((r-np.linalg.norm(Q-[x,y,z],axis=1))/(r*.3),0,1)*np.clip((np.sin((Q[:,1]-y+Q[:,0]*tilt+n*.02)*many)-.62)/.12,0,1); L=L*(1-w[:,None])+t*w[:,None]
+    for x,y,z,r,n_,a_,b_,cs in (SPEC.get(k,{}).get('bands',[]) if 'bars' in what else []):
+        # colours side by side, like in a rainbow mane; the light and shade of the hair stay
+        t=lab(np.array([[int(c[i:i+2],16)/255 for i in (1,3,5)] for c in cs])); w=np.clip((r-np.linalg.norm(Q-[x,y,z],axis=1))/(r*.2),0,1)[:,None]; u=np.clip((Q@np.array(n_)+n*.03-a_)/(b_-a_),0,1)*(len(cs)-1); i=np.minimum(u.astype(int),len(cs)-2); e=np.clip((u-i-.5)*2.2+.5,0,1)[:,None]; g=t[i]*(1-e)+t[i+1]*e
+        m_=np.median(L[w[:,0]>.5,0]) if (w>.5).any() else 60; hair=6*np.sin(Q[:,0]*150+n*8+Q[:,1]*20); g[:,0]+=np.clip((L[:,0]-m_)*.3,-9,9)+hair; L=L*(1-w)+g*w
+    for x,y,z,r,size,gap,c in (SPEC.get(k,{}).get('spots',[]) if 'bars' in what else []):
+        # dark spots with a wobbly edge, some with a light middle, like on a leopard
+        t=lab(np.array([[int(c[i:i+2],16)/255 for i in (1,3,5)]]))[0]; w=np.clip((r-np.linalg.norm(Q-[x,y,z],axis=1))/(r*.15),0,1); o=np.stack([P[:,0],Q[:,1],Q[:,2]],1); i=np.where(w>0)[0]; seeds=[]
+        for q in rn.permutation(i)[:4000]:
+            if all(np.linalg.norm(o[q]-a)>gap for a in seeds): seeds.append(o[q])
+        if seeds: d,j=KD(np.array(seeds)).query(o[i]); d=d*(1+1.1*n[i])/size; ring=(j%3>0); v_=np.clip((1-d)/.18,0,1)*np.where(ring,np.clip((d-.3)/.18,.25,1),1)*w[i]; L[i]=L[i]*(1-v_[:,None])+t*v_[:,None]
     for x,y,z,r in (SPEC.get(k,{}).get('calm',[]) if 'calm' in what else []):
         w=np.clip((r-np.linalg.norm(Q-[x,y,z],axis=1))/(r*.35),0,1)[:,None]; L=L*(1-w)+(np.median(L[w[:,0]>.5],0)+np.stack([n*9,n*0,n*0],1))*w
     return rgb(L)
