@@ -42,11 +42,11 @@ def mend(k,q,T,most=1.2):
     if done: print(k,'holes closed',done)
     # deeper gaps get a small ball behind them, in the colour of the skin
     y0=np.quantile(v[:,1],.002); la=6; lo=8
-    for x,y,z,r,c in SPEC[k].get('plug',[]):
+    for x,y,z,r,c,*one in SPEC[k].get('plug',[]):
         c=np.array([int(c[i:i+2],16)/255 for i in (1,3,5)]); b=np.abs(col-c).sum(1).argmin(); th=np.linspace(0,np.pi,la+1); ph=np.arange(lo)*2*np.pi/lo; d=np.array([[np.sin(t)*np.cos(p),np.cos(t),np.sin(t)*np.sin(p)] for t in th for p in ph]); t=[]
         for i in range(la):
             for j in range(lo): A,B,C,D=i*lo+j,i*lo+(j+1)%lo,(i+1)*lo+j,(i+1)*lo+(j+1)%lo; t+=([[A,D,C]] if i<la-1 else [])+([[A,B,D]] if i>0 else [])
-        for sx in ((1,-1) if x else (1,)): V.append(d*r+[x*sx,y+y0,z]); N.append(d); U.append(np.repeat(uv[b][None],len(d),0)); F.append(np.array(t)+n); n+=len(d)
+        for sx in ((1,-1) if x and not one else (1,)): V.append(d*r+[x*sx,y+y0,z]); N.append(d); U.append(np.repeat(uv[b][None],len(d),0)); F.append(np.array(t)+n); n+=len(d)
     return dict(q,v=np.concatenate(V).astype(np.float32),n=np.concatenate(N).astype(np.float32),uv=np.concatenate(U).astype(np.float32),f=np.concatenate(F).astype(np.int32))
 def soften(v,tri,Wt,times):
     """soft borders between the bones; loose bits follow what they hang on"""

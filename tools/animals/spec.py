@@ -7,7 +7,7 @@
 #   head, tail, wing: p is the joint; w says what belongs to it: ramps [|x|, y, z, from, to], multiplied together (also: a second place)
 #   thin: 1 if it has thin drawn lines
 #   fix: places on the far side where the computer guessed a colour that the picture does not have: [|x|, y, z, radius, colour, how far off is too far]
-#   plug: gaps in the skin to fill: [|x|, y, z, radius, colour]
+#   plug: gaps in the skin to fill: [|x|, y, z, radius, colour], and a 1 at the end for only that side
 #   seam: grooves between plates of armour: [|x|, y, z, radius, across which direction, where along it]
 #   calm: lumps on the far side to smooth out: [|x|, y, z, radius]
 #   once: things in the middle that must not be mirrored, like a bell: [x, y, z, radius]
