@@ -1,6 +1,7 @@
 // Plays the economy with a sensible but not perfect player and prints when each milestone arrives.
 import * as D from '../src/data.js';
 import { rng, fmt } from '../src/util.js';
+D.SALE.free = false; // the pace only means something with prices
 const { ZONES, EGGS, AXES, MOUNTS, UPS, PETS, RAR, MUTS } = D;
 export function play(seed, hours = 8, log) {
   const r = rng(seed), s = { t: 0, str: 0, cash: 0, axe: 0, mount: -1, up: {}, pets: [], egg: 0, food: 0, em: [], eg: 0, best: -1, zone: 0 }, seen = {};
@@ -12,13 +13,14 @@ export function play(seed, hours = 8, log) {
     while (s.zone < ZONES.length - 1 && s.str >= ZONES[s.zone + 1].req) { s.zone++; mark('zone ' + (s.zone + 1) + ' ' + ZONES[s.zone].name); }
     const Z = ZONES[s.zone], ax = AXES[s.axe], mt = MOUNTS[s.mount], speed = D.SPEED * (mt ? mt.v : 1) * (1 + lv('boots') * 0.04), bag = 2 + lv('bag'), far = s.zone * 46 + 23 + 20;
     pass(far / Math.max(speed, 20) + 2); // travel button out
-    for (let i = 0; i < bag; i++) { let hp = Z.hp; while (hp > 0) { hp -= D.hitDamage(s.str) * (r() < 0.12 ? 2 : 1); s.str += D.swingGain(s.zone, ax, mt); pass(0.55 / ax.sp); } pass(3.6); }
+    const rs = []; // every other time the player walks to a rarer tree nearby
+    for (let i = 0; i < bag; i++) { rs[i] = Math.max(D.pickTree(r()), r() < 0.5 ? D.pickTree(r()) : 0, r() < 0.5 ? D.pickTree(r()) : 0); const T = D.TREES[rs[i]]; let hp = Z.hp * T.hp; while (hp > 0) { hp -= D.hitDamage(s.str) * (r() < 0.12 ? 2 : 1); s.str += D.swingGain(s.zone, ax, mt); pass(0.55 / ax.sp); } pass(3.6); }
     pass(far / (speed * 0.94) + 1.5);
     const got = r() < 0.12 ? Math.ceil(bag / 2) : bag; // sometimes robbed
-    for (let i = 0; i < got; i++) { const f = { z: s.zone, g: r() < D.GIANT_CHANCE, m: r() < (D.MUT_CHANCE + D.HIDDEN_CHANCE) * (1 + lv('shine') * 0.25) * 1.4 ? pickMut() : null }; s.food += D.fruitFood(f); s.fed = (s.fed || 0) + D.fruitFood(f); if (f.g) s.eg = 1; if (f.m && !s.em.includes(f.m)) { s.em.push(f.m); s.em.sort((a, b) => D.MUT[b].x - D.MUT[a].x); } }
+    for (let i = 0; i < got; i++) { const f = { z: s.zone, r: rs[i], g: r() < D.GIANT_CHANCE, m: r() < (D.MUT_CHANCE + D.HIDDEN_CHANCE) * (1 + lv('shine') * 0.25) * 1.4 ? pickMut() : null }; s.food += D.fruitFood(f); s.fed = (s.fed || 0) + D.fruitFood(f); if (f.g) s.eg = 1; if (f.m && !s.em.includes(f.m)) { s.em.push(f.m); s.em.sort((a, b) => D.MUT[b].x - D.MUT[a].x); } }
     grow();
     // hatch once the next stage would take more than about four more runs
-    const per = Z.xp * bag; if (s.egg >= 1 && (EGGS[s.egg].need - s.food) / per > 2.2 || s.egg === D.TOP_EGG) {
+    const per = Z.xp * bag * 2; if (s.egg >= 1 && (EGGS[s.egg].need - s.food) / per > 2.2 || s.egg === D.TOP_EGG) {
       const o = D.odds(s.egg, lv('luck')); let w = r(), k = 0; while (k < D.TOP_RAR && (w -= o[k]) > 0) k++; while (!o[k]) k--;
       const c = PETS.filter((q) => q.r === k), pet = { k: c[Math.floor(r() * c.length)].id, m: s.em, g: s.eg && r() < 0.4 }; s.pets.push(pet); if (k > s.best) { s.best = k; mark('first ' + RAR[k].name); }
       s.egg = 0; s.food = 0; s.em = []; s.eg = 0; pass(9);

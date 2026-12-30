@@ -1,5 +1,8 @@
 // Every number in the game lives here. tools/balance.mjs plays it through.
 import { fmt as xpf } from './util.js';
+/** While free is true, everything in the shops costs nothing. Set it to false to bring all the prices back. */
+export const SALE = { free: true };
+const priced = (list) => list.map((q) => { const full = q.cost; return Object.defineProperty(q, 'cost', { get: () => (SALE.free ? 0 : full), enumerable: true }); });
 export const ZL = 46; // zone length in metres
 const z = (name, fruit, look) => ({ name, fruit, ...look });
 export const ZONES = [
@@ -32,6 +35,13 @@ export const RAR = [
   { name: 'Legendary', c: '#ffb21e', inc: 4600 }, { name: 'Mythic', c: '#ff3f6e', inc: 60000 }, { name: 'Cosmic', c: '#6ff2ff', inc: 9e5 }, { name: 'Primal', c: '#fff0a8', inc: 1.5e7 },
 ];
 export const TOP_RAR = RAR.length - 1;
+/** Every tree has a rarity too: the rarer, the bigger it is and the more XP its fruit gives. It is also tougher, but always worth it.
+    w: how often it grows, size: against a common tree, xp: times the XP, hp: times the health */
+export const TREES = [
+  { w: 58, size: 1, xp: 1, hp: 1 }, { w: 23, size: 1.2, xp: 1.5, hp: 1.2 }, { w: 11, size: 1.4, xp: 2.5, hp: 1.5 }, { w: 5, size: 1.7, xp: 4, hp: 1.9 },
+  { w: 2, size: 2, xp: 8, hp: 2.4 }, { w: 0.7, size: 2.3, xp: 15, hp: 3 }, { w: 0.22, size: 2.6, xp: 30, hp: 3.8 }, { w: 0.08, size: 2.9, xp: 60, hp: 5 },
+];
+export function pickTree(x) { let w = x * TREES.reduce((a, t) => a + t.w, 0), i = 0; while (i < TOP_RAR && (w -= TREES[i].w) >= 0) i++; return i; }
 
 /** egg stages: need = food to reach the NEXT one */
 export const EGGS = ['Speckled', 'Clover', 'Honey', 'Coral', 'Bark', 'Storm', 'Frosted', 'Sugar', 'Ember', 'Geode', 'Moonlit', 'Royal', 'Prism', 'Nebula', 'Solar', 'Lantern', 'Pearl', 'Skyborn', 'Brass', 'Heartwood', 'Eternal']
@@ -61,16 +71,23 @@ export const MUTS = [
   { id: 'choco', name: 'Chocolate', x: 3, w: 0, tint: [0.23, 0.09, 0.035], rim: [0.5, 0.22, 0.09], amt: 0.92, c: '#c98452' }, // Christmas only
 ];
 export const MUT = Object.fromEntries(MUTS.map((m) => [m.id, m]));
+/** a special tree is never a small one: the least rarity a tree has when it carries this mutation */
+export const mutTree = (id) => { const x = MUT[id]?.x || 0; return x > 7 ? 3 : x > 3 ? 2 : x > 0 ? 1 : 0; };
 export const mutMult = (ids) => ids.reduce((a, id) => a + (MUT[id]?.x ?? 1) - 1, 1);
 // special trees: some show it from afar, others only turn out to be special while you chop
 export const MUT_CHANCE = 0.05, HIDDEN_CHANCE = 0.09, GIANT_CHANCE = 0.035;
+/** how many of all trees end up with each rarity, special trees included */
+export function treeOdds(luck = 1, choc = 0) {
+  const all = TREES.reduce((a, t) => a + t.w, 0), base = TREES.map((t) => t.w / all), ms = MUTS.reduce((a, m) => a + m.w, 0), p = (MUT_CHANCE + HIDDEN_CHANCE) * luck * (1 - choc), least = [0, 0, 0, 0]; for (const m of MUTS) least[mutTree(m.id)] += (m.w / ms) * p; least[mutTree('choco')] += choc; least[0] = 1 - least[1] - least[2] - least[3];
+  return base.map((b, r) => least.reduce((a, q, m) => a + q * (r < m ? 0 : r > m ? b : base.slice(0, m + 1).reduce((x, y) => x + y)), 0));
+}
 export const WEATHER = [
   { id: 'rain', name: 'Spring Rain', mut: 'dewy', text: 'Fruit can turn Dewy' }, { id: 'golden', name: 'Golden Hour', mut: 'gold', text: 'Fruit can turn Golden' },
   { id: 'snow', name: 'Snow Flurry', mut: 'frost', text: 'Fruit can turn Frozen' }, { id: 'storm', name: 'Thunderstorm', mut: 'volt', text: 'Lightning charges the trees' },
   { id: 'meteor', name: 'Meteor Shower', mut: 'star', text: 'Falling stars bless the trees' },
 ];
 
-export const AXES = [
+export const AXES = priced([
   { id: 'twig', name: 'Twig Hatchet', cost: 0, x: 1, sp: 1 }, { id: 'stone', name: 'Stone Chopper', cost: 60, x: 1.5, sp: 1.05 }, { id: 'copper', name: 'Copper Axe', cost: 700, x: 2.2, sp: 1.1 },
   { id: 'iron', name: 'Iron Splitter', cost: 6500, x: 3.2, sp: 1.15 }, { id: 'steel', name: 'Woodsman Steel', cost: 6e4, x: 4.6, sp: 1.2 }, { id: 'honey', name: 'Honeycomb Axe', cost: 5.5e5, x: 6.5, sp: 1.25 },
   { id: 'frost', name: 'Frostbite', cost: 5e6, x: 9, sp: 1.3 }, { id: 'candy', name: 'Candy Cleaver', cost: 4.5e7, x: 13, sp: 1.35 }, { id: 'clover', name: 'Cloverwood Axe', cost: 1.3e8, x: 15, sp: 1.35, rar: 3, twice: 0.1, text: '10% chance to collect double fruit' },
@@ -78,20 +95,20 @@ export const AXES = [
   { id: 'maple', name: 'Maplewood Axe', cost: 1.2e9, x: 22, sp: 1.42, rar: 3, crit: 2, text: 'Twice as many Crits' },
   { id: 'crystal', name: 'Crystal Edge', cost: 3.6e9, x: 26, sp: 1.45 }, { id: 'star', name: 'Starfall', cost: 3.2e10, x: 38, sp: 1.5 }, { id: 'lantern', name: 'Lantern Cleaver', cost: 3e11, x: 60, sp: 1.6 },
   { id: 'pearl', name: 'Pearl Edge', cost: 2.4e12, x: 90, sp: 1.62 }, { id: 'feather', name: 'Skyfeather', cost: 1.5e13, x: 135, sp: 1.66 }, { id: 'gear', name: 'Gearbiter', cost: 5e13, x: 200, sp: 1.7 }, { id: 'root', name: 'Worldroot Axe', cost: 2e14, x: 320, sp: 1.75 },
-];
+]);
 /** saves from before the wood axes only hold a number, which counted along this list */
 const OLD_AXES = ['twig', 'stone', 'copper', 'iron', 'steel', 'honey', 'frost', 'candy', 'ember', 'crystal', 'star', 'lantern', 'pearl', 'feather', 'gear', 'root'];
 export const axeAt = (id) => AXES.findIndex((a) => a.id === id), oldAxe = (i) => axeAt(OLD_AXES[Math.min(i, OLD_AXES.length - 1)]);
-export const BATS = [
+export const BATS = priced([
   { id: 'stick', name: 'Knobbly Stick', cost: 0, pow: 1, cd: 1.1, reach: 2.5 }, { id: 'pan', name: 'Frying Pan', cost: 900, pow: 1.3, cd: 1, reach: 2.6 }, { id: 'bat', name: 'Slugger Bat', cost: 3e4, pow: 1.6, cd: 0.9, reach: 2.8 },
   { id: 'fish', name: 'Frozen Fish', cost: 1.5e6, pow: 2, cd: 0.85, reach: 3 }, { id: 'pop', name: 'Giant Lollipop', cost: 9e7, pow: 2.5, cd: 0.8, reach: 3.2 }, { id: 'comet', name: 'Comet Hammer', cost: 8e9, pow: 3.4, cd: 0.75, reach: 3.5 },
-];
-export const MOUNTS = [
+]);
+export const MOUNTS = priced([
   { id: 'goat', name: 'Hill Goat', cost: 1500, x: 1.5, v: 1.15 }, { id: 'boar', name: 'Mud Boar', cost: 2.2e4, x: 2, v: 1.2 }, { id: 'ostrich', name: 'Dash Ostrich', cost: 2.6e5, x: 2.8, v: 1.32 },
   { id: 'stag', name: 'Moss Stag', cost: 3e6, x: 4, v: 1.36 }, { id: 'bear', name: 'Honey Bear', cost: 3e7, x: 6, v: 1.38 }, { id: 'wolf', name: 'Frost Wolf', cost: 3e8, x: 9, v: 1.5 },
   { id: 'rhino', name: 'Canyon Rhino', cost: 3e9, x: 14, v: 1.5 }, { id: 'tiger', name: 'Ember Tiger', cost: 2.8e10, x: 22, v: 1.62 }, { id: 'griffin', name: 'Dawn Griffin', cost: 2.6e11, x: 35, v: 1.75 }, { id: 'dragon', name: 'Star Dragon', cost: 2.4e12, x: 60, v: 1.9 },
   { id: 'reef', name: 'Reef Turtle', cost: 1e13, x: 100, v: 1.92 }, { id: 'pegasus', name: 'Cloud Pegasus', cost: 4.5e13, x: 170, v: 2.05 }, { id: 'clock', name: 'Clockwork Bear', cost: 1.3e14, x: 280, v: 2.1 },
-];
+]);
 const up = (id, name, text, base, grow, max) => ({ id, name, text, base, grow, max });
 /** the Nest Warmer: a stove that gives the egg XP every second. Level 0 is the straw alone */
 const WARM = [40, 420, 3900, 3.6e4, 3.3e5, 3e6, 2.7e7, 2.4e8, 2.2e9, 1.9e10, 1.8e11, 1.4e12, 9e12, 3e13, 8e13, 1.6e14];
@@ -103,8 +120,8 @@ export const UPS = [
   up('boots', 'Runner Boots', (l) => `Run ${l * 4}% faster`, 250, 6.5, 8), up('trap', 'Trap Pouch', (l) => `Hold ${3 + l * 2} bear traps`, 400, 7, 4),
 ];
 export const UP = Object.fromEntries(UPS.map((u) => [u.id, u]));
-export const upCost = (u, l) => (u.cost ? u.cost(l) : Math.round(u.base * u.grow ** l));
-export const trapCost = (zone) => Math.round(15 * 4.2 ** zone);
+export const upCost = (u, l) => (SALE.free ? 0 : u.cost ? u.cost(l) : Math.round(u.base * u.grow ** l));
+export const trapCost = (zone) => SALE.free ? 0 : Math.round(15 * 4.2 ** zone);
 
 const p = (id, name, r, x = 1) => ({ id, name, r, x });
 export const PETS = [
@@ -133,16 +150,17 @@ export const xmasByDate = (d = new Date()) => d.getMonth() === 11 || (d.getMonth
 export const xmasOn = (set, d) => (set.xmas === 'on' ? true : set.xmas === 'off' ? false : xmasByDate(d));
 export const xmasDays = (d = new Date()) => Math.max(1, Math.ceil((new Date(d.getFullYear() + (d.getMonth() === 11 ? 1 : 0), 0, 8) - d) / 864e5));
 export const XBOOST = 1.25, CHOC = { tree: 0.08, fruit: 3, giant: 8, gift: 5 };
-export const XITEMS = [
+export const XITEMS = priced([
   { id: 'hat', name: 'Santa Hat', cost: 15, text: 'A warm red hat to wear' }, { id: 'gift', name: 'Gift Box', cost: 20, many: 1, text: 'One of 4 Christmas pets, made to match your best pet' },
   { id: 'cane', name: 'Candy Cane', cost: 30, text: 'Always bonks 25% harder than your best bonker' }, { id: 'house', name: 'Gingerbread House', cost: 50, text: 'Turns your cottage into a sweet one' },
   { id: 'holly', name: 'Holly Axe', cost: 70, text: 'Always 25% stronger than your best axe' }, { id: 'yule', name: 'Yule Reindeer', cost: 100, text: 'Always 25% stronger than your best mount, and faster' },
-];
+]);
 
 export const START_CASH = 0;
 export const hitDamage = (str) => 5 + str;
 export const swingGain = (zone, axe, mount) => ZONES[zone].gain * axe.x * (mount ? mount.x : 1);
-export const fruitFood = (f) => ZONES[f.z].xp * (f.g ? 5 : 1) * (f.m ? 1 + (MUT[f.m].x - 1) * 0.35 : 1);
+/** f: { z: zone, m: mutation, g: giant, r: rarity of the tree it grew on } */
+export const fruitFood = (f) => ZONES[f.z].xp * TREES[f.r || 0].xp * (f.g ? 5 : 1) * (f.m ? 1 + (MUT[f.m].x - 1) * 0.35 : 1);
 export const OFFLINE = { rate: 0.5, cap: 8 * 3600, egg: 3600 }; // the egg stays warm for the first hour
 export const SPEED = 8.6;
 

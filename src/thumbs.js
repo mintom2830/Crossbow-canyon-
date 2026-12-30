@@ -8,7 +8,7 @@ import { axeCard } from './axes.js';
 import { animalCard } from './animals.js';
 import { petCard, petTint } from './pets.js';
 import { eggGeo } from './egg.js';
-import { fruitGeo } from './flora.js';
+import { fruitGeo, treeGeo } from './flora.js';
 import { MUT, PET } from './data.js';
 import { giftGeo, houseGeo } from './xmas.js';
 let r, sc, cam, env; const cache = new Map(), jobs = [];
@@ -16,7 +16,7 @@ function init() { r = new T.WebGLRenderer({ alpha: true, antialias: true, preser
 function build(kind, id, mut) {
   const m = mut ? mutMat(MUT[mut]) : solid; if (kind === 'pet') { const c = critter(id, m); c.update(0.016, 2.2, 0); return [c.mesh, 0.45, 0.16]; }
   if (kind === 'bat') { const o = new T.Group(), q = new T.Mesh(batGeo(id), m); q.rotation.set(0, -Math.PI / 2, 0); o.add(q); q.position.x = 0.32; const w = new T.Group(); w.add(o); o.rotation.z = -2.2; return [w, 0.35, 0.05]; }
-  if (kind === 'gift') return [new T.Mesh(giftGeo(+id), m), 0.5, 0.28]; if (kind === 'house') return [new T.Mesh(houseGeo(true), m), 0.45, 0.16]; if (kind === 'egg') return [new T.Mesh(eggGeo(+id), m), 0.4, 0.12]; if (kind === 'fruit') return [new T.Mesh(fruitGeo(+id), m), 0.4, 0.2]; if (kind === 'me') { const v = villager(id), a = new Anim(v); for (let i = 0; i < 30; i++) a.update(0.03, { speed: 0, swing: -1, bonk: -1, lift: -1 }); return [v.mesh, 0.4, 0.06]; }
+  if (kind === 'tree') return [new T.Mesh(treeGeo(+id, 0).full, m), 0.4, 0.05]; if (kind === 'gift') return [new T.Mesh(giftGeo(+id), m), 0.5, 0.28]; if (kind === 'house') return [new T.Mesh(houseGeo(true), m), 0.45, 0.16]; if (kind === 'egg') return [new T.Mesh(eggGeo(+id), m), 0.4, 0.12]; if (kind === 'fruit') return [new T.Mesh(fruitGeo(+id), m), 0.4, 0.2]; if (kind === 'me') { const v = villager(id), a = new Anim(v); for (let i = 0; i < 30; i++) a.update(0.03, { speed: 0, swing: -1, bonk: -1, lift: -1 }); return [v.mesh, 0.4, 0.06]; }
 }
 let cur = 0; const DPR = Math.min(3, Math.max(1.5, globalThis.devicePixelRatio || 1)), SIZE = { card: Math.round(96 * DPR), show: Math.round(212 * Math.min(2.5, DPR)) };
 function shoot(kind, id, mut, big) {

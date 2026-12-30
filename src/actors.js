@@ -25,7 +25,7 @@ export class Actor {
   get busy() { return this.stun > 0 || this.trapped > 0; }
   pos(h = 0) { return new T.Vector3(this.x, this.y + h, this.z); }
   seat() { return this.mount ? this.mount.info.seat - 0.5 : 0; }
-  give(f, from) { const m = new T.Mesh(fruitGeo(f.z), mutMat(f.m && MUT[f.m])); m.castShadow = true; m.scale.setScalar(f.g ? 1.15 : 0.72); this.scene.add(m); m.position.copy(from || this.pos(2.4)); this.stack.push({ f, m, x: m.position.x, y: m.position.y, z: m.position.z, vx: 0, vz: 0, t: 0 }); }
+  give(f, from) { const m = new T.Mesh(fruitGeo(f.z), mutMat(f.m && MUT[f.m])); m.castShadow = true; m.scale.setScalar((f.g ? 1.15 : 0.72) * (1 + (f.r || 0) * 0.05)); this.scene.add(m); m.position.copy(from || this.pos(2.4)); this.stack.push({ f, m, x: m.position.x, y: m.position.y, z: m.position.z, vx: 0, vz: 0, t: 0 }); }
   shed() { const s = this.stack.pop(); if (s) this.scene.remove(s.m); return s; }
   knock(dx, dz, pow) { this.stun = 1.35 + pow * 0.25; this.vx = dx * (5 + pow * 3.2); this.vz = dz * (5 + pow * 3.2); this.vy = 4.6 + pow * 1.3; this.ground = false; this.spinV = (R() < 0.5 ? -1 : 1) * (7 + pow * 2); this.kd = Math.atan2(dx, dz); this.swing = this.bonk = this.lift = -1; this.land = 0; }
   /** mx,mz desired direction (0..1), sp top speed */
@@ -34,7 +34,7 @@ export class Actor {
     if (this.stun > 0) { this.stun -= dt; if (this.ground) { this.vx = damp(this.vx, 0, 5, dt); this.vz = damp(this.vz, 0, 5, dt); } if (this.stun <= 0) { this.safe = 2.6; this.spin = 0; } }
     else { const k = this.ground ? acc : 3.5; this.vx = damp(this.vx, mx * sp, k, dt); this.vz = damp(this.vz, mz * sp, k, dt); }
     this.x += this.vx * dt; this.z += this.vz * dt; const r = this.mount ? 0.62 : 0.4;
-    for (const t of trees) { const dx = this.x - t.x, dz = this.z - t.z; if (dx > 2 || dx < -2 || dz > 2 || dz < -2) continue; const d = Math.hypot(dx, dz), m = r + t.r * 0.95; if (d < m && d > 1e-4) { this.x = t.x + (dx / d) * m; this.z = t.z + (dz / d) * m; } }
+    for (const t of trees) { const dx = this.x - t.x, dz = this.z - t.z; const m = r + t.r * 0.95; if (dx > m || dx < -m || dz > m || dz < -m) continue; const d = Math.hypot(dx, dz); if (d < m && d > 1e-4) { this.x = t.x + (dx / d) * m; this.z = t.z + (dz / d) * m; } }
     if (this.z < 0) { const k = Math.min(ROCKS.length - 1, Math.floor(-this.z / ZL)); for (const s of ROCKS[k]) { const dx = this.x - s.x, dz = this.z - s.z, m = s.r + r; if (Math.abs(dx) > m || Math.abs(dz) > m) continue; const d = Math.hypot(dx, dz); if (d < m && d > 1e-4) { this.x = s.x + (dx / d) * m; this.z = s.z + (dz / d) * m; } } }
     this.x = clamp(this.x, -HALF + 0.4, HALF - 0.4); if (this.z > 0) solids(this, r); this.z = clamp(this.z, gateZ, 98); for (const s of [-4.6, 4.6]) { const gz = Math.round(this.z / ZL) * ZL; if (gz <= 0 && Math.abs(this.z - gz) < 0.95) { const gx = pathX(gz) + s, dx = this.x - gx, dz = this.z - gz, d = Math.hypot(dx, dz); if (d < 0.95 && d > 1e-3) { this.x = gx + (dx / d) * 0.95; this.z = gz + (dz / d) * 0.95; } } }
     const gy = floorAt(this.x, this.z); this.vy -= 24 * dt; this.y += this.vy * dt; if (this.y <= gy || (this.ground && this.vy <= 0 && this.y - gy < 0.45)) { if (!this.ground && this.vy < -4) { this.sqv -= clamp(-this.vy * 0.35, 1, 4.5); this.landed = -this.vy; if (this.stun > 0) this.vy *= -0.35; } this.y = gy; if (this.vy < 0) this.vy = 0; this.ground = true; } else this.ground = false;

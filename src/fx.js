@@ -35,7 +35,7 @@ export function makeFx(scene, layer) {
     spark(p, n, c, o = {}) { const to = o.to || O0; for (let i = 0; i < n; i++) { cc.set(Array.isArray(c) ? c[i % c.length] : c); const a = R() * TAU, u = R.s(1), s = (o.sp ?? 4) * R.r(0.3, 1), h = Math.sqrt(1 - u * u); puff({ x: p.x + R.s(o.r || 0.1), y: p.y + R.s(o.r || 0.1), z: p.z + R.s(o.r || 0.1), vx: Math.cos(a) * h * s + to.x * 1.8, vy: u * s + (o.up ?? 1.5) + to.y * 1.8, vz: Math.sin(a) * h * s + to.z * 1.8, s: (o.size ?? 0.17) * R.r(0.6, 1.5), gr: -0.3, l: R.r(0.5, 1.1) * (o.life ?? 0.9), m: o.grav ?? 4, r: cc.r * 2, g: cc.g * 2, b: cc.b * 2, a: 1, k: o.k ?? 2, w: R.s(4), drag: 1.4 }); } },
     ring(p, c, size = 3, life = 0.55, y = 0.1) { const m = rings[ri]; ri = (ri + 1) % rings.length; m.position.set(p.x, p.y + y, p.z); m.material.color.set(c); m.visible = true; m.userData = { l: life, t: life, s: size }; },
     beam(i, p, c, r, h, a) { const m = beams[i]; if (!a) { m.visible = false; return; } m.visible = true; m.position.copy(p); m.scale.set(r, h, r); m.material.uniforms.c.value.set(c); m.material.uniforms.a.value = a; },
-    text(p, s, cls = '', life = 1) { const k = L[li]; li = (li + 1) % L.length; k.e.textContent = s; k.e.className = 'pop ' + cls; k.l = k.t = life; k.x = p.x + R.s(0.25); k.y = p.y; k.z = p.z + R.s(0.25); k.vx = R.s(0.5); },
+    text(p, s, cls = '', life = 1, c = '') { const k = L[li]; k.e.style.color = c; li = (li + 1) % L.length; k.e.textContent = s; k.e.className = 'pop ' + cls; k.l = k.t = life; k.x = p.x + R.s(0.25); k.y = p.y; k.z = p.z + R.s(0.25); k.vx = R.s(0.5); },
     update(dt, cam, w, h) {
       this.washed.t += dt;
       shake = Math.max(0, shake - dt * (1.6 + shake * 4)); let any = false;
