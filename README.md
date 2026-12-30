@@ -35,7 +35,24 @@ Bucky the beaver runs it and his dog Scout lives in front of it (`src/folk.js`).
 
 Every hit carves a real bite out of the trunk, at the height you aim at in first person, and you can see the rings of the wood inside. Some trees hide a surprise: cut about a third of the way through and they burst open as golden, candy and so on, with fruit to match. Every player meets a golden tree early on (about the 2nd they chop), then a candy one (about the 5th).
 
+Every tree also has a rarity. The rarer it is, the bigger it grows and the more XP its fruit gives. It takes more chopping too, but always pays off:
+
+| Rarity | Size | XP | Health | Chance |
+|---|---|---|---|---|
+| Common | x1 | x1 | x1 | 58% |
+| Uncommon | x1.2 | x1.5 | x1.2 | 23% |
+| Rare | x1.4 | x2.5 | x1.5 | 11% |
+| Epic | x1.7 | x4 | x1.9 | 5% |
+| Legendary | x2 | x8 | x2.4 | 2% |
+| Mythic | x2.3 | x15 | x3 | 0.7% |
+| Cosmic | x2.6 | x30 | x3.8 | 0.22% |
+| Primal | x2.9 | x60 | x5 | 0.08% |
+
+Special trees (golden, candy and so on) are at least Uncommon, Rare or Epic, so rare trees are a little more common than the table says. Uncommon and better trees carry a sign, and rivals leave Epic and better ones to you. **Index > Trees** shows the real chances. The table is `TREES` in `src/data.js`.
+
 ## Axes
+
+**Everything is free for now.** Axes, animals, bonkers, upgrades, bear traps and the Christmas shelf cost nothing. To bring all the prices back, set `free` to `false` in `SALE` at the top of `src/data.js` and build again. Strength still opens the zones.
 
 There are 18 axes in the Timber Store and the Holly Axe in the Christmas Shop. Each one is a 3D shape made from its picture, with its own aura: a glow that hugs the axe, small things that drift off it (leaves, snowflakes, embers, stars, bubbles) and a burst when it hits a tree. You can go back to any axe you own.
 

@@ -44,7 +44,7 @@ export function patch(m, { frag = '', head = '', fragHead = '', vert = '', unifo
     s.fragmentShader = FH + fragHead + s.fragmentShader
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
         if(uOwn>.5&&vAux.y>.001){ float k=smoothstep(.55,1.5,distance(vW,cameraPosition)); if(k<.999&&k<=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))) discard; }
-        if(uDither>.5){ vec3 a=cameraPosition, b=uFocus-a; float t=dot(vW-a,b)/dot(b,b); if(t<.93){ float d=length(vW-a-b*clamp(t,0.,1.)); float k=smoothstep(.75,1.75,d/(.35+.65*clamp(t,0.,1.))+max(0.,t-.75)*3.); k=max(k,.12); k=min(k,smoothstep(1.2,3.6,length(vW-a))); if(uDither>1.5) k=max(k,1.-smoothstep(-.3,.4,vW.y-uFocus.y)); float n=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); if(n>k) discard; } }`)
+        if(uDither>.5){ vec3 a=cameraPosition, b=uFocus-a; float t=dot(vW-a,b)/dot(b,b); if(t<.93){ float d=length(vW-a-b*clamp(t,0.,1.)); float k=smoothstep(.75,1.75,d/(.35+.65*clamp(t,0.,1.))+max(0.,t-.75)*3.); k=max(k,.12); float L=uOwn>.5||uDither>1.5?6.:max(6.,length(b)); k=min(k,smoothstep(.2*L,.6*L,length(vW-a))); if(uDither>1.5) k=max(k,1.-smoothstep(-.3,.4,vW.y-uFocus.y)); float n=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); if(n>k) discard; } }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         float glow=vAux.x; vec3 addE=vec3(0.); float snowK=1.; float cutK=0.;
         ${frag}
