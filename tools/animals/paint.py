@@ -205,7 +205,14 @@ def paint(k,mirror=True):
     # colours of what is not in the picture follow the part that is
     ref=w1>.8; A,Bb=lab(c0[ref]),lab(c1[ref]); L0=lab(c0); 
     for ch in range(3): qs=np.linspace(.02,.98,25); x=np.maximum.accumulate(np.quantile(A[:,ch],qs)+np.arange(25)*1e-4); L0[:,ch]+=(np.interp(L0[:,ch],x,np.quantile(Bb[:,ch],qs))-L0[:,ch])*(.55 if ch==0 else .5)
-    base=heal(k,L0,P,v); wm_=wm_*(1-w1); w0=np.clip(1-w1-wm_,0,1); c=(c1*w1[:,None]+cm*wm_[:,None]+base*w0[:,None])/(w1+wm_+w0)[:,None]
+    base=heal(k,L0,P,v); wm_=wm_*(1-w1); w0=np.clip(1-w1-wm_,0,1)
+    # wings and fans are thin: their back shows the same pattern as their front
+    for x_,y_,z_,r_,far in SPEC.get(k,{}).get('sheet',[]):
+        Q=np.stack([np.abs(P[:,0]),P[:,1]-np.quantile(v[:,1],.002),P[:,2]],1); d=np.linalg.norm(Q-[x_,y_,z_],axis=1); a=np.where((d<r_*1.1)&(w1+wm_>.8))[0]; b=np.where((d<r_)&(w0>.02))[0]
+        if not len(a) or not len(b): continue
+        e,j=KD(P[a]).query(P[b],k=8,workers=2); u=np.exp(-(e**2-e[:,:1]**2)/.006**2); u/=u.sum(1,keepdims=True); g=((c1[a]*w1[a,None]+cm[a]*wm_[a,None])/(w1+wm_)[a,None])[j]; g=(g*u[...,None]).sum(1)*.86; o=(Nn[a][j[:,0]]*Nn[b]).sum(1)
+        t=np.clip((far-e[:,0])/(far*.35),0,1)*np.clip((r_-d[b])/(r_*.12),0,1)*np.clip((.75-o)/.4,0,1); base[b]=base[b]*(1-t[:,None])+g*t[:,None]
+    c=(c1*w1[:,None]+cm*wm_[:,None]+base*w0[:,None])/(w1+wm_+w0)[:,None]
     if 'last' in SPEC.get(k,{}): c=heal(k,lab(c),P,v,('last',))
     img=np.zeros((S,S,3),np.float32); img[ok]=c; mk=ok.astype(np.uint8)
     for _ in range(12):

@@ -9,6 +9,7 @@
 #   twin: 1 if the far half of the face should be the near half, mirrored (it is, unless it says 0)
 #   last: like fix, but on top of everything, also where the picture itself was painted on, and with x as it is (left is -, right is +)
 #   neck: the head above this height has its own symmetry (heads often look a little to one side)     cam: where the picture was seen from (degrees), if it is not found by itself
+#   sheet: thin parts like wings, painted on the back like on the front: [|x|, y, z, radius, how thick]
 #   tuck: parts of the raw shape to push in, like a second tail: everything inside a box ends up inside a ball: ([x, y, z, radius], [(axis, limit, 1 above or 0 below),...])
 #   fix, once, plug, calm, lit, thin: as in spec.py
 import numpy as np
@@ -24,16 +25,18 @@ SPEC=dict(
  ram=dict(size=1.25,head=dict(p=[0,.48,.08],w=[[0,1,0,.42,.52]]),tail=dict(p=[0,.32,-.28],w=[[0,0,-1,.27,.33],[0,-1,0,-.52,-.48]]),ear=dict(p=[.26,.68,.2],w=[[1,0,0,.26,.32],[0,1,0,.6,.64],[0,-1,0,-.75,-.72],[0,0,1,.12,.16]]),fix=[[0,.55,-.15,.4,'#c9b0e4',14],[.42,.72,.02,.14,'#806ce0',22]]),
  otter=dict(size=1.2,neck=.5,head=dict(p=[0,.5,-.02],w=[[0,1,0,.47,.56]]),tail=dict(p=[-.25,.12,-.12],w=[[1,0,0,.27,.34],[0,0,-1,-.02,.06],[0,-1,0,-.4,-.35]]),ear=dict(p=[.33,.7,-.02],w=[[1,0,0,.33,.38],[0,1,0,.52,.58]]),
   tuck=[([.08,.2,0,.27],[(0,.1,1),(2,.03,0),(1,.45,0)])],fix=[[0,.6,-.2,.44,'#8f5836',10],[.3,.2,-.15,.34,'#6b3f2a',9],[.34,.3,.12,.2,'#85502f',10],[0,.05,-.15,.16,'#6b3f2a',9]]),
- peacock=dict(size=1.45),
+ peacock=dict(size=1.45,flap=.35,sheet=[[0,.45,-.25,.55,.09]],fix=[[0,.62,.1,.22,'#2458c8',20],[0,.3,-.3,.42,'#1f7a3a',16]],
+  head=dict(p=[0,.45,.24],w=[[0,1,0,.42,.54],[0,0,1,0,.06]]),tail=dict(p=[0,.2,.02],w=[[0,-.5556,-1,-.2,-.16],[0,1,0,.1,.3]]),wing=dict(p=[.12,.38,.24],w=[[1,0,0,.12,.17],[0,1,0,.17,.21],[0,-1,0,-.44,-.4],[0,0,1,.1,.16]])),
  bear=dict(size=1.2,head=dict(p=[0,.42,.06],w=[[0,1,0,.37,.46],[0,0,1,-.2,-.12]]),tail=dict(p=[0,.3,-.3],w=[[0,0,-1,.3,.36]]),ear=dict(p=[.27,.82,.08],w=[[1,1,0,1.02,1.12]])),
  pup=dict(size=1.15,twin=0,neck=.42,head=dict(p=[0,.4,.05],w=[[0,1,0,.38,.48],[0,0,1,-.2,-.12]],also=[[[1,0,0,.2,.25],[0,1,0,.28,.33],[0,0,1,-.1,-.02]]]),tail=dict(p=[-.03,.2,-.28],w=[[0,0,-1,.29,.35]]),ear=dict(p=[.22,.72,.1],w=[[1,0,0,.22,.3],[0,1,0,.28,.32]]),
   last=[[.165,.575,.3,.055,'#eeb765',18]],fix=[[.3,.55,.08,.16,'#a8551f',22],[0,.75,-.12,.15,'#e6ae58',18]]),
  hog=dict(size=1.05,tri=9500,head=dict(p=[0,.36,.12],w=[[0,1,0,.27,.4],[0,0,1,.08,.24]]),tail=dict(p=[0,.3,-.3],w=[[0,0,-1,.6,.7]]),ear=dict(p=[.28,.6,.22],w=[[1,0,0,.28,.32],[0,1,0,.58,.62],[0,0,1,.1,.14]])),
  sheep=dict(size=1.15,tri=6500,head=dict(p=[0,.38,.06],w=[[0,1,0,.31,.39],[0,0,1,-.24,-.2]]),tail=dict(p=[0,.27,-.18],w=[[0,0,-1,.2,.25],[0,-1,0,-.36,-.33]]),ear=dict(p=[.3,.58,.12],w=[[1,0,0,.3,.36],[0,1,0,.34,.38]]),plug=[[0,.42,-.13,.05,'#d8c8b0']],fix=[[0,.5,-.15,.5,'#ecd9bd',7]]),
  duck=dict(size=1.1,flap=.5,head=dict(p=[0,.42,.08],w=[[0,1,0,.4,.47],[0,0,1,-.24,-.18]]),tail=dict(p=[0,.3,-.25],w=[[0,0,-1,.26,.36],[0,-1,0,-.48,-.45]]),wing=dict(p=[.24,.37,.14],w=[[1,0,0,.235,.275],[0,1,0,.16,.2],[0,-1,0,-.42,-.38],[0,0,-1,-.24,-.18]]),fix=[[0,.65,-.15,.42,'#8fd3b0',12]]),
- fox=dict(size=1.2),
- squirrel=dict(size=1.2),
- penguin=dict(size=1.15),
+ fox=dict(size=1.15,head=dict(p=[0,.32,.2],w=[[0,1,0,.28,.35],[0,0,1,.03,.09]]),tail=dict(p=[0,.2,-.07],w=[[0,0,-1,.06,.13]]),ear=dict(p=[.16,.56,.18],w=[[1,1,0,.75,.86],[0,1,0,.5,.57]])),
+ squirrel=dict(size=1.2,twin=0,neck=.4,head=dict(p=[.03,.38,.15],w=[[0,1,0,.35,.42],[0,0,1,.02,.07]]),tail=dict(p=[-.08,.08,-.1],w=[[0,0,-1,.04,.1]],also=[[[0,0,-1,-.03,.02],[0,1,0,.3,.36]]]),ear=dict(p=[.22,.74,.12],w=[[1,0,0,.1,.18],[0,1,0,.71,.79],[0,0,1,.03,.07]]),
+  fix=[[.12,.14,-.36,.24,'#c98148',13],[.3,.45,.18,.17,'#a04f22',20],[0,.5,.08,.2,'#8c4420',14]]),
+ penguin=dict(size=1.15,twin=0,neck=.43,flap=.55,head=dict(p=[0,.43,0],w=[[0,1,0,.4,.48]]),tail=dict(p=[0,.12,-.18],w=[[0,0,-1,.19,.26],[0,-1,0,-.3,-.22]]),wing=dict(p=[.26,.41,.03],w=[[1,0,0,.25,.31],[0,-1,0,-.485,-.455],[0,1,0,.17,.22]]),fix=[[0,.6,-.12,.5,'#3b55a4',9],[0,.25,-.17,.26,'#34509c',9]]),
  panda=dict(size=1.2),
  redpanda=dict(size=1.2),
  turtle=dict(size=1.0),
