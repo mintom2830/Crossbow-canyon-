@@ -8,6 +8,9 @@ import { treeGeo, fruitGeo, scenery, starShape } from './flora.js';
 import { nestGeo } from './egg.js';
 import { rng, noise, clamp, TAU, fmt } from './util.js';
 export const PADS = Array.from({ length: 14 }, (_, i) => [(i % 7) * 2.65 - 7.95, i < 7 ? 0.1 : -3.1]); PADS.sort((a, b) => b[1] - a[1] || Math.abs(a[0]) - Math.abs(b[0]));
+// the log that you lift to get stronger; yours is a thing of its own, because it goes up with your hands
+const logOn = (M, y = 0, z = 0) => { M.add(cyl(0.15, 0.16, 1.9, 12), ['#6b4426', '#a06b3e'], { p: [0, y, z], r: [0, 0, Math.PI / 2] }); for (const s of [-1, 1]) { M.add(cyl(0.125, 0.125, 0.02, 12), '#f0cf98', { p: [s * 0.955, y, z], r: [0, 0, Math.PI / 2] }); M.add(cyl(0.165, 0.165, 0.09, 12), '#d8573f', { p: [s * 0.42, y, z], r: [0, 0, Math.PI / 2] }); } };
+export const logGeo = () => { const M = new Mesher(); logOn(M); return M.geo(); };
 export const NEST = [0, 5.4], LIFT = [7.2, 5.6];
 export const COLORS = ['#ffb21e', '#e0483a', '#2f8fd8', '#9a5fd6', '#30b3a6', '#ee6aa0'];
 const plank = (a, b, seed = 0) => (x, y, z) => { const k = Math.floor((x + 50) / 0.62), n = noise(k * 7.3 + seed, z * 0.8) * 0.6 + noise(k * 3.1, z * 6) * 0.4; return mixc(col(a), col(b), clamp(n * 1.1 + (k % 3) * 0.08)); };
@@ -27,7 +30,7 @@ export function makeVillage(scene) {
     // pet pads
     for (const [x, z] of PADS) { M.add(cyl(1.02, 1.12, 0.16, 28), '#fff2d6', { p: [x, 0.33, z] }); M.add(cyl(0.86, 0.86, 0.05, 28), C, { p: [x, 0.42, z] }); M.add(torus(0.86, 0.045, 6, 30), '#ffffff', { p: [x, 0.43, z], r: [Math.PI / 2, 0, 0], glow: 0.1 }); }
     // strength log
-    M.at([LIFT[0], 0.27, LIFT[1]], 0, 1, () => { M.add(cyl(1.5, 1.6, 0.08, 30), '#d8573f', { p: [0, 0.05, 0] }); M.add(torus(1.42, 0.05, 6, 36), '#fff2d6', { p: [0, 0.1, 0], r: [Math.PI / 2, 0, 0] }); for (const s of [-1, 1]) M.add(cyl(0.1, 0.13, 0.62, 8), '#8a5a34', { p: [s * 0.75, 0.32, 0.78] }); });
+    M.at([LIFT[0], 0.27, LIFT[1]], 0, 1, () => { M.add(cyl(1.5, 1.6, 0.08, 30), '#d8573f', { p: [0, 0.05, 0] }); M.add(torus(1.42, 0.05, 6, 36), '#fff2d6', { p: [0, 0.1, 0], r: [Math.PI / 2, 0, 0] }); for (const s of [-1, 1]) M.add(cyl(0.1, 0.13, 0.62, 8), '#8a5a34', { p: [s * 0.75, 0.32, 0.78] }); if (i) logOn(M, 0.75, 0.78); });
     // post with name board
     M.add(cyl(0.12, 0.14, 2.5, 8), ['#8a5a34', '#b98452'], { p: [-6.8, 1.4, 9.4] }); M.add(cyl(0.12, 0.14, 2.5, 8), ['#8a5a34', '#b98452'], { p: [-4.4, 1.4, 9.4] }); M.add(box(3.4, 1.1, 0.16, 0.08), '#a86f3e', { p: [-5.6, 2.35, 9.42] }); M.add(box(3.15, 0.86, 0.1, 0.06), ['#c98d55', '#e2ad72'], { p: [-5.6, 2.35, 9.5] });
     const m = shad(new T.Mesh(M.geo(), snowy)); m.position.set(p.x, y0, p.z); m.rotation.y = p.ry; const n = shad(new T.Mesh(nestGeo(), snowy)), [nx, nz] = plotW(i, ...NEST); n.position.set(nx, y0 + 0.26, nz); nests.push({ x: nx, y: y0 + 0.26 + 0.66, z: nz }); const s = sign(3.1, 0.84, () => {}); const [sx, sz] = plotW(i, -5.6, 9.57); s.position.set(sx, y0 + 2.35, sz); s.rotation.y = p.ry; scene.add(s); signs.push(s);

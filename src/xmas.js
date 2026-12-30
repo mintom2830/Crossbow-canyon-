@@ -72,7 +72,7 @@ export function makeXmas({ scene, G, S, fx, hooks, trees, walls }) {
     ate(f, p) { if (f.m === 'choco') X.earn(f.g ? CHOC.giant : CHOC.fruit, p); },
     buy(id) {
       const q = XITEMS.find((i) => i.id === id); if (!q || !G.xmas || E.c < q.cost || (!q.many && owns(id))) { play('no'); return false; }
-      if (id === 'gift') { if (P.stack.length) { hooks.toast('Drop your fruit at the nest first.', 'bad'); play('no'); return false; } if (G.hatch || P.busy) return false; E.c -= q.cost; hooks.close(); X.gift(); return true; }
+      if (id === 'gift') { if (P.stack.length) { hooks.toast('Drop your fruit at the nest first.', 'bad'); play('no'); return false; } if (G.hatch) return false; if (P.busy) { hooks.toast(P.trapped ? 'Get out of the trap first.' : 'Get back on your feet first.', 'bad'); play('no'); return false; } E.c -= q.cost; hooks.close(); X.gift(); return true; }
       E.c -= q.cost; E.own[id] = 1; X.use(id, true); play('buy'); fx.spark(P.pos(1.4), 30, ['#ff5f5f', '#ffffff', '#7fe08a'], { sp: 5 }); hooks.save(); return true;
     },
     use(id, v) { if (!owns(id)) return; if (v) E.on[id] = 1; else delete E.on[id]; if (id === 'hat') G.setLook(v ? { hat: 'santa' } : { hat: S.look.hat === 'santa' ? HATS[0] : S.look.hat }); else X.dress(); if (id === 'yule') fx.dust(P.pos(0.2), 12); hooks.hud(); hooks.save(); },

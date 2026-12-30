@@ -8,7 +8,7 @@ import { makeXmas } from './xmas.js';
 import { makeTrees, makeDrops, pickMut } from './trees.js';
 import { pet, askPet } from './pets.js';
 import { eggGeo, makeCracks, eggR } from './egg.js';
-import { PADS, NEST, LIFT, COLORS } from './village.js';
+import { PADS, NEST, LIFT, COLORS, logGeo } from './village.js';
 import { solid, mutMat, mat, U } from './mats.js';
 import { Mesher, torus, cone, box, cyl, col } from './geo.js';
 import { fruitGeo, CROWN, TOP } from './flora.js';
@@ -113,6 +113,8 @@ export function makeGame({ scene, cam, fx, village, S, hooks }) {
     if (P.stack.length < bagMax()) { P.give(f, at); stat('picked'); } else drops.make(f, at, { x: R.s(1.6), y: 6, z: R.s(1.6), wait: 0.8 });
     fx.text(seen(3.3, 0.45), 'Double fruit!', 'crit', 1.4); trees.show.leaves(V(d.x, d.y + 0.4, d.z), null, true); play('pop', 9); G.lucky = (G.lucky || 0) + 1;
   }
+  const log = new T.Mesh(logGeo(), solid), logY = height(PLOTS[0].x, PLOTS[0].z) + 1.02; log.castShadow = true; scene.add(log); { const [x, z] = plotW(0, LIFT[0], LIFT[1] + 0.78); log.position.set(x, logY, z); }
+  function moveLog(dt) { const up = P.lift >= 0, q = up ? Math.sin(P.lift * Math.PI) : 0, f = G.first ? 0.95 : 0.62 - q * 0.5, [x, z] = up ? [P.x + Math.sin(P.yaw) * f, P.z + Math.cos(P.yaw) * f] : plotW(0, LIFT[0], LIFT[1] + 0.78), y = up ? P.y + 0.95 + q * (G.first ? 0.62 : 1.2) : logY; log.position.set(damp(log.position.x, x, 22, dt), damp(log.position.y, y, 22, dt), damp(log.position.z, z, 22, dt)); log.rotation.y = up ? P.yaw : PLOTS[0].ry; }
   function liftRep() { const gain = D.swingGain(S.zone, X.axe(), P.mount && mount()) * 1.15; addStr(gain, P.pos(2.4)); play('chop', 0.5); P.sqv -= 2; fx.dust(P.pos(0.1), 3); }
   function doBonk() { if (P.busy || P.cd > 0 || P.bonk >= 0) return; const B = X.bat(); P.setTool('bat'); P.bonk = 0; P.swing = P.lift = -1; P.cd = B.cd; play('swing', 1.4); let q = null, bd = B.reach + 1.4; for (const b of bots) { const d = dist2(b.x, b.z, P.x, P.z); if (d < bd && b.stun <= 0) { bd = d; q = b; } } if (q && !G.first) P.yaw = Math.atan2(q.x - P.x, q.z - P.z); G.prey = q; }
   G.doTrap = () => { if (P.busy || G.hatch) return; if (S.traps < 1) { hooks.toast('No traps left. Buy more in the shop.', 'bad'); play('no'); return; } if (P.z > -1) { hooks.toast('Traps only work out in the forest.', 'bad'); return; } S.traps--; setTrap(P); play('tap'); hooks.hud(); };
@@ -152,7 +154,7 @@ export function makeGame({ scene, cam, fx, village, S, hooks }) {
     const fxd = Math.sin(P.yaw), fzd = Math.cos(P.yaw), dn = dist2(P.x, P.z, nest.x, nest.z), [lx, lz] = plotW(0, ...LIFT), dl = dist2(P.x, P.z, lx, lz); G.near = { nest: dn < 3.6, lift: dl < 1.9, tree: hold || P.busy ? null : trees.near(P.x, P.z, P.mount || G.first ? 1.9 : 1.65, 0, fxd, fzd, G.first ? 0.55 : -2), shop: dist2(P.x, P.z, 6.4, 30) < 3, xshop: X.stall };
     if (I.chop && !hold && !P.busy && P.bonk < 0 && P.swing < 0 && P.lift < 0) { if (G.near.tree) { G.target = G.near.tree; P.setTool('axe'); P.swing = 0; play('swing'); } else if (G.near.lift) P.lift = 0; else { G.target = null; P.setTool('axe'); if (!G.idleSwing || G.time - G.idleSwing > 0.5) { P.swing = 0; play('swing'); G.idleSwing = G.time; } } }
     if (P.swing >= 0) { const t = G.target, w = P.swing; if (t && G.first) aimHelp(t, dt); else if (t) P.yaw = dampA(P.yaw, Math.atan2(t.x - P.x, t.z - P.z), 18, dt); P.swing += (dt * A.sp) / 0.55; if (w < 0.5 && P.swing >= 0.5) swingHit(); if (P.swing >= 1) { P.swing = -1; if (!I.chop) G.combo = 0; } }
-    if (P.lift >= 0) { const w = P.lift; P.lift += (dt * A.sp) / 0.75; if (!G.first) P.yaw = dampA(P.yaw, PLOTS[0].ry, 10, dt); if (w < 0.5 && P.lift >= 0.5) liftRep(); if (P.lift >= 1) P.lift = I.chop && G.near.lift ? 0 : -1; }
+    if (P.lift >= 0) { const w = P.lift; P.lift += (dt * A.sp) / 0.75; if (!G.first) P.yaw = dampA(P.yaw, PLOTS[0].ry, 10, dt); if (w < 0.5 && P.lift >= 0.5) liftRep(); if (P.lift >= 1) P.lift = I.chop && G.near.lift ? 0 : -1; } moveLog(dt);
     if (P.bonk >= 0) { const w = P.bonk; P.bonk += dt / 0.42; if (w < 0.5 && P.bonk >= 0.5) for (const b of bots) { const dx = b.x - P.x, dz = b.z - P.z, d = Math.hypot(dx, dz); if (d < B.reach && b.stun <= 0 && (dx * Math.sin(P.yaw) + dz * Math.cos(P.yaw)) / (d || 1) > 0.25) { if (b.z > 0) { hooks.toast('No bonking inside the village!', 'bad'); break; } if (threat.b === b) endHunt(b); strike(P, b, B.pow); stat('bonks'); } } if (P.bonk >= 1) P.bonk = -1; } else if (P.tool === 'bat' && P.cd <= 0 && !threat.b) P.setTool('axe');
     // pick up, feed
     if (!P.busy) for (const d of [...drops.list]) { if (d.wait > 0 || dist2(d.x, d.z, P.x, P.z) > 1.8 + (P.mount ? 0.3 : 0) || Math.abs(d.y - P.y) > 2.6) continue; if (P.stack.length >= bagMax()) { if (G.time - (G.fullT || -9) > 5) { G.fullT = G.time; hooks.toast(`Basket full (${bagMax()}). Run it home!`, 'info'); } continue; } P.give(d.f, d.m.position); drops.take(d); twice(d); play('pop', P.stack.length * 2); fx.spark(P.pos(2), 6, '#fff3b0', { sp: 2 }); if (d.f.m) fx.text(seen(2.7, 0.2), MUT[d.f.m].name + '!', 'mut', 1.1); stat('picked'); hooks.hud(); }
