@@ -8,10 +8,11 @@ def rigged(k,q):
     ramp=lambda P:np.prod([sm(p[3],p[4],A*p[0]+v[:,1]*p[1]+v[:,2]*p[2]) for p in P],0)
     part=lambda x:np.max([ramp(P) for P in [s[x]['w']]+s[x].get('also',[])],0) if x in s else np.zeros(n)
     head,tail,wing,ear=[part(x) for x in ('head','tail','wing','ear')]; rest=np.ones(n)
-    W[:,4],W[:,5]=rest*wing*~right,rest*wing*right; rest=rest*(1-wing); W[:,6],W[:,7]=rest*ear*~right,rest*ear*right; rest=rest*(1-ear); W[:,2]=rest*head; rest=rest*(1-head); W[:,3]=rest*tail; W[:,1]=rest*(1-tail)
+    W[:,4],W[:,5]=rest*wing*~right,rest*wing*right; rest=rest*(1-wing); W[:,6],W[:,7]=rest*ear*~right,rest*ear*right; rest=rest*(1-ear); jaw=part('jaw'); W[:,6]+=rest*jaw; rest=rest*(1-jaw) # one that talks has a jaw where others have ears
+    W[:,2]=rest*head; rest=rest*(1-head); W[:,3]=rest*tail; W[:,1]=rest*(1-tail)
     W,*_=soften(v,q['f'],W,s.get('soft',7)); o=np.argsort(-W,axis=1)[:,:4]; ww=np.take_along_axis(W,o,1); ww/=ww.sum(1,keepdims=True)
     K=s['size']/H; zc=s.get('zc',(np.quantile(v[:,2],.02)+np.quantile(v[:,2],.98))/2); mid=[0,s.get('mid',.3)*H,zc]; at=lambda x,m=1:[s[x]['p'][0]*m,*s[x]['p'][1:]] if x in s else mid
-    B=[['root',-1,0,0,zc],['body',0,*(s.get('body') or mid)],['head',1,*at('head')],['tail',1,*at('tail')],['wL',1,*at('wing',-1)],['wR',1,*at('wing')]]+([['eL',2,*at('ear',-1)],['eR',2,*at('ear')]] if 'ear' in s else [])
+    B=[['root',-1,0,0,zc],['body',0,*(s.get('body') or mid)],['head',1,*at('head')],['tail',1,*at('tail')],['wL',1,*at('wing',-1)],['wR',1,*at('wing')]]+([['eL',2,*at('ear',-1)],['eR',2,*at('ear')]] if 'ear' in s else [['jaw',2,*at('jaw')]] if 'jaw' in s else [])
     P=v*K; P[:,2]-=zc*K; g=lambda x,y,z:[round(x*K,4),round(y*K,4),round((z-zc)*K,4)]; s['pet']=1; s['tall']=round(float(P[:,1].max()*1.25),2); s['add_']=[[a[0],*g(*a[1:4]),round(a[4]*K,4),*a[5:]] for a in s.get('add',[])]
     return P,W,o,ww,[[b[0],b[1],*g(*b[2:])] for b in B]
 if __name__=='__main__':

@@ -12,6 +12,7 @@ import { R, clamp, damp, dampA, lerp, smooth, wrapA } from './util.js';
 import { play } from './audio.js';
 import { ROCKS } from './village.js';
 import { XSTALL, XTREE } from './xmas.js';
+import { WARMER, TICKET, ODDS } from './nest.js';
 export class Actor {
   constructor(scene, look, name, plot) { this.scene = scene; this.name = name; this.plot = plot; this.x = 0; this.z = 0; this.y = 0; this.vx = this.vz = this.vy = 0; this.yaw = Math.PI; this.root = new T.Group(); this.tilt = new T.Group(); this.root.add(this.tilt); scene.add(this.root); this.stack = []; this.swing = this.bonk = this.lift = -1; this.stun = 0; this.safe = 0; this.trapped = 0; this.ground = true; this.spin = 0; this.lean = 0; this.sq = 0; this.sqv = 0; this.mount = null; this.axe = 0; this.bat = 0; this.xaxe = this.xbat = null; this.tool = 'axe'; this.cd = 0; this.setLook(look); }
   setLook(l) { if (this.v) { this.tilt.remove(this.v.mesh); this.v.geo.dispose(); } this.look = l; this.v = villager(l); this.anim = new Anim(this.v); this.tm = new T.Mesh(axeGeo('twig'), solid); this.tm.castShadow = true; this.glow = new Glow(this.tm); this.v.grip.add(this.tm); this.tilt.add(this.v.mesh); this.setTool(this.tool, true); if (this.gone) this.ghost(true); }
@@ -51,7 +52,10 @@ export class Actor {
 export function floorAt(x, z) { const h = height(x, z); if (z > 0) { if (Math.abs(Math.abs(x) - 21.5) < PLOT) for (const p of PLOTS) if (Math.abs(x - p.x) < PLOT && Math.abs(z - p.z) < PLOT) return height(p.x, p.z) + 0.275; } return h; }
 const W = []; // cottages, nests, fences and the store as circles and boxes
 for (let i = 0; i < 6; i++) { const [cx, cz] = plotW(i, 0, -7.6), [nx, nz] = plotW(i, 0, 5.4); W.push({ x: cx, z: cz, w: 1.95, d: 3.45 }, { x: nx, z: nz, r: 1.0 }); const e = PLOT - 0.35; for (const [x, z, w, d] of [[0, -e, e, 0.12], [-e, 0, 0.12, e], [e, 0, 0.12, e], [-(e + 4.2) / 2, e, (e - 4.2) / 2, 0.12], [(e + 4.2) / 2, e, (e - 4.2) / 2, 0.12]]) { const [a, b] = plotW(i, x, z); W.push({ x: a, z: b, w: d, d: w }); } } // plots are turned a quarter, so w and d swap
-W.push({ x: STALL.x - 0.1, z: STALL.z, w: 1.95, d: 4.45 }, { x: STALL.x - 2.3, z: STALL.z - 3.2, w: 0.62, d: 1.0 }, { x: STALL.x - 2.5, z: STALL.z + 3.45, w: 0.5, d: 1.15 }, { x: STALL.x - 2.0, z: STALL.z - 4.72, r: 0.46 }, { x: STALL.x - 1.5, z: STALL.z + 4.72, r: 0.44 }, { x: 0, z: 82, r: 2.7 });
+W.push({ x: STALL.x - 0.1, z: STALL.z, w: 1.95, d: 4.45 }, { x: STALL.x - 2.3, z: STALL.z - 3.2, w: 0.62, d: 1.0 }, { x: STALL.x - 2.0, z: STALL.z - 4.72, r: 0.46 }, { x: STALL.x - 1.5, z: STALL.z + 4.72, r: 0.44 }, { x: 0, z: 82, r: 2.7 });
+/** the dog walks about; you can bump into him when he stands still */
+export const DOG = { x: 0, z: -999, r: 0.62 }; W.push(DOG);
+for (let i = 0; i < 6; i++) { const [x, z] = plotW(i, ...WARMER); W.push({ x, z, r: 0.95 }); if (!i) for (const [a, b, r] of [[...TICKET, 0.4], [ODDS[0] - 1.15, ODDS[1] - 0.45, 0.3], [ODDS[0], ODDS[1] - 0.1, 0.45], [ODDS[0] + 1.15, ODDS[1] + 0.25, 0.3]]) { const [c, d] = plotW(0, a, b); W.push({ x: c, z: d, r }); } }
 const XW = [{ x: XSTALL.x, z: XSTALL.z, w: 2.0, d: 2.75 }, { x: XTREE.x, z: XTREE.z, r: XTREE.r }];
 /** the Christmas stall and tree are only solid while they stand there */
 export function festive(v) { for (const s of XW) { const i = W.indexOf(s); if (i >= 0) W.splice(i, 1); if (v) W.push(s); } }

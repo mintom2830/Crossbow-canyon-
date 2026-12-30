@@ -1,10 +1,10 @@
 // The Timber Store: a log cabin with a big gold sign, a beaver behind the counter and a saddled wolf in front.
 // Built around (0,0,0) with the front towards +z; the counter top is a little over one unit high.
 import * as T from 'three';
-import { Mesher, ball, ico, cyl, cone, cap, torus, lathe, tube, extrude, lump, col, mixc, setDetail, rig } from './geo.js';
+import { Mesher, ball, ico, cyl, cone, cap, torus, lathe, tube, extrude, lump, col, mixc, setDetail } from './geo.js';
 import { axeGeo, axeMat } from './axes.js';
-import { mat, patch, fir, U } from './mats.js'; import { getAnimal, infoOf, coat } from './animals.js';
-import { rng, noise, clamp, lerp, damp, wrapA, TAU } from './util.js';
+import { mat, patch, fir, U } from './mats.js'; import { makeFolk } from './folk.js';
+import { rng, noise, clamp, lerp, TAU } from './util.js';
 import FONT from './letters.js';
 import { STALL, CART } from './land.js';
 /** where the gold pad with the cart lies, in the store's own space */
@@ -159,20 +159,13 @@ export function makeStore(scene, at, ry, height) {
   const body = add(b.M, wood), snow = add(b.S, white), firs = add(b.F, fir), floor = add(g.M, floorMat, false), floorSnow = add(g.S, white, false);
   // four real axes on the wall
   const axes = AXES.map(([id, x, s]) => { const m = new T.Mesh(axeGeo(id), axeMat(id)), o = new T.Group(); m.rotation.x = -Math.PI / 2; m.castShadow = true; o.rotation.y = -Math.PI / 2; o.position.set(x, 1.72, -0.5); o.scale.setScalar(s * 0.92); o.add(m); root.add(o); return m; });
-  // the shopkeeper behind the counter and the saddled wolf in front: painted models from files of their own, asked for when you come near
-  const who = [['keeper', -1.35, 1.04, 0.74, 0.06], ['husky', 3.42, hAt(3.42, 2.55), 2.55, -0.72]], here = []; let asked = false, hi = 0, wave = 0, far = 1;
-  const come = () => { asked = true; for (const [id, x, y, z, a] of who) getAnimal('pets/' + id).then(() => { const G = infoOf('pets/' + id), r = rig(G.geo, G.bones, coat(G.pic), G.tall); r.mesh.position.set(x, y, z); r.mesh.rotation.y = a; root.add(r.mesh); here.push({ id, r, B: r.bones, y0: G.bones[0][3] }); }).catch(() => (asked = false)); };
+  // the shopkeeper behind the counter and his dog in front of it
+  const folk = makeFolk(root, hAt, [-1.35, 1.04, 0.74, 0.06]);
   /** px, pz: where you stand */
-  function update(dt, t, px, pz) {
-    const white = U.uSnow.value > 0.4; snow.visible = floorSnow.visible = white; const dx = px - at.x, dz = pz - at.z, d = Math.hypot(dx, dz); if (!asked && d < 60) come(); const near = d < 60; for (const c of here) c.r.mesh.visible = near; if (!near) return;
-    // he waves when you come up to him, and now and then by himself
-    if (d < 9 && far > 9) wave = 2.6; far = d; if ((wave -= dt) < -9) wave = 2.2; hi = damp(hi, wave > 0 ? 1 : 0, 7, dt); const lx = dx * cs - dz * sn, lz = dx * sn + dz * cs, s = Math.sin;
-    for (const { id, r, B, y0 } of here) {
-      const [, x, , z, a] = who[id === 'keeper' ? 0 : 1], look = d < 14 ? clamp(wrapA(Math.atan2(lx - x, lz - z) - a), -0.6, 0.6) : 0, br = s(t * 2.1 + x);
-      B.root.position.y = y0; B.body.scale.set(1 - br * 0.006, 1 + br * 0.012, 1 + br * 0.008); B.head.rotation.y = damp(B.head.rotation.y, look + s(t * 0.5 + x) * 0.07, 4, dt);
-      if (id === 'keeper') { B.head.rotation.x = s(t * 1.7) * 0.02 - hi * 0.05; B.head.rotation.z = s(t * 0.9) * 0.03 + hi * s(t * 9) * 0.035; B.wR.rotation.z = s(t * 1.3) * 0.03 + hi * s(t * 9) * 0.26; B.tail.rotation.z = s(t * 1.5) * 0.04 + hi * s(t * 6) * 0.06; }
-      else { B.head.rotation.x = s(t * 1.1) * 0.03; B.head.rotation.z = s(t * 0.77) * 0.05; B.tail.rotation.y = s(t * (d < 9 ? 7 : 2.4)) * (d < 9 ? 0.3 : 0.16); }
-    }
+  function update(dt, t, px, pz, xmas) {
+    const white = U.uSnow.value > 0.4; snow.visible = floorSnow.visible = white; const dx = px - at.x, dz = pz - at.z; folk.update(dt, t, dx * cs - dz * sn, dx * sn + dz * cs, xmas);
   }
-  return { root, body, snow, firs, floor, floorSnow, axes, here, update, tris: [body, snow, firs, floor, floorSnow].map((m) => m.geometry.index.count / 3) };
+  /** a place in the store's own space, out in the world */
+  const out = (x, y, z) => new T.Vector3(at.x + x * cs + z * sn, y0 + y, at.z - x * sn + z * cs);
+  return { root, body, snow, firs, floor, floorSnow, axes, folk, here: folk.here, out, update, tris: [body, snow, firs, floor, floorSnow].map((m) => m.geometry.index.count / 3) };
 }

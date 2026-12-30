@@ -7,6 +7,7 @@ import { makeStore } from './store.js';
 import { snowy, treeMat, leafy, U, FOG } from './mats.js';
 import { treeGeo, fruitGeo, scenery, starShape } from './flora.js';
 import { nestGeo } from './egg.js';
+import { makeCorner, warmerGeo, WARMER } from './nest.js';
 import { rng, noise, clamp, TAU, fmt } from './util.js';
 export const PADS = Array.from({ length: 14 }, (_, i) => [(i % 7) * 2.65 - 7.95, i < 7 ? 0.1 : -3.1]); PADS.sort((a, b) => b[1] - a[1] || Math.abs(a[0]) - Math.abs(b[0]));
 // the log that you lift to get stronger; yours is a thing of its own, because it goes up with your hands
@@ -32,11 +33,13 @@ export function makeVillage(scene) {
     for (const [x, z] of PADS) { M.add(cyl(1.02, 1.12, 0.16, 28), '#fff2d6', { p: [x, 0.33, z] }); M.add(cyl(0.86, 0.86, 0.05, 28), C, { p: [x, 0.42, z] }); M.add(torus(0.86, 0.045, 6, 30), '#ffffff', { p: [x, 0.43, z], r: [Math.PI / 2, 0, 0], glow: 0.1 }); }
     // strength log
     M.at([LIFT[0], 0.27, LIFT[1]], 0, 1, () => { M.add(cyl(1.5, 1.6, 0.08, 30), '#d8573f', { p: [0, 0.05, 0] }); M.add(torus(1.42, 0.05, 6, 36), '#fff2d6', { p: [0, 0.1, 0], r: [Math.PI / 2, 0, 0] }); for (const s of [-1, 1]) M.add(cyl(0.1, 0.13, 0.62, 8), '#8a5a34', { p: [s * 0.75, 0.32, 0.78] }); if (i) logOn(M, 0.75, 0.78); });
+    M.at([WARMER[0], 0.27, WARMER[1]], 0, 1, () => warmerGeo(M, C)); // every nest has its stove
     // post with name board
     M.add(cyl(0.12, 0.14, 2.5, 8), ['#8a5a34', '#b98452'], { p: [-6.8, 1.4, 9.4] }); M.add(cyl(0.12, 0.14, 2.5, 8), ['#8a5a34', '#b98452'], { p: [-4.4, 1.4, 9.4] }); M.add(box(3.4, 1.1, 0.16, 0.08), '#a86f3e', { p: [-5.6, 2.35, 9.42] }); M.add(box(3.15, 0.86, 0.1, 0.06), ['#c98d55', '#e2ad72'], { p: [-5.6, 2.35, 9.5] });
     const m = shad(new T.Mesh(M.geo(), snowy)); m.position.set(p.x, y0, p.z); m.rotation.y = p.ry; const n = shad(new T.Mesh(nestGeo(), snowy)), [nx, nz] = plotW(i, ...NEST); n.position.set(nx, y0 + 0.26, nz); nests.push({ x: nx, y: y0 + 0.26 + 0.66, z: nz }); const s = sign(3.1, 0.84, () => {}); const [sx, sz] = plotW(i, -5.6, 9.57); s.position.set(sx, y0 + 2.35, sz); s.rotation.y = p.ry; scene.add(s); signs.push(s);
   });
-  setDetail(1); const store = makeStore(scene, STALL, -Math.PI / 2, height);
+  setDetail(1); const corner = makeCorner(scene, (x, y, z) => { const [a, b] = plotW(0, x, z); return new T.Vector3(a, height(PLOTS[0].x, PLOTS[0].z) + 0.27 + y, b); }, PLOTS[0].ry, sign);
+  const store = makeStore(scene, STALL, -Math.PI / 2, height);
   // plaza at the far end: the old egg fountain
   const F = new Mesher(); F.add(lathe([[0, 0], [2.6, 0], [2.7, 0.5], [2.35, 0.55], [2.25, 0.25], [0, 0.2]], 40), ['#b8a58c', '#e6d8bf']); F.add(new T.CircleGeometry(2.3, 36).rotateX(-Math.PI / 2), '#4fc4e8', { p: [0, 0.4, 0], gloss: 1, glow: 0.15 }); F.add(lathe([[0.7, 0], [0.45, 0.4], [0.35, 1.2], [0.8, 1.6], [0.9, 1.75], [0, 1.7]], 24), ['#a8957c', '#e6d8bf']); F.add(ball(26), (x, y, z) => (Math.sin(Math.atan2(z, x) * 5) * Math.sin(y * 9) > 0.5 ? col('#ffd45a') : col('#fff6e2')), { p: [0, 2.6, 0], s: [0.75, 1.0, 0.75], gloss: 0.8 }); const f = shad(new T.Mesh(F.geo(), snowy)); f.position.set(0, height(0, 82), 82);
   // lamps, benches and village trees
@@ -48,7 +51,7 @@ export function makeVillage(scene) {
     const m = shad(new T.Mesh(G.geo(), treeMat)); m.position.set(x, height(x, z), z); const b = sign(5, 1.5, () => {}); b.position.set(x, height(x, z) + 4.15, z + 0.05); scene.add(b); const b2 = b.clone(); b2.rotation.y = Math.PI; b2.position.z = z - 0.05; scene.add(b2);
     const w = new T.Mesh(new T.PlaneGeometry(130, 14, 1, 1), new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: { ...U, c: { value: new T.Color(cB) }, a: { value: 1 }, px: { value: x }, pz: { value: 0 } }, vertexShader: 'varying vec3 w; void main(){ w=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }', fragmentShader: `varying vec3 w; uniform vec3 c; uniform float a,uTime,px; uniform sampler2D uNoise; ${FOG} void main(){ float n=texture2D(uNoise,vec2(w.x*.03+uTime*.01,w.y*.05-uTime*.03)).r, m=texture2D(uNoise,vec2(w.x*.06-uTime*.014,w.y*.09-uTime*.05)).g; float l=pow(1.-abs(n-m)*2.4,9.)*(1.-smoothstep(16.,48.,distance(w,cameraPosition))); float h=1.-smoothstep(1.,8.5,w.y+n*2.); float k=(.09+l*.5)*h*a; gl_FragColor=vec4(mix(c,vec3(1.),l*.6)*(1.+l*1.3),k); }` })); w.position.set(x, 5, z - 0.2); w.renderOrder = 4; w.visible = i > 0; if (i) scene.add(w); return { z, x, b, b2, w, open: i === 0, t: 0 };
   });
-  return { nests, signs, gates, vt, store,
+  return { nests, signs, gates, vt, store, corner,
     names(list) { signs.forEach((s, i) => s.userData.redraw((g, w, h) => label(g, list[i], w / 2, h * 0.52, 0.5, '#fff3d0', w - 0.25))); },
     board(i, ok) { const Z = ZONES[i]; gates[i].b.userData.redraw((g, w, h) => { g.fillStyle = '#6b4226'; g.beginPath(); g.roundRect(0.06, 0.06, w - 0.12, h - 0.12, 0.22); g.fill(); g.fillStyle = '#8a5a34'; g.beginPath(); g.roundRect(0.14, 0.14, w - 0.28, h - 0.28, 0.17); g.fill(); label(g, Z.name, w / 2, ok ? h / 2 : h * 0.36, ok ? 0.62 : 0.54, '#fff6dc', w - 0.6); if (!ok) label(g, fmt(Z.req) + ' strength to enter', w / 2, h * 0.72, 0.32, '#ffd35a', w - 0.6); }); } };
 }

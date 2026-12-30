@@ -1,4 +1,5 @@
 // Every number in the game lives here. tools/balance.mjs plays it through.
+import { fmt as xpf } from './util.js';
 export const ZL = 46; // zone length in metres
 const z = (name, fruit, look) => ({ name, fruit, ...look });
 export const ZONES = [
@@ -36,6 +37,10 @@ export const TOP_RAR = RAR.length - 1;
 export const EGGS = ['Speckled', 'Clover', 'Honey', 'Coral', 'Bark', 'Storm', 'Frosted', 'Sugar', 'Ember', 'Geode', 'Moonlit', 'Royal', 'Prism', 'Nebula', 'Solar', 'Lantern', 'Pearl', 'Skyborn', 'Brass', 'Heartwood', 'Eternal']
   .map((n, i) => ({ name: n + ' Egg', need: Math.round(3 * 2.5 ** i) }));
 export const TOP_EGG = EGGS.length - 1;
+/** what the player reads: food is shown as XP, a hundred for each point */
+export const XP = 100;
+/** how many eggs fit in the basket beside the nest */
+export const EGG_MAX = 12;
 /** chance of each rarity for an egg stage; luck shifts it up */
 export function odds(stage, luck = 0) {
   const c = -0.6 + stage * 0.385 + luck * 0.09, w = RAR.map((_, i) => { const d = i - c; return (d > 0 ? Math.exp(-d * 2.5) : Math.exp(-d * d * 0.55)) * (i === TOP_RAR ? Math.min(1, Math.max(0, (stage - 14) / 6)) : 1); }), s = w.reduce((a, b) => a + b);
@@ -88,13 +93,17 @@ export const MOUNTS = [
   { id: 'reef', name: 'Reef Turtle', cost: 1e13, x: 100, v: 1.92 }, { id: 'pegasus', name: 'Cloud Pegasus', cost: 4.5e13, x: 170, v: 2.05 }, { id: 'clock', name: 'Clockwork Bear', cost: 1.3e14, x: 280, v: 2.1 },
 ];
 const up = (id, name, text, base, grow, max) => ({ id, name, text, base, grow, max });
+/** the Nest Warmer: a stove that gives the egg XP every second. Level 0 is the straw alone */
+const WARM = [40, 420, 3900, 3.6e4, 3.3e5, 3e6, 2.7e7, 2.4e8, 2.2e9, 1.9e10, 1.8e11, 1.4e12, 9e12, 3e13, 8e13, 1.6e14];
+export const warmth = (l) => (l < 1 ? 0.01 : 0.04 * 3.05 ** (l - 1));
 export const UPS = [
+  { id: 'warm', name: 'Nest Warmer', text: (l) => `${xpf(warmth(l) * XP)} XP a second for your egg`, max: WARM.length, cost: (l) => WARM[l] },
   up('bag', 'Bigger Basket', (l) => `Carry ${2 + l} fruit at once`, 40, 7.5, 8), up('pads', 'Pet Pads', (l) => `${4 + l} pets can earn cash`, 150, 5.2, 10),
   up('luck', 'Lucky Nest', (l) => `Luck ${l}: better hatch odds`, 500, 8.5, 10), up('shine', 'Shiny Soil', (l) => `${Math.round((MUT_CHANCE + HIDDEN_CHANCE) * 100 * (1 + l * 0.25))}% of fruit mutates`, 1200, 9, 8),
   up('boots', 'Runner Boots', (l) => `Run ${l * 4}% faster`, 250, 6.5, 8), up('trap', 'Trap Pouch', (l) => `Hold ${3 + l * 2} bear traps`, 400, 7, 4),
 ];
 export const UP = Object.fromEntries(UPS.map((u) => [u.id, u]));
-export const upCost = (u, l) => Math.round(u.base * u.grow ** l);
+export const upCost = (u, l) => (u.cost ? u.cost(l) : Math.round(u.base * u.grow ** l));
 export const trapCost = (zone) => Math.round(15 * 4.2 ** zone);
 
 const p = (id, name, r, x = 1) => ({ id, name, r, x });
@@ -134,14 +143,14 @@ export const START_CASH = 0;
 export const hitDamage = (str) => 5 + str;
 export const swingGain = (zone, axe, mount) => ZONES[zone].gain * axe.x * (mount ? mount.x : 1);
 export const fruitFood = (f) => ZONES[f.z].xp * (f.g ? 5 : 1) * (f.m ? 1 + (MUT[f.m].x - 1) * 0.35 : 1);
-export const OFFLINE = { rate: 0.5, cap: 8 * 3600 };
+export const OFFLINE = { rate: 0.5, cap: 8 * 3600, egg: 3600 }; // the egg stays warm for the first hour
 export const SPEED = 8.6;
 
 /** small goals that teach the loop, then nudge along it */
 export const GOALS = [
   { id: 'chop', text: 'Chop down an apple tree', n: 1, stat: 'felled', cash: 5 }, { id: 'grab', text: 'Pick up the fruit', n: 1, stat: 'picked', cash: 5 }, { id: 'feed', text: 'Run home and feed your egg', n: 1, stat: 'fed', cash: 10 },
-  { id: 'grow', text: 'Grow your egg to a Clover Egg', n: 1, stat: 'bestEgg', cash: 15 }, { id: 'hatch', text: 'Hatch your egg', n: 1, stat: 'hatched', cash: 25 }, { id: 'axe', text: 'Buy a Stone Chopper in the shop', n: 1, stat: 'axe', cash: 20 },
-  { id: 'z2', text: 'Get strong enough for Lemon Terrace', n: 1, stat: 'zone', cash: 60 }, { id: 'bonk', text: 'Bonk a rival', n: 1, stat: 'bonks', cash: 80 }, { id: 'pets4', text: 'Own 4 pets', n: 4, stat: 'pets', cash: 150 },
+  { id: 'grow', text: 'Grow your egg to a Clover Egg', n: 1, stat: 'bestEgg', cash: 15 }, { id: 'hatch', text: 'Take your egg and hatch it', n: 1, stat: 'hatched', cash: 25 }, { id: 'axe', text: 'Buy a Stone Chopper in the shop', n: 1, stat: 'axe', cash: 20 },
+  { id: 'z2', text: 'Get strong enough for Lemon Terrace', n: 1, stat: 'zone', cash: 60 }, { id: 'bonk', text: 'Bonk a rival', n: 1, stat: 'bonks', cash: 80 }, { id: 'warm', text: 'Upgrade the Nest Warmer', n: 1, stat: 'warm', cash: 100 }, { id: 'pets4', text: 'Own 4 pets', n: 4, stat: 'pets', cash: 150 },
   { id: 'honey', text: 'Grow a Coral Egg', n: 3, stat: 'bestEgg', cash: 400 }, { id: 'mount', text: 'Buy a mount', n: 1, stat: 'mounts', cash: 800 }, { id: 'z3', text: 'Reach Blossom Dell', n: 2, stat: 'zone', cash: 1500 },
   { id: 'rare', text: 'Hatch a Rare pet', n: 2, stat: 'bestRar', cash: 3000 }, { id: 'mut', text: 'Feed 5 mutated fruit', n: 5, stat: 'mutFed', cash: 6000 }, { id: 'z5', text: 'Reach Palm Shore', n: 4, stat: 'zone', cash: 4e4 },
   { id: 'epic', text: 'Hatch an Epic pet', n: 3, stat: 'bestRar', cash: 2e5 }, { id: 'z7', text: 'Reach Frostpine Pass', n: 6, stat: 'zone', cash: 3e6 }, { id: 'leg', text: 'Hatch a Legendary pet', n: 4, stat: 'bestRar', cash: 2e7 },

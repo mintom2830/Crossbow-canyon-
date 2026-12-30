@@ -86,7 +86,7 @@ export function makeXmas({ scene, G, S, fx, hooks, trees, walls }) {
     toggle(v) { set.visible = v; walls(v); G.xmas = v; trees.xmas(v); if (!v) { if (sled) sled.g.visible = false; for (const d of drops) scene.remove(d.m); drops = []; } next = 25; },
     /** the setting or the date may have changed */
     check() { const v = xmasOn(S.set); if (v !== G.xmas) X.toggle(v); },
-    drops: () => drops, next: (t) => (next = t),
+    drops: () => drops, next: (t) => (next = t), sleigh: () => (sled?.g.visible ? 0 : Math.max(0, next)),
     update(dt, t) {
       U.uSnow.value = damp(U.uSnow.value, G.xmas ? 1 : 0, 1.3, dt); set.visible = G.xmas && P.z > -95; if ((ck -= dt) < 0) { ck = 30; X.check(); } if (!G.xmas) return;
       if (S.st.fed > 1 && !G.hatch && (next -= dt) < 12) { X.team(); if (next < 0) { next = R.r(130, 190); X.fly(); } }

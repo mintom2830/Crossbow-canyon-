@@ -71,7 +71,7 @@ def rigged(k,q):
     ky=np.array([L[i][1][1] for i in range(len(L))])[near]; kb=s.get('kb',.06); lo=sm(ky+kb,ky-kb,v[:,1])
     part=lambda P:np.prod([sm(p[3],p[4],np.where(p[0]!=0,A,0)*p[0]+v[:,1]*p[1]+v[:,2]*p[2]) for p in P],0)
     head,tail,wing=[np.maximum(part(s[x]['w']),part(s[x]['also']) if 'also' in s[x] else 0) if x in s else np.zeros(n) for x in ('head','tail','wing')]
-    Wt[np.arange(n),3+near]=g*(1-lo); Wt[np.arange(n),7+near]=g*lo; rest=1-g; Wt[:,12]=rest*wing*(v[:,0]<0); Wt[:,13]=rest*wing*(v[:,0]>=0); rest=rest*(1-wing); Wt[:,2]=rest*head; rest=rest*(1-head); Wt[:,11]=rest*tail; Wt[:,1]=rest*(1-tail)
+    Wt[np.arange(n),3+near]=g*(1-lo); Wt[np.arange(n),7+near]=g*lo; rest=1-g; jaw=part(s['jaw']['w']) if 'jaw' in s else np.zeros(n); Wt[:,12]=rest*jaw; rest=rest*(1-jaw); Wt[:,12]+=rest*wing*(v[:,0]<0); Wt[:,13]=rest*wing*(v[:,0]>=0); rest=rest*(1-wing); Wt[:,2]=rest*head; rest=rest*(1-head); Wt[:,11]=rest*tail; Wt[:,1]=rest*(1-tail)
     Wt,key,vv,f,adj,deg=soften(v,q['f'],Wt,s.get('soft',5)); N=q['n'].astype(np.float64).copy()
     # lumps that look like something else are smoothed out
     for x,y,z,rad in s.get('calm',[]):
@@ -86,7 +86,7 @@ def rigged(k,q):
     while len(B)<7: B.append([f'l{len(B)-3}',1,0,B[1][3],zc])
     B+=[[f'k{i}',3+i,*l[1]] for i,l in enumerate(L)]
     while len(B)<11: B.append([f'k{len(B)-7}',len(B)-4,0,B[1][3],zc])
-    B.append(['tail',1,*(s['tail']['p'] if 'tail' in s else [0,B[1][3],zc])]); wp=s['wing']['p'] if 'wing' in s else [0,B[1][3],zc]; B+=[['wL',1,-wp[0],wp[1],wp[2]],['wR',1,*wp]]
+    B.append(['tail',1,*(s['tail']['p'] if 'tail' in s else [0,B[1][3],zc])]); wp=s['wing']['p'] if 'wing' in s else [0,B[1][3],zc]; B+=[['jaw',2,*s['jaw']['p']] if 'jaw' in s else ['wL',1,-wp[0],wp[1],wp[2]],['wR',1,*wp]]
     P=v*K; P[:,2]-=zc*K; bones=[[b[0],b[1],round(b[2]*K,4),round(b[3]*K,4),round((b[4]-zc)*K,4)] for b in B]; return P,N,Wt,o,ww,bones,s['seat'][0]*K,F
 def shine(k,s,T,q):
     """which parts of the picture give light: a rule on colour, kept to a region"""
@@ -122,4 +122,4 @@ if __name__=='__main__':
     os.makedirs(DIR+'rig',exist_ok=True)
     for k in sys.argv[2:]:
         q=mend(k,dict(np.load(f'{DIR}fin/{k}.npz')),np.asarray(Image.open(f'{DIR}fin/{k}.png').convert('RGB')).astype(np.float32)/255); P,n,w,o,ww,bones,seat,F=rigged(k,q); np.savez(f'{DIR}rig/{k}.npz',P=P,W=w,o=o,ww=ww,n=n,uv=q['uv'],f=q['f'],bones=json.dumps(bones),seat=seat)
-        print(k,'feet',np.round(F,2).tolist(),'top %.2f long %.2f..%.2f wide %.2f seat %.2f'%(P[:,1].max(),P[:,2].min(),P[:,2].max(),np.abs(P[:,0]).max(),seat)); pack(k,sys.argv[1])
+        print(k,'feet',np.round(F,2).tolist(),'top %.2f long %.2f..%.2f wide %.2f seat %.2f'%(P[:,1].max(),P[:,2].min(),P[:,2].max(),np.abs(P[:,0]).max(),seat)); pack(k,sys.argv[1],name='pets/'+k if SPEC[k].get('walks') else None)
