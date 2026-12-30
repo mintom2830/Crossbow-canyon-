@@ -174,11 +174,14 @@ def heal(k,L,P,v,what=('fix','seam','bars','calm')):
         t=lab(np.array([[int(c[i:i+2],16)/255 for i in (1,3,5)] for c in cs])); w=np.clip((r-np.linalg.norm(Q-[x,y,z],axis=1))/(r*.2),0,1)[:,None]; u=np.clip((Q@np.array(n_)+n*.03-a_)/(b_-a_),0,1)*(len(cs)-1); i=np.minimum(u.astype(int),len(cs)-2); e=np.clip((u-i-.5)*2.2+.5,0,1)[:,None]; g=t[i]*(1-e)+t[i+1]*e
         m_=np.median(L[w[:,0]>.5,0]) if (w>.5).any() else 60; hair=6*np.sin(Q[:,0]*150+n*8+Q[:,1]*20); g[:,0]+=np.clip((L[:,0]-m_)*.3,-9,9)+hair; L=L*(1-w)+g*w
     for x,y,z,r,size,gap,c in (SPEC.get(k,{}).get('spots',[]) if 'bars' in what else []):
-        # dark spots with a wobbly edge, some with a light middle, like on a leopard
+        # dark spots with a wobbly edge, some with a light middle, like on a leopard; small ones are four-pointed stars
         t=lab(np.array([[int(c[i:i+2],16)/255 for i in (1,3,5)]]))[0]; w=np.clip((r-np.linalg.norm(Q-[x,y,z],axis=1))/(r*.15),0,1); o=np.stack([P[:,0],Q[:,1],Q[:,2]],1); i=np.where(w>0)[0]; seeds=[]
         for q in rn.permutation(i)[:4000]:
             if all(np.linalg.norm(o[q]-a)>gap for a in seeds): seeds.append(o[q])
-        if seeds: d,j=KD(np.array(seeds)).query(o[i]); d=d*(1+1.1*n[i])/size; ring=(j%3>0); v_=np.clip((1-d)/.18,0,1)*np.where(ring,np.clip((d-.3)/.18,.25,1),1)*w[i]; L[i]=L[i]*(1-v_[:,None])+t*v_[:,None]
+        if not seeds: continue
+        d,j=KD(np.array(seeds)).query(o[i]); d=d*(1+1.1*n[i])/size; ring=j%3>0
+        if size<.03: e=np.abs(o[i]-np.array(seeds)[j]); d=(np.sqrt(e[:,1])+np.sqrt(np.hypot(e[:,0],e[:,2])))**2/size/np.array([1.5,.8,1.,.65,.9])[j%5]; ring=j<0
+        v_=np.clip((1-d)/.18,0,1)*np.where(ring,np.clip((d-.3)/.18,.25,1),1)*w[i]; L[i]=L[i]*(1-v_[:,None])+t*v_[:,None]
     for x,y,z,r in (SPEC.get(k,{}).get('calm',[]) if 'calm' in what else []):
         w=np.clip((r-np.linalg.norm(Q-[x,y,z],axis=1))/(r*.35),0,1)[:,None]; L=L*(1-w)+(np.median(L[w[:,0]>.5],0)+np.stack([n*9,n*0,n*0],1))*w
     return rgb(L)
