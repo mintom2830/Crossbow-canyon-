@@ -16,7 +16,7 @@ Open `dist/index.html` in a browser.
 | Chop | hold click (or J) | hold the axe button |
 | Bonk, trap, jump | F, R, Space | buttons |
 | Ride or hop off | G | tap the animal at the bottom |
-| Do what the card says (take egg, open the store, upgrade, pat the dog) | E | tap the card |
+| Do what the card says (train, take egg, open the store, upgrade, pat the dog) | E | tap the card |
 | Store, pets, index, eggs, map | B, P, I, N, M | buttons |
 
 ## The buttons
@@ -26,6 +26,27 @@ Open `dist/index.html` in a browser.
 ## The egg
 
 The sign over every egg shows its level (1 to 21), its XP and its mutations. Fruit gives XP at once. The **Nest Warmer**, a clay stove beside the nest, gives XP every second, wherever you are; its sign sells the next level. The board on the other side shows the chance of every rarity right now. From level 2 you can take the egg: it goes into your basket (12 fit), a new egg is laid, and you hatch it when you like. An egg keeps every kind of mutation you feed it. For up to an hour after you leave, the egg keeps getting half of its XP.
+
+## The workout
+
+Stand next to the bench at home and you lie down and train by yourself: a rep every 1.15 seconds, no tapping, also while a menu is open. Walk away, jump or press Stop to end it. It does not start while you carry fruit, and after you stop it waits until you have walked away. The bench has ten levels (upgrade it on the panel or in the store under Upgrades):
+
+| Bench | Weight | Strength a rep |
+|---|---|---|
+| Wood | 10 lb | x1 |
+| Stone | 25 lb | x1.5 |
+| Copper | 45 lb | x2 |
+| Iron | 100 lb | x3 |
+| Steel | 250 lb | x4 |
+| Gold | 500 lb | x5 |
+| Ruby | 1,000 lb | x6 |
+| Crystal | 2,500 lb | x7 |
+| Magma | 5,000 lb | x8 |
+| Star | 10,000 lb | x10 |
+
+The wooden bench gives as much a rep as one swing of your axe, so a better axe helps here too. The numbers are `BENCHES` and `REP` in `src/data.js`; the benches, bars and the coach are made in `src/gym.js`.
+
+Your whole body grows with your strength: arms, chest, back, legs and height. At about 10 thousand your sleeves rip, at about 650 million your shirt bursts. Rivals train on their own benches and grow too.
 
 ## The Timber Store
 
@@ -92,8 +113,8 @@ Runs by itself from 1 December to 7 January, or any time from **Settings > Chris
 npm install
 npm run build            # src/ -> dist/
 npm run dev              # rebuilds as you edit, on http://localhost:8080
-npm test                 # plays the real game in a headless browser, in four parts
-npm test -- screen       # one part: robot, features, christmas or screen
+npm test                 # plays the real game in a headless browser, in nine parts, three at a time
+npm test -- screen       # one part (the list is at the top of tools/playtest.mjs)
 npm test -- pace 45      # a robot plays 45 game-minutes and prints the pace
 npm run balance          # quick economy simulation
 ```

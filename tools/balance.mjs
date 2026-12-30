@@ -13,6 +13,7 @@ export function play(seed, hours = 8, log) {
     while (s.zone < ZONES.length - 1 && s.str >= ZONES[s.zone + 1].req) { s.zone++; mark('zone ' + (s.zone + 1) + ' ' + ZONES[s.zone].name); }
     const Z = ZONES[s.zone], ax = AXES[s.axe], mt = MOUNTS[s.mount], speed = D.SPEED * (mt ? mt.v : 1) * (1 + lv('boots') * 0.04), bag = 2 + lv('bag'), far = s.zone * 46 + 23 + 20;
     pass(far / Math.max(speed, 20) + 2); // travel button out
+    if (r() < 0.5) for (let n = 0; n < 20; n++) { s.str += D.repGain(s.zone, ax, mt, lv('gym')); pass(D.REP.t); } // a short workout at home before every other trip
     const rs = []; // every other time the player walks to a rarer tree nearby
     for (let i = 0; i < bag; i++) { rs[i] = Math.max(D.pickTree(r()), r() < 0.5 ? D.pickTree(r()) : 0, r() < 0.5 ? D.pickTree(r()) : 0); const T = D.TREES[rs[i]]; let hp = Z.hp * T.hp; while (hp > 0) { hp -= D.hitDamage(s.str) * (r() < 0.12 ? 2 : 1); s.str += D.swingGain(s.zone, ax, mt); pass(0.55 / ax.sp); } pass(3.6); }
     pass(far / (speed * 0.94) + 1.5);

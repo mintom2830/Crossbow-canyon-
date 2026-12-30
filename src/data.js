@@ -113,7 +113,19 @@ const up = (id, name, text, base, grow, max) => ({ id, name, text, base, grow, m
 /** the Nest Warmer: a stove that gives the egg XP every second. Level 0 is the straw alone */
 const WARM = [40, 420, 3900, 3.6e4, 3.3e5, 3e6, 2.7e7, 2.4e8, 2.2e9, 1.9e10, 1.8e11, 1.4e12, 9e12, 3e13, 8e13, 1.6e14];
 export const warmth = (l) => (l < 1 ? 0.02 : 0.08 * 3.05 ** (l - 1));
+/** the workout bench: every level is a new one, made of something better. x: how much stronger each rep makes you, c: its colour in the menus */
+export const BENCHES = [
+  { id: 'wood', name: 'Wood', lb: 10, x: 1, c: '#e6a862' }, { id: 'stone', name: 'Stone', lb: 25, x: 1.5, c: '#cfd1c6' }, { id: 'copper', name: 'Copper', lb: 45, x: 2, c: '#e08a4a' }, { id: 'iron', name: 'Iron', lb: 100, x: 3, c: '#9fb0c4' }, { id: 'steel', name: 'Steel', lb: 250, x: 4, c: '#a9cdf0' },
+  { id: 'gold', name: 'Gold', lb: 500, x: 5, c: '#ffc72e' }, { id: 'ruby', name: 'Ruby', lb: 1000, x: 6, c: '#ff3f62' }, { id: 'crystal', name: 'Crystal', lb: 2500, x: 7, c: '#5fe0ff' }, { id: 'magma', name: 'Magma', lb: 5000, x: 8, c: '#ff6a1e' }, { id: 'star', name: 'Star', lb: 10000, x: 10, c: '#c79bff' },
+];
+const GYM = [90, 1100, 1.6e4, 2.4e5, 4e6, 7e7, 1.5e9, 4e10, 1e12];
+/** seconds from one rep to the next, and what a rep on the wooden bench is worth in swings of your axe */
+export const REP = { t: 1.15, x: 1 };
+export const repGain = (zone, axe, mount, l) => swingGain(zone, axe, mount) * REP.x * BENCHES[l].x;
+/** how big your body has grown, from 0 to 1. The first steps come fastest; it is full at a strength of about 200 trillion */
+export const muscle = (str) => Math.min(1, Math.log10(1 + str / 20) / 13) ** 0.65;
 export const UPS = [
+  { id: 'gym', name: 'Workout Bench', text: (l) => `${BENCHES[l].name}, ×${BENCHES[l].x} strength a rep`, max: BENCHES.length - 1, cost: (l) => GYM[l] },
   { id: 'warm', name: 'Nest Warmer', text: (l) => `${xpf(warmth(l) * XP)} XP a second for your egg`, max: WARM.length, cost: (l) => WARM[l] },
   up('bag', 'Bigger Basket', (l) => `Carry ${2 + l} fruit at once`, 40, 7.5, 8), up('pads', 'Pet Pads', (l) => `${4 + l} pets can earn cash`, 150, 5.2, 10),
   up('luck', 'Lucky Nest', (l) => `Luck ${l}: better hatch odds`, 500, 8.5, 10), up('shine', 'Shiny Soil', (l) => `${Math.round((MUT_CHANCE + HIDDEN_CHANCE) * 100 * (1 + l * 0.25))}% of fruit mutates`, 1200, 9, 8),
