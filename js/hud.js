@@ -28,7 +28,7 @@ export class Hud {
     for (let k = 0; k <= 100; k += 5) { const a = -2.15 + k / 100 * 4.3, big = k % 20 === 0, [x, y] = polar(74, a), [u, v] = polar(big ? 62 : 68, a); el('line', { x1: x, y1: y, x2: u, y2: v, stroke: k >= 80 ? '#c4161f' : '#27302f', 'stroke-width': big ? 3 : 1.4 }, s); if (big) { const [p, q] = polar(50, a), t = el('text', { x: p, y: q + 5.5, 'text-anchor': 'middle', class: 'num' }, s); t.textContent = k; } }
     const t = el('text', { x: 100, y: 131, 'text-anchor': 'middle', class: 'unit' }, s); t.textContent = 'nodi';
     this.boostT = el('text', { x: 100, y: 158, 'text-anchor': 'middle', class: 'boost' }, s); this.boostT.textContent = 'Boost';
-    this.needle = el('g', {}, s); el('path', { d: 'M97 112L99 34L101 34L103 112Z', fill: '#c4161f' }, this.needle); el('circle', { cx: 100, cy: 100, r: 9, fill: 'url(#chr)' }, s); this.dialEl = $('dial');
+    this.needle = $('needle'); el('path', { d: 'M97 112L99 34L101 34L103 112Z', fill: '#c4161f' }, this.needle); el('circle', { cx: 100, cy: 100, r: 9, fill: '#8fa0a8', stroke: '#e8eef0', 'stroke-width': 1.5 }, this.needle); this.dialEl = $('dial'); // on a layer of its own, so turning it repaints nothing
   }
   ring() { const s = $('hullsvg'); this.seg = []; for (let k = 0; k < 10; k++) { const a = k * .6283 + .03; this.seg.push(el('path', { d: arc(74, a, a + .57), fill: 'none', stroke: k % 2 ? '#f6efdc' : '#d5242a', 'stroke-width': 38 }, s)); } }
   lamps() { this.lamp = []; for (let i = 0; i < 5; i++) { const b = document.createElement('i'); $('heat').append(b); this.lamp.push(b); } }
@@ -51,12 +51,12 @@ export class Hud {
   screen(name) { document.body.dataset.screen = name; }
   begin() { this.screen('run'); this.heat(1); $('calls').textContent = ''; this.last = {}; this.event(''); $('mark').hidden = true; }
   frame(g, knots) {
-    const p = g.player, L = this.last, sc = Math.floor(g.score); if (sc !== L.sc) { $('score').textContent = sc.toLocaleString('en-US'); L.sc = sc; }
+    const p = g.player, L = this.last, sc = Math.floor(g.score); this.beat = (this.beat || 0) + 1; if (sc !== L.sc && (this.beat % 4 === 0 || L.sc === undefined)) { $('score').textContent = sc.toLocaleString('en-US'); L.sc = sc; }
+    const a = (-2.15 + Math.min(1, knots / 100) * 4.3) * 57.2958; this.needle.style.transform = `rotate(${a.toFixed(1)}deg)`;
+    const b = Math.round(p.boost / 2) * 2; if (b !== L.b) { this.bar.setAttribute('stroke-dasharray', `${(BLEN * p.boost / 100).toFixed(1)} 999`); L.b = b; } if (p.boosting !== L.bo) { this.dialEl.classList.toggle('hot', p.boosting); this.bar.setAttribute('stroke', p.boosting ? '#ff6a2b' : '#f2bf4e'); L.bo = p.boosting; }
     if (g.fleeing) return this.flight(g);
     const cb = g.combo > 1 ? `×${g.combo % 1 ? g.combo.toFixed(1) : g.combo}` : ''; if (cb !== L.cb) { $('combo').textContent = cb; L.cb = cb; }
     const h = Math.ceil(p.hull / 10); if (h !== L.h) { this.seg.forEach((s, i) => s.setAttribute('opacity', i < h ? 1 : .14)); $('hull').setAttribute('aria-label', `Hull ${Math.round(p.hull)} percent`); $('hull').classList.toggle('low', p.hull < 35); L.h = h; }
-    const a = (-2.15 + Math.min(1, knots / 100) * 4.3) * 57.2958; this.needle.setAttribute('transform', `rotate(${a.toFixed(1)} 100 100)`);
-    const b = Math.round(p.boost); if (b !== L.b) { this.bar.setAttribute('stroke-dasharray', `${(BLEN * p.boost / 100).toFixed(1)} 999`); L.b = b; } if (p.boosting !== L.bo) { this.dialEl.classList.toggle('hot', p.boosting); this.bar.setAttribute('stroke', p.boosting ? '#ff6a2b' : '#f2bf4e'); L.bo = p.boosting; }
   }
   // the escape's own instruments
   flight(g) {

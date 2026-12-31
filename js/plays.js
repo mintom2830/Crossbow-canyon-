@@ -1,7 +1,7 @@
 // What there is to do on the water. Each keeps its own best score.
 import { keep } from './save.js';
 export const PLAYS = [
-  { id: 'escape', name: 'Escape', go: 'Start the escape', note: 'Dodge, hop and duck until the police catch you.', touch: 'Swipe sideways to change lane, up to hop, down to duck', keys: [['←', '→'], 'lane', ['↑'], 'hop', ['↓'], 'duck'], tip: 'Hit something and the police close in. Hit something again and you are caught' },
+  { id: 'escape', name: 'Escape', go: 'Start the escape', note: 'Steer anywhere, hop and duck until the police catch you.', touch: 'Drag to steer, flick up to hop, down to duck. Hold the dial to boost', keys: [['←', '→'], 'steer', ['↑'], 'hop', ['↓'], 'duck', ['Space'], 'boost'], tip: 'Hit something and the police close in. Hit something again and you are caught' },
   { id: 'chase', name: 'Free chase', go: 'Start the engines', note: 'Steer anywhere, sink police boats and take every ramp.', tip: 'Shove launches into walls to sink them, and take every ramp' },
   { id: 'regatta', name: 'Boat race', go: 'Line up to race', note: 'Beat five boats to the finish line.', tip: 'Save your boost for the last stretch' },
   { id: 'smugglers', name: 'Smugglers', go: 'Go after them', note: 'Ram the smugglers until they stop, before they get away.', tip: 'Hit them from behind with your boost on' },

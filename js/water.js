@@ -120,17 +120,21 @@ export class Water {
           // the sun in ten thousand facets
           vec3 H=normalize(V+uSunDir); vec3 Ng=normalize(vec3(-slope.x*1.25,1.,-slope.y*1.25)); float nh=max(0.,dot(Ng,H)); c+=SUNC*sh*(pow(nh,900.)*9.+pow(nh,160.)*.35)*(1.-churn*.5);
           // foam: solid by the propellers, tearing into strings and bubbles as it ages
+          float foam=0.;
           vec2 hd=vec2(sin(uBank.w),-cos(uBank.w)), sp_=vec2(dot(p,vec2(-hd.y,hd.x)),dot(p,hd)*.42); // strings are drawn out along the canal by everything that has raced through
-          vec2 wq=sp_+(texture(uAlb,vec3(p*.045+uTime*.006,${L.WATER}.)).bg-.5)*1.5+slope*.5; vec4 f1=texture(uAlb,vec3(wq*.105,${L.WATER}.)), f2=texture(uAlb,vec3(wq.yx*vec2(.29,.33)+.3,${L.WATER}.)), f3=texture(uAlb,vec3(p*.83+.7,${L.WATER}.));
-          vec4 f0=texture(uAlb,vec3(sp_*vec2(.034,.052)+.6,${L.WATER}.)); float gap=clamp(f0.b*.75+f0.r*.7+(f1.b-.5)*.5,0.,1.); float fm=clamp(s.z,0.,1.25)*mix(.52,1.12,smoothstep(.22,.78,gap))+smoothstep(.25,.6,length(g))*.12; float lace=max(f1.r*.85,f2.r*.78), froth=f3.r*.55+f3.g*.45, mott=f1.b*.55+f2.b*.45; float pat=lace*.42+mott*.58+(froth-.5)*.30;
-          float th=1.04-fm*.64; float foam=smoothstep(th-.05,th+.15,pat)*smoothstep(.03,.2,fm); foam=max(foam,smoothstep(1.00,1.36,fm)*smoothstep(.10,.62,pat+froth*.25)*(.45+.55*froth)); float wash=smoothstep(.02,.9,fm)*.30*(1.-foam); // a veil of fine bubbles between the strings
+          float raw=clamp(s.z,0.,1.25), edge_=smoothstep(.25,.6,length(g))*.12; vec2 X=dFdx(p), Y=dFdy(p), Xs=dFdx(sp_), Ys=dFdy(sp_);
+          if(raw+edge_>.012){ // most of the canal has none, and is spared the work
+          #define FT(q,k,a,b) textureGrad(uAlb,vec3(q,${L.WATER}.),(a)*k,(b)*k)
+          vec2 wq=sp_+(FT(p*.045+uTime*.006,.045,X,Y).bg-.5)*1.5+slope*.5; vec4 f1=FT(wq*.105,.105,Xs,Ys), f2=FT(wq.yx*vec2(.29,.33)+.3,vec2(.29,.33),Xs.yx,Ys.yx), f3=FT(p*.83+.7,.83,X,Y);
+          vec4 f0=FT(sp_*vec2(.034,.052)+.6,vec2(.034,.052),Xs,Ys); float gap=clamp(f0.b*.75+f0.r*.7+(f1.b-.5)*.5,0.,1.); float fm=raw*mix(.52,1.12,smoothstep(.22,.78,gap))+edge_; float lace=max(f1.r*.85,f2.r*.78), froth=f3.r*.55+f3.g*.45, mott=f1.b*.55+f2.b*.45; float pat=lace*.42+mott*.58+(froth-.5)*.30;
+          float th=1.04-fm*.64; foam=smoothstep(th-.05,th+.15,pat)*smoothstep(.03,.2,fm); foam=max(foam,smoothstep(1.00,1.36,fm)*smoothstep(.10,.62,pat+froth*.25)*(.45+.55*froth)); float wash=smoothstep(.02,.9,fm)*.30*(1.-foam); // a veil of fine bubbles between the strings
           vec3 fN=normalize(vec3(-slope.x*2.4-(f3.r-.5)*.8-(f2.r-.5)*.5,1.,-slope.y*2.4-(f3.g-.5)*.8)); float fl=max(0.,dot(fN,uSunDir));
-          vec3 fc=vec3(.84,.88,.88)*(SUNC*sh*fl*.27+amb*.52)*(.50+.55*froth+.25*mott); c=mix(c,uGlow*1.5*(amb*.35+sunIn*.24)+refl*.15,wash); c=mix(c,fc,foam*.96);
+          vec3 fc=vec3(.84,.88,.88)*(SUNC*sh*fl*.27+amb*.52)*(.50+.55*froth+.25*mott); c=mix(c,uGlow*1.5*(amb*.35+sunIn*.24)+refl*.15,wash); c=mix(c,fc,foam*.96); }
           vec3 PL=pointLights(vW,N); vec3 PF=PL-lamps(vW,N); c+=PL*(foam*.55+.012)+PF*(.023+pow(1.-nv,2.)*.12);
           o=vec4(min(haze(c,vW),vec3(40.)),vDepth);
         }`,
     });
-    this.mesh = new THREE.Mesh(geo, mat); this.mesh.frustumCulled = false; this.mesh.userData.water = true; scene.add(this.mesh);
+    this.mesh = new THREE.Mesh(geo, mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 3; this.mesh.userData.water = true; scene.add(this.mesh); // drawn after the city, so what the quays hide costs nothing
   }
   addSplash(x, z, r, k) { if (this.splash.length < MAXS) this.splash.push([x, z, r, k]); }
   reset() { fsPass(this.r, this.zero, this.a); fsPass(this.r, this.zero, this.b); this.splash.length = 0; }

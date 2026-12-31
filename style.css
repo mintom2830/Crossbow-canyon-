@@ -14,7 +14,7 @@ svg{display:block}
 /* in play */
 #hud{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .3s}
 [data-screen=run] #hud,[data-screen=pause] #hud{opacity:1}
-#tl{position:absolute;left:var(--l);top:var(--t);display:flex;align-items:center;gap:12px;filter:drop-shadow(0 2px 5px #0009)}
+#tl{position:absolute;left:var(--l);top:var(--t);display:flex;align-items:center;gap:12px;text-shadow:0 2px 5px #0009}
 #hull{width:54px;height:54px}
 #hull.low{animation:pulse .7s infinite alternate}#hull.jolt{animation:jolt .35s}
 #pts{display:flex;align-items:baseline;gap:10px;font-style:italic;font-weight:700}
@@ -33,15 +33,16 @@ svg{display:block}
 .call.big{animation-duration:1.7s}
 .call.big b{display:block;font:400 clamp(54px,9vw,92px)/1 Yesteryear,cursive;color:var(--gold);-webkit-text-stroke:7px var(--deep);paint-order:stroke fill;text-shadow:0 6px 20px #0008}
 .call.big span{font-size:34px;margin:0;color:var(--cream)}
-#dial{position:absolute;right:var(--r);bottom:var(--b);width:clamp(132px,21vmin,186px);aspect-ratio:1;padding:0;border-radius:50%;pointer-events:auto;touch-action:none;filter:drop-shadow(0 6px 14px #0009);transition:transform .12s}
+#dial{position:absolute;right:var(--r);bottom:var(--b);width:clamp(132px,21vmin,186px);aspect-ratio:1;padding:0;border-radius:50%;pointer-events:auto;touch-action:none;box-shadow:0 6px 14px #0009;transition:transform .12s}
+#needle{position:absolute;inset:0;width:100%;height:100%;will-change:transform;pointer-events:none}
 #dial.hot{transform:scale(.95)}
 .num{font:700 italic 17px "Barlow Condensed",sans-serif;fill:#27302f}.unit{font:600 14px "Barlow Condensed",sans-serif;fill:#6a5a48}
 .boost{font:400 27px Yesteryear,cursive;fill:var(--red)}
 
-/* the escape: no hull, no dial, no lamps; coins, power-ups and how close they are */
+/* the escape: no hull, no lamps; coins, power-ups and how close they are */
 [data-play=regatta] #heat,[data-play=smugglers] #heat,[data-play=rescue] #heat,[data-play=slalom] #heat{display:none}
 #mark{position:absolute;left:0;top:0;width:0;height:0}#mark::before{content:'';position:absolute;left:-15px;top:-26px;width:30px;height:24px;background:var(--gold);clip-path:polygon(0 0,50% 42%,100% 0,100% 40%,50% 100%,0 40%);filter:drop-shadow(0 1px 3px #000);animation:mark .7s infinite alternate ease-in-out}#mark.off::before{background:#ff6a2b}#mark[hidden]{display:none}@keyframes mark{to{transform:translateY(-8px)}}
-[data-play=escape] #hull,[data-play=escape] #heat,[data-play=escape] #dial{display:none}
+[data-play=escape] #hull,[data-play=escape] #heat{display:none}
 #purse{position:absolute;left:var(--l);top:calc(var(--t) + 52px);display:none;align-items:center;gap:8px;font-size:28px;font-style:italic;filter:drop-shadow(0 2px 5px #0009)}[data-play=escape] #purse{display:flex}
 #purse svg{width:28px}#purse circle{fill:var(--gold);stroke:#8a5a12;stroke-width:1.6}#purse path{fill:none;stroke:#8a5a12;stroke-width:1.7;stroke-linecap:round}#purse b{font-variant-numeric:tabular-nums}
 #powers{position:absolute;left:var(--l);top:calc(var(--t) + 96px);list-style:none;padding:0;display:none;gap:7px;width:158px}[data-play=escape] #powers{display:grid}

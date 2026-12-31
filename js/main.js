@@ -27,10 +27,12 @@ const nextFrame = () => new Promise(r => setTimeout(r, 0));
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const coarse = matchMedia('(pointer: coarse)').matches, small = coarse || Math.min(screen.width, screen.height) < 700;
 const Q = small
-  ? { fine: 1, tex: 512, sky: 2048, shadow: 1536, shadowFar: 1536, sim: 384, fanA: 116, fanR: 130, refl: .42, msaa: 4, blur: 8, ao: 6, env: 96, envEvery: 2, crowd: 72, crowdHi: 5, crowdNear: 9, crowdTex: 256, max: 900, pixels: 1.15e6 }
+  ? { fine: 1, tex: 512, sky: 2048, shadow: 1536, shadowFar: 1536, sim: 384, fanA: 116, fanR: 130, refl: .42, msaa: 2, blur: 8, ao: 6, env: 96, envEvery: 2, crowd: 72, crowdHi: 5, crowdNear: 9, crowdTex: 256, max: 900, pixels: 1.15e6 }
   : { fine: 2, tex: 1024, sky: 4096, shadow: 2048, shadowFar: 2048, sim: 512, fanA: 160, fanR: 180, refl: .5, msaa: 4, blur: 11, ao: 10, env: 160, envEvery: 1, crowd: 150, crowdHi: 16, crowdNear: 20, crowdTex: 512, max: 1500, pixels: 2.3e6 };
 
 if (small) { LOD.police = .5; LOD.traffic = .56; }
+// how long the screen takes from one picture to the next, asked while there is nothing else to do
+const refresh = () => new Promise(done => { const t = []; let p = 0; const f = now => { if (p) t.push(now - p); p = now; if (t.length < 13) requestAnimationFrame(f); else { t.sort((a, b) => a - b); done(clamp(t[6], 4, 34)); } }; requestAnimationFrame(f); setTimeout(() => done(16.7), 900); });
 function fail(msg) { $('load').textContent = msg; document.body.dataset.screen = 'fail'; }
 
 async function boot() {
@@ -43,7 +45,7 @@ async function boot() {
   renderer.setPixelRatio(1); renderer.info.autoReset = false; renderer.debug.checkShaderErrors = false;
   renderer.extensions.has('OES_texture_float_linear');
 
-  await say('Weathering the plaster');
+  await say('Weathering the plaster'); const grid = await refresh();
   await Promise.all([document.fonts.load('40px Yesteryear'), document.fonts.load('italic 700 40px "Barlow Condensed"'), document.fonts.load('600 40px "Barlow Condensed"')]).catch(() => {});
   let place = MAPS.find(m => m.id === keep.get('map')) || MAPS[0];
   progress.tell = (a, b) => { $('load').textContent = `Fetching the city, ${Math.round(a / b * 100)}%`; }; want(place.sky); fetchSurfaces(); fetchPeople();
@@ -85,15 +87,17 @@ async function boot() {
   await say('Warming up'); fx.explode(0, -50, 0, .2); for (let i = 0; i < 3; i++) { tick(1 / 60); await nextFrame(); }
 
   // graphics: a level sets the ceiling, and on Automatic the governor trims below it when frames run long
-  const auto = { ...LEVELS[small ? 'medium' : 'high'], msaa: 4 }, slots = Q.crowd; let full = auto;
-  const trim = l => { scale = STEPS[l]; city.ahead = l >= 3 ? Math.min(5, full.ahead) : full.ahead; Q.refl = full.refl * (l >= 3 ? .75 : 1); Q.msaa = l >= 5 ? 0 : full.msaa; Q.envEvery = full.envEvery * (l >= 5 ? 4 : l >= 2 ? 2 : 1); resize(); };
-  const gov = new Governor(trim);
-  const graphics = name => { opts.gfx = name; full = LEVELS[name] || auto; Q.pixels = full.pixels; Q.fine = full.fine; Q.noAo = !full.ao; Q.plain = full.plain; pipe.shadowSize(full.shadow, full.shadowFar); crowd.max = Math.min(slots, full.crowd); crowd.hiMax = full.crowdHi; crowd.near = full.crowdNear; gov.level = 0; gov.trial = null; gov.done = name !== 'auto'; gov.rest(1500); trim(0); };
-  if (opts.gfx !== 'auto') graphics(opts.gfx);
+  const auto = LEVELS[small ? 'medium' : 'high'], slots = Q.crowd; let full = auto;
+  const trim = l => { const t = STEPS[l], sh = n => Math.round(n * (t.shadow || 1) / 256) * 256; scale = t.scale; city.ahead = Math.min(t.ahead || 9, full.ahead); Q.refl = full.refl * (t.refl || 1); Q.msaa = t.msaa ?? full.msaa; Q.envEvery = full.envEvery * (t.env || 1); Q.lite = t.lite || 0; Q.noAo = !full.ao || t.ao === 0; Q.plain = full.plain || !!t.plain; crowd.max = Math.round(Math.min(slots, full.crowd) * (t.crowd || 1)); pipe.shadowSize(sh(full.shadow), sh(full.shadowFar)); resize(); if (opts.gfx === 'auto') keep.set('auto', l); };
+  // what this device settled on last time is where it starts now
+  const memory = navigator.deviceMemory || 8, gov = new Governor(trim, clamp(keep.num('auto', small && memory <= 2 ? 4 : small && memory <= 4 ? 2 : 0), 0, STEPS.length - 1)); gov.target = grid;
+  const graphics = name => { opts.gfx = name; full = LEVELS[name] || auto; Q.pixels = full.pixels; Q.fine = full.fine; crowd.hiMax = full.crowdHi; crowd.near = full.crowdNear; gov.off = name !== 'auto'; gov.trial = null; gov.done = false; gov.good = gov.ups = 0; gov.level = gov.off ? 0 : keep.num('auto', gov.level); gov.rest(1500); trim(gov.level); };
+  graphics(opts.gfx);
   let fpsN = 0, fpsT = 0; const fpsEl = $('fps'), clock = ms => { if (!opts.fps) return; fpsN++; fpsT += ms; if (fpsT > 500) { fpsEl.textContent = `${Math.round(fpsN * 1000 / fpsT)} fps`; fpsN = fpsT = 0; } };
   let last = performance.now();
   function loop(now) {
-    requestAnimationFrame(loop); if (window.acqua.manual) return; const ms = now - last; last = now; if (paused || document.hidden || ms <= 0) return;
+    requestAnimationFrame(loop); if (window.acqua.manual) return; let ms = now - last; if (ms < 16.7 - grid * .6) return; last = now; if (paused || document.hidden || ms <= 0) return; // on a 120 Hz screen an even 60 looks smoother than an uneven 90, and keeps the phone cool
+    const beats = Math.round(ms / grid); if (beats > 0 && beats < 5 && Math.abs(ms / grid - beats) < .25) ms = beats * grid; // timestamps wobble, the screen does not
     tick(clamp(ms / 1000, 1 / 240, 1 / 12)); clock(ms);
     if (game.mode === 'run') gov.frame(ms); // the menu may be throttled by the browser, so only judge real play
   }
@@ -101,7 +105,7 @@ async function boot() {
   const setPause = v => { if (document.body.dataset.screen === 'options' || game.mode !== 'run' || game.player.dead || game.player.caught) return; if (v && game.fleeing) hud.jobs(game.esc.jobs(), game.esc.mult); input.moves.length = 0; paused = v; hud.screen(v ? 'pause' : 'run'); audio.pause(v); last = performance.now(); if (v) $('resume').focus({ preventScroll: true }); };
   const fresh = () => { track.seed = 1 + Math.floor(Math.random() * 900); track.off = (track.seed % 1000) * 13.7; track.x = [0]; track.z = [0]; track.th = [0]; track.plans.clear(); city.clear(); };
   const start = () => { if (moving) return;
-    audio.init(); audio.pause(false); paused = false; fresh(); for (let i = 0; i <= city.ahead; i++) city.buildNow(i); game.start(); city.update(24, 1, 0); rig.fresh = true; input.swipe = game.fleeing; input.moves.length = 0; hud.begin(); gov.rest(1500); document.activeElement?.blur?.(); last = performance.now();
+    audio.init(); audio.pause(false); paused = false; fresh(); for (let i = 0; i <= city.ahead; i++) city.buildNow(i); game.start(); city.update(24, 1, 0); rig.fresh = true; input.tricks = game.fleeing; input.moves.length = 0; hud.begin(); gov.rest(1500); document.activeElement?.blur?.(); last = performance.now();
     if (!start.told && game.play === 'chase') { start.told = true; hud.callout(coarse ? 'Drag to steer, hold the dial to boost' : 'Arrow keys steer, space boosts', '', false); }
   };
   // where to: the city is taken down and rebuilt behind a dark curtain

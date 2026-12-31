@@ -133,11 +133,22 @@ export class Game {
     const top = this.event?.hold > 0 ? .01 : p.done ? 15 : p.boosting ? B0.boost : B0.cruise + Math.min(5, this.dist / 1800);
     const drag = clamp(p.v / top) ** 2, acc = (p.boosting ? 24 - 8 * drag : p.v > top ? 7 : 15 - 6 * drag) * B0.accel; if (!p.air) p.v -= Math.abs(p.steer) * Math.max(0, p.v - 22) * .10 * dt; p.v += clamp(top - p.v, -acc * dt, acc * dt);
     if (input.brake && !p.air) p.v = Math.max(12, p.v - 24 * dt);
-    const grip = p.air ? .25 : 1, k = tr.curve(p.s), turn = 1.55 * B0.turn * (1 - .22 * clamp((p.v - 30) / 15));
+    const grip = p.air ? .25 : 1, ds = this.helm(dt, grip, p.air ? .4 : 3.4, (vn, sd, w, fx, fz) => {
+      this.audio.crash(clamp(vn / 14, .3, 1)); this.shake = Math.max(this.shake, vn * .045); this.damage(clamp((vn - 3) * 1.25, 1, 16), 'wall', sd, -.24); p.v *= 1 - clamp(vn * .022, 0, .4); this.fx.splash(w.x, w.z, clamp(vn * .09, .4, 1.3), fx * p.v * .5, fz * p.v * .5);
+    }, 4.5);
+    if (this.mode === 'run') { this.dist += ds; this.score += ds * 1.0; }
+    const ev = this.vertical(p, p.v, dt);
+    if (ev === 'launch') this.launch();
+    if (ev === 'land') this.land();
+    this.pose(dt, top, grip);
+  }
+  // The wheel turns the bow, the hull follows a moment later (at rate `follow`), and the quays stop both.
+  // `hit` hears about anything harder into a wall than `hard` metres a second; the way made along the canal comes back.
+  helm(dt, grip, follow, hit, hard, quick = 1) {
+    const p = this.player, tr = this.track, B0 = p.spec, k = tr.curve(p.s), turn = 1.55 * B0.turn * quick * (1 - .22 * clamp((p.v - 30) / 15));
     p.psi += (p.steer * turn * grip - k * p.v) * dt - p.psi * (1.0 - Math.abs(p.steer) * .55) * 1.55 * dt * grip; p.psi = clamp(p.psi, -.85, .85);
-    p.beta = damp(p.beta, p.psi, p.air ? .4 : 3.4, dt); p.kick = damp(p.kick, 0, 2.6, dt);
-    p.vd = p.v * Math.sin(p.beta) + p.kick; const ds = p.v * Math.cos(p.beta) * dt / Math.max(.3, 1 - k * p.d);
-    p.s += ds; p.d += p.vd * dt; if (this.mode === 'run') { this.dist += ds; this.score += ds * 1.0; }
+    p.beta = damp(p.beta, p.psi, follow, dt); p.kick = damp(p.kick, 0, 2.6, dt);
+    p.vd = p.v * Math.sin(p.beta) + p.kick; const ds = p.v * Math.cos(p.beta) * dt / Math.max(.3, 1 - k * p.d); p.s += ds; p.d += p.vd * dt;
     // canal walls
     const lim = tr.half(p.s) - B0.wid / 2 - .1;
     if (p.air) { // a boat in flight stays over its canal
@@ -146,14 +157,11 @@ export class Game {
       const sd = Math.sign(p.d), vn = p.vd * sd; p.d = sd * lim;
       if (vn > 0) {
         const w = tr.at(p.s, sd * (lim + 1), {}); const fx = Math.sin(w.th), fz = -Math.cos(w.th);
-        if (vn > 4.5) { this.audio.crash(clamp(vn / 14, .3, 1)); this.shake = Math.max(this.shake, vn * .045); this.damage(clamp((vn - 3) * 1.25, 1, 16), 'wall', sd, -.24); p.v *= 1 - clamp(vn * .022, 0, .4); this.fx.splash(w.x, w.z, clamp(vn * .09, .4, 1.3), fx * p.v * .5, fz * p.v * .5); }
-        this.fx.scrape(w.x, .7, w.z, fx * p.v, fz * p.v, vn > 4.5 ? 2 : .5); p.kick = -sd * Math.min(6, vn * .55); p.beta *= .2; p.psi = p.psi * sd > 0 ? -sd * .06 : p.psi; this.scrapeT = .15;
+        if (vn > hard) hit(vn, sd, w, fx, fz);
+        this.fx.scrape(w.x, .7, w.z, fx * p.v, fz * p.v, vn > hard ? 2 : .5); p.kick = -sd * Math.min(6, vn * .55); p.beta *= .2; p.psi = p.psi * sd > 0 ? -sd * .06 : p.psi; this.scrapeT = .15;
       }
     }
-    const ev = this.vertical(p, p.v, dt);
-    if (ev === 'launch') this.launch();
-    if (ev === 'land') this.land();
-    this.pose(dt, top, grip);
+    return ds;
   }
   // attitude, buoyancy, engine and spray
   pose(dt, top, grip) {

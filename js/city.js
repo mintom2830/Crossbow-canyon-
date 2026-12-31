@@ -252,13 +252,13 @@ export function* chunkBuilder(track, i, town = VENICE) {
 }
 
 // Orders a block's triangles from walls down to teaspoons, so a pass that can't show the small ones stops early.
-// userData.lod holds how many indices to draw: everything, without the tiny, only the large. Leaves count as large, or trees would go bald.
+// userData.lod holds how many indices to draw: everything, without the tiny, only the large, only walls and roofs. Leaves count as large, or trees would go bald.
 function bySize(geo) {
-  const I = geo.index.array, P = geo.attributes.position.array, M = geo.attributes.misc.array, n = I.length, tag = new Uint8Array(n / 3), cnt = [0, 0, 0], sq = (a, b) => { const x = P[a] - P[b], y = P[a + 1] - P[b + 1], z = P[a + 2] - P[b + 2]; return x * x + y * y + z * z; };
-  for (let i = 0, t = 0; i < n; i += 3, t++) { const a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3, e = Math.max(sq(a, b), sq(b, c), sq(a, c)), k = M[I[i] * 4] === L.LEAF || e > .42 * .42 ? 0 : e > .15 * .15 ? 1 : 2; tag[t] = k; cnt[k] += 3; }
-  const out = new I.constructor(n), at = [0, cnt[0], cnt[0] + cnt[1]];
+  const I = geo.index.array, P = geo.attributes.position.array, M = geo.attributes.misc.array, n = I.length, tag = new Uint8Array(n / 3), cnt = [0, 0, 0, 0], sq = (a, b) => { const x = P[a] - P[b], y = P[a + 1] - P[b + 1], z = P[a + 2] - P[b + 2]; return x * x + y * y + z * z; };
+  for (let i = 0, t = 0; i < n; i += 3, t++) { const a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3, e = Math.max(sq(a, b), sq(b, c), sq(a, c)), leaf = M[I[i] * 4] === L.LEAF, k = e > (leaf ? .5 : 1.69) ? 0 : leaf || e > .42 * .42 ? 1 : e > .15 * .15 ? 2 : 3; tag[t] = k; cnt[k] += 3; }
+  const out = new I.constructor(n), at0 = cnt[0] + cnt[1], at = [0, cnt[0], cnt[0] + cnt[1], cnt[0] + cnt[1] + cnt[2]];
   for (let i = 0, t = 0; i < n; i += 3, t++) { const k = tag[t], o = at[k]; out[o] = I[i]; out[o + 1] = I[i + 1]; out[o + 2] = I[i + 2]; at[k] = o + 3; }
-  geo.index.array = out; geo.userData.lod = [n, cnt[0] + cnt[1], cnt[0]];
+  geo.index.array = out; geo.userData.lod = [n, at0 + cnt[2], at0, cnt[0]];
 }
 
 function crates(g, r, y) {
@@ -294,7 +294,7 @@ export class City {
   buildNow(i) { const it = chunkBuilder(this.track, i, this.town); let s; while (!(s = it.next()).done); this.finish(i, s.value, true); }
   update(s, dt, budgetMs = 3) {
     const c = Math.floor(s / CHUNK), lo = c - this.behind, hi = c + this.ahead;
-    for (const [i, m] of this.live) { if (i < lo) { this.drop(m); this.live.delete(i); this.onDrop?.(i); } else { const u = m.userData.mats.u.uRise; if (u.value < 1) { u.value = Math.min(1, u.value + dt * .9); this.dirty = true; } } }
+    for (const [i, m] of this.live) { if (i < lo) { this.drop(m); this.live.delete(i); this.onDrop?.(i); } else { const u = m.userData.mats.u.uRise; if (u.value < 1) { u.value = Math.min(1, u.value + dt * .9); if (i - c < 5) this.dirty = true; } } }
     for (let i = c - 1; i <= c + 14; i++) if (i >= 0 && !this.towers.has(i) && this.track.plan(i).tower) {
       const p = this.track.plan(i), r = rng(i * 7 + 3), side = r.chance(.5) ? 1 : -1, w = this.track.at(p.s0 + 32, side * r.range(33, 40));
       const t = solidMesh(this.towerGeo[Math.floor(i / 8) % this.towerGeo.length]); t.userData.mats.u.uWet.value = +!!this.town.wetTowers; t.position.set(w.x, 0, w.z); t.rotation.y = -w.th; t.updateMatrixWorld(); this.scene.add(t); this.towers.set(i, t);

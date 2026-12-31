@@ -1,16 +1,31 @@
-// Trades detail for smoothness, but only when it helps. A phone in low-power mode is
-// capped at 30 fps however little it draws, so a step that wins no time is undone.
-export const STEPS = [1, .86, .74, .64, .56, .5, .45];
+// Trades detail for smoothness, but only when it helps. Every step lightens all kinds of load at once, pixels, triangles
+// and passes, because one phone runs out of one and the next of another. A phone in low-power mode is held at 30 fps
+// however little it draws: if even a big step wins no time, everything goes back to how it was.
+export const STEPS = [
+  { scale: 1 },
+  { scale: .88, lite: 1, env: 2 },
+  { scale: .78, lite: 1, env: 2, refl: .8, shadow: .75 },
+  { scale: .70, lite: 2, env: 4, refl: .7, shadow: .67, ahead: 5, ao: 0 },
+  { scale: .62, lite: 2, env: 4, refl: .65, shadow: .67, ahead: 5, ao: 0, plain: true, crowd: .7 },
+  { scale: .54, lite: 3, env: 6, refl: .6, shadow: .5, ahead: 4, ao: 0, plain: true, crowd: .5, msaa: 0 },
+  { scale: .46, lite: 3, env: 8, refl: .55, shadow: .5, ahead: 4, ao: 0, plain: true, crowd: .35, msaa: 0 },
+];
+const LAST = STEPS.length - 1;
 export class Governor {
-  constructor(apply) { this.apply = apply; this.level = 0; this.done = false; this.trial = null; this.rest(1500); }
+  constructor(apply, level = 0) { this.apply = apply; this.level = level; this.target = 16.7; this.done = false; this.trial = null; this.base = 0; this.bad = 0; this.good = 0; this.ups = 0; this.rest(1500); }
   rest(ms) { this.hold = ms; this.acc = this.cnt = 0; }
   frame(ms) {
-    if (this.done || ms > 1500) return; if (this.hold > 0) { this.hold -= ms; return; }
-    this.acc += ms; this.cnt++; if (this.acc < 900 || this.cnt < 3) return;
-    const avg = this.acc / this.cnt; this.acc = this.cnt = 0;
-    if (this.trial) { const { from, was } = this.trial; this.trial = null; if (avg > was * .93) { this.set(from); this.done = true; return; } }
-    if (avg <= 20.5 || this.level >= STEPS.length - 1) return;
-    this.trial = { from: this.level, was: avg }; this.set(Math.min(STEPS.length - 1, this.level + (avg > 45 ? 3 : avg > 30 ? 2 : 1)));
+    if (this.off || ms > 1500) return; if (this.hold > 0) { this.hold -= ms; return; }
+    this.acc += Math.min(ms, 120); this.cnt++; if (this.acc < 900 || this.cnt < 3) return;
+    const avg = this.acc / this.cnt, slow = Math.max(19, this.target * 1.14), T = this.trial; this.acc = this.cnt = 0; this.trial = null;
+    if (T?.up) { if (avg > slow) { this.ups = 9; this.set(T.from); } return; } // more detail was too much after all
+    if (T && avg > T.was * .93) { // no quicker for it
+      if (!T.deep && this.level < LAST) { this.trial = { ...T, deep: true }; this.set(Math.min(LAST, this.level + 3)); return; }
+      this.set(T.from); this.done = true; this.base = T.was; this.bad = 0; return;
+    }
+    if (this.done) { this.bad = avg > this.base * 1.25 ? this.bad + 1 : 0; if (this.bad < 3) return; this.done = false; } // it was fine and no longer is: a phone running hot
+    if (avg > slow) { this.good = 0; if (this.level < LAST) { this.trial = { from: this.level, was: avg }; this.set(Math.min(LAST, this.level + (avg > 45 ? 3 : avg > 30 ? 2 : 1))); } }
+    else if (this.level && this.ups < 2 && avg < slow * .92 && ++this.good >= 14) { this.good = 0; this.ups++; this.trial = { up: true, from: this.level }; this.set(this.level - 1); }
   }
   set(l) { this.level = l; this.apply(l); this.rest(700); }
 }
