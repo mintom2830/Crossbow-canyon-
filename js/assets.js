@@ -9,7 +9,8 @@ async function get(n) {
 }
 export const want = n => { if (!cache.has(n)) { const p = get(n); p.catch(() => {}); cache.set(n, p); } return cache.get(n); };
 const take = async n => { const b = await want(n); cache.delete(n); return b; };
-export const bytes = async n => (await take(n)).arrayBuffer();
+// Binary data travels as base64 text, because some hosts won't serve .bin files to a page.
+export const bytes = async n => { const s = atob(await (await take(n)).text()), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return b.buffer; };
 export const json = async n => JSON.parse(await (await take(n)).text());
 // Image as a GPU texture, exactly as stored: no colour conversion, no alpha tricks.
 export async function photo(n, opts = {}) {

@@ -9,7 +9,7 @@ import { PROPS } from './props3d.js';
 
 const NB = 24, W = 84, PAR = [-1, 0, 1, 2, 3, 4, 2, 6, 7, 8, 9, 2, 11, 12, 13, 14, 0, 16, 17, 18, 0, 20, 21, 22];
 const B = { hips: 0, spine: 1, chest: 2, neck: 3, head: 4, jaw: 5, clavL: 6, uarmL: 7, larmL: 8, handL: 9, fingL: 10, clavR: 11, uarmR: 12, larmR: 13, handR: 14, fingR: 15, ulegL: 16, llegL: 17, footL: 18, toeL: 19, ulegR: 20, llegR: 21, footR: 22, toeR: 23 };
-export const fetchPeople = () => ['people.bin', 'people.json', 'moves.bin', 'moves.json', 'people.webp'].forEach(want);
+export const fetchPeople = () => ['people.txt', 'people.json', 'moves.txt', 'moves.json', 'people.webp'].forEach(want);
 
 // ------------------------------------------------------------ shaders
 const VS = /* glsl */`
@@ -90,9 +90,26 @@ const IDLE = ['idle1', 'idle2', 'idle3', 'idle4', 'idle5'], SIT = ['sit1', 'sit2
 const HATTED = i => !['afro01'].includes(i);
 const FAR = -9999;
 
+// Simplifying the bodies left a few slivers stretched between far-apart parts, a cheek and a hand say, that show as hairlines once posed.
+const LIMB = [0, 0, 0, 0, 1, 1, 0, 2, 2, 2, 2, 0, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5];
+function unsplinter(I, P, W) {
+  let n = 0; const q = 1 / 14000;
+  for (let i = 0; i < I.length; i += 3) {
+    let e = 0; const v = [I[i] * 4, I[i + 1] * 4, I[i + 2] * 4];
+    for (let k = 0; k < 3; k++) { const a = v[k], b = v[(k + 1) % 3]; e = Math.max(e, Math.hypot(P[a] - P[b], P[a + 1] - P[b + 1], P[a + 2] - P[b + 2]) * q); }
+    if (e > .13) {
+      const [a, b, c] = v, x = [0, 1, 2].map(k => (P[b + k] - P[a + k]) * q), y = [0, 1, 2].map(k => (P[c + k] - P[a + k]) * q), h = Math.hypot(x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]) / e;
+      const L = v.map(k => LIMB[W[k]]), far = L.some((l, k) => { const m = L[(k + 1) % 3]; return l && m && l !== m && !(l > 3 && m > 3); }); // legs may share a skirt; a head and an arm share nothing
+      if (h < .003 || far || e > .75) continue;
+    }
+    I[n++] = I[i]; I[n++] = I[i + 1]; I[n++] = I[i + 2];
+  }
+  return I.slice(0, n);
+}
+
 export class Crowd {
   static async load(renderer, scene, q) {
-    const [bin, people, mv, moves, sheet] = await Promise.all([bytes('people.bin'), json('people.json'), bytes('moves.bin'), json('moves.json'), photo('people.webp', { wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping })]);
+    const [bin, people, mv, moves, sheet] = await Promise.all([bytes('people.txt'), json('people.json'), bytes('moves.txt'), json('moves.json'), photo('people.webp', { wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping })]);
     return new Crowd(renderer, scene, q, bin, people, mv, moves, sheet);
   }
   constructor(renderer, scene, q, bin, people, mv, moves, sheet) {
@@ -118,7 +135,7 @@ export class Crowd {
   model(bin, p, id) {
     const dv = new DataView(bin, p.v, p.n * 20), n = p.n, aP = new Int16Array(n * 4), aN = new Int8Array(n * 4), aU = new Uint16Array(n * 2), aB = new Uint8Array(n * 4);
     for (let i = 0, o = 0; i < n; i++, o += 20) { for (let k = 0; k < 3; k++) { aP[i * 4 + k] = dv.getInt16(o + k * 2, true); aN[i * 4 + k] = dv.getInt8(o + 8 + k); aB[i * 4 + k] = dv.getUint8(o + 16 + k); } aP[i * 4 + 3] = dv.getUint8(o + 6) + dv.getUint8(o + 7) * 256; aN[i * 4 + 3] = dv.getInt8(o + 11); aU[i * 2] = dv.getUint16(o + 12, true); aU[i * 2 + 1] = dv.getUint16(o + 14, true); aB[i * 4 + 3] = dv.getUint8(o + 19); }
-    const at = { aP: new THREE.BufferAttribute(aP, 4), aN: new THREE.BufferAttribute(aN, 4), aU: new THREE.BufferAttribute(aU, 2, true), aB: new THREE.BufferAttribute(aB, 4) }, ix = (o, c) => new THREE.BufferAttribute(new Uint16Array(bin.slice(o, o + c * 2)), 1), hi = ix(p.hi, p.nh), lo = ix(p.lo, p.nl);
+    const at = { aP: new THREE.BufferAttribute(aP, 4), aN: new THREE.BufferAttribute(aN, 4), aU: new THREE.BufferAttribute(aU, 2, true), aB: new THREE.BufferAttribute(aB, 4) }, ix = (o, c) => new THREE.BufferAttribute(unsplinter(new Uint16Array(bin.slice(o, o + c * 2)), aP, aB), 1), hi = ix(p.hi, p.nh), lo = ix(p.lo, p.nl);
     const make = (index, pass, cap) => { const g = new THREE.InstancedBufferGeometry(); for (const k in at) g.setAttribute(k, at[k]); g.setIndex(index); const a = new THREE.InstancedBufferAttribute(new Float32Array(cap), 1); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iSlot', a); g.instanceCount = 0; return this.mesh(g, this.mats, pass); };
     const J = p.J, len = (a, b) => Math.hypot(J[a * 3] - J[b * 3], J[a * 3 + 1] - J[b * 3 + 1], J[a * 3 + 2] - J[b * 3 + 2]);
     return { ...p, id, J, leg: (J[1] - J[B.footL * 3 + 1]) / .84, arm: len(7, 8) + len(8, 9), waist: J[4] - .02, hi: make(hi, 'hi', 16), lo: make(lo, 'lo', 24), all: make(lo, 'all', 24), used: 0 };
