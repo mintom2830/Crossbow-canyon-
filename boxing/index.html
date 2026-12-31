@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Final Bell</title>
+<meta name="claude:search" content="A 3D boxing game played in the browser. Work up a five-fight ladder with jabs, crosses, hooks and uppercuts, slipping, ducking and guarding, with knockdowns, a ten count, replays and judges' scorecards. It looks like a televised title fight in a smoky arena: lifelike boxers, a lit ring and a packed crowd.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0b0c0f">
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="view" aria-label="Boxing ring"></canvas>
+
+<div id="load"><h1>Final Bell</h1><div class="lb"><i id="lbar"></i></div><p id="lmsg">Lighting the ring</p></div>
+
+<div id="hud" hidden>
+  <div class="plate a"><b class="nm" id="nmA"></b><div class="bar hp"><u id="hpAg"></u><i id="hpA"></i></div><div class="sub"><span>Body</span><div class="bar"><i id="boA"></i></div><span>Wind</span><div class="bar st"><u id="mxA"></u><i id="stA"></i></div></div></div>
+  <div class="clock"><span id="rnd">Round 1</span><b id="time">3:00</b></div>
+  <div class="plate b"><b class="nm" id="nmB"></b><div class="bar hp"><u id="hpBg"></u><i id="hpB"></i></div><div class="sub"><span>Body</span><div class="bar"><i id="boB"></i></div><span>Wind</span><div class="bar st"><u id="mxB"></u><i id="stB"></i></div></div></div>
+  <div id="hay"><span id="hayT">Haymaker</span><div class="bar"><i id="hayB"></i></div></div>
+  <button id="pauseB" aria-label="Pause">II</button>
+</div>
+<div id="call" aria-live="polite"></div>
+<div id="hint"></div>
+<div id="tag" hidden>Replay</div>
+<div id="count" hidden><b id="cnum"></b><div id="get" hidden><p>Get up. Alternate <kbd>A</kbd> <kbd>D</kbd></p><div class="bar"><i id="getB"></i></div><div class="lr"><button data-act="mashL">Left</button><button data-act="mashR">Right</button></div></div></div>
+
+<div id="touch" hidden>
+  <div id="stick"><i></i></div>
+  <div class="tl"><button data-act="slip">Slip</button><button data-act="duck">Duck</button></div>
+  <div class="tr"><button data-act="hook">Hook</button><button data-act="upper">Upper</button><button data-act="jab">Jab</button><button data-act="cross">Cross</button></div>
+  <div class="tg"><button data-act="guard" class="g">Guard</button><button data-act="body">Body</button><button data-act="special" id="tHay">Haymaker</button></div>
+</div>
+
+<main id="ui"></main>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

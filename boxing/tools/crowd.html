@@ -1,0 +1,31 @@
+<!DOCTYPE html><title>wait</title><body style="margin:0;background:#000"><script type="importmap">{"imports":{"three":"/vendor/three.module.min.js"}}</script>
+<script type="module">
+// Renders the clothed people built by build_fighters.py into one sprite atlas (used by build_crowd.js)
+import * as THREE from 'three'; import {GLTFLoader} from '/vendor/GLTFLoader.js'; import {Rig,V} from '/js/rig.js';
+const PEOPLE=window.PEOPLE, CW=256,CH=384,COLS=8,ROWS=3;   // 12 people x 2 poses
+const r=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});r.setSize(COLS*CW,ROWS*CH);r.setClearColor(0,0);document.body.append(r.domElement);r.toneMapping=THREE.ACESFilmicToneMapping;r.autoClear=false;r.setScissorTest(true);
+const s=new THREE.Scene(),cam=new THREE.OrthographicCamera(-.60,.60,2.27,.47,.1,20);cam.position.set(0,0,8);
+const add=(c,i,x,y,z)=>{const l=new THREE.DirectionalLight(c,i);l.position.set(x,y,z);s.add(l)};add(0xfff1e0,2.6,.6,1.6,3);add(0x9fc4ff,2.2,-3,3,-2.5);add(0xffc090,1.4,3,2,-2);s.add(new THREE.HemisphereLight(0xffffff,0x554438,.7));
+const T=new THREE.TextureLoader(),L=new GLTFLoader(),load=u=>new Promise(k=>T.load(u,t=>{t.flipY=false;t.colorSpace='srgb';t.anisotropy=8;k(t)}));
+let k=0;const F=new V(0,0,1);
+for(const [id,p] of Object.entries(PEOPLE)){
+  const g=await L.loadAsync(`/_s/crowd/${id}.glb`),rig=new Rig(g),mats={skin:await load(p.skin),suit:await load(p.suit),shoes:await load(p.shoes),hair:p.hair&&await load(p.hair),eyes:await load('/assets/eye_brown.jpg'),brows:await load('/assets/eyebrow001.png')};
+  g.scene.traverse(o=>{if(o.isMesh){const a=['hair','suit','brows'].includes(o.name);o.material=new THREE.MeshStandardMaterial({map:mats[o.name],roughness:.75,side:2,alphaTest:o.name=='brows'?0:a?.35:0,transparent:o.name=='brows'})}});
+  s.add(g.scene);
+  for(let pose=0;pose<2;pose++){
+    const R=(n)=>Math.sin(k*12.9+n*7.3)*.5+.5, yaw=(R(1)-.5)*.5, up=pose===1;
+    const Y=new V(0,1,0);rig.R('hips').setFromAxisAngle(Y,yaw);rig.P('hips').copy(rig.rest[0]);
+    for(const b of ['spine1','spine2','chest','neck','head']){const i=rig.fk(b);rig.q[i].copy(rig.R('hips')).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(.03,(R(2)-.5)*.2,(R(3)-.5)*.12)))}
+    for(const S of 'LR'){const m=S=='L'?1:-1;let i=rig.fk('clav'+S);rig.q[i].copy(rig.R('chest')).multiply(new THREE.Quaternion().setFromAxisAngle(F,up?m*.35:0));rig.fk('ua'+S);
+      const sh=rig.P('ua'+S),t=sh.clone(),mode=(k>>1)%4;
+      if(up){ if(mode==0||S=='L'&&mode==1)t.add(new V(m*.12,.50,.10));else if(mode==1)t.add(new V(m*.14,-.18,.32));else if(mode==2)t.add(new V(m*.22,.42,.16));else t.set(m*.17,sh.y+.02,.22)}
+      else { if(mode==0)t.set(m*.13,sh.y-.20,.33);else if(mode==1)t.add(new V(m*.10,-.50,.12));else if(mode==2)t.set(-m*.10,sh.y-.26,.26);else t.set(m*.15,sh.y-.10,.33)}
+      rig.limbIK('arm',S,t,new V(m*.8,-.7,-.4));const f=t.clone().sub(rig.P('la'+S)).normalize();rig.hand(S,f,new V(m,.2,.3));
+      for(const b of ['thigh','thigh2','calf','foot','toe']){const i=rig.fk(b+S);rig.q[i].copy(rig.R('hips'))}}
+    rig.apply();
+    const c=k%COLS,w=Math.floor(k/COLS);r.setViewport(c*CW,(ROWS-1-w)*CH,CW,CH);r.setScissor(c*CW,(ROWS-1-w)*CH,CW,CH);r.render(s,cam);k++;
+  }
+  s.remove(g.scene);
+}
+window.out=r.domElement.toDataURL('image/png');document.title='done';
+</script>
