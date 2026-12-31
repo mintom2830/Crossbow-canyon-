@@ -17,7 +17,7 @@ export const C = {
 
 // Leaves and blossom are photographed-looking cut-outs on small cards. Their normals point
 // away from the middle of the plant, so a bush lights like a volume, not like paper.
-function card(g, r, x, y, z, cx, cy, cz, s, tint, layer, ao = 1) {
+export function card(g, r, x, y, z, cx, cy, cz, s, tint, layer, ao = 1) {
   let nx = x - cx, ny = y - cy + .15, nz = z - cz; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
   const a = r() * 6.283, tilt = r.range(-.7, .7), fx = Math.sin(a) * .55 + nx, fy = ny + tilt * .5, fz = Math.cos(a) * .55 + nz, m = Math.hypot(fx, fy, fz) || 1, ux = fx / m, uy = fy / m, uz = fz / m;
   let px = -uz, pz = ux; const k = Math.hypot(px, pz) || 1; px /= k; pz /= k; const qx = -uy * pz, qy = uz * px * -1 + ux * pz, qz = uy * px, c = Math.cos(a * 3) * s, d = Math.sin(a * 3) * s;
@@ -33,13 +33,18 @@ export const blooms = (g, r, x0, y0, z0, x1, y1, z1, n, col) => geranium(g, r, x
 export function vine(g, r, x, y, w, h, flower, z = 0) { // hangs from (x..x+w, y) down the wall
   const n = Math.round(w * h * 13); for (let i = 0; i < n; i++) { const t = r(), u = r(), q = x + w * u, v = y - h * t * (.5 + .5 * Math.sin(u * 7 + x * 3)) + r.range(-.05, .15), o = z + .06 + (1 - t) * .22 * r(); const f = flower && r.chance(.34); card(g, r, q, v, o, q, v - .1, z - .5, r.range(.13, .24), f ? [flower[0] * r.range(.8, 1.1), flower[1] * r.range(.8, 1.1), flower[2]] : green(r), f ? L.FLOWER : L.LEAF, .7 + .3 * r()); }
 }
-export function tree(g, r, x, y, z, h = 4.2) {
+export function tree(g, r, x, y, z, h = 4.2, bloom = null) {
   const R = h * .34, Y = y + h * .72, bx = r.range(-.2, .2), bz = r.range(-.2, .2); g.tint(hex(0x7d6a58)).mat(L.WOOD).rod([x, y, z], [x + bx, y + h * .45, z + bz], .10, 7); for (let i = 0; i < 6; i++) { const a = i * 1.05 + r(), q = R * r.range(.5, .8); g.rod([x + bx, y + h * r.range(.36, .46), z + bz], [x + Math.cos(a) * q, Y + r.range(-.1, .5) * R, z + Math.sin(a) * q], .035, 4); }
-  const n = 150; for (let i = 0; i < n; i++) { const a = r() * 6.283, b = Math.asin(r.range(-.75, 1)), q = R * Math.pow(r(), .28) * r.range(.92, 1.1), X = x + Math.cos(a) * Math.cos(b) * q, Yy = Y + Math.sin(b) * q * .85, Z = z + Math.sin(a) * Math.cos(b) * q; card(g, r, X, Yy, Z, x, Y - .2, z, h * r.range(.055, .085), green(r, .65, 1.1), L.LEAF, .5 + .5 * q / R); }
+  const n = 150; for (let i = 0; i < n; i++) { const a = r() * 6.283, b = Math.asin(r.range(-.75, 1)), q = R * Math.pow(r(), .28) * r.range(.92, 1.1), X = x + Math.cos(a) * Math.cos(b) * q, Yy = Y + Math.sin(b) * q * .85, Z = z + Math.sin(a) * Math.cos(b) * q; card(g, r, X, Yy, Z, x, Y - .2, z, h * r.range(.055, .085), bloom ? bloom.map(v => Math.min(1, v * r.range(.82, 1.12))) : green(r, .65, 1.1), bloom ? L.FLOWER : L.LEAF, .5 + .5 * q / R); }
 }
 export function cypress(g, r, x, y, z, h = 9) {
   g.tint([.10, .15, .08], .6).mat(L.FLAT).push().move(x, y, z).lathe([[.35, 0], [.62, h * .15], [.58, h * .4], [.38, h * .72], [.02, h * .97]], 8, 3, .4).pop(); const n = Math.round(h * 24);
   for (let i = 0; i < n; i++) { const t = r(), a = r() * 6.283, R = (t < .15 ? .55 + t * 2.6 : .94 * Math.pow(1 - (t - .15) / .87, .72)) * r.range(.8, 1.05); card(g, r, x + Math.cos(a) * R, y + t * h, z + Math.sin(a) * R, x, y + t * h - .1, z, r.range(.18, .30), [.26 * r.range(.8, 1.2), .36 * r.range(.8, 1.2), .20], L.LEAF, .8); }
+}
+// A spruce: whorls of drooping boughs, each a fan of cards.
+export function spruce(g, r, x, y, z, h = 11) {
+  g.tint(hex(0x4a3a2e)).mat(L.WOOD).cyl(x, z, y, y + h * .96, h * .016, .02, 6, false); const n = Math.round(h * 17);
+  for (let i = 0; i < n; i++) { const t = Math.pow((i + r()) / n, .82), R = h * .20 * (1 - t) + .08, tier = Math.floor(t * h * 1.15), a = r() * 6.283, q = R * (1 - .28 * ((t * h * 1.15) - tier)) * r.range(.55, 1.05), k = r.range(.75, 1.15); card(g, r, x + Math.cos(a) * q, y + h * (.10 + .90 * t) - q * .34, z + Math.sin(a) * q, x, y + h * (.10 + .90 * t) - 1.1, z, h * .020 + R * .19, [.24 * k, .33 * k, .22 * k], L.LEAF, .45 + .55 * q / (R + .01)); }
 }
 export function planter(g, r, x, y, z, s = .32) {
   g.tint(hex(0xb06a4a)).mat(L.PLASTER).push().move(x, y, z).lathe([[s * .62, 0], [s * .92, s * 1.25], [s * 1.04, s * 1.25], [s * 1.04, s * 1.5], [s * .9, s * 1.5]], 10, 1, 1).pop(); g.tint([.16, .11, .08]).mat(L.DAMP).push().move(x, y + s * 1.42, z).lathe([[.001, 0], [s * .92, 0]], 8).pop();
@@ -84,6 +89,8 @@ export function hang(g, r, pts, kind, wind = .8, flag = C.flag) {
     }
   } else if (kind === 'lanterns') {
     const n = Math.floor(len / 1.9); for (let i = 1; i < n; i++) { const p = at(i / n), s = r.range(.17, .27), y = p[1] - s * 1.3; g.tint(r.pick([hex(0xd8322a), hex(0xe8a02c), hex(0xe86a2a), hex(0xe8c84a), hex(0xd8322a), hex(0xd9476a)])).mat(L.CLOTH, ANIM.GLOW, .03); g.ball(p[0], y, p[2], s, s * .9, s, 9, 6); g.tint(hex(0xc89a3c)).mat(L.FLAT); g.ball(p[0], y + s * .92, p[2], s * .4, .03, s * .4, 6, 3); g.ball(p[0], y - s * .92, p[2], s * .4, .03, s * .4, 6, 3); g.rod([p[0], y - s, p[2]], [p[0], y - s * 1.9, p[2]], .012, 3); }
+  } else if (kind === 'vines') { // creepers slung from bank to bank, with streamers
+    const n = Math.floor(len * 2.2); for (let i = 1; i < n; i++) { const p = at(i / n); card(g, r, p[0], p[1] + r.range(-.12, .1), p[2] + r.range(-.1, .1), p[0], p[1] - .5, p[2], r.range(.14, .26), green(r, .6, 1), L.LEAF, .9); if (r.chance(.16)) { const h = r.range(.6, 2.2); g.tint(hex(0x5a6038)).mat(L.WOOD).rod(p, [p[0], p[1] - h, p[2]], .012, 3); for (let k = 0; k < h * 5; k++) card(g, r, p[0] + r.range(-.06, .06), p[1] - k / 5, p[2], p[0], p[1] - k / 5 - .3, p[2] - .3, r.range(.08, .16), green(r, .6, 1), L.LEAF, .9); } }
   } else if (kind === 'lights') {
     const n = Math.floor(len / 1.1); g.tint(hex(0xfff0cf)).mat(L.FLAT, ANIM.GLOW, .35);
     for (let i = 1; i < n; i++) { const p = at(i / n); g.ball(p[0], p[1] - .14, p[2], .07, .1, .07, 5, 3); }

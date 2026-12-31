@@ -144,12 +144,16 @@ export class Pipeline {
 
 export function makeSky(scene) {
   const m = new THREE.Mesh(new THREE.SphereGeometry(880, 40, 20), new THREE.ShaderMaterial({
-    glslVersion: THREE.GLSL3, side: THREE.BackSide, depthWrite: false, uniforms: { uSky: U.uSky, uSunDir: U.uSunDir, uTime: U.uTime, uSkyK: U.uSkyK, uSunC: U.uSunC, uHazeC: U.uHazeC, uSkyA: U.uSkyA, uSkyB: U.uSkyB },
+    glslVersion: THREE.GLSL3, side: THREE.BackSide, depthWrite: false, uniforms: { uSky: U.uSky, uSunDir: U.uSunDir, uTime: U.uTime, uSkyK: U.uSkyK, uSunC: U.uSunC, uHazeC: U.uHazeC, uSkyA: U.uSkyA, uSkyB: U.uSkyB, uAurora: U.uAurora },
     vertexShader: 'out vec3 vD; void main(){ vD=position; vec4 p=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.); gl_Position=p.xyww; }',
     // The photograph drifts with the wind: two copies slide along and fade into each other, so clouds travel without ever tearing.
-    fragmentShader: /* glsl */`precision highp float; in vec3 vD; out vec4 o; uniform sampler2D uSky; uniform vec3 uSunDir, uSunC; uniform vec4 uHazeC, uSkyB; uniform vec3 uSkyA; uniform float uTime, uSkyK;
+    fragmentShader: /* glsl */`precision highp float; in vec3 vD; out vec4 o; uniform sampler2D uSky; uniform vec3 uSunDir, uSunC; uniform vec4 uHazeC, uSkyB; uniform vec3 uSkyA; uniform float uTime, uSkyK, uAurora;
       vec3 sk(vec3 d, float s){ vec3 q=normalize(vec3(d.x+s*d.y,d.y,d.z+s*.45*d.y)); float el=asin(clamp(q.y,-1.,1.))/1.5707963; vec2 g=vec2(atan(q.x,-q.z)/6.2831853+.5,sqrt(clamp(el,0.,1.))); return textureLod(uSky,g,0.).rgb; }
       void main(){ vec3 d=normalize(vD); float t=uTime/70., a=fract(t), b=fract(t+.5); vec3 c=mix(sk(d,(a-.5)*.30),sk(d,(b-.5)*.30),abs(a*2.-1.)); c=c*c*1.75; float hi=max(c.r,max(c.g,c.b)), wh=min(c.r,min(c.g,c.b))/max(hi,1e-3); vec3 cl=mix(uSkyB.rgb,uSkyA,pow(clamp(d.y,0.,1.),.52)); c=mix(c,mix(cl,c*1.12,smoothstep(.58,.92,wh)*.85),uSkyB.w)*uSkyK;
+        if(uAurora>0.&&d.y>.02){ // northern lights: rays standing on folded curtains, green at the hem and violet above
+          vec3 au=vec3(0.); vec2 g=d.xz/(d.y+.16); for(int i=0;i<3;i++){ float f=float(i), y0=1.35+f*1.15; vec2 p=g*vec2(.55,1.)+vec2(uTime*.012*(1.+f),f*3.1); float fold=.55*sin(p.x*1.7+uTime*.05+f*2.)+.30*sin(p.x*3.9-uTime*.08+f)+.12*sin(p.x*9.+uTime*.13);
+            float q=abs(g.y)-y0-fold, hem=smoothstep(-.10,.02,q)*exp(-max(q,0.)*(1.5-.25*f)); float ray=.55+.45*sin(p.x*23.+2.*sin(p.x*7.+uTime*.2)+uTime*.35)*sin(p.x*11.-uTime*.11); au+=mix(vec3(.07,.95,.42),vec3(.42,.16,.85),smoothstep(.15,1.5,q+f*.2))*hem*ray*(.55-.10*f)*(.6+.4*sin(p.x*.8+uTime*.07+f*1.7)); }
+          c+=au*uAurora*smoothstep(.02,.20,d.y); }
         c=mix(c,uHazeC.rgb*1.05,smoothstep(.16,.0,d.y)*.55); float s=max(0.,dot(d,uSunDir)); c+=uSunC*(pow(s,1800.)*3.+pow(s,60.)*.05+pow(s,8.)*.012); o=vec4(c,900.); }`,
   }));
   m.frustumCulled = false; m.renderOrder = 5; m.userData.sky = true; scene.add(m);

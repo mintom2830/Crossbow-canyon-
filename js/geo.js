@@ -5,7 +5,7 @@ import { L } from './textures.js';
 
 const FRONT = 1, BACK = 2, LEFT = 4, RIGHT = 8, TOP = 16, BOTTOM = 32;
 export const F = { FRONT, BACK, LEFT, RIGHT, TOP, BOTTOM, ALL: 63, NOBACK: 61, NOBOT: 31, SHELL: 29 };
-export const ANIM = { NONE: 0, CLOTH: 1, LEAF: 2, CHEER: 3, GLOW: 4, GLOSS: 6, FLASH: 7 };
+export const ANIM = { NONE: 0, CLOTH: 1, LEAF: 2, CHEER: 3, GLOW: 4, NEON: 5, GLOSS: 6, FLASH: 7, FALL: 8 };
 
 export class Geo {
   constructor(cap = 60000, fine = false) {

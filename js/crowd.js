@@ -107,6 +107,7 @@ function unsplinter(I, P, W) {
   return I.slice(0, n);
 }
 
+const DARKS = [0x16181d, 0x16181d, 0x16181d, 0x23344a, 0x7a1f24, 0x24402f, 0xd8a03c].map(h);
 export class Crowd {
   static async load(renderer, scene, q) {
     const [bin, people, mv, moves, sheet] = await Promise.all([bytes('people.txt'), json('people.json'), bytes('moves.txt'), json('moves.json'), photo('people.webp', { wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping })]);
@@ -172,11 +173,12 @@ export class Crowd {
     if (ht && f.kind !== 'waiter' && !p.gear.some(g => g.bone === B.head)) { const b = p.b; if (r.chance(ht.k) && (HATTED(b.hair) || !b.hair)) this.wear(p, r.pick(b.sex ? ht.f : ht.m), L3(r.pick(ht.tint))); if (ht.mask && r.chance(ht.mask)) this.wear(p, 'mask', L3(r.pick([0xd9b04a, 0xf0e8d8, 0xf0e8d8, 0x2a1a2a, 0xb03048, 0x3a4a9a].map(h)))); else if (b.age > 14 && r.chance(ht.shades)) this.wear(p, 'shades'); }
     else if (!p.gear.length && pool !== this.kids) { const b = p.b; if (HATTED(b.hair) && r.chance(.30)) this.wear(p, b.sex ? r.pick(['sunhat', 'straw', 'scarf']) : r.pick(['cap', 'cap', 'straw', 'beret']), L3(r.pick(TOPS))); if (r.chance(.34)) this.wear(p, 'shades'); if (b.sex && ['bridge', 'watch', 'walk'].includes(f.kind) && r.chance(.5)) this.sling(p, L3(r.pick([0x6b4226, 0x1d1c1f, 0xb98a56, 0x8c2f2b].map(h)))); }
     if (f.kind === 'sit') { p.home = r.pick(SIT); p.seat = .47; if (p.home === 'sitdrink') this.hold(p, 'spritz', 'glass'); if (p.home === 'sitphone') this.hold(p, 'phone', 'ear'); }
-    else if (f.kind === 'walk') { p.gait = p.b.age > 60 ? 'mope' : r.pick(['walk1', 'walk2', 'walk3', 'walk1', 'stroll']); p.s = f.s; p.d = f.d; p.dir = f.dir; p.home = p.gait; if (r.chance(T.hats?.mask ? 0 : .16)) this.hold(p, 'brolly', 'brolly', L3(r.pick(TOPS))); }
+    else if (f.kind === 'walk') { p.gait = p.b.age > 60 ? 'mope' : r.pick(['walk1', 'walk2', 'walk3', 'walk1', 'stroll']); p.s = f.s; p.d = f.d; p.dir = f.dir; p.home = p.gait; if (r.chance(T.rain ? .8 : T.brollies ?? (T.hats?.mask ? 0 : .16))) this.hold(p, 'brolly', 'brolly', L3(r.pick(T.rain ? DARKS : TOPS))); }
     else if (f.kind === 'chatA') p.home = r.pick(['talkA', 'laugh1', 'talkB']); else if (f.kind === 'chatB') p.home = r.pick(['talkB', 'idle3', 'laugh2', 'talkA']);
     else if (f.kind === 'photo') { p.home = 'idle5'; p.arms = 'film'; this.hold(p, r.chance(.55) ? 'camera' : 'phone', 'film'); }
     else if (f.kind === 'balcony') p.home = r.pick(['idle1', 'idle4', 'look', 'phone1', 'drink']); else if (!p.home) p.home = r.pick([...IDLE, 'look', 'phone2', 'talkA']);
     if (p.home.startsWith('phone')) this.hold(p, 'phone', 'ear'); if (p.home === 'drink') this.hold(p, 'spritz', 'glass');
+    if (T.rain && !p.held && !p.arms && ['bridge', 'watch', 'chatA', 'chatB', 'balcony'].includes(f.kind) && r.chance(.66)) { p.home = r.pick(IDLE); this.hold(p, 'brolly', 'brolly', L3(r.pick(DARKS))); }
     p.clip = this.clips[p.home]; p.t = r() * p.clip.d; return p;
   }
   onChunk(i, folk) { const r = rng(i * 131 + 7); this.chunks.set(i, folk.map(f => this.settle(f, rng(Math.floor(r() * 1e9) + 1)))); }

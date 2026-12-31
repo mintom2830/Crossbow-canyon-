@@ -8,15 +8,15 @@ const SPAN = 100, MAXB = 10, MAXS = 10;
 
 // Gentle ambient swell, shared by the shader and by floating bodies.
 const SWELL = [[0.31, 0.62, 1.25, 0.042], [-0.57, 0.71, 1.7, 0.030], [0.95, 0.22, 2.1, 0.022], [1.35, -1.1, 2.9, 0.012]];
-export function swell(x, z, t) { let h = 0; for (const [a, b, w, k] of SWELL) h += k * Math.sin(a * x + b * z + w * t); return h; }
+export function swell(x, z, t) { let h = 0; for (const [a, b, w, k] of SWELL) h += k * Math.sin(a * x + b * z + w * t); return h * U.uSea.value; }
 // What a hull actually rides: the swell plus the two arms of every other boat's wake.
 export function chop(x, z, t, wakes, self) {
   let h = swell(x, z, t); if (wakes) for (const w of wakes) { if (w.id === self || !w.speed) continue; const qx = x - w.x, qz = z - w.z, a = qx * w.fx + qz * w.fz; if (a > w.len * .5 || a < -70) continue; const b = Math.abs(qz * w.fx - qx * w.fz), u = b - w.wid * .6 + Math.min(0, a) * .34, A = .20 * Math.min(1.3, w.speed / 30) * Math.exp(Math.min(0, a) / 34); h += A * (Math.exp(-u * u * 1.3) - .55 * Math.exp(-(u + 1.5) * (u + 1.5) * .8)); }
   return h;
 }
-const SWELL_GLSL = `vec3 swell(vec2 p,float t){ vec3 r=vec3(0.); float c;
+const SWELL_GLSL = `uniform float uSea; vec3 swell(vec2 p,float t){ vec3 r=vec3(0.); float c;
 ${SWELL.map(([a, b, w, k]) => `c=${a.toFixed(3)}*p.x+${b.toFixed(3)}*p.y+${w.toFixed(3)}*t; r+=${k.toFixed(4)}*vec3(sin(c),${a.toFixed(3)}*cos(c),${b.toFixed(3)}*cos(c));`).join('\n')}
-return r; }`;
+return r*uSea; }`;
 
 export class Water {
   constructor(renderer, scene, q) {
@@ -69,6 +69,7 @@ export class Water {
     for (let j = 0, k = 0; j < R; j++) for (let i = 0; i < A; i++) { const a = j * (A + 1) + i; idx[k++] = a; idx[k++] = a + 1; idx[k++] = a + A + 1; idx[k++] = a + 1; idx[k++] = a + A + 2; idx[k++] = a + A + 1; }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setIndex(new THREE.BufferAttribute(idx, 1));
     this.u = {
+      uSea: U.uSea, uDrops: U.uDrops,
       ...LIT,
       uSim: { value: null }, uOrg: { value: this.org }, uRefl: { value: null }, uReflM: { value: new THREE.Matrix4() }, uCam: { value: new THREE.Vector3() }, uYaw: { value: 0 },
       // colour of the canal: what it swallows per metre, the bed, the haze in it, and lit bubbles
@@ -86,8 +87,9 @@ export class Water {
       fragmentShader: /* glsl */`
         precision highp float; precision highp sampler2DArray;
         in vec3 vW; in float vDepth; in float vFar; out vec4 o;
-        uniform sampler2DArray uAlb, uNrm; uniform sampler2D uSim, uRefl; uniform vec2 uOrg; uniform mat4 uReflM; uniform vec4 uBank; uniform vec3 uAbs, uBed, uScat, uGlow;
+        uniform sampler2DArray uAlb, uNrm; uniform sampler2D uSim, uRefl; uniform vec2 uOrg; uniform mat4 uReflM; uniform vec4 uBank; uniform vec3 uAbs, uBed, uScat, uGlow; uniform float uDrops;
         ${LIGHT_GLSL}
+        vec2 drops(vec2 q,float t){ vec2 c=floor(q), f=fract(q)-.5; vec3 h=fract(sin(vec3(dot(c,vec2(127.1,311.7)),dot(c,vec2(269.5,183.3)),dot(c,vec2(419.2,371.9))))*43758.5453); float a=fract(t+h.z); vec2 d=f-(h.xy-.5)*.55; float l=length(d)+1e-4, R=a*.42, w=(l-R)*34.; return d/l*sin(w)*exp(-w*w*.16)*(1.-a)*(1.-a); }
         ${SWELL_GLSL}
         void main(){
           vec2 p=vW.xz; vec3 V=cameraPosition-vW; float dist=length(V); V/=dist;
@@ -100,7 +102,7 @@ export class Water {
           float gust=texture(uAlb,vec3(p*.0065+uTime*.0021,${L.WATER}.)).b; gust=smoothstep(.30,.62,gust); // cat's-paws: patches of wind on the water
           vec2 r1=RIP(p*.062+vec2(uTime*.018,uTime*.011),1.), r2=RIP(vec2(p.y,-p.x)*.155+vec2(-uTime*.030,uTime*.024),1.), r3=RIP((p*mat2(.8,.6,-.6,.8))*.43+vec2(uTime*.055,-uTime*.043),1.), r4=RIP(p.yx*1.27+vec2(uTime*.11,uTime*.09),1.); r2=vec2(-r2.y,r2.x); r3=mat2(.8,-.6,.6,.8)*r3; r4=r4.yx;
           vec2 rip=r1*(.10+.10*gust)+r2*(.11+.12*gust+.22*churn)*mix(1.,calm,.3)+r3*(.07+.14*gust+.26*churn)*calm+r4*(.04+.09*gust+.20*churn)*fine_;
-          vec2 slope=sw.yz*1.2+g*1.0-rip;
+          vec2 slope=sw.yz*1.2+g*1.0-rip; if(uDrops>0.) slope+=(drops(p*2.6,uTime*1.7)+drops(p.yx*3.7+7.3,uTime*2.1)+drops(p*5.1+3.1,uTime*2.6)*.7)*uDrops*.9*smoothstep(26.,5.,dist);
           vec3 N=normalize(vec3(-slope.x,1.,-slope.y));
           float sh=shadowAt(vW+vec3(0.,.02,0.),vec3(0.,1.,0.));
           float nv=max(0.,dot(N,V)); vec3 amb=ambient(vec3(0.,1.,0.));

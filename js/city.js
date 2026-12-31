@@ -73,13 +73,13 @@ void main(){
     float th=vM.z*(.44+.34*smoothstep(5.5,.8,vW.y)); float peel=1.-smoothstep(th-.012,th+.012,m), coat=1.-smoothstep(th+.03,th+.055,m), rim=smoothstep(th+.10,th+.055,m)*(1.-coat);
     float crk=smoothstep(.50,.62,ns(u*.8+9.)*.7+mid*.3)*(1.-coat); vec4 pl=texture(uAlb,vec3(vUv*1.3+S,${L.PEEL}.)); alb=mix(alb,pl.rgb*mix(vec3(1.),tint,pl.a),crk*step(.001,vM.z));
     vec3 dm=texture(uAlb,vec3(vUv*.62+S.yx,${L.DAMP}.)).rgb, bk=texture(uAlb,vec3(vUv*1.35+S,${L.BRICK2}.)).rgb; float dl=dot(dm,vec3(.33));
-    alb*=mix(1.,.50+dl*1.05,.62); // soot and rain, metres across
+    alb*=mix(1.,.50+dl*1.05,.62*uGrime); // soot and rain, metres across
     alb*=1.+.10*rim; alb=mix(alb,dm*vec3(1.22,1.14,1.02),coat); alb=mix(alb,bk,peel);
 #ifndef LOW
     nm=mix(nm,texture(uNrm,vec3(vUv*1.3+S,${L.PEEL}.)),crk); nm=mix(nm,texture(uNrm,vec3(vUv*.62+S.yx,${L.DAMP}.)),coat); nm=mix(nm,texture(uNrm,vec3(vUv*1.35+S,${L.BRICK2}.)),peel); ao*=1.-.30*smoothstep(.0,.03,abs(m-th-.045))*0.-.25*smoothstep(.022,.0,abs(m-th))-.18*smoothstep(.018,.0,abs(m-th-.042));
 #endif
-    float run=ns(vec2(u.x*11.,u.y*.5))*.6+ns(vec2(u.x*27.,u.y*.9))*.4; alb*=1.-.34*smoothstep(.52,.85,run)*(1.-peel*.6); // streaks under the sills
-    float rise=smoothstep(1.,-1.,(vW.y-1.6-1.9*big-.7*mid)/.9); alb=mix(alb,alb*vec3(.60,.58,.53),rise*.75); alb=mix(alb,vec3(.78,.76,.70)*(.6+.5*dl),rise*(1.-rise)*1.3*fin*step(0.,1.-peel)); // rising damp with a salty edge
+    float run=ns(vec2(u.x*11.,u.y*.5))*.6+ns(vec2(u.x*27.,u.y*.9))*.4; alb*=1.-.34*uGrime*smoothstep(.52,.85,run)*(1.-peel*.6); // streaks under the sills
+    float rise=smoothstep(1.,-1.,(vW.y-1.6-1.9*big-.7*mid)/.9); alb=mix(alb,alb*vec3(.60,.58,.53),rise*.75*uGrime); alb=mix(alb,vec3(.78,.76,.70)*(.6+.5*dl),rise*(1.-rise)*1.3*fin*step(0.,1.-peel)); // rising damp with a salty edge
   } else if(layer==${L.MARBLE}||layer==${L.STONE}||layer==${L.SEASTONE}){ float g=ns(vW.xz*.7+vW.y*.9)*.5+ns(vec2((vW.x+vW.z)*5.,vW.y*.8))*.5; alb*=mix(1.,.62+.62*g,uWet*.7); }
   else if((layer==${L.BRICK}||layer==${L.BRICK2})&&uWet>.5) alb*=.72+.5*ns(vUv*.9+3.);
   vec3 N0=N;
@@ -99,10 +99,15 @@ void main(){
   }
   alb=lin(alb); alb=mix(alb,vec3(.018,.016,.015)*(.6+ns(vUv*9.)),uChar);
   if(an==4){ o=vec4(mix(alb,alb*vec3(1.,.70,.40),uNight*.8)*(.55+uNight*.9+vM.z*(9.+uNight*16.)),vDepth); return; }
+  if(an==5){ float fl=vM.w>.92?.35+.65*step(.3,fract(sin(floor(uTime*11.)*12.99)*43758.5)):1.; o=vec4(haze(alb*(.35+uNight*.75+vM.z*(1.5+uNight*9.))*fl,vW),vDepth); return; } // neon: its own colour, day or night; a few tubes are on their way out
+  if(an==8){ // falling water: ropes of foam sliding down a glassy sheet
+    vec2 q=vec2(vUv.x*.9,vUv.y*.22+uTime*.62); float a=texture(uAlb,vec3(q,${L.WATER}.)).r, b=texture(uAlb,vec3(q*vec2(2.3,1.4)+vec2(.3,uTime*.35),${L.WATER}.)).g, st=ns(vec2(vUv.x*14.,vUv.y*.5+uTime*3.1)); float w=smoothstep(.16,.75,a*.7+b*.5+st*.45)*vCol.a; if(w<.10) discard;
+    float s8=shadowFar(vW,N); vec3 c8=vec3(.80,.88,.90)*(SUNC*(.35+.4*max(0.,dot(N,uSunDir)))*s8+ambient(vec3(0.,1.,0.))*.75+pointLights(vW,N))*mix(.45,1.,w); o=vec4(min(haze(c8,vW),vec3(40.)),vDepth); return; }
   if(an==7){ o=vec4(alb*(.25+vCol.a*(6.+vM.z*20.)),uMask>.5?-vDepth:vDepth); return; }
   float nl=max(0.,dot(N,uSunDir)); if(leaf||layer==${L.CLOTH}||layer==${L.STRIPE}) nl=mix(nl,.55+.25*dot(N,uSunDir),leaf?.6:.45);
   if(vDmg>.06){ vec2 e=vec2(dot(vW,vec3(.6,.1,.8)),vW.y); float q=ns(e*vec2(9.,34.))*.5+ns(e*vec2(23.,90.))*.5, bare=smoothstep(.92-vDmg*.60,1.0-vDmg*.60,q); alb=mix(alb,mix(vec3(.42,.41,.38),vec3(.045,.04,.036),smoothstep(.42,.7,ns(e*14.+4.))),bare); alb*=1.-.4*smoothstep(.35,1.2,vDmg); if(bare>.5&&an==6) an=0; }
   if(uSnow>0.&&uWet>.5&&layer!=${L.GLASS}){ float tr=layer==${L.PAVE}?.35+.65*smoothstep(.35,.62,ns(vW.xz*.9)):1.; float sn=smoothstep(.42,.80,N.y+(ns(vW.xz*2.3+vW.y)-.5)*.55)*smoothstep(.7,1.05,vW.y)*tr; sn=max(sn,leaf?.55*smoothstep(-.1,.6,N.y):0.); alb=mix(alb,vec3(.84,.88,.95)*(.9+.2*ns(vW.xz*7.)),sn*uSnow); rough=mix(rough,.75,sn); }
+  float slick=0.; if(uRain>0.&&uWet>.5&&layer!=${L.GLASS}&&layer!=${L.SHOP}&&!leaf){ float up=smoothstep(.55,.95,N0.y); alb*=mix(1.,mix(.80,.50,up),uRain); slick=up*uRain*smoothstep(.30,.62,ns(vW.xz*.55)*.7+ns(vW.xz*2.1)*.3); rough=mix(rough,mix(.42,.07,slick),uRain); N=normalize(mix(N,N0,slick*.9)); }
   vec3 sun=SUNC*nl*sh, amb=ambient(N);
   if(uWet>.5 && vW.y<7.){ // sunlight thrown up by the ripples, crawling over walls and arches
     vec2 q=vec2(dot(vW.xz,vec2(N0.z,-N0.x)),vW.y+dot(vW.xz,N0.xz))*.16+N0.y*vW.xz*.16; float a=texture(uAlb,vec3(q+vec2(uTime*.035,-uTime*.021),${L.WATER}.)).r, b=texture(uAlb,vec3(q*1.37+vec2(-uTime*.028,uTime*.025)+.4,${L.WATER}.)).r; amb+=SUNC*pow(a*b,1.2)*(layer==${L.CLOTH}||layer==${L.STRIPE}?.16:.42)*exp(-max(vW.y-.4,0.)*.38)*(.65-.45*N0.y)*(1.-sh*.6);
@@ -126,6 +131,7 @@ void main(){
       if(ex>.01){ vec2 q=vUv*260.; vec2 id=floor(q); float s1=hsh(id), s2=hsh(id+17.3), k=smoothstep(9.,2.5,dist)*ex; vec3 fn=normalize(N+(vec3(s1,s2,hsh(id+5.1))-.5)*.9); c+=alb*SUNC*sh*pow(max(0.,dot(fn,normalize(V+uSunDir))),34.)*k*1.3+alb*pow(1.-max(0.,dot(N,V)),1.5)*ex*.22; }
       float f=vM.z*(.045+.955*fr); vec3 e=env(R,rough>.5&&layer!=${L.FLAT}?2.2:.6); c=c*(1.-f*.6)+mix(vec3(dot(e,vec3(.3,.5,.2))),e,.75)*f*mix(1.,ao,.6)+SUNC*sh*(pow(sg,900.)*9.+pow(sg,90.)*.35)*vM.z*vM.z; } }
   else c+=ambient(R)*(.02+.30*fr*(1.-rough))*ao*(1.-rough);
+  if(slick>.02) c+=env(reflect(-V,N),1.6)*slick*(.04+.75*pow(1.-max(0.,dot(N,V)),4.)); // puddles
   if(!glass){ // GGX sun highlight
     vec3 H=normalize(V+uSunDir); float a=max(rough*rough,.02), a2=a*a, nh=max(0.,dot(N,H)), nv=max(.05,dot(N,V)), D=a2/(3.1416*pow(nh*nh*(a2-1.)+1.,2.)), k=a*.5, G=1./((nl*(1.-k)+k)*(nv*(1.-k)+k)*4.); c+=SUNC*sh*nl*min(D*G*.04,4.); }
 #else
@@ -182,7 +188,8 @@ export function* chunkBuilder(track, i, town = VENICE) {
       yield;
     }
     // rooftops behind
-    s = s0; if (!town.house) while (s < s0 + CHUNK - 3) { const w = r.range(9, 15); const W = facade(s, Math.min(s + w, s0 + CHUNK), side, off + 12); if (r.chance(.85)) backBuilding(g, r, W, r.range(...(town.back || [16, 22])), 0, town); s += w; }
+    s = s0; if (!town.house || town.rear) while (s < s0 + CHUNK - 3) { const w = r.range(9, 15); const W = facade(s, Math.min(s + w, s0 + CHUNK), side, off + 12); if (r.chance(town.rear ? 1 : .85)) (town.rear || backBuilding)(g, r, W, r.range(...(town.back || [16, 22])), 0, town); s += w; }
+    if (town.peaks) { g.stack.length = 0; g.basis(0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1); town.peaks(g, track, s0, side, off, ox, oz); yield; }
     if (quay) {
       // paving, coping and promenade life
       const n = 12, hwAt = q => side * track.base(q);
@@ -205,7 +212,7 @@ export function* chunkBuilder(track, i, town = VENICE) {
           for (; q < end; q += 3.3) { if (!clear(q)) continue; put(q, 2.55); if (shade) P.umbrella(g, r, 0, y, 0, uc, 1.5); P.table(g, r, r.range(-.2, .2), y, r.range(-.15, .15), stand); if (r.chance(.3)) stand(r.range(-.4, .4), y, -1.5, 'waiter', r.range(-.6, .6)); if (hedge || first) { put(q - 1.6, 2.4); P.planter(g, r, 0, y, .4, .24); } first = false; } q += r.range(1, 3); }
         else { const end = q + r.range(6, 13); for (; q < end && q < s0 + CHUNK - 2; q += r.range(2.4, 4.4)) { if (!clear(q)) continue; const k = r(); if (k < .2) { put(q, 2.4); (town.tree || P.tree)(g, r, 0, y, 0, town.tree ? r.range(6, 8.5) : r.range(3.8, 5)); g.tint(C.stone).mat(L.MARBLE).cyl(0, 0, y, y + .4, .7, .7, 10, true); } else if (k < .4) { put(q, .95); P.planter(g, r, -.6, y, 0); P.planter(g, r, .6, y, 0, .28); } else if (k < .6) { put(q, 1.3); crates(g, r, y); if (r.chance(.6)) stand(1.1, y, -.4, 'porter', r.range(-1, 1)); } else if (k < .75) { put(q, .85); bench(g, y); for (const x of [-.45, .4]) if (r.chance(.65)) stand(x, y, .02, 'sit', 0); } else { put(q, r.range(.75, 1.2)); const n = r.int(1, 3); if (n === 2) { stand(-.42, y, 0, 'chatA', .9); stand(.42, y, 0, 'chatB', -.9); } else for (let j = 0; j < n; j++) stand((j - (n - 1) / 2) * .75, y, r.range(-.15, .15), r.pick(['watch', 'watch', 'photo', 'fish', 'paint', 'music']), r.range(-.4, .4)); } } }
       }
-      for (let k = s0 + r.range(4, 10); k < s0 + CHUNK; k += r.range(13, 19)) if (clear(k)) { put(k, .75); P.lamp(g, 0, y, 0); }
+      for (let k = s0 + r.range(4, 10); k < s0 + CHUNK; k += r.range(13, 19)) if (clear(k)) { put(k, .75); (town.lamp || P.lamp)(g, 0, y, 0, r); }
       if (town.extra) for (let k = s0 + r.range(2, 5); k < s0 + CHUNK - 2; k += r.range(1.6, 7)) if (clear(k)) { put(k, .52); town.extra(g, r, y); }
       for (let k = r.int(4, 7); k > 0; k--) folk.push({ kind: 'walk', s: r.range(s0, s0 + CHUNK), side, d: r.pick([r.range(.75, 1.15), r.range(4.05, 4.5)]), y, dir: r.chance(.5) ? 1 : -1, clear });
       for (let q = s0 + 2; q < s0 + CHUNK; q += 8) { put(q, .3); g.tint(C.iron).mat(L.FLAT).cyl(0, 0, QUAY_Y, QUAY_Y + .4, .13, .17, 7, true); }
@@ -236,11 +243,11 @@ export function* chunkBuilder(track, i, town = VENICE) {
   if (plan.bridge) {
     track.at(plan.sb, 0, p0); const cs = Math.cos(p0.th), sn = Math.sin(p0.th);
     g.stack.length = 0; g.basis(p0.x - ox, 0, p0.z - oz, cs, 0, sn, 0, 1, 0, -sn, 0, cs);
-    bridge(g, r, town.span?.[plan.bridge] || plan.bridge, track.base(plan.sb) + .35, stand);
+    const kind = town.span?.[plan.bridge] || plan.bridge, X = track.base(plan.sb) + .35; if (typeof kind === 'function') kind(g, r, X, stand); else bridge(g, r, kind, X, stand);
   }
   yield;
   const geo = g.build(); yield; bySize(geo);
-  geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 9, 0), 62);
+  geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 9, 0), town.peaks ? 125 : 62);
   return { geo, ox, oz, folk };
 }
 
@@ -260,7 +267,8 @@ function crates(g, r, y) {
 function bench(g, y) { g.tint(hex(0xb0a48e)).mat(L.WOOD); for (let i = 0; i < 4; i++) g.box(-.9, y + .43, -.2 + i * .105, .9, y + .46, -.11 + i * .105, 1); for (let i = 0; i < 3; i++) g.box(-.9, y + .58 + i * .12, -.25, .9, y + .66 + i * .12, -.22, 1); g.tint(C.iron).mat(L.FLAT); for (const x of [-.75, .75]) g.box(x - .03, y, -.24, x + .03, y + .9, -.2, 1).box(x - .03, y, .16, x + .03, y + .43, .2, 1).box(x - .03, y + .40, -.22, x + .03, y + .43, .2, 1); }
 
 function towerGeo(town) {
-  const g = new Geo(3000), w = 3.2; if (town.tower) { town.tower(g); return g.build(); }
+  if (town.tower) return [town.tower].flat().map(f => { const g = new Geo(3000); f(g); return g.build(); });
+  const g = new Geo(3000), w = 3.2;
   g.tint(C.white).mat(L.BRICK).box(-w, 0, -w, w, 30, w, .25, 15);
   g.tint(C.warm); for (const x of [-1.6, 0, 1.6]) for (const [rx] of [[0], [1], [2], [3]]) { g.push().rot(1, rx * Math.PI / 2); g.tint(hex(0xc9805e), .8).mat(L.BRICK).box(x - .35, 4, w, x + .35, 28, w + .12, .25, 13); g.pop(); }
   g.tint(C.stone).mat(L.MARBLE).box(-w - .4, 30, -w - .4, w + .4, 31, w + .4, .3);
@@ -268,7 +276,7 @@ function towerGeo(town) {
   g.box(-w - .4, 35, -w - .4, w + .4, 36, w + .4, .3); g.tint(hex(0xd9805a)).mat(L.BRICK).box(-w + .3, 36, -w + .3, w - .3, 39, w - .3, .25, 15); g.tint(C.stone).mat(L.MARBLE).box(-w, 39, -w, w, 39.5, w, .3);
   g.tint(hex(0x8fd0b4)).mat(L.BARGE).push().move(0, 39.5, 0).rot(1, Math.PI / 4).lathe([[4.1, 0], [.06, 11]], 4, 3, .2).pop();
   g.tint(hex(0xf0c24a)).mat(L.FLAT).ball(0, 50.6, 0, .35, .7, .35, 6, 4);
-  return g.build();
+  return [g.build()];
 }
 
 export class City {
@@ -276,7 +284,7 @@ export class City {
     this.track = track; this.scene = scene; this.town = town; this.onChunk = null; this.onDrop = null; this.live = new Map(); this.job = null; this.towers = new Map(); this.towerGeo = towerGeo(town);
     this.ahead = 7; this.behind = 2; this.dirty = true;
   }
-  settle(town) { if (town === this.town) return; this.town = town; this.towerGeo.dispose(); this.towerGeo = towerGeo(town); }
+  settle(town) { if (town === this.town) return; this.town = town; for (const q of this.towerGeo) q.dispose(); this.towerGeo = towerGeo(town); }
   clear() { for (const [i, c] of this.live) { this.drop(c); this.onDrop?.(i); } this.live.clear(); for (const t of this.towers.values()) this.scene.remove(t); this.towers.clear(); this.job = null; }
   drop(m) { this.scene.remove(m); m.geometry.dispose(); const k = m.userData.mats; k.main.dispose(); k.low.dispose(); k.depth.dispose(); }
   finish(i, res, instant) {
@@ -289,7 +297,7 @@ export class City {
     for (const [i, m] of this.live) { if (i < lo) { this.drop(m); this.live.delete(i); this.onDrop?.(i); } else { const u = m.userData.mats.u.uRise; if (u.value < 1) { u.value = Math.min(1, u.value + dt * .9); this.dirty = true; } } }
     for (let i = c - 1; i <= c + 14; i++) if (i >= 0 && !this.towers.has(i) && this.track.plan(i).tower) {
       const p = this.track.plan(i), r = rng(i * 7 + 3), side = r.chance(.5) ? 1 : -1, w = this.track.at(p.s0 + 32, side * r.range(33, 40));
-      const t = solidMesh(this.towerGeo); t.position.set(w.x, 0, w.z); t.rotation.y = -w.th; t.updateMatrixWorld(); this.scene.add(t); this.towers.set(i, t);
+      const t = solidMesh(this.towerGeo[Math.floor(i / 8) % this.towerGeo.length]); t.userData.mats.u.uWet.value = +!!this.town.wetTowers; t.position.set(w.x, 0, w.z); t.rotation.y = -w.th; t.updateMatrixWorld(); this.scene.add(t); this.towers.set(i, t);
     }
     for (const [i, t] of this.towers) if (i < c - 2) { this.scene.remove(t); this.towers.delete(i); }
     const t0 = performance.now();

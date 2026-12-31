@@ -9,9 +9,9 @@ export const L = {
   PLASTER: 0, BRICK: 1, STONE: 2, MARBLE: 3, ROOF: 4, SHUTTER: 5, WOOD: 6, GLASS: 7, GRILLE: 8, DOOR: 9,
   LEAF: 10, STRIPE: 11, CLOTH: 12, PAVE: 13, FLAT: 14, RELIEF: 15, SHOP: 16, BARGE: 17, DECK: 18,
   CARBON: 19, LEATHER: 20, METAL: 21, TEAK: 22, RUBBER: 23,
-  PEEL: 24, BRICK2: 25, SEASTONE: 26, DAMP: 27, FLOWER: 28, WATER: 29, // water stays last: its bake triggers the mipmaps
+  PEEL: 24, BRICK2: 25, SEASTONE: 26, DAMP: 27, FLOWER: 28, MOSS: 29, ROCK: 30, SIGNS: 31, WATER: 32, // water stays last: its bake triggers the mipmaps
 };
-const COUNT = 30;
+const COUNT = 33;
 
 export const NOISE_GLSL = /* glsl */`
 float hash(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
@@ -113,6 +113,13 @@ const LAYERS = {
     vec3 q=pn(uv); a=ph(uv)*1.55; PN=(q.xy*2.-1.)*1.4; r=q.z;` },
   [L.DAMP]: { photo: 'damp', body: `
     vec3 p=ph(uv), q=pn(uv); a=p*1.5; PN=(q.xy*2.-1.)*1.3; r=q.z;` },
+  [L.MOSS]: { photo: 'moss', body: `
+    vec3 q=pn(uv), p=ph(uv); a=mix(vec3(lum(p))*vec3(.98,1.,.94),p,.62)*1.50; PN=(q.xy*2.-1.)*1.5; r=q.z;` },
+  [L.ROCK]: { photo: 'rock', body: `
+    vec3 q=pn(uv), p=ph(uv); a=mix(vec3(lum(p)),p,.75)*1.15; PN=(q.xy*2.-1.)*1.6; r=q.z;` },
+  [L.SIGNS]: { photo: 'signs', flat: true, body: `
+    // a sheet of shop signs and neon pictures, lettered in Dela Gothic One
+    a=ph(uv); r=.35;` },
   [L.FLOWER]: `
     // a spray of blossom: alpha is the cut-out
     al=0.; a=vec3(.25); h=0.; for(int l=0;l<5;l++){ float S=5.+float(l)*.5; vec2 g=uv*S+float(l)*.37; for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ vec2 c=floor(g)+vec2(x,y); vec2 q0=c+.5+(hash2(c+float(l)*17.)-.5)*.9; vec2 w=(q0-float(l)*.37)/S-.5; if(length(w)>.40-.05*hash(c+3.)) continue; vec2 d=g-q0; float an=hash(c+float(l)*5.)*6.2832; vec2 q=vec2(d.x*cos(an)+d.y*sin(an),d.y*cos(an)-d.x*sin(an));
@@ -142,7 +149,7 @@ void main(){
 }`;
 
 // Starts every download at once, so nothing waits its turn later.
-export function fetchSurfaces() { for (const k of Object.values(LAYERS)) if (k.photo) { want(`m_${k.photo}.webp`); want(`n_${k.photo}.webp`); } }
+export function fetchSurfaces() { for (const k of Object.values(LAYERS)) if (k.photo) { want(`m_${k.photo}.webp`); if (!k.flat) want(`n_${k.photo}.webp`); } }
 
 export async function bakeSurfaces(renderer, size) {
   const maxAniso = renderer.capabilities.getMaxAnisotropy();
@@ -157,13 +164,13 @@ export async function bakeSurfaces(renderer, size) {
   const alb = make(), nrm = make();
   const kept = new Map();
   for (let i = 0; i < COUNT; i++) {
-    const k = LAYERS[i], src = k.photo; if (src && !kept.has(src)) kept.set(src, await Promise.all([photo(`m_${src}.webp`), photo(`n_${src}.webp`)]));
+    const k = LAYERS[i], src = k.photo; if (src && !kept.has(src)) kept.set(src, await Promise.all([photo(`m_${src}.webp`), k.flat ? null : photo(`n_${src}.webp`)]));
     const [tA, tN] = src ? kept.get(src) : [null, null], m = fsMaterial(bakeFS(k.body || k), { uN: { value: size }, uMode: { value: 0 }, tA: { value: tA }, tN: { value: tN } });
     if (i === COUNT - 1) alb.texture.mipmapsAutoUpdate = nrm.texture.mipmapsAutoUpdate = true;
     fsPass(renderer, m, alb, i);
     m.uniforms.uMode.value = 1;
     fsPass(renderer, m, nrm, i);
-    m.dispose(); if (src && !Object.entries(LAYERS).some(([j, q]) => +j > i && q.photo === src)) { tA.free(); tN.free(); kept.delete(src); }
+    m.dispose(); if (src && !Object.entries(LAYERS).some(([j, q]) => +j > i && q.photo === src)) { tA.free(); tN?.free(); kept.delete(src); }
   }
   U.uAlb.value = alb.texture;
   U.uNrm.value = nrm.texture;

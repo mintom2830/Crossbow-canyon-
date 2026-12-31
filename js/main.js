@@ -18,6 +18,8 @@ import { Input } from './input.js';
 import { Sound } from './audio.js';
 import { Governor, STEPS, LEVELS } from './quality.js';
 import { MAPS, lightUp } from './towns.js';
+import { keep } from './save.js';
+import { PLAYS } from './plays.js';
 import { Weather } from './weather.js';
 
 const $ = id => document.getElementById(id), canvas = $('view');
@@ -43,7 +45,6 @@ async function boot() {
 
   await say('Weathering the plaster');
   await Promise.all([document.fonts.load('40px Yesteryear'), document.fonts.load('italic 700 40px "Barlow Condensed"'), document.fonts.load('600 40px "Barlow Condensed"')]).catch(() => {});
-  const keep = { get(k, d) { try { return localStorage.getItem('acqua-alta-' + k) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('acqua-alta-' + k, v); } catch { } } };
   let place = MAPS.find(m => m.id === keep.get('map')) || MAPS[0];
   progress.tell = (a, b) => { $('load').textContent = `Fetching the city, ${Math.round(a / b * 100)}%`; }; want(place.sky); fetchSurfaces(); fetchPeople();
   await loadSky(place.sky); await bakeSurfaces(renderer, Q.tex); progress.tell = null;
@@ -62,7 +63,7 @@ async function boot() {
   let scale = 1, paused = false, W = 0, H = 0; const opts = { gfx: keep.get('graphics', 'auto'), blur: keep.get('blur', calm ? '0' : '1') === '1', shake: keep.get('shake', calm ? '0' : '1') === '1', fps: keep.get('fps', '0') === '1' }; if (opts.gfx !== 'auto' && !LEVELS[opts.gfx]) opts.gfx = 'auto'; rig.calm = !opts.shake;
   const resize = () => {
     const w = Math.max(2, innerWidth), h = Math.max(2, innerHeight), pr = Math.min(devicePixelRatio || 1, 2), k = Math.min(pr, Math.sqrt(Q.pixels / (w * h))) * scale;
-    W = Math.max(2, Math.round(w * k)); H = Math.max(2, Math.round(h * k)); renderer.setSize(W, H, false); pipe.resize(W, H); rig.cam.aspect = w / h; rig.cam.updateProjectionMatrix();
+    W = Math.max(2, Math.round(w * k)); H = Math.max(2, Math.round(h * k)); renderer.setSize(W, H, false); pipe.resize(W, H); rig.cam.aspect = w / h; if (game) game.narrow = w / h < 1; rig.cam.updateProjectionMatrix();
   };
   resize(); let rt = 0; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(resize, 120); });
 
@@ -73,7 +74,7 @@ async function boot() {
     const cine = game.cine?.live && p.air, ahead = game.mode === 'menu' ? 4 : cine ? 8 : 30; track.at(p.s + ahead, 0, o); water.u.uBank.value.set(track.base(p.s + 12), 0, 0, 0); { const k = track.at(p.s + 12, 0, {}); water.u.uBank.value.set(track.base(p.s + 12), k.x, k.z, k.th); } water.update(sim, o.x, o.z, game.wakes); fx.near.value = cine ? 9 : 3.2; fx.update(sim, c); weather.update(sim, c, cut); crowd.update(sim, c, game, cut);
     if (draw) {
       track.at(p.s + (cine ? 6 : game.mode === 'menu' ? 2 : 17), 0, o); near.set(o.x, 3 + (cine ? p.y * .5 : 0), o.z); track.at(p.s + 125, 0, o); far.set(o.x, 0, o.z);
-      const b = pipe.blurU; b.uDes.value = game.mode === 'over' || p.dead ? .55 : 0; b.uHurt.value = game.hurt; renderer.info.reset();
+      const b = pipe.blurU; b.uDes.value = game.mode === 'over' || p.dead || p.caught ? .5 : 0; b.uHurt.value = game.hurt; renderer.info.reset();
       pipe.render(c, water, { focus: { near, far }, ball: ball.set(p.x, p.y + 1.5, p.z), hide: p.obj, dt, dirty: city.dirty, blur: (opts.blur ? .34 : 0) * (game.mode === 'menu' ? .55 : cine ? .7 : 1), cut }); city.dirty = false;
     }
     hud.frame(game, p.v * KNOTS * (p.dead ? 0 : 1)); audio.frame(game);
@@ -96,15 +97,18 @@ async function boot() {
     if (game.mode === 'run') gov.frame(ms); // the menu may be throttled by the browser, so only judge real play
   }
 
-  const setPause = v => { if (document.body.dataset.screen === 'options' || game.mode !== 'run' || game.player.dead) return; paused = v; hud.screen(v ? 'pause' : 'run'); audio.pause(v); last = performance.now(); if (v) $('resume').focus({ preventScroll: true }); };
+  const setPause = v => { if (document.body.dataset.screen === 'options' || game.mode !== 'run' || game.player.dead || game.player.caught) return; if (v && game.fleeing) hud.jobs(game.esc.jobs(), game.esc.mult); input.moves.length = 0; paused = v; hud.screen(v ? 'pause' : 'run'); audio.pause(v); last = performance.now(); if (v) $('resume').focus({ preventScroll: true }); };
   const fresh = () => { track.seed = 1 + Math.floor(Math.random() * 900); track.off = (track.seed % 1000) * 13.7; track.x = [0]; track.z = [0]; track.th = [0]; track.plans.clear(); city.clear(); };
   const start = () => { if (moving) return;
-    audio.init(); audio.pause(false); paused = false; fresh(); for (let i = 0; i <= city.ahead; i++) city.buildNow(i); game.start(); city.update(24, 1, 0); rig.fresh = true; hud.begin(); gov.rest(1500); document.activeElement?.blur?.(); last = performance.now();
-    if (!start.told) { start.told = true; hud.callout(coarse ? 'Drag to steer, hold the dial to boost' : 'Arrow keys steer, space boosts', '', false); }
+    audio.init(); audio.pause(false); paused = false; fresh(); for (let i = 0; i <= city.ahead; i++) city.buildNow(i); game.start(); city.update(24, 1, 0); rig.fresh = true; input.swipe = game.fleeing; input.moves.length = 0; hud.begin(); gov.rest(1500); document.activeElement?.blur?.(); last = performance.now();
+    if (!start.told && !game.fleeing) { start.told = true; hud.callout(coarse ? 'Drag to steer, hold the dial to boost' : 'Arrow keys steer, space boosts', '', false); }
   };
   // where to: the city is taken down and rebuilt behind a dark curtain
   const chips = MAPS.map((m, i) => { const b = document.createElement('button'), im = document.createElement('img'), s = document.createElement('span'); im.src = `assets/map_${m.id}.webp`; im.alt = ''; im.width = 240; im.height = 150; s.textContent = m.chip || m.name; b.append(im, s); b.setAttribute('aria-label', `${m.name}: ${m.note}`); b.onclick = () => travel(i); $('places').append(b); return b; });
   const mark = () => { chips.forEach((b, i) => b.setAttribute('aria-pressed', String(MAPS[i] === place))); $('pname').textContent = place.name; $('pnote').textContent = place.note; };
+  // what to do there
+  const kinds = PLAYS.map(P => { const b = document.createElement('button'); b.textContent = P.name; b.onclick = () => choose(P.id); $('plays').append(b); return b; });
+  const choose = id => { const P = PLAYS.find(p => p.id === id) || PLAYS[0]; game.play = P.id; keep.set('play', P.id); kinds.forEach((b, i) => b.setAttribute('aria-pressed', String(PLAYS[i] === P))); hud.play(P.id, game.esc.bank); hud.jobs(game.esc.jobs(), game.esc.mult); };
   let moving = false; const travel = async i => {
     const m = MAPS[i]; if (moving || m === place) return; moving = true; const veil = $('veil'); place = m; mark(); chips[i].scrollIntoView({ block: 'nearest', inline: 'nearest' }); veil.classList.add('on'); await new Promise(r => setTimeout(r, calm ? 0 : 260)); paused = true;
     try { await loadSky(m.sky); } catch (e) { console.warn('sky', e); }
@@ -117,9 +121,10 @@ async function boot() {
     game.board(b.id); if (!calm) { p.air = true; p.airT = 0; p.y = 1.3; p.vy = 0; } // she drops in off the slings
   };
   const step = d => { if (document.body.dataset.screen === 'menu') pick(berth + d, d); };
-  const dock = () => { paused = false; audio.pause(false); fresh(); for (let i = 1; i <= 3 + city.ahead; i++) city.buildNow(i); game.mode = 'menu'; game.reset(true); city.update(210, 1, 0); rig.fresh = true; pick(berth, 0); hud.screen('menu'); $('go').focus({ preventScroll: true }); last = performance.now(); };
+  const dock = () => { paused = false; audio.pause(false); fresh(); for (let i = 1; i <= 3 + city.ahead; i++) city.buildNow(i); game.mode = 'menu'; game.reset(true); city.update(210, 1, 0); rig.fresh = true; pick(berth, 0); choose(game.play); hud.screen('menu'); $('go').focus({ preventScroll: true }); last = performance.now(); };
   $('prev').onclick = () => step(-1); $('next').onclick = () => step(1); for (const b of document.querySelectorAll('.dock')) b.onclick = dock;
   let sx = null; $('menu').addEventListener('pointerdown', e => { sx = e.isPrimary ? e.clientX : null; }); $('menu').addEventListener('pointerup', e => { if (sx !== null && Math.abs(e.clientX - sx) > 44) step(e.clientX < sx ? 1 : -1); sx = null; });
+  $('pay').onclick = () => { if (!game.esc.pay()) return; audio.init(); audio.pause(false); hud.begin(); game.esc.jobT = 0; input.moves.length = 0; gov.rest(800); document.activeElement?.blur?.(); last = performance.now(); };
   $('go').onclick = $('again').onclick = $('restart').onclick = start; $('resume').onclick = () => setPause(false); $('pause').onclick = () => setPause(true);
   // the settings sheet opens over the menu or a paused run and hands back to whichever it was
   let back = 'menu'; const sheet = v => { const s = document.body.dataset.screen; if (v) { if (s !== 'menu' && s !== 'pause') return; back = s; hud.screen('options'); $('done').focus({ preventScroll: true }); } else if (s === 'options') { hud.screen(back); $(back === 'menu' ? 'gear' : 'psettings').focus({ preventScroll: true }); } };
@@ -132,7 +137,7 @@ async function boot() {
   document.addEventListener('visibilitychange', () => { if (document.hidden) setPause(true); last = performance.now(); });
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); fail('The graphics card reset. Reload the page to carry on.'); });
 
-  window.acqua = { MAPS, travel, graphics, weather, water, crowd, game, tick, rig, city, track, pipe, renderer, start, input, hud, U, gov, pick, dock, manual: false };
-  mark(); pick(berth, 0); hud.screen('menu'); $('go').focus({ preventScroll: true }); last = performance.now(); requestAnimationFrame(loop);
+  window.acqua = { MAPS, travel, graphics, weather, water, crowd, game, tick, rig, city, track, pipe, renderer, start, input, hud, U, gov, pick, dock, choose, manual: false };
+  mark(); choose(keep.get('play', 'escape')); pick(berth, 0); hud.screen('menu'); $('go').focus({ preventScroll: true }); last = performance.now(); requestAnimationFrame(loop);
 }
 boot().catch(e => { console.error(e); fail('Something went wrong while loading. Reload the page to try again.'); });

@@ -70,6 +70,13 @@ export class Sound {
   launch() { if (!this.ok) return; const t = this.ctx.currentTime; this.burst('bandpass', 300, 1, t, .25, .5, .7, this.sfx, 1900); }
   pop() { if (!this.ok) return; const t = this.ctx.currentTime; this.tone('sine', 420, t, .001, .8, .08, this.sfx, 1300); this.burst('highpass', 5200, .6, t + .03, .01, .22, .7, this.sfx); }
   chime() { if (!this.ok) return; const t = this.ctx.currentTime; [76, 81, 85].forEach((n, i) => this.tone('sine', midi(n), t + i * .07, .004, .32, .5, this.sfx)); }
+  hop() { if (!this.ok) return; const t = this.ctx.currentTime; this.burst('bandpass', 420, 1.1, t, .03, .45, .30, this.sfx, 1900); this.tone('sine', 150, t, .01, .28, .22, this.sfx, 330); }
+  swish() { if (!this.ok) return; const t = this.ctx.currentTime; this.burst('bandpass', 1500, 1.2, t, .02, .20, .16, this.sfx, 700); }
+  coin(n) { if (!this.ok) return; const t = this.ctx.currentTime, k = [0, 2, 4, 7, 9, 12, 14, 16][Math.min(7, Math.floor(n / 3))]; this.tone('sine', midi(83 + k), t, .002, .16, .07, this.sfx); this.tone('sine', midi(88 + k), t + .05, .002, .20, .22, this.sfx); this.tone('triangle', midi(100 + k), t + .05, .001, .05, .12, this.sfx); }
+  power() { if (!this.ok) return; const t = this.ctx.currentTime; [64, 71, 76, 83].forEach((n, i) => this.tone('triangle', midi(n), t + i * .055, .004, .26, .32, this.sfx)); }
+  fade() { if (!this.ok) return; const t = this.ctx.currentTime; [76, 71, 64].forEach((n, i) => this.tone('sine', midi(n), t + i * .08, .004, .16, .2, this.sfx)); }
+  caught() { if (!this.ok) return; const t = this.ctx.currentTime; for (let i = 0; i < 6; i++) this.tone('square', i % 2 ? 466 : 622, t + i * .17, .01, .11, .16, this.sfx); [64, 62, 60, 57].forEach((n, i) => { this.tone('sawtooth', midi(n - 12), t + .25 + i * .24, .01, .20, .30, this.sfx); this.tone('triangle', midi(n), t + .25 + i * .24, .01, .22, .32, this.sfx); }); }
+  fanfare() { if (!this.ok) return; const t = this.ctx.currentTime; [67, 72, 76, 79, 76, 79, 84].forEach((n, i) => { this.tone('sawtooth', midi(n), t + i * .12, .01, .15, i === 6 ? .8 : .13, this.sfx); this.tone('triangle', midi(n - 12), t + i * .12, .01, .20, i === 6 ? .8 : .13, this.sfx); }); }
   alarm() { if (!this.ok) return; const t = this.ctx.currentTime; for (let i = 0; i < 4; i++) this.tone('square', i % 2 ? 622 : 466, t + i * .14, .005, .10, .13, this.sfx); }
   beep() { if (!this.ok) return; const t = this.ctx.currentTime; for (let i = 0; i < 3; i++) this.tone('square', 1200, t + i * .12, .002, .06, .05, this.sfx); }
   engineOff() { }

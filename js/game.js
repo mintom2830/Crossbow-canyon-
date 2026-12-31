@@ -6,6 +6,7 @@ import { swell, chop } from './water.js';
 import * as B from './boats.js';
 import { takeOut } from './fleet.js';
 import { solidMesh } from './city.js';
+import { Escape } from './escape.js';
 
 const R = Math.random, rnd = (a, b) => a + (b - a) * Math.random();
 const GRAV = 11;
@@ -21,7 +22,7 @@ export class Game {
     this.pool = { cop: [], officer: [], debris: [] };
     this.offGeo = B.officerGeo();
     this.cops = []; this.props = []; this.wrecks = []; this.bodies = []; this.flash = 0; this.shake = 0; this.hurt = 0;
-    this.mode = 'menu'; this.time = 0;
+    this.mode = 'menu'; this.time = 0; this.play = 'chase'; this.esc = new Escape(this); this.fleeing = false; // the escape has rules of its own; everything else shares the open canal
     this.reset(true);
   }
   // Step into another boat. Only ever done at the quay or on the menu.
@@ -35,14 +36,14 @@ export class Game {
 
   reset(menu = false) {
     for (const c of this.cops) this.give('cop', c.obj); for (const p of this.props) this.kill(p.obj); for (const w of this.wrecks) if (w.pool) this.give(w.pool, w.obj); for (const b of this.bodies) b.pool ? this.give(b.pool, b.obj) : this.kill(b.obj);
-    this.cops = []; this.props = []; this.wrecks = []; this.bodies = [];
+    this.cops = []; this.props = []; this.wrecks = []; this.bodies = []; this.esc.clear(); this.fleeing = !menu && this.play === 'escape';
     const p = this.player, obj = p.obj; obj.rotation.order = 'YXZ'; obj.visible = true; obj.userData.gone = false; this.mend(obj); p.ride = null; obj.userData.body.userData.mats.u.uChar.value = 0;
-    Object.assign(p, { s: menu ? 210 : 24, d: 0, psi: 0, beta: 0, v: menu ? 24 : 16, vd: 0, kick: 0, y: 0, vy: 0, air: false, airT: 0, ramp: null, pitch: 0, roll: 0, steer: 0, hull: 100, boost: 45, boosting: false, safe: 0, dead: false, spin: 0, x: 0, z: 0, th: 0 });
+    Object.assign(p, { s: menu ? 210 : 24, d: 0, psi: 0, beta: 0, v: menu ? 24 : 16, vd: 0, kick: 0, y: 0, vy: 0, air: false, airT: 0, ramp: null, pitch: 0, roll: 0, steer: 0, hull: 100, boost: 45, boosting: false, safe: 0, dead: false, caught: false, crash: false, dip: 0, spin: 0, x: 0, z: 0, th: 0, on: null, dry: false });
     this.score = 0; this.dist = 0; this.takedowns = 0; this.jumps = 0; this.near = 0; this.combo = 1; this.comboT = 0; this.heat = 1; this.heatXP = 0; this.time = 0;
     this.slow = 1; this.slowWant = 1; this.slowT = 0; this.copT = menu ? 2 : 3.2; this.mineT = 6; this.chunkDone = menu ? 4 : 0; this.cine = null; this.endT = 0; this.focus = null; this.bestAir = 0; this.pressure = 0;
     this.fx.clear(); this.water.reset(); this.flash = 0; this.hurt = 0; this.shake = 0; U.uBlueC.value.set(0, 0, 0);
   }
-  start() { this.mode = 'run'; this.reset(false); }
+  start() { this.mode = 'run'; this.reset(false); if (this.fleeing) this.esc.begin(); }
 
   // ---------------------------------------------------------------- helpers
   award(points, label, big = false, extend = true) {
@@ -150,13 +151,17 @@ export class Game {
     const ev = this.vertical(p, p.v, dt);
     if (ev === 'launch') this.launch();
     if (ev === 'land') this.land();
-    // attitude
+    this.pose(dt, top, grip);
+  }
+  // attitude, buoyancy, engine and spray
+  pose(dt, top, grip) {
+    const p = this.player, B0 = p.spec;
     const accel = (p.boosting ? .055 : 0) + clamp((top - p.v) * .004, -.05, .05), chop = p.air ? 0 : Math.sin(this.time * 9.3) * .010 + Math.sin(this.time * 14.7) * .007;
     const pt = p.air ? clamp(p.vy * .030, -.34, .30) : p.ramp ? Math.atan(p.slope) : (.050 + accel) * B0.pitch + chop * clamp(p.v / 30) * (B0.lean > 1 ? 1.8 : 1);
     p.pitch = damp(p.pitch, pt, p.air ? 3.2 : 8, dt); p.roll = damp(p.roll, -p.steer * .24 * B0.lean * grip - p.kick * .02 + (p.air ? Math.sin(p.airT * 2) * .05 : Math.sin(this.time * 6.1) * .014), 6, dt);
     const fl = this.float(p, B0.len, B0.wid, .55 + B0.tough * .17, p.v, dt); this.place(p, .04); p.obj.rotation.set(p.pitch + fl.p, -(p.th + p.psi), p.roll + fl.r);
     const gear = p.obj.userData.body.userData.mats.u.uGear.value; gear.x = (gear.x + dt * (22 + p.v * 2.1 + (p.boosting ? 40 : 0) + (p.air ? 50 : 0))) % 6.28318; gear.y = damp(gear.y, -p.steer * .42, 10, dt);
-    if (!p.air) { const h = p.th + p.psi; const X = Math.sin(h), Zz = -Math.cos(h); this.fx.wake(p.x, p.y, p.z, X, Zz, p.v, p.steer, dt, (p.ramp ? .4 : p.boosting ? 1.5 : this.mode === 'menu' ? .3 : 1) * (B0.spray || 1), 1, B0.wid / 2 - .03, B0.stern); if (B0.plume && !p.ramp) this.fx.plume(p.x - X * B0.stern, p.y, p.z - Zz * B0.stern, X, Zz, p.v, dt, B0.plume * (p.boosting ? 1.6 : this.mode === 'menu' ? .25 : .8)); }
+    if (!p.air && !p.dry) { const h = p.th + p.psi; const X = Math.sin(h), Zz = -Math.cos(h); this.fx.wake(p.x, p.y, p.z, X, Zz, p.v, p.steer, dt, (p.ramp ? .4 : p.boosting ? 1.5 : this.mode === 'menu' ? .3 : 1) * (B0.spray || 1), 1, B0.wid / 2 - .03, B0.stern); if (B0.plume && !p.ramp) this.fx.plume(p.x - X * B0.stern, p.y, p.z - Zz * B0.stern, X, Zz, p.v, dt, B0.plume * (p.boosting ? 1.6 : this.mode === 'menu' ? .25 : .8)); }
     this.engineFx(p, B0, dt);
     if (p.hull < 35 && this.mode === 'run') { const h = p.th + p.psi; this.fx.smokeTrail(p.x - Math.sin(h) * 2.6, p.y + 1.1, p.z + Math.cos(h) * 2.6, Math.sin(h) * p.v, -Math.cos(h) * p.v, dt, 1.4 - p.hull / 35); }
   }
@@ -338,9 +343,9 @@ export class Game {
     if (this.slowT > 0) { this.slowT -= real; if (this.slowT <= 0) this.slowWant = 1; } this.slow = damp(this.slow, this.slowWant, this.slowWant < this.slow ? 14 : 5, real);
     let dt = Math.min(real, .05) * this.slow; this.simDt = dt; this.time += dt; U.uTime.value += dt; this.cut = false;
     const p = this.player, n = dt > .02 ? 2 : 1;
-    this.populate();
-    for (let k = 0; k < n; k++) { this.updatePlayer(dt / n, input); this.updateCops(dt / n); }
-    this.updateProps(dt); this.updateBodies(dt); this.updateHeli(dt);
+    if (this.fleeing) this.esc.update(dt, input, real);
+    else { this.populate(); for (let k = 0; k < n; k++) { this.updatePlayer(dt / n, input); this.updateCops(dt / n); } this.updateProps(dt); }
+    this.updateBodies(dt); this.updateHeli(dt);
     if (this.cine && !this.cine.live && p.air && p.s > this.cine.at) { this.cine.live = true; this.setSlow(.3, 9); }
     if (this.cine) { if (this.cine.live) this.cine.t += real; if (p.s > this.cine.s + 24 || this.cine.t > 5) { this.cine = null; this.setSlow(1, 0); this.cut = true; } }
     if (this.focus) { this.focus.t -= real; if (this.focus.t < 0) this.focus = null; }
@@ -350,7 +355,7 @@ export class Game {
     if (p.dead) { this.endT += real; const w = this.wrecks.find(q => q.player); if (w) { p.x = w.x; p.z = w.z; } if (this.endT > 3 && this.mode === 'run') { this.mode = 'over'; this.hud.over(this); } }
     if (this.auto) { p.hull = 100; }
     // wakes for the water simulation
-    const L = []; const h = p.th + p.psi; if (!p.dead) L.push({ id: p, x: p.x, z: p.z, fx: Math.sin(h), fz: -Math.cos(h), len: p.spec.len, wid: p.spec.wid, speed: p.air || p.ramp ? 0 : p.v, trail: p.boosting ? 1.3 : 1 });
+    const L = []; const h = p.th + p.psi; if (!p.dead) L.push({ id: p, x: p.x, z: p.z, fx: Math.sin(h), fz: -Math.cos(h), len: p.spec.len, wid: p.spec.wid, speed: p.air || p.ramp ? 0 : p.v, trail: p.boosting || p.dip > .2 ? 1.3 : 1 });
     for (const c of this.cops) if (Math.abs(c.s - p.s) < 90) { const a = c.th + c.yaw; L.push({ id: c, x: c.x, z: c.z, fx: Math.sin(a), fz: -Math.cos(a), len: 7.8, wid: 2.4, speed: c.air || c.ramp ? 0 : c.vs, trail: 1 }); }
     for (const q of this.props) if (q.moving && Math.abs(q.s - p.s) < 80 && L.length < 9) { const a = q.th + q.yaw; L.push({ id: q, x: q.x, z: q.z, fx: Math.sin(a), fz: -Math.cos(a), len: q.len, wid: q.wid, speed: Math.abs(q.vs), trail: .7 }); }
     this.wakes = L; this.copGap = this.cops.reduce((a, c) => Math.min(a, Math.abs(c.s - p.s)), 200);
