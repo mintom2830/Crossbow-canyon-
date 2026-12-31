@@ -124,8 +124,8 @@ export class FX {
   }
   splash(x, z, k = 1) { for (let i = 0; i < 14 * k; i++) this.p.add(SMOKE, x + rr(-0.3, 0.3) * k, -2.3, z + rr(-0.3, 0.3) * k, rr(-1.6, 1.6) * k, rr(2, 6.5) * Math.sqrt(k), rr(-1.6, 1.6) * k, rr(0.4, 0.9), 0.08, rr(0.25, 0.6) * k, 0.85, 0.95, 0.97, 0.6, 12, 0.4); this.ripple?.(x, z, Math.min(1.5, k)); }
   explosion(x, y, z, r) {
-    this.light(x, y + 0.5, z, 60 * r); for (let i = 0; i < 14; i++) { const a = R() * 6.28, u = rr(-0.3, 1); this.p.add(GLOW, x + rr(-0.3, 0.3) * r, y + rr(0, 0.4) * r, z + rr(-0.3, 0.3) * r, Math.cos(a) * r * 2.4, u * r * 2, Math.sin(a) * r * 2.4, rr(0.12, 0.34), r * 0.28, r * rr(0.4, 0.75), 9, rr(2.8, 4.6), 0.9, 0.85, 0, 4); }
-    this.p.add(GLOW, x, y, z, 0, 0, 0, 0.1, r * 0.7, r * 1.5, 13, 9, 5, 1); this.sparks(x, y, z, 26, 0, 0.7, 0, r * 6);
+    this.light(x, y + 0.5, z, 60 * r); for (let i = 0; i < 14; i++) { const a = R() * 6.28, u = rr(-0.3, 1); this.p.add(GLOW, x + rr(-0.3, 0.3) * r, y + rr(0, 0.4) * r, z + rr(-0.3, 0.3) * r, Math.cos(a) * r * 2.4, u * r * 2, Math.sin(a) * r * 2.4, rr(0.12, 0.34), r * 0.26, r * rr(0.32, 0.6), 5.4, rr(1.6, 2.8), 0.5, 0.8, 0, 4); }
+    this.p.add(GLOW, x, y, z, 0, 0, 0, 0.085, r * 0.6, r * 1.15, 9, 6, 3.2, 1); this.sparks(x, y, z, 26, 0, 0.7, 0, r * 6);
     for (let i = 0; i < 16; i++) { const k = rr(0.10, 0.32); this.p.add(SMOKE, x + rr(-0.4, 0.4) * r, y + rr(0, 0.5) * r, z + rr(-0.4, 0.4) * r, rr(-1, 1) * r * 1.7, rr(0.2, 1.4) * r, rr(-1, 1) * r * 1.7, rr(1.2, 2.8), r * 0.25, r * rr(0.7, 1.15), k, k * 0.92, k * 0.84, 0.75, -0.6, 2); }
     this.dust(x, Math.max(0.2, y), z, 14, r * 0.4, r * 2.2, r * 0.8);
   }
