@@ -1,8 +1,8 @@
 // Trees you can chop: hits, notches, the fall, the crash and the regrowth. Also fruit lying about.
 import * as T from 'three';
-import { ZONES, NZ, ZL, MUT, MUTS, MUT_CHANCE, HIDDEN_CHANCE, GIANT_CHANCE, CHOC, RAR, TREES, pickTree, mutTree } from './data.js';
+import { ZONES, NZ, ZL, MUT, MUTS, MUT_CHANCE, HIDDEN_CHANCE, GIANT_CHANCE, CHOC, RAR, TREES, treeSize, mapTree, pickTree, mutTree } from './data.js';
 import { HALF, height, pathX, zoneMid } from './land.js';
-import { treeGeo, fruitGeo, CUT, CROWN } from './flora.js';
+import { treeGeo, fruitGeo, CUT, CROWN, TOP, lift } from './flora.js';
 import { treeMat, cocoa, solid, mutMat, cutMat, BITES } from './mats.js';
 import { SPECIAL, makeShow } from './show.js';
 import { rng, R, clamp, damp, lerp, smooth, TAU } from './util.js';
@@ -15,8 +15,12 @@ export function pickMut(luck = 0) { let s = 0; for (const m of MUTS) s += m.w **
 const low = (s) => (s > 1 ? (1 + (s - 1) * 0.25) / s : 1);
 function fit(t, s) { t.sc = s; t.k = low(s); t.r = t.r0 * s; t.G.scale.setScalar(s); t.stump.scale.y = t.k; t.top.position.y = CUT * t.k; }
 /** height in the world of a height on the tree's own shape, and back */
-export const upAt = (t, y) => t.y + (y > CUT ? y - CUT + CUT * t.k : y * t.k) * t.sc;
+export const upAt = (t, y) => t.y + (y > CUT ? lift(y, t.up) - CUT + CUT * t.k : y * t.k) * t.sc;
+/** how far the middle of the crown is from the foot, along the trunk */
+export const reach = (t) => (CROWN + t.up) * t.sc;
 const ownY = (t, Y) => { const a = (Y - t.y) / t.sc, c = CUT * t.k; return a > c ? a - c + CUT : a / t.k; };
+/** in metres, from the grass to the top */
+export const treeTall = (i, rar) => Math.round((TOP + mapTree(i).up) * treeSize(i, rar));
 export function makeTrees(scene, fx, game) {
   const list = [], show = makeShow(fx, game);
   // a few materials that can show bites; each belongs to one chopped tree at a time
@@ -25,11 +29,11 @@ export function makeTrees(scene, fx, game) {
     if (t.cm) { t.cm.at = game.time; return t.cm; } let c = pool.find((q) => !q.t); if (!c) { c = pool.reduce((a, q) => (q.at < a.at ? q : a)); shut(c.t); } c.t = t; c.at = game.time; t.cm = c; t.bites = []; const g = treeGeo(t.zone, t.v).cut, u = c.u; u.uCc.value.set(g.x, g.z, g.r, 0); u.uCn.value = 0; u.uCh.value.set(1, 1, 1, 0); t.crown.material = t.stump.material = c.m; paint(t); return c;
   }
   function shut(t) { if (!t.cm) return; t.cm.t = null; t.cm = null; t.bites = null; paint(t); }
-  for (let i = 0; i < NZ; i++) { const r = rng(50 + i), n = 14; let tries = 0, k = 0; while (k < n && tries++ < 900) { const z = zoneMid(i) + r.s(ZL / 2 - 4), px = pathX(z), x = px + (r() < 0.5 ? -1 : 1) * r.r(4.6, 25); if (Math.abs(x) > HALF - 3 || list.some((t) => t.zone === i && Math.hypot(t.x - x, t.z - z) < 6.6) || ROCKS[i].some((q) => Math.hypot(q.x - x, q.z - z) < q.r + 1.6)) continue; const v = k % 3, g = treeGeo(i, v), y = height(x, z), G = new T.Group(), top = new T.Group(), a = r() * TAU, jit = r.r(0.95, 1.06); const mk = (geo, m = treeMat) => { const q = new T.Mesh(geo, m); q.castShadow = q.receiveShadow = true; return q; };
-    const stump = mk(g.stump), crown = mk(g.top), fr = mk(cluster(i, v), solid), piv = new T.Group(); top.add(crown, fr); crown.position.y = fr.position.y = -CUT; top.position.y = CUT; piv.add(stump, top); piv.rotation.y = a; G.add(piv); G.position.set(x, y, z); scene.add(G); list.push({ i: list.length, zone: i, v, x, z, y, a, r0: g.r, r: g.r, G, piv, stump, top, crown, fr, jit, sc: 1, k: 1, rar: 0, from: 1, gs: 1, cm: null, bites: null, hot: 0, secret: null, shown: false, grow: 0, hp: ZONES[i].hp, max: ZONES[i].hp, state: 'up', t: 0, sh: 0, shv: 0, sdx: 0, sdz: 0, mut: null, giant: false }); roll(list[list.length - 1], 0); k++; } }
+  for (let i = 0; i < NZ; i++) { const r = rng(50 + i), n = 14, wide = mapTree(i).s - 1; let tries = 0, k = 0; while (k < n && tries++ < 900) { const z = zoneMid(i) + r.s(ZL / 2 - 4), px = pathX(z), x = px + (r() < 0.5 ? -1 : 1) * r.r(4.6 + wide * 1.2, 25); if (Math.abs(x) > HALF - 3 || list.some((t) => t.zone === i && Math.hypot(t.x - x, t.z - z) < 6.6 + wide * 2) || ROCKS[i].some((q) => Math.hypot(q.x - x, q.z - z) < q.r + 1.6)) continue; const v = k % 3, g = treeGeo(i, v), y = height(x, z), G = new T.Group(), top = new T.Group(), a = r() * TAU, jit = r.r(0.95, 1.06); const mk = (geo, m = treeMat) => { const q = new T.Mesh(geo, m); q.castShadow = q.receiveShadow = true; return q; };
+    const stump = mk(g.stump), crown = mk(g.top), fr = mk(cluster(i, v), solid), piv = new T.Group(); top.add(crown, fr); crown.position.y = fr.position.y = -CUT; top.position.y = CUT; piv.add(stump, top); piv.rotation.y = a; G.add(piv); G.position.set(x, y, z); scene.add(G); list.push({ i: list.length, zone: i, v, x, z, y, a, r0: g.r, r: g.r, G, piv, stump, top, crown, fr, jit, up: g.up, sc: 1, k: 1, rar: 0, from: 1, gs: 1, cm: null, bites: null, hot: 0, secret: null, shown: false, grow: 0, hp: ZONES[i].hp, max: ZONES[i].hp, state: 'up', t: 0, sh: 0, shv: 0, sdx: 0, sdz: 0, mut: null, giant: false }); roll(list[list.length - 1], 0); k++; } }
   function roll(t, shine) { const luck = 1 + shine * 0.25, r = R(); t.mut = r < MUT_CHANCE * luck ? pickMut() : null; t.secret = !t.mut && r < (MUT_CHANCE + HIDDEN_CHANCE) * luck ? pickMut() : null; if (game.xmas && R() < CHOC.tree) { t.mut = 'choco'; t.secret = null; } t.shown = false; t.giant = R() < GIANT_CHANCE; size(t, Math.max(pickTree(R()), mutTree(t.mut)), t.state === 'up' && t.grow > 0); t.hp = t.max; paint(t); }
   /** give a tree its rarity, and the size that goes with it. pop: it grows to that size before your eyes */
-  function size(t, rar, pop) { t.rar = rar; t.max = Math.round(ZONES[t.zone].hp * TREES[rar].hp); t.from = t.sc; t.gs = pop ? 0 : 1; if (!pop) fit(t, TREES[rar].size * t.jit); }
+  function size(t, rar, pop) { t.rar = rar; t.max = Math.round(ZONES[t.zone].hp * TREES[rar].hp); t.from = t.sc; t.gs = pop ? 0 : 1; if (!pop) fit(t, treeSize(t.zone, rar) * t.jit); }
   /** a tree that turns out to be special is never a small one */
   function bump(t) { const r = mutTree(t.mut); if (r <= t.rar) return; const f = t.max; size(t, r, true); t.max = f; if (Math.abs(t.z - game.P.z) < 45) fx.ring({ x: t.x, y: t.y + 0.1, z: t.z }, RAR[r].c, 3 + r, 0.6); }
   function paint(t) {
@@ -60,15 +64,15 @@ export function makeTrees(scene, fx, game) {
     update(dt, focus, shine) {
       show.update(dt);
       for (const t of list) {
-        const far = Math.abs(t.z - focus.z) > T_.range; t.G.visible = !far; if (t.gs < 1) { t.gs = far ? 1 : Math.min(1, t.gs + dt * 1.5); const e = t.gs < 1 ? 1 - 2 ** (-9 * t.gs) * Math.cos(t.gs * 8) : 1; fit(t, lerp(t.from, TREES[t.rar].size * t.jit, e)); }
+        const far = Math.abs(t.z - focus.z) > T_.range; t.G.visible = !far; if (t.gs < 1) { t.gs = far ? 1 : Math.min(1, t.gs + dt * 1.5); const e = t.gs < 1 ? 1 - 2 ** (-9 * t.gs) * Math.cos(t.gs * 8) : 1; fit(t, lerp(t.from, treeSize(t.zone, t.rar) * t.jit, e)); }
         if (!far && t.rar > 2 && t.state === 'up' && R() < dt * (t.rar - 1.4) * 1.3 && Math.hypot(t.x - focus.x, t.z - focus.z) < 48) { P.set(t.x + R.s(1.7 * t.sc), upAt(t, CROWN) + R.s(1.3 * t.sc), t.z + R.s(1.7 * t.sc)); fx.spark(P, 1, [RAR[t.rar].c, RAR[t.rar].c, '#ffffff'], { sp: 0.5, up: 0.3, size: 0.2 + t.rar * 0.05, grav: -0.35, life: 1.5 }); }
         if (far && t.state !== 'fall') { if (t.state === 'up' && !t.sh) continue; }
         if (t.cm) { t.hot = Math.max(0, t.hot - dt * (0.5 + t.hot * 0.9)); t.cm.u.uCh.value.w = t.hot; }
         t.shv += (-t.sh * 260 - t.shv * 9) * dt; t.sh += t.shv * dt; if (Math.abs(t.sh) < 1e-4 && Math.abs(t.shv) < 1e-3) t.sh = t.shv = 0;
         if (t.state === 'up') { if (t.grow < 1) { t.grow = Math.min(1, t.grow + dt * 1.1); const e = 1 - 2 ** (-9 * t.grow) * Math.cos(t.grow * 9); t.top.scale.setScalar(Math.max(0.01, e)); } ax.set(t.sdz, 0, -t.sdx); q.setFromAxisAngle(ax, t.sh * 0.1); qa.setFromAxisAngle(ax.set(0, 1, 0), -t.a); t.top.quaternion.copy(qa).multiply(q).multiply(qa.invert()); }
         else if (t.state === 'fall') {
-          t.t += dt; t.av += (5.2 / Math.sqrt(Math.max(1, t.sc))) * Math.sin(Math.max(0.12, t.ang)) * dt; t.ang += t.av * dt; const ex = t.x + t.fdx * CROWN * t.sc, ez = t.z + t.fdz * CROWN * t.sc, lim = Math.PI / 2 - 0.12 - Math.atan2(height(ex, ez) - t.y, CROWN * t.sc) * 0.9;
-          if (t.ang > lim) { t.ang = lim; if (t.av > 0.7) { const big = t.bounced === 0; t.av *= -0.3; t.bounced++; if (big) { const Z = t.mut === 'choco' ? COCOA : ZONES[t.zone]; for (const k of [1.4, 2.9, 4.4]) { P.set(t.x + t.fdx * k * t.sc, 0, t.z + t.fdz * k * t.sc); P.y = height(P.x, P.z) + 0.2; fx.dust(P, 7 + t.rar, '#f0e3cc', { size: 0.6 * Math.sqrt(t.sc), sp: 3.4 * Math.sqrt(t.sc), r: 0.8, life: 1.1 }); fx.chip(P, 13, Z.leaf, { leaf: true, flat: true, sp: 4.2, up: 4, life: 2.6, size: 1.15 }); fx.chip(P, 4, Z.trunk, { sp: 3.5, up: 4.5 }); } fx.ring({ x: ex, y: height(ex, ez), z: ez }, t.rar > 1 ? RAR[t.rar].c : '#fff3d0', 4.5 * t.sc, 0.5); game.onCrash(t, ex, ez); } } else t.av = 0; }
+          t.t += dt; t.av += (5.2 / Math.sqrt(Math.max(1, t.sc))) * Math.sin(Math.max(0.12, t.ang)) * dt; t.ang += t.av * dt; const ex = t.x + t.fdx * reach(t), ez = t.z + t.fdz * reach(t), lim = Math.PI / 2 - 0.12 - Math.atan2(height(ex, ez) - t.y, reach(t)) * 0.9;
+          if (t.ang > lim) { t.ang = lim; if (t.av > 0.7) { const big = t.bounced === 0; t.av *= -0.3; t.bounced++; if (big) { const Z = t.mut === 'choco' ? COCOA : ZONES[t.zone]; for (const k of [1.4, 2.9, 4.4]) { const l = lift(k, t.up) * t.sc; P.set(t.x + t.fdx * l, 0, t.z + t.fdz * l); P.y = height(P.x, P.z) + 0.2; fx.dust(P, 7 + t.rar, '#f0e3cc', { size: 0.6 * Math.sqrt(t.sc), sp: 3.4 * Math.sqrt(t.sc), r: 0.8, life: 1.1 }); fx.chip(P, 13, Z.leaf, { leaf: true, flat: true, sp: 4.2, up: 4, life: 2.6, size: 1.15 }); fx.chip(P, 4, Z.trunk, { sp: 3.5, up: 4.5 }); } fx.ring({ x: ex, y: height(ex, ez), z: ez }, t.rar > 1 ? RAR[t.rar].c : '#fff3d0', 4.5 * t.sc, 0.5); game.onCrash(t, ex, ez); } } else t.av = 0; }
           ax.set(t.fdz, 0, -t.fdx); q.setFromAxisAngle(ax, t.ang); qa.setFromAxisAngle(ax.set(0, 1, 0), -t.a); t.top.quaternion.copy(qa).multiply(q).multiply(qa.invert());
           if (t.bounced && t.t > 3.4 && t.av < 0.05) { t.state = 'down'; t.t = 0; }
           if (t.t > 5) { t.state = 'down'; t.t = 0; }

@@ -8,7 +8,7 @@ import { makeVillage, makeForest } from './village.js';
 import { makeFx } from './fx.js';
 import { makeGame } from './game.js';
 import { makeUI } from './ui.js';
-import { runThumbs } from './thumbs.js';
+import { runThumbs, thumb } from './thumbs.js';
 import { LEVELS as Q, FIXED, STEPS, sizes, firstStep, makeTuner } from './quality.js';
 import { load, store, away, fresh, clean } from './save.js';
 import { audio, unlock, apply, hush, music } from './audio.js';
@@ -34,7 +34,7 @@ async function start() {
   let off = 0, last = performance.now(), sv = 0; const frame = (dt) => { if (!live) { G.yaw = 0.5 + Math.sin(performance.now() * 0.00012) * 0.6; G.pitch = 0.2; } const f = G.update(dt); const wantOff = G.first ? 0 : W / H < 0.8 ? 0.06 : 0; off += (wantOff - off) * Math.min(1, dt * 4); if (off > 0.002 && !G.first) cam.setViewOffset(W, H, 0, H * off, W, H); else if (cam.view) cam.clearViewOffset(); world.update(dt, f, cam); forest.update(f.z); fx.update(dt, cam, W, H); ui.frame(dt, cam, W, H); const o = pipe.out; o.kick.value = Math.max(0, fx.shake - 0.3) * 0.05; { const w = fx.washed.c; o.wash.value.set(w.r, w.g, w.b, fx.washNow()); } pipe.render(scene, cam); music(live ? zoneAt(G.P.z) : G.xmas ? -1 : 0, G.xmas); };
   function loop(t) { if (dead) return; requestAnimationFrame(loop); const raw = (t - last) / 1000; last = t; if (document.hidden) return; frame(clamp(raw, 0.001, 0.05)); runThumbs(ui.isOpen ? 2 : 1); if ((sv += raw) > 8 && live) { sv = 0; save(); }
     if (tuner && !test) { const k = tuner.feed(raw); if (k !== null) { quality(STEPS[k]); try { localStorage.setItem(QK, k); } catch {} } } }
-  { const warm = new T.Mesh(new T.PlaneGeometry(), G.trees.mats[0]); scene.add(warm); r.compile(scene, cam); scene.remove(warm); warm.geometry.dispose(); } if (test) window.eggwood = { thumbs: runThumbs, data: DATA, pet, save: SAVE, G, S, ui, world, fx, pipe, cam, r, scene, frame, begin, quality, pick, stop: () => (dead = true), step(sec, dt = 1 / 30) { for (let i = 0; i < sec / dt; i++) { G.update(dt); fx.update(dt, cam, W, H); } frame(1 / 60); } }; requestAnimationFrame((t) => { last = t; loop(t); });
+  { const warm = new T.Mesh(new T.PlaneGeometry(), G.trees.mats[0]); scene.add(warm); r.compile(scene, cam); scene.remove(warm); warm.geometry.dispose(); } if (test) window.eggwood = { thumbs: runThumbs, thumb, data: DATA, pet, save: SAVE, G, S, ui, world, fx, pipe, cam, r, scene, frame, begin, quality, pick, stop: () => (dead = true), step(sec, dt = 1 / 30) { for (let i = 0; i < sec / dt; i++) { G.update(dt); fx.update(dt, cam, W, H); } frame(1 / 60); } }; requestAnimationFrame((t) => { last = t; loop(t); });
   document.addEventListener('visibilitychange', () => { hush(document.hidden); if (document.hidden) { if (live) save(); } else if (live) { back(); last = performance.now(); } }); addEventListener('pagehide', () => live && save());
 }
 function input(G, ui, sens) {

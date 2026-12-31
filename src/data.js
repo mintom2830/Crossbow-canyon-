@@ -37,6 +37,10 @@ export const RAR = [
 export const TOP_RAR = RAR.length - 1;
 /** Every tree has a rarity too: the rarer, the bigger it is and the more XP its fruit gives. It is also tougher, but always worth it.
     w: how often it grows, size: against a common tree, xp: times the XP, hp: times the health */
+/** every map has bigger trees than the one before: s is how much larger they are all round, up is how much extra trunk they get on top of that */
+export const mapTree = (i) => ({ s: 1 + i * 0.07, up: i * 0.19 });
+/** how large a tree of this rarity stands on map i. On the last maps rarity adds a little less, because every tree there is a giant already */
+export const treeSize = (i, rar) => mapTree(i).s * (1 + (TREES[rar].size - 1) * (1 - i * 0.03));
 export const TREES = [
   { w: 58, size: 1, xp: 1, hp: 1 }, { w: 23, size: 1.2, xp: 1.5, hp: 1.2 }, { w: 11, size: 1.4, xp: 2.5, hp: 1.5 }, { w: 5, size: 1.7, xp: 4, hp: 1.9 },
   { w: 2, size: 2, xp: 8, hp: 2.4 }, { w: 0.7, size: 2.3, xp: 15, hp: 3 }, { w: 0.22, size: 2.6, xp: 30, hp: 3.8 }, { w: 0.08, size: 2.9, xp: 60, hp: 5 },
@@ -120,6 +124,11 @@ export const TRAILS = priced([
 const up = (id, name, text, base, grow, max) => ({ id, name, text, base, grow, max });
 /** the Nest Warmer: a stove that gives the egg XP every second. Level 0 is the straw alone */
 const WARM = [40, 420, 3900, 3.6e4, 3.3e5, 3e6, 2.7e7, 2.4e8, 2.2e9, 1.9e10, 1.8e11, 1.4e12, 9e12, 3e13, 8e13, 1.6e14];
+/** what the Nest Warmer is at each level: every upgrade is a new machine. c: its colour in the menus */
+export const WARMERS = [
+  ['Little Candle', '#ffe0a0'], ['Campfire', '#ff9a4a'], ['Clay Stove', '#f0a070'], ['Brick Oven', '#ef7a55'], ['Copper Kettle', '#ffb080'], ['Iron Stove', '#b8c4d4'], ['Steam Engine', '#6fdc9a'], ['Golden Furnace', '#ffd23f'], ['Ruby Lantern', '#ff6a8a'],
+  ['Crystal Heart', '#7be8ff'], ['Magma Cauldron', '#ff8a3a'], ['Dragon Forge', '#ff6a4a'], ['Storm Coil', '#c4a0ff'], ['Rainbow Prism', '#ff9ae0'], ['Moon Lamp', '#ffe9a0'], ['Star Engine', '#b9a0ff'], ['Little Sun', '#ffc83a'],
+].map(([name, c]) => ({ name, c }));
 export const warmth = (l) => (l < 1 ? 0.02 : 0.08 * 3.05 ** (l - 1));
 /** the workout bench: every level is a new one, made of something better. x: how much stronger each rep makes you, c: its colour in the menus */
 export const BENCHES = [

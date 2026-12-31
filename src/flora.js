@@ -1,13 +1,15 @@
 // Tree species, fruit models and zone scenery, all modelled in code.
 import * as T from 'three';
 import { Mesher, ball, ico, cyl, cone, box, cap, torus, lathe, tube, extrude, lump, flat, col, mixc, setDetail } from './geo.js';
-import { ZONES } from './data.js';
+import { ZONES, mapTree } from './data.js';
 import { rng, clamp, smooth, noise, lerp, TAU } from './util.js';
 export const CUT = 0.95;
 /** how much wider and taller the trees stand than they are drawn below; the place where you chop stays at the same height */
 const WIDE = 1.18, TALL = 1.36, up = (y) => (y > CUT ? CUT + (y - CUT) * TALL : y);
 /** height of the middle of the crown, and of the top */
 export const CROWN = up(3.4), TOP = up(5.4);
+/** trees on later maps have a longer trunk: everything over the cut moves up, the crown as a whole */
+export const lift = (y, more) => y + more * clamp((y - CUT - 0.35) / 1.2);
 function grow(g) { const P = g.attributes.position, N = g.attributes.normal, n = new T.Vector3(); for (let i = 0; i < P.count; i++) { const y = P.getY(i); n.set(N.getX(i) / WIDE, N.getY(i) / (y > CUT ? TALL : 1), N.getZ(i) / WIDE).normalize(); N.setXYZ(i, n.x, n.y, n.z); P.setXYZ(i, P.getX(i) * WIDE, up(y), P.getZ(i) * WIDE); } g.computeBoundingSphere(); }
 const WOOD = ['#f1cf96', '#e2b476'];
 const bark = (c, dark = 0.62, fr = 9) => { const a = col(c), b = a.map((v) => v * dark); return (x, y, z) => { const an = Math.atan2(z, x), n = noise(an * fr * 0.7 + 30, y * 1.3) * 0.65 + noise(an * fr * 2 + 9, y * 5) * 0.35; return mixc(b, a, smooth(0.32, 0.62, n)); }; };
@@ -106,12 +108,14 @@ const treeCache = new Map();
 /** three shapes per species: { stump, top, spots, r } */
 export function treeGeo(zone, v) {
   const k = zone * 4 + v; let t = treeCache.get(k); if (t) return t; const L = ZONES[zone], S = new Mesher(), M = new Mesher(), r = rng(100 + zone * 17 + v * 5), spots = SP[L.sp](S, M, L, r);
-  const st = S.geo(), tp = M.geo(), th = Math.max(1.32, 0.44 / inside.r); for (const g of [st, tp]) { thicken(g, th); grow(g); }
-  t = { stump: st, top: tp, spots: spots.map(([x, y, z]) => [x * WIDE, up(y), z * WIDE]), cut: { ...inside, x: inside.x * th * WIDE, z: inside.z * th * WIDE, r: inside.r * th * WIDE, bark: L.trunk }, r: { puff: 0.45, dome: 0.34, cloud: 0.42, birch: 0.34, palm: 0.4, shroom: 0.48, pine: 0.42, cactus: 0.46, candy: 0.26, ember: 0.5, crystal: 0.42, star: 0.4, willow: 0.5, coral: 0.46, cloudtop: 0.38, clock: 0.34, world: 0.7 }[L.sp] * lerp(1, th, 0.8) * WIDE };
+  const st = S.geo(), tp = M.geo(), th = Math.max(1.32, 0.44 / inside.r); up_ = mapTree(zone).up; for (const g of [st, tp]) { thicken(g, th); grow(g); } if (up_) { const P = tp.attributes.position; for (let i = 0; i < P.count; i++) P.setY(i, lift(P.getY(i), up_)); tp.computeBoundingSphere(); root(st, inside.r * th * WIDE, up_ / 3); }
+  t = { stump: st, top: tp, spots: spots.map(([x, y, z]) => [x * WIDE, lift(up(y), up_), z * WIDE]), up: up_, cut: { ...inside, x: inside.x * th * WIDE, z: inside.z * th * WIDE, r: inside.r * th * WIDE, bark: L.trunk }, r: { puff: 0.45, dome: 0.34, cloud: 0.42, birch: 0.34, palm: 0.4, shroom: 0.48, pine: 0.42, cactus: 0.46, candy: 0.26, ember: 0.5, crystal: 0.42, star: 0.4, willow: 0.5, coral: 0.46, cloudtop: 0.38, clock: 0.34, world: 0.7 }[L.sp] * lerp(1, th, 0.8) * WIDE };
   const J = new Mesher(); J.add(stripAttr(t.stump), copyCol(t.stump), { sway: 0 }); t.full = joinGeo([t.stump, t.top]); treeCache.set(k, t); return t;
 }
 /** sturdier trunks: widen everything near the axis below the crown */
 function thicken(g, k) { const P = g.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i), f = 1 + (k - 1) * (1 - smooth(1.3, 2.8, P.getY(i))) * (1 - smooth(0.75, 1.35, Math.hypot(x, z))); P.setX(i, x * f); P.setZ(i, z * f); } g.computeBoundingSphere(); }
+/** big trees stand on uneven ground, so their roots stay closer to the trunk and bend down into the earth */
+function root(g, r, k) { const P = g.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), d = Math.hypot(x, z), more = d - r * 1.12, w = 1 - smooth(0.2, CUT, y); /* nothing moves at the cut, so the two halves still meet */ if (more <= 0 || w <= 0) continue; const q = r * 1.12 + more * (1 - 0.42 * k * w); P.setXYZ(i, (x / d) * q, y - more * 0.8 * k * w * w - (y < 0.12 ? 0.25 * k : 0), (z / d) * q); } g.computeBoundingSphere(); }
 const stripAttr = (g) => g, copyCol = () => () => [1, 1, 1];
 export function joinGeo(list) { const g = new T.BufferGeometry(); let n = 0; const ix = []; for (const q of list) { const I = q.index; for (let i = 0; i < I.count; i++) ix.push(I.getX(i) + n); n += q.attributes.position.count; } for (const k of ['position', 'normal', 'color', 'aux']) { const a = new Float32Array(n * 3); let o = 0; for (const q of list) { a.set(q.attributes[k].array, o); o += q.attributes[k].array.length; } g.setAttribute(k, new T.BufferAttribute(a, 3)); } g.setIndex(n > 65535 ? new T.Uint32BufferAttribute(ix, 1) : new T.Uint16BufferAttribute(ix, 1)); g.computeBoundingSphere(); return g; }
 

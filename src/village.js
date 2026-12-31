@@ -1,14 +1,15 @@
 // The home village: six plots with nests and pet pads, the store, zone gates and their signs.
 import * as T from 'three';
 import { Mesher, ball, ico, cyl, cone, box, cap, torus, lathe, tube, extrude, lump, col, mixc, flat, setDetail } from './geo.js';
-import { ZONES, NZ, ZL } from './data.js';
+import { mapTree, ZONES, NZ, ZL } from './data.js';
 import { PLOTS, PLOT, STALL, plotW, height, pathX, HALF } from './land.js';
 import { makeStore } from './store.js';
 import { makeStalls } from './stalls.js';
 import { snowy, treeMat, leafy, U, FOG } from './mats.js';
 import { treeGeo, fruitGeo, scenery, starShape } from './flora.js';
 import { nestGeo } from './egg.js';
-import { makeCorner, warmerGeo, WARMER } from './nest.js';
+import { makeCorner, WARMER } from './nest.js';
+import { makeWarmer } from './warmers.js';
 import { makeGym, matGeo } from './gym.js';
 import { rng, noise, clamp, TAU, fmt } from './util.js';
 export const PADS = Array.from({ length: 14 }, (_, i) => [(i % 7) * 2.65 - 7.95, i < 7 ? 0.1 : -3.1]); PADS.sort((a, b) => b[1] - a[1] || Math.abs(a[0]) - Math.abs(b[0]));
@@ -31,13 +32,14 @@ export function makeVillage(scene) {
     // pet pads
     for (const [x, z] of PADS) { M.add(cyl(1.02, 1.12, 0.16, 28), '#fff2d6', { p: [x, 0.33, z] }); M.add(cyl(0.86, 0.86, 0.05, 28), C, { p: [x, 0.42, z] }); M.add(torus(0.86, 0.045, 6, 30), '#ffffff', { p: [x, 0.43, z], r: [Math.PI / 2, 0, 0], glow: 0.1 }); }
     M.at([LIFT[0], 0.27, LIFT[1]], 0, 1, () => matGeo(M, C)); // where the workout bench stands
-    M.at([WARMER[0], 0.27, WARMER[1]], 0, 1, () => warmerGeo(M, C)); // every nest has its stove
     // post with name board
     M.add(cyl(0.12, 0.14, 2.5, 8), ['#8a5a34', '#b98452'], { p: [-9.4, 1.4, 9.4] }); M.add(cyl(0.12, 0.14, 2.5, 8), ['#8a5a34', '#b98452'], { p: [-7, 1.4, 9.4] }); M.add(box(3.4, 1.1, 0.16, 0.08), '#a86f3e', { p: [-8.2, 2.35, 9.42] }); M.add(box(3.15, 0.86, 0.1, 0.06), ['#c98d55', '#e2ad72'], { p: [-8.2, 2.35, 9.5] });
     const m = shad(new T.Mesh(M.geo(), snowy)); m.position.set(p.x, y0, p.z); m.rotation.y = p.ry; const n = shad(new T.Mesh(nestGeo(), snowy)), [nx, nz] = plotW(i, ...NEST); n.position.set(nx, y0 + 0.26, nz); nests.push({ x: nx, y: y0 + 0.26 + 0.66, z: nz }); const s = sign(3.1, 0.84, () => {}); const [sx, sz] = plotW(i, -8.2, 9.57); s.position.set(sx, y0 + 2.35, sz); s.rotation.y = p.ry; scene.add(s); signs.push(s);
   });
   setDetail(1); const corner = makeCorner(scene, (x, y, z) => { const [a, b] = plotW(0, x, z); return new T.Vector3(a, height(PLOTS[0].x, PLOTS[0].z) + 0.27 + y, b); }, PLOTS[0].ry, sign);
   const gyms = PLOTS.map((p, i) => makeGym(scene, (x, y, z) => { const [a, b] = plotW(i, LIFT[0] + x, LIFT[1] + z); return new T.Vector3(a, height(p.x, p.z) + 0.275 + y, b); }, p.ry, 0, !i, sign));
+  // every nest has its warmer
+  const warmers = PLOTS.map((p, i) => { const [a, b] = plotW(i, ...WARMER); return i ? makeWarmer(scene, new T.Vector3(a, height(p.x, p.z) + 0.27, b), p.ry) : corner.warmer; });
   const store = makeStore(scene, STALL, -Math.PI / 2, height), stalls = makeStalls(scene, height, sign);
   // plaza at the far end: the old egg fountain
   const F = new Mesher(); F.add(lathe([[0, 0], [2.6, 0], [2.7, 0.5], [2.35, 0.55], [2.25, 0.25], [0, 0.2]], 40), ['#b8a58c', '#e6d8bf']); F.add(new T.CircleGeometry(2.3, 36).rotateX(-Math.PI / 2), '#4fc4e8', { p: [0, 0.4, 0], gloss: 1, glow: 0.15 }); F.add(lathe([[0.7, 0], [0.45, 0.4], [0.35, 1.2], [0.8, 1.6], [0.9, 1.75], [0, 1.7]], 24), ['#a8957c', '#e6d8bf']); F.add(ball(26), (x, y, z) => (Math.sin(Math.atan2(z, x) * 5) * Math.sin(y * 9) > 0.5 ? col('#ffd45a') : col('#fff6e2')), { p: [0, 2.6, 0], s: [0.75, 1.0, 0.75], gloss: 0.8 }); const f = shad(new T.Mesh(F.geo(), snowy)); f.position.set(0, height(0, 82), 82);
@@ -50,7 +52,7 @@ export function makeVillage(scene) {
     const m = shad(new T.Mesh(G.geo(), treeMat)); m.position.set(x, height(x, z), z); const b = sign(5, 1.5, () => {}); b.position.set(x, height(x, z) + 4.15, z + 0.05); scene.add(b); const b2 = b.clone(); b2.rotation.y = Math.PI; b2.position.z = z - 0.05; scene.add(b2);
     const w = new T.Mesh(new T.PlaneGeometry(130, 14, 1, 1), new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: { ...U, c: { value: new T.Color(cB) }, a: { value: 1 }, px: { value: x }, pz: { value: 0 } }, vertexShader: 'varying vec3 w; void main(){ w=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }', fragmentShader: `varying vec3 w; uniform vec3 c; uniform float a,uTime,px; uniform sampler2D uNoise; ${FOG} void main(){ float n=texture2D(uNoise,vec2(w.x*.03+uTime*.01,w.y*.05-uTime*.03)).r, m=texture2D(uNoise,vec2(w.x*.06-uTime*.014,w.y*.09-uTime*.05)).g; float l=pow(1.-abs(n-m)*2.4,9.)*(1.-smoothstep(16.,48.,distance(w,cameraPosition))); float h=1.-smoothstep(1.,8.5,w.y+n*2.); float k=(.09+l*.5)*h*a; gl_FragColor=vec4(mix(c,vec3(1.),l*.6)*(1.+l*1.3),k); }` })); w.position.set(x, 5, z - 0.2); w.renderOrder = 4; w.visible = i > 0; if (i) scene.add(w); return { z, x, b, b2, w, open: i === 0, t: 0 };
   });
-  return { nests, signs, gates, vt, store, stalls, corner, gyms,
+  return { nests, signs, gates, vt, store, stalls, corner, gyms, warmers,
     names(list) { signs.forEach((s, i) => s.userData.redraw((g, w, h) => label(g, list[i], w / 2, h * 0.52, 0.5, '#fff3d0', w - 0.25))); },
     board(i, ok) { const Z = ZONES[i]; gates[i].b.userData.redraw((g, w, h) => { g.fillStyle = '#6b4226'; g.beginPath(); g.roundRect(0.06, 0.06, w - 0.12, h - 0.12, 0.22); g.fill(); g.fillStyle = '#8a5a34'; g.beginPath(); g.roundRect(0.14, 0.14, w - 0.28, h - 0.28, 0.17); g.fill(); label(g, Z.name, w / 2, ok ? h / 2 : h * 0.36, ok ? 0.62 : 0.54, '#fff6dc', w - 0.6); if (!ok) label(g, fmt(Z.req) + ' strength to enter', w / 2, h * 0.72, 0.32, '#ffd35a', w - 0.6); }); } };
 }
@@ -59,7 +61,7 @@ export const ROCKS = ZONES.map(() => []);
 export function makeForest(scene) {
   const groups = [], all = []; let range = 125; ZONES.forEach((Z, i) => {
     const r = rng(900 + i), zc = -(i + 0.5) * ZL, G = new T.Group(); const s = new T.Mesh(scenery(i, (L, rr, add) => { for (let k = 0; k < 64; k++) { const z = zc + rr.s(ZL / 2 - 1), rock = rr() < 0.42, far = rr() < 0.45, x = far ? (rr() < 0.5 ? -1 : 1) * rr.r(29.5, 38) : pathX(z) + (rr() < 0.5 ? -1 : 1) * rr.r(4.4, 25), y = height(x, z); if (Math.abs(z + i * ZL) < 2.5 && Math.abs(x - pathX(z)) < 7) continue; if (Z.edge < 0 && y < (Z.space ? -3 : -1.4)) continue; const s = far ? rr.r(1.2, 2.6) : rr.r(0.45, 0.95); if (rock && s > 0.6 && Math.abs(x) < 34) ROCKS[i].push({ x, z, r: s * 0.95 }); add(x, y, z, s, rock ? 'rock' : 'x'); } }), snowy); s.castShadow = s.receiveShadow = true; G.add(s);
-    const n = 54, D = new T.Object3D(); for (let v = 0; v < 3; v++) { const list = []; for (let k = 0; k < n / 3; k++) { const x = (r() < 0.5 ? -1 : 1) * r.r(32.5, 63), z = zc + r.s(ZL / 2), y = height(x, z); if (Z.edge < 0 && y < (Z.space ? -3.5 : -1.35)) continue; list.push([x, y, z, r.r(1.0, 1.9), r() * TAU]); } if (!list.length) continue; const m = new T.InstancedMesh(treeGeo(i, v).full, leafy, list.length); list.forEach(([x, y, z, q, a], k) => { D.position.set(x, y - 0.1, z); D.rotation.set(0, a, 0); D.scale.setScalar(q); D.updateMatrix(); m.setMatrixAt(k, D.matrix); }); m.receiveShadow = true; m.computeBoundingSphere(); m.userData.n = list.length; all.push(m); G.add(m); }
+    const n = 54, D = new T.Object3D(); for (let v = 0; v < 3; v++) { const list = []; for (let k = 0; k < n / 3; k++) { const x = (r() < 0.5 ? -1 : 1) * r.r(32.5, 63), z = zc + r.s(ZL / 2), y = height(x, z); if (Z.edge < 0 && y < (Z.space ? -3.5 : -1.35)) continue; list.push([x, y, z, r.r(1.0, 1.9) * (0.2 + 0.8 * mapTree(i).s), r() * TAU]); } if (!list.length) continue; const m = new T.InstancedMesh(treeGeo(i, v).full, leafy, list.length); list.forEach(([x, y, z, q, a], k) => { D.position.set(x, y - 0.1, z); D.rotation.set(0, a, 0); D.scale.setScalar(q); D.updateMatrix(); m.setMatrixAt(k, D.matrix); }); m.receiveShadow = true; m.computeBoundingSphere(); m.userData.n = list.length; all.push(m); G.add(m); }
     scene.add(G); groups.push({ G, zc });
   });
   { const z = -NZ * ZL - 17, x = pathX(z), G = new T.Group(), t = new T.Mesh(treeGeo(NZ - 1, 0).full, leafy), h = new T.Mesh(fruitGeo(NZ - 1), snowy); t.scale.setScalar(5.6); t.receiveShadow = true; h.scale.setScalar(5.2); h.position.set(0.4, 9.2, 5.4); G.add(t, h); G.position.set(x, height(x, z) - 1.5, z); scene.add(G); groups.push({ G, zc: z + 20 }); } // the Worldroot itself, at the end of the path
