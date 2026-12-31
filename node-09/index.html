@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Node 09</title>
+<meta name="claude:search" content="Node 09 is a first-person movement shooter that runs in the browser. You play a runner with a grapple hook, wind jets, a wall glide and a vector brake, and fight three against three with computer players to capture a node in the square of a sunlit Italian hill town. Walls, roofs and whole houses break apart. It works with touch, keyboard and mouse, or a gamepad.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<div id="stage">
+  <canvas id="c"></canvas>
+  <div id="hud" hidden></div>
+  <div id="touch" hidden></div>
+  <div id="knob"><i></i></div>
+  <main id="menu" hidden></main>
+  <div id="load"><div class="lbox"><h1>NODE 09</h1><div class="bar"><i id="lbar"></i></div><p id="ltxt">Loading</p></div></div>
+</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

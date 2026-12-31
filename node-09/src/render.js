@@ -25,7 +25,10 @@ float shTap(sampler2DShadow t,vec3 c,float s){
 }
 float shadow(vec3 p,vec3 n){ float k=1.-max(0.,dot(n,uSun)); vec3 c=(uShS*vec4(p+n*(uShT.z*(.7+1.6*k)),1.)).xyz; float s=1.;
   if(all(greaterThan(c.xy,vec2(0.)))&&all(lessThan(c.xy,vec2(1.)))) s=shTap(tShS,c,uShT.x);
-  vec3 d=(uShD*vec4(p+n*(uShT.w*(.7+1.2*k)),1.)).xyz; vec2 b=min(d.xy,1.-d.xy); if(min(b.x,b.y)>.0&&d.z<1.) s=min(s,mix(1.,shTap(tShD,d,uShT.y),smoothstep(0.,.05,min(b.x,b.y)))); return s; }
+#ifndef VIEW
+  vec3 d=(uShD*vec4(p+n*(uShT.w*(.7+1.2*k)),1.)).xyz; vec2 b=min(d.xy,1.-d.xy); if(min(b.x,b.y)>.0&&d.z<1.) s=min(s,mix(1.,shTap(tShD,d,uShT.y),smoothstep(0.,.05,min(b.x,b.y))));
+#endif
+  return s; }
 vec3 fog(vec3 c,vec3 p){ vec3 v=p-uCam; float d=length(v); v/=max(d,1e-3); float h=exp(-max(0.,(p.y+uCam.y)*.5)*.016); float f=1.-exp(-d*.0021*h-pow(d*.00085,2.)); float s=pow(max(dot(v,uSun),0.),5.); return mix(c,mix(vec3(.52,.62,.76),vec3(1.25,1.02,.74),s*.75),f); }
 vec3 flash(vec3 p,vec3 n){ vec3 d=uFlash.xyz-p; float l=dot(d,d); return uFlashC*uFlash.w*(max(dot(n,d)/sqrt(l+1e-3),0.)*.8+.2)/(1.+l); }
 vec3 shade(vec3 p,vec3 gn,vec3 n,vec3 alb,float rough,float metal,float ao,float sh){

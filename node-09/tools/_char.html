@@ -1,0 +1,7 @@
+<!DOCTYPE html><meta charset="utf-8"><style>body{margin:0;background:#000}canvas{width:100vw;height:100vh;display:block}</style><canvas id="c"></canvas>
+<script type="importmap">{"imports":{"three":"../vendor/three.module.min.js"}}</script>
+<script type="module">
+import { makeStage } from '../src/stage.js'; import { Q } from '../src/render.js'; import { Rig } from '../src/character.js'; import { FX } from '../src/fx.js'; import { Destruct } from '../src/destruct.js'; import { THREE } from '../src/core.js';
+const q = new URLSearchParams(location.search); Q.tex = +(q.get('tex') || 512); Q.shadow = 2048; Q.blur = false; const c = document.getElementById('c'), S = window.S = await makeStage(c, () => {}, '../assets/'); S.R.resize(innerWidth, innerHeight, 1); S.fx = new FX(S.R, S.world); S.d = new Destruct(S, S.fx); S.Rig = Rig; S.THREE = THREE; window.done = true;
+window.shoot = (x, y, z, a, b, d, fov = 60, dt = 0) => { S.R.cam.position.set(x, y, z); S.R.cam.lookAt(a, b, d); S.R.cam.fov = fov; S.R.render(1 / 60, new THREE.Vector3(a, b, d)); };
+</script>

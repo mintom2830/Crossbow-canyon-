@@ -1,0 +1,80 @@
+// Computer players. Skirr flies between perches, Brunt walks a barrier onto the node and slams,
+// Ossia hangs back and lobs grenade volleys.
+import { THREE, T, W, TAU, clamp, sat, lerp, damp, angDiff, rr, R, pick, bus } from './core.js';
+import { Actor, Barrier } from './combat.js';
+import { Rig } from './character.js';
+import { Rope } from './viewmodel.js';
+
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), _a = V(), _b = V(), _d = V();
+export const LEVELS = { easy: { sp: 0.075, dmg: 0.6, react: 0.85, turn: 4 }, normal: { sp: 0.048, dmg: 0.85, react: 0.5, turn: 6 }, hard: { sp: 0.030, dmg: 1.05, react: 0.25, turn: 9 } };
+export class Bot extends Actor {
+  constructor(game, hero, team, id) {
+    super(game, hero, team, id); this.rig = new Rig(game.S.R, hero, team); this.rig.show(false); this.speed = this.H.speed; this.tgt = null; this.seeT = 0; this.think = R(); this.goal = V(); this.fire = 0; this.burst = 0; this.aimW = 0; this.stuck = 0; this.last = V(); this.stT = 0; this.jx = 0; this.fly = null; this.stay = 0; this.cd = 3; this.slam = -1; this.slamCd = 4; this.barT = 0; this.barCd = 0; this.side = pick([-1, 1]); this.sideT = 0; this.launch = 0; this.bar = hero === 'BRUNT' ? new Barrier(game, this) : null; this.rope = hero === 'SKIRR' ? new Rope(game.S.R.scene) : null; this.volley = 0; this.step = 0;
+  }
+  spawn(p, yaw) { super.spawn(p, yaw); this.rig.dead = false; this.rig.show(true); this.tgt = null; this.launch = 1; this.fly = null; this.stay = rr(1, 2); this.slam = -1; this.volley = 0; this.cd = rr(2, 4); if (this.bar) { this.bar.on = false; this.bar.hp = 320; } this.stuck = 0; this.wait = rr(0.0, 0.5); }
+  get lvl() { const l = LEVELS[this.g.opt.level] || LEVELS.normal; return this.team ? l : { ...LEVELS.normal, sp: 0.055, dmg: 0.75 }; }
+  look() { const c = Math.cos(this.pitch); return _d.set(-Math.sin(this.yaw) * c, Math.sin(this.pitch), -Math.cos(this.yaw) * c); }
+  turn(x, y, z, k, dt) { const dx = x - this.eyeP.x, dy = y - this.eyeP.y, dz = z - this.eyeP.z, h = Math.hypot(dx, dz), yw = Math.atan2(-dx, -dz), pt = Math.atan2(dy, h), d = angDiff(this.yaw, yw), m = k * dt; this.yaw += clamp(d, -m, m) * Math.min(1, Math.abs(d) * 3 + 0.25); this.pitch += clamp(pt - this.pitch, -m, m) * 0.7; return Math.abs(d) + Math.abs(pt - this.pitch); }
+  update(dt) {
+    const g = this.g; if (!this.alive) { if (this.rig.dead) { if (!this.rig.ragdoll(dt)) { this.rig.dead = false; this.rig.show(false); } } if (this.bar) this.bar.update(dt); this.rope?.off(); return; }
+    const live = g.state === 'play'; this.pin = Math.max(0, this.pin - dt); this.cd -= dt; this.slamCd -= dt; this.barCd -= dt; this.stay -= dt; this.fire -= dt; this.sideT -= dt; if (this.sideT < 0) { this.sideT = rr(0.6, 1.7); this.side = -this.side; }
+    if (live) { this.think -= dt; if (this.think <= 0) { this.think = rr(0.22, 0.34); this.sense(); } } const v = this.v; let wx = 0, wz = 0, sp = this.speed; const t = this.tgt;
+    if (live && this.wait > 0) this.wait -= dt;
+    else if (live) { const m = this.move(dt); wx = m[0]; wz = m[1]; sp = m[2] || sp; }
+    if (this.pin > 0) { wx *= 0.12; wz *= 0.12; }
+    if (this.fly) this.flight(dt); else { if (this.ground) { v.x = damp(v.x, wx * sp, 9, dt); v.z = damp(v.z, wz * sp, 9, dt); } else { v.x = damp(v.x, wx * Math.max(sp, 12), 1.1, dt); v.z = damp(v.z, wz * Math.max(sp, 12), 1.1, dt); } v.y -= T.gravity * dt; if (v.y < -13 && this.pos.y < 9) v.y = damp(v.y, -9, 5, dt); }
+    if (this.p.y < W.waterY + 0.9 && Math.abs(this.p.z - W.canalZ) < W.canalHalf + 1) { if (v.y < 0) g.fx.splash(this.p.x, this.p.z, 1); v.y = 11.5; const c = g.nav.closest(this.p.x, this.p.z, 14); if (c) { v.x = clamp((c[0] - this.p.x) * 1.2, -8, 8); v.z = clamp((c[1] - this.p.z) * 1.2, -8, 8); } this.fly = null; }
+    for (const o of g.actors) if (o !== this && o.alive) { const dx = this.p.x - o.p.x, dz = this.p.z - o.p.z, d = Math.hypot(dx, dz), m = this.r + o.r + 0.12; if (d < m && d > 0.001 && Math.abs(this.p.y - o.p.y) < 1.6) { v.x += dx / d * 14 * dt * (1 + (m - d) * 6); v.z += dz / d * 14 * dt * (1 + (m - d) * 6); } }
+    const vy = v.y; g.S.world.slide(this.p, v, dt, this.r, this.hh, 0.6, this.out); const was = this.ground; this.ground = this.out.floor && v.y <= 0.5; if (this.ground && !was && vy < -7) { this.rig.land = clamp(-vy / 16, 0.3, 1); g.fx.dust(this.p.x, this.pos.y + 0.15, this.p.z, this.hero === 'BRUNT' ? 8 : 4, 0.3, 2, 0.7); bus.emit('landed', this.pos, this.hero); } if (this.p.y < -9) { const c = g.nav.closest(this.p.x, this.p.z, 14) || [0, 9]; this.p.set(c[0], 3, c[1]); v.set(0, 0, 0); }
+    const cr = Math.hypot(this.p.x, this.p.z); if (cr > 83) { this.p.x *= 83 / cr; this.p.z *= 83 / cr; } this.sync(); this.regen(dt); const hs = Math.hypot(v.x, v.z); if (this.ground && hs > 1) { this.step += hs * dt; if (this.step > 2.3) { this.step = 0; bus.emit('botstep', this.pos, this.hero); } }
+    // aim and act
+    let aim = 0; if (live && t && t.alive) { const lead = _a.copy(t.chest); if (this.hero === 'OSSIA' && this.volley > 0) lead.y += 3; const err = this.turn(lead.x, lead.y, lead.z, this.lvl.turn, dt); aim = 1; this.seeT += dt; if (this.seeT > this.lvl.react && err < 0.22 && this.pin <= 0) this.attack(dt); } else if (hs > 0.8) { this.yaw += angDiff(this.yaw, Math.atan2(-v.x, -v.z)) * (1 - Math.exp(-7 * dt)); this.pitch = damp(this.pitch, 0, 5, dt); } if (this.slam >= 0) this.doSlam(dt);
+    if (this.bar) { if (this.bar.on && (this.barT -= dt) <= 0) this.bar.on = false; if (!this.bar.on && this.bar.wasOn) this.barCd = 6; this.bar.wasOn = this.bar.on; this.bar.update(dt); }
+    this.rig.pose(dt, { pos: this.pos, yaw: this.yaw, pitch: this.pitch, vel: v, ground: this.ground, aim: aim, hook: this.fly?.hook, barrier: this.bar?.on ? 1 : 0, slam: this.slam, t: g.time }); if (this.rope) { if (this.fly?.hook) this.rope.set(this.rig.J.wrL, this.fly.hook, 0.012, 0.15); else this.rope.off(); }
+  }
+  sense() {
+    const g = this.g; let best = null, bs = 1e9; for (const o of g.actors) { if (!o.alive || o.team === this.team) continue; const d = o.chest.distanceTo(this.eyeP); if (d > 62) continue; let s = d * (o === this.tgt ? 0.75 : 1) * (this.by === o ? 0.8 : 1); if (o.me && g.time - o.spawnT < 2) s += 30; if (s < bs && g.C.los(this.eyeP, o.chest)) { bs = s; best = o; } } if (best !== this.tgt) { this.seeT = 0; this.tgt = best; }
+    const t = best, n = g.node; if (this.bar && !this.bar.on && this.barCd <= 0 && t && bs < 36 && this.slam < 0) { this.bar.on = true; this.bar.hp = 320; this.barT = rr(5, 7.5); bus.emit('barup', this); }
+    // where to go
+    const lost = this.team ? n.prog > 0.05 : n.prog < -0.05, mine = g.actors.filter(a => a.alive && a.team === this.team && g.onNode(a)).length; if (this.hero === 'BRUNT') this.goal.set(Math.cos(this.id * 2.1 + g.round) * 2.6, 0, Math.sin(this.id * 2.1 + g.round) * 2.6); else if (this.hero === 'OSSIA') { if (lost || (!mine && g.timer < 45)) this.goal.set(this.side * 2, 0, this.team ? 2 : -2); else { const a = (this.team ? 1 : -1) * Math.PI / 2 + Math.sin(g.round * 3 + this.id + Math.floor(g.time / 9)) * 0.8, c = g.nav.closest(Math.cos(a) * 17, Math.sin(a) * 17, 8); if (c) this.goal.set(c[0], 0, c[1]); } } else this.push = lost || (!mine && R() < 0.4);
+  }
+  move(dt) {
+    const g = this.g, p = this.p; if (this.launch) { // out of the pod and over the edge
+      const s = Math.sign(p.z) || 1, z1 = 79.6 - 11; if (Math.abs(p.z) > z1 - 0.8 && this.pos.y > 20) { const tx = this.team === 0 ? (this.hero === 'BRUNT' ? 1.1 : -1.1) : (this.id - 4) * 1.3; return [clamp((tx - p.x) * 0.5, -0.5, 0.5), -s, 8]; } this.launch = 0; this.v.set(clamp(-p.x, -2, 2) + rr(-3, 3), rr(5, 7), -s * rr(15, 19)); this.ground = false; this.p.y += 0.1; if (this.hero === 'SKIRR') this.stay = 0.7; }
+    if (this.hero === 'SKIRR') return this.roam(dt); const t = this.tgt; let gx = this.goal.x, gz = this.goal.z; const d = Math.hypot(gx - p.x, gz - p.z);
+    if (this.hero === 'BRUNT' && t && t.pos.y < 3 && t.p.distanceTo(p) < 11 && this.slamCd < 1 && this.slam < 0) { gx = t.p.x; gz = t.p.z; if (t.p.distanceTo(p) < 5.6 && this.ground && this.slamCd <= 0) { this.slam = 0; this.slamCd = rr(8, 11); this.v.set((t.p.x - p.x) * 1.0, 6.5, (t.p.z - p.z) * 1.0); this.ground = false; this.hitG = false; if (this.bar) this.bar.on = false; } }
+    if (d < 1.6 && gx === this.goal.x) { if (t) { const rx = Math.cos(this.yaw), rz = -Math.sin(this.yaw); return [rx * this.side * 0.45, rz * this.side * 0.45, this.speed]; } return [0, 0, 1]; } return this.walk(gx, gz, dt, t ? 0.8 : 1);
+  }
+  walk(gx, gz, dt, k = 1) {
+    const g = this.g, p = this.p, ny = g.nav.at(p.x, p.z); this.stT += dt; if (this.stT > 0.9) { const m = this.last.distanceTo(p); this.stuck = m < 0.7 ? this.stuck + 1 : 0; this.last.copy(p); this.stT = 0; if (this.stuck) { if (this.ground) { this.v.y = 7.6; this.ground = false; } this.jx = pick([-1, 1]) * 0.9; if (this.stuck > 5) { const c = g.nav.closest(p.x + rr(-6, 6), p.z + rr(-6, 6), 10); if (c && !(g.me.alive && g.C.los(g.me.eyeP, this.chest))) { p.set(c[0], g.nav.at(c[0], c[1]) + this.hh + this.r + 0.1, c[1]); this.stuck = 0; } } } else this.jx = 0; }
+    let tx = gx, tz = gz; if (this.pos.y < ny + 1.8 && ny > -50) { if (!this.path || (this.pathT -= dt) <= 0) { this.pathT = 0.35 + R() * 0.1; const D = g.nav.field(gx, gz), s = D && g.nav.step(D, p.x, p.z); this.path = s || [gx, gz]; } tx = this.path[0]; tz = this.path[1]; if (Math.hypot(tx - p.x, tz - p.z) < 0.7) this.pathT = 0; } else this.path = null;
+    const dx = tx - p.x, dz = tz - p.z, l = Math.hypot(dx, dz) || 1; let ux = dx / l, uz = dz / l; if (this.jx) { const a = ux; ux += -uz * this.jx; uz += a * this.jx; const q = Math.hypot(ux, uz); ux /= q; uz /= q; } return [ux * k, uz * k, this.speed];
+  }
+  // ---- Skirr
+  roam(dt) {
+    const g = this.g, t = this.tgt; if (this.fly) return [0, 0]; if (this.stay <= 0 && this.pin <= 0) { const c = this.choose(); if (c) { this.fly = c; this.ground = false; this.v.y = Math.max(this.v.y, 7); this.v.x *= 0.5; bus.emit('bothook', this.chest); return [0, 0]; } this.stay = 0.4; }
+    if (this.push && this.pos.y < 3) { const d = Math.hypot(this.p.x, this.p.z); if (d > 4) return this.walk(Math.cos(this.id) * 2, Math.sin(this.id) * 2, dt); }
+    if (!this.ground) return [0, 0]; const rx = Math.cos(this.yaw), rz = -Math.sin(this.yaw); return this.pos.y < 3 ? [rx * this.side * 0.8, rz * this.side * 0.8] : [rx * this.side * 0.18, rz * this.side * 0.18];
+  }
+  choose() {
+    const g = this.g, o = this.chest, list = []; if (this.push) for (let k = 0; k < 4; k++) { const a = R() * TAU, q = rr(1, 5); list.push([V(Math.cos(a) * q, 1.4, Math.sin(a) * q), 0]); } else { for (const p of g.S.town.perches) list.push([p, Math.abs(Math.hypot(p.x, p.z) - 20) + rr(0, 22)]); for (let k = 0; k < 5; k++) { const a = R() * TAU, q = rr(8, 20), c = g.nav.closest(Math.cos(a) * q, Math.sin(a) * q, 4); if (c) list.push([V(c[0], g.nav.at(c[0], c[1]) + 1.3, c[1]), rr(0, 22)]); } }
+    list.sort((a, b) => a[1] - b[1]); let n = 0; for (const [p] of list) { const d = p.distanceTo(o); if (d < 8 || d > 58) continue; if (++n > 7) break; _a.copy(p); _a.y += 1.4; const h = g.S.world.trace(o.x, o.y + 0.4, o.z, _a.x, _a.y, _a.z, 0.4, 0.2, true); if (h.id >= 0 && h.t < 0.94) continue; return { p: _a.clone(), hook: d > 14 ? p.clone().add(V(0, 1.6, 0)) : null, t: 0, d }; } return null;
+  }
+  flight(dt) { const f = this.fly, v = this.v, d = _a.subVectors(f.p, this.p), l = d.length(); f.t += dt; d.divideScalar(l || 1); const sp = clamp(l * 1.9, 9, 25); v.lerp(_b.copy(d).multiplyScalar(sp).setY(d.y * sp + clamp(l * 0.09, 0, 3)), 1 - Math.exp(-3.4 * dt)); if (this.pin > 0) this.fly = null; if (l < 1.6 || f.t > 4 || (f.t > 0.7 && v.length() < 2)) { this.fly = null; v.multiplyScalar(0.45); this.stay = rr(1.3, 3.6); } }
+  // ---- attacks
+  attack(dt) {
+    const g = this.g, t = this.tgt, L0 = this.lvl, d = t.chest.distanceTo(this.eyeP); if (this.hero === 'BRUNT') { if (this.fire <= 0 && d < 24 && !this.bar.on && this.slam < 0) { this.fire = rr(0.95, 1.2); this.rig.rec = 1; for (let i = 0; i < 8; i++) this.shot(0.06, 6.5 * L0.dmg, 30, i > 3); bus.emit('shot', this.rig.muzzle, this); } else if (this.bar.on && this.fire <= 0 && d < 34) { this.fire = 0.4; this.shot(L0.sp * 1.4, 5 * L0.dmg, 40); bus.emit('shot', this.rig.muzzle, this, 0.5); } return; }
+    if (this.hero === 'OSSIA') { if (this.volley > 0) { if (this.fire <= 0) { this.volley--; this.fire = 0.17; this.lob(t); } } else if (this.cd <= 0 && d > 7 && d < 48) { this.volley = 3; this.cd = rr(5.2, 7.5) * (this.team ? 1.1 : 1); this.fire = 0.35; } else if (this.fire <= 0 && d < 45) { this.fire = 0.34; this.shot(L0.sp * 0.9, 9 * L0.dmg, 60); bus.emit('shot', this.rig.muzzle, this); } return; }
+    if (this.fire <= 0 && d < 58) { if (this.burst <= 0) this.burst = Math.floor(rr(5, 10)); this.fire = 0.095; if (--this.burst <= 0) this.fire = rr(0.4, 0.85); this.shot(L0.sp * (this.ground ? 1 : 1.5), 6 * L0.dmg, 70); bus.emit('shot', this.rig.muzzle, this); }
+  }
+  shot(sp, dmg, range, quiet) {
+    const g = this.g, t = this.tgt, o = this.eyeP, m = this.rig.muzzle, tv = Math.min(1, t.v.length() / 16), s = sp * (1 + tv * 1.3), d = V().subVectors(t.chest, o).normalize(); d.x += (R() + R() - 1) * s * 1.6; d.y += (R() + R() - 1) * s * 1.4; d.z += (R() + R() - 1) * s * 1.6; d.normalize(); const h = g.C.ray(o, d, range, this.team, this); this.rig.rec = Math.max(this.rig.rec, 0.5); if (!quiet) { g.fx.tracer(m, h.p, this.team === 1); g.fx.p.add(1, m.x, m.y, m.z, 0, 0, 0, 0.05, 0.16, 0.24, this.team ? 4 : 12, this.team ? 6 : 6, this.team ? 14 : 2.5, 1); }
+    if (h.actor) { h.actor.hurt(dmg * (h.head ? 1.2 : 1), this, { from: this.eyeP, at: h.p.clone(), push: d.clone().multiplyScalar(4) }); if (!h.actor.me) g.fx.sparks(h.p.x, h.p.y, h.p.z, 3, -d.x, 0.3, -d.z, 4); } else if (h.bar) { h.bar.hit(dmg); g.fx.impact(h.p, h.n, h.ref); if (g.me === t && h.bar.o.team === 0) g.onShielded(h.bar.o); } else if (h.ref) { if (!quiet || R() < 0.5) g.fx.impact(h.p, h.n, h.ref, 0.6); if (h.ref.id !== undefined) g.D.damage(h.ref, 7, d, this); if (g.me === t && g.me.alive && h.p.distanceTo(g.me.eyeP) < 4) bus.emit('whiz', h.p); }
+  }
+  lob(t) { const g = this.g, m = this.rig.muzzle.clone(), to = _a.copy(t.pos).addScaledVector(t.v, 0.35); to.x += rr(-1.4, 1.4); to.z += rr(-1.4, 1.4); to.y = Math.max(to.y, -0.5) + 0.5; const dx = to.x - m.x, dz = to.z - m.z, h = Math.hypot(dx, dz) || 1, dy = to.y - m.y, G = 15, s = clamp(Math.sqrt(G * (h + Math.abs(dy))) * 1.16, 12, 30), q = s ** 4 - G * (G * h * h + 2 * dy * s * s), a = q > 0 ? Math.atan((s * s - Math.sqrt(q)) / (G * h)) : 0.8; g.C.throwNade(m, V(dx / h * Math.cos(a) * s, Math.sin(a) * s, dz / h * Math.cos(a) * s), this, 3, { dmg: this.team ? 40 * this.lvl.dmg : 46, r: 4.4, power: 88 }); this.rig.rec = 1; bus.emit('shot', m, this); }
+  doSlam(dt) {
+    this.slam += dt / 0.95; const g = this.g; if (this.slam > 0.42 && !this.hitG && (this.ground || this.slam > 0.95)) { this.hitG = true; const p = this.pos.clone(); p.y += 0.25; g.fx.dec.add(p.x, p.y - 0.2, p.z, 0, 1, 0, 6.5, 2); g.fx.dec.add(p.x, p.y - 0.2, p.z, 0, 1, 0, 5, 2); g.fx.dust(p.x, p.y, p.z, 26, 1.4, 8, 1.6); for (let i = 0; i < 22; i++) { const a = R() * TAU, q = rr(0.4, 2.6); g.fx.d.add(R() < 0.5 ? 0 : 2, p.x + Math.cos(a) * q, p.y + 0.1, p.z + Math.sin(a) * q, rr(0.12, 0.5), rr(0.08, 0.2), rr(0.12, 0.4), Math.cos(a) * rr(1, 5), rr(2, 7), Math.sin(a) * rr(1, 5), 9, [1, 0.95, 0.86], 3); } let n = 0; for (const o of g.actors) if (o.alive && o.team !== this.team && o.pos.distanceTo(p) < 6.4) n++; g.D.explode(p, 6.6, 60, this, { quiet: true, nodecal: true, dmg: this.team ? 34 * this.lvl.dmg : 40, pin: 1.3 }); bus.emit('slam', p); if (n) g.onPinned(this, n); g.me.jolt?.(clamp(1.1 - g.me.pos.distanceTo(p) / 26, 0, 0.8)); }
+    if (this.slam >= 1 && this.hitG) this.slam = -1;
+  }
+  dispose() { this.rig.dispose(); this.bar?.dispose(); this.rope?.off(); }
+}
