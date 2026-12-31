@@ -11,7 +11,7 @@ export class Player extends Actor {
     super(game, 'SKIRR', 0, 0); this.me = true; const R0 = game.S.R; this.vm = new ViewModel(R0, game.S.view); this.rope = new Rope(R0.scene); this.rig = new Rig(R0, 'SKIRR', 0); this.rig.mesh.visible = false; this.f = V(0, 0, 1); this.ult = 0; this.fov = 78; this.shake = 0; this.off = V(); this.reset();
   }
   reset() { this.fuel = 1; this.hook = null; this.hookCd = 0; this.brakeCd = 0; this.brakeT = 0; this.glide = 0; this.glideT = 0; this.gn = V(); this.ammo = MAG; this.reload = -1; this.fireT = 0; this.ads = 0; this.kick = V(); this.coy = 0; this.jbuf = 0; this.jt = 0; this.roll = 0; this.dip = 0; this.dipV = 0; this.eye = 1.62; this.lock = null; this.stepA = 0; this.trauma = 0; this.nearWall = 0; this.jet = 0; this.heat = 0; this.reloaded = -9; this.dry = 0; this.rope.off(); this.slow = 0; this.rc = 0; this.cr = false; this.crK = 0; this.hh = this.H.h / 2 - this.r; this.h = this.H.h; this.cd = 0; this.sprK = 0; this.punch = [0, 0, 0, 0, 0, 0]; this.foot = 0; }
-  spawn(p, yaw) { this.reset(); super.spawn(p, yaw); this.rig.dead = false; this.vm.hide = 1; this.vm.draw(); }
+  spawn(p, yaw) { this.reset(); super.spawn(p, yaw); this.rig.dead = false; this.vm.hide = 1; this.vm.draw(); this.g.S.R.cut = true; }
   // crouching shortens the body from the head down; standing up needs room above
   stoop(on) {
     const H0 = this.H.h / 2 - this.r, d = 0.27; if (on === this.cr) return true; if (!on) { const p = this.p, h = this.g.S.world.trace(p.x, p.y, p.z, p.x, p.y + d * 2 + 0.04, p.z, this.r * 0.9, this.hh); if (h.id >= 0) return false; }

@@ -122,7 +122,7 @@ void main(){ float ly=vM.x; vec3 N=normalize(vN);
     float du=smoothstep(.55,.8,big)*(1.-A.a*.6); alb=mix(alb,vec3(.30,.265,.21),du*.35); rough=min(1.,rough*mix(.9,1.1,mid)); }
   if(ly<1.5&&ly>.5||ly>15.5&&ly<16.5||ly>4.5&&ly<5.5||ly<.5){ alb*=mix(1.,.62+.72*big,.6); alb*=1.-wall*smoothstep(.93,.78,st)*.26; float foot=wall*(1.-smoothstep(0.,1.1+big*1.9,vP.y+wet)); alb=mix(alb,alb*vec3(.55,.50,.42),foot*.62); alb=mix(alb,alb*vec3(.62,.72,.45),wall*smoothstep(.66,.86,mid)*(1.-smoothstep(.0,3.5,vP.y+wet))*.5); }
   if(vP.y<-.1) alb*=mix(vec3(1.),vec3(.42,.50,.38),smoothstep(-.6,-2.1,vP.y));
-  if(ly>18.5&&ly<19.5&&max(abs(vP.x),abs(vP.z))<9.2){ vec4 P=texture(tPaint,vP.xz*vec2(1.,-1.)/18.4+.5); float wr=texture(tAlb,vec3(vP.xz*.31,17.)).a*.55+texture(tAlb,vec3(vP.xz*1.3,17.)).a*.45; float pa=P.a*smoothstep(.10,.34,A.a)*smoothstep(.20,.40,wr); alb=mix(alb,P.rgb*P.rgb*(.62+.55*tx/.33),pa*.93); rough=mix(rough,.62,pa*.6); }
+  if(ly>18.5&&ly<19.5&&max(abs(vP.x),abs(vP.z))<9.2){ vec4 P=texture(tPaint,vP.xz*vec2(1.,-1.)/18.4+.5); float wr=texture(tAlb,vec3(vP.xz*.31,17.)).a*.55+texture(tAlb,vec3(vP.xz*1.3,17.)).a*.45; float pa=P.a*smoothstep(.10,.34,A.a)*smoothstep(.27,.47,wr); alb=mix(alb,P.rgb*P.rgb*(.62+.55*tx/.33),pa*.93); rough=mix(rough,.62,pa*.6); }
   alb*=1.-vT.a*.85; ao*=1.-vT.a*.5;
 #endif
   vec3 n=normalize(sT*nm.x+sB*nm.y+N*sqrt(max(.04,1.-dot(nm,nm)))
@@ -278,10 +278,15 @@ export class Renderer {
     if (Q.ssao) { const u = this.mAO.uniforms; u.d.value = d; u.ip.value.copy(cam.projectionMatrixInverse); u.pr.value.set(cam.projectionMatrix.elements[0] * 0.5, cam.projectionMatrix.elements[5] * 0.5, 0, 0); u.p.value.set(1 / this.w, 1 / this.h); u.pm.value.copy(cam.projectionMatrix); u.sv.value.copy(W.sun).transformDirection(cam.matrixWorldInverse); this._q(this.mAO, this.aoRT[0]); const v = this.mAOb.uniforms; v.t.value = this.aoRT[0].texture; v.d.value = d; v.p.value.set(2 / this.w, 2 / this.h); v.nf.value.set(cam.near, cam.far); this._q(this.mAOb, this.aoRT[1]); }
     if (Q.ssr) { const u = this.mSSR.uniforms; u.t.value = this.rt.texture; u.d.value = d; u.ip.value.copy(cam.projectionMatrixInverse); u.pm.value.copy(cam.projectionMatrix); u.up.value.set(0, 1, 0).transformDirection(cam.matrixWorldInverse); u.p.value.set(1 / this.w, 1 / this.h); u.time.value = G.uTime.value % 600; this._q(this.mSSR, this.ssrRT); }
     if (Q.vol) { const u = this.mVol.uniforms; u.d.value = d; u.iv.value.copy(ivp); this._q(this.mVol, this.volRT[0]); const v = this.mVolB.uniforms; v.t.value = this.volRT[0].texture; v.p.value.set(1 / this.volRT[0].width, 1 / this.volRT[0].height); this._q(this.mVolB, this.volRT[1]); }
-    { const u = this.mLum.uniforms, a = this.lumRT[this.lumI], b = this.lumRT[this.lumI ^= 1]; u.t.value = this.rt.texture; u.q.value = a.texture; u.k.value = this.lumN++ < 2 || this.cut ? 1 : 1 - Math.exp(-dt * 1.9); this.cut = false; this._q(this.mLum, b); }
+    const cut = this.cut; { const u = this.mLum.uniforms, a = this.lumRT[this.lumI], b = this.lumRT[this.lumI ^= 1]; u.t.value = this.rt.texture; u.q.value = a.texture; u.k.value = this.lumN++ < 2 || this.cut ? 1 : 1 - Math.exp(-dt * 1.9); this.cut = false; this._q(this.mLum, b); }
     let src = this.rt; const D = this.mDown.uniforms; this.mips.forEach((m, i) => { D.t.value = src.texture; D.p.value.set(1 / src.width, 1 / src.height); D.k.value = i ? 0 : 1.15; this._q(this.mDown, m); src = m; });
     const U = this.mUp.uniforms; for (let i = this.ups.length - 1; i >= 0; i--) { U.t.value = src.texture; U.b.value = this.mips[i].texture; U.p.value.set(1 / src.width, 1 / src.height); this._q(this.mUp, this.ups[i]); src = this.ups[i]; }
-    const u = this.mOut.uniforms, g = this.grade; u.t.value = this.rt.texture; u.bl.value = src.texture; u.ao.value = this.aoRT[1].texture; u.sr.value = this.ssrRT.texture; u.vo.value = this.volRT[1].texture; u.lu.value = this.lumRT[this.lumI].texture; u.d.value = d; u.rp.value.multiplyMatrices(this.prevVP, ivp); u.p.value.set(1 / this.w, 1 / this.h); u.time.value = (G.uTime.value * 60) % 64; u.g.value.set(g.hurt, g.heal, g.flash, g.fade); u.g2.value.set(g.blur * clamp(0.0085 / Math.max(dt, 1e-3), 0, 1), g.dead, 0, 0);
+    const u = this.mOut.uniforms, g = this.grade; u.t.value = this.rt.texture; u.bl.value = src.texture; u.ao.value = this.aoRT[1].texture; u.sr.value = this.ssrRT.texture; u.vo.value = this.volRT[1].texture; u.lu.value = this.lumRT[this.lumI].texture; u.d.value = d; u.rp.value.multiplyMatrices(this.prevVP, ivp); u.p.value.set(1 / this.w, 1 / this.h); u.time.value = (G.uTime.value * 60) % 64; u.g.value.set(g.hurt, g.heal, g.flash, g.fade); u.g2.value.set(cut ? 0 : g.blur * clamp(0.0085 / Math.max(dt, 1e-3), 0, 1), g.dead, 0, 0);
     this._q(this.mOut, null); this.prevVP.copy(vp);
+  }
+  // drop the next most expensive effect while playing; returns false when nothing is left to drop
+  lighten() {
+    const D = this.mOut.defines, off = (...k) => { for (const q of k) delete D[q]; this.mOut.needsUpdate = true; return true; };
+    if (Q.vol || Q.ssr) { Q.vol = Q.ssr = false; return off('VOL', 'SSR'); } if (Q.ssao) { Q.ssao = false; return off('AO'); } if (Q.blur) { Q.blur = false; return off('BLUR'); } if (Q.lod > 0.6) { Q.lod = 0.6; return true; } return false;
   }
 }
