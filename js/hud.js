@@ -37,6 +37,11 @@ export class Hud {
     const c = $('calls'), d = document.createElement('div'); d.className = big ? 'call big' : 'call'; const s = document.createElement('b'); s.textContent = a; d.append(s); if (b) { const u = document.createElement('span'); u.textContent = b; d.append(u); }
     while (c.children.length > 1) c.firstChild.remove(); c.append(d); if (ms) d.style.animationDuration = ms + 'ms'; setTimeout(() => d.remove(), ms || (big ? 1700 : 1200));
   }
+  // points at the boat you are after: over its deck when in view, at the edge of the screen when not
+  aim(e, cam) {
+    const m = $('mark'); if (m.hidden !== !e) m.hidden = !e; if (!e) return; const W = innerWidth, H = innerHeight, v = this.v3 ||= cam.position.clone(); v.set(e.x, e.y + 3.4, e.z).project(cam); const off = v.z > 1; let x = (v.x * .5 + .5) * W, y = (.5 - v.y * .5) * H; if (off) { x = W - x; y = H; }
+    const cx = Math.min(W - 40, Math.max(40, x)), cy = Math.min(H - 60, Math.max(96, y)); m.style.transform = `translate(${cx.toFixed(1)}px,${cy.toFixed(1)}px)`; m.classList.toggle('off', off || cx !== x);
+  }
   hurt() { const h = $('hull'); h.classList.remove('jolt'); void h.offsetWidth; h.classList.add('jolt'); }
   boat(b, dir) {
     const n = $('bname'); n.textContent = b.name; n.className = ''; if (dir) { void n.offsetWidth; n.className = dir < 0 ? 'in back' : 'in'; }
@@ -44,7 +49,7 @@ export class Hud {
     $('traits').replaceChildren(...[['Speed', b.speed], ['Steering', b.steer], ['Strength', b.tough]].map(([t, v]) => { const d = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = t; dd.setAttribute('role', 'img'); dd.setAttribute('aria-label', `${v} of 5`); for (let i = 0; i < 5; i++) { const p = document.createElement('i'); if (i < v) p.className = 'on'; dd.append(p); } d.append(dt, dd); return d; }));
   }
   screen(name) { document.body.dataset.screen = name; }
-  begin() { this.screen('run'); this.heat(1); $('calls').textContent = ''; this.last = {}; this.event(''); }
+  begin() { this.screen('run'); this.heat(1); $('calls').textContent = ''; this.last = {}; this.event(''); $('mark').hidden = true; }
   frame(g, knots) {
     const p = g.player, L = this.last, sc = Math.floor(g.score); if (sc !== L.sc) { $('score').textContent = sc.toLocaleString('en-US'); L.sc = sc; }
     if (g.fleeing) return this.flight(g);

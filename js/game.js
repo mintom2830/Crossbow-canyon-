@@ -7,6 +7,7 @@ import * as B from './boats.js';
 import { takeOut } from './fleet.js';
 import { solidMesh } from './city.js';
 import { Escape } from './escape.js';
+import { GAMES, Surprises } from './events.js';
 
 const R = Math.random, rnd = (a, b) => a + (b - a) * Math.random();
 const GRAV = 11;
@@ -32,18 +33,19 @@ export class Game {
   }
   take(kind, make) { const o = this.pool[kind].pop() || make(); o.visible = true; o.userData.gone = false; if (o.userData.body) this.mend(o); o.rotation.order = 'YXZ'; this.scene.add(o); return o; }
   kill(o) { this.scene.remove(o); const m = o.userData.mats; if (m) { m.main.dispose(); m.low.dispose(); m.depth.dispose(); } }
+  toss(q) { q.pool ? this.give(q.pool, q.obj) : this.kill(q.obj); }
   give(kind, o) { this.scene.remove(o); this.pool[kind].push(o); }
 
   reset(menu = false) {
-    for (const c of this.cops) this.give('cop', c.obj); for (const p of this.props) this.kill(p.obj); for (const w of this.wrecks) if (w.pool) this.give(w.pool, w.obj); for (const b of this.bodies) b.pool ? this.give(b.pool, b.obj) : this.kill(b.obj);
+    for (const c of this.cops) this.give('cop', c.obj); this.event?.end(); this.event = null; for (const p of this.props) this.toss(p); for (const w of this.wrecks) if (w.pool) this.give(w.pool, w.obj); for (const b of this.bodies) b.pool ? this.give(b.pool, b.obj) : this.kill(b.obj);
     this.cops = []; this.props = []; this.wrecks = []; this.bodies = []; this.esc.clear(); this.fleeing = !menu && this.play === 'escape';
     const p = this.player, obj = p.obj; obj.rotation.order = 'YXZ'; obj.visible = true; obj.userData.gone = false; this.mend(obj); p.ride = null; obj.userData.body.userData.mats.u.uChar.value = 0;
-    Object.assign(p, { s: menu ? 210 : 24, d: 0, psi: 0, beta: 0, v: menu ? 24 : 16, vd: 0, kick: 0, y: 0, vy: 0, air: false, airT: 0, ramp: null, pitch: 0, roll: 0, steer: 0, hull: 100, boost: 45, boosting: false, safe: 0, dead: false, caught: false, crash: false, dip: 0, spin: 0, x: 0, z: 0, th: 0, on: null, dry: false });
+    Object.assign(p, { s: menu ? 210 : 24, d: 0, psi: 0, beta: 0, v: menu ? 24 : 16, vd: 0, kick: 0, y: 0, vy: 0, air: false, airT: 0, ramp: null, pitch: 0, roll: 0, steer: 0, hull: 100, boost: 45, boosting: false, safe: 0, dead: false, caught: false, crash: false, dip: 0, spin: 0, x: 0, z: 0, th: 0, on: null, dry: false, done: false });
     this.score = 0; this.dist = 0; this.takedowns = 0; this.jumps = 0; this.near = 0; this.combo = 1; this.comboT = 0; this.heat = 1; this.heatXP = 0; this.time = 0;
     this.slow = 1; this.slowWant = 1; this.slowT = 0; this.copT = menu ? 2 : 3.2; this.mineT = 6; this.chunkDone = menu ? 4 : 0; this.cine = null; this.endT = 0; this.focus = null; this.bestAir = 0; this.pressure = 0;
     this.fx.clear(); this.water.reset(); this.flash = 0; this.hurt = 0; this.shake = 0; U.uBlueC.value.set(0, 0, 0);
   }
-  start() { this.mode = 'run'; this.reset(false); if (this.fleeing) this.esc.begin(); }
+  start() { this.mode = 'run'; this.reset(false); if (this.fleeing) this.esc.begin(); else this.event = new (GAMES[this.play] || Surprises)(this); }
 
   // ---------------------------------------------------------------- helpers
   award(points, label, big = false, extend = true) {
@@ -54,7 +56,7 @@ export class Game {
   }
   addBoost(n) { this.player.boost = clamp(this.player.boost + n, 0, 100); }
   damage(n, why, side = R() < .5 ? -1 : 1, along = rnd(-.3, .3)) {
-    const p = this.player; if (this.mode !== 'run' || p.safe > 0 || p.dead) return;
+    const p = this.player; if (this.mode !== 'run' || p.safe > 0 || p.dead || p.done) return;
     const raw = n; n *= p.spec.hurt; p.hull -= n; this.hurt = Math.min(1, this.hurt + n / 22); p.safe = .35; if (raw >= 5) { this.combo = 1; this.comboT = 0; }
     this.dent(p.obj, side * p.spec.wid * .5, along * p.spec.len, clamp(raw / 16, .18, .8)); this.hud.hurt(); if (p.hull <= 0) { p.hull = 0; this.sinkPlayer(); }
   }
@@ -96,22 +98,22 @@ export class Game {
     const p = this.player, upTo = Math.floor(p.s / CHUNK) + 5;
     for (let i = this.chunkDone; i <= upTo; i++) if (i >= 1) this.fill(i);
     this.chunkDone = Math.max(this.chunkDone, upTo + 1);
-    for (let k = this.props.length - 1; k >= 0; k--) if (this.props[k].s < p.s - 40 || this.props[k].gone) { this.kill(this.props[k].obj); this.props.splice(k, 1); }
+    for (let k = this.props.length - 1; k >= 0; k--) if (this.props[k].s < p.s - 40 || this.props[k].gone) { this.toss(this.props[k]); this.props.splice(k, 1); }
   }
   prop(kind, geo, s, d, o = {}) {
-    const obj = solidMesh(geo); obj.rotation.order = 'YXZ'; this.scene.add(obj);
+    const obj = o.obj || solidMesh(geo); obj.rotation.order = 'YXZ'; this.scene.add(obj);
     const e = { kind, s, d, y: 0, vs: 0, vd: 0, yaw: 0, yawV: 0, roll: 0, len: 5, wid: 1.6, mass: 1, hit: 0, obj, ph: R() * 6, ...o }; this.props.push(e); return e;
   }
   fill(i) {
     const T = this.city.town, plan = this.track.plan(i), r = rng(this.track.seed * 7 + i * 57 + 1), s0 = plan.s0, hw = s => this.track.half(s), early = i < 3;
     const busy = [], free = (s, len) => { if (plan.bridge && Math.abs(s - plan.sb) < 9 + len / 2) return false; for (const b of busy) if (Math.abs(b - s) < 9) return false; busy.push(s); return true; };
     if (plan.ramp) { const q = plan.ramp; this.prop('ramp', B.rampGeo(q.len, q.w, q.h), q.s, q.d, { len: q.len, w: q.w, h: q.h, wid: q.w * 2, mass: 99 }); busy.push(q.s, q.s - 8, q.s + 8); for (let k = 0; k < 3; k++) busy.push(plan.sb + 14 + k * 8); }
-    const lane = (s, m) => r.range(-1, 1) * (hw(s) - m);
+    const lane = (s, m) => r.range(-1, 1) * (hw(s) - m), few = this.event?.few ?? 1; // some events ask for emptier water
     if (!early) {
       const lvl = Math.min(1, i / 40);
-      if (r.chance(.32 + lvl * .22)) { const s = s0 + r.range(8, 56), side = r.chance(.5) ? 1 : -1; if (free(s, 9)) this.prop('barge', B.bargeGeo(r.int(0, 2)), s, side * (hw(s) - r.range(1.5, 3.4)), { len: 9.2, wid: 2.6, mass: 6, yaw: r.range(-.08, .08), vs: r.chance(.4) ? r.range(2, 5) : 0 }); }
-      if (r.chance(.42)) { const s = s0 + r.range(8, 56); if (free(s, 10)) this.prop('gondola', T.sampans ? B.sampanGeo(r.int(0, 3)) : B.gondolaGeo(r.int(0, 1)), s, lane(s, 1.8), { len: 9.6, wid: 1.4, mass: .8, yaw: r.range(-.12, .12), vs: r.range(.8, 2) }); }
-      if (r.chance(.24 + lvl * .25)) { const s = s0 + r.range(8, 56), on = r.chance(.45 + lvl * .2); if (free(s, 8)) this.prop('taxi', B.taxiGeo(), s, (on ? -1 : 1) * r.range(1.2, hw(s) - 2.4), { len: 8.2, wid: 2.3, mass: 1.6, yaw: on ? Math.PI : 0, vs: on ? -8 : 10, moving: true }); }
+      if (r.chance((.32 + lvl * .22) * few)) { const s = s0 + r.range(8, 56), side = r.chance(.5) ? 1 : -1; if (free(s, 9)) this.prop('barge', B.bargeGeo(r.int(0, 2)), s, side * (hw(s) - r.range(1.5, 3.4)), { len: 9.2, wid: 2.6, mass: 6, yaw: r.range(-.08, .08), vs: r.chance(.4) ? r.range(2, 5) : 0 }); }
+      if (r.chance(.42 * few)) { const s = s0 + r.range(8, 56); if (free(s, 10)) this.prop('gondola', T.sampans ? B.sampanGeo(r.int(0, 3)) : B.gondolaGeo(r.int(0, 1)), s, lane(s, 1.8), { len: 9.6, wid: 1.4, mass: .8, yaw: r.range(-.12, .12), vs: r.range(.8, 2) }); }
+      if (r.chance((.24 + lvl * .25) * few)) { const s = s0 + r.range(8, 56), on = r.chance(.45 + lvl * .2); if (free(s, 8)) this.prop('taxi', B.taxiGeo(), s, (on ? -1 : 1) * r.range(1.2, hw(s) - 2.4), { len: 8.2, wid: 2.3, mass: 1.6, yaw: on ? Math.PI : 0, vs: on ? -8 : 10, moving: true }); }
       if (r.chance(.13)) { const s = s0 + r.range(10, 54); if (free(s, 2)) this.prop('life', B.lifeGeo(), s, lane(s, 2.4), { pick: true, len: 2, wid: 2 }); }
     }
     for (let k = r.int(0, 2); k > 0; k--) { const s = s0 + r.range(4, 60), side = r.chance(.5) ? 1 : -1; if (free(s, 5)) this.prop('row', T.sampans && r.chance(.75) ? B.sampanGeo(r.int(0, 3)) : B.rowGeo(r.int(0, 3)), s, side * (hw(s) - 1.1), { len: 4.8, wid: 1.5, mass: .45, yaw: r.range(-.1, .1) }); }
@@ -124,11 +126,11 @@ export class Game {
     p.safe = Math.max(0, p.safe - dt);
     if (p.dead) { p.v = damp(p.v, 0, 1.4, dt); p.s += p.v * dt; return; }
     let steer = input.steer, want = input.boost;
-    if (this.mode === 'menu' || this.auto) { const a = this.autopilot(); steer = a.steer; want = a.boost; }
+    if (this.mode === 'menu' || this.auto || p.done) { const a = this.autopilot(); steer = a.steer; want = a.boost; }
     p.steer = damp(p.steer, steer, 9, dt);
     p.boosting = want && p.boost > 0 && !p.dead && (p.boosting || p.boost > 6);
     if (p.boosting) { p.boost = Math.max(0, p.boost - 24 * B0.drain * dt); } else p.boost = Math.min(100, p.boost + 2.2 * dt);
-    const top = p.boosting ? B0.boost : B0.cruise + Math.min(5, this.dist / 1800);
+    const top = this.event?.hold > 0 ? .01 : p.done ? 15 : p.boosting ? B0.boost : B0.cruise + Math.min(5, this.dist / 1800);
     const drag = clamp(p.v / top) ** 2, acc = (p.boosting ? 24 - 8 * drag : p.v > top ? 7 : 15 - 6 * drag) * B0.accel; if (!p.air) p.v -= Math.abs(p.steer) * Math.max(0, p.v - 22) * .10 * dt; p.v += clamp(top - p.v, -acc * dt, acc * dt);
     if (input.brake && !p.air) p.v = Math.max(12, p.v - 24 * dt);
     const grip = p.air ? .25 : 1, k = tr.curve(p.s), turn = 1.55 * B0.turn * (1 - .22 * clamp((p.v - 30) / 15));
@@ -185,10 +187,10 @@ export class Game {
   }
   setSlow(k, t) { this.slowWant = k; this.slowT = t; }
   autopilot() {
-    const p = this.player; if (p.air) return { steer: 0, boost: false }; let t = Math.sin(this.time * .35) * 3.2, best = 1e9;
-    for (const q of this.props) { const ds = q.s - p.s; if (ds < 2 || ds > 46) continue; if (q.pick) { if (ds < 40 && best > 1e8) t = q.d; continue; } if (q.kind === 'ramp') { if (this.auto) { t = q.d; best = 0; } else if (Math.abs(t - q.d) < 4.4) t = q.d + (q.d > 0 ? -5.4 : 5.4); continue; } if (Math.abs(q.d - t) < 3.6 && ds < best) { best = ds; t = q.d + (q.d > 0 ? -4.4 : 4.4); } }
+    const p = this.player; if (p.air) return { steer: 0, boost: false }; const aim = this.event?.aim ?? null; let t = aim ?? Math.sin(this.time * .35) * 3.2, best = 1e9;
+    for (const q of this.props) { const ds = q.s - p.s; if (ds < 2 || ds > 46) continue; if (q.pass || q.light) continue; if (q.pick) { if (ds < 40 && best > 1e8 && aim === null) t = q.d; continue; } if (q.kind === 'ramp') { if (this.auto) { t = q.d; best = 0; } else if (Math.abs(t - q.d) < 4.4) t = q.d + (q.d > 0 ? -5.4 : 5.4); continue; } if (Math.abs(q.d - t) < 3.6 && ds < best) { best = ds; t = q.d + (q.d > 0 ? -4.4 : 4.4); } }
     const lim = this.track.half(p.s + 14) - 2.2; t = clamp(t, -lim, lim);
-    return { steer: clamp((t - p.d) * .30 - p.psi * 1.9 + this.track.curve(p.s + 6) * p.v * .6, -1, 1), boost: !!this.auto && p.boost > 30 };
+    return { steer: clamp((t - p.d) * .30 - p.psi * 1.9 + this.track.curve(p.s + 6) * p.v * .6, -1, 1), boost: !!this.auto && !p.done && p.boost > 30 };
   }
 
   // ---------------------------------------------------------------- police
@@ -199,7 +201,7 @@ export class Game {
   }
   updateCops(dt) {
     const p = this.player, tr = this.track, live = this.mode === 'run' && !p.dead;
-    this.copT -= dt; const want = this.mode === 'menu' ? 1 : Math.min(4, 1 + Math.floor((this.heat + 1) / 2));
+    this.copT -= dt; const want = this.event?.police !== undefined && this.mode !== 'menu' ? this.event.police : this.mode === 'menu' ? 1 : Math.min(4, 1 + Math.floor((this.heat + 1) / 2));
     if (this.copT <= 0 && this.cops.length < want && !p.air) { this.spawnCop(); this.copT = Math.max(1.8, 6 - this.heat * .8); }
     for (let i = this.cops.length - 1; i >= 0; i--) {
       const c = this.cops[i], rel = c.s - p.s; c.t -= dt; c.cool -= dt; let wantRel = 10, wantD = c.d, latA = 9, latV = 7;
@@ -284,7 +286,8 @@ export class Game {
     for (const q of this.props) {
       const rel = q.s - p.s;
       if (q.kind === 'ramp') { if (!q.set) { this.place(q); q.obj.rotation.set(0, -q.th, 0); q.set = true; } if (live && !p.air && !p.ramp) { const u = (p.s + 3 - (q.s - q.len / 2)) / q.len, dd = p.d - q.d; if (u > .32 && u < 1.15 && Math.abs(dd) < q.w + 1.1) { const n = Math.sign(dd) || 1; p.d = q.d + n * (q.w + 1.1); p.kick = Math.max(p.kick * n, 2) * n; } } q.prev = rel; continue; }
-      if (q.fall) { q.y += q.vy * dt; q.vy -= GRAV * dt; if (q.y <= 0) { q.y = 0; q.fall = false; this.place(q); this.fx.splash(q.x, q.z, .9); this.water.addSplash(q.x, q.z, 1.8, .7); } }
+      if (q.pass) { if (!q.set) { this.place(q); q.obj.position.y = 0; q.obj.rotation.set(0, -q.th, 0); q.set = true; } continue; }
+      if (q.fall) { q.y += q.vy * dt; q.vy -= GRAV * dt; if (q.y <= 0) { q.y = 0; q.fall = false; this.place(q); const k = q.mass > 3 ? 2 : 1; this.fx.splash(q.x, q.z, .9 * k); this.water.addSplash(q.x, q.z, 1.8 * k, .7); if (k > 1 && Math.abs(rel) < 60) { this.audio.splash(.7); this.shake = Math.max(this.shake, .3); } } }
       if (q.hit > 0) { q.vd = damp(q.vd, 0, 1.3, dt); q.vs = damp(q.vs, 0, 1.1, dt); q.yawV = damp(q.yawV, 0, 1.0, dt); q.roll = damp(q.roll, 0, 1.2, dt); }
       else if (q.moving) { const lim = tr.half(q.s + Math.sign(q.vs) * 8) - 2.1; if (Math.abs(q.d) > lim) q.d = damp(q.d, Math.sign(q.d) * lim, 1.5, dt); if (Math.abs(rel) < 120) this.fx.wake(q.x || 0, 0, q.z || 0, Math.sin((q.th || 0) + q.yaw), -Math.cos((q.th || 0) + q.yaw), Math.abs(q.vs) + 6, 0, dt, .25); }
       q.s += q.vs * dt; q.d += q.vd * dt; q.yaw += q.yawV * dt; if (q.vy2) { q.y += q.vy2 * dt; q.vy2 -= GRAV * dt; if (q.y < 0) { q.y = 0; q.vy2 = 0; this.fx.splash(q.x, q.z, .8); this.water.addSplash(q.x, q.z, 2, .5); } }
@@ -292,12 +295,13 @@ export class Game {
       this.place(q); const bob = Math.sin(t * 1.7 + q.ph) * .03;
       if (q.pick) { q.obj.rotation.set(0, t * 1.6 + q.ph, 0); q.obj.position.y += .1 + Math.sin(t * 2.4 + q.ph) * .10; const s = 1.15 + Math.sin(t * 5) * .03; q.obj.scale.setScalar(s); } else q.obj.rotation.set(bob, -(q.th + q.yaw), bob * 1.4 + q.roll);
       if (!live && this.mode !== 'menu') continue;
-      if (q.pick) { if (Math.abs(rel) < 4.6 && Math.abs(q.d - p.d) < 2.7 && p.y < 2) { q.gone = true; if (q.kind === 'bottle') { this.addBoost(45); if (live) this.hud.callout('Prosecco!', 'boost', false); this.audio.pop(); for (let k = 0; k < 22; k++) this.fx.add(q.x, 1.4, q.z, Math.sin(p.th) * p.v * .7 + rnd(-3, 3), rnd(2, 8), -Math.cos(p.th) * p.v * .7 + rnd(-3, 3), rnd(.5, 1), .1, .4, 1, .93, .62, .9, { frame: 4, grav: 9, stretch: .03 }); } else { p.hull = Math.min(100, p.hull + 30); if (live) this.hud.callout('Salvagente!', 'hull repaired', false); this.audio.chime(); } } continue; }
+      if (q.pick) { if (Math.abs(rel) < 4.6 && Math.abs(q.d - p.d) < (q.reach || 2.7) && p.y < 2) { if (q.take) { if (live) q.take(q); continue; } q.gone = true; if (q.kind === 'bottle') { this.addBoost(45); if (live) this.hud.callout('Prosecco!', 'boost', false); this.audio.pop(); for (let k = 0; k < 22; k++) this.fx.add(q.x, 1.4, q.z, Math.sin(p.th) * p.v * .7 + rnd(-3, 3), rnd(2, 8), -Math.cos(p.th) * p.v * .7 + rnd(-3, 3), rnd(.5, 1), .1, .4, 1, .93, .62, .9, { frame: 4, grav: 9, stretch: .03 }); } else { p.hull = Math.min(100, p.hull + 30); if (live) this.hud.callout('Salvagente!', 'hull repaired', false); this.audio.chime(); } } continue; }
       if (q.kind === 'mine') {
         const go = (e, isP) => { q.gone = true; this.boom(q.x, .8, q.z, .75); if (isP) { this.damage(15, 'mine'); p.kick += (Math.sign(p.d - q.d) || 1) * 6; p.v *= .8; } else this.wreck(e, 'mine'); };
         if (!q.fall) { if (Math.abs(rel) < 4.2 && Math.abs(q.d - p.d) < 1.9 && p.y < 1.2) { go(p, true); continue; } for (const c of this.cops) if (Math.abs(q.s - c.s) < 4.2 && Math.abs(q.d - c.d) < 1.8 && c.y < 1.2) { go(c, false); break; } }
         continue;
       }
+      if (q.fall && q.y > 2.2) continue;
       // solid traffic
       const hit = (e, vs, vd, isP) => {
         const b = isP ? p.spec : LAUNCH, ds = q.s - e.s, dd = q.d - e.d, L = (b.len - .6 + q.len) / 2 - .4, Wd = (b.wid + .05 + q.wid) / 2 - .1; if (Math.abs(ds) > L || Math.abs(dd) > Wd || e.y > 1.3 + q.wid * .2) return false;
@@ -307,10 +311,10 @@ export class Game {
         q.hit = 1; q.moving = false; q.vd += n * (5 + rel * .16) * f; q.vs += (vs - q.vs) * (side ? .25 : .62) * f; q.yawV += rnd(1.2, 2.6) * (ds > 0 ? n : -n) * f * 1.6; if (!heavy && !side) q.vy2 = rnd(3, 6) * f * 1.4; q.roll += n * .4 * f;
         if (fresh) { const k = clamp(rel / 32, .25, 1) * (heavy ? 1 : .6); this.audio.crash(k * (isP ? 1 : .4)); this.fx.splash(mx, mz, 1.0 * k + .3, X * .6, Z * .6); this.fx.scrape(mx, .8, mz, X, Z, 2 * k); this.water.addSplash(mx, mz, 2.2, .6); if (q.kind === 'barge') for (let j = 0; j < 26; j++) { const c = [[.95, .5, .12], [.9, .7, .15], [.8, .15, .12], [.45, .7, .2]][j % 4]; this.fx.add(q.x + rnd(-1, 1), 1.2, q.z + rnd(-2, 2), X * .5 + rnd(-5, 5), rnd(4, 11), Z * .5 + rnd(-5, 5), rnd(1, 1.7), .13, .12, ...c, 1, { frame: 5, grav: 13, drag: .3 }); }
           if (q.kind === 'gondola') { const h = q.th + q.yaw, o = this.take('officer', () => solidMesh(this.offGeo)); this.bodies.push({ obj: o, pool: 'officer', x: q.x - Math.sin(h) * 3, y: 1.6, z: q.z + Math.cos(h) * 3, vx: X * .3 + rnd(-3, 3), vy: 8, vz: Z * .3 + rnd(-3, 3), ax: 4, ay: 2, az: 1, t: 0, float: true }); }
-          if (isP) { this.shake = Math.max(this.shake, .75 * k); this.damage(side ? (heavy ? 7 : 3) : heavy ? 24 : 7, 'traffic'); p.v *= side ? .93 : heavy ? .5 : .84; p.kick -= n * (heavy ? 6 : 2.5); } }
+          if (isP) { this.shake = Math.max(this.shake, .75 * k); this.damage(q.light ? 2 : side ? (heavy ? 7 : 3) : heavy ? 24 : 7, 'traffic'); p.v *= q.light ? .95 : side ? .93 : heavy ? .5 : .84; p.kick -= n * (heavy ? 6 : q.light ? .8 : 2.5); } }
         return true;
       };
-      if (Math.abs(rel) < 14) { if (hit(p, p.v, p.vd, true)) q.touched = true; if (live && q.prev > 0 && rel <= 0 && !q.touched && p.y < 2 && p.v > 24) { const gap = Math.abs(q.d - p.d) - (p.spec.wid + .05 + q.wid) / 2; if (gap < 1.35 && (q.kind !== 'row' || gap < .7)) this.nearMiss(); } }
+      if (Math.abs(rel) < 14) { if (hit(p, p.v, p.vd, true)) q.touched = true; if (live && !q.light && q.prev > 0 && rel <= 0 && !q.touched && p.y < 2 && p.v > 24) { const gap = Math.abs(q.d - p.d) - (p.spec.wid + .05 + q.wid) / 2; if (gap < 1.35 && (q.kind !== 'row' || gap < .7)) this.nearMiss(); } }
       q.prev = rel; for (const c of this.cops) if (Math.abs(q.s - c.s) < 12 && !c.air) { if (hit(c, c.vs, c.vd, false)) { if (q.mass > 3 || c.stun > 0) { this.wreck(c, 'traffic'); break; } c.stun = Math.max(c.stun, .5); } }
     }
   }
@@ -345,7 +349,9 @@ export class Game {
     const p = this.player, n = dt > .02 ? 2 : 1;
     if (this.fleeing) this.esc.update(dt, input, real);
     else { this.populate(); for (let k = 0; k < n; k++) { this.updatePlayer(dt / n, input); this.updateCops(dt / n); } this.updateProps(dt); }
-    this.updateBodies(dt); this.updateHeli(dt);
+    this.event?.step(dt, real); this.updateBodies(dt); this.updateHeli(dt);
+    if (this.cine?.live) for (const q of [...this.props, ...this.cops]) if (q.obj.visible && Math.abs(q.s - this.cine.s) < (q.len || 7) / 2 + 1.6 && Math.abs(q.d - this.cine.d) < (q.wid || 2.4) / 2 + 1.1 && q.y < 3) { q.obj.visible = false; (this.veiled ||= []).push(q.obj); } // nothing may sit on the lens
+    if (!this.cine && this.veiled) { for (const o of this.veiled) o.visible = true; this.veiled = null; }
     if (this.cine && !this.cine.live && p.air && p.s > this.cine.at) { this.cine.live = true; this.setSlow(.3, 9); }
     if (this.cine) { if (this.cine.live) this.cine.t += real; if (p.s > this.cine.s + 24 || this.cine.t > 5) { this.cine = null; this.setSlow(1, 0); this.cut = true; } }
     if (this.focus) { this.focus.t -= real; if (this.focus.t < 0) this.focus = null; }

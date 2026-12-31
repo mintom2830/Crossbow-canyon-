@@ -6,6 +6,7 @@ import * as B from './boats.js';
 import { solidMesh } from './city.js';
 import { Coins } from './coins.js';
 import { keep } from './save.js';
+import { Storm, Fireworks } from './events.js';
 
 export const LANE = 5.2;
 const G = 24, HOP = 10.6, R = Math.random, rnd = (a, b) => a + (b - a) * R(), SEE = 235;
@@ -37,10 +38,10 @@ export class Escape {
   jobs() { return [0, 1, 2].map(i => { const n = this.level * 3 + i, [key, say, tiers] = JOBS[n % JOBS.length], want = tiers[Math.min(tiers.length - 1, Math.floor(n / JOBS.length))]; return { key, want, text: say(want.toLocaleString('en-US')), done: !!this.done[i], have: Math.min(want, Math.floor(this.tally?.[key] || 0)) }; }); }
   speed(s) { const b = this.g.player.spec; return (24.5 + 19.5 * (1 - Math.exp(-Math.max(0, s - 60) / 2600))) * Math.pow(b.cruise / 30, .6); }
 
-  clear() { for (const q of this.items) this.drop(q); this.items.length = 0; this.coins.clear(); }
+  clear() { this.mood?.end(); this.mood = null; for (const q of this.items) this.drop(q); this.items.length = 0; this.coins.clear(); }
   begin() {
     const g = this.g, p = g.player; this.clear(); this.r = rng(g.track.seed * 13 + 77); this.next = 112; this.end = 40; this.lane = 0; this.guide = []; this.decor = 1; this.sincePower = 0; this.t = 0; this.fines = 0;
-    this.tally = { coins: 0, hops: 0, ducks: 0, roofs: 0, powers: 0, leaps: 0, dist: 0, clean: 0, near: 0 }; this.cleanFrom = 0; this.power = {}; this.shield = false; this.strike = 0; this.near = 3.4; this.gap = -8.6; this.view = 1; this.streak = 0; this.streakT = 0; this.jobsWon = 0;
+    this.tally = { coins: 0, hops: 0, ducks: 0, roofs: 0, powers: 0, leaps: 0, dist: 0, clean: 0, near: 0 }; this.cleanFrom = 0; this.power = {}; this.shield = false; this.strike = 0; this.near = 3.4; this.gap = -8.6; this.view = 1; this.streak = 0; this.streakT = 0; this.jobsWon = 0; this.banked = 0; this.notes = []; this.moodT = rnd(17, 24); this.want = null; this.last = null;
     Object.assign(p, { lane: 0, from: 0, s: 24, d: 0, dv: 0, v: 20, y: 0, vy: 0, g: G, duck: 0, dip: 0, hopQ: 0, caught: false, on: null, side: 0, safe: 0, boosting: false, spun: 0 }); this.over = 0; for (const t of this.trail) t[0] = t[1] = 0; this.lesson = +keep.get('taught', '0') ? 9 : 0; this.told = -1;
     for (let i = 0; i < 2; i++) { const c = { obj: g.take('cop', B.policeBoat), s: p.s - 8 - i * 4, d: i ? 3.3 : -3.3, vs: 20, vd: 0, y: 0, air: false, ramp: null, yaw: 0, roll: 0, pitch: 0, side: i ? 1 : -1, stun: 0, cool: 0 }; c.obj.userData.body.userData.mats.u.uChar.value = 0; g.cops.push(c); }
   }
@@ -57,6 +58,7 @@ export class Escape {
   row() {
     const r = this.r, s = this.next, v = this.speed(s), lvl = clamp((s - 200) / 2600), z = this.zone(s - 2), room = z.a - s, L = [-1, 0, 1];
     if (room < 12) return this.bridge(z);
+    if (this.want && this.lesson > 2 && room > 48) return this.scene(s, v, Math.min(room - 4, 125), lvl);
     const near = L.filter(l => Math.abs(l - this.lane) <= (lvl < .08 ? 1 : 2)), G1 = [], add = (at, lane, act, end = at) => G1.push({ s: at, lane, act, end }); let t = r.pick(near), len = 1, extra = 0;
     const soft = () => r.chance(.5) ? 'boom' : 'gate', act = k => k === 'gate' ? 'd' : 'u', bar = (k, lane, at) => this.put(k, lane, at);
     // the first run teaches one move at a time
@@ -78,12 +80,19 @@ export class Escape {
     }
     this.gold(this.end + 3, s - 2, this.lane, G1[0].lane, G1); this.treat(this.end, s, G1[0].lane, v); this.guide.push(...G1); this.lane = t; this.end = s + len; this.next = s + len + v * lerp(1.28, .86, lvl) + extra;
   }
+  // Set pieces: a stretch of nothing but gold, or things dropping out of the sky one lane at a time.
+  scene(s, v, len, lvl) {
+    const r = this.r, kind = this.want, T = this.g.city.town; this.want = null; const G1 = []; let l = this.lane;
+    if (kind === 'gold') { this.notes.push([s - 45, 'Gold rush!', 'Take it all']); const L = r.pick([[0, 1, 0, -1], [0, -1, 0, 1], [1, 0, -1, 0]]); for (let i = 0; i * 2.3 < len; i++) { const x = i * 2.3, k = Math.floor(x / 26), u = smooth(17, 26, x % 26), d = lerp(L[k % 4], L[(k + 1) % 4], u); this.coins.add(s + x, d * LANE, .95); if (k % 2 && x % 26 < 17) this.coins.add(s + x, -d * LANE || (L[(k + 1) % 4] || 1) * -LANE, .95); } G1.push({ s, lane: L[0], act: null, end: s + 14 }); for (let k = 1; k * 26 < len; k++) G1.push({ s: s + k * 26 - 6, lane: L[k % 4], act: null, end: Math.min(s + len, s + k * 26 + 14) }); l = G1.at(-1).lane; }
+    else { const rock = !!T.rocks; this.notes.push([s - 62, rock ? T.rocks === 'ice' ? 'Ice is breaking off!' : 'Falling rocks!' : 'Helicopter raid!', 'Watch the sky']); for (let q = s; q < s + len; q += Math.max(17, v * .68)) { const n = clamp(l + r.pick([-1, 0, 1]), -1, 1), o = [-1, 0, 1].filter(x => x !== n); if (!r.chance(.35 + lvl * .5)) o.splice(r.int(0, 1), 1); for (const x of o) this.put(rock ? 'rock' : 'mine', x, q, { sky: r.range(15, 22), yaw: r.range(0, 6) }); G1.push({ s: q, lane: n, act: null, end: q + (rock ? 3 : 1) }); l = n; } }
+    this.guide.push(...G1); this.lane = l; this.end = s + len; this.next = s + len + v * lerp(1.1, .85, lvl);
+  }
   boat() { const T = this.g.city.town; return T.sampans ? 'sampan' : this.r.chance(.5) ? 'gondola' : 'row'; }
   bridge(z) {
     const r = this.r, P = z.P, s0 = this.end, v = this.speed(z.a);
     if (z.iron && P.ramp) { const lane = Math.sign(P.ramp.d) || 1, q = this.put('leap', lane, P.ramp.s - 8.5); q.sb = P.sb; this.gold(s0 + 3, q.s - 11, this.lane, lane, []); for (let i = 0; i < 7; i++) { const u = i / 6; this.coins.add(q.s - 8.5 + 17 * u, lane * LANE, slope(3.1, u) + .95); } for (let i = 1; i < 15; i++) { const u = i / 15, x = P.sb - 24.5 + 55.5 * u; this.coins.add(x, lane * LANE, this.arc(x - (P.sb - 24.5)) + .95); } if (r.chance(.6)) this.treat(P.sb - 40, P.sb + 28, lane ? 0 : 1, v, true); this.guide.push({ s: q.s - 8, lane, act: null, end: P.sb + 32 }); this.lane = lane; }
     else { this.gold(s0 + 3, z.b - 4, this.lane, this.lane, []); if (r.chance(.25)) this.treat(z.a, z.b, this.lane, v, true); }
-    this.end = z.b; this.next = Math.max(this.next, z.b + v * .35);
+    this.end = z.b; this.next = Math.max(this.next, z.b + v * (z.iron && P.ramp ? .82 : .4));
   }
   // the flight over a green bridge is shaped by distance, so it always peaks above the deck and lands in clear water
   arc(x) { return x < 24.5 ? 2.9 + 4.7 * (1 - Math.pow(1 - x / 24.5, 2)) : Math.max(0, 7.6 - 7.6 * Math.pow((x - 24.5) / 31, 2)); }
@@ -156,7 +165,8 @@ export class Escape {
       if (q.gone) continue; const K = q.K; if (q.come) q.s = q.s0 + q.come * clamp(q.s0 - p.s - 2, -30, 62); const rel = q.s - p.s;
       if (q.fly) { const f = q.fly; f.t += dt; q.s += f.vs * dt; q.d += f.vd * dt; f.vy -= 13 * dt; q.y += f.vy * dt; if (q.y < 0 && f.vy < 0 && !f.wet) { f.wet = true; g.place(q); g.fx.splash(q.x, q.z, 1.2); g.water.addSplash(q.x, q.z, 2.6, .8); f.vs *= .3; f.vd *= .2; f.vy = -1.2; f.r *= .2; f.w *= .3; } const lim = g.track.half(q.s) - .8; if (Math.abs(q.d) > lim) { q.d = Math.sign(q.d) * lim; f.vd *= -.3; } q.roll = (q.roll || 0) + f.r * dt; q.yaw += f.w * dt; g.place(q); q.obj.rotation.set(q.roll * .6, -(q.th + q.yaw), q.roll); if (f.t > 3.2) this.drop(q); continue; }
       if (K.pick) { g.place(q); const s = 1.2 + Math.sin(t * 5) * .04; q.obj.position.y += .15 + Math.sin(t * 2.4 + q.ph) * .10; q.obj.rotation.set(0, t * 2 + q.ph, 0); q.obj.scale.setScalar(s); if (!p.caught && Math.abs(rel) < half + 1 && Math.abs(q.d - p.d) < 2 && p.y < 2.6) { this.grab(q.kind); this.burst(q, 1.4); this.drop(q); } continue; }
-      if (!q.set || !K.still || rel < 60) { g.place(q); if (K.still) q.obj.position.y = K.still === 1 ? 0 : q.y + (q.obj.position.y - q.y) * K.still; const b = K.still ? 0 : Math.sin(t * 1.6 + q.ph) * .03; q.obj.rotation.set(b, -(q.th + q.yaw), b * 1.4); q.set = true; }
+      if (q.sky !== undefined) { const h = clamp((rel - 24) / 46) * q.sky; if (q.y > .05 && h <= .05) { g.place(q); g.fx.splash(q.x, q.z, K.still ? 1.7 : .9); g.water.addSplash(q.x, q.z, K.still ? 3 : 1.8, .8); g.audio.splash(K.still ? .5 : .2); if (K.still) g.shake = Math.max(g.shake, .28); } q.y = h; }
+      if (!q.set || !K.still || rel < 60) { g.place(q); if (K.still) q.obj.position.y = K.still === 1 ? (q.sky !== undefined ? q.y : 0) : q.y + (q.obj.position.y - q.y) * K.still; const b = K.still ? 0 : Math.sin(t * 1.6 + q.ph) * .03; q.obj.rotation.set(b, -(q.th + q.yaw), b * 1.4); q.set = true; }
       if (q.come && Math.abs(rel) < 110) g.fx.wake(q.x, 0, q.z, -Math.sin(q.th), Math.cos(q.th), 16, 0, dt, .25); if (q.idle || p.caught) continue;
       const over = rel < q.len / 2 + half && rel > -q.len / 2 - (K.len > 4 ? .8 : 0), dd = p.d - q.d, wide = K.hw + pw;
       if (!over) { if (q.inn && !q.hit && rel < 0) this.passed(q, Math.abs(dd) - wide); q.inn = false; continue; }
@@ -181,11 +191,12 @@ export class Escape {
   bounce(q, dd) { const p = this.g.player, n = Math.sign(dd) || 1; if (p.safe > 0) { p.d = q.d + n * (q.K.hw + Math.min(1.0, p.spec.wid * .36) + .02); if (p.dv * n < 0) p.dv = 0; return; } p.lane = clamp(p.lane === q.lane ? p.from : p.lane, -1, 1); if (p.lane === q.lane) p.lane = clamp(q.lane + n, -1, 1); p.from = p.lane; p.dv = n * 9; this.stumble(q, true); }
   stumble(q, side) {
     const g = this.g, p = g.player; if (p.safe > 0) return; const k = side ? .6 : .85; g.audio.crash(k); g.shake = Math.max(g.shake, .8 * k); g.hurt = .55; p.safe = 1.0; p.stag = .9; p.v *= side ? .9 : .78; g.dent(p.obj, (Math.sign(q.d - p.d) || 1) * p.spec.wid * .45, side ? 0 : -p.spec.len * .4, .3); g.fx.splash(p.x, p.z, .9, Math.sin(p.th) * p.v * .6, -Math.cos(p.th) * p.v * .6); g.fx.scrape(p.x, .8, p.z, Math.sin(p.th) * p.v, -Math.cos(p.th) * p.v, 2); this.cleanFrom = g.dist; this.streak = 0;
-    if (this.strike > 0) return this.caught(false); this.strike = this.strikeMax = 9.4 - p.spec.tough * .7; this.near = this.strike; g.hud.callout('The police are right behind you!', '', false); g.audio.alarm();
+    if (this.strike > 0 && !this.learning) return this.caught(false); this.strike = this.strikeMax = 9.4 - p.spec.tough * .7; this.near = this.strike; g.hud.callout('The police are right behind you!', '', false); g.audio.alarm();
   }
-  spare(hop) { const g = this.g, p = g.player; this.shield = false; p.safe = 1.7; g.audio.crash(.8); g.shake = .8; g.hurt = .4; g.hud.callout('The life ring saved you!', '', false); if (hop) { p.air = true; p.airT = 0; p.vy = 13.5; p.g = G; p.leap = false; p.on = p.ramp = null; g.fx.splash(p.x, p.z, 1.6, Math.sin(p.th) * p.v * .5, -Math.cos(p.th) * p.v * .5); } }
-  crash(q) { const g = this.g, p = g.player; q.hit = true; p.crash = true; p.spun = (Math.sign(p.d - q.d) || 1) * rnd(.7, 1.1); p.v = 5; p.s = Math.min(p.s, q.s - q.len / 2 - p.spec.len * .42); g.audio.crash(1); g.shake = 1.15; g.hurt = .9; g.dent(p.obj, 0, -p.spec.len * .45, .95); g.fx.splash(p.x + Math.sin(p.th) * 3, p.z - Math.cos(p.th) * 3, 2.0); g.fx.scrape(p.x + Math.sin(p.th) * 3, 1, p.z - Math.cos(p.th) * 3, 0, 0, 6); g.water.addSplash(p.x, p.z, 4, 1); this.caught(true); }
-  caught(hard) { const g = this.g, p = g.player; if (p.caught) return; p.caught = true; p.crash = hard; if (!hard) p.spun = 0; this.over = 0; p.air = p.air && p.y > .1; p.leap = false; p.duck = 0; g.setSlow(.42, .8); this.coins.list = this.coins.list.filter(c => c.s > p.s + 16); g.audio.caught(); g.hud.callout(hard ? 'Crash!' : 'Caught!', '', true); this.power = {}; }
+  get learning() { return this.lesson < 9 && this.g.player.s < 340; } // the first stretch of the very first run forgives
+  spare(hop, text = 'The life ring saved you!') { const g = this.g, p = g.player; if (!this.learning) this.shield = false; p.safe = 1.7; g.audio.crash(.8); g.shake = .8; g.hurt = .4; g.hud.callout(text, '', false); if (hop) { p.air = true; p.airT = 0; p.vy = 13.5; p.g = G; p.leap = false; p.on = p.ramp = null; g.fx.splash(p.x, p.z, 1.6, Math.sin(p.th) * p.v * .5, -Math.cos(p.th) * p.v * .5); } }
+  crash(q) { if (this.learning) { q.hit = true; return this.spare(false, 'Careful! Steer around that'); } const g = this.g, p = g.player; q.hit = true; p.crash = true; p.spun = (Math.sign(p.d - q.d) || 1) * rnd(.7, 1.1); p.v = 5; p.s = Math.min(p.s, q.s - q.len / 2 - p.spec.len * .42); g.audio.crash(1); g.shake = 1.15; g.hurt = .9; g.dent(p.obj, 0, -p.spec.len * .45, .95); g.fx.splash(p.x + Math.sin(p.th) * 3, p.z - Math.cos(p.th) * 3, 2.0); g.fx.scrape(p.x + Math.sin(p.th) * 3, 1, p.z - Math.cos(p.th) * 3, 0, 0, 6); g.water.addSplash(p.x, p.z, 4, 1); this.caught(true); }
+  caught(hard) { const g = this.g, p = g.player; if (p.caught) return; this.check(); p.caught = true; p.crash = hard; if (!hard) p.spun = 0; this.over = 0; p.air = p.air && p.y > .1; p.leap = false; p.duck = 0; g.setSlow(.42, .8); this.coins.list = this.coins.list.filter(c => c.s > p.s + 16); g.audio.caught(); g.hud.callout(hard ? 'Crash!' : 'Caught!', '', true); this.power = {}; }
 
   // ---------------------------------------------------------------- the police
   police(dt) {
@@ -207,11 +218,16 @@ export class Escape {
     this.coins.update(p, dt, mag ? (c, rel) => { if (rel < 20 && rel > -4) { c.k = Math.min(1, c.k + dt * 2.6); const q = 1 - Math.exp(-(6 + 16 * c.k) * dt); c.d += (p.d - c.d) * q; c.y += (p.y + 1 - c.y) * q; c.s += (p.s + 1 - c.s) * q * (rel < 0 ? 1 : .55); } } : null, (c, rel) => { if (Math.abs(rel - .5) > 2.4 + p.v * dt * .5 || Math.abs(c.d - p.d) > 1.75 || Math.abs(c.y - p.y - .9) > 1.75) return false; n++; return true; });
     if (n) { this.tally.coins += n; this.streak += n; this.streakT = .9; g.score += n * 5 * this.mult * (this.power.star > 0 ? 2 : 1); g.audio.coin(this.streak); for (let i = 0; i < 4; i++) g.fx.add(p.x + rnd(-.8, .8), p.y + rnd(.7, 1.5), p.z, Math.sin(p.th) * p.v * .9 + rnd(-2, 2), rnd(1, 4), -Math.cos(p.th) * p.v * .9 + rnd(-2, 2), rnd(.2, .45), .06, .03, 1.6, 1.1, .3, 1, { fire: true, frame: 6, grav: 6, stretch: .02 }); }
     if (this.jobT === undefined || (this.jobT -= dt) < 0) { this.jobT = .3; this.check(); }
+    while (this.notes.length && this.notes[0][0] < p.s) { const [, a, b] = this.notes.shift(); g.hud.callout(a, b, false, 1900); g.audio.alarm(); }
+    // what the evening brings: a set piece on the water, or a change in the weather
+    if (this.mood) { if (!this.mood.step(dt)) { this.mood.end(); this.mood = null; } }
+    if ((this.moodT -= dt) < 0) { this.moodT = rnd(19, 30); const L = ['gold', 'raid', 'storm', 'gold', 'raid']; if (g.map.light.night) L.push('show', 'show'); const k = L.filter(x => x !== this.last)[Math.floor(R() * (L.length - L.filter(x => x === this.last).length))]; this.last = k; if (k === 'gold' || k === 'raid') this.want = k; else if (!this.mood) { this.mood = k === 'storm' ? new Storm(g, 24) : new Fireworks(g, 15); g.hud.callout(k === 'storm' ? 'A storm is coming' : 'Fireworks!', '', false, 1900); } }
     if (this.lesson < 9 && this.told < 3) { const i = this.told + 1, q = this.guide.find(q => q.i === undefined && q.s - p.s > 8); if (q && i < 3 && q.s - p.s < 62) { q.i = i; this.told = i; const tap = document.body.classList.contains('touch'); g.hud.callout([tap ? 'Swipe left or right to change lane' : 'Press ← or → to change lane', tap ? 'Swipe up to hop over' : 'Press ↑ to hop over', tap ? 'Swipe down to duck under' : 'Press ↓ to duck under'][i], '', false, 2600); if (i === 2) keep.set('taught', '1'); } }
   }
   grab(k) { const g = this.g; this.tally.powers++; if (k === 'ring') this.shield = true; else this.power[k] = POWER[k].t; if (k === 'jet') { g.audio.pop(); this.near = Math.min(this.near, .1); this.strike = 0; } g.audio.power(); g.hud.callout(POWER[k].name, POWER[k].say, false); }
   check() { const J = this.jobs(); J.forEach((j, i) => { if (!j.done && this.tally[j.key] >= j.want) { this.done[i] = 1; this.g.hud.callout('Job done!', j.text, false, 1900); this.g.audio.chime(); } }); if (this.done.every(Boolean)) { this.level++; this.done = [0, 0, 0]; this.jobsWon++; this.g.hud.callout(`Score ×${this.mult}`, 'All three jobs done. Every metre is worth more now', true); } keep.set('jobs', this.level); keep.set('jobsdone', this.done.join('')); }
   cash() { const n = this.tally.coins - (this.banked || 0) * (this.fines ? 1 : 0); this.bank += Math.max(0, n); this.banked = this.tally.coins; keep.set('coins', this.bank); }
+  earn(n) { this.bank += n; keep.set('coins', this.bank); }
   get fine() { return 100 * Math.pow(2, this.fines); }
   // pay up and carry on from the same spot, with a clear stretch ahead
   pay() {

@@ -60,6 +60,7 @@ async function boot() {
   let berth = 0; try { berth = Math.max(0, FLEET.findIndex(b => b.id === localStorage.getItem('acqua-alta-boat'))); } catch { }
   const game = new Game(scene, track, city, water, fx, audio, hud, FLEET[berth].id);
 
+  Object.assign(game, { weather, map: place, relight() { lightUp(place, water, pipe); weather.set(place.weather); } });
   let scale = 1, paused = false, W = 0, H = 0; const opts = { gfx: keep.get('graphics', 'auto'), blur: keep.get('blur', calm ? '0' : '1') === '1', shake: keep.get('shake', calm ? '0' : '1') === '1', fps: keep.get('fps', '0') === '1' }; if (opts.gfx !== 'auto' && !LEVELS[opts.gfx]) opts.gfx = 'auto'; rig.calm = !opts.shake;
   const resize = () => {
     const w = Math.max(2, innerWidth), h = Math.max(2, innerHeight), pr = Math.min(devicePixelRatio || 1, 2), k = Math.min(pr, Math.sqrt(Q.pixels / (w * h))) * scale;
@@ -77,7 +78,7 @@ async function boot() {
       const b = pipe.blurU; b.uDes.value = game.mode === 'over' || p.dead || p.caught ? .5 : 0; b.uHurt.value = game.hurt; renderer.info.reset();
       pipe.render(c, water, { focus: { near, far }, ball: ball.set(p.x, p.y + 1.5, p.z), hide: p.obj, dt, dirty: city.dirty, blur: (opts.blur ? .34 : 0) * (game.mode === 'menu' ? .55 : cine ? .7 : 1), cut }); city.dirty = false;
     }
-    hud.frame(game, p.v * KNOTS * (p.dead ? 0 : 1)); audio.frame(game);
+    hud.aim(game.mode === 'run' && !p.dead ? game.event?.chasing : null, rig.cam); hud.frame(game, p.v * KNOTS * (p.dead ? 0 : 1)); audio.frame(game);
   }
 
   // Compile everything once behind the loading screen, including effects not yet seen.
@@ -101,7 +102,7 @@ async function boot() {
   const fresh = () => { track.seed = 1 + Math.floor(Math.random() * 900); track.off = (track.seed % 1000) * 13.7; track.x = [0]; track.z = [0]; track.th = [0]; track.plans.clear(); city.clear(); };
   const start = () => { if (moving) return;
     audio.init(); audio.pause(false); paused = false; fresh(); for (let i = 0; i <= city.ahead; i++) city.buildNow(i); game.start(); city.update(24, 1, 0); rig.fresh = true; input.swipe = game.fleeing; input.moves.length = 0; hud.begin(); gov.rest(1500); document.activeElement?.blur?.(); last = performance.now();
-    if (!start.told && !game.fleeing) { start.told = true; hud.callout(coarse ? 'Drag to steer, hold the dial to boost' : 'Arrow keys steer, space boosts', '', false); }
+    if (!start.told && game.play === 'chase') { start.told = true; hud.callout(coarse ? 'Drag to steer, hold the dial to boost' : 'Arrow keys steer, space boosts', '', false); }
   };
   // where to: the city is taken down and rebuilt behind a dark curtain
   const chips = MAPS.map((m, i) => { const b = document.createElement('button'), im = document.createElement('img'), s = document.createElement('span'); im.src = `assets/map_${m.id}.webp`; im.alt = ''; im.width = 240; im.height = 150; s.textContent = m.chip || m.name; b.append(im, s); b.setAttribute('aria-label', `${m.name}: ${m.note}`); b.onclick = () => travel(i); $('places').append(b); return b; });
@@ -112,7 +113,7 @@ async function boot() {
   let moving = false; const travel = async i => {
     const m = MAPS[i]; if (moving || m === place) return; moving = true; const veil = $('veil'); place = m; mark(); chips[i].scrollIntoView({ block: 'nearest', inline: 'nearest' }); veil.classList.add('on'); await new Promise(r => setTimeout(r, calm ? 0 : 260)); paused = true;
     try { await loadSky(m.sky); } catch (e) { console.warn('sky', e); }
-    city.settle(m.town); crowd.visit(m.town); lightUp(m, water, pipe); weather.set(m.weather); keep.set('map', m.id); fresh(); for (let k = 1; k <= 3 + city.ahead; k++) { city.buildNow(k); if (k % 2) await nextFrame(); }
+    city.settle(m.town); crowd.visit(m.town); game.map = m; lightUp(m, water, pipe); weather.set(m.weather); keep.set('map', m.id); fresh(); for (let k = 1; k <= 3 + city.ahead; k++) { city.buildNow(k); if (k % 2) await nextFrame(); }
     game.mode = 'menu'; game.reset(true); city.update(210, 1, 0); rig.fresh = true; pipe.face = 0; pick(berth, 0); paused = false; for (let k = 0; k < 7; k++) tick(1 / 60); last = performance.now(); veil.classList.remove('on'); moving = false;
   };
   // the boathouse

@@ -39,6 +39,8 @@ svg{display:block}
 .boost{font:400 27px Yesteryear,cursive;fill:var(--red)}
 
 /* the escape: no hull, no dial, no lamps; coins, power-ups and how close they are */
+[data-play=regatta] #heat,[data-play=smugglers] #heat,[data-play=rescue] #heat,[data-play=slalom] #heat{display:none}
+#mark{position:absolute;left:0;top:0;width:0;height:0}#mark::before{content:'';position:absolute;left:-15px;top:-26px;width:30px;height:24px;background:var(--gold);clip-path:polygon(0 0,50% 42%,100% 0,100% 40%,50% 100%,0 40%);filter:drop-shadow(0 1px 3px #000);animation:mark .7s infinite alternate ease-in-out}#mark.off::before{background:#ff6a2b}#mark[hidden]{display:none}@keyframes mark{to{transform:translateY(-8px)}}
 [data-play=escape] #hull,[data-play=escape] #heat,[data-play=escape] #dial{display:none}
 #purse{position:absolute;left:var(--l);top:calc(var(--t) + 52px);display:none;align-items:center;gap:8px;font-size:28px;font-style:italic;filter:drop-shadow(0 2px 5px #0009)}[data-play=escape] #purse{display:flex}
 #purse svg{width:28px}#purse circle{fill:var(--gold);stroke:#8a5a12;stroke-width:1.6}#purse path{fill:none;stroke:#8a5a12;stroke-width:1.7;stroke-linecap:round}#purse b{font-variant-numeric:tabular-nums}
@@ -135,5 +137,5 @@ fieldset{border:0;min-width:0}legend{padding:0;margin:0 auto 8px;font-size:22px}
 @keyframes lamp{0%{filter:brightness(1.5)}100%{filter:brightness(.75)}}
 @keyframes pulse{to{transform:scale(1.14)}}
 @keyframes jolt{0%,100%{transform:none}25%{transform:translateX(-7px) rotate(-14deg)}65%{transform:translateX(6px) rotate(10deg)}}
-@media(prefers-reduced-motion:reduce){#close,#heat i.on,#hull.low,#hull.jolt,#yard h2.in{animation:none}.call{animation-name:fade}@keyframes fade{0%,100%{opacity:0}10%,85%{opacity:1}}}
+@media(prefers-reduced-motion:reduce){#close,#heat i.on,#hull.low,#hull.jolt,#mark::before,#yard h2.in{animation:none}.call{animation-name:fade}@keyframes fade{0%,100%{opacity:0}10%,85%{opacity:1}}}
 #credits{max-width:60ch;margin:22px 0 0;font-size:15px;line-height:1.35;color:var(--cream);opacity:.72}@media(max-height:480px){#credits{margin-top:10px;font-size:13px}}
