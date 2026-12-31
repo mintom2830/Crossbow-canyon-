@@ -8,7 +8,7 @@ const FH = 3.15, GF = 3.7, TH = 0.28; // floor height, ground floor height, wall
 const PAINT = [0xd9c08a, 0xd9c08a, 0xe2cfa2, 0xcfae74, 0xd8c49a, 0xe0d2b4, 0xc9b48c, 0xd98848, 0xd07a3c, 0xdc9a5c, 0xa8372a, 0xb0442f, 0xc98a70, 0xd6b69a].map(hex);
 const SHUT = [0x1f4a3a, 0x1f4a3a, 0x24523f, 0x2b4f42, 0x1c3f36, 0x3a5a4a, 0x54422f, 0x4d5f66].map(hex);
 const TRIM = [0.62, 0.55, 0.44], STONE = [0.92, 0.88, 0.80], WHITE = [0.86, 0.84, 0.80], DARKW = hex(0x6b4a30), IRON = [0.030, 0.030, 0.032], LEAF = [[0.60, 0.52, 0.42], [0.50, 0.47, 0.36], [0.72, 0.62, 0.52]], TERRA = hex(0xb0623c);
-export const LEAFG = 40, PROPG = 80; // geometry groups from 40 on hold cut-out foliage, from 80 on the textured models
+export const LEAFG = 80, PROPG = 160; // geometry groups from 40 on hold cut-out foliage, from 80 on the textured models
 const SM = L.STUCCO; const sm = (t, k = 1) => [t[0] * 0.66 * k, t[1] * 0.60 * k, t[2] * 0.52 * k]; // dressed limestone: smooth, chipped at the edges
 // sun-faded paint: pull towards its own grey
 const dull = (c, k) => { const l = c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11; return c.map(v => Math.min(1, (l + (v - l) * 0.86) * k)); };
@@ -19,8 +19,10 @@ export class Town {
     this.w = world; this.props = props; this.gi = gi; this.rnd = rng(20090); this.geos = []; this.pieces = []; this.houses = []; this.anchors = []; this.perches = []; this.cans = []; this.map = [];
     this.m0 = new THREE.Matrix4(); this.build();
   }
-  geo(x, z) { const a = Math.floor(((Math.atan2(z, x) + TAU) % TAU) / TAU * 8) % 8, r = Math.hypot(x, z) < 46 ? 0 : 1; return this._g(a + r * 8); }
-  _g(i) { return this.geos[i] ||= new Geo(i >= LEAFG ? 6000 : 60000); }
+  geo(x, z) { const a = Math.floor(((Math.atan2(z, x) + TAU) % TAU) / TAU * 8) % 8, q = Math.hypot(x, z), r = q < 25 ? 0 : q < 41 ? 1 : q < 57 ? 5 : 6; return this._g(a + r * 8); }
+  // sort every block by fineness and point the breakable pieces at their new ranges
+  sortLods() { const m = this.geos.map((g, i) => (g && (i < LEAFG || i >= PROPG) ? g.sort() : null)); for (const p of this.pieces) p.rs = p.rs.flatMap(([k, a, b]) => (m[k] ? m[k](a, b).map(q => [k, ...q]) : [[k, a, b]])); }
+  _g(i) { return this.geos[i] ||= new Geo(i >= LEAFG ? 6000 : 30000); }
   leafOf(g) { return this._g(LEAFG + this.geos.indexOf(g)); }
   // stamp a packed model at the current transform; models without their own photo use world materials
   model(g, name, k = 1, tint = [1, 1, 1], o = {}) { const m = this.props[name], q = m.mats ? g : this._g(PROPG + this.geos.indexOf(g)), keep = q.m; q.m = g.m; if (m.mats) q.set(L.PLAIN, tint); else q.set(0, tint, { rough: 0.5, ...o }); q.add(m, k, m.mats ? i => (m.mats[i] === 'iron' ? [L.PLAIN, [0.05, 0.05, 0.052], 0.5, 0.6] : [L.WOOD, [0.62, 0.46, 0.33], 0.45, 0]) : null); q.m = keep; }
@@ -371,7 +373,7 @@ export class Town {
     }
     const tree = (x, z, kind) => {
       const G2 = this.geo(x, z); G2.push(x, 0, z, r.r(0, TAU)); const p = this.piece(G2, 'soft', { c: new THREE.Vector3(x, 3, z), nx: 0, nz: 0, w: 2, h: 3, hp: 90, tint: LEAF[1], layer: L.LEAF }, () => {
-        if (kind === 'cyp') { this.limb(G2, [[0, 0, 0, 0.17], [0.02, 1.6, 0, 0.13], [0, 6, 0, 0.04]]); const H = r.r(7.5, 10); for (let i = 0; i < 78; i++) { const t = (i + 0.5) / 78, a = i * 2.39996, q = 0.78 * Math.sin(Math.PI * Math.min(1, t * 0.9 + 0.12)) ** 0.75; this.card(G2, Math.cos(a) * q, 0.5 + t * H, Math.sin(a) * q, [Math.cos(a), 0.3, Math.sin(a)], r.r(1.0, 1.45), L.CYPRESS, [0.52, 0.62, 0.42], { roll: r.r(-0.25, 0.25), sway: 204, ao: r.r(0.5, 1) }); } }
+        if (kind === 'cyp') { this.limb(G2, [[0, 0, 0, 0.17], [0.02, 1.6, 0, 0.13], [0, 6, 0, 0.04]]); const H = r.r(7.5, 10); for (let i = 0; i < 78; i++) { const t = (i + 0.5) / 78, a = i * 2.39996, q = 0.78 * Math.sin(Math.PI * Math.min(1, t * 0.9 + 0.12)) ** 0.75; this.card(G2, Math.cos(a) * q, 0.5 + t * H, Math.sin(a) * q, [Math.cos(a), 0.3, Math.sin(a)], r.r(1.0, 1.45), L.CYPRESS, [0.30, 0.35, 0.24], { roll: r.r(-0.25, 0.25), sway: 204, ao: r.r(0.5, 1) }); } }
         else if (kind === 'pot') { this.pot(G2, 0, 0, 0, 1.35); const h = r.r(1.5, 2.0); this.limb(G2, [[0, 0.7, 0, 0.055], [0.05, 0.7 + h * 0.4, 0.03, 0.045], [-0.02, 0.7 + h, 0.02, 0.03]], 7); for (let k = 0; k < 4; k++) { const a = k * 1.6 + 0.4; this.limb(G2, [[0, 0.6 + h * 0.75, 0, 0.026], [Math.cos(a) * 0.28, 0.8 + h, Math.sin(a) * 0.28, 0.014], [Math.cos(a) * 0.5, 1.1 + h, Math.sin(a) * 0.5, 0.006]], 5); } for (let k = 0; k < 5; k++) { const a = k * 1.35 + 0.4, q = k ? 0.42 : 0; this.bush(G2, Math.cos(a) * q, 0.95 + h + r.r(-0.1, 0.35), Math.sin(a) * q, r.r(0.34, 0.5), r.r(0.28, 0.42), 9, L.LEAF, LEAF[k % 3], 0.50, 209); } }
         else { const lean = r.r(-0.3, 0.3); this.limb(G2, [[0, -0.05, 0, 0.27], [0.04, 0.35, 0.02, 0.19], [lean * 0.4, 1.1, 0.06, 0.16], [lean, 1.9, 0.1, 0.13]], 9); const tips = []; for (let k = 0; k < 5; k++) { const a = k / 5 * TAU + r.r(-0.3, 0.3), q = r.r(0.9, 1.5), yy = r.r(2.9, 3.8); this.limb(G2, [[lean, 1.8, 0.1, 0.09], [lean + Math.cos(a) * q * 0.5, 2.5, 0.1 + Math.sin(a) * q * 0.5, 0.06], [lean + Math.cos(a) * q, yy, 0.1 + Math.sin(a) * q, 0.02]], 6); tips.push([lean + Math.cos(a) * q, yy, 0.1 + Math.sin(a) * q]); } tips.push([lean, 3.9, 0.1]); for (const t of tips) this.bush(G2, t[0], t[1], t[2], r.r(0.6, 0.95), r.r(0.45, 0.7), 17, L.LEAF, LEAF[r.i(0, 2)], 0.72, 212); }
       }); p.brush = this.w.addBox(x, 1.2, z, kind === 'pot' ? 0.9 : 0.4, kind === 'pot' ? 1.7 : 2.4, kind === 'pot' ? 0.9 : 0.4, 0, p); G2.pop();

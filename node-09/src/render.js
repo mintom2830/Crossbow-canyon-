@@ -154,7 +154,7 @@ void main(){ float ly=vM.x; vec3 N=normalize(vN);
 `.replace('void main(){ float ly=vM.x;', 'void main(){ float ly=vM.x, vM_glow=vM.w;');
 const DVERT = VERT.replace('varying vec3 vP,vN; varying vec2 vUv; varying vec4 vT; flat varying vec4 vM;', 'vec3 vP,vN; varying vec2 vUv; vec4 vT,vM; flat varying float vL;').replace('vP=w.xyz; vN=n;', 'vL=vM.x;');
 
-export const Q = { hq: true, ssao: true, msaa: 4, blur: true, shadow: 4096, tex: 1024, debris: 520, parts: 1400, pom: 12, ssr: true, vol: true };
+export const Q = { hq: true, ssao: true, msaa: 4, blur: true, shadow: 4096, tex: 1024, debris: 520, parts: 1400, pom: 12, ssr: true, vol: true, lod: 1 };
 
 export function worldMaterial(kind = 'STATIC', extra = {}, nb = NB) {
   const defines = { HQ: Q.hq ? 1 : 0, NB: nb, POM: Q.pom || 8, ACUT: Q.msaa ? '.01' : '.5' }; for (const k of kind.split(' ')) defines[k] = 1;

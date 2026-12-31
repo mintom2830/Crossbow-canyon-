@@ -10,7 +10,7 @@ export class Geo {
     this.nv = 0; this.ni = 0; this.cap = cap; this.icap = cap * 2; this.skinned = skinned;
     this.P = new Float32Array(cap * 3); this.N = new Int8Array(cap * 4); this.U = new Float32Array(cap * 2);
     this.C = new Uint8Array(cap * 4); this.M = new Uint8Array(cap * 4); this.I = new Uint32Array(this.icap);
-    this.S = skinned ? new Float32Array(cap * 3) : null;
+    this.S = skinned ? new Float32Array(cap * 3) : null; this.F = new Uint8Array(this.icap / 3 + 1); this.lod = 0; // F: how soon a triangle may be left out with distance
     this.layer = L.PLAIN; this.tint = [1, 1, 1]; this.grime = 0; this.rough = 0.5; this.metal = 0; this.glow = 0;
     this.uvo = [0, 0]; this.uvs = 1; this.bone = [0, 0, 1];
     this.m = new THREE.Matrix4(); this.stack = [];
@@ -30,7 +30,7 @@ export class Geo {
       const g = (a, k) => { const b = new a.constructor(this.cap * k); b.set(a); return b; };
       this.P = g(this.P, 3); this.N = g(this.N, 4); this.U = g(this.U, 2); this.C = g(this.C, 4); this.M = g(this.M, 4); if (this.S) this.S = g(this.S, 3);
     }
-    if (this.ni + ni > this.icap) { this.icap = Math.max(this.icap * 2, this.ni + ni); const b = new Uint32Array(this.icap); b.set(this.I); this.I = b; }
+    if (this.ni + ni > this.icap) { this.icap = Math.max(this.icap * 2, this.ni + ni); const b = new Uint32Array(this.icap); b.set(this.I); this.I = b; const f = new Uint8Array(this.icap / 3 + 1); f.set(this.F); this.F = f; }
   }
   vert(x, y, z, nx, ny, nz, u, v) {
     const i = this.nv++, e = this.m.elements;
@@ -47,7 +47,15 @@ export class Geo {
     if (this.S) { const b = this.weightFn ? this.weightFn(_v.set(x, y, z)) : this.bone; this.S[i * 3] = b[0]; this.S[i * 3 + 1] = b[1]; this.S[i * 3 + 2] = b[2]; }
     return i;
   }
-  tri(a, b, c) { this.I[this.ni++] = a; this.I[this.ni++] = b; this.I[this.ni++] = c; }
+  tri(a, b, c) { this.F[(this.ni / 3) | 0] = this.lod; this.I[this.ni++] = a; this.I[this.ni++] = b; this.I[this.ni++] = c; }
+  // detail class of a part from its second-largest side: 0 always drawn, 1 trim, 2 hairline
+  static fine(a, b, c) { const m = a + b + c - Math.max(a, b, c) - Math.min(a, b, c); return m < 0.045 ? 2 : m < 0.11 ? 1 : 0; }
+  // reorder triangles so that finer classes come last; map() turns an old index range into the new ones
+  sort() {
+    const n = this.ni / 3, F = this.F, pre = [new Uint32Array(n + 1), new Uint32Array(n + 1), new Uint32Array(n + 1)]; for (let t = 0; t < n; t++) for (let c = 0; c < 3; c++) pre[c][t + 1] = pre[c][t] + (F[t] === c ? 1 : 0);
+    const N = pre.map(p => p[n]), base = [0, N[0], N[0] + N[1]], I = new Uint32Array(n * 3); for (let t = 0; t < n; t++) { const c = F[t], q = (base[c] + pre[c][t]) * 3; I[q] = this.I[t * 3]; I[q + 1] = this.I[t * 3 + 1]; I[q + 2] = this.I[t * 3 + 2]; }
+    this.I = I; this.icap = I.length; this.lods = [N[0] * 3, (N[0] + N[1]) * 3, n * 3]; return (a, b) => [0, 1, 2].map(c => [(base[c] + pre[c][a / 3]) * 3, (base[c] + pre[c][b / 3]) * 3]).filter(r => r[1] > r[0]);
+  }
   // Planar-mapped polygon (convex, counter-clockwise). pts: [[x,y,z],...]
   poly(pts, uvs) {
     this._grow(pts.length, (pts.length - 2) * 3);
@@ -68,25 +76,28 @@ export class Geo {
   quad(a, b, c, d, uvs) { return this.poly([a, b, c, d], uvs); }
   // axis-aligned box; skip = string of faces to omit from 'xXyYzZ' (lower = negative side)
   box(cx, cy, cz, sx, sy, sz, skip = '') {
-    const x0 = cx - sx / 2, x1 = cx + sx / 2, y0 = cy - sy / 2, y1 = cy + sy / 2, z0 = cz - sz / 2, z1 = cz + sz / 2;
+    const x0 = cx - sx / 2, x1 = cx + sx / 2, y0 = cy - sy / 2, y1 = cy + sy / 2, z0 = cz - sz / 2, z1 = cz + sz / 2, keep = this.lod; this.lod = Math.max(keep, Geo.fine(sx, sy, sz));
     if (!skip.includes('Z')) this.quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]);
     if (!skip.includes('z')) this.quad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]);
     if (!skip.includes('X')) this.quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]);
     if (!skip.includes('x')) this.quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]);
     if (!skip.includes('Y')) this.quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]);
     if (!skip.includes('y')) this.quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]);
-    return this;
+    this.lod = keep; return this;
   }
   // chamfered box: reads as machined / worn hard-surface parts
   bbox(cx, cy, cz, sx, sy, sz, r = 0.01) {
     r = Math.min(r, sx * 0.49, sy * 0.49, sz * 0.49);
     const X = sx / 2, Y = sy / 2, Z = sz / 2, x = X - r, y = Y - r, z = Z - r;
+    const keep = this.lod, cls = Math.max(keep, Geo.fine(sx, sy, sz));
     const q = (...p) => this.poly(p.map(a => [a[0] + cx, a[1] + cy, a[2] + cz]));
     for (const s of [1, -1]) {
+      this.lod = cls;
       const f = (a, b, c, d) => (s > 0 ? q(a, b, c, d) : q(d, c, b, a));
       f([-x, -y, s * Z], [x, -y, s * Z], [x, y, s * Z], [-x, y, s * Z]);
       f([s * X, -y, z], [s * X, -y, -z], [s * X, y, -z], [s * X, y, z]);
       f([-x, s * Y, z], [x, s * Y, z], [x, s * Y, -z], [-x, s * Y, -z]);
+      this.lod = Math.max(cls, r <= 0.02 ? 1 : 0);
       for (const t of [1, -1]) {
         const g = (a, b, c, d) => (s * t > 0 ? q(a, b, c, d) : q(d, c, b, a));
         g([x * 1, s * Y, t * z], [-x, s * Y, t * z], [-x, s * y, t * Z], [x, s * y, t * Z]);
@@ -95,10 +106,11 @@ export class Geo {
         for (const u of [1, -1]) { const a = [s * X, t * y, u * z], b = [s * x, t * Y, u * z], c = [s * x, t * y, u * Z]; s * t * u > 0 ? q(a, b, c) : q(c, b, a); }
       }
     }
-    return this;
+    this.lod = keep; return this;
   }
   // extrude a convex-ish 2D outline (xy, CCW) along z, with a chamfer
   prism(out, z0, z1, r = 0) {
+    const keep = this.lod; { const X = out.map(p => p[0]), Y = out.map(p => p[1]); this.lod = Math.max(keep, Geo.fine(Math.max(...X) - Math.min(...X), Math.max(...Y) - Math.min(...Y), z1 - z0)); }
     const n = out.length; let cx = 0, cy = 0; for (const p of out) { cx += p[0] / n; cy += p[1] / n; }
     const ins = out.map(p => { const l = Math.hypot(p[0] - cx, p[1] - cy) || 1; const k = 1 - r / l; return [cx + (p[0] - cx) * k, cy + (p[1] - cy) * k]; });
     this.poly(ins.map(p => [p[0], p[1], z1])); this.poly([...ins].reverse().map(p => [p[0], p[1], z0]));
@@ -107,11 +119,11 @@ export class Geo {
       this.quad([a[0], a[1], z0 + r], [b[0], b[1], z0 + r], [b[0], b[1], z1 - r], [a[0], a[1], z1 - r]);
       if (r) { this.quad([a[0], a[1], z1 - r], [b[0], b[1], z1 - r], [d[0], d[1], z1], [c[0], c[1], z1]); this.quad([c[0], c[1], z0], [d[0], d[1], z0], [b[0], b[1], z0 + r], [a[0], a[1], z0 + r]); }
     }
-    return this;
+    this.lod = keep; return this;
   }
   // surface of revolution around y; prof = [[r,y],...] bottom to top. sx,sz squash the section.
   lathe(prof, seg = 16, sx = 1, sz = 1, arc = Math.PI * 2, a0 = 0) {
-    const n = prof.length; this._grow(n * (seg + 1), (n - 1) * seg * 6);
+    const n = prof.length, keep = this.lod; this._grow(n * (seg + 1), (n - 1) * seg * 6); { let R = 0; for (const p of prof) R = Math.max(R, p[0]); this.lod = Math.max(keep, Geo.fine(R * 2, R * 2, 9)); }
     const base = this.nv, k = this.uvs / TILE[this.layer]; let len = 0;
     for (let j = 0; j < n; j++) {
       const p = prof[j], a = prof[Math.max(0, j - 1)], b = prof[Math.min(n - 1, j + 1)]; const dr = b[0] - a[0], dy = b[1] - a[1];
@@ -120,7 +132,7 @@ export class Geo {
     }
     const w = seg + 1;
     for (let j = 0; j < n - 1; j++) for (let i = 0; i < seg; i++) { const a = base + j * w + i, b = a + 1, c = a + w, d = c + 1; this.tri(a, b, d); this.tri(a, d, c); }
-    return this;
+    this.lod = keep; return this;
   }
   cyl(cx, cy, cz, r, h, seg = 12, r2 = r, caps = true) {
     this.push(cx, cy, cz); const c = Math.min(r, r2) * 0.0001;
@@ -135,6 +147,7 @@ export class Geo {
   }
   // swept tube with elliptical, per-point radii. pts: [x,y,z,rx,rz?]; wf(t) optional skin weights
   tube(pts, seg = 8, cap = true, wf = null) {
+    const keep = this.lod; { let R = 0; for (const p of pts) R = Math.max(R, p[3]); this.lod = Math.max(keep, Math.min(1, Geo.fine(R * 2, R * 2, 9))); }
     const n = pts.length; this._grow(n * (seg + 1) + 2 * (seg + 2), (n - 1) * seg * 6 + seg * 6);
     const base = this.nv, k = this.uvs / TILE[this.layer]; let len = 0, up = null; const old = this.bone;
     const T = new THREE.Vector3(), A = new THREE.Vector3(), B = new THREE.Vector3(), rings = [];
@@ -153,7 +166,7 @@ export class Geo {
     const w = seg + 1;
     for (let j = 0; j < n - 1; j++) for (let i = 0; i < seg; i++) { const a = base + j * w + i, b = a + 1, c = a + w, d = c + 1; this.tri(a, b, d); this.tri(a, d, c); }
     if (cap) { if (wf) this.bone = wf(0, 0); this.poly(rings[0].slice(0, seg).reverse()); if (wf) this.bone = wf(1, n - 1); this.poly(rings[n - 1].slice(0, seg)); }
-    this.bone = old; return this;
+    this.bone = old; this.lod = keep; return this;
   }
   // arch-shaped hole outline helper: points of a semicircle from right to left
   static arc(cx, cy, r, n = 8, a0 = 0, a1 = Math.PI) { const o = []; for (let i = 0; i <= n; i++) { const t = a0 + (a1 - a0) * i / n; o.push([cx + Math.cos(t) * r, cy + Math.sin(t) * r]); } return o; }
