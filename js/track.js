@@ -35,7 +35,7 @@ export class Track {
     return out;
   }
   curve(s) { return s < 1 ? 0 : (this.theta(s + 1) - this.theta(s - 1)) / 2; }
-  base(s) { return 9.3 + 1.5 * noise1(s / 95 + this.off + 200); }
+  base(s) { return 12.4 + 1.5 * noise1(s / 95 + this.off + 200); }
   // Navigable half-width, pinched where bridge abutments stand.
   half(s) {
     let w = this.base(s);
@@ -46,7 +46,7 @@ export class Track {
   quay(i, side) {
     // Promenades run in groups of three blocks so cafes line whole reaches.
     const r = rng(this.seed * 31 + Math.floor((i + side * 1.5 + 1) / 3) * 7 + side * 1301);
-    return r() < (side ? 0.62 : 0.42);
+    return r() < (side ? 0.86 : 0.78);
   }
   plan(i) {
     let p = this.plans.get(i);

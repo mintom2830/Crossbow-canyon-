@@ -14,7 +14,7 @@ const grip = (h, a, b) => [a, b].map(p => [h[0] - p[0], p[1] - h[1], h[2] - p[2]
 // plank strip between two edges that follow the hull
 const strip = (t0, t1, xa, xb, nu, nv, y, Z, uv) => sheet(nu, nv, (u, v) => { const t = lerp(t0, t1, v), x = lerp(xa(t), xb(t), u); return [x, y(x, t), Z(t)]; }, uv);
 function assemble(draw) {
-  g.reset(); const root = new THREE.Group(); draw(root); const body = solidMesh(g.build()); body.userData.mats.u.uMask.value = 1; root.add(body); root.userData.body = body;
+  g.reset(); const root = new THREE.Group(); K.takeCrew(); draw(root); const body = solidMesh(g.build()); root.userData.crew = K.takeCrew(); root.userData.own = true; body.userData.mats.u.uMask.value = 1; root.add(body); root.userData.body = body;
   for (const c of root.children) if (c.material.uniforms.uShine) c.material.uniforms.uChar = body.userData.mats.u.uChar;
   return root;
 }

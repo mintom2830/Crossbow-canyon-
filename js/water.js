@@ -1,7 +1,7 @@
 // The canal surface. A GPU height-field carries every boat's wake and foam in a
 // window that scrolls with the player; the surface mesh fans out from the camera.
 import * as THREE from 'three';
-import { U, LIGHT_GLSL, fsMaterial, fsPass, makeRT } from './core.js';
+import { U, LIT, LIGHT_GLSL, fsMaterial, fsPass, makeRT } from './core.js';
 import { L } from './textures.js';
 
 const SPAN = 100, MAXB = 10, MAXS = 10;
@@ -64,8 +64,10 @@ export class Water {
     for (let j = 0, k = 0; j < R; j++) for (let i = 0; i < A; i++) { const a = j * (A + 1) + i; idx[k++] = a; idx[k++] = a + 1; idx[k++] = a + A + 1; idx[k++] = a + 1; idx[k++] = a + A + 2; idx[k++] = a + A + 1; }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setIndex(new THREE.BufferAttribute(idx, 1));
     this.u = {
-      uTime: U.uTime, uSunDir: U.uSunDir, uAlb: U.uAlb, uNrm: U.uNrm, uSky: U.uSky, uSh0: U.uSh0, uSh1: U.uSh1, uShM0: U.uShM0, uShM1: U.uShM1, uFlashP: U.uFlashP, uFlashC: U.uFlashC, uBlueP: U.uBlueP, uBlueC: U.uBlueC,
+      ...LIT,
       uSim: { value: null }, uOrg: { value: this.org }, uRefl: { value: null }, uReflM: { value: new THREE.Matrix4() }, uCam: { value: new THREE.Vector3() }, uYaw: { value: 0 },
+      // colour of the canal: what it swallows per metre, the bed, the haze in it, and lit bubbles
+      uBank: { value: new THREE.Vector4(12, 0, 0, 0) }, uAbs: { value: new THREE.Vector3(1.25, .60, .56) }, uBed: { value: new THREE.Vector3(.115, .108, .088) }, uScat: { value: new THREE.Vector3(.016, .041, .047) }, uGlow: { value: new THREE.Vector3(.066, .165, .168) },
     };
     const mat = new THREE.ShaderMaterial({
       glslVersion: THREE.GLSL3, uniforms: this.u, side: THREE.DoubleSide,
@@ -79,7 +81,7 @@ export class Water {
       fragmentShader: /* glsl */`
         precision highp float; precision highp sampler2DArray;
         in vec3 vW; in float vDepth; in float vFar; out vec4 o;
-        uniform sampler2DArray uAlb, uNrm; uniform sampler2D uSim, uRefl; uniform vec2 uOrg; uniform mat4 uReflM;
+        uniform sampler2DArray uAlb, uNrm; uniform sampler2D uSim, uRefl; uniform vec2 uOrg; uniform mat4 uReflM; uniform vec4 uBank; uniform vec3 uAbs, uBed, uScat, uGlow;
         ${LIGHT_GLSL}
         ${SWELL_GLSL}
         void main(){
@@ -88,35 +90,36 @@ export class Water {
           vec2 b=abs(suv-.5); float in_=smoothstep(.5,.47,max(b.x,b.y));
           if(in_>0.){ float e=1./${this.N}.; s=texture(uSim,suv)*in_; vec2 e2=vec2(e*1.3,0.); g=vec2(texture(uSim,suv+e2.xy).x-texture(uSim,suv-e2.xy).x, texture(uSim,suv+e2.yx).x-texture(uSim,suv-e2.yx).x)/(2.6*e*${SPAN}.)*in_; }
           vec3 sw=swell(p,uTime);
-          vec2 d1=texture(uNrm,vec3(p*.115+vec2(uTime*.021,uTime*.013),${L.WATER}.)).xy*2.-1.;
-          vec2 d2=texture(uNrm,vec3(p.yx*.31+vec2(-uTime*.045,uTime*.034),${L.WATER}.)).xy*2.-1.;
-          vec2 d3=texture(uNrm,vec3(p*.93+vec2(uTime*.08,-uTime*.06),${L.WATER}.)).xy*2.-1.;
-          float churn=clamp(s.w+length(g)*1.2+s.z*.35,0.,1.); float calm=1./(1.+dist*.018);
-          vec2 slope=sw.yz*1.2+g*1.0+(-d1*(.20+.34*churn)-d2*(.15+.30*churn)*calm-d3*(.06+.22*churn)*calm);
+          #define RIP(q,k) (texture(uNrm,vec3(q,${L.WATER}.)).xy*2.-1.)*k
+          float churn=clamp(s.w+length(g)*1.2+s.z*.35,0.,1.), calm=1./(1.+dist*.012), fine_=smoothstep(60.,8.,dist);
+          float gust=texture(uAlb,vec3(p*.0065+uTime*.0021,${L.WATER}.)).b; gust=smoothstep(.30,.62,gust); // cat's-paws: patches of wind on the water
+          vec2 r1=RIP(p*.062+vec2(uTime*.018,uTime*.011),1.), r2=RIP(vec2(p.y,-p.x)*.155+vec2(-uTime*.030,uTime*.024),1.), r3=RIP((p*mat2(.8,.6,-.6,.8))*.43+vec2(uTime*.055,-uTime*.043),1.), r4=RIP(p.yx*1.27+vec2(uTime*.11,uTime*.09),1.); r2=vec2(-r2.y,r2.x); r3=mat2(.8,-.6,.6,.8)*r3; r4=r4.yx;
+          vec2 rip=r1*(.10+.10*gust)+r2*(.11+.12*gust+.22*churn)*mix(1.,calm,.3)+r3*(.07+.14*gust+.26*churn)*calm+r4*(.04+.09*gust+.20*churn)*fine_;
+          vec2 slope=sw.yz*1.2+g*1.0-rip;
           vec3 N=normalize(vec3(-slope.x,1.,-slope.y));
           float sh=shadowAt(vW+vec3(0.,.02,0.),vec3(0.,1.,0.));
-          // body colour: bottle green in shade, jade where the sun gets in
           float nv=max(0.,dot(N,V)); vec3 amb=ambient(vec3(0.,1.,0.));
-          vec3 deep=vec3(.017,.062,.054), jade=vec3(.050,.176,.138);
-          float crest=clamp(s.x*1.8+.12+sw.x*2.,0.,1.);
-          float back=pow(max(0.,dot(-V,normalize(uSunDir+vec3(0.,-.3,0.)))),2.)*.6+.4;
-          vec3 body=deep*(amb*.9+SUNC*sh*.55)+jade*(.10+crest*1.1*back+s.w*1.15)*(amb*.30+SUNC*sh*.23);
+          // Looking in: the flatter the view the longer the light travels through green water. Shallow by the walls, bubbles glow turquoise.
+          float bank=smoothstep(3.4,.2,uBank.x-abs(dot(p-uBank.yz,vec2(cos(uBank.w),sin(uBank.w))))); float depth=mix(2.6,.55,bank); vec3 Vr=refract(-V,N,.752); float path=depth/max(.28,-Vr.y); vec3 tr=exp(-path*uAbs);
+          vec3 bed=uBed*(.55+.9*texture(uAlb,vec3((p+Vr.xz/max(.3,-Vr.y)*depth)*.21,${L.DAMP}.)).rgb); float ca=texture(uAlb,vec3((p+Vr.xz*depth)*.11+uTime*.012,${L.WATER}.)).r*texture(uAlb,vec3((p.yx+Vr.zx*depth)*.15-uTime*.015,${L.WATER}.)).r; // light nets on the mud
+          float crest=clamp(s.x*1.8+.10+sw.x*2.2+gust*.05,0.,1.); float back=pow(max(0.,dot(-V,normalize(uSunDir+vec3(0.,-.3,0.)))),2.)*.7+.4; vec3 sunIn=SUNC*sh;
+          vec3 body=bed*tr*(amb*.45+sunIn*(.30+1.6*ca))+uScat*(1.-tr)*(amb*.55+sunIn*.24)+uGlow*(crest*.75*back+s.w*1.05)*(amb*.30+sunIn*.23);
           // mirror
-          vec4 rp=uReflM*vec4(vW.x,0.,vW.z,1.); vec2 ruv=rp.xy/rp.w; 
-          vec2 ds=vec2(dot(slope,normalize(vec2(V.z,-V.x)+1e-5)),dot(slope,normalize(V.xz+1e-5))); vec2 rd=vec2(ds.x*.06,-ds.y*.13)*min(1.,16./dist+.08);
-          vec3 refl=vec3(0.); for(int i=0;i<4;i++){ vec2 q=ruv+rd*(.35+.36*float(i)); refl+=min(texture(uRefl,clamp(q,.002,.998)).rgb,vec3(9.))*.25; } // four taps smear each ripple into a streak
-          vec3 Nr=normalize(vec3(-slope.x*.7,1.,-slope.y*.7)); float fr=.022+.978*pow(1.-max(0.,dot(Nr,V)),5.); fr=min(1.,fr*1.05+.035); fr*=1.-.45*churn;
+          vec4 rp=uReflM*vec4(vW.x,0.,vW.z,1.); vec2 ruv=rp.xy/rp.w;
+          vec2 ds=vec2(dot(slope,normalize(vec2(V.z,-V.x)+1e-5)),dot(slope,normalize(V.xz+1e-5))); vec2 rd=vec2(ds.x*.085,-ds.y*.20)*min(1.,15./dist+.10);
+          vec3 refl=vec3(0.); for(int i=0;i<4;i++){ vec2 q=ruv+rd*(.55+.30*float(i)); refl+=min(texture(uRefl,clamp(q,.002,.998)).rgb,vec3(9.))*.25; }
+          vec3 Nr=normalize(vec3(-slope.x*.8,1.,-slope.y*.8)); float fr=.02+.98*pow(1.-max(0.,dot(Nr,V)),5.); fr=min(1.,fr*1.02+.012)*(1.-.40*churn); fr=mix(fr,min(fr,.72),smoothstep(20.,120.,dist));
           vec3 c=mix(body,refl,fr);
-          // sun glitter
-          vec3 H=normalize(V+uSunDir); float nh=max(0.,dot(N,H)); c+=SUNC*sh*(pow(nh,420.)*5.+pow(nh,60.)*.10)*(1.-churn*.5);
-          // foam: thick near the props, breaking into lace as it ages
-          vec2 wq=p+(texture(uAlb,vec3(p*.045+uTime*.006,${L.WATER}.)).bg-.5)*2.6; vec4 f1=texture(uAlb,vec3(wq*.105+slope*.07,${L.WATER}.)), f2=texture(uAlb,vec3(wq.yx*.31-slope*.05+.3,${L.WATER}.));
-          float fm=clamp(s.z,0.,1.15)+smoothstep(.22,.6,length(g))*.18; float lace=max(f1.r*.8,f2.r*.7), mott=f1.b*.55+f2.b*.45; float pat=mix(mott,lace,.50)+f2.g*.14*mott;
-          float th=1.-fm*.70; float foam=smoothstep(th-.06,th+.20,pat)*smoothstep(.03,.22,fm); foam=max(foam,smoothstep(.95,1.35,fm)*.55);
-          vec3 fN=normalize(vec3(-slope.x*2.2-(f2.r-.5)*.7,1.,-slope.y*2.2-(f1.r-.5)*.7)); float fl=max(0.,dot(fN,uSunDir));
-          vec3 fc=vec3(.80,.86,.85)*(SUNC*sh*fl*.36+vec3(dot(amb,vec3(.33)))*vec3(.62,.70,.73))*(.18+1.35*mott*mott+.42*f1.r*mott+.25*f2.r); c=mix(c,fc,foam*.94);
+          // the sun in ten thousand facets
+          vec3 H=normalize(V+uSunDir); vec3 Ng=normalize(vec3(-slope.x*1.25,1.,-slope.y*1.25)); float nh=max(0.,dot(Ng,H)); c+=SUNC*sh*(pow(nh,900.)*9.+pow(nh,160.)*.35)*(1.-churn*.5);
+          // foam: solid by the propellers, tearing into strings and bubbles as it ages
+          vec2 wq=p+(texture(uAlb,vec3(p*.045+uTime*.006,${L.WATER}.)).bg-.5)*2.2+slope*.5; vec4 f1=texture(uAlb,vec3(wq*.085,${L.WATER}.)), f2=texture(uAlb,vec3(wq.yx*.27+.3,${L.WATER}.)), f3=texture(uAlb,vec3(wq*.83+.7,${L.WATER}.));
+          float fm=clamp(s.z,0.,1.2)+smoothstep(.25,.6,length(g))*.15; float lace=max(f1.r*.85,f2.r*.78), froth=f3.r*.55+f3.g*.45, mott=f1.b*.6+f2.b*.4; float pat=lace*.55+mott*.45+(froth-.5)*.22;
+          float th=1.02-fm*.80; float foam=smoothstep(th-.05,th+.16,pat)*smoothstep(.02,.16,fm); foam=max(foam,smoothstep(.88,1.28,fm)*(.70+.3*froth)); float wash=smoothstep(.02,.8,fm)*.30*(1.-foam); // a veil of fine bubbles between the strings
+          vec3 fN=normalize(vec3(-slope.x*2.4-(f3.r-.5)*.8-(f2.r-.5)*.5,1.,-slope.y*2.4-(f3.g-.5)*.8)); float fl=max(0.,dot(fN,uSunDir));
+          vec3 fc=vec3(.84,.88,.88)*(SUNC*sh*fl*.27+amb*.52)*(.50+.55*froth+.25*mott); c=mix(c,uGlow*1.5*(amb*.35+sunIn*.24)+refl*.15,wash); c=mix(c,fc,foam*.96);
           vec3 PL=pointLights(vW,N); c+=PL*(foam*.55+.035)+PL*pow(1.-nv,2.)*.12;
-          o=vec4(min(haze(c,vW),vec3(40.)),vDepth*1.8); // the blur reads this depth: water smears less than walls, so the wake keeps its shape
+          o=vec4(min(haze(c,vW),vec3(40.)),vDepth);
         }`,
     });
     this.mesh = new THREE.Mesh(geo, mat); this.mesh.frustumCulled = false; this.mesh.userData.water = true; scene.add(this.mesh);

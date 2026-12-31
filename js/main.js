@@ -1,7 +1,8 @@
 // Boot, quality control and the frame loop.
 import * as THREE from 'three';
 import { U, clamp } from './core.js';
-import { bakeSurfaces, bakeSky } from './textures.js';
+import { bakeSurfaces, fetchSurfaces, loadSky } from './textures.js';
+import { progress, want } from './assets.js';
 import { Track, CHUNK } from './track.js';
 import { City } from './city.js';
 import { Water } from './water.js';
@@ -10,6 +11,7 @@ import { Pipeline, makeSky } from './render.js';
 import { Game, KNOTS } from './game.js';
 import { FLEET, takeOut } from './fleet.js';
 import { LOD } from './boats.js';
+import { Crowd, fetchPeople } from './crowd.js';
 import { CameraRig } from './camera.js';
 import { Hud } from './hud.js';
 import { Input } from './input.js';
@@ -21,8 +23,8 @@ const nextFrame = () => new Promise(r => setTimeout(r, 0));
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const coarse = matchMedia('(pointer: coarse)').matches, small = coarse || Math.min(screen.width, screen.height) < 700;
 const Q = small
-  ? { tex: 512, sky: 2048, shadow: 1536, shadowFar: 1536, sim: 384, fanA: 116, fanR: 130, refl: .42, msaa: 4, blur: 8, env: 96, envEvery: 2, max: 900, pixels: 1.15e6 }
-  : { tex: 1024, sky: 4096, shadow: 2048, shadowFar: 2048, sim: 512, fanA: 160, fanR: 180, refl: .5, msaa: 4, blur: 11, env: 160, envEvery: 1, max: 1500, pixels: 2.3e6 };
+  ? { tex: 512, sky: 2048, shadow: 1536, shadowFar: 1536, sim: 384, fanA: 116, fanR: 130, refl: .42, msaa: 4, blur: 8, ao: 6, env: 96, envEvery: 2, crowd: 72, crowdHi: 5, crowdNear: 9, crowdTex: 256, max: 900, pixels: 1.15e6 }
+  : { tex: 1024, sky: 4096, shadow: 2048, shadowFar: 2048, sim: 512, fanA: 160, fanR: 180, refl: .5, msaa: 4, blur: 11, ao: 10, env: 160, envEvery: 1, crowd: 150, crowdHi: 16, crowdNear: 20, crowdTex: 512, max: 1500, pixels: 2.3e6 };
 
 if (small) { LOD.police = .5; LOD.traffic = .56; }
 function fail(msg) { $('load').textContent = msg; document.body.dataset.screen = 'fail'; }
@@ -39,14 +41,15 @@ async function boot() {
 
   await say('Weathering the plaster');
   await Promise.all([document.fonts.load('40px Yesteryear'), document.fonts.load('italic 700 40px "Barlow Condensed"'), document.fonts.load('600 40px "Barlow Condensed"')]).catch(() => {});
-  bakeSurfaces(renderer, Q.tex);
-  await say('Hanging out the clouds'); bakeSky(renderer, Q.sky, Q.sky >> 2);
+  progress.tell = (a, b) => { $('load').textContent = `Fetching Venice, ${Math.round(a / b * 100)}%`; }; want('sky_day.webp'); fetchSurfaces(); fetchPeople();
+  await loadSky('sky_day.webp'); await bakeSurfaces(renderer, Q.tex); progress.tell = null;
   await say('Building Venice');
   const scene = new THREE.Scene(), track = new Track(1 + Math.floor(Math.random() * 900)), city = new City(track, scene);
+  const crowd = await Crowd.load(renderer, scene, Q); city.onChunk = (i, f) => crowd.onChunk(i, f); city.onDrop = i => crowd.onDrop(i);
   for (let i = 1; i <= 3 + city.ahead; i++) { city.buildNow(i); if (i % 2) await nextFrame(); }
   city.update(210, 1, 0);
   await say('Filling the canals');
-  const water = new Water(renderer, scene, Q), pipe = new Pipeline(renderer, scene, Q); makeSky(scene);
+  const water = new Water(renderer, scene, Q), pipe = new Pipeline(renderer, scene, Q); makeSky(scene); pipe.crowd = crowd;
   const fx = new Particles(renderer, scene, Q.max), hud = new Hud(), audio = new Sound(), input = new Input($('pad'), $('dial')), rig = new CameraRig();
   for (const b of FLEET) { await say(`Launching ${b.name}`); takeOut(b.id); }
   let berth = 0; try { berth = Math.max(0, FLEET.findIndex(b => b.id === localStorage.getItem('acqua-alta-boat'))); } catch { }
@@ -63,11 +66,11 @@ async function boot() {
   function tick(dt, draw = true) {
     const sim = game.update(dt, input.read()), p = game.player; const cut = rig.update(game, dt, sim) || game.cut, c = rig.cam; c.updateMatrixWorld();
     city.update(p.s, dt, small ? 2.5 : 4);
-    const cine = game.cine?.live && p.air, ahead = game.mode === 'menu' ? 4 : cine ? 8 : 30; track.at(p.s + ahead, 0, o); water.update(sim, o.x, o.z, game.wakes); fx.near.value = cine ? 9 : 3.2; fx.update(sim, c);
+    const cine = game.cine?.live && p.air, ahead = game.mode === 'menu' ? 4 : cine ? 8 : 30; track.at(p.s + ahead, 0, o); water.u.uBank.value.set(track.base(p.s + 12), 0, 0, 0); { const k = track.at(p.s + 12, 0, {}); water.u.uBank.value.set(track.base(p.s + 12), k.x, k.z, k.th); } water.update(sim, o.x, o.z, game.wakes); fx.near.value = cine ? 9 : 3.2; fx.update(sim, c); crowd.update(sim, c, game, cut);
     if (draw) {
       track.at(p.s + (cine ? 6 : game.mode === 'menu' ? 2 : 17), 0, o); near.set(o.x, 3 + (cine ? p.y * .5 : 0), o.z); track.at(p.s + 125, 0, o); far.set(o.x, 0, o.z);
       const b = pipe.blurU; b.uDes.value = game.mode === 'over' || p.dead ? .55 : 0; b.uHurt.value = game.hurt; renderer.info.reset();
-      pipe.render(c, water, { focus: { near, far }, ball: ball.set(p.x, p.y + 1.5, p.z), hide: p.obj, dt, dirty: city.dirty, blur: (calm ? .3 : 1) * (game.mode === 'menu' ? .55 : cine ? .7 : 1), cut }); city.dirty = false;
+      pipe.render(c, water, { focus: { near, far }, ball: ball.set(p.x, p.y + 1.5, p.z), hide: p.obj, dt, dirty: city.dirty, blur: (calm ? .1 : .34) * (game.mode === 'menu' ? .55 : cine ? .7 : 1), cut }); city.dirty = false;
     }
     hud.frame(game, p.v * KNOTS * (p.dead ? 0 : 1)); audio.frame(game);
   }
@@ -105,7 +108,7 @@ async function boot() {
   document.addEventListener('visibilitychange', () => { if (document.hidden) setPause(true); last = performance.now(); });
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); fail('The graphics card reset. Reload the page to carry on.'); });
 
-  window.acqua = { game, tick, rig, city, track, pipe, renderer, start, input, hud, U, gov, pick, dock, manual: false };
+  window.acqua = { crowd, game, tick, rig, city, track, pipe, renderer, start, input, hud, U, gov, pick, dock, manual: false };
   pick(berth, 0); hud.screen('menu'); $('go').focus({ preventScroll: true }); last = performance.now(); requestAnimationFrame(loop);
 }
 boot().catch(e => { console.error(e); fail('Something went wrong while loading. Reload the page to try again.'); });

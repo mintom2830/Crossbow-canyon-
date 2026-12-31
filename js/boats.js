@@ -37,22 +37,22 @@ export function policeBoat() {
     // seats, lockers, tow post
     leather([.12, .13, .16]); for (const s of [-1, 1]) { rbox(s * .34 - .24, .78, .02, s * .34 + .24, 1.18, .52, .05, 1.4); rbox(s * .34 - .24, 1.10, .46, s * .34 + .24, 1.74, .60, .05, 1.4); } gloss(wh, .7); rbox(-.62, .76, 1.75, .62, 1.12, 2.45, .05); flat(dark); rbox(-.56, 1.12, 1.80, .56, 1.15, 2.40, .012); K.lifering(0, 1.17, 2.10, 1, .24); chrome(); tube([[-.62, .78, 3.0], [-.62, 1.42, 3.05], [.62, 1.42, 3.05], [.62, .78, 3.0]].flatMap((p, i, a) => i < 3 ? [0, .4, .8].map(k => p.map((v, j) => lerp(v, a[i + 1][j], k))) : [p]), .030, 9, 3); K.rope(.72, .80, 2.9, .17, 3);
     for (const s of [-1, 1]) K.outboard(s * .42, .98, 4.02, .82, [.06, .065, .075], [.75, .78, .82]);
-    const blue = hex(0x1b2a55), hv = hex(0xf07a1e); human({ x: -.34, y: 1.16, z: .24, shirt: blue, bare: false, legs: hex(0x18203c), shoes: [.05, .05, .06], hat: 'captain', vest: hv, hands: [[-.30, .30, .52], [.16, .30, .54]] }); human({ x: .42, y: .77, z: 1.25, k: .98, yaw: Math.PI + .2, pose: 'stand', shirt: blue, bare: false, legs: hex(0x18203c), shoes: [.05, .05, .06], hat: 'beret', hatCol: blue, vest: hv, hands: [[-.34, 1.62, .14], [.30, 1.62, .22]] });
+    const blue = hex(0x1b2a55), hv = hex(0xf07a1e); K.takeCrew(); human({ role: 'police', x: -.34, y: 1.16, z: .24, shirt: blue, bare: false, legs: hex(0x18203c), shoes: [.05, .05, .06], hat: 'captain', vest: hv, hands: [[-.30, .30, .52], [.16, .30, .54]] }); human({ role: 'police', act: 'signal', x: .42, y: .77, z: 1.25, k: .98, yaw: Math.PI + .2, pose: 'stand', shirt: blue, bare: false, legs: hex(0x18203c), shoes: [.05, .05, .06], hat: 'beret', hatCol: blue, vest: hv, hands: [[-.34, 1.62, .14], [.30, 1.62, .22]] });
     polGlass = aside(() => { flat([1, 1, 1]); sheet(8, 3, (u, v) => { const x = lerp(-.70, .70, u); return [x * lerp(1, .95, v), lerp(1.62, 2.36, v), lerp(-1.55, -1.2, v) - .10 * (1 - (x / .7) ** 2)]; }); for (const s of [-1, 1]) sheet(3, 3, (u, v) => [s * lerp(lerp(.70, .66, v), lerp(.94, .90, v), u), lerp(1.60, 2.36, v), lerp(lerp(-1.55, -1.2, v), -.46, u)]); });
-    polGeo = g.build();
+    polGeo = g.build(); polGeo.userData.crew = K.takeCrew();
     const word = fill => canvas(512, 128, (x, w) => lettering(x, 'POLIZIA', w / 2, 106, 118, { fill, space: 10 })); polTex = word('#16275c'); polRoofTex = word('#f4f6ff');
   }
-  const root = new THREE.Group(), body = solidMesh(polGeo), char = body.userData.mats.u.uChar, stick = m => { m.material.uniforms.uChar = char; root.add(m); return m; }; root.add(body); root.userData.body = body;
+  const root = new THREE.Group(), body = solidMesh(polGeo), char = body.userData.mats.u.uChar, stick = m => { m.material.uniforms.uChar = char; root.add(m); return m; }; root.add(body); root.userData.body = body; root.userData.crew = polGeo.userData.crew;
   for (const s of [-1, 1]) { const d = stick(decalMesh(polTex, quadGeo(2.1, .30), .1)); d.position.set(s * 1.30, .775, 1.2); d.rotation.set(0, s * Math.PI / 2, 0); }
   const b = stick(decalMesh(polRoofTex, quadGeo(1.5, .375), .1)); b.position.set(0, 2.516, .42); b.rotation.set(-Math.PI / 2, 0, 0); root.add(glassMesh(polGlass, [.01, .016, .024], .30));
   const gl = new THREE.Mesh(glareGeo(), glareMat(char)); gl.position.set(0, 2.72, -.46); gl.userData.fx = true; gl.renderOrder = 9; gl.frustumCulled = false; root.add(gl);
   return root;
 }
-export function officerGeo() { g.reset(); g.lod = LOD.traffic; human({ y: -.95, yaw: 0, pose: 'stand', shirt: hex(0x1b2a55), bare: false, legs: hex(0x18203c), vest: hex(0xf07a1e), hands: [[-.42, 1.85, .10], [.42, 1.85, .10]] }); return g.build(); }
+export function officerGeo() { g.reset(); g.tint([0, 0, 0]).mat(L.FLAT).box(0, 0, 0, .001, .001, .001, 1); human({ y: -.95, yaw: 0, pose: 'flail', role: 'police', shirt: hex(0x1b2a55), bare: false, legs: hex(0x18203c), vest: hex(0xf07a1e), hat: null }); const q = g.build(); q.userData.crew = K.takeCrew(); return q; }
 
 // ------------------------------------------------------------ civilian traffic
 const geoCache = {};
-const cached = (k, f) => geoCache[k] || (geoCache[k] = (g.reset(), g.lod = LOD.traffic, f(), g.build()));
+const cached = (k, f) => geoCache[k] || (geoCache[k] = (g.reset(), g.lod = LOD.traffic, (() => { f(); const q = g.build(); q.userData.crew = K.takeCrew(); return q; })()));
 export function gondolaGeo(v = 0) {
   return cached('gondola' + v, () => {
     const r = rng(40 + v), len = 10.4, col = hex(0x15161a), ends = t => Math.pow(Math.abs(t - .5) * 2, 3.2);
@@ -62,8 +62,7 @@ export function gondolaGeo(v = 0) {
     gloss(RED, .4).box(-.42, .30, .6, .42, .62, 1.15, 1).box(-.46, .6, 1.05, .46, 1.12, 1.2, 1); g.tint(hex(0xd9a83c)).mat(L.FLAT, GL, .9).box(-.5, 1.1, 1.06, .5, 1.17, 1.2, 1);
     chrome(); const zb = -len / 2 - .2, yb = sheer(1); g.box(-.02, yb - .5, zb - .10, .02, yb + .55, zb + .10, 1); for (let i = 0; i < 6; i++) g.box(-.02, yb - .35 + i * .12, zb - .30, .02, yb - .29 + i * .12, zb - .08, 1); g.box(-.02, yb + .45, zb - .12, .02, yb + .62, zb + .3, 1);
     human({ x: -.21, y: .62, z: .92, k: .95, woman: true, shirt: hex(0xe9d9f0), legs: hex(0xe9d9f0), hat: v ? 'straw' : 'headscarf', hatCol: hex(0xe08a9a), shades: !!v, hands: [[-.18, .20, .34], [.16, .20, .34]] }); human({ x: .21, y: .62, z: .92, k: .97, shirt: hex(v ? 0x9fc3d8 : 0xf3e6c8), shades: true, hands: [[-.42, .47, -.05], [.16, .20, .34]] });
-    human({ x: .2, y: .72, z: 3.2, pose: 'stand', shirt: C.white, stripes: hex(v ? 0xb8262a : 0x22305a), legs: hex(0x1a1c24), hat: 'straw', scarf: hex(v ? 0xb8262a : 0x22305a), hands: [[-.22, 1.22, .30], [-.42, .82, .06]] });
-    g.tint(hex(0xa9743f)).mat(L.WOOD).rod([.45, 1.9, 2.9], [1.5, -.5, 4.6], .03, 5);
+    human({ act: 'row', x: .2, y: .72, z: 3.2, pose: 'stand', shirt: C.white, stripes: hex(v ? 0xb8262a : 0x22305a), legs: hex(0x1a1c24), hat: 'straw', scarf: hex(v ? 0xb8262a : 0x22305a), hands: [[-.22, 1.22, .30], [-.42, .82, .06]] });
   });
 }
 export function bargeGeo(v = 0) {

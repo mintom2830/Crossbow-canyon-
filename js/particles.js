@@ -1,6 +1,6 @@
 // Spray, mist, fire, smoke, sparks: one pooled, depth-sorted, instanced draw.
 import * as THREE from 'three';
-import { U, LIGHT_GLSL, fsMaterial, fsPass, clamp, lerp } from './core.js';
+import { U, LIT, LIGHT_GLSL, fsMaterial, fsPass, clamp, lerp } from './core.js';
 import { NOISE_GLSL } from './textures.js';
 
 const rnd = (a, b) => a + (b - a) * Math.random();
@@ -20,7 +20,7 @@ export class Particles {
     this.near = { value: 3.2 }; // distance over which spray thins out in front of the lens
     const m = new THREE.ShaderMaterial({
       glslVersion: THREE.GLSL3, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
-      uniforms: { t: { value: this.tex.texture }, uNear: this.near, uTime: U.uTime, uSunDir: U.uSunDir, uSky: U.uSky, uSh0: U.uSh0, uSh1: U.uSh1, uShM0: U.uShM0, uShM1: U.uShM1, uFlashP: U.uFlashP, uFlashC: U.uFlashC, uBlueP: U.uBlueP, uBlueC: U.uBlueC },
+      uniforms: { t: { value: this.tex.texture }, uNear: this.near, ...LIT },
       vertexShader: `precision highp float; precision highp sampler2DShadow; in vec4 iP,iC,iM; in vec3 iV; out vec2 vUv; out vec4 vC; out vec3 vL; out float vE; out vec3 vW; out vec2 vR; uniform float uNear;
         ${LIGHT_GLSL}
         void main(){ vec4 c=viewMatrix*vec4(iP.xyz,1.); vec2 q=position.xy; float s=iP.w; vec2 ax=vec2(cos(iM.x),sin(iM.x)); vec2 e=vec2(s);

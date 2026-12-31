@@ -29,7 +29,7 @@ export class Game {
     const p = this.player, o = takeOut(id); if (p.obj) { this.scene.remove(p.obj); o.position.copy(p.obj.position); o.rotation.copy(p.obj.rotation); }
     p.obj = o; p.spec = o.userData.spec; o.rotation.order = 'YXZ'; o.visible = true; o.userData.body.userData.mats.u.uChar.value = 0; this.scene.add(o);
   }
-  take(kind, make) { const o = this.pool[kind].pop() || make(); o.visible = true; o.rotation.order = 'YXZ'; this.scene.add(o); return o; }
+  take(kind, make) { const o = this.pool[kind].pop() || make(); o.visible = true; o.userData.gone = false; o.rotation.order = 'YXZ'; this.scene.add(o); return o; }
   kill(o) { this.scene.remove(o); const m = o.userData.mats; if (m) { m.main.dispose(); m.low.dispose(); m.depth.dispose(); } }
   give(kind, o) { this.scene.remove(o); this.pool[kind].push(o); }
 
@@ -239,7 +239,7 @@ export class Game {
     const i = this.cops.indexOf(c); if (i >= 0) this.cops.splice(i, 1);
     const p = this.player, fx = Math.sin(c.th), fz = -Math.cos(c.th), rx = -fz, rz = fx, near = c.s - p.s < 80 && c.s - p.s > -20;
     const w = { obj: c.obj, pool: 'cop', x: c.x, y: Math.max(.6, c.y + .5), z: c.z, vx: fx * c.vs * .72 + rx * c.vd * .3, vy: rnd(6.5, 10), vz: fz * c.vs * .72 + rz * c.vd * .3, ax: rnd(2, 5) * (R() < .7 ? 1 : -1), ay: rnd(-2.5, 2.5), az: rnd(3, 6) * Math.sign(-c.vd || 1), t: 0, wet: 0, s: c.s };
-    w.obj.userData.body.userData.mats.u.uChar.value = .72; this.wrecks.push(w); this.boom(c.x, 1.0, c.z, 1.15, fx * c.vs * .5, fz * c.vs * .5);
+    w.obj.userData.gone = true; w.obj.userData.body.userData.mats.u.uChar.value = .72; this.wrecks.push(w); this.boom(c.x, 1.0, c.z, 1.15, fx * c.vs * .5, fz * c.vs * .5);
     for (let k = 0; k < 2; k++) { const o = this.take('officer', () => solidMesh(this.offGeo)); this.bodies.push({ obj: o, pool: 'officer', x: c.x + rx * (k ? 1 : -1), y: 2.2, z: c.z + rz * (k ? 1 : -1), vx: fx * c.vs * .55 + rx * (k ? 5 : -5), vy: rnd(8, 12), vz: fz * c.vs * .55 + rz * (k ? 5 : -5), ax: rnd(-6, 6), ay: rnd(-3, 3), az: rnd(-4, 4), t: 0, float: true }); }
     for (let k = 0; k < 9; k++) { const v = k % 4; const o = solidMesh(B.debrisGeo(v)); o.rotation.order = 'YXZ'; this.scene.add(o); this.bodies.push({ obj: o, pool: null, x: c.x, y: 1.2, z: c.z, vx: fx * c.vs * .5 + rnd(-9, 9), vy: rnd(5, 15), vz: fz * c.vs * .5 + rnd(-9, 9), ax: rnd(-9, 9), ay: rnd(-9, 9), az: rnd(-9, 9), t: 0 }); }
     if (this.mode === 'run' && near) {
