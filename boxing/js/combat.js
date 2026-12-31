@@ -18,7 +18,7 @@ export const newInjuries = () => ({ nose: 0, noseB: false, noseDir: 1, eye: [0, 
 const SIDE = ['left', 'right'], cap = s => s[0].toUpperCase() + s.slice(1);
 /** plain-language list, worst first */
 export function injuryList(I) {
-  const o = []; if (I.skullB) o.push('Cracked skull'); if (I.jawB) o.push('Broken jaw'); if (I.noseB) o.push('Broken nose'); for (const k of [0, 1]) { if (I.ribB[k]) o.push(`Cracked rib, ${SIDE[k]}`); if (I.eye[k] > .9) o.push(`${cap(SIDE[k])} eye shut`); else if (I.eye[k] > .55) o.push(`${cap(SIDE[k])} eye closing`); if (I.cut[k] > .7) o.push(`Deep cut, ${SIDE[k]} brow`); else if (I.cut[k] > 0) o.push(`Cut ${SIDE[k]} brow`); } return o;
+  const o = []; if (I.skullB) o.push('Cracked skull'); if (I.jawB) o.push('Broken jaw'); if (I.noseB) o.push('Broken nose'); for (const k of [0, 1]) { if (I.ribB[k]) o.push(`Cracked ${SIDE[k]} rib`); if (I.eye[k] > .9) o.push(`${cap(SIDE[k])} eye shut`); else if (I.eye[k] > .55) o.push(`${cap(SIDE[k])} eye closing`); if (I.cut[k] > .7) o.push(`Deep cut ${SIDE[k]} brow`); else if (I.cut[k] > 0) o.push(`Cut ${SIDE[k]} brow`); } return o;
 }
 export const SLIP = { dur: .44, from: .05, to: .34 }, DUCK = { dur: .54, from: .07, to: .42 };
 
