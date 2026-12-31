@@ -54,7 +54,7 @@ export class ViewModel {
     e('ads', s.ads && rel < 0 ? 1 : 0, 13); e('hook', s.hook ? 1 : 0, 15); e('gl', s.glide ? 1 : 0, 10); if (s.glide) this.gside = s.glide; e('air', s.ground ? 0 : 1, 7); e('spr', s.sprint && !s.ads && rel < 0 ? 1 : 0, 7.5); e('brk', s.brake ? 1 : 0, 13); e('hide', s.down ? 1 : 0, 8); e('crouch', s.crouch ? 1 : 0, 9); e('trig', s.fire ? 1 : 0, 40);
     // the gun lags behind the view and is left behind by changes of speed
     e('sx', clamp(s.dyaw * 1.9, -0.14, 0.14), 9); e('sy', clamp(s.dpitch * 1.9, -0.11, 0.11), 9); e('roll', clamp(s.vel.x * 0.012, -0.12, 0.12), 7); this.inX.v -= clamp(s.vel.x - this.lvx, -3, 3) * 0.035; this.inZ.v -= clamp(s.vel.z - this.lvz, -3, 3) * 0.035; this.lvx = s.vel.x; this.lvz = s.vel.z;
-    const sp = Math.hypot(s.vel.x, s.vel.z), mv = s.ground ? sat(sp / 7) : 0; e('bk', mv, 8); this.bob += dt * lerp(6.4, 11.8, mv) * (mv > 0.05 ? 1 : 0.25);
+    const sp = Math.hypot(s.vel.x, s.vel.z), mv = s.ground ? sat(sp / 7) : 0; e('bk', mv, 8); this.bob += dt * (mv > 0.05 ? sp < 4.6 ? lerp(4.4, 6.6, sat(sp / 4.6)) : lerp(6.6, 11.2, sat((sp - 4.6) / 5)) : 1.6);
     const bk = this.back.step(dt), rise = this.rise.step(dt), ry = this.yawS.step(dt), rz = this.rollS.step(dt), ld = this.landS.step(dt), ix = this.inX.step(dt), iz = this.inZ.step(dt); this.shake = damp(this.shake, 0, 16, dt);
     const a = this.ads, h = 1 - a, B = this.bob, k = this.bk * (h * 0.88 + 0.12), run = 1 + this.spr * 1.5;
     // stride: weight falls on each foot, the gun swings in a flattened eight

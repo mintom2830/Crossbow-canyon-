@@ -2,6 +2,7 @@
 import { THREE, T, W, L, ORANGE, clamp, sat, lerp, damp, rr, R, pick, bus } from './core.js';
 import { G } from './render.js';
 import { FX } from './fx.js';
+import { Life } from './life.js';
 import { Destruct } from './destruct.js';
 import { Combat } from './combat.js';
 import { Player } from './player.js';
@@ -11,7 +12,7 @@ import { Nav } from './nav.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), NODE_R = 6.4;
 export class Game {
   constructor(S, opt) {
-    this.S = S; this.opt = opt; this.time = 0; this.fx = new FX(S.R, S.world); this.D = new Destruct(S, this.fx); this.fx.ripple = (x, z, k) => S.water.ripple(x, z, k); this.fx.onDebris = (b, v) => bus.emit('debris', b, v); this.C = new Combat(this); this.nav = new Nav(S.world); this.ts = 1; this.tsT = 0; this.state = 'menu'; this.score = [0, 0]; this.round = 1; this.timer = T.roundTime; this.node = { prog: 0, st: 'CAPTURE', n: [0, 0] }; this.introT = 0; this.msgs = []; this.feed = []; this.hits = []; this.dirs = []; this.streak = 0; this.streakT = -9; this.stats = { kills: 0, deaths: 0, dmg: 0, bld: 0, caps: 0, best: 1 }; this.menuA = 0.6; this.big = null; this.nodeFx();
+    this.S = S; this.opt = opt; this.time = 0; this.fx = new FX(S.R, S.world); this.life = new Life(S.R); this.D = new Destruct(S, this.fx); this.fx.ripple = (x, z, k) => S.water.ripple(x, z, k); this.fx.onDebris = (b, v) => bus.emit('debris', b, v); this.C = new Combat(this); this.nav = new Nav(S.world); this.ts = 1; this.tsT = 0; this.state = 'menu'; this.score = [0, 0]; this.round = 1; this.timer = T.roundTime; this.node = { prog: 0, st: 'CAPTURE', n: [0, 0] }; this.introT = 0; this.msgs = []; this.feed = []; this.hits = []; this.dirs = []; this.streak = 0; this.streakT = -9; this.stats = { kills: 0, deaths: 0, dmg: 0, bld: 0, caps: 0, best: 1 }; this.menuA = 0.6; this.big = null; this.nodeFx();
     this.me = new Player(this); this.actors = [this.me, new Bot(this, 'BRUNT', 0, 1), new Bot(this, 'OSSIA', 0, 2), new Bot(this, 'SKIRR', 1, 3), new Bot(this, 'BRUNT', 1, 4), new Bot(this, 'OSSIA', 1, 5)]; this.barriers = this.actors.filter(a => a.bar).map(a => a.bar); this.me.rig.show(false);
     bus.on('collapse', (B, by) => { this.nav.rebuild(B.x, B.z, 11); if (by?.me) { this.say('BLDG DESTROYED', 'hot'); this.stats.bld++; this.me.ult = Math.min(100, this.me.ult + 5); } else if (this.me.pos.distanceToSquared(V(B.x, 0, B.z)) < 1500) this.say('BLDG DESTROYED', 'plain'); this.navT = 1.2; this.navB = B; const d = Math.hypot(this.me.p.x - B.x, this.me.p.z - B.z); this.me.jolt(clamp(1.1 - d / 45, 0, 0.75)); for (const a of this.actors) if (a.alive && a.pos.y > 1 && Math.hypot(a.p.x - B.x, a.p.z - B.z) < Math.max(B.w, B.d) / 2 + 0.6) a.v.y = Math.max(a.v.y, 2); });
     bus.on('boom', (p, r) => { const d = this.me.pos.distanceTo(p); this.me.jolt(clamp(0.95 - d / (r * 5), 0, 0.8)); });
@@ -59,7 +60,7 @@ export class Game {
       if (me.alive) me.update(dt, inp); else this.deathCam(dt, inp); for (const a of this.actors) if (!a.me) a.update(dt); if (this.state === 'play') for (const a of this.actors) if (!a.alive) { a.respawn -= dt; if (a.respawn <= 0) this.revive(a); }
       this.C.update(dt);
     }
-    this.D.update(dt); this.fx.update(dt, R0.cam.position); S.gi.tick(3); const n = this.node, k = this.time * 1.6, c = this.ringU.c.value; const t = n.st === 'CONTESTED' ? [1.5, 1.2, 0.35] : n.prog > 0.01 ? [1.7, 0.55, 0.16] : n.prog < -0.01 ? [0.3, 0.45, 1.8] : [0, 0, 0]; c.x = damp(c.x, t[0], 6, dt); c.y = damp(c.y, t[1], 6, dt); c.z = damp(c.z, t[2], 6, dt); this.ringU.p.value = Math.abs(n.prog);
+    this.D.update(dt); this.fx.update(dt, R0.cam.position); this.life.update(dt, this.time); S.gi.tick(3); const n = this.node, k = this.time * 1.6, c = this.ringU.c.value; const t = n.st === 'CONTESTED' ? [1.5, 1.2, 0.35] : n.prog > 0.01 ? [1.7, 0.55, 0.16] : n.prog < -0.01 ? [0.3, 0.45, 1.8] : [0, 0, 0]; c.x = damp(c.x, t[0], 6, dt); c.y = damp(c.y, t[1], 6, dt); c.z = damp(c.z, t[2], 6, dt); this.ringU.p.value = Math.abs(n.prog);
   }
   revive(a) { const pod = this.S.town.pod[a.team]; const p = pick(pod.spawn).clone(); a.spawn(p, pod.yaw); if (a.me) { a.rig.dead = false; a.rig.show(false); this.S.R.grade.fade = 0; bus.emit('sfx', 'spawn'); } else a.launch = 1; }
   rules(dt) {

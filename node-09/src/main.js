@@ -11,10 +11,10 @@ const $ = s => document.querySelector(s), stage = $('#stage'), hudEl = $('#hud')
 const opt = { gfx: 'auto', level: 'normal', sens: 1, vol: 0.8, fov: 66, blur: true, shake: true, invert: false, assist: true, auto: true, fps: false }; try { Object.assign(opt, JSON.parse(localStorage.getItem('node09') || '{}')); } catch {} const save = () => { try { localStorage.setItem('node09', JSON.stringify(opt)); } catch {} };
 // hq: soft shadows, relief and window interiors at full quality; pom: relief steps; ssr: reflections; vol: sunlit haze; h: tallest render height
 const PRE = {
-  low: { hq: false, ssao: false, msaa: 0, blur: false, ssr: false, vol: false, pom: 0, shadow: 2048, tex: 512, debris: 170, parts: 520, h: 560 },
-  medium: { hq: false, ssao: true, msaa: 4, blur: true, ssr: false, vol: false, pom: 0, shadow: 2048, tex: 512, debris: 300, parts: 900, h: 720 },
-  high: { hq: true, ssao: true, msaa: 4, blur: true, ssr: true, vol: true, pom: 12, shadow: 4096, tex: 1024, debris: 520, parts: 1400, h: 1080 },
-  ultra: { hq: true, ssao: true, msaa: 4, blur: true, ssr: true, vol: true, pom: 24, shadow: 8192, tex: 1024, debris: 700, parts: 1800, h: 1620 },
+  low: { motes: 0, hq: false, ssao: false, msaa: 0, blur: false, ssr: false, vol: false, pom: 0, shadow: 2048, tex: 512, debris: 170, parts: 520, h: 560 },
+  medium: { motes: 260, hq: false, ssao: true, msaa: 4, blur: true, ssr: false, vol: false, pom: 0, shadow: 2048, tex: 512, debris: 300, parts: 900, h: 720 },
+  high: { motes: 620, hq: true, ssao: true, msaa: 4, blur: true, ssr: true, vol: true, pom: 12, shadow: 4096, tex: 1024, debris: 520, parts: 1400, h: 1080 },
+  ultra: { motes: 1000, hq: true, ssao: true, msaa: 4, blur: true, ssr: true, vol: true, pom: 24, shadow: 8192, tex: 1024, debris: 700, parts: 1800, h: 1620 },
 };
 const level = url.get('gfx') || (opt.gfx === 'auto' ? (coarse ? 'medium' : 'high') : opt.gfx), P = PRE[level] || PRE.medium; const maxH = P.h; Object.assign(Q, P); if (url.get('tex')) Q.tex = +url.get('tex');
 let W0 = 1, H0 = 1, rot = false, scale = 1, S, g, hud, inp, snd, paused = false, screen = 'load';
@@ -22,7 +22,7 @@ function layout() { const w = innerWidth, h = innerHeight; rot = coarse && h > w
 function size() { if (!S) return; const d = Math.min(devicePixelRatio || 1, maxH / H0) * scale; S.R.resize(W0, H0, Math.max(0.35, d)); }
 addEventListener('resize', layout); layout(); if (coarse) document.body.classList.add('touch');
 
-const keys = () => (inp.touch ? [['Left thumb', 'move'], ['Right thumb', 'look'], ['Double arrow', 'jump, hold for jets, hold by a wall to glide'], ['Grapple', 'hook a tower, a wall or an enemy'], ['Turn arrow', 'vector brake: dash where you look'], ['Number', 'wind blast at 100']] : [['W A S D', 'move'], ['Mouse', 'look, left fires, right aims'], ['Space', 'jump, hold for jets, hold by a wall to glide'], ['E', 'hook a tower, a wall or an enemy'], ['Shift', 'vector brake: dash where you look'], ['X', 'wind blast at 100'], ['R', 'reload'], ['Esc', 'pause']]).map(([a, b]) => `<div><b>${a}</b>${b}</div>`).join('');
+const keys = () => (inp.touch ? [['Left thumb', 'move'], ['Right thumb', 'look'], ['Double arrow', 'jump, hold for jets, hold by a wall to glide'], ['Grapple', 'hook a tower, a wall or an enemy'], ['Turn arrow', 'vector brake: dash where you look'], ['Number', 'wind blast at 100']] : [['W A S D', 'move'], ['Mouse', 'look, left fires, right aims'], ['Space', 'jump, hold for jets, hold by a wall to glide'], ['E', 'hook a tower, a wall or an enemy'], ['Shift', 'vector brake: dash where you look'], ['X', 'wind blast at 100'], ['R', 'reload'], ['C', 'crouch'], ['Esc', 'pause']]).map(([a, b]) => `<div><b>${a}</b>${b}</div>`).join('');
 const seg = (k, vals, label) => `<div class="row"><span>${label}</span>${vals.map(([v, t]) => `<button data-o="${k}" data-v="${v}" class="${String(opt[k]) === String(v) ? 'on' : ''}">${t}</button>`).join('')}</div>`;
 const onoff = [[true, 'On'], [false, 'Off']];
 function show(s) {
@@ -45,7 +45,7 @@ function pause() { if (screen || g.state === 'menu') return; paused = true; show
 const _d = new THREE.Vector3(); function aimScan() { const m = g.me, c = S.R.cam.position; g.aimAt = null; if (!m.alive || g.state !== 'play') return; let b = 0.3; for (const a of g.actors) { if (!a.team || !a.alive) continue; _d.subVectors(a.chest, c); const d = _d.length(); _d.divideScalar(d); const an = Math.acos(clamp(_d.dot(m.f), -1, 1)); if (an < b && g.time - (a.vis ?? -9) < 0.25) { b = an; const yw = Math.atan2(-_d.x, -_d.z), pt = Math.asin(clamp(_d.y, -1, 1)); let dy = yw - m.yaw; if (dy > Math.PI) dy -= 6.2832; if (dy < -Math.PI) dy += 6.2832; g.aimAt = { a: an, d, dy, dp: pt - m.pitch, on: Math.abs(dy) * Math.cos(m.pitch) < 0.42 / d + 0.004 && Math.abs(pt - m.pitch) < 0.95 / d + 0.004, w: a }; } } }
 let last = 0, slowT = 0, fastT = 0, fpsA = 60; const adaptive = !url.get('gfx');
 function frame(dt) {
-  if (!paused) { const i = inp.poll(dt, g); g.aiming = i.ads; const n = dt > 0.022 ? 2 : 1; for (let k = 0; k < n; k++) { g.step(dt / n, i); i.jumpP = i.hookP = i.brakeP = i.ultP = i.reloadP = false; i.lx = i.ly = 0; } S.R.view.visible = g.me.alive && g.state !== 'menu'; aimScan(); if (g.state === 'menu' && g.ended && !screen) show('end'); }
+  if (!paused) { const i = inp.poll(dt, g); g.aiming = i.ads; const n = dt > 0.022 ? 2 : 1; for (let k = 0; k < n; k++) { g.step(dt / n, i); i.jumpP = i.hookP = i.brakeP = i.ultP = i.reloadP = i.crouchP = false; i.lx = i.ly = 0; } S.R.view.visible = g.me.alive && g.state !== 'menu'; aimScan(); if (g.state === 'menu' && g.ended && !screen) show('end'); }
   snd.update(g, dt); const m = g.me; S.R.render(dt, m.alive && g.state !== 'menu' ? m.p : S.R.cam.position); if (g.state !== 'menu') hud.update(g, dt, W0, H0, inp.touch);
 }
 function loop(t) {
@@ -56,9 +56,9 @@ function loop(t) {
 (async () => {
   const bar = $('#lbar'), tx = $('#ltxt'); const prog = (p, s) => { bar.style.width = (p * 100).toFixed(0) + '%'; tx.textContent = s; };
   try { await document.fonts?.load?.('700 20px "Barlow Condensed"'); } catch {} try {
-    S = await makeStage($('#c'), prog); S.gfx0 = opt.gfx; snd = new Sound(); snd.vol = opt.vol; inp = new Input(stage, opt); inp.onPause = pause; layout(); g = new Game(S, opt); prog(0.96, 'Mapping the streets'); const it = g.nav.build(); while (!it.next().done) await 0; hud = new Hud(hudEl, touchEl, S); inp.bindTouch(touchEl, $('#knob')); addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+    S = await makeStage($('#c'), prog); S.gfx0 = opt.gfx; snd = new Sound(); snd.vol = opt.vol; snd.load('assets/sounds.json'); inp = new Input(stage, opt); inp.onPause = pause; layout(); g = new Game(S, opt); prog(0.96, 'Mapping the streets'); const it = g.nav.build(); while (!it.next().done) await 0; hud = new Hud(hudEl, touchEl, S); inp.bindTouch(touchEl, $('#knob')); addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
     // draw one frame with everything visible so shaders compile before play
     S.R.view.visible = true; g.me.vm.update(0.016, { ads: false, reload: -1, vel: new THREE.Vector3(), ground: true, dyaw: 0, dpitch: 0 }); for (const a of g.actors) a.rig.show(true); for (const b of g.barriers) b.m.visible = true; g.fx.explosion(0, 5, 0, 1); g.fx.d.add(0, 0, 5, 0, 0.1, 0.1, 0.1, 0, 0, 0, 1, [1, 1, 1], 15, 0.1); g.fx.update(0.01, S.R.cam.position); g.menuCam(0.016); S.R.view.visible = true; S.R.render(0.016, S.R.cam.position); for (const a of g.actors) a.rig.show(false); for (const b of g.barriers) b.m.visible = false;
-    window.__game = { g, S, inp, hud, frame, begin, show, opt, THREE, stop: () => { window.__stop = true; } }; prog(1, 'Ready'); show('menu'); $('#load').classList.add('off'); window.done = true; if (!url.get('manual')) requestAnimationFrame(t => { last = t; loop(t); });
+    window.__game = { g, S, snd, inp, hud, frame, begin, show, opt, THREE, stop: () => { window.__stop = true; } }; prog(1, 'Ready'); show('menu'); $('#load').classList.add('off'); window.done = true; if (!url.get('manual')) requestAnimationFrame(t => { last = t; loop(t); });
   } catch (e) { console.error(e); tx.textContent = /webgl|context/i.test(String(e)) ? 'This game needs WebGL 2. Try another browser, or turn on hardware graphics.' : 'The game could not start: ' + (e?.message || e); bar.style.width = '0'; }
 })();
