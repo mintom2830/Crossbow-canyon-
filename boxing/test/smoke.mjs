@@ -1,8 +1,8 @@
-// Plays the game in a real browser through its own buttons and keys: node test/smoke.mjs
+// Plays the game in a real browser through its own buttons and keys: node test/smoke.mjs [folder]
 // Needs Playwright with Chromium. Time is stepped by hand so the result does not depend on how fast this machine renders.
 import { createRequire } from 'node:module'; import { execSync } from 'node:child_process';
 const require = createRequire(import.meta.url); let pw; try { pw = require('playwright'); } catch { pw = require(execSync('npm root -g').toString().trim() + '/playwright'); }
-process.argv[2] = '0'; const { server } = await import('../serve.mjs'); await new Promise(r => server.listening ? r() : server.once('listening', r));
+process.argv[3] = process.argv[2] ?? '.'; process.argv[2] = '0'; const { server } = await import('../serve.mjs'); await new Promise(r => server.listening ? r() : server.once('listening', r));
 const errors = [], results = []; const check = (name, ok, extra = '') => { results.push(ok); console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${extra ? '  ' + extra : ''}`); };
 const b = await pw.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const p = await (await b.newContext({ viewport: { width: 640, height: 360 } })).newPage();

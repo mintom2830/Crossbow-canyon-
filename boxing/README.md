@@ -48,6 +48,8 @@ node test/balance.mjs 40   # simulates bouts, prints win rates for each opponent
 node test/smoke.mjs        # plays the game in Chromium through its own buttons and keys (needs Playwright)
 ```
 
+`node tools/pack_web.mjs` writes `dist/`, the same game with its models stored as JSON, for hosts that refuse `.glb` files. `node test/smoke.mjs dist` tests that copy.
+
 ## Assets
 
 - Bodies, faces, hair, skin photographs and clothing come from [MakeHuman](http://www.makehumancommunity.org/) and are CC0. `tools/build_fighters.py`, `tools/build_textures.py` and `tools/build_crowd.js` turn that data into the files in `assets/`. The referee's two textures were prepared by hand from the same source.

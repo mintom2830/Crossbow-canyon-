@@ -31,7 +31,11 @@ class Game {
   store() { try { localStorage.setItem(KEY, JSON.stringify(this.save)); } catch { } }
   // ---------------------------------------------------------------- loading
   tex(n) { return this.tx[n] ? Promise.resolve(this.tx[n]) : new Promise((ok, no) => new THREE.TextureLoader().load('assets/' + n, t => { t.flipY = n === 'crowd.webp'; if (!/normal|sweat|boot/.test(n)) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; if (n === 'sweat.jpg') t.wrapS = t.wrapT = THREE.RepeatWrapping; ok(this.tx[n] = t); }, undefined, () => no(new Error('Could not load ' + n)))); }
-  async model(n) { const l = new GLTFLoader(); return this.glb[n] ??= await (await fetch(`assets/${n}.glb`).then(r => { if (!r.ok) throw new Error('Could not load ' + n); return r; })).arrayBuffer(), l.parseAsync(this.glb[n], ''); }
+  /** models are .glb files; the packed web build carries them as base64 in .json for hosts that will not serve .glb */
+  async model(n) {
+    this.glb[n] ??= (async () => { const packed = document.documentElement.dataset.models === 'json', r = await fetch(`assets/${n}.${packed ? 'json' : 'glb'}`); if (!r.ok) throw new Error('Could not load ' + n); return packed ? Uint8Array.from(atob((await r.json()).glb), c => c.charCodeAt(0)).buffer : r.arrayBuffer(); })();
+    let buf; try { buf = await this.glb[n]; } catch (e) { delete this.glb[n]; throw e; } return new GLTFLoader().parseAsync(buf, '');
+  }
   async boot() {
     const base = ['skin_normal.jpg', 'sweat.jpg', 'lashes.png', 'boot.jpg', 'eye_brown.jpg', 'eyebrow001.png', 'crowd.webp', 'ref_suit.jpg', 'skin_ref.jpg'], jobs = [document.fonts.load('60px "League Gothic"'), document.fonts.load('600 20px Barlow'), ...base.map(n => this.tex(n)), this.model('glove').then(g => g.scene.traverse(o => { if (o.isMesh) this.tx.glove = o.geometry; })), this.model('ref').then(g => this.refG = g)]; let n = 0; jobs.forEach(j => j.then(() => { $('lbar').style.width = ++n / (jobs.length + 2) * 90 + '%'; })); await Promise.all(jobs);
     this.arena = new Arena(this.scene, this.tx['crowd.webp']); this.fx = new FX(this.scene); this.ref = new Referee(this.refG, this.scene, this.tx); this.mirror = new Mirror(TOUCH ? 512 : 1024); this.post = new Post(this.r, this.arena); this.setQuality(this.save.quality);
