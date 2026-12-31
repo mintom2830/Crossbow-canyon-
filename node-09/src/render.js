@@ -77,7 +77,7 @@ uniform highp sampler2DArray tMA,tMN;
 #endif
 ${LIGHT}
 #ifdef CHAR
-uniform vec4 uHit; uniform vec3 uRim;
+uniform vec4 uHit; uniform vec3 uRim,uDye,uMark;
 #endif
 // how deep each scanned relief is, in metres
 float relief(float l){ return l<.5?0.:l<1.5?.050:l<2.5?.055:l<3.5?.010:l<4.5?.030:l<5.5?.016:l<6.5?.006:l<10.5?0.:l<11.5?.05:l<13.5?0.:l<14.5?.05:l<15.5?0.:l<16.5?.045:l<17.5?.010:l<18.5?.014:l<19.5?.016:0.; }
@@ -100,7 +100,11 @@ void main(){ float ly=vM.x; vec3 N=normalize(vN);
 #else
   vec4 A=textureGrad(tAlb,vec3(uv,ly),ux,uy), B=textureGrad(tNrm,vec3(uv,ly),ux,uy); float metal=vM.z/255., ao=B.w, rough=clamp(B.z*mix(.35,1.65,vM.y/255.),.04,1.);
 #endif
-  vec3 tx=A.rgb*A.rgb, alb=tx*vT.rgb; float im=inversesqrt(max(max(dot(T,T),dot(Bt,Bt)),1e-20)); vec3 sT=T*im*sign(det), sB=Bt*im*sign(det); vec2 nm=B.xy*2.-1.; float refl=0.;
+  vec3 tx=A.rgb*A.rgb, alb=tx*vT.rgb; 
+#if defined(CHAR) && defined(MODEL) && !defined(VIEW)
+  alb=mix(alb,ly<.5?tx*uDye*2.2:uMark*max(tx.r,.12),A.a); // dyed cloth, painted markings
+#endif
+  float im=inversesqrt(max(max(dot(T,T),dot(Bt,Bt)),1e-20)); vec3 sT=T*im*sign(det), sB=Bt*im*sign(det); vec2 nm=B.xy*2.-1.; float refl=0.;
 #ifdef LEAF
   float al=A.a*(1.+.35*clamp(log2(max(dot(ux,ux),dot(uy,uy))*1048576.)*.5,0.,6.)); al=(al-.45)/max(fwidth(al),.0001)+.5; if(al<ACUT) discard;
   vec3 n=normalize(N+(sT*nm.x+sB*nm.y)*.9); float sh=shadow(vP+uSun*.05,uSun); vec3 E=giE(vP,N); float nl=dot(n,uSun), wr=clamp(nl*.75+.25,0.,1.); float tr=max(-nl*.6+.35,0.)*.55+pow(max(dot(-V,uSun),0.),4.)*.55; vec3 H=normalize(V+uSun);

@@ -6,7 +6,7 @@ Units are centimetres, muzzle along -y, up +z, player's left +x. The hands' cont
 the animated arms (see pack_arms.py), so grip, handguard, magazine and cocking knob sit where they grab."""
 import bpy, sys, math, numpy as np
 from mathutils import Matrix, Vector
-W, MODE = sys.argv[1:3]
+W, MODE = sys.argv[1:3]; NAME = 'riprap'
 MATS = ['shell', 'orange', 'poly', 'grip', 'black', 'steel', 'rubber', 'brass', 'copper', 'paint']
 
 def reset(): bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -117,21 +117,24 @@ def model():
         for v in me.vertices: a, b = v.co.x, v.co.y; v.co = (sx * X, y + a * sx, z + b)
         me.update(); o['bone'] = 0
     launcher()
+    finish()
+
+def finish():
     # join, shade, unwrap
     obs = [o for o in bpy.data.objects if o.type == 'MESH']
     for o in obs:
         at = o.data.attributes.new('bone', 'INT', 'POINT'); at.data.foreach_set('value', np.full(len(o.data.vertices), o.get('bone', 0), np.int32))
-    bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in obs]; bpy.context.view_layer.objects.active = obs[0]; bpy.ops.object.join(); o = bpy.context.view_layer.objects.active; o.name = 'riprap'
+    bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in obs]; bpy.context.view_layer.objects.active = obs[0]; bpy.ops.object.join(); o = bpy.context.view_layer.objects.active; o.name = NAME
     bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.remove_doubles(threshold=.004); bpy.ops.mesh.dissolve_degenerate(threshold=.003); bpy.ops.mesh.quads_convert_to_tris(); bpy.ops.object.mode_set(mode='OBJECT'); bpy.ops.object.shade_smooth_by_angle(angle=math.radians(34))
     bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=math.radians(58), island_margin=.0022, scale_to_bounds=False); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.average_islands_scale(); bpy.ops.uv.pack_islands(margin=.0025, rotate=True); bpy.ops.object.mode_set(mode='OBJECT')
-    me = o.data; print('riprap tris', len(me.polygons), 'verts', len(me.vertices)); bpy.ops.wm.save_as_mainfile(filepath=f'{W}/riprap.blend')
+    me = o.data; print(NAME, 'tris', len(me.polygons), 'verts', len(me.vertices)); bpy.ops.wm.save_as_mainfile(filepath=f'{W}/{NAME}.blend')
 
 # ---------------------------------------------------------------- materials: (colour, worn colour, rough, worn rough, metal, worn metal, wear amount, grain cm, grain strength, scratches)
 M = dict(shell=((.52, .505, .425), (.12, .110, .095), .48, .62, 0, 0, .78, 9, .055, .9), orange=((.78, .165, .018), (.30, .28, .25), .46, .5, 0, .6, .75, 9, .08, .9), poly=((.022, .023, .025), (.07, .07, .072), .56, .5, 0, 0, .45, 8, .22, .5), grip=((.018, .019, .020), (.05, .05, .05), .68, .55, 0, 0, .35, 5.5, .75, .2),
          black=((.028, .029, .032), (.36, .35, .33), .40, .30, .55, 1, .80, 10, .06, 1.0), steel=((.16, .16, .165), (.50, .49, .47), .36, .26, 1, 1, .6, 11, .05, 1.0), rubber=((.016, .016, .017), (.04, .04, .04), .80, .75, 0, 0, .3, 7, .3, .1), brass=((.66, .43, .16), (.80, .58, .28), .28, .3, 1, 1, .5, 9, .03, .5), copper=((.62, .30, .17), (.75, .42, .28), .30, .3, 1, 1, .5, 9, .03, .5), paint=((.035, .035, .037), (.42, .38, .31), .55, .55, 0, 0, .25, 9, .05, .5))
 def shade(kind):
     for name in MATS:
-        m = bpy.data.materials[name]; m.use_nodes = True; t = m.node_tree; t.nodes.clear(); N = t.nodes.new; L = t.links.new; col, wc, ro, wr, me, wm, wear, gs, gk, sk = M[name]
+        m = bpy.data.materials.get(name) or bpy.data.materials.new(name); m.use_nodes = True; t = m.node_tree; t.nodes.clear(); N = t.nodes.new; L = t.links.new; col, wc, ro, wr, me, wm, wear, gs, gk, sk = M[name]
         def val(x): n = N('ShaderNodeValue'); n.outputs[0].default_value = x; return n.outputs[0]
         def mth(op, a, b=0., c=None, clamp=False):
             n = N('ShaderNodeMath'); n.operation = op; n.use_clamp = clamp
@@ -162,11 +165,12 @@ def shade(kind):
         e = N('ShaderNodeEmission'); L(res, e.inputs[0]); L(e.outputs[0], out.inputs[0])
 
 def bake(kind, size, samples):
-    bpy.ops.wm.open_mainfile(filepath=f'{W}/riprap.blend'); sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; sc.cycles.samples = samples; sc.cycles.use_denoising = False; sc.render.bake.margin = 6; sc.view_settings.view_transform = 'Standard'
+    bpy.ops.wm.open_mainfile(filepath=f'{W}/{NAME}.blend'); sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; sc.cycles.samples = samples; sc.cycles.use_denoising = False; sc.render.bake.margin = 6; sc.view_settings.view_transform = 'Standard'
     shade(kind); im = bpy.data.images.new('b', size, size, float_buffer=True); im.colorspace_settings.name = 'Non-Color'
     for n in MATS: t = bpy.data.materials[n].node_tree; q = t.nodes.new('ShaderNodeTexImage'); q.image = im; t.nodes.active = q
-    o = bpy.data.objects['riprap']; bpy.context.view_layer.objects.active = o; o.select_set(True); bpy.ops.object.bake(type='NORMAL' if kind == 'normal' else 'EMIT', margin=6)
-    a = np.empty(size * size * 4, np.float32); im.pixels.foreach_get(a); a = a.reshape(size, size, 4)[::-1]; np.save(f'{W}/gun_{kind}.npy', a.astype(np.float16)); print('baked', kind, a[..., :3].mean((0, 1)))
+    o = bpy.data.objects[NAME]; bpy.context.view_layer.objects.active = o; o.select_set(True); bpy.ops.object.bake(type='NORMAL' if kind == 'normal' else 'EMIT', margin=6)
+    a = np.empty(size * size * 4, np.float32); im.pixels.foreach_get(a); a = a.reshape(size, size, 4)[::-1]; np.save(f'{W}/{"gun" if NAME == "riprap" else NAME}_{kind}.npy', a.astype(np.float16)); print('baked', kind, a[..., :3].mean((0, 1)))
 
-if MODE == 'model': model()
+if __name__ != '__main__': pass
+elif MODE == 'model': model()
 else: bake(sys.argv[3], int(sys.argv[4]) if len(sys.argv) > 4 else 2048, int(sys.argv[5]) if len(sys.argv) > 5 else 12)
