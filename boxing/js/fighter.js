@@ -97,7 +97,7 @@ export class BoxerView extends Body {
     const bt = this.bootTex(c.boot, c.trunks[0]), feet = sev => [std({ map: bt, roughness: .36, side: 2 }, { self, key: 'boot', sev }), std({ map: tx['boot.jpg'], roughness: .36, side: sev ? 2 : 0 }, { self, key: 'shoe', sev, uniforms: { uBoot: { value: new THREE.Color(c.boot) } }, fragPars: 'uniform vec3 uBoot;', color: '{ vec3 t=diffuseColor.rgb; diffuseColor.rgb=mix(vec3(t.r)*vec3(1.,.94,.84),uBoot*t.r*1.12,smoothstep(.2,.8,t.g)); }' })]; [M.boots, M.shoes] = feet(this.sevU);
     /** the same materials for a piece that has come off: its own cut plane, everything else shared */
     this.pieceMats = own => { const skin = skinMaterial(tx[L.skin], tx['skin_normal.jpg'], tx['sweat.jpg'], self, W, tx['muscle_relief.webp'], this.effort.a, c.def ?? 1, own), [boots, shoes] = feet(own); Object.assign(skin.userData.u, this.uSkin, own); return { skin, boots, shoes }; };
-    M.glove = gloveMaterial(c.glove, c.gloveTrim || '#e8e4da', self);
+    M.glove = gloveMaterial(c.glove, c.gloveTrim || '#e8e4da', self); if (c.shine) { M.glove.metalness = .92; M.glove.roughness = .30; }
     const by = { body: M.skin, face: M.skin, eyes: M.eyes, brows: M.brows, lashes: M.lashes, hair: M.hair, trunks: M.trunks, boots: M.boots, shoes: M.shoes };
     this.meshes = {}; this.rig.scene.traverse(o => { if (!o.isMesh) return; const m = by[o.name]; if (!m) { o.visible = false; return; } o.material = m; this.meshes[o.name] = o; o.castShadow = !['brows', 'lashes', 'eyes'].includes(o.name); o.receiveShadow = true; o.layers.enable(1); });
     this.gloves = S2.map(s => { const g = new THREE.Mesh(tx.glove, M.glove); g.castShadow = g.receiveShadow = true; g.matrixAutoUpdate = false; g.frustumCulled = false; g.layers.enable(1); this.scene.add(g); return g; });
@@ -123,6 +123,7 @@ export class BoxerView extends Body {
   }
   /** take the skin off. mode: 'skin' | 'full' | 'half' (his left side down to the deep layer) | 'deep'; bare: no trunks or boots */
   setFlesh(mode, bare = false) {
+    if (this.kit?.mode === 'gun') return;   // clothed
     const M = this.mats, Ms = this.meshes, on = mode !== 'skin'; if (on && !this.anat) return false; this.flesh = mode; this.bare = bare;
     if (this.anat) { this.anat.visible = on; if (on) { this.anat.geometry.setIndex(this.anat.userData.idx[mode]); this.uFl.uSplit.value.set(mode === 'full' ? 0 : 1, mode === 'deep' ? 1 : 0); this.uFl.uTuck.value.z = bare ? 0 : 1; } }
     Ms.body.visible = !on; for (const n of ['hair', 'brows', 'lashes']) if (Ms[n]) Ms[n].visible = !on && !!M[n]; for (const n of ['trunks', 'boots', 'shoes']) Ms[n].visible = !(on && bare); Ms.face.material = this.faceMat; return true;

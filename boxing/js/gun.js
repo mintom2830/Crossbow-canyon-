@@ -19,7 +19,7 @@ export function rayWorld(o, d, max = 40, pad = 0) {
   return { t: best, n, id };
 }
 export class Shooter extends Boxer {
-  constructor(spec, idx) { super(spec, idx); this.gun = GUNS[spec.gun] || GUNS.pistol; this.tall = (spec.cm || 183) / 183; this.armour = spec.armour || 0; this.wins = 0; this.fresh(); }
+  constructor(spec, idx) { super(spec, idx); this.gun = GUNS[spec.gun] || GUNS.pistol; this.tall = (spec.cm || 183) / 183; this.armour = this.gear.vest ? .22 : 0; this.wins = 0; this.fresh(); }
   fresh() { const i = this.idx; this.hp = 100; this.x = i ? 8.9 : -8.9; this.z = i ? .8 : -.8; this.vx = this.vz = this.kx = this.kz = 0; this.yaw = this.face = i ? -Math.PI / 2 : Math.PI / 2; this.pitch = 0; this.ammo = this.gun.mag; this.rl = 0; this.cd = 0; this.crouch = 0; this.aim = 0; this.heat = 0; this.flinch = 0; this.focus = 0; this.down = false; this.shotT = 9; this.hits = []; this.speed = 0; }
   get dir() { const c = Math.cos(this.pitch); return [Math.sin(this.yaw) * c, Math.sin(this.pitch), Math.cos(this.yaw) * c]; }
   get eyeY() { return lerp(1.66, .92, this.crouch) * this.tall; }
@@ -51,7 +51,7 @@ export class GunFight {
     this.now += dt; this.pt += dt; const live = this.phase === 'fight'; if (live) this.time -= dt;
     for (const i of [0, 1]) if (!this.f[i].down) this.control(this.f[i], this.f[1 - i], live ? I[i] || {} : { yaw: this.f[i].yaw, pitch: this.f[i].pitch }, dt, live);
     if (this.phase === 'ready' && this.pt > 1.5) { this.phase = 'fight'; this.emit('box'); }
-    if (this.phase === 'down' && this.pt > 2.3) { this.downInfo = null; this.over1(this.lastWin); }
+    if (this.phase === 'down' && this.pt > 1.5) { this.downInfo = null; this.over1(this.lastWin); }
     if (live && this.phase === 'fight' && this.time <= 0) { const [a, b] = this.f, w = Math.abs(a.hp - b.hp) < .5 ? (a.total.dmg >= b.total.dmg ? 0 : 1) : a.hp > b.hp ? 0 : 1; this.f[w].wins++; this.over1(w, true); }
   }
   over1(w, time) { this.rs.time = !!time; this.log.push(this.rs); if (this.f[w].wins >= this.need) { this.phase = 'over'; this.pt = 0; this.result = { winner: w, how: time ? 'Time up' : 'KO', cut: !time, gun: true, round: this.round, time: this.roundLen - Math.max(0, this.time) }; this.emit('over', this.result); } else { this.phase = 'roundEnd'; this.pt = 0; this.emit('roundEnd', { round: this.round, winner: w, time }); } }

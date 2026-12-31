@@ -36,6 +36,10 @@ export class FX {
   blood(p, dir, k) { const n = Math.round(clampN(4 + k * 20, 0, 60)), r = () => Math.random() - .5; for (let i = 0; i < n; i++) { const s = 1 + Math.random() * 3.4 * (.5 + k * .4); this.put(p.x + r() * .06, p.y + r() * .06, p.z + r() * .06, dir.x * s + r() * s * .8, dir.y * s + r() * s * .8 + .7, dir.z * s + r() * s * .8, .9, .0040 + Math.random() * .0065, 3); } }
   /** steel on steel: hot flecks that bounce once and die */
   sparks(p, k = 1) { for (let i = 0; i < 26 * k; i++) { const a = Math.random() * 6.28, e = Math.random() * 1.9 - .5, s = 1.5 + Math.random() * 4.5; this.put(p.x, p.y, p.z, Math.cos(a) * Math.cos(e) * s, Math.sin(e) * s + .8, Math.sin(a) * Math.cos(e) * s, .18 + Math.random() * .42, .0040 + Math.random() * .004, 4); } }
+  /** gun smoke at the muzzle */
+  puff(p, d) { for (let i = 0; i < 5; i++) { const s = .5 + Math.random() * 1.6; this.put(p.x, p.y, p.z, d.x * s + (Math.random() - .5) * .3, d.y * s + .15 + Math.random() * .2, d.z * s + (Math.random() - .5) * .3, .35 + Math.random() * .4, .05 + Math.random() * .08, 2); } }
+  /** dust and grit knocked off concrete or wood */
+  chips(p, n, k) { for (let i = 0; i < 9 * k; i++) { const s = .4 + Math.random() * 1.8; this.put(p.x, p.y, p.z, n.x * s + (Math.random() - .5) * .8, n.y * s + (Math.random() - .5) * .8, n.z * s + (Math.random() - .5) * .8, .3 + Math.random() * .5, .06 + Math.random() * .14, 2); } this.sparks(p, .16); }
   drip(p) { this.put(p.x, p.y, p.z, (Math.random() - .5) * .12, -.1, (Math.random() - .5) * .12, 1.4, .0060 + Math.random() * .003, 3); }
   dust(p, k = 1) { for (let i = 0; i < 26 * k; i++) { const a = Math.random() * 6.28, s = .5 + Math.random() * 1.5; this.put(p.x + Math.cos(a) * .2, .04, p.z + Math.sin(a) * .2, Math.cos(a) * s, .15 + Math.random() * .35, Math.sin(a) * s, .5 + Math.random() * .6, .25 + Math.random() * .3, 2); } }
   gumshield(p, dir) { this.gum.visible = true; this.gum.position.copy(p); this.gv.copy(dir).multiplyScalar(2.6).add(new THREE.Vector3(Math.random() - .5, 2.6, Math.random() - .5)); this.gw.set(9, 5, 12); }

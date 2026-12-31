@@ -34,7 +34,7 @@ export const SLIP = { dur: .44, from: .05, to: .34 }, DUCK = { dur: .54, from: .
 
 export class Boxer {
   constructor(spec, idx) {
-    this.spec = spec; this.idx = idx;
+    this.spec = spec; this.idx = idx; this.gear = spec.gear || {};
     const s = spec.stats || {};
     this.pow = s.power ?? 1; this.spd = s.speed ?? 1; this.chin = s.chin ?? 1; this.wind = s.stamina ?? 1; this.reach = s.reach ?? 1;
     this.hp = 100; this.body = 100; this.sta = 100; this.adr = 0; this.daze = 0; this.rocked = 0;
@@ -162,7 +162,7 @@ export class Fight {
     let counter = false;
     if (a.countering || m.counterT > 0) { mult *= 1.5; counter = true; m.counterT = 0; } else if (e?.type === 'punch' && e.t < e.start) { mult *= 1.22; counter = true; }
     if (o.rocked > 0) mult *= 1.18; if (o.moving > .5) mult *= 1.08; else if (o.moving < -.5) mult *= .9;
-    dmg *= mult / o.chin; if (o.combo > 3) dmg *= .7;
+    dmg *= mult / o.chin; if (o.combo > 3) dmg *= .7; if (o.gear.gum && !a.body && !a.leg) dmg *= .9;
     const hs = a.side ? 0 : 1; let zone; if (a.leg) zone = 'leg'; else if (a.body) zone = P.kind === 'hook' ? (hs ? 'liver' : 'ribs') : 'solar'; else { let r = this.rnd(); zone = 'jaw'; for (const [z, w] of ZONES[P.kind]) if ((r -= w) < 0) { zone = z; break; } }
     if (a.body && (o.inj.ribB[hs] || o.inj.ribB[1 - hs] && zone === 'solar')) dmg *= 1.18;
     a.res = 'hit'; o.sinceHit = 0; o.combo++;
@@ -182,7 +182,7 @@ export class Fight {
   /** what the punch did to the body. Returns true when it switches the lights off whatever health is left */
   injure(m, o, a, dmg, z, hs) {
     const I = o.inj, r = this.rnd, say = (what, side = hs) => this.emit('injury', { who: o.idx, what, side }), head = !a.body;
-    if (z === 'leg') { const was = I.leg[0]; I.leg[0] = clamp(was + dmg * .052); if (was <= .55 && I.leg[0] > .55) say('leg', 0); if (was <= .9 && I.leg[0] > .9) say('legout', 0); return false; }
+    if (z === 'leg') { const was = I.leg[0]; I.leg[0] = clamp(was + dmg * (o.gear.shin ? .026 : .052)); if (was <= .55 && I.leg[0] > .55) say('leg', 0); if (was <= .9 && I.leg[0] > .9) say('legout', 0); return false; }
     if (head) o.brain = clamp(o.brain + dmg * (z === 'jaw' || z === 'temple' ? .85 : .40), 0, 100);
     if (z === 'nose') {
       I.nose += dmg * .040; if (I.nose > .25 && I.flow[0] < .25 && r() < .25) I.flow[0] = .3;
@@ -190,8 +190,8 @@ export class Fight {
     }
     if (z === 'eye' || z === 'temple') { const was = I.eye[hs]; I.eye[hs] = clamp(was + dmg * (z === 'eye' ? .030 : .008)); if (was <= .55 && I.eye[hs] > .55) say('eye'); if (was <= .9 && I.eye[hs] > .9) say('shut'); }
     if (z === 'brow' || z === 'eye') {
-      if (I.cut[hs] > 0) { const was = I.cut[hs]; I.cut[hs] = clamp(was + dmg * .035); I.flow[1 + hs] = Math.min(1, I.flow[1 + hs] + .25); if (was <= .7 && I.cut[hs] > .7) say('deep'); }
-      else if (dmg > 2 && r() < .02 + (dmg - 2) * .02 + (z === 'brow' ? .05 : 0)) { I.cut[hs] = .3; I.flow[1 + hs] = .8; I.wet[1 + hs] = .12; say('cut'); }
+      if (I.cut[hs] > 0) { const was = I.cut[hs]; I.cut[hs] = clamp(was + dmg * (o.gear.cream ? .018 : .035)); I.flow[1 + hs] = Math.min(1, I.flow[1 + hs] + .25); if (was <= .7 && I.cut[hs] > .7) say('deep'); }
+      else if (dmg > 2 && r() < (.02 + (dmg - 2) * .02 + (z === 'brow' ? .05 : 0)) * (o.gear.cream ? .5 : 1)) { I.cut[hs] = .3; I.flow[1 + hs] = .8; I.wet[1 + hs] = .12; say('cut'); }
     }
     if (z === 'jaw') { I.jaw += dmg * .030; if (dmg > 2.4 && r() < .10) I.flow[3] = Math.max(I.flow[3], .4); if (!I.jawB && dmg > 3.4 && I.jaw > .7 && r() < .20) { I.jawB = true; I.flow[3] = 1; say('jaw'); } }
     if (z === 'temple') { I.skull += dmg * .038; if (!I.skullB && dmg > 4 && I.skull > .55 && r() < .28) { I.skullB = true; o.rocked = Math.max(o.rocked, 2.4); o.brain = Math.max(o.brain, 70); say('skull'); return dmg > 8; } }
