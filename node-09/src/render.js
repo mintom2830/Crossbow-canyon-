@@ -70,7 +70,7 @@ attribute vec3 skin; uniform mat4 uB[NB];
 #ifdef USE_INSTANCING
 attribute vec4 iMat;
 #endif
-varying vec3 vP,vN; varying vec2 vUv; varying vec4 vT; flat varying vec4 vM; uniform float uTime;
+varying vec3 vP,vN; varying vec2 vUv; varying vec4 vT; flat varying vec4 vM; uniform float uTime; uniform vec3 uCam; uniform vec2 uLod;
 void main(){ vec3 p=position, n=normal; vT=vec4(tint.rgb*tint.rgb,tint.a); vM=mat; vUv=uv;
 #ifdef SKIN
   mat4 b=uB[int(skin.x)]*skin.z+uB[int(skin.y)]*(1.-skin.z); p=(b*vec4(p,1.)).xyz; n=mat3(b)*n;
@@ -79,6 +79,10 @@ void main(){ vec3 p=position, n=normal; vT=vec4(tint.rgb*tint.rgb,tint.a); vM=ma
   p=(instanceMatrix*vec4(p,1.)).xyz; mat3 im=mat3(instanceMatrix); n=im*(n/max(vec3(dot(im[0],im[0]),dot(im[1],im[1]),dot(im[2],im[2])),1e-6)); vT.rgb*=instanceColor; vM=vec4(iMat.x,iMat.y,iMat.z,iMat.w);
 #endif
   vec4 w=modelMatrix*vec4(p,1.); n=normalize(mat3(modelMatrix)*n);
+#if defined(STATIC) && !defined(DEPTH)
+  // cables never get thinner than a pixel, so they stay lines instead of breaking into dots
+  if(mat.w>198.5&&mat.w<199.5){ w.xyz+=n*max(0.,length(w.xyz-uCam)*.52*exp2(uLod.x-uLod.y)-.012); vM.w=0.; }
+#endif
 #ifdef STATIC
   // cloth and foliage lean and flutter with gusts that travel across the town
   if(mat.w>199.5){ float s=(mat.w-200.)/55.; vec3 q=w.xyz; float a=uTime*1.9+q.x*.55+q.z*.45, g=.55+.45*sin(uTime*.37+q.x*.06-q.z*.05)+.2*sin(uTime*.91+q.z*.11); w.xyz+=vec3(sin(a)+.5*sin(a*2.3+q.y*2.)+.8*g,.25*sin(a*1.7),cos(a*.9+q.y)+.4*sin(a*2.9)-.5*g)*s*.16*g; if(mat.x>7.5&&mat.x<8.5){ vec3 h=vec3(n.x,0.,n.z); float ph=q.y*5.2+dot(q.xz,vec2(h.z,-h.x))*4.3*sign(h.x+h.z*.37+1e-4)+uTime*5.6, r=s*g*.055; w.xyz+=h*sign(h.x+h.z*.37+1e-4)*sin(ph)*r; n=normalize(n-vec3(0.,1.,0.)*cos(ph)*r*4.6*sign(h.x+h.z*.37+1e-4)); } vM.w=0.; }
@@ -192,7 +196,7 @@ export function worldMaterial(kind = 'STATIC', extra = {}, nb = NB) {
   const m = new THREE.ShaderMaterial({ defines, uniforms: u, vertexShader: VERT, fragmentShader: FRAG, side: kind.includes('DOUBLE') || kind.includes('LEAF') ? THREE.DoubleSide : THREE.FrontSide, alphaToCoverage: kind.includes('LEAF') && Q.msaa > 0 }); MATS.push(m); return m;
 }
 export function depthMaterial(kind = 'STATIC', uniforms = {}, nb = NB) {
-  const defines = { NB: nb }; for (const k of kind.split(' ')) defines[k] = 1; const leaf = kind.includes('LEAF');
+  const defines = { NB: nb, DEPTH: 1 }; for (const k of kind.split(' ')) defines[k] = 1; const leaf = kind.includes('LEAF');
   return new THREE.ShaderMaterial({ defines, uniforms: { uTime: G.uTime, tAlb: G.tAlb, ...uniforms }, vertexShader: DVERT, fragmentShader: leaf ? 'uniform highp sampler2DArray tAlb; varying vec2 vUv; flat varying float vL; void main(){ if(texture(tAlb,vec3(vUv,vL)).a<.4) discard; gl_FragColor=vec4(1.); }' : 'varying vec2 vUv; flat varying float vL; void main(){ gl_FragColor=vec4(1.); }', colorWrite: false, side: THREE.DoubleSide });
 }
 

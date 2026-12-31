@@ -69,7 +69,7 @@ export class ViewModel {
     const r = E(lerp(0.092, 0, a) + rise * lerp(0.075, 0.018, a) - this.sy * h * 0.9 + b2 * 0.0035 * am - ld * 0.10 * h + by * 1.2, lerp(0.150, 0, a) + ry * 0.03 * (h * 0.8 + 0.2) + this.sx * h + dx * 2 + bx * 1.1, lerp(-0.055, 0, a) - this.roll * h + this.sx * 0.7 + rz * 0.035 + Math.sin(B) * 0.018 * k * run + this.crouch * -0.10 * h);
     // sprint carry, hook clearance, wall-glide lean
     const q = this.spr, sw = Math.sin(B) * this.bk * q, ud = Math.cos(B * 2 - 0.5) * this.bk * q; p.x += sw * 0.020 - q * 0.012; p.y += ud * 0.011; p.z += Math.sin(B * 2) * 0.008 * q; r.x += ud * 0.045 + pant * 0.004; r.y += sw * 0.075; r.z += sw * 0.085;
-    p.x += q * 0.02 + this.hook * 0.03; p.y += -this.spr * 0.045 - this.hook * 0.015 - this.hide * 0.45; p.z += this.spr * 0.045; r.y += this.spr * 0.66; r.x -= this.spr * 0.24; r.z += this.spr * 0.24 + this.gl * this.gside * -0.16 * h;
+    p.x += q * 0.012 + this.hook * 0.03; p.y += this.spr * 0.002 - this.hook * 0.015 - this.hide * 0.45; p.z += this.spr * 0.045; r.y += this.spr * 0.74; r.x += this.spr * 0.13; r.z += this.spr * 0.40 + this.gl * this.gside * -0.16 * h;
     // while reloading the gun comes up and in, muzzle high, so that the well faces the player
     p.x = lerp(p.x, 0.120, rl); p.y = lerp(p.y, -0.165, rl); p.z = lerp(p.z, -0.375, rl); r.x = lerp(r.x, 0.30, rl); r.y = lerp(r.y, 0.24, rl); r.z = lerp(r.z, -0.10, rl);
     const gun = this.gun.makeRotationFromEuler(r).setPosition(p); if (D) gun.multiply(_m.compose(P[0], Qn[0], ONE)); const m = this.m; m[GUN].copy(gun);

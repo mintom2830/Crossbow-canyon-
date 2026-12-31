@@ -22,19 +22,21 @@ Open http://localhost:8080. There is no build step and nothing to install.
 | Crouch | C | down arrow | right stick click or D-pad down |
 | Reload, pause | R, Esc | reload, pause | X, Menu |
 
-A phone held upright turns the game sideways by itself. Settings has graphics levels, look speed, view angle, volume, motion blur, camera shake and aim assist. On "Automatic" the game holds the frame rate by lowering its resolution first, then dropping effects one at a time, and starts one level lower next time if it had to.
+A phone held upright turns the game sideways by itself. Settings has graphics levels, look speed, view angle, volume, motion blur, camera shake and aim assist. On "Automatic" the game times a few frames behind the loading screen to pick a level for the device, then holds the frame rate while you play by lowering its resolution first and dropping effects after that. Running straight ahead turns into a sprint, and an empty gun reloads, by themselves.
 
 ## Graphics levels
 
 | | Low | Medium | High | Ultra |
 |---|---|---|---|---|
-| Tallest picture | 560 | 720 | 1080 | 1620 lines |
+| Scene, finished picture (lines) | 600, 760 | 820, 1000 | 1080, 1300 | 1620, 2160 |
 | Sun shadow map | 2048 | 2048 | 4096 | 8192 |
-| Surface textures | 512 | 512 | 1024 | 1024 |
-| Relief (displacement) | off | off | 12 steps | 24 steps |
-| Ambient occlusion, contact shadows, motion blur | off | on | on | on |
+| Surface textures | 512 | 768 | 1024 | 1024 |
+| Relief (displacement) | off | off | 8 steps | 16 steps |
+| Ambient occlusion, contact shadows | off | on | on | on |
 | Screen-space reflections, sunlit haze | off | off | on | on |
-| Anti-aliasing | FXAA | 4x MSAA | 4x MSAA | 4x MSAA |
+| Anti-aliasing | FXAA | FXAA | 4x MSAA | 4x MSAA |
+
+The scene is scaled up to the finished picture with a sharpening step, so a lower scene resolution does not look blurred. Motion blur is off unless it is switched on in Settings.
 
 All levels share the scanned materials, baked bounce light, eye adaptation and filmic tone mapping. The map is split into blocks that are skipped when out of view, and thin trim is left out with distance.
 
@@ -46,7 +48,7 @@ Plays the real game in headless Chromium (needs Playwright) and checks movement,
 
 ## Code
 
-`src/town.js` builds the map, `render.js` draws it, `physics.js` and `destruct.js` handle collision and breaking, `player.js`, `bots.js` and `combat.js` the fight, `game.js` the match rules, `hud.js` the display, `audio.js` the recorded sound with distance, echo and walls in the way, `life.js` birds and dust, `viewmodel.js` the arms and gun, `stage.js` loads and assembles everything. `tools/` holds the scripts that packed the assets. Hero, team and tuning values are in `src/core.js`.
+`src/town.js` builds the map, `render.js` draws it, `physics.js` and `destruct.js` handle collision and breaking, `player.js`, `bots.js` and `combat.js` the fight, `game.js` the match rules, `hud.js` the display, `audio.js` the recorded sound with distance, echo and walls in the way, `life.js` birds and dust, `viewmodel.js` the arms and gun, `character.js` and `gait.js` the soldiers and their recorded strides, `gi-solve.js` the bounced light (worked out by a helper thread, `gi-worker.js`, after a house falls), `stage.js` loads and assembles everything. `tools/` holds the scripts that packed the assets. Hero, team and tuning values are in `src/core.js`.
 
 ## Credits
 
@@ -64,6 +66,7 @@ Plays the real game in headless Chromium (needs Playwright) and checks movement,
   - Street lamp: [Victorian Street Lantern](https://sketchfab.com/3d-models/victorian-street-lantern-4c23a8c8d15c45118c4879e3712eb5b7) by Shaddy
   - Bench: [Bench Wooden 01](https://sketchfab.com/3d-models/bench-wooden-01-1400c9340d5049589deb43601462ac55) by randombug
   - Bicycle: [Rusty Bicycle](https://sketchfab.com/3d-models/rusty-bicycle-08d23d386ea54399bf56e5f01a392674) by Piotr "Pjot" Dyderski
+- Walking, jogging and running: averaged from recordings in the [Carnegie Mellon University motion capture database](https://mocap.cs.cmu.edu), by way of the [CMU-Mocap-SOMA](https://huggingface.co/datasets/kakakim/CMU-Mocap-SOMA) conversion. The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. The flat-out sprint is the fastest recording with a longer reach and more lean.
 - Sounds: recordings from [Freesound](https://freesound.org) by way of FSD50K, all CC0: Adam_N, Anthousai, BMacZero, BeeProductive, Brokenphono, Cribbler, Frankie01234, IJerry2595I, KieranKeegan, Marregheriti, RutgerMuller, SamsterBirdies, SuperPhat, Unopiate, Yoyodaman234, akennedybrewer, benjaminharveydesign, bolkmar, callumgrgbrrgbrvb, creapersound, dADDoiT, danhelbling, deathnsorrow, klangfabrik, ldezem, michorvath, minian89, moosegravy, northern87, samueljustice00, thearxx08
 - The gun was modelled for this game.
 - [three.js](https://threejs.org), MIT, licence in `vendor/`
