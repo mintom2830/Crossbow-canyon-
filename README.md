@@ -4,9 +4,30 @@ It about towel defense
 
 ## Acqua Alta
 
-A speedboat chase that runs in the browser. Outrun the police launches, shove
-them into walls and other boats, and jump the iron bridges. There are five
-places to race through and six boats to drive.
+A speedboat chase that runs in the browser. Run from the police down three
+lanes of water until they catch you, or pick one of five other games. There are
+ten places to race through and six boats to drive.
+
+### The games
+
+Pick one on the title screen. The game remembers your choice and keeps a best
+score for each.
+
+| Game | What you do |
+|---|---|
+| Escape | Change lane, hop over barriers and duck under beams. Drive over water buses, take ramps over bridges, collect coins and power-ups. One hit brings the police close, a second ends the run |
+| Free chase | The original game: steer freely, sink police launches, jump the iron bridges |
+| Boat race | Beat five rivals to the finish line |
+| Smugglers | Ram the fast boat until it stops, before the time runs out |
+| Rescue | Follow the orange smoke and pick people out of the water |
+| Slalom | Steer between the red and green buoys to win more time |
+
+In Escape, coins are saved between runs and can pay the fine to go on from
+where you were caught. Finishing three jobs raises the score for good.
+
+Surprises interrupt Escape and Free chase: storms, helicopter raids and gold
+rushes everywhere, roadblocks and smugglers in Free chase, falling rocks or ice
+in the temple and the fjord, and fireworks at night.
 
 ### Play it
 
@@ -19,6 +40,16 @@ python3 -m http.server 8000
 ```
 
 Then visit http://localhost:8000. It needs a browser with WebGL 2.
+
+In Escape:
+
+| | Phone | Keyboard | Gamepad |
+|---|---|---|---|
+| Change lane | Swipe left or right | Left and right arrows, or A and D | D-pad or left stick |
+| Hop | Swipe up | Up arrow, W or Space | Up or A |
+| Duck | Swipe down | Down arrow or S | Down or B |
+
+In every other game:
 
 | | Phone | Keyboard | Gamepad |
 |---|---|---|---|
@@ -55,6 +86,11 @@ Tap a picture on the title screen. The game remembers your choice.
 | Carnival night | Venice after dark, with string lights, lit windows, masks and confetti |
 | Amsterdam | Brick gables, bare trees and bicycles in falling snow |
 | Floating market | Wooden stilt houses, palms, lanterns and fruit boats |
+| Santorini | White houses, blue domes and windmills in bright sun |
+| London docks | Brick wharves, red phone boxes and a clock tower in the rain |
+| Neon Osaka | Towers of neon signs, lanterns and cherry petals at night |
+| Lost temple | Stone faces, rope bridges, giant trees and waterfalls |
+| Northern lights | A snowy fjord with wooden cabins under green skies |
 
 Each place is one entry in the `MAPS` list in `js/towns.js`.
 
@@ -77,10 +113,14 @@ and their movements come from files in `assets/`. Every sound is generated.
 |---|---|
 | `js/main.js` | Start-up, menu, settings and the frame loop |
 | `js/game.js` | Boat handling, floating, damage, police, traffic, pickups, scoring |
+| `js/escape.js`, `js/coins.js` | The endless escape: lanes, obstacles, coins, power-ups, jobs |
+| `js/events.js` | Race, smugglers, rescue, slalom, and the surprises |
+| `js/plays.js`, `js/save.js` | The list of games, best scores and saved choices |
 | `js/camera.js` | Chase, jump, takedown and menu cameras |
 | `js/track.js`, `js/city.js` | The canal, and the city blocks that stream in along it |
 | `js/facade.js`, `js/props.js` | House fronts, bridges, cafes, laundry, plants |
-| `js/towns.js`, `js/weather.js` | The five places, snow and confetti |
+| `js/towns.js`, `js/places.js` | The ten places and what is built in each |
+| `js/weather.js` | Rain, snow, confetti, petals and leaves |
 | `js/crowd.js`, `js/props3d.js` | The people, how they move, and what they wear and carry |
 | `js/fleet.js` | The six boats you can drive, and how each one handles |
 | `js/boatkit.js` | Shared parts for boats: hulls, rails, seats, engines, lettering |
@@ -101,3 +141,5 @@ and their movements come from files in `assets/`. Every sound is generated.
 - Surfaces and skies: [Poly Haven](https://polyhaven.com) (CC0).
 - `vendor/` holds [three.js](https://threejs.org) (MIT licence). `fonts/` holds
   Yesteryear and Barlow Condensed (SIL Open Font License).
+- The neon signs in Osaka are lettered in Dela Gothic One (SIL Open Font
+  License).
