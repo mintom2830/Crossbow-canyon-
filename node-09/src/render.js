@@ -68,6 +68,9 @@ void main(){ vec3 p=position, n=normal; vT=vec4(tint.rgb*tint.rgb,tint.a); vM=ma
   vP=w.xyz; vN=n; gl_Position=projectionMatrix*viewMatrix*w; }
 `;
 const FRAG = /* glsl */`
+#if defined(STATIC) && !defined(MODEL)
+#define WORLD
+#endif
 uniform highp sampler2DArray tAlb,tNrm; uniform sampler2D tPaint; varying vec3 vP,vN; varying vec2 vUv; varying vec4 vT; flat varying vec4 vM;
 #ifdef MODEL
 uniform highp sampler2DArray tMA,tMN;
@@ -85,7 +88,7 @@ void main(){ float ly=vM.x; vec3 N=normalize(vN);
   vec3 dx=dFdx(vP),dy=dFdy(vP); vec2 ux=dFdx(vUv),uy=dFdy(vUv); vec3 px=cross(dy,N),py=cross(N,dx); float det=dot(dx,px); vec3 T=px*ux.x+py*uy.x, Bt=px*ux.y+py*uy.y;
   vec3 V=uCam-vP; float dist=length(V); V/=dist; vec2 uv=vUv; float psh=1.;
   float dk=abs(det)<1e-12?0.:1./det; vec3 gu=T*dk, gv=Bt*dk;
-#if defined(STATIC) && HQ && !defined(LEAF)
+#if defined(WORLD) && HQ && !defined(LEAF)
   float pd=relief(ly)*smoothstep(26.,9.,dist);
   if(pd>.0008&&dk!=0.){ float nv=max(dot(V,N),.16); vec2 dv=-vec2(dot(V,gu),dot(V,gv))/nv*pd; float n=mix(float(POM),6.,clamp(dot(V,N),0.,1.)), st=1./n, z=1., h=textureGrad(tAlb,vec3(uv,ly),ux,uy).a, ph=h, pz=1.; vec2 d=dv*st;
     for(int i=0;i<POM;i++){ if(h>=z) break; ph=h; pz=z; z-=st; uv+=d; h=textureGrad(tAlb,vec3(uv,ly),ux,uy).a; }
@@ -104,7 +107,7 @@ void main(){ float ly=vM.x; vec3 N=normalize(vN);
   float cav=.55+.45*vT.a; vec3 c=alb*(uSunC*sh*(wr*.82+tr*vec3(1.1,1.15,.45))+E*cav*1.05)+uSunC*sh*pow(max(dot(n,H),0.),28.)*.045*max(nl,0.)+skyCol(reflect(-V,n),5.)*.025*cav;
   gl_FragColor=vec4(fog(c,vP),clamp(al,0.,1.)); }
 #else
-#ifdef STATIC
+#ifdef WORLD
   float wall=1.-smoothstep(.35,.6,abs(N.y)), wet=vP.y<-.05?9.:0.; float big=texture(tAlb,vec3(vP.xz*.019+vP.y*.012,17.)).a, mid=texture(tAlb,vec3(vP.xz*.11+vP.y*.09+.3,17.)).a;
   float hc=dot(vP.xz,normalize(vec2(-N.z,N.x)+1e-4)); float st=texture(tAlb,vec3(hc*.052,vP.y*.016+hc*.002,0.)).g; vec3 rel=vec3(0.);
   if(ly<.5){ // limewash: sun-bleached patches, then flaking down to the render, brick or rubble behind it
@@ -119,12 +122,12 @@ void main(){ float ly=vM.x; vec3 N=normalize(vN);
   alb*=1.-vT.a*.85; ao*=1.-vT.a*.5;
 #endif
   vec3 n=normalize(sT*nm.x+sB*nm.y+N*sqrt(max(.04,1.-dot(nm,nm)))
-#ifdef STATIC
+#ifdef WORLD
     +rel
 #endif
   );
   { vec3 fw=fwidth(n); rough=sqrt(min(1.,rough*rough+min(dot(fw,fw)*.22,.16))); }
-#ifdef STATIC
+#ifdef WORLD
   if(ly>12.5&&ly<13.5){ // window: old glass in front of a furnished room, solved by tracing the room box
     vec2 sz=1./max(vec2(length(gu),length(gv)),vec2(.05)); vec3 id=sqrt(vT.rgb); vec3 o=vec3(vUv*sz,0.), d=vec3(dot(-V,normalize(gu)),dot(-V,normalize(gv)),max(dot(V,N),.02)); d.xy+=vec2(1e-4); vec3 lo=vec3(-.5-1.4*id.r,-.92,0.), hi=vec3(sz.x+.5+1.4*(1.-id.r),sz.y+.7,2.6+1.6*id.g); vec3 t3=(mix(lo,hi,step(0.,d))-o)/d; float t=min(min(t3.x,t3.y),t3.z); vec3 h=o+d*t, q=(h-lo)/(hi-lo); vec3 rc;
     if(t==t3.z) rc=pow(texture(tAlb,vec3(id.b>.5?1.-q.x:q.x,q.y,13.)).rgb,vec3(2.)); else if(t==t3.y) rc=d.y>0.?vec3(.45,.43,.39):pow(texture(tAlb,vec3(h.xz*.6,6.)).rgb,vec3(2.))*.55; else rc=pow(texture(tAlb,vec3(h.zy*.3,0.)).rgb,vec3(2.))*mix(vec3(.42,.36,.27),vec3(.30,.36,.34),id.b)*.8;

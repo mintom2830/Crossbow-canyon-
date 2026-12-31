@@ -2,7 +2,7 @@
 // houses come down when enough of them is gone.
 import { THREE, L, W, rr, R, pick, bus, clamp, rng, hex } from './core.js';
 import { Geo } from './geo.js';
-import { LEAFG } from './town.js';
+import { LEAFG, PROPG } from './town.js';
 import { worldMaterial, depthMaterial } from './render.js';
 
 const _v = new THREE.Vector3();
@@ -15,10 +15,11 @@ export class Destruct {
     g.set(L.RUBBLE, [0.9, 0.82, 0.72]); g.lathe([[5.6, 0], [4, 0.75], [2, 1.15], [0.01, 1.25]], 18); this.pile = g.build();
   }
   _hide(k, i0, i1) { const a = this.idx[k]; a.array.fill(0, i0, i1); a.addUpdateRange(i0, i1 - i0); a.needsUpdate = true; }
-  hide(p) { if (p.i1 > p.i0) this._hide(p.g, p.i0, p.i1); if (p.lg >= 0) this._hide(p.lg, p.l0, p.l1); }
+  hide(p) { for (const [k, i0, i1] of p.rs) this._hide(k, i0, i1); }
+  _solid(p, on) { for (const b of p.brushes || [p.brush]) on ? this.w.restore(b) : this.w.remove(b); }
   damage(p, dmg, dir, by) { if (!p || p.id === undefined || !p.alive || p.kind === 'heal' || p.door) return false; p.hp -= dmg; if (p.hp <= 0) { this.break(p, dir, 1, by); return true; } return false; }
   break(p, dir, force = 1, by) {
-    if (!p.alive) return; p.alive = false; this.hide(p); this.w.remove(p.brush); this.fx.dec.drop(p.id); this.S.R.dirty = true; const fx = this.fx, c = p.c, d = dir || _v.set(0, 0, 0), tx = p.nz ?? 0, tz = -(p.nx ?? 0), w = p.w || 1, h = p.h || 1, sp = 4.5 * force, D = fx.d;
+    if (!p.alive) return; p.alive = false; this.hide(p); this._solid(p, false); this.fx.dec.drop(p.id); this.S.R.dirty = true; const fx = this.fx, c = p.c, d = dir || _v.set(0, 0, 0), tx = p.nz ?? 0, tz = -(p.nx ?? 0), w = p.w || 1, h = p.h || 1, sp = 4.5 * force, D = fx.d;
     const at = () => { const u = rr(-0.5, 0.5) * w, v = rr(-0.5, 0.5) * h; return p.nx || p.nz ? [c.x + tx * u, c.y + v, c.z + tz * u] : [c.x + u * 0.7, c.y + rr(-0.3, 0.3) * Math.min(h, 1.5), c.z + rr(-0.5, 0.5) * w * 0.7]; };
     const put = (k, sx, sy, sz, tint, layer, s = 1) => { const q = at(); D.add(k, ...q, sx, sy, sz, d.x * sp * rr(0.3, 1.4) * s + rr(-2, 2), d.y * sp + rr(0, 4.2) * s, d.z * sp * rr(0.3, 1.4) * s + rr(-2, 2), 9, tint, layer); };
     if (p.kind === 'wall') { const n = p.hp < -900 ? 6 : 13; for (let i = 0; i < n; i++) { const s = rr(0.16, 0.62), m = R(); if (m < 0.42) put(2, s, s * rr(0.7, 1), 0.2, p.tint, p.layer); else put(0, s, s * rr(0.5, 0.9), s * rr(0.5, 0.9), m < 0.75 ? [1, 0.95, 0.88] : [1, 1, 1], m < 0.75 ? L.RUBBLE : L.BRICK); } if (p.win) { for (let i = 0; i < 3; i++) put(1, 0.5, rr(0.4, 1.2), 0.05, [0.35, 0.45, 0.38], L.SHUTTER, 1.4); for (let i = 0; i < 10; i++) { const q = at(); fx.p.add(1, ...q, d.x * sp + rr(-3, 3), rr(0, 4), d.z * sp + rr(-3, 3), rr(0.4, 0.9), 0.02, 0.015, 2.4, 2.7, 3, 1, 12, 0.3); } } fx.dust(c.x, c.y, c.z, 6, w * 0.4, 2.4 * force, 1.7, p.tint, d); }
@@ -45,8 +46,8 @@ export class Destruct {
     for (const p of B.pieces) { if (!p.alive) continue; let gone = false; if (p.kind === 'wall' && p.floor > 0 && !p.gable) gone = !ok(p.side, p.bay, p.floor - 1, p.nb) && !ok(p.side, p.bay - 1, p.floor, p.nb) && !ok(p.side, p.bay + 1, p.floor, p.nb); else if (p.kind === 'roof') { const s = p.side > 0 ? 0 : 2, i = s ? p.nb - 1 - p.bay : p.bay; const w0 = walls.filter(q => q.side === s && q.floor === B.floors - 1), q = w0[Math.min(w0.length - 1, Math.floor(i / p.nb * w0.length))]; gone = q && !q.alive && R() < 0.8; } else if (p.kind === 'chimney' || (p.kind === 'soft' && p.floor)) gone = B.broken > 6 && B.pieces.some(q => q.kind === 'roof' && !q.alive && q.c.distanceToSquared(p.c) < 6); if (gone) this.queue.push([rr(0.1, 0.45), p, new THREE.Vector3(0, -0.6, 0), 0.4]); }
   }
   collapse(B) {
-    if (!B.alive) return; B.alive = false; const fx = this.fx, by = {}; for (const p of B.pieces) { if (!p.alive) continue; (by[p.g] ||= []).push([p, p.i0, p.i1]); if (p.lg >= 0) (by[p.lg] ||= []).push([p, p.l0, p.l1]); }
-    const grp = new THREE.Group(), sg = new THREE.Group(); grp.position.set(B.x, 0, B.z); for (const k in by) { const a = this.idx[k], out = []; for (const [, i0, i1] of by[k]) for (let i = i0; i < i1; i++) out.push(a.array[i]); const src = this.S.meshes[k].geometry, g = new THREE.BufferGeometry(); for (const n in src.attributes) g.setAttribute(n, src.attributes[n]); g.setIndex(new THREE.BufferAttribute(new Uint32Array(out), 1)); const leaf = +k >= LEAFG, m = new THREE.Mesh(g, leaf ? this.S.leafMat : this.S.mat), d = new THREE.Mesh(g, leaf ? this.S.leafDm : this.dm); m.frustumCulled = d.frustumCulled = false; m.position.set(-B.x, 0, -B.z); d.position.copy(m.position); grp.add(m); sg.add(d); }
+    if (!B.alive) return; B.alive = false; const fx = this.fx, by = {}; for (const p of B.pieces) { if (!p.alive) continue; for (const [k, i0, i1] of p.rs) (by[k] ||= []).push([p, i0, i1]); }
+    const grp = new THREE.Group(), sg = new THREE.Group(); grp.position.set(B.x, 0, B.z); for (const k in by) { const a = this.idx[k], out = []; for (const [, i0, i1] of by[k]) for (let i = i0; i < i1; i++) out.push(a.array[i]); const src = this.S.meshes[k].geometry, g = new THREE.BufferGeometry(); for (const n in src.attributes) g.setAttribute(n, src.attributes[n]); g.setIndex(new THREE.BufferAttribute(new Uint32Array(out), 1)); const m = new THREE.Mesh(g, this.S.meshes[k].material), d = new THREE.Mesh(g, +k >= LEAFG && +k < PROPG ? this.S.leafDm : this.dm); m.frustumCulled = d.frustumCulled = false; m.position.set(-B.x, 0, -B.z); d.position.copy(m.position); grp.add(m); sg.add(d); }
     for (const p of B.pieces) if (p.alive) { p.alive = false; this.w.remove(p.brush); this.hide(p); fx.dec.drop(p.id); }
     this.S.R.scene.add(grp); this.S.R.sDyn.add(sg); const a = R() * 6.28; this.falling.push({ B, grp, sg, t: 0, ax: Math.cos(a) * rr(0.05, 0.16), az: Math.sin(a) * rr(0.05, 0.16), next: 0, y: 0 }); this.S.R.dirty = true; bus.emit('collapse', B, B.by);
     const it = this.S.gi.items[B.gi]; it.on = false; this.S.gi.request();
@@ -68,6 +69,6 @@ export class Destruct {
   }
   reset() {
     this.queue.length = 0; this.hot.clear(); for (const f of this.falling) { this.S.R.scene.remove(f.grp); this.S.R.sDyn.remove(f.sg); } this.falling.length = 0; for (const p of this.piles) { this.S.R.scene.remove(p.m); this.S.R.sStatic.remove(p.d); this.w.remove(p.br); } this.piles.length = 0; let gi = false;
-    this.idx.forEach((a, i) => { if (a) { a.array.set(this.orig[i]); a.clearUpdateRanges(); a.needsUpdate = true; } }); for (const p of this.town.pieces) { p.alive = true; p.hp = p.max; this.w.restore(p.brush); } for (const B of this.town.houses) { if (!B.alive) gi = true; B.alive = true; B.broken = 0; B.by = null; const it = this.S.gi.items[B.gi]; it.on = true; } if (gi) this.S.gi.request(); this.fx.dec.clear(); for (const b of this.fx.d.b) b.on = false; this.S.R.dirty = true;
+    this.idx.forEach((a, i) => { if (a) { a.array.set(this.orig[i]); a.clearUpdateRanges(); a.needsUpdate = true; } }); for (const p of this.town.pieces) { p.alive = true; p.hp = p.max; this._solid(p, true); } for (const B of this.town.houses) { if (!B.alive) gi = true; B.alive = true; B.broken = 0; B.by = null; const it = this.S.gi.items[B.gi]; it.on = true; } if (gi) this.S.gi.request(); this.fx.dec.clear(); for (const b of this.fx.d.b) b.on = false; this.S.R.dirty = true;
   }
 }

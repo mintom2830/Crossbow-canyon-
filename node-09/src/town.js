@@ -2,25 +2,30 @@
 // (wall bays, floors, roof sections) so any part can be blown out; see destruct.js.
 import { THREE, L, W, TAU, rng, hex, TILE, clamp } from './core.js';
 import { Geo } from './geo.js';
+import { HOUSES, CRATES, BARRELS, LAMPS } from './layout.js';
 
 const FH = 3.15, GF = 3.7, TH = 0.28; // floor height, ground floor height, wall thickness
 const PAINT = [0xd9c08a, 0xd9c08a, 0xe2cfa2, 0xcfae74, 0xd8c49a, 0xe0d2b4, 0xc9b48c, 0xd98848, 0xd07a3c, 0xdc9a5c, 0xa8372a, 0xb0442f, 0xc98a70, 0xd6b69a].map(hex);
 const SHUT = [0x1f4a3a, 0x1f4a3a, 0x24523f, 0x2b4f42, 0x1c3f36, 0x3a5a4a, 0x54422f, 0x4d5f66].map(hex);
 const TRIM = [0.62, 0.55, 0.44], STONE = [0.92, 0.88, 0.80], WHITE = [0.86, 0.84, 0.80], DARKW = hex(0x6b4a30), IRON = [0.030, 0.030, 0.032], LEAF = [[0.60, 0.52, 0.42], [0.50, 0.47, 0.36], [0.72, 0.62, 0.52]], TERRA = hex(0xb0623c);
-export const LEAFG = 40; // geometry groups from here on hold cut-out foliage
+export const LEAFG = 40, PROPG = 80; // geometry groups from 40 on hold cut-out foliage, from 80 on the textured models
 const SM = L.STUCCO; const sm = (t, k = 1) => [t[0] * 0.66 * k, t[1] * 0.60 * k, t[2] * 0.52 * k]; // dressed limestone: smooth, chipped at the edges
 // sun-faded paint: pull towards its own grey
 const dull = (c, k) => { const l = c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11; return c.map(v => Math.min(1, (l + (v - l) * 0.86) * k)); };
 const STRIPE = [[hex(0xb02a24), WHITE], [hex(0xb02a24), WHITE], [hex(0xd9cfb8), hex(0xcfc4aa)], [hex(0x2f5f4a), WHITE]];
 
 export class Town {
-  constructor(world, gi) {
-    this.w = world; this.gi = gi; this.rnd = rng(20090); this.geos = []; this.pieces = []; this.houses = []; this.anchors = []; this.perches = []; this.cans = []; this.map = [];
+  constructor(world, gi, props) {
+    this.w = world; this.props = props; this.gi = gi; this.rnd = rng(20090); this.geos = []; this.pieces = []; this.houses = []; this.anchors = []; this.perches = []; this.cans = []; this.map = [];
     this.m0 = new THREE.Matrix4(); this.build();
   }
   geo(x, z) { const a = Math.floor(((Math.atan2(z, x) + TAU) % TAU) / TAU * 8) % 8, r = Math.hypot(x, z) < 46 ? 0 : 1; return this._g(a + r * 8); }
   _g(i) { return this.geos[i] ||= new Geo(i >= LEAFG ? 6000 : 60000); }
   leafOf(g) { return this._g(LEAFG + this.geos.indexOf(g)); }
+  // stamp a packed model at the current transform; models without their own photo use world materials
+  model(g, name, k = 1, tint = [1, 1, 1], o = {}) { const m = this.props[name], q = m.mats ? g : this._g(PROPG + this.geos.indexOf(g)), keep = q.m; q.m = g.m; if (m.mats) q.set(L.PLAIN, tint); else q.set(0, tint, { rough: 0.5, ...o }); q.add(m, k, m.mats ? i => (m.mats[i] === 'iron' ? [L.PLAIN, [0.05, 0.05, 0.052], 0.5, 0.6] : [L.WOOD, [0.62, 0.46, 0.33], 0.45, 0]) : null); q.m = keep; }
+  // solid boxes that follow a model's silhouette, column by column
+  modelBrush(g, name, k, nx, nz, ref) { const m = this.props[name], P = m.P, [sx, , sz] = m.size, top = new Float32Array(nx * nz); for (let i = 0; i < m.n; i++) { const a = clamp(Math.floor((P[i * 3] / sx + 0.5) * nx), 0, nx - 1), b = clamp(Math.floor((P[i * 3 + 2] / sz + 0.5) * nz), 0, nz - 1); top[a + b * nx] = Math.max(top[a + b * nx], P[i * 3 + 1]); } const out = []; for (let a = 0; a < nx; a++) for (let b = 0; b < nz; b++) { const h = top[a + b * nx] * k; if (h > 0.1) out.push(this.brush(g, ((a + 0.5) / nx - 0.5) * sx * k, h / 2, ((b + 0.5) / nz - 0.5) * sz * k, sx * k / nx, h, sz * k / nz, ref)); } return out; }
   // one double-sided cut-out card. n is the way the clump faces, so whole bushes shade as volumes
   card(g, x, y, z, n, size, layer, tint, o = {}) {
     const r = this.rnd, q = this.leafOf(g), P = this.wp(g, x, y, z), N = new THREE.Vector3(...n).transformDirection(g.m), F = o.face ? new THREE.Vector3(...o.face).transformDirection(g.m) : N.clone().add(new THREE.Vector3(r.r(-0.7, 0.7), r.r(-0.5, 0.5), r.r(-0.7, 0.7))).normalize();
@@ -31,7 +36,8 @@ export class Town {
   }
   // record the triangles emitted by fn as one destructible piece
   piece(g, kind, o, fn) {
-    const gi = this.geos.indexOf(g), i0 = g.ni, l0 = this.geos[LEAFG + gi]?.ni ?? 0; fn(); const lf = this.geos[LEAFG + gi], p = { id: this.pieces.length, kind, g: gi, i0, i1: g.ni, lg: lf && lf.ni > l0 ? LEAFG + gi : -1, l0, l1: lf?.ni ?? 0, brush: -1, hp: 100, alive: true, tint: g.tint.slice(), ...o }; p.max = p.hp; this.pieces.push(p); return p;
+    const gi = this.geos.indexOf(g), at = [0, LEAFG, PROPG].map(o => this.geos[gi + o]?.ni ?? 0); fn(); const rs = []; [0, LEAFG, PROPG].forEach((o, i) => { const n = this.geos[gi + o]?.ni ?? 0; if (n > at[i]) rs.push([gi + o, at[i], n]); });
+    const p = { id: this.pieces.length, kind, rs, brush: -1, hp: 100, alive: true, tint: g.tint.slice(), ...o }; p.max = p.hp; this.pieces.push(p); return p;
   }
   wp(g, x, y, z) { return new THREE.Vector3(x, y, z).applyMatrix4(g.m); }
   // brush from a local box under the geo's current matrix (rotation about y, optional pitch)
@@ -49,32 +55,11 @@ export class Town {
   }
 
   // ------------------------------------------------------------------ houses
-  houseLayout() {
-    const r = this.rnd, streets = [-Math.PI / 2, -2.42, Math.PI, 0.02, -0.72], S = { stone: 0 };
-    const nearStreet = (a, rad, pad) => streets.some(s => { let d = Math.abs(a - s) % TAU; if (d > Math.PI) d = TAU - d; return d < Math.PI / 2 && Math.sin(d) * rad < pad; });
-    const bad = (x, z, yaw, w, d) => {
-      const c = Math.cos(yaw), s = Math.sin(yaw);
-      for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 1], [0, -1], [0, 0]]) { const lx = a * w / 2, lz = b * d / 2, X = x + lx * c + lz * s, Z = z - lx * s + lz * c; if (Math.abs(Z - W.canalZ) < 9.2 || Math.hypot(X, Z) > 74.5 || Math.hypot(X - W.bell.x, Z - W.bell.z) < 7.6 || Math.hypot(X - W.market.x, Z - W.market.z) < 6.6) return true; }
-      return false;
-    };
-    const ring = (r0, r1, face, fl, minW, maxW, pad) => {
-      const d = r1 - r0, mid = (r0 + r1) / 2; let a = r.r(0, 0.2); const end = a + TAU;
-      while (a < end) {
-        const w = r.r(minW, maxW), da = (w + 0.1) / (r0 + (face > 0 ? 1.5 : 0)), am = a + da / 2; a += da; if (am > end - da * 0.4) break;
-        const x = Math.cos(am) * mid, z = Math.sin(am) * mid, yaw = Math.atan2(face * Math.cos(am), face * Math.sin(am));
-        if (nearStreet(am, mid, pad + w * 0.42) || (z > 18 && z < 40) || bad(x, z, yaw, w, d)) { a -= da * 0.72; continue; }
-        if (z > 38) continue; this.house(x, z, yaw, w, d, r.i(fl[0], fl[1]));
-      }
-    };
-    ring(16.6, 25.4, -1, [2, 4], 6.6, 9.6, 3.4); ring(30, 39, -1, [2, 4], 6.8, 10, 2.9); ring(39.3, 48, 1, [3, 5], 7, 10, 2.9); ring(52.4, 61, -1, [2, 5], 7, 11, 3); ring(61.3, 69, 1, [3, 6], 7, 11, 3);
-    // south bank: straight rows along the canal
-    const row = (z, face, fl, xs) => { let x = -xs; while (x < xs) { const w = r.r(6.4, 9.4), cx = x + w / 2; x += w + (r.chance(0.12) ? 2.6 : 0.06); if (Math.abs(cx) < w / 2 + 3.2) { x = Math.max(x, 3.3); if (cx < 0) x = 3.3; continue; } const d = r.r(8, 9); if (bad(cx, z, face > 0 ? 0 : Math.PI, w, d)) continue; this.house(cx, z, face > 0 ? 0 : Math.PI, w, d, r.i(fl[0], fl[1])); } };
-    row(44, -1, [2, 4], 62); row(56.5, 1, [2, 5], 50); row(65.4, -1, [3, 5], 36);
-  }
+  houseLayout() { for (const h of HOUSES) this.house(...h); }
 
-  house(x, z, yaw, w, d, floors) {
+  house(x, z, yaw, w, d, floors, flat) {
     const r = this.rnd, g = this.geo(x, z), stone = r.chance(0.27), col = stone ? STONE.map(c => c * r.r(0.86, 1)) : dull(r.pick(PAINT), r.r(0.92, 1.1)), layer = stone ? (r.chance(0.7) ? L.FIELD : L.ASHLAR) : L.STUCCO, wear = r.pick([22, 32, 40, 46, 52]) + (r.chance(0.35) ? 100 : 0), shut = r.pick(SHUT), H = GF + (floors - 1) * FH;
-    const roof = floors >= 3 && r.chance(0.2) ? 'flat' : r.chance(0.07) ? 'flat' : 'gable';
+    const roof = flat ? 'flat' : 'gable';
     const B = { id: this.houses.length, x, z, yaw, w, d, floors, H, col, layer, pieces: [], alive: true, broken: 0, r: Math.hypot(w, d) / 2, roof, wear: stone ? 0 : wear }; this.houses.push(B);
     B.gi = this.gi.add(x, H / 2, z, w, H, d, yaw, col.map(c => c * (stone ? 0.44 : 0.72)));
     this.map.push({ x, z, yaw, w, d, h: H, t: 'h', B });
@@ -236,7 +221,7 @@ export class Town {
   plaza() {
     // the node itself is paint on the paving (see game.js); here: a drain ring and the bollards
     const g = this._g(17), seg = 96, r = this.rnd; g.set(L.COBBLE, [0.85, 0.82, 0.78]); for (let i = 0; i < seg; i++) { const a = i / seg * TAU, b = (i + 1) / seg * TAU, P = [[14.6, a], [15.15, a], [15.15, b], [14.6, b]]; g.poly(P.map(([q, t]) => [Math.cos(t) * q, 0.004, -Math.sin(t) * q]), P.map(([q, t]) => [t * 15 / 1.5, q / 1.5])); }
-    for (let i = 0; i < 8; i++) { const a = (i + 0.5) / 8 * TAU, x = Math.cos(a) * 9.4, z = -Math.sin(a) * 9.4; const p = this.piece(g, 'post', { c: new THREE.Vector3(x, 0.5, z), nx: 0, nz: 0, w: 0.34, h: 0.95, hp: 60, tint: STONE, layer: SM }, () => { g.push(x, 0, z, r.r(0, 6), r.r(-0.02, 0.02), r.r(-0.02, 0.02)); g.set(SM, sm(STONE), { rough: 0.62, glow: 38 }); g.lathe([[0.2, 0], [0.2, 0.10], [0.165, 0.14], [0.155, 0.62], [0.150, 0.74], [0.185, 0.77], [0.185, 0.84], [0.13, 0.93], [0.001, 0.96]], 16); g.set(SM, hex(0xb8432c), { rough: 0.5, glow: 48 }); g.lathe([[0.158, 0.54], [0.156, 0.65]], 16); g.pop(); }); p.brush = this.w.addBox(x, 0.47, z, 0.3, 0.94, 0.3, 0, p); }
+    for (let i = 0; i < 8; i++) { const a = (i + 0.5) / 8 * TAU, x = Math.cos(a) * 7.4, z = -Math.sin(a) * 7.4; const p = this.piece(g, 'post', { c: new THREE.Vector3(x, 0.5, z), nx: 0, nz: 0, w: 0.34, h: 0.95, hp: 60, tint: STONE, layer: SM }, () => { g.push(x, 0, z, r.r(0, 6), r.r(-0.02, 0.02), r.r(-0.02, 0.02)); g.set(SM, sm(STONE), { rough: 0.62, glow: 38 }); g.lathe([[0.2, 0], [0.2, 0.10], [0.165, 0.14], [0.155, 0.62], [0.150, 0.74], [0.185, 0.77], [0.185, 0.84], [0.13, 0.93], [0.001, 0.96]], 16); g.set(SM, hex(0xb8432c), { rough: 0.5, glow: 48 }); g.lathe([[0.158, 0.54], [0.156, 0.65]], 16); g.pop(); }); p.brush = this.w.addBox(x, 0.47, z, 0.3, 0.94, 0.3, 0, p); }
   }
 
   // ------------------------------------------------------------------ landmarks
@@ -332,20 +317,29 @@ export class Town {
   street() {
     const r = this.rnd, g = this._g(17), free = (x, z, rad) => { for (const q of [[0, 0], [rad, 0], [-rad, 0], [0, rad], [0, -rad]]) { const h = this.w.trace(x + q[0], 0.4, z + q[1], x + q[0], 2.2, z + q[1], 0.2); if (h.id >= 0 || h.solid) return false; } return true; };
     const prop = (x, z, yaw, kind, o, fn, bs) => { const G2 = this.geo(x, z); G2.push(x, 0, z, yaw); const p = this.piece(G2, kind, { c: new THREE.Vector3(x, (o.h || 1) / 2, z), nx: 0, nz: 0, w: 1, h: 1, hp: 60, tint: DARKW, layer: L.WOOD, ...o }, () => fn(G2)); if (bs) p.brush = this.brush(G2, 0, bs[1] / 2, 0, bs[0], bs[1], bs[2], p); G2.pop(); return p; };
-    const crate = (x, z, y, yaw, s = 0.8) => { const p = prop(x, z, yaw, 'crate', { h: s, hp: 45, w: s }, G2 => { const k = r.r(0.8, 1.1); G2.push(0, y, 0); G2.set(L.WOOD, [0.95 * k, 0.8 * k, 0.6 * k]); G2.box(0, s / 2, 0, s * 0.94, s * 0.94, s * 0.94); G2.set(L.WOOD, [0.75 * k, 0.6 * k, 0.45 * k]); for (const a of [-1, 1]) for (const b of [-1, 1]) { G2.box(a * s * 0.46, s / 2, b * s * 0.46, s * 0.1, s, s * 0.1); G2.box(0, s / 2 + a * s * 0.46, b * s * 0.46, s * 0.84, s * 0.1, s * 0.1); G2.box(b * s * 0.46, s / 2 + a * s * 0.46, 0, s * 0.1, s * 0.1, s * 0.84); } G2.pop(); }); p.c.y = y + s / 2; p.brush = this.w.addBox(x, y + s / 2, z, s, s, s, yaw, p); };
-    const barrel = (x, z) => prop(x, z, r.r(0, 6), 'crate', { h: 1.05, hp: 40, w: 0.6 }, G2 => { G2.set(L.WOOD, [0.9, 0.72, 0.52]); G2.lathe([[0.3, 0], [0.37, 0.3], [0.39, 0.52], [0.37, 0.75], [0.3, 1.02]], 12); G2.lathe([[0.3, 0.98], [0.01, 0.98]], 12); G2.set(L.PLAIN, [0.12, 0.11, 0.1], { metal: 0.9, rough: 0.6 }); for (const y of [0.16, 0.38, 0.66, 0.88]) G2.lathe([[0.355 + (y > 0.3 && y < 0.7 ? 0.035 : 0), y - 0.03], [0.355 + (y > 0.3 && y < 0.7 ? 0.035 : 0), y + 0.03]], 12); }, [0.66, 1.05, 0.66]);
+    const pine = () => { const k = r.r(0.72, 1); return [k, k * r.r(0.94, 1), k * r.r(0.86, 0.98)]; };
+    const crate = (x, z, y, yaw, s = 0.8) => { const p = prop(x, z, yaw, 'crate', { h: s, hp: 45, w: s }, G2 => { G2.push(0, y, 0); this.model(G2, 'crateS', s / 0.72, pine()); G2.pop(); }); p.c.y = y + s / 2; p.brush = this.w.addBox(x, y + s / 2, z, s, s, s, yaw, p); };
+    const barrel = (x, z) => prop(x, z, r.r(0, 6), 'crate', { h: 1.05, hp: 40, w: 0.6 }, G2 => this.model(G2, 'barrel', 1.02, pine()), [0.72, 1.05, 0.72]);
     // explosive gas bottle cages and healing canisters
     const gas = (x, z) => prop(x, z, r.r(0, 6), 'gas', { h: 1.2, hp: 28, tint: hex(0xd23a22), layer: L.ARMOR }, G2 => { G2.set(L.ARMOR, hex(0xd8341c), { rough: 0.45 }); for (const s of [-0.26, 0.26]) G2.push(s, 0, 0).lathe([[0.2, 0], [0.24, 0.05], [0.24, 0.85], [0.16, 1.0], [0.05, 1.04], [0.05, 1.12], [0.001, 1.12]], 14).pop(); G2.set(L.PLAIN, WHITE); for (const s of [-0.26, 0.26]) G2.push(s, 0, 0).lathe([[0.243, 0.42], [0.243, 0.6]], 14).pop(); }, [0.95, 1.1, 0.5]);
     const can = (x, z) => { const p = prop(x, z, r.r(0, 6), 'heal', { h: 1.0, hp: 1e9, tint: hex(0x2fe0b0), layer: L.ARMOR }, G2 => { G2.set(L.ARMOR, [0.22, 0.26, 0.27], { rough: 0.5, metal: 0.4 }); G2.lathe([[0.34, 0], [0.34, 0.16], [0.28, 0.2]], 14); G2.lathe([[0.28, 0.82], [0.34, 0.86], [0.34, 1.0], [0.2, 1.08], [0.001, 1.08]], 14); G2.set(L.PLAIN, hex(0x35e8b8), { glow: 70, rough: 0.2 }); G2.lathe([[0.25, 0.2], [0.25, 0.82]], 14); }, [0.6, 1.05, 0.6]); this.cans.push({ x, z, p, t: 0 }); };
     const stall = (x, z, yaw, st) => prop(x, z, yaw, 'stall', { h: 2.4, w: 2.6, hp: 70, tint: st[0], layer: L.FABRIC }, G2 => { G2.set(L.WOOD, [0.9, 0.75, 0.58]); for (const a of [-1.2, 1.2]) { G2.box(a, 1.2, -0.55, 0.09, 2.4, 0.09); G2.box(a, 1.05, 0.65, 0.09, 2.1, 0.09); } G2.box(0, 0.82, 0.1, 2.5, 0.08, 1.25); G2.box(0, 0.45, 0.68, 2.5, 0.7, 0.05); for (let i = 0; i < 5; i++) { const cx = -1 + i * 0.5, c = r.pick([hex(0xe2562a), hex(0xe9a82a), hex(0xc42f2a), hex(0x7fa03a), hex(0xd8c23c)]); G2.set(L.WOOD, [0.85, 0.65, 0.45]); G2.push(cx, 0.98, 0.25, 0, 0.35); G2.box(0, 0, 0, 0.46, 0.14, 0.8); G2.set(L.PLAIN, c, { rough: 0.35 }); for (let k = 0; k < 12; k++) G2.sphere(-0.15 + (k % 3) * 0.15 + r.r(-0.02, 0.02), 0.09 + r.r(0, 0.035), -0.3 + Math.floor(k / 3) * 0.2 + r.r(-0.02, 0.02), r.r(0.07, 0.088), 10); G2.pop(); } this.awning(G2, 0, 2.45, -0.75, 2.9, 1.7, st); }, [2.5, 0.95, 1.2]);
-    const lamp = (x, z) => prop(x, z, 0, 'post', { h: 4, w: 0.2, hp: 80, tint: IRON, layer: L.PLAIN }, G2 => { G2.set(L.PLAIN, [0.05, 0.055, 0.055], { rough: 0.55, metal: 0.5 }); G2.lathe([[0.2, 0], [0.2, 0.2], [0.12, 0.3], [0.09, 0.9], [0.055, 1], [0.045, 3.4], [0.09, 3.45], [0.03, 3.55]], 10); G2.lathe([[0.2, 3.98], [0.05, 4.2], [0.001, 4.3]], 6); G2.set(L.PLAIN, [1, 0.86, 0.6], { glow: 34, rough: 0.2 }); G2.lathe([[0.09, 3.55], [0.17, 3.98]], 6); }, [0.24, 4, 0.24]);
+    const lamp = (x, z) => prop(x, z, Math.atan2(-x, -z), 'post', { h: 4, w: 0.2, hp: 80, tint: IRON, layer: L.PLAIN }, G2 => this.model(G2, 'lamp', 1), [0.24, 4, 0.24]);
+    const cafe = (x, z, yaw, para = true) => { if (!free(x, z, 1.0)) return; prop(x, z, yaw, 'stall', { h: 1.4, w: 1.9, hp: 55, tint: [0.8, 0.77, 0.7], layer: L.FABRIC }, G2 => { this.model(G2, 'cafe', 1); if (para) { G2.push(0.1, 0, -0.05); this.model(G2, 'parasol', 1.0, [1, 0.97, 0.9]); G2.pop(); } }, [1.5, 0.8, 1.2]); };
+    const small = (x, z, yaw, name, hp, bs, tint) => { if (free(x, z, 0.35)) prop(x, z, yaw, 'crate', { h: bs[1], hp, w: bs[0] }, G2 => this.model(G2, name, 1, tint), bs); };
     // plaza market
     for (const [a, rad, k] of [[-0.35, 13.3, 0], [-1.05, 13.4, 1], [-1.32, 12.9, 2], [-2.05, 13.4, 0], [-2.72, 13.2, 3], [2.72, 13.2, 1]]) { const x = Math.cos(a) * rad, z = Math.sin(a) * rad; if (free(x, z, 1.1)) stall(x, z, Math.atan2(-x, -z) + r.r(-0.15, 0.15), STRIPE[k]); }
-    for (let i = 0; i < 9; i++) { const a = r.r(0, TAU), x = Math.cos(a) * r.r(10.8, 14.5), z = Math.sin(a) * r.r(10.8, 14.5); if (free(x, z, 0.7)) r.chance(0.5) ? barrel(x, z) : (crate(x, z, 0.06, r.r(0, 1.5)), r.chance(0.4) && crate(x, z, 0.86, r.r(0, 1.5), 0.6)); }
+    for (const [x, y, z, s] of CRATES) crate(x, z, y > 0.3 ? 0.8 : 0, r.r(0, 1.5), s); for (const [x, z] of BARRELS) barrel(x, z); for (const [x, z] of LAMPS) lamp(x, z);
+    // the pile of freight behind the node: cover, and something to climb
+    { const G2 = this.geo(1.2, -8.6); G2.push(1.0, 0, -8.7, 0.06); const p = this.piece(G2, 'crate', { c: new THREE.Vector3(1, 1, -8.7), nx: 0, nz: 0, w: 2.6, h: 1.8, hp: 520, tint: DARKW, layer: L.WOOD }, () => this.model(G2, 'stack', 0.92, [0.95, 0.92, 0.85])); const b = this.modelBrush(G2, 'stack', 0.92, 6, 3, p); p.brush = b[0]; p.brushes = b; G2.pop(); }
+    barrel(3.25, -8.35); barrel(-1.15, -8.2); crate(-2.0, -9.0, 0, 0.35, 0.8);
     for (const [x, z] of [[-9, 11.5], [10, -10.5], [-4.6, 20.5], [5.6, 39.6], [-31, 21.5], [33, 21.4], [-20, 39.5], [22, 39.8], [2.2, -28], [-2.4, -50], [46, 1], [-46, 1.6], [30, -27]]) if (free(x, z, 0.5)) gas(x, z);
     for (const [x, z] of [[7.6, 21.8], [-13.5, 21.6], [2.6, -20], [-28.3, 1.8], [28.2, -1.6], [-5.6, 40], [16, 40.2], [-2.4, -41], [-22, -20], [22, -19.5], [50.5, 3], [-50.5, -2]]) if (free(x, z, 0.4)) can(x, z);
-    for (let i = 0; i < 26; i++) { const x = r.r(-60, 60), z = r.pick([22.4, 37.8]); if (Math.abs(x) > 5 && free(x, z, 0.5)) r.chance(0.5) ? lamp(x, z) : barrel(x, z); }
-    for (let i = 0; i < 90; i++) { const a = r.r(0, TAU), q = r.r(18, 72), x = Math.cos(a) * q, z = Math.sin(a) * q; if (Math.abs(z - W.canalZ) < 7 || !free(x, z, 0.8)) continue; const k = r(); k < 0.35 ? barrel(x, z) : k < 0.7 ? crate(x, z, 0, r.r(0, 1.5)) : lamp(x, z); }
+    // cafe terraces, menu boards, benches and bicycles against the walls
+    for (const [a, q] of [[0.02, 13.4], [-0.2, 13.9], [-0.72, 13.2], [-1.62, 13.6], [-2.38, 13.3], [3.1, 13.4], [2.45, 13.6]]) cafe(Math.cos(a) * q, Math.sin(a) * q, -a + r.r(-0.2, 0.2) + Math.PI / 2);
+    for (const [a, q] of [[-0.48, 14.2], [-1.22, 14.3], [-1.86, 14.1], [-2.9, 14.2], [0.2, 14.4]]) small(Math.cos(a) * q, Math.sin(a) * q, -a - Math.PI / 2 + r.r(-0.3, 0.3), 'board', 18, [0.6, 1.1, 0.7]);
+    for (const [x, z, y] of [[8.5, 21.9, 0], [-7.5, 21.9, 0], [-24, 21.8, 0], [18, 38.4, Math.PI], [-10, 38.3, Math.PI], [36, 21.7, 0]]) small(x, z, y, 'bench', 30, [1.2, 0.5, 0.45]);
+    for (const B of this.houses) { if (!r.chance(0.3)) continue; const c = Math.cos(B.yaw), s = Math.sin(B.yaw), lx = r.r(-0.3, 0.3) * B.w, lz = B.d / 2 + 0.42, x = B.x + lx * c + lz * s, z = B.z - lx * s + lz * c; if (Math.abs(z - W.canalZ) > 7) r.chance(0.55) ? small(x, z, B.yaw + Math.PI / 2, 'bike', 25, [0.5, 1.0, 1.9]) : small(x, z, B.yaw, 'crateT', 45, [0.8, 1.4, 0.8], pine()); }
     // laundry, bunting and cables across the streets
     const dq = (G2, P) => { G2.poly(P); G2.poly([...P].reverse()); };
     const line = (ax, ay, az, bx, by, bz, mode) => { const G2 = this.geo((ax + bx) / 2, (az + bz) / 2), n = 14, len = Math.hypot(bx - ax, bz - az), pt = t => [ax + (bx - ax) * t, ay + (by - ay) * t - Math.sin(Math.PI * t) * len * 0.05, az + (bz - az) * t]; const p = this.piece(G2, 'soft', { c: new THREE.Vector3((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2), nx: 0, nz: 0, w: len * 0.7, h: 1, hp: 12, tint: WHITE, layer: L.FABRIC }, () => { G2.set(L.PLAIN, [0.05, 0.05, 0.05], { rough: 0.8 }); G2.tube(Array.from({ length: n + 1 }, (_, i) => [...pt(i / n), 0.014]), 4, false); if (mode === 'cloth') for (let t = 0.12; t < 0.86;) { const w = r.r(0.6, 1.25) / len, hh = r.r(0.7, 1.35), c = r.pick([WHITE, WHITE, WHITE, hex(0xd8d2c4), hex(0x6f8aa0), hex(0x3f5a74), hex(0x9a4a3a), hex(0xb9a27a)]), A = pt(t), B = pt(Math.min(0.92, t + w)); for (let k = 0; k < 3; k++) { G2.set(L.FABRIC, c, { glow: 0 }); const y0 = k * hh / 3, y1 = (k + 1) * hh / 3, b = G2._grow(8, 12) || G2.nv, nx = -(bz - az) / len, nz = (bx - ax) / len; for (const s of [1, -1]) { const base = G2.nv, sw = q => { G2.glow = 200 + Math.min(55, q * 26); }; sw(y1); G2.vert(A[0], A[1] - y1, A[2], nx * s, 0, nz * s, 0, 1 - y1); G2.vert(B[0], B[1] - y1, B[2], nx * s, 0, nz * s, 1, 1 - y1); sw(y0); G2.vert(B[0], B[1] - y0, B[2], nx * s, 0, nz * s, 1, 1 - y0); G2.vert(A[0], A[1] - y0, A[2], nx * s, 0, nz * s, 0, 1 - y0); s > 0 ? (G2.tri(base, base + 1, base + 2), G2.tri(base, base + 2, base + 3)) : (G2.tri(base + 2, base + 1, base), G2.tri(base + 3, base + 2, base)); } } G2.glow = 0; t += w + r.r(0.2, 0.5) / len; } if (mode === 'flags') for (let i = 1; i < 26; i++) { const A = pt(i / 27), B = pt((i + 0.72) / 27); G2.set(L.FABRIC, [hex(0xe06a2c), hex(0xe9c03a), WHITE, hex(0x3f86a8), hex(0xc9382e)][i % 5], { glow: 214 }); dq(G2, [[B[0], B[1], B[2]], [A[0], A[1], A[2]], [(A[0] + B[0]) / 2, A[1] - 0.42, (A[2] + B[2]) / 2]]); } }); p.soft = true; };

@@ -175,6 +175,12 @@ export class Geo {
     for (let i = 0; i < n; i++) { const p = a[i], q = a[i + 1]; this.quad([p[0], p[1], z0], [p[0], p[1], z1], [q[0], q[1], z1], [q[0], q[1], z0]); }
     return this;
   }
+  // append a packed model (models.js) scaled by k; mat(layer) may swap in world materials
+  add(d, k = 1, mat = null) {
+    this._grow(d.n, d.I.length); const b = this.nv, P = d.P, N = d.N, U = d.U, keep = [this.layer, this.tint, this.rough, this.metal];
+    for (let i = 0; i < d.n; i++) { if (mat) [this.layer, this.tint, this.rough, this.metal] = mat(d.L[i]); else this.layer = d.L[i]; if (d.S) this.bone = [d.S[i * 3], d.S[i * 3 + 1], d.S[i * 3 + 2] / 255]; this.vert(P[i * 3] * k, P[i * 3 + 1] * k, P[i * 3 + 2] * k, N[i * 3], N[i * 3 + 1], N[i * 3 + 2], U[i * 2], U[i * 2 + 1]); }
+    for (let i = 0; i < d.I.length; i++) this.I[this.ni++] = b + d.I[i]; [this.layer, this.tint, this.rough, this.metal] = keep; return this;
+  }
   build(sphere = true) {
     const g = new THREE.BufferGeometry(), nv = this.nv;
     g.setAttribute('position', new THREE.BufferAttribute(this.P.slice(0, nv * 3), 3));
