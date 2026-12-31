@@ -152,10 +152,13 @@ def build(mh, spec, out):
     uq = np.unique(fv); q4 = c[fv]; fa = .5*np.linalg.norm(np.cross(q4[:,2]-q4[:,0], q4[:,3]-q4[:,1]), axis=1)
     area = np.zeros(nv); [np.add.at(area, fv[:,k], fa/4) for k in range(4)]
     ao = np.ones(nv); occ = uq[~hand[uq]]; ao[uq] = bake_ao(c[uq], N[uq], area[uq], c[occ], N[occ], area[occ], 1.15)
+    # tuck the skin in under the trunks so it cannot poke through the waistband when the torso bends
+    arm_ = np.isin(dom, [BI[b+q] for b in ('ua','ua2','la','la2','hand','sh','clav') for q in 'LR'])
+    tuck = np.clip((waist+.04-c[:,1])/.30,0,1)*(c[:,1] > thighmid)*~arm_; cs = c - N*(.17*tuck)[:,None]
     def emit(name, sel, morphs=None):
         vi, t2, tri = split(fv[sel], fuv[sel], mh.uv)
         ms = {k: d[vi]*K for k, d in morphs.items()} if morphs else None
-        g.mesh(name, T(c[vi]), N[vi], t2, tri, W[vi], ms, color=np.repeat(ao[vi][:,None],4,1), skin=sk); return len(vi)
+        g.mesh(name, T(cs[vi]), N[vi], t2, tri, W[vi], ms, color=np.repeat(ao[vi][:,None],4,1), skin=sk); return len(vi)
     n1 = emit('body', keep & ~headsel); n2 = emit('face', keep & headsel, morph)
 
     def add_proxy(path, name, morphs=None, tint=None, shrink=0):
@@ -242,11 +245,11 @@ def build(mh, spec, out):
     HR = np.array(HR); HRi = RegularGridInterpolator((lv, TH), HR, bounds_error=False, fill_value=None)
     th_ = np.arctan2(tv[:,0], tv[:,2]-hz); r_ = np.hypot(tv[:,0], tv[:,2]-hz); hr_ = HRi(np.stack([np.clip(tv[:,1],lv[0],lv[-1]), th_],1))
     t_ = np.clip((tv[:,1]-(cy-.95))/1.05, 0, 1); t_ = t_*t_*(3-2*t_); fb = np.clip(abs(vnormals(tv,tf)[:,2])*1.5-.15, 0, 1); fb = np.maximum(fb, np.clip((tv[:,1]-cy-.25)/.5,0,1))
-    k_ = np.where(tv[:,1] < waist, t_*fb*.93, 0); nr = r_ + (np.maximum(hr_, r_)-r_)*k_; sc_ = nr/np.maximum(r_,1e-6); far_ = r_ > .12
+    k_ = np.where(tv[:,1] < waist, t_*fb*.93*np.clip((waist-tv[:,1])/1.1,0,1), 0); nr = r_ + (np.maximum(hr_, r_)-r_)*k_; sc_ = nr/np.maximum(r_,1e-6); far_ = r_ > .12
     tv[far_,0] *= sc_[far_]; tv[far_,2] = hz + (tv[far_,2]-hz)*sc_[far_]
     # dropped crotch gusset
-    tv[:,1] -= .62*np.exp(-(tv[:,0]/.62)**2)*np.exp(-((tv[:,1]-cy)/.75)**2)
-    tv = smooth(tv, tf, 5)
+    tv[:,1] -= .45*np.exp(-(tv[:,0]/.62)**2)*np.exp(-((tv[:,1]-cy)/.75)**2)
+    tv = smooth(tv, tf, 9)
     # trim ragged borders to clean waist / hem lines
     bv = boundary_verts(tf); isb = np.zeros(len(tv), bool); isb[bv] = True
     hi = tv[:,1] > (waist+hem)/2
@@ -254,7 +257,7 @@ def build(mh, spec, out):
     pin = np.where(isb)[0]; tv = smooth(tv, tf, 8, pin=pin)
     tn = vnormals(tv, tf)
     f = np.clip((waist - tv[:,1])/(waist-hem), 0, 1)
-    out_ = np.where(f < .12, .20, .20 + .98*np.clip((f-.10)/.9,0,1)**.85)
+    out_ = np.where(f < .12, .15, .15 + 1.03*np.clip((f-.10)/.9,0,1)**.8)
     side = np.where(tv[:,0] > 0, 1, -1)
     legc = np.stack([side*abs(J['thighL'][0])*1.05, tv[:,1], np.full(len(tv), J['thighL'][2])], 1)
     radial = tv - legc; radial[:,1] = 0; radial /= np.maximum(np.linalg.norm(radial,axis=1,keepdims=True),1e-6)

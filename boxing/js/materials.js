@@ -136,9 +136,9 @@ export function trunksMaterial(map, self) {
     vertPars: 'attribute vec4 color; varying vec4 vC; varying vec3 vT; uniform vec3 uSwing; uniform float uTime;',
     vertWorld: 'vC=color; vT=position; { float h=color.g*color.g; float w=sin(uTime*9.+position.y*14.+position.x*20.)*.5+.5; transformed+=uSwing*h*(.75+.4*w); transformed.y+=length(uSwing.xz)*h*.12*w; }',
     fragPars: 'varying vec4 vC; varying vec3 vT;',
-    rough: 'roughnessFactor=mix(.30,.60,vC.r);',
+    rough: 'roughnessFactor=mix(.44,.62,vC.r);',
     // satin folds
-    normal: '{ float a=vMapUv.x*6.2831853, y=vT.y; vec2 g=vec2(cos(a*16.+y*22.+sin(y*17.+a*3.)*1.6),cos(y*58.+sin(a*9.)*2.6)*.30)*(1.-vC.r)*(.35+vC.g*.6); normal=normalize(normal+vec3(g.x,g.y,0.)*.17*step(1.5,uStage)); }',
+    normal: '{ float a=vMapUv.x*6.2831853, y=vT.y; vec2 g=vec2(cos(a*16.+y*22.+sin(y*17.+a*3.)*1.6),cos(y*58.+sin(a*9.)*2.6)*.30)*(1.-vC.r)*(.35+vC.g*.6); normal=normalize(normal+vec3(g.x,g.y,0.)*.27*step(1.5,uStage)); }',
   });
 }
 export function std(o, p = {}) { return patch(new THREE.MeshStandardMaterial(o), p); }

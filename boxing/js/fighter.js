@@ -75,7 +75,7 @@ export class BoxerView extends Body {
   build(tx) {
     const c = this.cfg, L = c.look, self = this.idx, M = {}; this.mats = M;
     M.skin = skinMaterial(tx[L.skin], tx['skin_normal.jpg'], tx['sweat.jpg'], self); this.uSkin = M.skin.userData.u;
-    M.eyes = std({ map: tx[L.eye], roughness: .08 }, { self, key: 'eye' }); M.brows = std({ map: tx[L.brow], transparent: true, roughness: .8, polygonOffset: true, polygonOffsetFactor: -2, depthWrite: false }, { self, key: 'brow' }); M.lashes = std({ map: tx['lashes.png'], transparent: true, side: 2, roughness: .9, depthWrite: false }, { self, key: 'brow2' });
+    M.eyes = std({ map: tx[L.eye], color: /blue/.test(L.eye) ? 0x8f8b86 : 0xd0ccc8, roughness: .08 }, { self, key: 'eye' }); M.brows = std({ map: tx[L.brow], transparent: true, roughness: .8, polygonOffset: true, polygonOffsetFactor: -2, depthWrite: false }, { self, key: 'brow' }); M.lashes = std({ map: tx['lashes.png'], transparent: true, side: 2, roughness: .9, depthWrite: false }, { self, key: 'brow2' });
     if (L.hair) M.hair = std({ map: tx[L.hair], color: L.hairColor, alphaTest: .38, side: 2, roughness: .78 }, { self, key: 'hair' });
     M.trunks = trunksMaterial(this.trunksTex(c.trunks, c.short), self); this.uTr = M.trunks.userData.u;
     M.boots = std({ map: this.bootTex(c.boot, c.trunks[0]), roughness: .36, side: 2 }, { self, key: 'boot' }); M.shoes = std({ map: tx['boot.jpg'], roughness: .36 }, { self, key: 'shoe', uniforms: { uBoot: { value: new THREE.Color(c.boot) } }, fragPars: 'uniform vec3 uBoot;', color: '{ vec3 t=diffuseColor.rgb; diffuseColor.rgb=mix(vec3(t.r)*vec3(1.,.94,.84),uBoot*t.r*1.12,smoothstep(.2,.8,t.g)); }' });
