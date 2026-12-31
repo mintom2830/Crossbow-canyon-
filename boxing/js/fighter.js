@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Rig, V, Q, X, Y, Z, orth, clamp, lerp, smooth } from './rig.js';
 import { G, NS, skinMaterial, gloveMaterial, trunksMaterial, std, woundUniforms, SWELL_PARS, SWELL_NORMAL, SWELL_VERT } from './materials.js';
 import { PUNCH } from './combat.js';
+import { Effort, anatomyMesh, fleshMaterial, faceFleshMaterial, fleshUniforms } from './muscles.js';
 import { FONT } from './arena.js';
 const qx = new Q(), qy = new Q(), qz = new Q(), qt = new Q(), v1 = new V(), v2 = new V(), v3 = new V(), UP = new V(0, 1, 0);
 const S2 = ['L', 'R'], sgn = s => s === 'L' ? 1 : -1;
@@ -75,7 +76,7 @@ export class BoxerView extends Body {
   build(tx) {
     const c = this.cfg, L = c.look, self = this.idx, M = {}; this.mats = M;
     const W = this.uW = woundUniforms(), sw = { uniforms: W, vertPars: SWELL_PARS, vertNormal: SWELL_NORMAL, vert: SWELL_VERT };
-    M.skin = skinMaterial(tx[L.skin], tx['skin_normal.jpg'], tx['sweat.jpg'], self, W); this.uSkin = M.skin.userData.u;
+    this.effort = new Effort(); M.skin = skinMaterial(tx[L.skin], tx['skin_normal.jpg'], tx['sweat.jpg'], self, W, tx['muscle_relief.webp'], this.effort.a, c.def ?? 1); this.uSkin = M.skin.userData.u;
     M.eyes = std({ map: tx[L.eye], color: /blue/.test(L.eye) ? 0x8f8b86 : 0xd0ccc8, roughness: .08 }, { self, key: 'eye' }); this.eyeCol = M.eyes.color.clone(); M.brows = std({ map: tx[L.brow], transparent: true, roughness: .8, polygonOffset: true, polygonOffsetFactor: -2, depthWrite: false }, { self, key: 'fbrow', ...sw }); M.lashes = std({ map: tx['lashes.png'], transparent: true, side: 2, roughness: .9, depthWrite: false }, { self, key: 'fbrow2', ...sw });
     if (L.hair) M.hair = std({ map: tx[L.hair], color: L.hairColor, alphaTest: .38, side: 2, roughness: .78 }, { self, key: 'hair' });
     M.trunks = trunksMaterial(this.trunksTex(c.trunks, c.short), self); this.uTr = M.trunks.userData.u;
@@ -84,7 +85,7 @@ export class BoxerView extends Body {
     const by = { body: M.skin, face: M.skin, eyes: M.eyes, brows: M.brows, lashes: M.lashes, hair: M.hair, trunks: M.trunks, boots: M.boots, shoes: M.shoes };
     this.meshes = {}; this.rig.scene.traverse(o => { if (!o.isMesh) return; const m = by[o.name]; if (!m) { o.visible = false; return; } o.material = m; this.meshes[o.name] = o; o.castShadow = !['brows', 'lashes', 'eyes'].includes(o.name); o.receiveShadow = true; o.layers.enable(1); });
     this.gloves = S2.map(s => { const g = new THREE.Mesh(tx.glove, M.glove); g.castShadow = g.receiveShadow = true; g.matrixAutoUpdate = false; g.frustumCulled = false; g.layers.enable(1); this.scene.add(g); return g; });
-    this.landmarks();
+    this.landmarks(); this.feelMuscles(tx['muscle_relief.webp']);
     this.morphs = ['face', 'brows', 'lashes'].map(n => this.meshes[n]).filter(m => m?.morphTargetInfluences); this.skinCol = c.skinCol || new THREE.Color(.5, .34, .26); this.trCol = new THREE.Color(c.trunks[0]);
   }
   /** find the features on this particular head (rest pose), and split the blink so each eye can close on its own */
@@ -95,10 +96,33 @@ export class BoxerView extends Body {
     this.lm = { eye, nose, lip, chin, nostril: nose.clone().add(new V(0, -.010, -.006)), cheek: [1, -1].map(s => near(s * (Math.abs(eye[0].x) + .012), ey - .032)), brow: [1, -1].map(s => near(s * (Math.abs(eye[0].x) + .008), ey + .024)), jaw: [1, -1].map(s => near(s * .040, lip.y - .02)), temple: [1, -1].map(s => { const y = ey + .02, q = pick((x, b, z) => x * s > 0 && Math.abs(b - y) < .02 && z > .02, (x, b, z) => Math.abs(x) - Math.abs(z - .06)); return q || near(s * .06, y); }) };
     for (const n of ['face', 'lashes']) { const m = this.meshes[n], A = m.geometry.morphAttributes, D = m.morphTargetDictionary, k = D.blink; for (const [name, s] of [['blinkL', 1], ['blinkR', -1]]) { D[name] = A.position.length; for (const key in A) { const src = A[key][k], a = new Float32Array(src.count * 3), p = m.geometry.attributes.position; for (let i = 0; i < src.count; i++) if (p.getX(i) * s > 0) { a[i * 3] = src.getX(i); a[i * 3 + 1] = src.getY(i); a[i * 3 + 2] = src.getZ(i); } A[key] = [...A[key], new THREE.BufferAttribute(a, 3)]; } m.morphTargetInfluences.push(0); } }
   }
+  /** which muscle lies under each skin vertex, and how much of a belly it has there; twins along texture seams must agree or the skin would split */
+  feelMuscles(t) {
+    const D = t.userData.px ??= (() => { const c = document.createElement('canvas'); c.width = c.height = 1024; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(t.image, 0, 0); return g.getImageData(0, 0, 1024, 1024).data; })();
+    for (const n of ['body', 'face']) {
+      const G_ = this.meshes[n].geometry, P = G_.attributes.position, U = G_.attributes.uv, a = new Float32Array(P.count * 2), seen = new Map(); if (G_.attributes.aMus) continue;
+      for (let i = 0; i < P.count; i++) { const key = `${Math.round(P.getX(i) * 5e3)},${Math.round(P.getY(i) * 5e3)},${Math.round(P.getZ(i) * 5e3)}`, k = seen.get(key); if (k !== undefined) { a[i * 2] = a[k * 2]; a[i * 2 + 1] = a[k * 2 + 1]; continue; } seen.set(key, i); const x = clamp(Math.floor(U.getX(i) * 1024), 0, 1023), y = clamp(Math.floor(U.getY(i) * 1024), 0, 1023), o = (y * 1024 + x) * 4, g = Math.round(D[o + 1] / 12); a[i * 2] = g * 2 + (P.getX(i) > 0 ? 0 : 1); a[i * 2 + 1] = g ? clamp(D[o] / 255 * 1.5 - .15) * (n === 'face' ? .6 : 1) : 0; }
+      G_.setAttribute('aMus', new THREE.BufferAttribute(a, 2));
+    }
+  }
+  /** take the skin off. mode: 'skin' | 'full' | 'half' (his left side down to the deep layer) | 'deep'; bare: no trunks or boots */
+  setFlesh(mode, bare = false) {
+    const M = this.mats, Ms = this.meshes, on = mode !== 'skin'; if (on && !this.anat) return false; this.flesh = mode; this.bare = bare;
+    if (this.anat) { this.anat.visible = on; if (on) { this.anat.geometry.setIndex(this.anat.userData.idx[mode]); this.uFl.uSplit.value.set(mode === 'full' ? 0 : 1, mode === 'deep' ? 1 : 0); this.uFl.uTuck.value.z = bare ? 0 : 1; } }
+    Ms.body.visible = !on; for (const n of ['hair', 'brows', 'lashes']) if (Ms[n]) Ms[n].visible = !on && !!M[n]; for (const n of ['trunks', 'boots', 'shoes']) Ms[n].visible = !(on && bare); Ms.face.material = this.faceMat; return true;
+  }
+  get faceMat() { return this.flesh && this.flesh !== 'skin' ? this.mats.fface : this.mats.skin; }
+  /** shared and own: the parsed anatomy.glb and anatomy_<boxer>.glb */
+  addMuscles(shared, own) {
+    if (this.anat) return; const u = this.uFl = fleshUniforms(this.uSkin, this.effort.a), M = this.mats, box = n => { const g = this.meshes[n].geometry; g.computeBoundingBox(); return g.boundingBox; }; u.uTuck.value.set(box('trunks').max.y - .006, box('trunks').min.y + .09, 0, box('boots').max.y - .014);
+    M.flesh = fleshMaterial(this.idx, u); M.fface = faceFleshMaterial(this.idx, u, this.uSkin, this.uW, this.lm); this.anat = anatomyMesh(shared, own, this.meshes.body, M.flesh); this.anat.visible = false; this.meshes.body.parent.add(this.anat);
+  }
+  /** a point on a muscle (vertex index in the anatomy) in the world right now */
+  onMuscle(i, out = new V()) { const a = this.anat; a.getVertexPosition(i, out); return out.applyMatrix4(a.matrixWorld); }
   /** a rest-pose point on the head, in the world right now */
   at(p, out = new V()) { const r = this.rig; return out.copy(p).sub(r.rest[r.i.head]).applyQuaternion(r.R('head')).add(r.P('head')); }
   /** first person: my own head must cast a shadow and show in the canvas, but not block my eyes */
-  showHead(on) { const M = this.mats; for (const k of ['eyes', 'hair', 'brows', 'lashes']) if (M[k]) M[k].colorWrite = on; for (const k of ['eyes', 'hair']) if (M[k]) M[k].depthWrite = on; this.meshes.face.material = on ? M.skin : (this.ghost ??= new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); }
+  showHead(on) { const M = this.mats; for (const k of ['eyes', 'hair', 'brows', 'lashes']) if (M[k]) M[k].colorWrite = on; for (const k of ['eyes', 'hair']) if (M[k]) M[k].depthWrite = on; this.meshes.face.material = on ? this.faceMat : (this.ghost ??= new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); }
   /** copy the simulation's injuries onto the body */
   wounds(m, dt) {
     const I = m.inj, l = this.lm, W = this.uW.uSw.value, B = this.uSkin.uBld.value, C = this.uSkin.uCut.value, M = this.uSkin.uMarks.value, put = (v, p, w) => { v.set(p.x, p.y, p.z, v.y < -5 ? w : v.w + (w - v.w) * Math.min(1, dt * 6)); };
@@ -236,7 +260,7 @@ export class BoxerView extends Body {
     this.pain = Math.max(0, this.pain - dt * 2.2); this.jawHit = Math.max(0, this.jawHit - dt * 2.6); this.blinkT -= dt; if (this.blinkT < -.13) this.blinkT = 1.2 + Math.random() * 3.2; const out = m.down && !(ctx.risen), shut = k => .94 * smooth((m.inj.eye[k] - .30) / .62), cold = out && !!ctx.cold, bl = out ? (cold ? .93 : .45) : this.blinkT < 0 ? Math.sin(-this.blinkT / .13 * Math.PI) : this.w.rock * .35, breath = (Math.sin(this.t * (2 + this.w.tired * 2.2)) * .5 + .5) * (.10 + this.w.tired * .35 + (m.inj.noseB ? .18 : 0)), val = { blink: 0, blinkL: Math.max(bl, shut(0)), blinkR: Math.max(bl, shut(1)), pain: Math.min(1, this.pain), focus: out ? 0 : .65 * (1 - this.pain) * (1 - this.w.win), jaw: clamp(this.jawHit + breath + (out ? .45 : 0) + this.w.win * .5) };
     for (const M of this.morphs) for (const k in M.morphTargetDictionary) M.morphTargetInfluences[M.morphTargetDictionary[k]] = val[k];
     this.wounds(m, dt); this.uSkin.uHit.value.w += dt; this.uSkin.uSweat.value = this.sweat; this.uSkin.uFlush.value = clamp((this.sweat - .2) * .9 + this.w.tired * .3);
-    this.spheres(ctx.dim);
+    this.effort.update(this, m, dt); this.spheres(ctx.dim);
   }
   placeGloves() {
     const r = this.rig;

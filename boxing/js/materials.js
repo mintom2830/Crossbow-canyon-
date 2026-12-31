@@ -17,13 +17,15 @@ SC.shadowmap_pars_fragment = SC.shadowmap_pars_fragment.replace('float getShadow
   vec2 vogel_(int i,float n,float a){ float r=sqrt((float(i)+.5)/n), t=float(i)*2.39996323+a; return r*vec2(cos(t),sin(t)); }
   float pcss_(sampler2D m, vec2 size, vec3 c, float radius){
     float a=ign_(gl_FragCoord.xy)*6.2831853, rs=radius/size.x, bl=0., n=0.;
-    for(int i=0;i<8;i++){ float d=unpackRGBAToDepth(texture2D(m,c.xy+vogel_(i,8.,a)*rs*3.2)); if(d<c.z){bl+=d;n+=1.;} }
+    // follow the slope of the surface being lit, or curved skin speckles itself
+    vec3 px=dFdx(c), py=dFdy(c); float dt=px.x*py.y-px.y*py.x; vec2 g=abs(dt)<1e-12?vec2(0.):vec2(px.z*py.y-py.z*px.y,py.z*px.x-px.z*py.x)/dt;
+    for(int i=0;i<12;i++){ vec2 o=vogel_(i,12.,a)*rs*3.2; float d=unpackRGBAToDepth(texture2D(m,c.xy+o)); if(d<c.z+clamp(dot(o,g),-.003,.003)){bl+=d;n+=1.;} }
     if(n<.5) return 1.;
     // spot depth is non-linear: compare in linear units
     // (near 2.5 m, far 13 m)
     float zr=1./(1.2381-c.z), zb=1./(1.2381-bl/n), pen=clamp((zr-zb)/zr*5.2,.055,1.)*rs*3.2*uSoft;
-    float s=0., T=float(uTaps); for(int i=0;i<uTaps;i++) s+=step(c.z,unpackRGBAToDepth(texture2D(m,c.xy+vogel_(i,T,a+1.3)*pen)));
-    return s/T;
+    float s=0., T=float(uTaps); for(int i=0;i<uTaps;i++){ vec2 o=vogel_(i,T,a+1.3)*pen; s+=clamp((unpackRGBAToDepth(texture2D(m,c.xy+o))-c.z-clamp(dot(o,g),-.003,.003))*4000.+1.,0.,1.); }
+    return mix(1.,s/T,min(n/3.,1.));   // a pixel that finds few blockers is nearly lit, not suddenly lit
   }
   float getShadow(`).replace(/bool frustumTest[^;]*;/, m => m + `
     if(frustumTest){ return mix(1., pcss_(shadowMap, shadowMapSize, shadowCoord.xyz, shadowRadius), shadowIntensity); }`);
@@ -107,33 +109,37 @@ export const SWELL_NORMAL = '{ vec3 g_; swOff_=swell_(position,normal,g_); objec
 export const SWELL_VERT = 'transformed+=swOff_;';
 
 // ---------- skin
-const BLOOD = `uniform vec4 uBld[4],uCut[2]; float bl_=0.;
+export const BLOOD = `uniform vec4 uBld[4],uCut[2]; float bl_=0.;
   // a run of blood: starts at s, falls with gravity in the rest pose, length grows with s.w
   float run_(vec3 p,vec4 s,float dx,float wd,float len,float sd){ float t=s.y-p.y, L=s.w*len; if(s.w<=.01||t<-.002||t>L) return 0.; float a=smoothstep(0.,.02,t), wob=(sin(t*52.+sd*7.)*.0026+sin(t*131.+sd*3.)*.0012)*a; float x=p.x-s.x-dx*smoothstep(0.,.045,t)-wob, w=wd*(.75+.4*sin(t*83.+sd*5.))*(.6+.4*smoothstep(L,L*.6,t)); return smoothstep(w,w*.5,abs(x))*step(s.z-.115,p.z)*smoothstep(L,L-.004,t); }
   float smear_(vec3 p,vec4 s,float r,float n){ return smoothstep(0.,.35,s.w*1.5-distance(p,s.xyz)/r+(n-.5)*1.9-.35)*step(.05,s.w); }`;
-export function skinMaterial(map, normalMap, sweatMap, self, wound = woundUniforms()) {
-  const u = { ...wound, uBld: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, -9, 0, 0)) }, uCut: { value: [0, 1].map(() => new THREE.Vector4(0, -9, 0, 0)) }, uSweatMap: { value: sweatMap }, uSweat: { value: .25 }, uMarks: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, -9, 0, 0)) }, uHit: { value: new THREE.Vector4(0, -9, 0, 9) }, uHitDir: { value: new THREE.Vector3() }, uFlush: { value: 0 } };
-  const m = new THREE.MeshPhysicalMaterial({ map, normalMap, normalScale: new THREE.Vector2(.75, .75), roughness: .52, clearcoat: 1, clearcoatRoughness: .22, specularIntensity: .75, envMapIntensity: 1 });
-  return patch(m, {
-    key: 'skin', self, skin: true, ao: true, uniforms: u,
-    vertPars: 'varying vec3 vRest; uniform vec4 uHit; uniform vec3 uHitDir;' + SWELL_PARS, vertNormal: SWELL_NORMAL,
-    // flesh ripple travelling out from the last impact
-    vert: `vRest=position; transformed+=swOff_; { float d=distance(position,uHit.xyz), t=uHit.w; float a=exp(-d*d*70.)*exp(-t*8.)*.020; transformed+=uHitDir*a*1.2; transformed+=normal*sin(d*90.-t*42.)*exp(-d*9.)*exp(-t*10.)*.0065; }`,
-    fragPars: 'varying vec3 vRest; uniform sampler2D uSweatMap; uniform float uSweat,uFlush; uniform vec4 uMarks[8];' + BLOOD,
-    color: `vec4 sw_=texture2D(uSweatMap,vMapUv*2.); { float br=0., cut=0.; for(int i=0;i<8;i++){ float d=distance(vRest,uMarks[i].xyz); float n=(sw_.r-.5)*.02; br=max(br,uMarks[i].w*smoothstep(.062+n,.012,d)); }
-      vec3 c=diffuseColor.rgb; float l=dot(c,vec3(.3,.59,.11));
-      c=mix(c,c*vec3(1.18,.62,.60)+vec3(l*.10,0.,0.),clamp(br*1.2,0.,.85)); c=mix(c,vec3(l*.52,l*.23,l*.36),smoothstep(.55,1.,br)*.66);
-      c*=mix(vec3(1.),vec3(1.10,.90,.88),uFlush*.6);
-      // blood: nostrils, brows, mouth; it runs down the face, drips from the chin and spots the chest
-      float n=texture2D(uSweatMap,vMapUv*2.,3.).r; vec3 p=vRest; vec4 a=uBld[0]; float b=max(run_(p,a+vec4(.0065,0.,0.,0.),.004,.0036,.40,1.),run_(p,a+vec4(-.0065,0.,0.,-a.w*.25),-.003,.0032,.40,4.)); b=max(b,run_(p,a,.012,.0022,.33,9.)*step(.4,a.w)); b=max(b,smear_(p,a+vec4(0.,-.010,0.,-.2*a.w),.027,n)*.9);
+/** where the blood has run and the cuts it came from: changes c, sets bl_ */
+export const BLEED = `{ float n=texture2D(uSweatMap,vMapUv*2.,3.).r; vec3 p=vRest; vec4 a=uBld[0]; float b=max(run_(p,a+vec4(.0065,0.,0.,0.),.004,.0036,.40,1.),run_(p,a+vec4(-.0065,0.,0.,-a.w*.25),-.003,.0032,.40,4.)); b=max(b,run_(p,a,.012,.0022,.33,9.)*step(.4,a.w)); b=max(b,smear_(p,a+vec4(0.,-.010,0.,-.2*a.w),.027,n)*.9);
       for(int i=1;i<3;i++){ vec4 q=uBld[i]; float o=sign(q.x); b=max(b,max(run_(p,q,o*.011,.0034,.34,float(i)*2.),run_(p,q+vec4(-o*.007,0.,0.,-q.w*.35),-o*.004,.0024,.26,float(i)*5.))); b=max(b,smear_(p,q+vec4(0.,-.007,0.,-.25*q.w),.0185,n)*.85); }
       vec4 m=uBld[3]; b=max(b,max(run_(p,m+vec4(.011,0.,0.,0.),.004,.0030,.22,3.),smear_(p,m,.018,n)));
       if(p.y<a.y-.17) b*=smoothstep(.30,.55,.5+.5*sin(p.y*170.+p.x*60.)*sin(p.y*61.)+.2*a.w);
       bl_=clamp(b,0.,1.); c=mix(c,mix(vec3(.105,.004,.003),vec3(.24,.010,.007),n),bl_*.94);
-      for(int i=0;i<2;i++){ vec4 q=uCut[i]; vec3 d=p-q.xyz; float o=sign(q.x), y=d.y+o*d.x*.38+sin(d.x*430.)*.00016; float g=smoothstep(.0011+.0012*q.w,.0003,abs(y))*smoothstep(.006+.009*q.w,.003+.006*q.w,abs(d.x))*step(.02,q.w)*step(-.03,d.z); c=mix(c,vec3(.060,.003,.003),g); bl_=max(bl_,g); }
+      for(int i=0;i<2;i++){ vec4 q=uCut[i]; vec3 d=p-q.xyz; float o=sign(q.x), y=d.y+o*d.x*.38+sin(d.x*430.)*.00016; float g=smoothstep(.0011+.0012*q.w,.0003,abs(y))*smoothstep(.006+.009*q.w,.003+.006*q.w,abs(d.x))*step(.02,q.w)*step(-.03,d.z); c=mix(c,vec3(.060,.003,.003),g); bl_=max(bl_,g); } }`;
+export function skinMaterial(map, normalMap, sweatMap, self, wound = woundUniforms(), relief = null, act = new Float32Array(36), def = 1) {
+  const u = { ...wound, uMus: { value: relief }, uAct: { value: act }, uDef: { value: def }, uBld: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, -9, 0, 0)) }, uCut: { value: [0, 1].map(() => new THREE.Vector4(0, -9, 0, 0)) }, uSweatMap: { value: sweatMap }, uSweat: { value: .25 }, uMarks: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, -9, 0, 0)) }, uHit: { value: new THREE.Vector4(0, -9, 0, 9) }, uHitDir: { value: new THREE.Vector3() }, uFlush: { value: 0 } };
+  const m = new THREE.MeshPhysicalMaterial({ map, normalMap, normalScale: new THREE.Vector2(.75, .75), roughness: .52, clearcoat: 1, clearcoatRoughness: .22, specularIntensity: .75, envMapIntensity: 1 });
+  return patch(m, {
+    key: 'skin', self, skin: true, ao: true, uniforms: u,
+    vertPars: 'varying vec3 vRest; varying vec2 vMus; attribute vec2 aMus; uniform float uAct[36]; uniform vec4 uHit; uniform vec3 uHitDir;' + SWELL_PARS, vertNormal: SWELL_NORMAL,
+    // flesh ripple travelling out from the last impact
+    vert: `vRest=position; vMus=vec2(uAct[int(aMus.x)],1.)*min(aMus.y*4.,1.); transformed+=normal*uAct[int(aMus.x)]*aMus.y*.0055; transformed+=swOff_; { float d=distance(position,uHit.xyz), t=uHit.w; float a=exp(-d*d*70.)*exp(-t*8.)*.020; transformed+=uHitDir*a*1.2; transformed+=normal*sin(d*90.-t*42.)*exp(-d*9.)*exp(-t*10.)*.0065; }`,
+    fragPars: 'varying vec3 vRest; varying vec2 vMus; uniform sampler2D uMus; uniform float uDef; uniform sampler2D uSweatMap; uniform float uSweat,uFlush; uniform vec4 uMarks[8];' + BLOOD,
+    color: `vec4 sw_=texture2D(uSweatMap,vMapUv*2.); vec3 mu_=texture2D(uMus,vMapUv).rgb; float md_=vMus.y*uDef*step(1.5,uStage); diffuseColor.rgb*=1.-clamp((.5-mu_.r)*2.,0.,1.)*md_*(.16+.22*vMus.x); { float br=0., cut=0.; for(int i=0;i<8;i++){ float d=distance(vRest,uMarks[i].xyz); float n=(sw_.r-.5)*.02; br=max(br,uMarks[i].w*smoothstep(.062+n,.012,d)); }
+      vec3 c=diffuseColor.rgb; float l=dot(c,vec3(.3,.59,.11));
+      c=mix(c,c*vec3(1.18,.62,.60)+vec3(l*.10,0.,0.),clamp(br*1.2,0.,.85)); c=mix(c,vec3(l*.52,l*.23,l*.36),smoothstep(.55,1.,br)*.66);
+      c*=mix(vec3(1.),vec3(1.10,.90,.88),uFlush*.6);
+      // blood: nostrils, brows, mouth; it runs down the face, drips from the chin and spots the chest
+      ${BLEED}
       diffuseColor.rgb=c; }`,
     rough: 'float wet_=clamp(uSweat*(.55+.9*sw_.r),0.,1.); roughnessFactor=mix(mix(.60,.36,wet_)-.05*sw_.r,.24,bl_);',
-    normal: `{ float e=1./1024.; float h0=sw_.b,hx=texture2D(uSweatMap,vMapUv*2.+vec2(e,0.)).b,hy=texture2D(uSweatMap,vMapUv*2.+vec2(0.,e)).b; normal=normalize(normal+tbn*vec3(h0-hx,h0-hy,0.)*uSweat*.55*step(1.5,uStage)); }`,
+    // the muscles underneath: their edges always, their strands when they tighten
+    normal: `if(md_>.01){ const float e=1.5/1024.; vec2 mx=texture2D(uMus,vMapUv+vec2(e,0.)).rb-texture2D(uMus,vMapUv-vec2(e,0.)).rb, my=texture2D(uMus,vMapUv+vec2(0.,e)).rb-texture2D(uMus,vMapUv-vec2(0.,e)).rb; vec2 k=md_*vec2(1.5+3.0*vMus.x,.02+.70*vMus.x*vMus.x); normal=normalize(normal-tbn*vec3(dot(mx,k),dot(my,k),0.)); }
+    { float e=1./1024.; float h0=sw_.b,hx=texture2D(uSweatMap,vMapUv*2.+vec2(e,0.)).b,hy=texture2D(uSweatMap,vMapUv*2.+vec2(0.,e)).b; normal=normalize(normal+tbn*vec3(h0-hx,h0-hy,0.)*uSweat*.55*step(1.5,uStage)); }`,
     mat: 'material.clearcoat=clamp(wet_*.34+sw_.g*uSweat*.75+bl_*.6,0.,1.); material.clearcoatRoughness=mix(.34,.10,sw_.g);',
   });
 }
