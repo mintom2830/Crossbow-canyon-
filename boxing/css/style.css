@@ -88,3 +88,7 @@ label,.lab{display:block;font-weight:600;margin:14px 0 7px}input[type=text]{font
 @media(max-width:900px){.mn{font-size:15px;padding:3px 0}.mcap{font-size:16px}}
 @media(max-width:700px){.mc{width:31vw}.mc.a{left:10px}.mc.b{right:10px}.mn{font-size:13px;line-height:1.08;padding:4px 0}.mbar{padding-inline:10px}.mrow{gap:8px}.mrow .seg button{padding:10px 11px;font-size:16px}.mrow .btn{font-size:22px;padding:11px 14px 7px}.who b{font-size:24px;min-width:5.6em}.who button{width:40px}.cred{font-size:11px}.mcap{min-height:2.6em}}
 @media(max-height:480px){.mn{font-size:13px;line-height:1;padding:3px 0}.mbar{padding-top:12px}.mcap{font-size:14px;margin-bottom:5px;min-height:0}.mrow{flex-wrap:nowrap;gap:12px}.mrow .seg button{min-height:36px;padding:8px 11px;font-size:15px}.mrow .btn{min-height:36px;font-size:20px;padding:9px 14px 5px}.who b{font-size:22px;min-width:5.6em}.who button{height:36px;width:36px}.cred{margin-top:4px;font-size:10px}}
+
+/* slow-motion knockout */
+body::before,body::after{content:"";position:fixed;left:0;right:0;height:11vh;background:#000;z-index:3;pointer-events:none;transform:scaleY(0);transition:transform .22s}body::before{top:0;transform-origin:50% 0}body::after{bottom:0;transform-origin:50% 100%}.cine::before,.cine::after{transform:none}.cine #hud,.cine #touch,.cine #count,.cine #hint{opacity:0!important;pointer-events:none}.cine #touch *{pointer-events:none!important}
+.cine #call{top:auto;bottom:14vh}

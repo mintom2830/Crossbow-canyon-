@@ -1,5 +1,5 @@
 // Keyboard + touch -> intents for the player's boxer.
-const PK = { KeyJ: 'jab', KeyK: 'cross', KeyL: 'hook', KeyI: 'upper' };
+const PK = { KeyJ: 'jab', KeyK: 'cross', KeyL: 'hook', KeyI: 'upper', KeyH: 'kick', KeyO: 'push' };
 export class Input {
   constructor(root) {
     this.k = new Set(); this.q = []; this.on = () => {}; this.stick = { x: 0, y: 0 }; this.t = { guard: false, body: false };

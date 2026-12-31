@@ -5,6 +5,7 @@ import { G, NS, skinMaterial, gloveMaterial, trunksMaterial, std, woundUniforms,
 import { PUNCH } from './combat.js';
 import { Effort, anatomyMesh, fleshMaterial, faceFleshMaterial, fleshUniforms } from './muscles.js';
 import { FONT } from './arena.js';
+import { swordArms, gunArms, placeWeapon, unequip, letGo } from './armed.js';
 const qx = new Q(), qy = new Q(), qz = new Q(), qt = new Q(), v1 = new V(), v2 = new V(), v3 = new V(), UP = new V(0, 1, 0);
 const S2 = ['L', 'R'], sgn = s => s === 'L' ? 1 : -1;
 const euler = (out, base, p, r, y) => out.setFromAxisAngle(Y, base).multiply(qx.setFromAxisAngle(X, p)).multiply(qz.setFromAxisAngle(Z, r)).multiply(qy.setFromAxisAngle(Y, y));
@@ -54,6 +55,9 @@ export class Body {
   legs(S, yaw, heel = [0, 0], lift = 0) { const f = this.feet.f; S2.forEach((s, k) => { placeFoot(this.rig, S, k, f[k].p, f[k].yaw, heel[k] + f[k].lift * 4, f[k].lift + lift); S.kp[k].set(Math.sin(f[k].yaw * .6 + yaw * .4), .05, Math.cos(f[k].yaw * .6 + yaw * .4)); }); }
 }
 
+/** the glove is modelled at 16 oz size; this trims it to a fight glove. The fist shrinks more than the cuff, which still has to go round the forearm */
+export const GLOVE = .72;
+export function trimGlove(g) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const z = p.getZ(i), t = smooth((z + .035) / .07), k = lerp(.86, GLOVE, t); p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, z * GLOVE); } g.computeBoundingSphere(); return g; }
 const v4c = new THREE.Color(), D = Math.PI / 180;
 // body mechanics: wind-up and impact offsets, per punching hand (0 = left/lead, 1 = right/rear)
 const MECH = {
@@ -61,6 +65,16 @@ const MECH = {
   cross: [null, { w: { hy: -.10, sy: -.14, hz: -.02, hh: -.015 }, h: { hy: .66, sy: .52, sp: .15, sr: .05, hz: .13, hh: -.03, hdp: .08, heel: .55, piv: .62 } }],
   hook: [{ w: { hy: .16, sy: .34, sr: -.10, hh: -.03 }, h: { hy: -.40, sy: -.56, sp: .06, sr: .10, hz: .08, hh: -.01, pivL: -.55, heelL: .5 } }, { w: { hy: -.12, sy: -.30, sr: .10, hh: -.03 }, h: { hy: .66, sy: .78, sp: .12, sr: -.06, hz: .12, heel: .55, piv: .62 } }],
   upper: [{ w: { hy: .12, sy: .30, sr: -.20, sp: .16, hh: -.085 }, h: { hy: -.30, sy: -.44, sp: -.04, hz: .08, hh: .03, heelL: .35 } }, { w: { hy: -.10, sy: -.18, sr: .22, sp: .18, hh: -.09 }, h: { hy: .56, sy: .48, sp: -.03, hz: .11, hh: .03, heel: .6, piv: .5 } }],
+  // kicks: the standing foot turns out, the hips roll over, the trunk leans away
+  high: [null, { w: { hy: .30, sy: .10, sp: -.04, sr: .10, pivL: .45 }, h: { hy: 1.55, sy: .62, sp: -.46, sr: .34, hdp: .30, hdy: -.55, hz: .12, hh: .035, hx: -.03, pivL: 1.35, heelL: .30 } }],
+  low: [null, { w: { hy: .16, sy: -.02, sr: .05, pivL: .3 }, h: { hy: 1.12, sy: .34, sp: .02, sr: .16, hdy: -.32, hz: .10, hh: -.05, pivL: .95, heelL: .15 } }],
+  push: [null, { w: { hy: .28, sp: -.05, hz: -.03 }, h: { hy: .62, sy: -.10, sp: -.24, hdp: .12, hdy: -.06, hz: .16, hh: .01, pivL: .55, heelL: .12 } }],
+  // blades: both hands on the grip, so the hips and shoulders do the work
+  cut: [null, { w: { hy: -.10, sy: -.34, sr: .06, hz: -.03, hh: -.01 }, h: { hy: .44, sy: .50, sp: .16, sr: -.05, hz: .20, hh: -.05, hdp: .04, heel: .4, piv: .45 } }],
+  back: [null, { w: { hy: .20, sy: .44, sr: -.06, hz: -.02, hh: -.01 }, h: { hy: .02, sy: -.22, sp: .15, sr: .05, hz: .20, hh: -.05, hdp: .04, heel: .3 } }],
+  over: [null, { w: { hy: -.02, sy: -.06, sp: -.12, hz: -.05, hh: .02, hdp: .08 }, h: { hy: .34, sy: .22, sp: .30, hz: .24, hh: -.09, hdp: -.08, heel: .5, piv: .4 } }],
+  thrust: [null, { w: { hy: -.12, sy: -.20, hz: -.05, hh: -.04 }, h: { hy: .40, sy: .44, sp: .18, hz: .28, hh: -.08, heel: .55, piv: .4 } }],
+  lunge: [null, { w: { hy: -.24, sy: -.34, sp: .04, hz: -.12, hh: -.12 }, h: { hy: .56, sy: .60, sp: .30, hz: .46, hh: -.19, hdp: -.10, heel: .75, piv: .5 } }],
   haymaker: [null, { w: { hy: -.30, sy: -.58, sr: .22, sp: .10, hz: -.06, hh: -.08 }, h: { hy: .84, sy: 1.02, sp: .24, sr: -.10, hz: .20, hh: -.06, heel: .7, piv: .8 } }],
 };
 const KEYS = ['hy', 'sy', 'sp', 'sr', 'hz', 'hx', 'hh', 'hdp', 'hdy', 'hdr', 'heel', 'piv', 'heelL', 'pivL'];
@@ -68,7 +82,7 @@ const KEYS = ['hy', 'sy', 'sp', 'sr', 'hz', 'hx', 'hh', 'hdp', 'hdy', 'hdr', 'he
 export class BoxerView extends Body {
   constructor(gltf, scene, idx, cfg, tx) {
     super(gltf, scene); this.idx = idx; this.cfg = cfg; this.head = this.rig.P('head');
-    this.o = Object.fromEntries(KEYS.map(k => [k, 0])); this.sm = Object.fromEntries(KEYS.map(k => [k, 0])); this.arms = [null, null]; this.ext = [0, 0]; this.guard = [new V(), new V()]; this.guardInit = false;
+    this.o = Object.fromEntries(KEYS.map(k => [k, 0])); this.sm = Object.fromEntries(KEYS.map(k => [k, 0])); this.arms = [null, null]; this.kickA = null; this.kw = 0; this.legHit = [new Spring(130, 13), new Spring(130, 13)]; this.ext = [0, 0]; this.guard = [new V(), new V()]; this.guardInit = false;
     this.hr = { p: new Spring(150, 11), y: new Spring(150, 11), r: new Spring(150, 11) }; this.cr = { p: new Spring(110, 13), y: new Spring(110, 13), r: new Spring(110, 13), z: new Spring(90, 14) }; this.recoil = [new Spring(260, 18), new Spring(260, 18)];
     this.w = { block: 0, low: 0, slip: 0, duck: 0, relax: 0, win: 0, rock: 0, tired: 0 }; this.pain = 0; this.blinkT = 2; this.jawHit = 0; this.swing = new V(); this.swingV = new V(); this.lastHip = new V(); this.sweat = .22; this.marks = 0; this.hitT = 9; this.mode = 'fight'; this.rag = null; this.getup = 0; this.K = new Pose(); this.R = new Pose(); this.walkYaw = null;
     this.build(tx);
@@ -128,6 +142,7 @@ export class BoxerView extends Body {
     const I = m.inj, l = this.lm, W = this.uW.uSw.value, B = this.uSkin.uBld.value, C = this.uSkin.uCut.value, M = this.uSkin.uMarks.value, put = (v, p, w) => { v.set(p.x, p.y, p.z, v.y < -5 ? w : v.w + (w - v.w) * Math.min(1, dt * 6)); };
     for (const k of [0, 1]) { const e = I.eye[k]; put(W[k], v1.copy(l.eye[k]).add(v2.set((k ? -1 : 1) * .004, -.004, .004)), .0072 * smooth(e * 1.05)); put(W[2 + k], l.cheek[k], .0058 * smooth(e * 1.2)); put(W[6 + k], l.brow[k], .0034 * Math.min(1, I.cut[k] * 1.6)); put(B[1 + k], l.brow[k], I.wet[1 + k]); put(C[k], v1.copy(l.brow[k]).add(v2.set(0, -.0065, 0)), I.cut[k]); M[6 + k].set(l.eye[k].x, l.eye[k].y - .006, l.eye[k].z, Math.max(e * .95, I.noseB ? .42 : 0)); }
     put(W[4], v1.copy(l.nose).add(v2.set(0, .012, -.006)), .0036 * Math.min(1, I.nose * .7 + (I.noseB ? .5 : 0))); put(W[5], l.lip, .0040 * Math.min(1, I.jaw * .8)); this.uW.uNose.value.set(l.nose.x, l.nose.y, l.nose.z, I.noseB ? I.noseDir : 0); put(B[0], l.nostril, I.wet[0]); put(B[3], v1.copy(l.lip).add(v2.set(0, -.008, 0)), I.wet[3]);
+    for (const b of this.uSkin.uSlB.value) if (b.w > 0) b.w = Math.min(.16, b.w + dt * .012);
     const red = Math.max(I.eye[0], I.eye[1], I.noseB ? .4 : 0); this.mats.eyes.color.copy(this.eyeCol).lerp(v4c.setRGB(.95, .42, .36), red * .55);
   }
   trunksTex([a, b], name) {
@@ -146,28 +161,38 @@ export class BoxerView extends Body {
     for (const o of [0, 1024]) { g.fillStyle = 'rgba(12,12,14,.82)'; g.fillRect(o - 46, 0, 92, 470); g.strokeStyle = '#f4f2ec'; g.lineWidth = 13; for (let i = 0; i < 9; i++) { const y = i * 52; g.beginPath(); g.moveTo(o - 48, y); g.lineTo(o + 48, y + 44); g.moveTo(o + 48, y); g.lineTo(o - 48, y + 44); g.stroke(); } }
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.wrapS = THREE.RepeatWrapping; t.flipY = false; return t;
   }
-  dispose() { this.scene.remove(this.rig.scene, ...this.gloves); }
+  dispose() { unequip(this); this.scene.remove(this.rig.scene, ...this.gloves); }
   face(m) { return { F: new V(Math.sin(m.face), 0, Math.cos(m.face)), L: new V(Math.cos(m.face), 0, -Math.sin(m.face)) }; }
 
   // ------------------------------------------------------------------ events
-  onPunch(act) { this.arms[act.side] = { a: act, t: 0, aim: null, ext0: this.ext[act.side], from: null, dead: false }; }
+  onPunch(act) { if (PUNCH[act.name].kick) { this.kickA = { a: act, t: 0, k: act.side, aim: null, cut: -1, c0: 0 }; return; } this.arms[act.side] = { a: act, t: 0, aim: null, ext0: this.ext[act.side], from: null, dead: false }; }
   /** e: hit event, atk: attacking view */
   onHit(e, atk) {
     const s = e.side ? -1 : 1, k = clamp(e.dmg / 5, .25, 2.4), kind = PUNCH[e.name].kind; this.hitT = 0; this.pain = Math.min(1, this.pain + .35 + k * .3); this.jawHit = Math.min(1, .3 + k * .35);
     const H = this.hr, C = this.cr;
-    if (e.body) { C.p.v += 2.6 * k; C.z.v -= .5 * k; C.r.v -= s * (kind === 'hook' ? 2.4 : .8) * k; H.p.v += 2.2 * k; this.swingV.addScaledVector(atk.fwd, .8 * k); }
+    if (e.steel) { const q = e.zone === 'thigh' ? 0 : 1; if (!q) this.legHit[0].v += 4.5 * k; C.p.v += (e.name === 'thrust' || e.name === 'lunge' ? 3.4 : 1.2) * k; C.z.v -= .9 * k; C.r.v += s * 1.8 * k; H.p.v += 2.4 * k; H.y.v += s * 2.5 * k; this.slash(e); return; }
+    if (e.leg) { this.legHit[0].v += 5.5 * k; C.r.v += 1.6 * k; C.p.v += 1.1 * k; H.p.v += 1.2 * k; }
+    else if (e.name === 'push') { C.p.v += 4.6 * k; C.z.v -= 1.7 * k; H.p.v += 4.6 * k; this.swingV.addScaledVector(atk.fwd, 1.4 * k); }
+    else if (e.body) { C.p.v += 2.6 * k; C.z.v -= .5 * k; C.r.v -= s * (kind === 'hook' ? 2.4 : .8) * k; H.p.v += 2.2 * k; this.swingV.addScaledVector(atk.fwd, .8 * k); }
     else if (kind === 'straight') { H.p.v -= 8.5 * k; H.y.v += s * 3.2 * k; C.p.v -= 2.2 * k; C.y.v += s * 1.2 * k; C.z.v -= .35 * k; }
-    else if (kind === 'hook') { H.y.v += s * 12.5 * k; H.r.v -= s * 8 * k; H.p.v -= 2 * k; C.y.v += s * 3.2 * k; C.r.v -= s * 1.6 * k; }
+    else if (kind === 'hook' || kind === 'round') { H.y.v += s * 12.5 * k; H.r.v -= s * 8 * k; H.p.v -= 2 * k; C.y.v += s * 3.2 * k; C.r.v -= s * 1.6 * k; }
     else { H.p.v -= 13.5 * k; H.r.v -= s * 2 * k; C.p.v -= 3.2 * k; C.z.v -= .3 * k; }
     // bruise + flesh ripple in rest space
     const hr = this.rig.rest[this.rig.i.head], top = this.rig.info.headTop[1], j = () => (Math.random() - .5) * .022, u = this.uSkin; let p;
     const l = this.lm, hs = e.hs ?? (e.side ? 0 : 1);
-    if (e.body) p = new V(-s * (kind === 'hook' ? .13 : .05) + j(), this.rig.rest[this.rig.i.spine2].y + .06 + j(), kind === 'hook' ? .08 : .13);
+    if (e.leg) p = this.rig.rest[this.rig.i.thigh2L].clone().add(new V(.05 + j(), -.12 + j(), .05));
+    else if (e.body) p = new V(-s * (kind === 'hook' ? .13 : .05) + j(), this.rig.rest[this.rig.i.spine2].y + .06 + j(), kind === 'hook' ? .08 : .13);
     else p = (e.zone === 'nose' ? l.nose : e.zone === 'eye' ? l.cheek[hs] : e.zone === 'brow' ? l.brow[hs] : e.zone === 'temple' ? l.temple[hs] : kind === 'upper' ? l.chin : l.jaw[hs]).clone().add(v1.set(j() * .4, j() * .4, 0));
-    u.uHit.value.set(p.x, p.y, p.z, 0); u.uHitDir.value.copy(kind === 'hook' ? new V(s, 0, -.3) : kind === 'upper' ? new V(0, .9, -.4) : new V(0, 0, -1)).multiplyScalar(clamp(k, .3, 1.6));
+    u.uHit.value.set(p.x, p.y, p.z, 0); u.uHitDir.value.copy(kind === 'hook' || kind === 'round' ? new V(s, 0, -.3) : kind === 'upper' ? new V(0, .9, -.4) : new V(0, 0, -1)).multiplyScalar(clamp(k, .3, 1.6));
     const lo = e.body ? 4 : 0, hi = e.body ? 6 : 4, M = u.uMarks.value; let best = -1, bd = .045; for (let i = lo; i < hi; i++) { const d = M[i].w > 0 ? Math.hypot(M[i].x - p.x, M[i].y - p.y, M[i].z - p.z) : 9; if (d < bd) { bd = d; best = i; } } if (best < 0) { best = lo; for (let i = lo; i < hi; i++) if (M[i].w < M[best].w) best = i; if (M[best].w > .3) { M[best].w = Math.min(1, M[best].w + e.dmg * .02); best = -1; } else M[best].set(p.x, p.y, p.z, 0); } if (best >= 0) M[best].w = Math.min(1, M[best].w + e.dmg * (e.body ? .035 : .060));
   }
-  onBlocked(e) { this.recoil[1 - e.side].v -= 1.6 + e.dmg * .22; this.recoil[e.side].v -= .7; this.cr.p.v -= .8; this.hr.p.v -= 1.2; this.cr.z.v -= .2; }
+  /** a cut stays on him: where the blade went, in the rest pose */
+  slash(e) {
+    if (e.zone === 'face' || e.zone === 'thigh') return; const R = n => this.rig.rest[this.rig.i[n]], u = this.uSkin, i = this.slN = ((this.slN ?? -1) + 1) % 6, j = q => (Math.random() - .5) * q, s = e.name === 'back' ? -1 : 1, th = PUNCH[e.name].kind === 'thrust', a = u.uSlA.value[i], b = u.uSlB.value[i];
+    if (e.zone === 'arm') { const p = R('uaL').clone().lerp(R('laL'), .55 + j(.5)), k = s > 0 ? 1 : 1; p.x *= k; a.set(p.x + .030, p.y + .026, p.z, .9); b.set(p.x - .018 + j(.01), p.y - .034, p.z, .02); if (e.name === 'back') { a.x *= -1; b.x *= -1; } }
+    else { const y = (e.zone === 'belly' ? R('spine1').y + .10 : R('chest').y + .10) + j(.05); if (th) { const x = j(.12); a.set(x - .017, y + .004, .1, 1); b.set(x + .017, y - .004, .1, .05); } else if (e.name === 'over') { const x = j(.12); a.set(x + .035, y + .10, .1, 1); b.set(x - .010, y - .09, .1, .03); } else { a.set(s * .125, y + .065 + j(.03), .1, 1); b.set(-s * .085, y - .055 + j(.03), .1, .02); } }
+  }
+  onBlocked(e) { if (e.leg) { this.legHit[0].v += 2.2; return; } this.recoil[1 - e.side].v -= 1.6 + e.dmg * .22; this.recoil[e.side].v -= .7; this.cr.p.v -= .8; this.hr.p.v -= 1.2; this.cr.z.v -= .2; }
   squash(side, k = 1) { this.mats.glove.userData.u.uSquash.value.w = Math.max(this.mats.glove.userData.u.uSquash.value.w, k); this.sqSide = side; }
 
   // ------------------------------------------------------------------ frame
@@ -190,12 +215,19 @@ export class BoxerView extends Body {
     const pw = [0, 0];
     this.arms.forEach((r, i) => {
       if (!r) return; const p = r.a; r.t = m.act === p ? p.t : r.t + dt; const cut = m.act !== p && !p.done && !r.dead; if (cut) { r.dead = true; r.cut = r.t; }
-      const big = p.name === 'haymaker', wf = big ? .52 : .34, u = r.t / p.start; let ext, wind = 0, hit = 0;
+      const big = ['haymaker', 'over', 'lunge'].includes(p.name), wf = big ? .52 : .34, u = r.t / p.start; let ext, wind = 0, hit = 0;
       if (r.dead) { const q = clamp((r.t - r.cut) / .22); ext = this.ext[i] * (1 - q * .4); if (q >= 1) { this.arms[i] = null; ext = 0; } }
       else if (u < 1) { wind = smooth(u / wf); const e = clamp((u - wf * .55) / (1 - wf * .55)); hit = e * e * (big ? 1 : .55 + .45 * e); wind *= 1 - hit; ext = Math.max(r.ext0 * (1 - u * 2.4), hit - (1 - hit) * smooth(u / wf) * (big ? .30 : p.name === 'jab' ? .03 : .10)); }
       else { const q = clamp((r.t - p.start - p.hold) / p.rec), z = r.t < p.start + p.hold ? 0 : q; const f = p.res === 'hit' || p.res === 'block' || p.res === 'parry' ? 1 : 1.10; ext = (z ? 1 - smooth(Math.pow(z, .8)) : 1) * f; hit = 1 - smooth(z * 1.05); if (q >= 1) { this.arms[i] = null; ext = 0; } }
       this.ext[i] = ext; pw[i] = clamp(Math.abs(ext) * 3); const M = MECH[p.name][i] || MECH[p.name][1 - i]; for (const k in M.w) o[k] += M.w[k] * wind; for (const k in M.h) o[k] += M.h[k] * hit; if (p.body) { o.hh -= .15 * Math.max(wind, hit); o.sp += .26 * Math.max(wind, hit); o.hdp -= .1 * hit; }
-    }); if (!this.arms[0]) this.ext[0] = 0; if (!this.arms[1]) this.ext[1] = 0;
+    });
+    // ---- kicks: one leg leaves the floor, the other carries the weight
+    { const r = this.kickA; let on = 0; if (r) { const p = r.a, cut = m.act !== p && !p.done && r.cut < 0; r.t = m.act === p ? p.t : r.t + dt; if (cut) { r.cut = r.t; r.c0 = r.e; } const wf = .46, u = r.t / p.start, M = MECH[p.name][1];
+      if (r.cut >= 0) { const q = clamp((r.t - r.cut) / .26); r.wind = 1 - smooth(q); r.e = r.c0 * (1 - q); on = 1 - smooth(q); if (q >= 1) this.kickA = null; }
+      else if (u < 1) { r.wind = smooth(u / wf); const e = clamp((u - wf * .8) / (1 - wf * .8)); r.e = e * e * (3 - 2 * e) * .45 + e * e * .55; on = smooth(u / .4); }
+      else { const q = clamp((r.t - p.start - p.hold) / p.rec), z = r.t < p.start + p.hold ? 0 : q, f = p.res === 'hit' || p.res === 'block' ? 1 : 1.06; r.e = (1 - smooth(z / .62)) * f; r.wind = 1 - smooth((z - .38) / .6); on = 1 - smooth((z - .30) / .66); if (q >= 1) this.kickA = null; }
+      const w0 = r.wind * (1 - Math.min(1, r.e)); for (const k in M.w) o[k] += M.w[k] * w0; for (const k in M.h) o[k] += M.h[k] * Math.min(1, r.e); r.on = on; } this.kw = on; for (const k of [0, 1]) { const q = Math.max(0, this.legHit[k].step(dt)); o.hh -= q * .16; o.sp += q * .25; o.sr += (k ? -1 : 1) * q * .35; } const bad = m.inj.leg[0]; if (bad > .5) { o.sr -= .05 * bad * act; o.hh -= .03 * bad * act; o.hz -= .03 * bad * act; } }
+    if (!this.arms[0]) this.ext[0] = 0; if (!this.arms[1]) this.ext[1] = 0;
     // ---- smooth + reactions
     const sm = this.sm, rate = 1 - Math.exp(-dt * 34), slow = 1 - Math.exp(-dt * 12); for (const k of KEYS) sm[k] += (o[k] - sm[k]) * (k[0] === 'p' ? slow : rate);
     const H = this.hr, C = this.cr; for (const k of 'pyr') { H[k].step(dt); C[k].step(dt); } C.z.step(dt); const lim = (x, m) => m * Math.tanh(x / m);
@@ -208,21 +240,46 @@ export class BoxerView extends Body {
     const cyaw = stance * 1.12 + sm.hy + sm.sy + lim(C.y.x, .6); euler(S.cq, yaw, sm.sp + .06 * act + lim(C.p.x, .6), sm.sr + lim(C.r.x, .5), cyaw);
     euler(S.hdq, yaw, sm.hdp + sm.sp * .35 + lim(H.p.x, .75) + lim(C.p.x, .5) * .4, sm.sr * .45 + sm.hdr + lim(H.r.x, .6), (cyaw * .16) + sm.hdy + lim(H.y.x, 1.05) - w.win * .15 * Math.sin(t * .9));
     this.legs(S, yaw + stance * .4, [sm.heelL, sm.heel]); const f = this.feet.f; if (sm.pivL) { S.fq[0].premultiply(qy.setFromAxisAngle(Y, sm.pivL)); S.tq[0].premultiply(qy); } if (sm.piv) { placeFoot(this.rig, S, 1, f[1].p, f[1].yaw + sm.piv, sm.heel + f[1].lift * 4, f[1].lift); S.kp[1].applyAxisAngle(Y, sm.piv * .6); }
+    const kick = this.kickA; if (kick && kick.on > .001) this.kickLeg(S, m, foe, kick, F, L);
     // ---- keep the hips where the legs can reach
-    for (const k of [0, 1]) { const hx = v3.copy(this.rig.off[this.rig.i['thigh' + S2[k]]]).applyQuaternion(S.hq).add(S.hp), d = hx.distanceTo(S.an[k]), mx = this.rig.legLen * .994; if (d > mx) S.hp.y -= (d - mx) * 1.02; }
+    for (const k of [0, 1]) { if (kick && k === kick.k && kick.on > .05) continue; const hx = v3.copy(this.rig.off[this.rig.i['thigh' + S2[k]]]).applyQuaternion(S.hq).add(S.hp), d = hx.distanceTo(S.an[k]), mx = this.rig.legLen * .994; if (d > mx) S.hp.y -= (d - mx) * 1.02; }
     this.armsPose(S, m, foe, dt, F, L, yaw, cyaw - stance * 1.12, pw, ctx);
     if (this.getup > 0) { this.getup = Math.max(0, this.getup - dt); }
     this.finish(S, dt, m, ctx);
   }
 
+  /** the kicking leg: floor -> chamber -> target -> chamber -> floor */
+  kickLeg(S, m, foe, r, F, L) {
+    const k = r.k, g = k ? -1 : 1, P = PUNCH[r.a.name], rig = this.rig, fr = foe.rig, e = r.e, on = r.on, sup = this.feet.f[1 - k].p;
+    // weight goes over the standing foot, and the hip travels to meet the target
+    S.hp.x = lerp(S.hp.x, sup.x + F.x * .03, on * .62); S.hp.z = lerp(S.hp.z, sup.z + F.z * .03, on * .62); if (P.kick !== 'leg') S.hp.y += .02 * on; S.hp.addScaledVector(F, .10 * clamp(e));
+    const hip = v1.copy(rig.off[rig.i['thigh' + S2[k]]]).applyQuaternion(S.hq).add(S.hp).clone();
+    if (r.t < r.a.start * .8 || !r.aim) { const A = r.aim ??= new V(); if (foe.rag) A.copy(hip).addScaledVector(F, 1).setY(1.1); else if (P.kick === 'head') { A.copy(fr.P('head')); A.y += .03; } else if (P.kick === 'leg') { A.copy(fr.P('thigh2L')).lerp(fr.P('calfL'), .45); } else { A.copy(fr.P('spine1')).lerp(fr.P('spine2'), .6); } }
+    const fl = S.an[k].clone(), ch = new V(), end = new V(), kc = new V(), ke = new V(), swing = new V();
+    if (P.kind === 'round') {   // the shin comes round from outside and over
+      const hd = P.kick === 'head', d = new V().copy(r.aim).sub(hip); swing.copy(L).multiplyScalar(-g * .90).addScaledVector(F, .42).setY(hd ? .16 : -.05).normalize();
+      ch.copy(hip).addScaledVector(L, g * .40).addScaledVector(F, hd ? .02 : -.10).setY(hip.y + (hd ? -.12 : -.42)); kc.copy(F).multiplyScalar(hd ? .9 : .5).addScaledVector(L, g * (hd ? .55 : .9)).setY(hd ? .55 : -.12);
+      end.copy(r.aim).addScaledVector(swing, r.a.res === 'miss' ? .30 : hd ? -.05 : .02).addScaledVector(d.setY(0).normalize(), hd ? .02 : .06); if (hd) end.y -= .02; ke.copy(L).multiplyScalar(g * (hd ? .55 : .95)).addScaledVector(F, .25).setY(hd ? .75 : -.06);
+      const mid = ch.clone().lerp(end, .5).addScaledVector(L, g * (hd ? .34 : .28)).addScaledVector(F, .06); mid.y = Math.max(mid.y, lerp(ch.y, end.y, hd ? .72 : .5)); const q = Math.min(e, 1), u = 1 - q; end.set(u * u * ch.x + 2 * u * q * mid.x + q * q * end.x, u * u * ch.y + 2 * u * q * mid.y + q * q * end.y, u * u * ch.z + 2 * u * q * mid.z + q * q * end.z);
+    } else {   // knee up, then the sole driven straight out
+      swing.copy(F); ch.copy(hip).addScaledVector(F, .30).setY(hip.y - .20); kc.copy(F).setY(1.3); end.copy(r.aim).addScaledVector(F, r.a.res === 'miss' ? .12 : -.13); ke.copy(F).multiplyScalar(.5).setY(1); end.lerpVectors(ch, end, Math.min(e, 1.06));
+    }
+    S.an[k].copy(fl).lerp(end, on); S.kp[k].normalize().lerp(kc.lerp(ke, clamp(e)).normalize(), on).normalize();
+    // the foot: pointed for a round kick so the instep lands, pulled back for a push kick so the sole does
+    const kn = v2.copy(S.an[k]).sub(hip), len = Math.min(kn.length(), rig.legLen * .998), shin = new V().copy(kn).normalize().addScaledVector(orth(S.kp[k].clone(), kn.clone().normalize()), -Math.sqrt(Math.max(0, .25 - (len / rig.legLen) ** 2 * .25)) * 1.6).normalize(), toe = new V(), dor = new V();
+    if (P.kind === 'round') { toe.copy(shin).addScaledVector(swing, .22).normalize(); dor.copy(orth(swing.clone(), toe)); } else { toe.copy(UP).addScaledVector(F, .30).normalize(); dor.copy(orth(F.clone().negate(), toe)); }
+    const q = new Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new V().crossVectors(dor, toe), dor, toe)); S.fq[k].slerp(q, on); S.tq[k].slerp(q, on);
+  }
+
   armsPose(S, m, foe, dt, F, L, yaw, dyaw, pw, ctx) {
-    const w = this.w, t = this.t, r = this.rig; solveTorso(r, S); const N = r.P('neck'), sc = r.armLen / .56;
+    const w = this.w, t = this.t, r = this.rig; solveTorso(r, S); if (this.weapon) return (this.weapon.kind === 'gun' ? gunArms : swordArms)(this, S, m, foe, dt, F, L, dyaw, ctx); const N = r.P('neck'), sc = r.armLen / .56;
     const put = (v, l, u, f, yw) => { v.copy(L).multiplyScalar(l * sc).addScaledVector(F, f * sc).applyAxisAngle(Y, yw); v.y += u * sc; return v.add(N); };
     const drop = w.rock * .10 + w.tired * .045 + (m.act?.type === 'stagger' ? .05 : 0), sway = Math.sin(t * 5.6 + .6) * .008;
     S2.forEach((s, k) => {
       const g = sgn(s), G0 = k ? [-.115, .015, .175] : [.135, .005, .315], Bk = [g * .072, .085, k ? .165 : .185], Lo = [g * .135, -.235, k ? .20 : .25], Rx = [g * .245, -.455, .10], Wn = [g * .27, .46, .06 + Math.sin(t * 6 + k) * .02];
-      if (this.fp) { G0[0] += g * .045; G0[1] -= .065; G0[2] += .03; Bk[0] = g * .150; Bk[1] = .010; Bk[2] += .10; }
+      if (this.fp) { G0[0] += g * .045; G0[1] -= .085; G0[2] += .075; Bk[0] = g * .135; Bk[1] = .010; Bk[2] += .14; }
       const mix = (i) => { let v = lerp(G0[i], Bk[i], w.block); v = lerp(v, Lo[i], w.low); v = lerp(v, Rx[i], w.relax * (1 - w.win)); return lerp(v, Wn[i], w.win); };
+      if (this.kw && this.kickA) { const q = this.kw * (k === this.kickA.k ? 1 : .35), P = PUNCH[this.kickA.a.name]; if (k === this.kickA.k) { G0[0] += g * .20 * q; G0[1] -= (P.kick === 'head' ? .34 : .26) * q; G0[2] -= .24 * q; } else { G0[0] -= g * .04 * q; G0[1] += .03 * q; } }
       const tgt = put(v1, mix(0), mix(1) - drop * (1 - w.relax) + sway * (1 - w.relax), mix(2) + this.recoil[k].step(dt) * .06, dyaw * .72);
       // lag a little behind the body so the hands feel heavy
       const gd = this.guard[k]; if (!this.guardInit) gd.copy(tgt); gd.lerp(tgt, 1 - Math.exp(-dt * 26)); if (gd.distanceTo(tgt) > .22) gd.lerp(tgt, .3); S.wr[k].copy(gd);
@@ -237,7 +294,7 @@ export class BoxerView extends Body {
     // aim at the real target until the punch is committed, then let it fly
     if (early || !R.aim) { const fr = foe.rig; const aim = R.aim ??= new V(); if (foe.rag) aim.copy(m).setY(1.4).addScaledVector(F, .9); else if (p.body) aim.copy(fr.P('spine2')).lerp(fr.P('chest'), .35); else { aim.copy(fr.P('head')); aim.y += kind === 'upper' ? .035 : .075; aim.addScaledVector(F, .015); } }
     const side = -g, dir = v2; if (kind === 'straight') dir.copy(R.aim).sub(sh).normalize(); else if (kind === 'hook') { dir.copy(L).multiplyScalar(side * .86).addScaledVector(F, p.body ? .75 : .55); dir.y = p.name === 'haymaker' ? -.18 : .02; dir.normalize(); } else { dir.copy(F).multiplyScalar(p.body ? .9 : .52).addScaledVector(L, side * .12); dir.y = p.body ? .45 : .95; dir.normalize(); }
-    const off = .185 + (p.body ? .135 : .088), end = new V().copy(R.aim).addScaledVector(dir, -off), miss = p.res === 'miss' ? .16 : 0; if (miss) end.addScaledVector(dir, miss);
+    const off = .185 * GLOVE + (p.body ? .135 : .088), end = new V().copy(R.aim).addScaledVector(dir, -off), miss = p.res === 'miss' ? .16 : 0; if (miss) end.addScaledVector(dir, miss);
     const st = S.wr[k].clone(), e = Math.max(0, ext), c = new V();
     if (kind === 'straight') c.copy(st).lerp(end, .5).addScaledVector(L, g * .02); else if (kind === 'hook') { c.copy(st).lerp(end, .45).addScaledVector(L, g * (p.name === 'haymaker' ? .46 : .30)); c.y = lerp(st.y, end.y, .8) + (p.name === 'haymaker' ? .16 : 0); } else { c.copy(st).lerp(end, .55); c.y = Math.min(st.y, end.y) - (p.body ? .16 : .34); c.addScaledVector(L, g * .06); }
     if (ext >= 0) { const u = 1 - e; S.wr[k].copy(st).multiplyScalar(u * u).addScaledVector(c, 2 * u * e).addScaledVector(end, e * e); } else { const b = -ext; S.wr[k].addScaledVector(F, -b * .55).addScaledVector(L, g * b * (kind === 'hook' ? .9 : .2)); S.wr[k].y -= b * (kind === 'upper' ? 1.1 : .25); }
@@ -253,7 +310,7 @@ export class BoxerView extends Body {
 
   finish(S, dt, m, ctx) {
     const r = this.rig; solve(r, S); r.apply(); const sq = this.mats.glove.userData.u.uSquash.value; sq.w *= Math.exp(-dt * 16);
-    this.placeGloves();
+    this.fdt = dt; this.placeGloves(); this.fdt = 0;
     // trunks swing
     const hv = v1.copy(r.P('hips')).sub(this.lastHip).divideScalar(Math.max(dt, .004)); this.lastHip.copy(r.P('hips')); if (hv.length() > 6) hv.set(0, 0, 0); this.swingV.addScaledVector(hv, -dt * 3.2).addScaledVector(this.swing, -dt * 95).multiplyScalar(Math.exp(-dt * 6)); this.swing.addScaledVector(this.swingV, dt).clampLength(0, .065); this.uTr.uSwing.value.copy(this.swing);
     // face
@@ -264,7 +321,7 @@ export class BoxerView extends Body {
   }
   placeGloves() {
     const r = this.rig;
-    S2.forEach((s, k) => { const f = v1.copy(r.limb['hand' + s].fwd).applyQuaternion(r.R('hand' + s)), d = v2.copy(r.limb['hand' + s].dorsal).applyQuaternion(r.R('hand' + s)), x = v3.crossVectors(d, f); const g = this.gloves[k], sc = 1.0; g.matrix.makeBasis(x.multiplyScalar(k ? sc : -sc), d.multiplyScalar(sc), f.multiplyScalar(sc)).setPosition(r.P('hand' + s)); g.userData.tip = (g.userData.tip || new V()).copy(f).multiplyScalar(.11).add(r.P('hand' + s)); });
+    S2.forEach((s, k) => { const f = v1.copy(r.limb['hand' + s].fwd).applyQuaternion(r.R('hand' + s)), d = v2.copy(r.limb['hand' + s].dorsal).applyQuaternion(r.R('hand' + s)), x = v3.crossVectors(d, f); const g = this.gloves[k]; g.matrix.makeBasis(x.multiplyScalar(k ? 1 : -1), d, f).setPosition(r.P('hand' + s)); g.userData.tip = (g.userData.tip || new V()).copy(f).multiplyScalar(.11 * GLOVE).add(r.P('hand' + s)); }); if (this.weapon) placeWeapon(this, this.fdt || 0);
   }
   spheres(dim) {
     const r = this.rig;
@@ -273,10 +330,10 @@ export class BoxerView extends Body {
     const sk = this.skinCol, tr = this.trCol; put(0, r.P('head'), .112, sk, .06); put(1, r.P('chest'), .20, sk, .08); put(2, r.P('hips'), .20, tr); put(3, r.P('calfL'), .105, sk); put(4, r.P('calfR'), .105, sk); put(5, r.P('toeL'), .10, sk, .02); put(6, r.P('toeR'), .10, sk, .02);
   }
   hideSpheres() { for (let i = 0; i < 7; i++) G.uSph.value[this.idx * 7 + i].set(0, -99, 0, .001); }
-  set visible(v) { this.rig.scene.visible = v; for (const g of this.gloves) g.visible = v; }
+  set visible(v) { this.rig.scene.visible = v; for (const g of this.gloves) g.visible = v && !g.userData.off; if (this.weapon) { this.weapon.mesh.visible = v; if (!v) this.weapon.trail?.clear(); } }
 
   // ------------------------------------------------------------------ knockdown
-  fall(e, atk) { this.arms = [null, null]; this.ext = [0, 0]; const F = atk.fwd, kind = PUNCH[e.name].kind, s = e.side ? -1 : 1, La = new V(Math.cos(atk.m.face), 0, -Math.sin(atk.m.face)); const imp = F.clone().multiplyScalar(kind === 'hook' ? 1.5 : 2.5).addScaledVector(La, kind === 'hook' ? -s * 2.6 : 0); imp.y = kind === 'upper' ? 1.9 : .2; if (e.body) imp.multiplyScalar(-.25).setY(-.6); if (e.name === 'haymaker') imp.multiplyScalar(1.35); this.rag = new Ragdoll(this, imp, e.body, e.out); this.riseT = null; this.pain = 1; this.jawHit = 1; }
+  fall(e, atk) { this.arms = [null, null]; this.kickA = null; this.kw = 0; this.ext = [0, 0]; const F = atk.fwd, kind = PUNCH[e.name].kind, s = e.side ? -1 : 1, La = new V(Math.cos(atk.m.face), 0, -Math.sin(atk.m.face)); const side_ = kind === 'hook' || kind === 'round', imp = F.clone().multiplyScalar(side_ ? 1.5 : e.name === 'push' ? 3.6 : 2.5).addScaledVector(La, side_ ? -s * 2.6 : 0); imp.y = kind === 'upper' ? 1.9 : .2; if (e.body) imp.multiplyScalar(-.25).setY(-.6); if (e.name === 'haymaker') imp.multiplyScalar(1.35); if (e.steel) imp.multiplyScalar(.55); letGo(this, imp, 0, p => this.onDrop?.(p)); this.rag = new Ragdoll(this, imp, e.body, e.out); this.riseT = null; this.pain = 1; this.jawHit = 1; }
   updateDown(m, dt, ctx, F, L) {
     const S = this.S, R = this.R; if (this.riseT == null) { this.rag.step(dt); this.rag.pose(R); S.copy(R); if (ctx.risen) { this.riseT = 0; const c = this.rag.p.pelvis; m.x = clamp(c.x, -2.4, 2.4); m.z = clamp(c.z, -2.4, 2.4); this.feet.init = false; } }
     else {

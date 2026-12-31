@@ -5,7 +5,7 @@ import * as THREE from 'three';
 const v4 = n => Array.from({ length: n }, () => new THREE.Vector4(0, -99, 0, .001)), v3 = n => Array.from({ length: n }, () => new THREE.Vector3());
 export const NS = 14;                         // light-blocking / light-bouncing spheres (7 per fighter)
 export const G = {
-  uStage: { value: 7 }, uTime: { value: 0 }, uFloorE: { value: new THREE.Vector3(1, .97, .93) }, uSph: { value: v4(NS) }, uSphC: { value: v3(NS) },
+  uStage: { value: 7 }, uTime: { value: 0 }, uFloorE: { value: new THREE.Vector3(1, .97, .93) }, uFloorH: { value: 3.1 }, uMuz: { value: new THREE.Vector4(0, 0, 0, 0) }, uSph: { value: v4(NS) }, uSphC: { value: v3(NS) },
   uKey: { value: new THREE.Vector3(1, 1, 1) }, uMirror: { value: null }, uMirrorOn: { value: 0 }, uMirrorM: { value: new THREE.Matrix4() }, uRes: { value: new THREE.Vector2(1, 1) }, uSoft: { value: 1 }, uTaps: { value: 16 }, uPass: { value: 0 },
 };
 
@@ -31,16 +31,17 @@ SC.shadowmap_pars_fragment = SC.shadowmap_pars_fragment.replace('float getShadow
     if(frustumTest){ return mix(1., pcss_(shadowMap, shadowMapSize, shadowCoord.xyz, shadowRadius), shadowIntensity); }`);
 
 const PARS = `
-uniform float uStage,uTime,uMirrorOn,uPass; uniform vec3 uFloorE,uKey; uniform vec4 uSph[${NS}]; uniform vec3 uSphC[${NS}]; uniform int uSelf; uniform sampler2D uMirror; uniform mat4 uMirrorM; uniform vec2 uRes;
+uniform float uStage,uTime,uMirrorOn,uPass,uFloorH; uniform vec4 uMuz; uniform vec3 uFloorE,uKey; uniform vec4 uSph[${NS}]; uniform vec3 uSphC[${NS}]; uniform int uSelf; uniform sampler2D uMirror; uniform mat4 uMirrorM; uniform vec2 uRes;
 vec3 ed_(vec3 a,vec3 b){ float t=acos(clamp(dot(a,b),-.9999,.9999)); return cross(a,b)*t/sin(t); }
 // exact diffuse form factor of the lit ring canvas (a 6.2 m square) seen from p along n
-float canvasFF(vec3 p,vec3 n){ const float h=3.1; p.y=max(p.y,.02); vec3 a=normalize(vec3(-h,0.,-h)-p),b=normalize(vec3(h,0.,-h)-p),c=normalize(vec3(h,0.,h)-p),d=normalize(vec3(-h,0.,h)-p);
+float canvasFF(vec3 p,vec3 n){ float h=uFloorH; p.y=max(p.y,.02); vec3 a=normalize(vec3(-h,0.,-h)-p),b=normalize(vec3(h,0.,-h)-p),c=normalize(vec3(h,0.,h)-p),d=normalize(vec3(-h,0.,h)-p);
   vec3 F=(ed_(a,b)+ed_(b,c)+ed_(c,d)+ed_(d,a))/6.2831853; if(F.y>0.)F=-F; float l=length(F), z=dot(n,F)/max(l,1e-5); return max((l*l+z)/(l+1.),0.); }
 void bounce_(vec3 p,vec3 n,out vec3 E,out float ao){ E=vec3(0.); ao=1.; float fl=1.;
   for(int j=0;j<${NS};j++){ int who=j/7; if(who==uSelf) continue; vec4 s=uSph[j]; vec3 d=s.xyz-p; float r2=dot(d,d), l=sqrt(r2), k=min(s.w*s.w/r2,1.), c=dot(n,d)/l;
     ao*=1.-clamp(k*clamp(c*.8+.2,0.,1.)*1.05,0.,.92); E+=uSphC[j]*k*clamp(c*.7+.3,0.,1.); }
   if(uSelf>=0) fl=mix(.55,1.,smoothstep(.0,.55,p.y));
-  if(uSelf!=-2) E+=uFloorE*canvasFF(p,n)*fl; }
+  if(uSelf!=-2) E+=uFloorE*canvasFF(p,n)*fl;
+  if(uMuz.w>.001){ vec3 d=uMuz.xyz-p; float r2=dot(d,d); E+=vec3(1.,.66,.34)*uMuz.w*clamp(dot(n,d)/sqrt(r2)*.8+.2,0.,1.)/(r2+.05); } }
 `;
 const BOUNCE = `
 #include <lights_fragment_end>
@@ -121,20 +122,24 @@ export const BLEED = `{ float n=texture2D(uSweatMap,vMapUv*2.,3.).r; vec3 p=vRes
       bl_=clamp(b,0.,1.); c=mix(c,mix(vec3(.105,.004,.003),vec3(.24,.010,.007),n),bl_*.94);
       for(int i=0;i<2;i++){ vec4 q=uCut[i]; vec3 d=p-q.xyz; float o=sign(q.x), y=d.y+o*d.x*.38+sin(d.x*430.)*.00016; float g=smoothstep(.0011+.0012*q.w,.0003,abs(y))*smoothstep(.006+.009*q.w,.003+.006*q.w,abs(d.x))*step(.02,q.w)*step(-.03,d.z); c=mix(c,vec3(.060,.003,.003),g); bl_=max(bl_,g); } }`;
 export function skinMaterial(map, normalMap, sweatMap, self, wound = woundUniforms(), relief = null, act = new Float32Array(36), def = 1) {
-  const u = { ...wound, uMus: { value: relief }, uAct: { value: act }, uDef: { value: def }, uBld: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, -9, 0, 0)) }, uCut: { value: [0, 1].map(() => new THREE.Vector4(0, -9, 0, 0)) }, uSweatMap: { value: sweatMap }, uSweat: { value: .25 }, uMarks: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, -9, 0, 0)) }, uHit: { value: new THREE.Vector4(0, -9, 0, 9) }, uHitDir: { value: new THREE.Vector3() }, uFlush: { value: 0 } };
+  const u = { ...wound, uMus: { value: relief }, uAct: { value: act }, uDef: { value: def }, uBld: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, -9, 0, 0)) }, uCut: { value: [0, 1].map(() => new THREE.Vector4(0, -9, 0, 0)) }, uSlA: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -9, 0, 0)) }, uSlB: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -9, 0, 0)) }, uSweatMap: { value: sweatMap }, uSweat: { value: .25 }, uMarks: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, -9, 0, 0)) }, uHit: { value: new THREE.Vector4(0, -9, 0, 9) }, uHitDir: { value: new THREE.Vector3() }, uFlush: { value: 0 } };
   const m = new THREE.MeshPhysicalMaterial({ map, normalMap, normalScale: new THREE.Vector2(.75, .75), roughness: .52, clearcoat: 1, clearcoatRoughness: .22, specularIntensity: .75, envMapIntensity: 1 });
   return patch(m, {
     key: 'skin', self, skin: true, ao: true, uniforms: u,
     vertPars: 'varying vec3 vRest; varying vec2 vMus; attribute vec2 aMus; uniform float uAct[36]; uniform vec4 uHit; uniform vec3 uHitDir;' + SWELL_PARS, vertNormal: SWELL_NORMAL,
     // flesh ripple travelling out from the last impact
     vert: `vRest=position; vMus=vec2(uAct[int(aMus.x)],1.)*min(aMus.y*4.,1.); transformed+=normal*uAct[int(aMus.x)]*aMus.y*.0055; transformed+=swOff_; { float d=distance(position,uHit.xyz), t=uHit.w; float a=exp(-d*d*70.)*exp(-t*8.)*.020; transformed+=uHitDir*a*1.2; transformed+=normal*sin(d*90.-t*42.)*exp(-d*9.)*exp(-t*10.)*.0065; }`,
-    fragPars: 'varying vec3 vRest; varying vec2 vMus; uniform sampler2D uMus; uniform float uDef; uniform sampler2D uSweatMap; uniform float uSweat,uFlush; uniform vec4 uMarks[8];' + BLOOD,
+    fragPars: 'varying vec3 vRest; varying vec2 vMus; uniform sampler2D uMus; uniform float uDef; uniform sampler2D uSweatMap; uniform float uSweat,uFlush; uniform vec4 uMarks[8],uSlA[6],uSlB[6];' + BLOOD,
     color: `vec4 sw_=texture2D(uSweatMap,vMapUv*2.); vec3 mu_=texture2D(uMus,vMapUv).rgb; float md_=vMus.y*uDef*step(1.5,uStage); diffuseColor.rgb*=1.-clamp((.5-mu_.r)*2.,0.,1.)*md_*(.16+.22*vMus.x); { float br=0., cut=0.; for(int i=0;i<8;i++){ float d=distance(vRest,uMarks[i].xyz); float n=(sw_.r-.5)*.02; br=max(br,uMarks[i].w*smoothstep(.062+n,.012,d)); }
       vec3 c=diffuseColor.rgb; float l=dot(c,vec3(.3,.59,.11));
       c=mix(c,c*vec3(1.18,.62,.60)+vec3(l*.10,0.,0.),clamp(br*1.2,0.,.85)); c=mix(c,vec3(l*.52,l*.23,l*.36),smoothstep(.55,1.,br)*.66);
       c*=mix(vec3(1.),vec3(1.10,.90,.88),uFlush*.6);
       // blood: nostrils, brows, mouth; it runs down the face, drips from the chin and spots the chest
       ${BLEED}
+      // sword cuts on the chest and arms: a fine open line, reddened skin, a few runs of blood under it
+      for(int i=0;i<6;i++){ vec4 a=uSlA[i], b=uSlB[i]; if(a.w<=0.||vRest.z<-.03) continue; vec2 ab=b.xy-a.xy; float q=clamp(dot(vRest.xy-a.xy,ab)/dot(ab,ab),0.,1.), n=sw_.r-.5, d=distance(vRest.xy,a.xy+ab*q)+n*.0012, w=(.0010+.0026*sin(q*3.1416))*a.w;
+        c=mix(c,c*vec3(1.05,.50,.46),smoothstep(.017,.002,d)*.6*a.w); float g=smoothstep(w,w*.5,d); c=mix(c,vec3(.085,.004,.003),g); bl_=max(bl_,g*.8);
+        float fx=clamp((vRest.x-a.x)/(abs(ab.x)<.004?.004:ab.x),0.,1.), t=mix(a.y,b.y,fx)-vRest.y, id=floor(fx*7.), hs=fract(sin(id*41.3+float(i)*17.1)*917.3), L=b.w*(.25+hs), cx=abs(fract(fx*7.)-.5+sin(t*60.+hs*9.)*.05)*abs(ab.x)/7.; if(abs(ab.x)>.02&&t>0.&&t<L&&hs>.35){ float r=smoothstep(.0022,.0012,cx-.0006*hs+.0010*t/L)*smoothstep(L,L-.004,t); c=mix(c,vec3(.16,.007,.005),r*.92); bl_=max(bl_,r); } }
       diffuseColor.rgb=c; }`,
     rough: 'float wet_=clamp(uSweat*(.55+.9*sw_.r),0.,1.); roughnessFactor=mix(mix(.60,.36,wet_)-.05*sw_.r,.24,bl_);',
     // the muscles underneath: their edges always, their strands when they tighten

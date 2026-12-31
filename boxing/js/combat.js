@@ -10,15 +10,25 @@ export const PUNCH = {
   hook:     { start: .200, hold: .03, rec: .30, dmg: 7.4, sta: 8.5, reach: 1.18, kind: 'hook', leak: .24, side: 0 },
   upper:    { start: .220, hold: .03, rec: .34, dmg: 8.6, sta: 9.5, reach: 1.08, kind: 'upper', leak: .42, side: 1 },
   haymaker: { start: .440, hold: .05, rec: .55, dmg: 30,  sta: 0,   reach: 1.36, kind: 'hook', leak: .40, side: 1 },
+  // kicks: side = the leg that kicks. aim: head can be ducked or blocked high; body is blocked low; leg is checked with a low guard
+  high:     { start: .330, hold: .04, rec: .46, dmg: 13.0, sta: 15,  reach: 1.42, kind: 'round', leak: .42, side: 1, kick: 'head' },
+  low:      { start: .235, hold: .03, rec: .36, dmg: 5.6,  sta: 8.0, reach: 1.40, kind: 'round', leak: .38, side: 1, kick: 'leg' },
+  push:     { start: .225, hold: .05, rec: .36, dmg: 4.6,  sta: 7.5, reach: 1.62, kind: 'push',  leak: .20, side: 1, kick: 'body' },
+  // blades: cuts are blocked high, low cuts (Shift) are blocked low; thrusts go past a late guard
+  cut:      { start: .270, hold: .05, rec: .34, dmg: 27,  sta: 8.0, reach: 1.98, kind: 'cut',    leak: 0,   side: 1, blade: true },
+  back:     { start: .250, hold: .05, rec: .34, dmg: 24,  sta: 7.5, reach: 1.94, kind: 'cut',    leak: 0,   side: 1, blade: true },
+  over:     { start: .390, hold: .05, rec: .46, dmg: 42,  sta: 14,  reach: 2.00, kind: 'cut',    leak: .12, side: 1, blade: true },
+  thrust:   { start: .230, hold: .05, rec: .36, dmg: 23,  sta: 8.5, reach: 2.18, kind: 'thrust', leak: 0,   side: 1, blade: true },
+  lunge:    { start: .420, hold: .08, rec: .60, dmg: 74,  sta: 0,   reach: 2.55, kind: 'thrust', leak: .25, side: 1, blade: true },
 };
 // where a clean punch lands on the head, by type of punch: [zone, share]
-const ZONES = { straight: [['nose', .34], ['eye', .26], ['brow', .22], ['jaw', .18]], hook: [['jaw', .40], ['temple', .30], ['eye', .30]], upper: [['jaw', .62], ['nose', .22], ['brow', .16]] };
+const ZONES = { straight: [['nose', .34], ['eye', .26], ['brow', .22], ['jaw', .18]], hook: [['jaw', .40], ['temple', .30], ['eye', .30]], upper: [['jaw', .62], ['nose', .22], ['brow', .16]], round: [['jaw', .42], ['temple', .40], ['eye', .18]] };
 /** index 0 = the fighter's own left, 1 = own right. flow = bleeding now, wet = blood on the skin: [nose, left brow, right brow, mouth] */
-export const newInjuries = () => ({ nose: 0, noseB: false, noseDir: 1, eye: [0, 0], cut: [0, 0], jaw: 0, jawB: false, skull: 0, skullB: false, rib: [0, 0], ribB: [false, false], flow: [0, 0, 0, 0], wet: [0, 0, 0, 0] });
+export const newInjuries = () => ({ nose: 0, noseB: false, noseDir: 1, eye: [0, 0], cut: [0, 0], jaw: 0, jawB: false, skull: 0, skullB: false, rib: [0, 0], ribB: [false, false], leg: [0, 0], sl: [], flow: [0, 0, 0, 0], wet: [0, 0, 0, 0] });
 const SIDE = ['left', 'right'], cap = s => s[0].toUpperCase() + s.slice(1);
 /** plain-language list, worst first */
 export function injuryList(I) {
-  const o = []; if (I.skullB) o.push('Cracked skull'); if (I.jawB) o.push('Broken jaw'); if (I.noseB) o.push('Broken nose'); for (const k of [0, 1]) { if (I.ribB[k]) o.push(`Cracked ${SIDE[k]} rib`); if (I.eye[k] > .9) o.push(`${cap(SIDE[k])} eye shut`); else if (I.eye[k] > .55) o.push(`${cap(SIDE[k])} eye closing`); if (I.cut[k] > .7) o.push(`Deep cut ${SIDE[k]} brow`); else if (I.cut[k] > 0) o.push(`Cut ${SIDE[k]} brow`); } return o;
+  const o = []; for (const [k, n] of [['arm', 'Cut arm'], ['chest', 'Cut chest'], ['belly', 'Cut side'], ['thigh', 'Cut leg']]) if (I.sl.includes(k)) o.push(n); if (I.skullB) o.push('Cracked skull'); if (I.jawB) o.push('Broken jaw'); if (I.noseB) o.push('Broken nose'); for (const k of [0, 1]) { if (I.ribB[k]) o.push(`Cracked ${SIDE[k]} rib`); if (I.eye[k] > .9) o.push(`${cap(SIDE[k])} eye shut`); else if (I.eye[k] > .55) o.push(`${cap(SIDE[k])} eye closing`); if (I.leg[k] > .9) o.push(`${cap(SIDE[k])} leg gone`); else if (I.leg[k] > .55) o.push(`Bad ${SIDE[k]} leg`); if (I.cut[k] > .7) o.push(`Deep cut ${SIDE[k]} brow`); else if (I.cut[k] > 0) o.push(`Cut ${SIDE[k]} brow`); } return o;
 }
 export const SLIP = { dur: .44, from: .05, to: .34 }, DUCK = { dur: .54, from: .07, to: .42 };
 
@@ -48,6 +58,10 @@ export class Fight {
     this.cards = [[], [], []]; this.rs = this.newStats(); this.log = []; this.result = null; this.downInfo = null; this.manual = opt.manual ?? [true, false];
     this.bias = [0, 1, 2].map(() => (this.rnd() - .5) * 5); this.face();
   }
+  /** weapon fights rename the four punch buttons and the special */
+  nm(p) { return p; }
+  get special() { return 'haymaker'; }
+  get minDist() { return .92; }
   newStats() { return { thrown: [0, 0], landed: [0, 0], dmg: [0, 0], kd: [0, 0], power: [0, 0] }; }
   emit(type, o = {}) { this.events.push({ type, ...o }); }
   bleed(m, dt) { const I = m.inj; for (let k = 0; k < 4; k++) if (I.flow[k] > 0) { I.wet[k] = Math.min(1, I.wet[k] + I.flow[k] * dt * .05); I.flow[k] *= Math.exp(-dt * .014); if (I.flow[k] < .03) I.flow[k] = 0; } }
@@ -74,8 +88,8 @@ export class Fight {
     m.sinceHit += dt; m.counterT = Math.max(0, m.counterT - dt); m.rocked = Math.max(0, m.rocked - dt); m.safe = Math.max(0, m.safe - dt); m.bufT -= dt; m.blockT += dt;
     m.daze = Math.max(0, m.daze - 7.5 * m.chin * dt); m.brain = Math.max(0, m.brain - (m.inj.skullB ? .12 : .42) * dt); m.tears = Math.max(0, m.tears - dt); if (m.sinceHit > 1) m.combo = 0;
     // ---- buffered actions
-    const want = I.special && m.adr >= 100 ? { p: 'haymaker', body: false } : I.punch ? { p: I.punch, body: !!I.body } : null;
-    if (want) { m.buf = want; m.bufT = .22; }
+    const want = I.special && m.adr >= 100 ? { p: this.special, body: false } : I.punch ? { p: I.punch === 'kick' ? (I.body ? 'low' : 'high') : I.punch, body: !!I.body } : null;
+    if (want) { want.p = this.nm(want.p); m.buf = want; m.bufT = .22; }
     const canDef = m.canDefend(), a = m.act;
     if ((I.slip || I.duck) && canDef && m.sta > 4 && m.rocked < .9) {
       m.act = I.duck ? { type: 'duck', t: 0, dur: DUCK.dur } : { type: 'slip', t: 0, dur: SLIP.dur, dir: I.slip }; m.sta -= 3.5; m.buf = null; this.emit('evade', { who: m.idx, kind: m.act.type });
@@ -91,12 +105,12 @@ export class Fight {
     } else m.buf = null;
     // ---- footwork (forward/back + circling, relative to the opponent)
     const fx = Math.sin(m.face), fz = Math.cos(m.face), p = m.punching;
-    let sp = 1.65 * (.8 + .2 * m.spd) * (.72 + .28 * m.sta / 100); if (p) sp *= .3; else if (m.act?.type === 'stagger') sp *= .25; else if (m.act) sp *= .55; if (m.block) sp *= .6; if (m.rocked) sp *= .5;
+    let sp = 1.65 * (.8 + .2 * m.spd) * (.72 + .28 * m.sta / 100); if (p) sp *= .3; else if (m.act?.type === 'stagger') sp *= .25; else if (m.act) sp *= .55; if (m.block) sp *= .6; if (m.rocked) sp *= .5; sp *= 1 - .30 * Math.max(m.inj.leg[0], m.inj.leg[1]);
     let mx = clamp(I.mx || 0, -1, 1), mz = clamp(I.mz || 0, -1, 1); const l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; }
     if (mx < 0) mx *= .86; m.moving = mx; m.strafe = mz;
     // z intent > 0 = circle to the fighter's own left
     let tx = (fx * mx + fz * mz) * sp, tz = (fz * mx - fx * mz) * sp;
-    if (p && p.t < p.start && this.dist > p.want) { const k = p.name === 'haymaker' ? 1.9 : 1.75; tx += fx * k; tz += fz * k; }
+    if (p && p.t < p.start && this.dist > p.want) { const k = p.name === 'haymaker' ? 1.9 : p.name === 'lunge' ? 3.4 : 1.75; tx += fx * k; tz += fz * k; }
     const k = 1 - Math.exp(-dt * 13); m.vx += (tx - m.vx) * k; m.vz += (tz - m.vz) * k;
     // ---- stamina
     const idle = !m.act && !m.block; const rate = (idle ? 13 : m.block ? 6 : 2.5) * m.wind * (m.sinceHit < .7 ? .6 : 1) * (m.inj.noseB ? .84 : 1) * (m.inj.ribB[0] || m.inj.ribB[1] ? .90 : 1);
@@ -104,15 +118,15 @@ export class Fight {
   }
 
   punch(m, o, w) {
-    const P = PUNCH[w.p], tired = m.sta < 14 ? 1.28 : 1; let side = P.side;
+    const P = PUNCH[w.p], tired = m.sta < 14 ? 1.28 : 1; let side = P.side; if (P.kick) w.body = P.kick !== 'head';
     // hooks and uppercuts alternate hands naturally inside combinations
     if ((w.p === 'hook' || w.p === 'upper') && m.act?.type === 'punch' && m.lastSide === side) side = 1 - side;
     const spd = m.spd / tired / (m.rocked ? 1.25 : 1);
-    if (w.p === 'haymaker') m.adr = 0;
-    m.act = { type: 'punch', name: w.p, body: w.body && w.p !== 'haymaker', side, t: 0, start: P.start / spd, hold: P.hold, rec: P.rec / spd, id: ++m.pid, done: false, res: null, want: P.reach * m.reach * .80,
+    if (w.p === this.special) m.adr = 0;
+    m.act = { type: 'punch', name: w.p, body: w.body && w.p !== 'haymaker', leg: P.kick === 'leg', side, t: 0, start: P.start / spd, hold: P.hold, rec: P.rec / spd, id: ++m.pid, done: false, res: null, want: P.reach * m.reach * .80,
       weak: m.sta < 6 ? .55 : 1, countering: m.counterT > 0 };
     m.sta = Math.max(0, m.sta - P.sta / Math.sqrt(m.wind)); m.lastPunch = w.p; m.lastSide = side; m.buf = null; m.block = 0;
-    this.rs.thrown[m.idx]++; m.total.thrown++; m.history.push(w.p + (w.body ? '_b' : '')); if (m.history.length > 9) m.history.shift();
+    this.rs.thrown[m.idx]++; m.total.thrown++; m.history.push(w.p + (w.body && !P.kick ? '_b' : '')); if (m.history.length > 9) m.history.shift();
     this.emit('punch', { who: m.idx, name: w.p, side, body: m.act.body });
   }
 
@@ -129,7 +143,8 @@ export class Fight {
     const miss = why => { a.res = 'miss'; m.sta = Math.max(0, m.sta - P.sta * .35); if (heavy) a.rec *= 1.18; this.emit('miss', { who: i, why, name: a.name, side: a.side }); };
     if (d > P.reach * m.reach || o.down || o.safe > 0) return miss('range');
     const e = o.act; let mult = 1;
-    if (!a.body && e?.type === 'slip' && e.t > SLIP.from && e.t < SLIP.to && P.kind !== 'hook') { this.evaded(m, o); return miss('slip'); }
+    if (!a.body && e?.type === 'slip' && e.t > SLIP.from && e.t < SLIP.to && P.kind !== 'hook' && P.kind !== 'round') { this.evaded(m, o); return miss('slip'); }
+    if (a.name === 'push' && e?.type === 'slip' && e.t > SLIP.from && e.t < SLIP.to) { this.evaded(m, o); return miss('slip'); }
     if (!a.body && e?.type === 'duck' && e.t > DUCK.from && e.t < DUCK.to) { if (P.kind !== 'upper') { this.evaded(m, o); return miss('duck'); } mult *= 1.4; }
     let dmg = P.dmg * DMG * m.pow * (.55 + .45 * m.sta / 100) * a.weak * (.9 + this.rnd() * .2);
     if (o.block && !e) {
@@ -138,8 +153,8 @@ export class Fight {
         if (o.blockT < .15 && a.name !== 'haymaker') {       // perfectly timed guard
           a.res = 'parry'; a.rec += .24; o.counterT = .75; o.adr = clamp(o.adr + 18, 0, 100); m.sta = Math.max(0, m.sta - 6); this.emit('parry', { who: i, name: a.name, side: a.side }); return;
         }
-        const leak = P.leak; o.sta = Math.max(0, o.sta - dmg * 2.1); a.res = 'block'; o.sinceHit = 0; o.adr = clamp(o.adr + 1.5, 0, 100);
-        this.hurt(m, o, a, dmg * leak, true); this.push(m, o, .5 + dmg * .05); this.emit('blocked', { who: i, name: a.name, side: a.side, body: a.body, dmg });
+        const leak = P.leak; o.sta = Math.max(0, o.sta - dmg * 2.1 * (P.kick === 'leg' ? .3 : 1)); if (P.kick === 'leg') m.inj.leg[a.side ? 1 : 0] = clamp(m.inj.leg[a.side ? 1 : 0] + .03); a.res = 'block'; o.sinceHit = 0; o.adr = clamp(o.adr + 1.5, 0, 100);
+        this.hurt(m, o, a, dmg * leak, true); this.push(m, o, (P.kind === 'push' ? 1.7 : .5) + dmg * .05); this.emit('blocked', { who: i, name: a.name, side: a.side, body: a.body, leg: a.leg, dmg });
         if (o.sta <= 0) { o.act = { type: 'stagger', t: 0, dur: .75, broken: true }; o.block = 0; this.emit('guardbreak', { who: o.idx }); }
         return;
       }
@@ -148,17 +163,17 @@ export class Fight {
     if (a.countering || m.counterT > 0) { mult *= 1.5; counter = true; m.counterT = 0; } else if (e?.type === 'punch' && e.t < e.start) { mult *= 1.22; counter = true; }
     if (o.rocked > 0) mult *= 1.18; if (o.moving > .5) mult *= 1.08; else if (o.moving < -.5) mult *= .9;
     dmg *= mult / o.chin; if (o.combo > 3) dmg *= .7;
-    const hs = a.side ? 0 : 1; let zone; if (a.body) zone = P.kind === 'hook' ? (hs ? 'liver' : 'ribs') : 'solar'; else { let r = this.rnd(); zone = 'jaw'; for (const [z, w] of ZONES[P.kind]) if ((r -= w) < 0) { zone = z; break; } }
+    const hs = a.side ? 0 : 1; let zone; if (a.leg) zone = 'leg'; else if (a.body) zone = P.kind === 'hook' ? (hs ? 'liver' : 'ribs') : 'solar'; else { let r = this.rnd(); zone = 'jaw'; for (const [z, w] of ZONES[P.kind]) if ((r -= w) < 0) { zone = z; break; } }
     if (a.body && (o.inj.ribB[hs] || o.inj.ribB[1 - hs] && zone === 'solar')) dmg *= 1.18;
     a.res = 'hit'; o.sinceHit = 0; o.combo++;
     this.rs.landed[i]++; m.total.landed++; m.total.dmg += dmg; this.rs.dmg[i] += dmg; if (heavy) { this.rs.power[i]++; m.total.power++; }
     m.adr = clamp(m.adr + dmg * 1.15, 0, 100); o.adr = clamp(o.adr + dmg * .8, 0, 100);
-    this.push(m, o, .35 + dmg * .24);
+    this.push(m, o, a.name === 'push' ? 2.9 : a.leg ? .2 : .35 + dmg * .24);
     // interrupt + stagger
     const inPunch = e?.type === 'punch' && e.t < e.start;
     if (!(inPunch && dmg < 2.2) && !(e?.name === 'haymaker' && dmg < 4.5 && inPunch)) { const dur = clamp((.10 + dmg * .042) * (o.combo > 2 ? .6 : 1), .1, .42); o.act = { type: 'stagger', t: 0, dur }; o.block = 0; o.buf = null; }
     const was = o.rocked > 0; if (!a.body) o.daze += dmg * (o.inj.jawB ? 1.25 : 1); else o.daze += dmg * .25;
-    this.emit('hit', { who: i, name: a.name, side: a.side, body: a.body, dmg, counter, heavy, zone, hs });
+    this.emit('hit', { who: i, name: a.name, side: a.side, body: a.body, leg: a.leg, dmg, counter, heavy, zone, hs });
     if (o.daze > 15 && !was && o.hp > 0) { o.rocked = 1.9; o.daze = 4; this.emit('rocked', { who: o.idx }); }
     const cold = this.injure(m, o, a, dmg, zone, hs);
     if (cold) o.hp = Math.min(o.hp, dmg * .5);
@@ -167,6 +182,7 @@ export class Fight {
   /** what the punch did to the body. Returns true when it switches the lights off whatever health is left */
   injure(m, o, a, dmg, z, hs) {
     const I = o.inj, r = this.rnd, say = (what, side = hs) => this.emit('injury', { who: o.idx, what, side }), head = !a.body;
+    if (z === 'leg') { const was = I.leg[0]; I.leg[0] = clamp(was + dmg * .052); if (was <= .55 && I.leg[0] > .55) say('leg', 0); if (was <= .9 && I.leg[0] > .9) say('legout', 0); return false; }
     if (head) o.brain = clamp(o.brain + dmg * (z === 'jaw' || z === 'temple' ? .85 : .40), 0, 100);
     if (z === 'nose') {
       I.nose += dmg * .040; if (I.nose > .25 && I.flow[0] < .25 && r() < .25) I.flow[0] = .3;
@@ -189,7 +205,7 @@ export class Fight {
   evaded(m, o) { o.counterT = .8; o.adr = clamp(o.adr + 11, 0, 100); o.total.evades++; this.emit('slipped', { who: o.idx }); }
   push(m, o, k) { const fx = Math.sin(m.face), fz = Math.cos(m.face); o.kx += fx * k; o.kz += fz * k; }
   hurt(m, o, a, dmg, blocked, zone, cold) {
-    if (a.body) { o.body = clamp(o.body - dmg * 1.25, 0, 100); o.hp -= dmg * .5; o.sta = Math.max(0, o.sta - dmg * 1.1); } else o.hp -= dmg;
+    if (a.leg) o.hp -= dmg * .38; else if (a.body) { o.body = clamp(o.body - dmg * 1.25, 0, 100); o.hp -= dmg * .5; o.sta = Math.max(0, o.sta - dmg * 1.1); } else o.hp -= dmg;
     if (blocked) { o.hp = Math.max(1, o.hp); return; }
     if (o.body <= 0) { o.hp = 0; o.body = 18; }
     if (o.hp <= 0) this.knockdown(m, o, a, zone, cold, dmg);
@@ -228,7 +244,7 @@ export class Fight {
       m.x += (m.vx + m.kx) * dt; m.z += (m.vz + m.kz) * dt; const d = Math.exp(-dt * 7); m.kx *= d; m.kz *= d;
       m.rope = 0; for (const c of ['x', 'z']) { const v = Math.abs(m[c]) - RING; if (v > 0) { m.rope = Math.max(m.rope, v); m[c] -= Math.sign(m[c]) * v * Math.min(1, dt * 14); m[c] = clamp(m[c], -RING - .16, RING + .16); } }
     }
-    const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz) || 1e-3, min = .92;
+    const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz) || 1e-3, min = this.minDist;
     if (d < min) { const s = (min - d) / 2 / d; a.x -= dx * s; a.z -= dz * s; b.x += dx * s; b.z += dz * s; }
     for (const i of [0, 1]) { const m = this.f[i], o = this.f[1 - i], t = Math.atan2(o.x - m.x, o.z - m.z); let e = t - m.face; e = Math.atan2(Math.sin(e), Math.cos(e)); m.face += e * Math.min(1, dt * 11); }
   }
@@ -250,7 +266,7 @@ export class Fight {
   nextRound(corner = ['ice', 'ice']) {
     this.f.forEach((f, i) => {
       const c = corner[i]; f.hp = clamp(f.hp + 16 + (c === 'ice' ? 20 : 0), 1, 100); f.body = clamp(f.body + 10 + (c === 'body' ? 32 : 0), 0, 100); f.sta = f.maxSta; if (c === 'water') { f.adr = clamp(f.adr + 45, 0, 100); }
-      const I = f.inj; f.brain *= c === 'ice' ? .5 : .65; f.tears = 0; for (const k of [0, 1]) { I.eye[k] *= c === 'ice' ? .62 : .94; I.cut[k] *= c === 'cut' ? .45 : 1; } for (let k = 0; k < 4; k++) { I.wet[k] *= .3; I.flow[k] *= c === 'cut' ? .05 : .5; } if (c === 'cut') f.hp = Math.min(100, f.hp + 8);
+      const I = f.inj; f.brain *= c === 'ice' ? .5 : .65; f.tears = 0; for (const k of [0, 1]) { I.eye[k] *= c === 'ice' ? .62 : .94; I.cut[k] *= c === 'cut' ? .45 : 1; I.leg[k] *= c === 'body' ? .45 : .8; } for (let k = 0; k < 4; k++) { I.wet[k] *= .3; I.flow[k] *= c === 'cut' ? .05 : .5; } if (c === 'cut') f.hp = Math.min(100, f.hp + 8);
       f.kdRound = 0; f.daze = 0; f.rocked = 0; f.act = null; f.block = 0; f.vx = f.vz = f.kx = f.kz = 0; f.x = i ? 1.0 : -1.0; f.z = 0; f.down = false;
     });
     this.face(); this.round++; this.time = this.roundLen; this.rs = this.newStats(); this.phase = 'ready'; this.pt = 0; this.events.length = 0; this.emit('ready', { round: this.round });
