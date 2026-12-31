@@ -60,7 +60,7 @@ export class Game {
       if (me.alive) me.update(dt, inp); else this.deathCam(dt, inp); for (const a of this.actors) if (!a.me) a.update(dt); if (this.state === 'play') for (const a of this.actors) if (!a.alive) { a.respawn -= dt; if (a.respawn <= 0) this.revive(a); }
       this.C.update(dt);
     }
-    this.D.update(dt); this.fx.update(dt, R0.cam.position); this.life.update(dt, this.time); S.gi.tick(3); const n = this.node, k = this.time * 1.6, c = this.ringU.c.value; const t = n.st === 'CONTESTED' ? [1.5, 1.2, 0.35] : n.prog > 0.01 ? [1.7, 0.55, 0.16] : n.prog < -0.01 ? [0.3, 0.45, 1.8] : [0, 0, 0]; c.x = damp(c.x, t[0], 6, dt); c.y = damp(c.y, t[1], 6, dt); c.z = damp(c.z, t[2], 6, dt); this.ringU.p.value = Math.abs(n.prog);
+    this.D.update(dt); this.fx.update(dt, R0.cam.position); this.life.update(dt, this.time); S.gi.tick(1.2); const n = this.node, k = this.time * 1.6, c = this.ringU.c.value; const t = n.st === 'CONTESTED' ? [1.5, 1.2, 0.35] : n.prog > 0.01 ? [1.7, 0.55, 0.16] : n.prog < -0.01 ? [0.3, 0.45, 1.8] : [0, 0, 0]; c.x = damp(c.x, t[0], 6, dt); c.y = damp(c.y, t[1], 6, dt); c.z = damp(c.z, t[2], 6, dt); this.ringU.p.value = Math.abs(n.prog);
   }
   revive(a) { const pod = this.S.town.pod[a.team]; const p = pick(pod.spawn).clone(); a.spawn(p, pod.yaw); if (a.me) { a.rig.dead = false; a.rig.show(false); this.S.R.grade.fade = 0; bus.emit('sfx', 'spawn'); } else a.launch = 1; }
   rules(dt) {

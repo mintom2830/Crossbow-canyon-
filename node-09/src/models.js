@@ -14,7 +14,7 @@ export async function loadMeshes(url) { const r = await fetch(url); if (!r.ok) t
 // Packs <name>a (colour), <name>n (normal x | y) and <name>r (roughness | metal) into the same
 // two-array layout the world uses: colour (gamma 2) + cut-out, normal.xy + roughness + metal.
 export async function loadArray(r, load, name, n, size) {
-  const mk = () => { const rt = new THREE.WebGLArrayRenderTarget(size, size, n, { depthBuffer: false, format: THREE.RGBAFormat, type: THREE.UnsignedByteType }), t = rt.texture; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.anisotropy = Math.min(8, r.capabilities.getMaxAnisotropy()); return rt; };
+  const mk = () => { const rt = new THREE.WebGLArrayRenderTarget(size, size, n, { depthBuffer: false, format: THREE.RGBAFormat, type: THREE.UnsignedByteType }), t = rt.texture; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.anisotropy = Math.min(4, r.capabilities.getMaxAnisotropy()); return rt; };
   const A = mk(), N = mk(), T = value => ({ value }), sc = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); q.frustumCulled = false; sc.add(q);
   const img = await Promise.all(Array.from({ length: n }, (_, i) => Promise.all(['a', 'n', 'r'].map(k => load(`${name}${k}${i}.webp`)))));
   img.forEach((im, i) => { [A, N].forEach((rt, p) => {

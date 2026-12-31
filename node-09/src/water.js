@@ -5,13 +5,13 @@ import { G, LIGHT, Q } from './render.js';
 export function makeWater(scene, falls) {
   const c0 = W.canalZ - W.canalHalf, c1 = W.canalZ + W.canalHalf;
   const mat = new THREE.ShaderMaterial({
-    defines: { HQ: 0 }, uniforms: { ...G, uRip: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, -99, 0)) } },
+    defines: { WAVES: Q.sq > 1 ? 11 : 7 }, uniforms: { ...G, uRip: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, -99, 0)) } },
     vertexShader: 'varying vec3 vP; void main(){ vP=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }',
     fragmentShader: `varying vec3 vP; uniform vec4 uRip[6]; ${LIGHT}
     float h1(float n){ return fract(sin(n*91.7)*4375.5); }
     float vn(vec2 p){ vec2 i=floor(p),f=p-i; f=f*f*(3.-2.*f); vec4 q=vec4(dot(i,vec2(1.,57.)))+vec4(0.,1.,57.,58.); q=fract(sin(q)*4375.5); return mix(mix(q.x,q.y,f.x),mix(q.z,q.w,f.x),f.y); }
     // slope of eleven crossing wave trains, each pushed along by the last; short ones fade out before they alias
-    vec2 waves(vec2 p,float t,float px){ vec2 d=vec2(0.); float a=1.,f=1.05,sp=.85,an=.6; for(int i=0;i<11;i++){ vec2 D=vec2(sin(an),cos(an)); float x=dot(D,p)*f+t*sp, w=exp(sin(x)-1.)*cos(x)*a*(1.-smoothstep(.6,2.2,px*f)); d+=D*w*f; p-=D*w*.10; an+=2.399; f*=1.31; sp*=1.12; a*=.76; } return d; }
+    vec2 waves(vec2 p,float t,float px){ vec2 d=vec2(0.); float a=1.,f=1.05,sp=.85,an=.6; for(int i=0;i<WAVES;i++){ vec2 D=vec2(sin(an),cos(an)); float x=dot(D,p)*f+t*sp, w=exp(sin(x)-1.)*cos(x)*a*(1.-smoothstep(.6,2.2,px*f)); d+=D*w*f; p-=D*w*.10; an+=2.399; f*=1.31; sp*=1.12; a*=.76; } return d; }
     void main(){ vec2 u=vP.xz; float t=uTime, gust=vn(u*.13+vec2(t*.11,t*.05)); vec2 fw=fwidth(u); vec2 s=waves(u,t,max(fw.x,fw.y))*(.020+.045*gust);
       for(int i=0;i<6;i++){ vec2 d=u-uRip[i].xy; float l=length(d), g=t-uRip[i].z; if(g<2.5){ float w=sin((l-g*4.)*5.)*exp(-pow(l-g*4.,2.)*.8)*exp(-g*1.4); s+=d/max(l,.1)*w*.7*uRip[i].w; } }
       vec3 n=normalize(vec3(s.x,1.,s.y)), V=normalize(uCam-vP), R=reflect(-V,n); R.y=abs(R.y); float fr=.02+.98*pow(1.-max(dot(n,V),0.),5.);
@@ -22,7 +22,7 @@ export function makeWater(scene, falls) {
   const g = new THREE.PlaneGeometry(170, W.canalHalf * 2); g.rotateX(-Math.PI / 2); const m = new THREE.Mesh(g, mat); m.position.set(0, W.waterY, W.canalZ); m.frustumCulled = false; scene.add(m);
   // falls: a sheet that arcs off the lip, animated by scrolling streak noise
   const fm = new THREE.ShaderMaterial({
-    defines: { HQ: 0 }, uniforms: { ...G }, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    uniforms: { ...G }, transparent: true, depthWrite: false, side: THREE.DoubleSide,
     vertexShader: 'varying vec2 vUv; varying vec3 vP; uniform float uTime; void main(){ vUv=uv; vec3 p=position; p.x+=sin(uTime*3.+p.y*.8)*.05*(1.-uv.y)+sin(uTime*7.+p.y*2.3)*.03*(1.-uv.y); vP=(modelMatrix*vec4(p,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }',
     fragmentShader: `varying vec2 vUv; varying vec3 vP; uniform highp sampler2DArray tAlb; ${LIGHT} void main(){ float d=1.-vUv.y, v=vUv.y*3.2*(.55+.45*vUv.y)+uTime*.95; float a=texture(tAlb,vec3(vUv.x*.55,v*.10,0.)).a,b=texture(tAlb,vec3(vUv.x*1.9+.3,v*.17,14.)).a,c=texture(tAlb,vec3(vUv.x*3.7,v*.36,0.)).a; float s=a*.55+b*.35+c*.45; float e=smoothstep(0.,.16,vUv.x)*smoothstep(1.,.84,vUv.x); float al=smoothstep(.30+.18*d,.78,s*e+.12*(1.-d))*(.94-.25*d); vec3 col=vec3(.80,.88,.90)*(giE(vP,vec3(0.,.6,0.))*1.05+uSunC*.55*shadow(vP,uSun)); gl_FragColor=vec4(fog(col*(.75+.45*s),vP),al); }`,
   });

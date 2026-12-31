@@ -2,6 +2,7 @@
 //   albedo.rgb (gamma 2) + height (or cut-out for foliage), and normal.xy + roughness + occlusion.
 // Stone, plaster, timber and paving are photo-scans; cloth, armour and shutters are generated.
 import { THREE, L, TILE } from './core.js';
+import { Q } from './render.js';
 
 const LIB = /* glsl */`
 precision highp float; precision highp int;
@@ -72,9 +73,10 @@ export function* bakeTextures(renderer, size, img) {
   const mk = () => {
     const rt = new THREE.WebGLArrayRenderTarget(size, size, LAYERS, { depthBuffer: false, format: THREE.RGBAFormat, type: THREE.UnsignedByteType });
     const t = rt.texture; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = false;
-    t.anisotropy = Math.min(size > 600 ? 12 : 4, renderer.capabilities.getMaxAnisotropy()); return rt;
+    t.anisotropy = Math.min(Q.aniso, renderer.capabilities.getMaxAnisotropy()); return rt;
   };
-  const alb = mk(), nrm = mk(), scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), T = value => ({ value });
+  const alb = mk(), nrm = mk(); nrm.texture.anisotropy = Math.max(1, Math.ceil(alb.texture.anisotropy / 2)); // colour stays crisp at a glancing angle, relief can be coarser
+  const scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), T = value => ({ value });
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); quad.frustumCulled = false; scene.add(quad);
   for (let i = 0; i < LAYERS; i++) {
     const sc = SCAN[i], lf = LEAF[i], use = sc ? ['s_' + sc, 'n_' + sc, 'h_' + sc] : lf ? ['f_' + lf, 'fn_' + lf] : i === L.SHUTTER ? ['s_wood'] : [], tx = use.map(n => img[n]);

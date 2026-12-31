@@ -49,7 +49,7 @@ export class Geo {
   }
   tri(a, b, c) { this.F[(this.ni / 3) | 0] = this.lod; this.I[this.ni++] = a; this.I[this.ni++] = b; this.I[this.ni++] = c; }
   // detail class of a part from its second-largest side: 0 always drawn, 1 trim, 2 hairline
-  static fine(a, b, c) { const m = a + b + c - Math.max(a, b, c) - Math.min(a, b, c); return m < 0.045 ? 2 : m < 0.11 ? 1 : 0; }
+  static fine(a, b, c) { const m = a + b + c - Math.max(a, b, c) - Math.min(a, b, c); return m < 0.06 ? 2 : m < 0.17 ? 1 : 0; }
   // reorder triangles so that finer classes come last; map() turns an old index range into the new ones
   sort() {
     const n = this.ni / 3, F = this.F, pre = [new Uint32Array(n + 1), new Uint32Array(n + 1), new Uint32Array(n + 1)]; for (let t = 0; t < n; t++) for (let c = 0; c < 3; c++) pre[c][t + 1] = pre[c][t] + (F[t] === c ? 1 : 0);
