@@ -9,6 +9,11 @@ const SPAN = 100, MAXB = 10, MAXS = 10;
 // Gentle ambient swell, shared by the shader and by floating bodies.
 const SWELL = [[0.31, 0.62, 1.25, 0.042], [-0.57, 0.71, 1.7, 0.030], [0.95, 0.22, 2.1, 0.022], [1.35, -1.1, 2.9, 0.012]];
 export function swell(x, z, t) { let h = 0; for (const [a, b, w, k] of SWELL) h += k * Math.sin(a * x + b * z + w * t); return h; }
+// What a hull actually rides: the swell plus the two arms of every other boat's wake.
+export function chop(x, z, t, wakes, self) {
+  let h = swell(x, z, t); if (wakes) for (const w of wakes) { if (w.id === self || !w.speed) continue; const qx = x - w.x, qz = z - w.z, a = qx * w.fx + qz * w.fz; if (a > w.len * .5 || a < -70) continue; const b = Math.abs(qz * w.fx - qx * w.fz), u = b - w.wid * .6 + Math.min(0, a) * .34, A = .20 * Math.min(1.3, w.speed / 30) * Math.exp(Math.min(0, a) / 34); h += A * (Math.exp(-u * u * 1.3) - .55 * Math.exp(-(u + 1.5) * (u + 1.5) * .8)); }
+  return h;
+}
 const SWELL_GLSL = `vec3 swell(vec2 p,float t){ vec3 r=vec3(0.); float c;
 ${SWELL.map(([a, b, w, k]) => `c=${a.toFixed(3)}*p.x+${b.toFixed(3)}*p.y+${w.toFixed(3)}*t; r+=${k.toFixed(4)}*vec3(sin(c),${a.toFixed(3)}*cos(c),${b.toFixed(3)}*cos(c));`).join('\n')}
 return r; }`;
@@ -113,12 +118,13 @@ export class Water {
           // the sun in ten thousand facets
           vec3 H=normalize(V+uSunDir); vec3 Ng=normalize(vec3(-slope.x*1.25,1.,-slope.y*1.25)); float nh=max(0.,dot(Ng,H)); c+=SUNC*sh*(pow(nh,900.)*9.+pow(nh,160.)*.35)*(1.-churn*.5);
           // foam: solid by the propellers, tearing into strings and bubbles as it ages
-          vec2 wq=p+(texture(uAlb,vec3(p*.045+uTime*.006,${L.WATER}.)).bg-.5)*2.2+slope*.5; vec4 f1=texture(uAlb,vec3(wq*.085,${L.WATER}.)), f2=texture(uAlb,vec3(wq.yx*.27+.3,${L.WATER}.)), f3=texture(uAlb,vec3(wq*.83+.7,${L.WATER}.));
-          float fm=clamp(s.z,0.,1.2)+smoothstep(.25,.6,length(g))*.15; float lace=max(f1.r*.85,f2.r*.78), froth=f3.r*.55+f3.g*.45, mott=f1.b*.6+f2.b*.4; float pat=lace*.55+mott*.45+(froth-.5)*.22;
-          float th=1.02-fm*.80; float foam=smoothstep(th-.05,th+.16,pat)*smoothstep(.02,.16,fm); foam=max(foam,smoothstep(.88,1.28,fm)*(.70+.3*froth)); float wash=smoothstep(.02,.8,fm)*.30*(1.-foam); // a veil of fine bubbles between the strings
+          vec2 hd=vec2(sin(uBank.w),-cos(uBank.w)), sp_=vec2(dot(p,vec2(-hd.y,hd.x)),dot(p,hd)*.42); // strings are drawn out along the canal by everything that has raced through
+          vec2 wq=sp_+(texture(uAlb,vec3(p*.045+uTime*.006,${L.WATER}.)).bg-.5)*1.5+slope*.5; vec4 f1=texture(uAlb,vec3(wq*.105,${L.WATER}.)), f2=texture(uAlb,vec3(wq.yx*vec2(.29,.33)+.3,${L.WATER}.)), f3=texture(uAlb,vec3(p*.83+.7,${L.WATER}.));
+          float fm=clamp(s.z,0.,1.25)+smoothstep(.25,.6,length(g))*.12; float lace=max(f1.r*.85,f2.r*.78), froth=f3.r*.55+f3.g*.45, mott=f1.b*.55+f2.b*.45; float pat=lace*.42+mott*.58+(froth-.5)*.30;
+          float th=1.04-fm*.64; float foam=smoothstep(th-.05,th+.15,pat)*smoothstep(.03,.2,fm); foam=max(foam,smoothstep(1.00,1.36,fm)*smoothstep(.10,.62,pat+froth*.25)*(.45+.55*froth)); float wash=smoothstep(.02,.9,fm)*.30*(1.-foam); // a veil of fine bubbles between the strings
           vec3 fN=normalize(vec3(-slope.x*2.4-(f3.r-.5)*.8-(f2.r-.5)*.5,1.,-slope.y*2.4-(f3.g-.5)*.8)); float fl=max(0.,dot(fN,uSunDir));
           vec3 fc=vec3(.84,.88,.88)*(SUNC*sh*fl*.27+amb*.52)*(.50+.55*froth+.25*mott); c=mix(c,uGlow*1.5*(amb*.35+sunIn*.24)+refl*.15,wash); c=mix(c,fc,foam*.96);
-          vec3 PL=pointLights(vW,N); c+=PL*(foam*.55+.035)+PL*pow(1.-nv,2.)*.12;
+          vec3 PL=pointLights(vW,N); vec3 PF=PL-lamps(vW,N); c+=PL*(foam*.55+.012)+PF*(.023+pow(1.-nv,2.)*.12);
           o=vec4(min(haze(c,vW),vec3(40.)),vDepth);
         }`,
     });

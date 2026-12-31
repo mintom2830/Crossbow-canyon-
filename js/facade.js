@@ -1,6 +1,6 @@
 // Venetian houses with real depth: openings are cut into the wall, windows sit back in
 // their reveals with a room behind the glass, shutters hang on the stone surround.
-import { hex, lerp, clamp } from './core.js';
+import { hex, lerp, clamp, U } from './core.js';
 import { L } from './textures.js';
 import { F, ANIM } from './geo.js';
 import * as P from './props.js';
@@ -18,7 +18,7 @@ export const VENICE = {
 // ---------------------------------------------------------------- openings
 // One storey of wall between x0 and x1, with a rectangular hole per bay.
 // holes: [{x, w, y, h}] left to right. skin(z) returns to the wall material.
-function storey(g, skin, x0, x1, y0, y1, holes, s, us, d, aoB, aoT) {
+export function storey(g, skin, x0, x1, y0, y1, holes, s, us, d, aoB, aoT) {
   const V = (x, y, a, z = 0) => { g.a = 255 * a; return g.vert(x, y, z, 0, 0, 1, x * s + us, y * s); }, A = y => lerp(aoB, aoT, clamp((y - y0) / (y1 - y0)));
   const rect = (a, b, c, e, k0 = 1, k1 = 1) => { if (c - a < 1e-3 || e - b < 1e-3) return; const i = V(a, b, A(b) * k0); V(c, b, A(b) * k0); V(c, e, A(e) * k1); V(a, e, A(e) * k1); g.face4(i, i + 1, i + 2, i + 3); };
   skin(); if (!holes.length) { rect(x0, y0, x1, y1); return; }
@@ -62,7 +62,7 @@ function shutter(g, r, hx, y, sw, h, side, an, col) { // hinged at hx, opening a
   f(0, 1); f(0, 0); g.mat(L.FLAT).ao(.75); const e = (p, q, o0, o1, y0, y1) => g.quad([p[0] + nx * o0, y0, p[1] + nz * o0], [q[0] + nx * o1, y0, q[1] + nz * o1], [q[0] + nx * o1, y1, q[1] + nz * o1], [p[0] + nx * o0, y1, p[1] + nz * o0]);
   e([ex, ez], [ex, ez], 0, 1, y, y + h); g.quad([hx, y + h, z0], [ex, y + h, ez], [ex + nx, y + h, ez + nz], [hx + nx, y + h, z0 + nz]);
 }
-function windowUnit(g, r, o, st) { // o: the hole; glass, timber, stone and shutters around it
+export function windowUnit(g, r, o, st) { // o: the hole; glass, timber, stone and shutters around it
   const { x, w, y, h } = o, { stone, shut, style, D } = st, hw = w / 2, t = st.t, arched = style === 'arch';
   g.tint(st.frame, r.range(.0, 1)).mat(L.GLASS, 0, r(), r()); pane(g, x, y, w, h, -D + .03);
   g.tint(st.frame, .7).mat(L.FLAT); for (const s of [-1, 1]) g.box(x + s * hw - .035, y, -D + .02, x + s * hw + .035, y + h, -D + .09, 1, F.FRONT | F.LEFT | F.RIGHT); g.box(x - hw, y + h - .05, -D + .02, x + hw, y + h, -D + .09, 1, F.FRONT | F.BOTTOM);
@@ -84,26 +84,26 @@ function flowerBox(g, r, x, y, w) {
 }
 function clutter(g, r, W, y0, H) { // everything people bolt to old walls
   if (r.chance(.6)) { const n = r.int(1, 2); for (let i = 0; i < n; i++) { const y = r.range(y0 + 2.6, H - 3), d = r.range(-.35, .35); g.tint(hex(0x2b2a28)).mat(L.FLAT).cable([.05, y, .05], [W - .05, y + d, .05], r.range(.05, .22), 6, .011); } }
-  if (r.chance(.26)) { const x = r.range(1, W - 1.6), y = r.range(y0 + 3.4, H - 3.5); g.tint([.86, .86, .83], .95).mat(L.FLAT).box(x, y, .06, x + .78, y + .54, .34, 1); g.tint([.25, .26, .27]).push().move(x + .30, y + .27, .345).rot(0, Math.PI / 2).cyl(0, 0, 0, .012, .21, .21, 14).pop(); g.tint([.8, .8, .77]).rod([x + .7, y, .1], [x + .7, y - 1.6, .05], .02, 4); }
+  if (W > 6.5 && r.chance(.22)) { const x = r.range(1, W - 1.6), y = r.range(y0 + 3.4, H - 3.5); g.tint([.86, .86, .83], .95).mat(L.FLAT).box(x, y, .06, x + .78, y + .54, .34, 1); g.tint([.25, .26, .27]).push().move(x + .30, y + .27, .345).rot(0, Math.PI / 2).cyl(0, 0, 0, .012, .21, .21, 14).pop(); g.tint([.8, .8, .77]).rod([x + .7, y, .1], [x + .7, y - 1.6, .05], .02, 4); }
   if (r.chance(.3)) { const x = r.chance(.5) ? .4 : W - .4, y = y0 + 3.0; g.tint(C.iron).mat(L.FLAT).rod([x, y, 0], [x, y + .1, .55], .018, 4).rod([x, y - .3, 0], [x, y + .1, .5], .012, 3); g.push().move(x, y - .42, .55).lathe([[.05, 0], [.11, .06], [.14, .34], [.03, .46], [.01, .52]], 6).pop(); g.tint(hex(0xfff0cf)).mat(L.FLAT, ANIM.GLOW, .03).ball(x, y - .24, .55, .07, .1, .07, 6, 4); }
   if (r.chance(.35)) { const x = r.range(.8, W - 1.4), y = y0 + r.range(2.6, 3.1); g.tint([.93, .91, .85]).mat(L.PLASTER).box(x, y, 0, x + .95, y + .32, .025, 1, F.NOBACK); g.tint([.12, .1, .1]).mat(L.FLAT); for (let i = 0; i < 6; i++) { const q = x + .1 + i * .13; g.box(q, y + .11, .02, q + r.range(.05, .10), y + .21, .029, 1, F.FRONT); } }
 }
 
 export function building(g, r, W, H, o) {
   const { quay, tint, brick, town } = o, y0 = quay ? QUAY_Y : -1.2, D = o.depth || 9, us = r() * 9, s = .25, stone = r.pick(town.stone), seed = r();
-  const layer = brick ? (r.chance(.6) ? L.BRICK : L.BRICK2) : L.PLASTER, wall = brick ? shade(C.white, r.range(.85, 1.1)) : shade(tint, r.range(.88, 1.08)), peel = brick ? 0 : r.chance(.3) ? r.range(.5, .75) : r.range(.12, .42), ws = brick ? .34 : s;
+  const layer = brick ? (r.chance(.6) ? L.BRICK : L.BRICK2) : L.PLASTER, wall = brick ? shade(town.bricks ? r.pick(town.bricks) : C.white, r.range(.85, 1.1)) : shade(tint, r.range(.88, 1.08)), peel = brick ? 0 : r.chance(.3) ? r.range(.5, .75) : r.range(.12, .42), ws = brick ? .34 : s;
   const skin = () => { g.r = wall[0] * 255; g.g = wall[1] * 255; g.b = wall[2] * 255; g.mat(layer, 0, peel, seed); };
   const gf = quay ? r.range(3.5, 4.1) : r.range(3.9, 4.6), base = quay ? QUAY_Y + r.range(.45, .8) : r.range(1.1, 1.9), top0 = y0 + gf + (quay ? 0 : .6), cor = .62, eave = H - cor;
-  const n = Math.max(2, Math.round((eave - top0) / r.range(3.05, 3.4))), fh = (eave - top0) / n, bays = Math.max(2, Math.round(W / r.range(2.15, 2.75))), bw = W / bays, palazzo = r.chance(quay ? .14 : .24), d = r.range(.20, .30);
-  const st = { stone, D: d, t: r.range(.11, .17), frame: r.pick(town.frame), shut: r.pick(town.shut), style: palazzo ? 'arch' : r.pick(['plain', 'plain', 'plain', 'hood', 'hood', 'arch']), corbel: r.chance(.4), pointed: palazzo && r.chance(.6) }; if (palazzo && r.chance(.7)) st.shut = null;
-  const w = clamp(bw * r.range(.38, .46), .82, 1.18), blank = r.chance(.22) && bays > 2 ? r.int(0, bays - 1) : -1, flowery = r.range(.08, .5), course = r.chance(.45);
+  const n = Math.max(2, Math.round((eave - top0) / r.range(3.05, 3.4))), fh = (eave - top0) / n, bays = Math.max(2, Math.round(W / r.range(2.15, 2.75))), bw = W / bays, palazzo = r.chance(town.plain ? 0 : quay ? .14 : .24), d = r.range(.20, .30);
+  const st = { stone, D: d, t: r.range(.11, .17), frame: r.pick(town.frame), shut: r.pick(town.shut), style: palazzo ? 'arch' : r.pick(['plain', 'plain', 'plain', 'hood', 'hood', 'arch']), corbel: r.chance(.4), pointed: palazzo && r.chance(.6) }; if (palazzo && r.chance(.7) || town.noShut && r.chance(town.noShut)) st.shut = null;
+  const w = clamp(bw * r.range(.38, .46), .82, 1.18), blank = r.chance(.22) && bays > 2 ? r.int(0, bays - 1) : -1, flowery = r.range(.08, .5) * (town.bloom ?? 1), course = r.chance(.45);
   // upper storeys
   for (let f = 0; f < n; f++) {
     const a = top0 + f * fh, b = a + fh, attic = f === n - 1 && n > 2 && r.chance(.45), h = attic ? 1.05 : clamp(fh * .56, 1.55, 1.95), y = a + (fh - h) * .46, holes = []; let bal = null;
-    if (!attic && r.chance(palazzo ? .85 : f === 0 ? .34 : .16)) { const m = palazzo && bays > 3 ? 1 : r.int(0, bays - 1), k = palazzo ? Math.max(1, bays - 2 * m) : 1; bal = [m, m + k - 1]; }
+    if (!attic && !town.plain && r.chance(palazzo ? .85 : f === 0 ? .34 : .16)) { const m = palazzo && bays > 3 ? 1 : r.int(0, bays - 1), k = palazzo ? Math.max(1, bays - 2 * m) : 1; bal = [m, m + k - 1]; }
     for (let i = 0; i < bays; i++) if (i !== blank || bal && i >= bal[0] && i <= bal[1]) { const door = bal && i >= bal[0] && i <= bal[1]; holes.push({ x: (i + .5) * bw, w: door ? w * 1.08 : w, y: door ? a + .12 : y, h: door ? y + h - a - .12 : h, door, i }); }
     storey(g, skin, 0, W, a, b, holes, ws, us, d, 1, f === n - 1 ? .55 : 1);
-    for (const q of holes) { windowUnit(g, r, q, q.door ? { ...st, shut: palazzo ? null : st.shut } : attic ? { ...st, style: 'plain' } : st); if (!q.door && !attic && r.chance(flowery)) flowerBox(g, r, q.x, q.y - .02, w); else if (!q.door && r.chance(.07)) P.hang(g, r, [[q.x - .75, q.y - .12, .6], [q.x + .75, q.y - .12, .6]], 'laundry', .4); }
+    for (const q of holes) { windowUnit(g, r, q, q.door ? { ...st, shut: palazzo ? null : st.shut } : attic ? { ...st, style: 'plain' } : st); if (!q.door && !attic && r.chance(flowery)) flowerBox(g, r, q.x, q.y - .02, w); else if (!q.door && !town.plain && r.chance(.07)) P.hang(g, r, [[q.x - .75, q.y - .12, .6], [q.x + .75, q.y - .12, .6]], 'laundry', .4); }
     if (bal) { const x0 = bal[0] * bw + .10, x1 = (bal[1] + 1) * bw - .10; balcony(g, r, x0, x1, a + .12, stone, !palazzo && r.chance(.65)); if (r.chance(.65)) P.geranium(g, r, x0 + .1, a + .9, .84, x1 - .1, a + 1.2, 1.12, r.pick(C.flower), r.chance(.6)); if (o.folk && r.chance(.4)) o.folk((x0 + x1) / 2 + r.range(-.25, .25), a + .12, .46, 'balcony'); }
     if (course && f) g.tint(stone, .95).mat(L.MARBLE).box(0, a - .06, 0, W, a + .06, .07, .5, F.FRONT | F.TOP | F.BOTTOM).box(0, a + .06, 0, W, a + .10, .10, .5, F.FRONT | F.TOP | F.BOTTOM);
   }
@@ -127,13 +127,14 @@ export function building(g, r, W, H, o) {
       g.tint(stone).mat(L.MARBLE); archHead(g, q.x, q.y + q.h - q.w / 2, q.w / 2, -.3, .16, .27, q.h, 11); for (const k of [-1, 1]) g.box(q.x + (k < 0 ? -q.w / 2 - .27 : q.w / 2), -1, 0, q.x + (k < 0 ? -q.w / 2 : q.w / 2 + .27), q.y + q.h - q.w / 2, .16, .5, F.SHELL); g.box(q.x - .16, q.y + q.h - .05, 0, q.x + .16, q.y + q.h + .42, .24, .5, F.NOBACK);
       g.tint(stone, .9).box(q.x - q.w / 2 - .4, -1, 0, q.x + q.w / 2 + .4, .30, .55, .4, F.NOBACK).box(q.x - q.w / 2 - .4, -1, 0, q.x + q.w / 2 + .4, .10, .95, .4, F.NOBACK).box(q.x - q.w / 2 - .4, -1, 0, q.x + q.w / 2 + .4, -.10, 1.35, .4, F.NOBACK);
     } else { g.tint(st.frame, .5).mat(L.GLASS, 0, r(), r()); pane(g, q.x, q.y, q.w, q.h, -.26); grille(g, q.x, q.y, q.w, q.h, stone); }
-    if (r.chance(.2)) { const x = r.range(1, W - 2), y = r.range(4.2, 6.5); P.vine(g, r, x, y, 2.4, r.range(1.4, 3), C.flower[2]); }
+    if (r.chance(.2 * (town.bloom ?? 1))) { const x = r.range(1, W - 2), y = r.range(4.2, 6.5); P.vine(g, r, x, y, 2.4, r.range(1.4, 3), C.flower[2]); }
   }
   if (!quay) { g.tint(shade(stone, .92), .8).mat(L.STONE); g.wall(0, y0, W, .2, .045, .3, .7, .9, us); }
   // corner quoins
   if (r.chance(.3)) for (const x of [0, W]) for (let y = base, k = 0; y < eave - .5; y += .42, k++) { const l = k % 2 ? .34 : .52; g.tint(shade(stone, r.range(.86, 1)), .95).mat(L.MARBLE).box(x ? W - l : 0, y, 0, x ? W : l, y + .40, .035, .5, F.NOBACK); }
   // flanks
   g.tint(wall, .8).mat(layer, 0, peel, seed); g.quad([0, y0, -D], [0, y0, 0], [0, H, 0], [0, H, -D], 0, y0 * ws, D * ws, H * ws); g.quad([W, y0, 0], [W, y0, -D], [W, H, -D], [W, H, 0], 0, y0 * ws, D * ws, H * ws);
+  if (town.crown?.(g, r, W, H, { wall, layer, peel, seed, stone, D, ws, eave })) { clutter(g, r, W, y0, H); return; }
   // cornice: frieze, dentils, corona, gutter
   g.tint(stone, .72).mat(L.MARBLE); g.wall(0, eave, W, H, 0, .5, .75, .5); g.tint(stone, .85).box(0, eave, 0, W, eave + .10, .08, .5, F.NOBACK).box(0, H - .22, 0, W, H - .12, .30, .5, F.NOBACK).box(0, H - .12, 0, W, H, .42, .5, F.NOBACK);
   if (r.chance(.7)) { const m = Math.floor(W / .34); for (let i = 0; i < m; i++) { const x = (i + .5) * W / m; g.ao(.7).box(x - .075, eave + .16, 0, x + .075, H - .22, .24, .5, F.FRONT | F.LEFT | F.RIGHT | F.BOTTOM); } }
@@ -168,7 +169,7 @@ export function backBuilding(g, r, W, H, z, town) {
 export function garden(g, r, W) {
   g.tint(C.white).mat(L.BRICK2).wall(0, -1.2, W, 3.1, 0, .34, .8, 1); g.quad([0, -1.2, -2], [0, -1.2, 0], [0, 3.1, 0], [0, 3.1, -2]).quad([W, -1.2, 0], [W, -1.2, -2], [W, 3.1, -2], [W, 3.1, 0]);
   g.tint(C.stone).mat(L.MARBLE).box(-.05, 3.1, -.4, W + .05, 3.3, .14, .5); g.mat(L.STONE).wall(0, -1.2, W, 1.1, .05, .3, .75, .95);
-  P.vine(g, r, .4, 3.6, W - .8, 1.5, C.flower[2]); for (let i = 0; i < 2; i++) P.tree(g, r, r.range(1.5, W - 1.5), 1, -r.range(2.2, 4), r.range(5, 6.5)); P.cypress(g, r, r.range(1, W - 1), 1, -r.range(1.8, 3), r.range(8, 12));
+  if (!U.uSnow.value) P.vine(g, r, .4, 3.6, W - .8, 1.5, C.flower[2]); for (let i = 0; i < 2; i++) P.tree(g, r, r.range(1.5, W - 1.5), 1, -r.range(2.2, 4), r.range(5, 6.5)); P.cypress(g, r, r.range(1, W - 1), 1, -r.range(1.8, 3), r.range(8, 12));
   g.tint(hex(0x5c6a40)).mat(L.DAMP).quad([0, 1, 0], [W, 1, 0], [W, 1, -9], [0, 1, -9], 0, 0, 2, 2);
 }
 
@@ -187,7 +188,7 @@ export function bridge(g, r, kind, X, folk) { // local x across the canal, y up,
     }
     slab(dk, -hz, hz, L.WOOD, C.white, .4, 1); slab(x => dk(x) - .2, -hz, hz, L.FLAT, gr, .4, .5, true);
     for (const s of [-1, 1]) { g.tint(C.stone).mat(L.SEASTONE).box(s * X - 1.4, -1.5, -hz - .5, s * X + 1.4, 4.4, hz + .5, .3); g.mat(L.MARBLE).box(s * X - 1.5, 4.4, -hz - .6, s * X + 1.5, 4.6, hz + .6, .4); for (const z of [hz + .2, -hz - .2]) { g.box(s * (X - 1.1) - .3, 4.6, z - .3, s * (X - 1.1) + .3, 5.9, z + .3, .4).box(s * (X - 1.1) - .36, 5.9, z - .36, s * (X - 1.1) + .36, 6.02, z + .36, .4); } }
-    crowd(r.int(7, 11), dk, () => r.chance(.7) ? r.range(1.2, 1.7) : r.range(-1.4, .8)); return;
+    crowd(r.int(10, 14), dk, () => r.chance(.7) ? r.range(1.2, 1.7) : r.range(-1.4, .8)); return;
   }
   if (kind === 'sighs') { // an enclosed gallery high over the water
     const stone = hex(0xf0ebe0), top = () => 11.6, X2 = X + .5; for (const f of [1, -1]) {
@@ -211,5 +212,5 @@ export function bridge(g, r, kind, X, folk) { // local x across the canal, y up,
   }
   slab(under, -hz, hz, tex, C.warm, sc, .5, true); slab(dk, -hz, hz, L.PAVE, C.white, .3, .9);
   for (const s of [-1, 1]) g.tint(trim).mat(L.SEASTONE).box(s * X - 1.3, -1.5, -hz - .25, s * X + 1.3, 1.9, hz + .25, .3).tint(trim).mat(L.MARBLE).box(s * X - 1.4, 1.9, -hz - .35, s * X + 1.4, 2.06, hz + .35, .32);
-  P.vine(g, r, X * .55, 2.6, 2.6, 1.6, null, hz + .05); crowd(r.int(9, 14), dk, () => r.chance(.72) ? hz - .62 : r.range(-1.3, .8));
+  if (!U.uSnow.value) P.vine(g, r, X * .55, 2.6, 2.6, 1.6, null, hz + .05); crowd(r.int(16, 22), dk, () => r.chance(.80) ? hz - .62 : r.range(-1.3, .8));
 }

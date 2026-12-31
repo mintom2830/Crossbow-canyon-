@@ -60,9 +60,9 @@ const FSD = 'precision highp float; out vec4 o; void main(){ o=vec4(1.); }';
 // props: the town's own surface shader, fed by a vertex shader that pins each copy to a bone
 const VSO = /* glsl */`
 in vec4 misc, color; in vec4 iA, iQ; in vec3 iO, iS, iC; uniform highp sampler2D uPose;
-out vec3 vW, vN; out vec2 vUv; out vec4 vCol; flat out vec4 vM; out float vDepth;
+out vec3 vW, vN; out vec2 vUv; out vec4 vCol; flat out vec4 vM; out float vDepth, vDmg;
 vec3 qr(vec4 q, vec3 v){ return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v); }
-void main(){ int b=int(iA.y+.5)*3, s=int(iA.x+.5); vec4 r0=texelFetch(uPose,ivec2(b,s),0), r1=texelFetch(uPose,ivec2(b+1,s),0), r2=texelFetch(uPose,ivec2(b+2,s),0);
+void main(){ vDmg=0.; int b=int(iA.y+.5)*3, s=int(iA.x+.5); vec4 r0=texelFetch(uPose,ivec2(b,s),0), r1=texelFetch(uPose,ivec2(b+1,s),0), r2=texelFetch(uPose,ivec2(b+2,s),0);
   vec4 p=vec4(iO+qr(iQ,position*iS),1.); vec3 n=qr(iQ,normal/iS); vW=vec3(dot(r0,p),dot(r1,p),dot(r2,p)); vN=vec3(dot(r0.xyz,n),dot(r1.xyz,n),dot(r2.xyz,n));
   vUv=uv; vCol=vec4(min(color.r,min(color.g,color.b))>.985?iC:color.rgb,color.a); vM=vec4(misc.xy,misc.z/255.,misc.w/255.); vec4 v=viewMatrix*vec4(vW,1.); vDepth=iA.z>.5?v.z:-v.z; gl_Position=projectionMatrix*v; }`;
 
@@ -94,7 +94,7 @@ export class Crowd {
     return new Crowd(renderer, scene, q, bin, people, mv, moves, sheet);
   }
   constructor(renderer, scene, q, bin, people, mv, moves, sheet) {
-    this.scene = scene; this.max = q.crowd; this.hiMax = q.crowdHi; this.near = q.crowdNear; this.renderer = renderer; this.chunks = new Map(); this.crews = new Map(); this.frame = 0; this.recent = []; this.panic = 0; this.boomAt = new THREE.Vector3(0, FAR, 0);
+    this.town = {}; this.scene = scene; this.max = q.crowd; this.hiMax = q.crowdHi; this.near = q.crowdNear; this.renderer = renderer; this.chunks = new Map(); this.crews = new Map(); this.frame = 0; this.recent = []; this.panic = 0; this.boomAt = new THREE.Vector3(0, FAR, 0);
     // motion, unpacked to quaternions
     this.clips = {}; const raw = new Int16Array(mv), keep = moves.keep, map = new Int8Array(NB).fill(-1); keep.forEach((b, i) => { map[b] = i; }); for (const [a, b] of [[5, 4], [10, 9], [15, 14], [19, 18], [23, 22]]) map[a] = map[b]; this.map = map; this.nk = keep.length;
     for (const c of moves.clips) { const n = 3 + keep.length * 3, q4 = new Float32Array(c.f * keep.length * 4), rt = new Float32Array(c.f * 3); for (let f = 0; f < c.f; f++) { const o = c.o + f * n; for (let k = 0; k < 3; k++) rt[f * 3 + k] = raw[o + k] / 8000; for (let b = 0; b < keep.length; b++) { const x = raw[o + 3 + b * 3] / 32767, y = raw[o + 4 + b * 3] / 32767, z = raw[o + 5 + b * 3] / 32767, i = (f * keep.length + b) * 4; q4[i] = x; q4[i + 1] = y; q4[i + 2] = z; q4[i + 3] = Math.sqrt(Math.max(0, 1 - x * x - y * y - z * z)); } } this.clips[c.n] = { ...c, q: q4, root: rt }; }
@@ -131,7 +131,7 @@ export class Crowd {
   // ---------------------------------------------------------- casting
   cast(r, pool) { let b; for (let k = 0; k < 14; k++) { b = r.pick(pool); if (!this.recent.includes(b.id)) break; } this.recent.push(b.id); if (this.recent.length > 13) this.recent.shift(); return b; }
   person(r, pool, o = {}) {
-    const b = o.body || this.cast(r, pool), old = b.age > 60, top = r.pick(TOPS), top2 = r.pick(TOPS), [lc, lm] = r.pick(LEGS);
+    const b = o.body || this.cast(r, pool), old = b.age > 60, tops = this.town.tops || TOPS, top = r.pick(tops), top2 = r.pick(tops), [lc, lm] = r.pick(LEGS);
     const p = { b, r, slot: -1, x: 0, y: 0, z: 0, yaw: 0, base: 0, turn: 0, k: b.age < 15 ? 1 : r.range(.97, 1.03), clip: this.clips.idle1, t: r() * 9, rate: r.range(.92, 1.08), prev: null, pt: 0, mix: 1, lookY: 0, lookP: 0, wantY: 0, wantP: 0, gear: [], state: 'home', timer: r.range(1, 7), nerve: r(), mood: r(), seen: 0, kind: 'watch', ph: r() * 6.28, dress: { top: L3(top), pat: b.of === 'mE' ? r.pick([0, 0, 2]) : r.pick([0, 0, 0, 1, 2, 3, b.sex ? 4 : 0, b.sex ? 4 : 1]), two: L3(top2), leg: L3(h(lc)), lum: lm, hair: L3(old ? r.pick(GREY) : r.chance(b.age > 48 ? .5 : 0) ? r.pick(GREY) : HAIR[r.pick(NAT[b.race])]), skin: r.range(.90, 1.06), shoe: L3(r.pick(SHOES)) } };
     if (p.dress.pat && Math.abs(top[0] + top[1] - top2[0] - top2[1]) < .35) p.dress.two = L3(top[1] > .5 ? h(0x28375c) : h(0xf4efe4));
     return Object.assign(p, o);
@@ -140,8 +140,9 @@ export class Crowd {
   hold(p, name, how, tint = [1, 1, 1], hand = 1) { p.gear.push({ kit: name, bone: 26 + (how === 'left' || how === 'aux' ? 1 : 0), o: [0, 0, 0], s: [1, 1, 1], q: [0, 0, 0, 1], c: tint, held: true }); (p.held ||= []).push({ how, hand, slot: how === 'left' || how === 'aux' ? 1 : 0, name }); return p; }
   sling(p, tint) { const b = p.b, s = p.r.chance(.5) ? 1 : -1; p.gear.push({ kit: 'bag', bone: B.spine, o: [s * (b.J[B.ulegL * 3] + .125), b.J[1] + .02, .02], s: [s, 1, 1], q: [0, 0, 0, 1], c: tint }); }
   // A person for a spot the town's builder marked.
+  visit(town) { this.town = town.tops && !Array.isArray(town.tops[0]) ? { ...town, tops: town.tops.map(h) } : town; }
   settle(f, r) {
-    const kid = r.chance(.10), pool = kid && ['bridge', 'watch', 'walk', 'sit'].includes(f.kind) ? this.kids : this.adults; let p;
+    const T = this.town, ht = T.hats, kid = r.chance(.10), pool = kid && ['bridge', 'watch', 'walk', 'sit'].includes(f.kind) ? this.kids : this.adults; let p;
     if (f.kind === 'waiter') { p = this.person(r, this.adults.filter(b => ['m2', 'mE', 'f1'].includes(b.of))); Object.assign(p.dress, { top: L3(h(0xf4f1ea)), pat: 0, leg: L3(h(0x16171c)), lum: 1, shoe: L3(h(0x141414)) }); this.hold(p, 'tray', 'tray'); p.home = 'idle4'; }
     else if (f.kind === 'porter') { p = this.person(r, this.men.filter(b => ['m1', 'mW', 'm6'].includes(b.of))); this.hold(p, 'crate', 'crate', L3(r.pick([h(0xd8392b), h(0xe9a23a), h(0x6f9a3a)]))); p.home = 'idle2'; p.arms = 'crate'; if (r.chance(.6)) this.wear(p, 'cap', L3(r.pick(TOPS))); }
     else if (f.kind === 'fish') { p = this.person(r, this.men.filter(b => b.age > 40)); this.hold(p, 'rod', 'rod'); p.home = 'fish'; this.wear(p, r.pick(['sunhat', 'beret', 'cap']), L3(r.pick(TOPS))); }
@@ -149,9 +150,10 @@ export class Crowd {
     else if (f.kind === 'music') { p = this.person(r, this.adults.filter(b => ['mE', 'fE', 'm5'].includes(b.of))); this.hold(p, 'violin', 'left'); this.hold(p, 'bow', 'bow'); p.home = 'violin'; }
     else { p = this.person(r, pool); p.home = null; }
     p.kind = f.kind; p.x = f.x ?? 0; p.y = f.y; p.z = f.z ?? 0; p.base = p.yaw = (f.yaw ?? 0) + (['bridge', 'watch', 'photo', 'balcony'].includes(f.kind) ? r.range(-.5, .5) : 0); p.f = f;
-    if (!p.gear.length && pool !== this.kids) { const b = p.b; if (HATTED(b.hair) && r.chance(.30)) this.wear(p, b.sex ? r.pick(['sunhat', 'straw', 'scarf']) : r.pick(['cap', 'cap', 'straw', 'beret']), L3(r.pick(TOPS))); if (r.chance(.34)) this.wear(p, 'shades'); if (b.sex && ['bridge', 'watch', 'walk'].includes(f.kind) && r.chance(.5)) this.sling(p, L3(r.pick([0x6b4226, 0x1d1c1f, 0xb98a56, 0x8c2f2b].map(h)))); }
+    if (ht && f.kind !== 'waiter' && !p.gear.some(g => g.bone === B.head)) { const b = p.b; if (r.chance(ht.k) && (HATTED(b.hair) || !b.hair)) this.wear(p, r.pick(b.sex ? ht.f : ht.m), L3(r.pick(ht.tint))); if (ht.mask && r.chance(ht.mask)) this.wear(p, 'mask', L3(r.pick([0xd9b04a, 0xf0e8d8, 0xf0e8d8, 0x2a1a2a, 0xb03048, 0x3a4a9a].map(h)))); else if (b.age > 14 && r.chance(ht.shades)) this.wear(p, 'shades'); }
+    else if (!p.gear.length && pool !== this.kids) { const b = p.b; if (HATTED(b.hair) && r.chance(.30)) this.wear(p, b.sex ? r.pick(['sunhat', 'straw', 'scarf']) : r.pick(['cap', 'cap', 'straw', 'beret']), L3(r.pick(TOPS))); if (r.chance(.34)) this.wear(p, 'shades'); if (b.sex && ['bridge', 'watch', 'walk'].includes(f.kind) && r.chance(.5)) this.sling(p, L3(r.pick([0x6b4226, 0x1d1c1f, 0xb98a56, 0x8c2f2b].map(h)))); }
     if (f.kind === 'sit') { p.home = r.pick(SIT); p.seat = .47; if (p.home === 'sitdrink') this.hold(p, 'spritz', 'glass'); if (p.home === 'sitphone') this.hold(p, 'phone', 'ear'); }
-    else if (f.kind === 'walk') { p.gait = p.b.age > 60 ? 'mope' : r.pick(['walk1', 'walk2', 'walk3', 'walk1', 'stroll']); p.s = f.s; p.d = f.d; p.dir = f.dir; p.home = p.gait; if (r.chance(.16)) this.hold(p, 'brolly', 'brolly', L3(r.pick(TOPS))); }
+    else if (f.kind === 'walk') { p.gait = p.b.age > 60 ? 'mope' : r.pick(['walk1', 'walk2', 'walk3', 'walk1', 'stroll']); p.s = f.s; p.d = f.d; p.dir = f.dir; p.home = p.gait; if (r.chance(T.hats?.mask ? 0 : .16)) this.hold(p, 'brolly', 'brolly', L3(r.pick(TOPS))); }
     else if (f.kind === 'chatA') p.home = r.pick(['talkA', 'laugh1', 'talkB']); else if (f.kind === 'chatB') p.home = r.pick(['talkB', 'idle3', 'laugh2', 'talkA']);
     else if (f.kind === 'photo') { p.home = 'idle5'; p.arms = 'film'; this.hold(p, r.chance(.55) ? 'camera' : 'phone', 'film'); }
     else if (f.kind === 'balcony') p.home = r.pick(['idle1', 'idle4', 'look', 'phone1', 'drink']); else if (!p.home) p.home = r.pick([...IDLE, 'look', 'phone2', 'talkA']);
@@ -167,7 +169,7 @@ export class Crowd {
     c = obj.userData.crew.map((o, n) => {
       const r = rng(this.serial * 77 + n * 13 + 5), pol = o.role === 'police', fancy = c => c && L3(c); let pool = o.woman ? this.women : this.men; if (pol) pool = this.adults.filter(b => ['m2', 'm3', 'f3'].includes(b.of)); else if (o.who !== undefined) pool = [this.body[o.who]];
       const p = this.person(r, pool), d = p.dress; p.obj = obj; p.m = o.m; p.kind = 'crew'; p.own = own; p.o = o; p.hands = o.hands; p.pose = o.pose; d.top = fancy(o.shirt) || d.top; d.pat = o.vest ? (pol ? 5 : 6) : o.stripes ? 1 : 0; if (o.stripes) d.two = L3(o.stripes); if (o.vest) d.two = L3(o.vest); if (o.legs) { d.leg = L3(o.legs); d.lum = 1; } if (o.shoes) d.shoe = L3(o.shoes); if (o.hair) d.hair = L3(o.hair);
-      const hat = { captain: pol ? 'police' : 'captain', straw: 'boater', full: 'helmet', headscarf: 'scarf', leather: 'leather', beret: pol ? 'police' : 'beret' }[o.hat]; if (hat) this.wear(p, hat, L3(o.hatCol || (o.scarf ? o.scarf : h(0xb8262a)))); if (o.shades) this.wear(p, 'shades');
+      const hat = { captain: pol ? 'police' : 'captain', straw: 'boater', full: 'helmet', headscarf: 'scarf', cone: 'cone', leather: 'leather', beret: pol ? 'police' : 'beret' }[o.hat]; if (hat) this.wear(p, hat, L3(o.hatCol || (o.scarf ? o.scarf : h(0xb8262a)))); if (o.shades) this.wear(p, 'shades');
       if (o.pose === 'sit' || o.pose === 'ride') { p.seat = .10; p.home = o.act || (o.hands ? 'sit1' : r.pick(['sit2', 'sit3', 'sittalk'])); } else p.home = o.act === 'row' ? 'row' : o.act || (o.pose === 'flail' ? 'scared' : 'idle2');
       if (o.act === 'row') { this.hold(p, 'oar', 'oar'); p.hands = null; } if (o.act === 'signal') { this.hold(p, 'paddle', 'paddle'); p.hands = null; } if (o.pose === 'flail') p.hands = null; p.clip = this.clips[p.home]; p.t = r() * p.clip.d; return p;
     }); this.crews.set(obj, c); return c;

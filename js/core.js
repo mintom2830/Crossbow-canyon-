@@ -48,12 +48,13 @@ export const U = {
   uFlashP: { value: new THREE.Vector4(0, -999, 0, 1) }, uFlashC: { value: new THREE.Vector3() },
   uBlueP: { value: new THREE.Vector4(0, -999, 0, 1) }, uBlueC: { value: new THREE.Vector3() },
   // the weather: every theme sets these
-  uSunC: { value: new THREE.Vector3(4.6, 4.0, 3.15) }, uAmbT: { value: new THREE.Vector3(.56, .72, 1.02) }, uAmbB: { value: new THREE.Vector3(.17, .20, .18) }, uBounce: { value: new THREE.Vector3(.34, .23, .15) },
-  uHazeC: { value: new THREE.Vector4(.50, .66, .90, .60) }, uHazeS: { value: new THREE.Vector4(.35, .22, .08, .00215) }, uSkyK: { value: 1 }, uNight: { value: 0 },
+  uSunC: { value: new THREE.Vector3(4.3, 3.8, 3.05) }, uAmbT: { value: new THREE.Vector3(.80, .96, 1.22) }, uAmbB: { value: new THREE.Vector3(.27, .29, .27) }, uBounce: { value: new THREE.Vector3(.46, .35, .25) },
+  uHazeC: { value: new THREE.Vector4(.62, .76, .92, .72) }, uHazeS: { value: new THREE.Vector4(.35, .25, .12, .0030) }, uSkyK: { value: 1 }, uNight: { value: 0 }, uSnow: { value: 0 },
+  uSkyA: { value: new THREE.Vector3(.17, .37, .80) }, uSkyB: { value: new THREE.Vector4(.70, .90, 1.12, .62) }, // clear-sky colours overhead and at the horizon, and how much they thin the photographed clouds
 };
 // What LIGHT_GLSL reads. Shaders spread this into their own uniforms.
 const pickU = (...k) => Object.fromEntries(k.map(n => [n, U[n]]));
-export const LIT = pickU('uTime', 'uSunDir', 'uAlb', 'uNrm', 'uSky', 'uSh0', 'uSh1', 'uShM0', 'uShM1', 'uFlashP', 'uFlashC', 'uBlueP', 'uBlueC', 'uEnv', 'uEnvOn', 'uSunC', 'uAmbT', 'uAmbB', 'uBounce', 'uHazeC', 'uHazeS', 'uSkyK', 'uNight');
+export const LIT = pickU('uTime', 'uSunDir', 'uAlb', 'uNrm', 'uSky', 'uSh0', 'uSh1', 'uShM0', 'uShM1', 'uFlashP', 'uFlashC', 'uBlueP', 'uBlueC', 'uEnv', 'uEnvOn', 'uSunC', 'uAmbT', 'uAmbB', 'uBounce', 'uHazeC', 'uHazeS', 'uSkyK', 'uNight', 'uSnow');
 
 export const LIGHT_GLSL = /* glsl */`
 uniform float uTime;
@@ -63,7 +64,7 @@ uniform highp sampler2DShadow uSh0, uSh1;
 uniform mat4 uShM0, uShM1;
 uniform vec4 uFlashP, uBlueP;
 uniform vec3 uFlashC, uBlueC;
-uniform vec3 uSunC, uAmbT, uAmbB, uBounce; uniform vec4 uHazeC, uHazeS; uniform float uSkyK, uNight;
+uniform vec3 uSunC, uAmbT, uAmbB, uBounce; uniform vec4 uHazeC, uHazeS; uniform float uSkyK, uNight, uSnow;
 #define SUNC uSunC
 vec3 lin(vec3 c){ return c*(c*(c*.305306+.682171)+.012523); }
 vec3 skyDir(vec3 d){
@@ -81,7 +82,7 @@ vec3 envDir(vec3 d, float blur){
   vec3 wall = mix(uAmbT*vec3(.14,.105,.08), uSunC*vec3(.17,.115,.085), side*.75);
   wall *= .75+.5*step(.5,fract(atan(d.x,-d.z)*3.1));
   c = mix(wall, c, smoothstep(.30,.42,d.y));
-  return mix(vec3(.02,.075,.07), c, smoothstep(-.04,.03,d.y));
+  return mix(uAmbT*vec3(.025,.078,.057), c, smoothstep(-.04,.03,d.y));
 }
 uniform samplerCube uEnv; uniform float uEnvOn;
 // What a polished surface mirrors: the live view around the boat once it exists.
@@ -117,12 +118,18 @@ float shadowFar(vec3 w, vec3 n){
   if(max(e1.x,e1.y)<.495 && p1.z<1.) return texture(uSh1,p1);
   return 1.;
 }
+// street lamps and lit shops: pools of warm light along the quays
+vec3 lamps(vec3 w, vec3 n){
+  if(uNight<.05) return vec3(0.);
+  float q=.5+.5*sin(w.x*.43+2.*sin(w.z*.21))*sin(w.z*.39+1.3+sin(w.x*.17)); return uNight*vec3(1.30,.60,.21)*exp(-abs(w.y-2.6)*.21)*(.22+1.15*q*q)*(.7+.3*abs(n.y));
+}
 vec3 pointLights(vec3 w, vec3 n){
   vec3 a = uFlashP.xyz-w; float da = dot(a,a);
   vec3 b = uBlueP.xyz-w; float db = dot(b,b);
   float na = .35+.65*max(0.,dot(n,a*inversesqrt(da+.01)));
   float nb = .35+.65*max(0.,dot(n,b*inversesqrt(db+.01)));
-  return uFlashC*na/(1.+da*uFlashP.w) + uBlueC*nb/(1.+db*uBlueP.w);
+  vec3 c = uFlashC*na/(1.+da*uFlashP.w) + uBlueC*nb/(1.+db*uBlueP.w);
+  return c+lamps(w,n);
 }
 vec3 haze(vec3 c, vec3 w){
   vec3 d = w-cameraPosition; float L = length(d);

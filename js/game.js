@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { U, rng, clamp, lerp, damp, smooth, wrapPi } from './core.js';
 import { CHUNK } from './track.js';
-import { swell } from './water.js';
+import { swell, chop } from './water.js';
 import * as B from './boats.js';
 import { takeOut } from './fleet.js';
 import { solidMesh } from './city.js';
@@ -29,14 +29,14 @@ export class Game {
     const p = this.player, o = takeOut(id); if (p.obj) { this.scene.remove(p.obj); o.position.copy(p.obj.position); o.rotation.copy(p.obj.rotation); }
     p.obj = o; p.spec = o.userData.spec; o.rotation.order = 'YXZ'; o.visible = true; o.userData.body.userData.mats.u.uChar.value = 0; this.scene.add(o);
   }
-  take(kind, make) { const o = this.pool[kind].pop() || make(); o.visible = true; o.userData.gone = false; o.rotation.order = 'YXZ'; this.scene.add(o); return o; }
+  take(kind, make) { const o = this.pool[kind].pop() || make(); o.visible = true; o.userData.gone = false; if (o.userData.body) this.mend(o); o.rotation.order = 'YXZ'; this.scene.add(o); return o; }
   kill(o) { this.scene.remove(o); const m = o.userData.mats; if (m) { m.main.dispose(); m.low.dispose(); m.depth.dispose(); } }
   give(kind, o) { this.scene.remove(o); this.pool[kind].push(o); }
 
   reset(menu = false) {
     for (const c of this.cops) this.give('cop', c.obj); for (const p of this.props) this.kill(p.obj); for (const w of this.wrecks) if (w.pool) this.give(w.pool, w.obj); for (const b of this.bodies) b.pool ? this.give(b.pool, b.obj) : this.kill(b.obj);
     this.cops = []; this.props = []; this.wrecks = []; this.bodies = [];
-    const p = this.player, obj = p.obj; obj.rotation.order = 'YXZ'; obj.visible = true; obj.userData.body.userData.mats.u.uChar.value = 0;
+    const p = this.player, obj = p.obj; obj.rotation.order = 'YXZ'; obj.visible = true; obj.userData.gone = false; this.mend(obj); p.ride = null; obj.userData.body.userData.mats.u.uChar.value = 0;
     Object.assign(p, { s: menu ? 210 : 24, d: 0, psi: 0, beta: 0, v: menu ? 24 : 16, vd: 0, kick: 0, y: 0, vy: 0, air: false, airT: 0, ramp: null, pitch: 0, roll: 0, steer: 0, hull: 100, boost: 45, boosting: false, safe: 0, dead: false, spin: 0, x: 0, z: 0, th: 0 });
     this.score = 0; this.dist = 0; this.takedowns = 0; this.jumps = 0; this.near = 0; this.combo = 1; this.comboT = 0; this.heat = 1; this.heatXP = 0; this.time = 0;
     this.slow = 1; this.slowWant = 1; this.slowT = 0; this.copT = menu ? 2 : 3.2; this.mineT = 6; this.chunkDone = menu ? 4 : 0; this.cine = null; this.endT = 0; this.focus = null; this.bestAir = 0; this.pressure = 0;
@@ -52,16 +52,29 @@ export class Game {
     if (extend) { this.combo = Math.min(8, this.combo + (big ? 1 : .5)); this.comboT = 6; }
   }
   addBoost(n) { this.player.boost = clamp(this.player.boost + n, 0, 100); }
-  damage(n, why) {
+  damage(n, why, side = R() < .5 ? -1 : 1, along = rnd(-.3, .3)) {
     const p = this.player; if (this.mode !== 'run' || p.safe > 0 || p.dead) return;
     const raw = n; n *= p.spec.hurt; p.hull -= n; this.hurt = Math.min(1, this.hurt + n / 22); p.safe = .35; if (raw >= 5) { this.combo = 1; this.comboT = 0; }
-    this.hud.hurt(); if (p.hull <= 0) { p.hull = 0; this.sinkPlayer(); }
+    this.dent(p.obj, side * p.spec.wid * .5, along * p.spec.len, clamp(raw / 16, .18, .8)); this.hud.hurt(); if (p.hull <= 0) { p.hull = 0; this.sinkPlayer(); }
   }
   place(e, lift = 0) { // canal space -> world, riding the swell
     const w = this.track.at(e.s, e.d, e._w || (e._w = {})); e.x = w.x; e.z = w.z; e.th = w.th;
-    const h = swell(w.x, w.z, U.uTime.value) * (e.air ? 0 : 1);
+    const h = e.ride ? e.ride.y : swell(w.x, w.z, U.uTime.value) * (e.air ? 0 : 1);
     e.obj.position.set(w.x, e.y + h + lift, w.z); return w;
   }
+  // Buoyancy: four corners of the hull feel the water; weight, damping and speed decide how she answers.
+  float(e, len, wid, mass, v, dt) {
+    const f = e.ride || (e.ride = { y: 0, vy: 0, p: 0, r: 0, vp: 0, vr: 0 }), t = U.uTime.value, h = e.th + (e.psi ?? e.yaw ?? 0), fx = Math.sin(h), fz = -Math.cos(h), at = (a, b) => chop(e.x + fx * a - fz * b, e.z + fz * a + fx * b, t, this.wakes, e);
+    if (e.air || e.ramp) { f.y = damp(f.y, 0, 6, dt); f.p = damp(f.p, 0, 3, dt); f.r = damp(f.r, 0, 3, dt); f.vy = f.vp = f.vr = 0; return f; }
+    const B = at(len * .40, 0), S = at(-len * .38, 0), Lf = at(0, -wid * .55), Rt = at(0, wid * .55), q = clamp(v / 30, 0, 1.4), n = dt > .012 ? 2 : 1, d = dt / n, k = 150 / mass, c = (8.5 - 2.8 * q) / Math.sqrt(mass); // planing hulls are stiff and lightly damped: they skip
+    for (let i = 0; i < n; i++) { const lift = B * .36 + S * .24 + (Lf + Rt) * .20; f.vy += ((lift * (1 + .5 * q) - f.y) * k - f.vy * c) * d; if (f.y > .22 && f.vy > 0) f.vy -= 14 * d; f.y += f.vy * d; f.vp += ((Math.atan2(B - S, len * .78) * 1.5 - f.p) * k * .8 - f.vp * c) * d; f.p += f.vp * d; f.vr += ((Math.atan2(Lf - Rt, wid * 1.1) * .8 - f.r) * k * .7 - f.vr * c * .9) * d; f.r += f.vr * d; }
+    f.y = clamp(f.y, -.35, .55); f.p = clamp(f.p, -.22, .22); f.r = clamp(f.r, -.25, .25);
+    if (f.vy < -1.05 && f.y < .06 && v > 20 && this.time - (e.slapT || 0) > .3) { e.slapT = this.time; this.fx.splash(e.x + fx * len * .25, e.z + fz * len * .25, .38, fx * v * .5, fz * v * .5); if (e === this.player) { this.audio.splash(.22); this.shake = Math.max(this.shake, .22); } }
+    return f;
+  }
+  // A knock leaves a mark: buckled plates and bare metal where it landed. x, z in boat space.
+  dent(obj, x, z, k) { const u = obj.userData.body.userData.mats.u.uDent.value; let i = u.findIndex(d => d.w > 0 && Math.abs(d.x - x) < .8 && Math.abs(d.z - z) < 1.1); if (i < 0) i = u.findIndex(d => d.w <= 0); if (i < 0) i = Math.floor(R() * u.length); const d = u[i]; d.set(x || .01, .45 + R() * .25, z, clamp((d.w > 0 ? d.w : 0) + k, .15, 1)); }
+  mend(obj, k = 1) { for (const d of obj.userData.body.userData.mats.u.uDent.value) d.w = k >= 1 ? 0 : Math.max(0, d.w - k); }
   rampAt(s, d, w = 1.2) { for (const p of this.props) if (p.kind === 'ramp') { const u = (s - (p.s - p.len / 2)) / p.len; if (u >= 0 && u <= 1.02 && Math.abs(d - p.d) < p.w + w * .5) return { p, u, h: p.h * (.55 * u + .45 * u * u), slope: p.h / p.len * (.55 + .9 * u) }; } return null; }
   // Shared vertical motion for any planing boat. Returns 'launch' or 'land' on transitions.
   vertical(e, v, dt) {
@@ -88,18 +101,18 @@ export class Game {
     const e = { kind, s, d, y: 0, vs: 0, vd: 0, yaw: 0, yawV: 0, roll: 0, len: 5, wid: 1.6, mass: 1, hit: 0, obj, ph: R() * 6, ...o }; this.props.push(e); return e;
   }
   fill(i) {
-    const plan = this.track.plan(i), r = rng(this.track.seed * 7 + i * 57 + 1), s0 = plan.s0, hw = s => this.track.half(s), early = i < 3;
+    const T = this.city.town, plan = this.track.plan(i), r = rng(this.track.seed * 7 + i * 57 + 1), s0 = plan.s0, hw = s => this.track.half(s), early = i < 3;
     const busy = [], free = (s, len) => { if (plan.bridge && Math.abs(s - plan.sb) < 9 + len / 2) return false; for (const b of busy) if (Math.abs(b - s) < 9) return false; busy.push(s); return true; };
     if (plan.ramp) { const q = plan.ramp; this.prop('ramp', B.rampGeo(q.len, q.w, q.h), q.s, q.d, { len: q.len, w: q.w, h: q.h, wid: q.w * 2, mass: 99 }); busy.push(q.s, q.s - 8, q.s + 8); for (let k = 0; k < 3; k++) busy.push(plan.sb + 14 + k * 8); }
     const lane = (s, m) => r.range(-1, 1) * (hw(s) - m);
     if (!early) {
       const lvl = Math.min(1, i / 40);
       if (r.chance(.32 + lvl * .22)) { const s = s0 + r.range(8, 56), side = r.chance(.5) ? 1 : -1; if (free(s, 9)) this.prop('barge', B.bargeGeo(r.int(0, 2)), s, side * (hw(s) - r.range(1.5, 3.4)), { len: 9.2, wid: 2.6, mass: 6, yaw: r.range(-.08, .08), vs: r.chance(.4) ? r.range(2, 5) : 0 }); }
-      if (r.chance(.42)) { const s = s0 + r.range(8, 56); if (free(s, 10)) this.prop('gondola', B.gondolaGeo(r.int(0, 1)), s, lane(s, 1.8), { len: 9.6, wid: 1.4, mass: .8, yaw: r.range(-.12, .12), vs: r.range(.8, 2) }); }
+      if (r.chance(.42)) { const s = s0 + r.range(8, 56); if (free(s, 10)) this.prop('gondola', T.sampans ? B.sampanGeo(r.int(0, 3)) : B.gondolaGeo(r.int(0, 1)), s, lane(s, 1.8), { len: 9.6, wid: 1.4, mass: .8, yaw: r.range(-.12, .12), vs: r.range(.8, 2) }); }
       if (r.chance(.24 + lvl * .25)) { const s = s0 + r.range(8, 56), on = r.chance(.45 + lvl * .2); if (free(s, 8)) this.prop('taxi', B.taxiGeo(), s, (on ? -1 : 1) * r.range(1.2, hw(s) - 2.4), { len: 8.2, wid: 2.3, mass: 1.6, yaw: on ? Math.PI : 0, vs: on ? -8 : 10, moving: true }); }
       if (r.chance(.13)) { const s = s0 + r.range(10, 54); if (free(s, 2)) this.prop('life', B.lifeGeo(), s, lane(s, 2.4), { pick: true, len: 2, wid: 2 }); }
     }
-    for (let k = r.int(0, 2); k > 0; k--) { const s = s0 + r.range(4, 60), side = r.chance(.5) ? 1 : -1; if (free(s, 5)) this.prop('row', B.rowGeo(r.int(0, 3)), s, side * (hw(s) - 1.1), { len: 4.8, wid: 1.5, mass: .45, yaw: r.range(-.1, .1) }); }
+    for (let k = r.int(0, 2); k > 0; k--) { const s = s0 + r.range(4, 60), side = r.chance(.5) ? 1 : -1; if (free(s, 5)) this.prop('row', T.sampans && r.chance(.75) ? B.sampanGeo(r.int(0, 3)) : B.rowGeo(r.int(0, 3)), s, side * (hw(s) - 1.1), { len: 4.8, wid: 1.5, mass: .45, yaw: r.range(-.1, .1) }); }
     if (i > 1 && r.chance(.42)) { const s = s0 + r.range(10, 54); if (free(s, 2)) this.prop('bottle', B.bottleGeo(), s, lane(s, 2.4), { pick: true, len: 2, wid: 2 }); }
   }
 
@@ -114,7 +127,7 @@ export class Game {
     p.boosting = want && p.boost > 0 && !p.dead && (p.boosting || p.boost > 6);
     if (p.boosting) { p.boost = Math.max(0, p.boost - 24 * B0.drain * dt); } else p.boost = Math.min(100, p.boost + 2.2 * dt);
     const top = p.boosting ? B0.boost : B0.cruise + Math.min(5, this.dist / 1800);
-    const acc = (p.boosting ? 20 : p.v > top ? 7 : 12) * B0.accel; p.v += clamp(top - p.v, -acc * dt, acc * dt);
+    const drag = clamp(p.v / top) ** 2, acc = (p.boosting ? 24 - 8 * drag : p.v > top ? 7 : 15 - 6 * drag) * B0.accel; if (!p.air) p.v -= Math.abs(p.steer) * Math.max(0, p.v - 22) * .10 * dt; p.v += clamp(top - p.v, -acc * dt, acc * dt);
     if (input.brake && !p.air) p.v = Math.max(12, p.v - 24 * dt);
     const grip = p.air ? .25 : 1, k = tr.curve(p.s), turn = 1.55 * B0.turn * (1 - .22 * clamp((p.v - 30) / 15));
     p.psi += (p.steer * turn * grip - k * p.v) * dt - p.psi * (1.0 - Math.abs(p.steer) * .55) * 1.55 * dt * grip; p.psi = clamp(p.psi, -.85, .85);
@@ -129,7 +142,7 @@ export class Game {
       const sd = Math.sign(p.d), vn = p.vd * sd; p.d = sd * lim;
       if (vn > 0) {
         const w = tr.at(p.s, sd * (lim + 1), {}); const fx = Math.sin(w.th), fz = -Math.cos(w.th);
-        if (vn > 4.5) { this.audio.crash(clamp(vn / 14, .3, 1)); this.shake = Math.max(this.shake, vn * .045); this.damage(clamp((vn - 3) * 1.25, 1, 16), 'wall'); p.v *= 1 - clamp(vn * .022, 0, .4); this.fx.splash(w.x, w.z, clamp(vn * .09, .4, 1.3), fx * p.v * .5, fz * p.v * .5); }
+        if (vn > 4.5) { this.audio.crash(clamp(vn / 14, .3, 1)); this.shake = Math.max(this.shake, vn * .045); this.damage(clamp((vn - 3) * 1.25, 1, 16), 'wall', sd, -.24); p.v *= 1 - clamp(vn * .022, 0, .4); this.fx.splash(w.x, w.z, clamp(vn * .09, .4, 1.3), fx * p.v * .5, fz * p.v * .5); }
         this.fx.scrape(w.x, .7, w.z, fx * p.v, fz * p.v, vn > 4.5 ? 2 : .5); p.kick = -sd * Math.min(6, vn * .55); p.beta *= .2; p.psi = p.psi * sd > 0 ? -sd * .06 : p.psi; this.scrapeT = .15;
       }
     }
@@ -140,7 +153,8 @@ export class Game {
     const accel = (p.boosting ? .055 : 0) + clamp((top - p.v) * .004, -.05, .05), chop = p.air ? 0 : Math.sin(this.time * 9.3) * .010 + Math.sin(this.time * 14.7) * .007;
     const pt = p.air ? clamp(p.vy * .030, -.34, .30) : p.ramp ? Math.atan(p.slope) : (.050 + accel) * B0.pitch + chop * clamp(p.v / 30) * (B0.lean > 1 ? 1.8 : 1);
     p.pitch = damp(p.pitch, pt, p.air ? 3.2 : 8, dt); p.roll = damp(p.roll, -p.steer * .24 * B0.lean * grip - p.kick * .02 + (p.air ? Math.sin(p.airT * 2) * .05 : Math.sin(this.time * 6.1) * .014), 6, dt);
-    this.place(p, .04); p.obj.rotation.set(p.pitch, -(p.th + p.psi), p.roll);
+    const fl = this.float(p, B0.len, B0.wid, .55 + B0.tough * .17, p.v, dt); this.place(p, .04); p.obj.rotation.set(p.pitch + fl.p, -(p.th + p.psi), p.roll + fl.r);
+    const gear = p.obj.userData.body.userData.mats.u.uGear.value; gear.x = (gear.x + dt * (22 + p.v * 2.1 + (p.boosting ? 40 : 0) + (p.air ? 50 : 0))) % 6.28318; gear.y = damp(gear.y, -p.steer * .42, 10, dt);
     if (!p.air) { const h = p.th + p.psi; const X = Math.sin(h), Zz = -Math.cos(h); this.fx.wake(p.x, p.y, p.z, X, Zz, p.v, p.steer, dt, (p.ramp ? .4 : p.boosting ? 1.5 : this.mode === 'menu' ? .3 : 1) * (B0.spray || 1), 1, B0.wid / 2 - .03, B0.stern); if (B0.plume && !p.ramp) this.fx.plume(p.x - X * B0.stern, p.y, p.z - Zz * B0.stern, X, Zz, p.v, dt, B0.plume * (p.boosting ? 1.6 : this.mode === 'menu' ? .25 : .8)); }
     this.engineFx(p, B0, dt);
     if (p.hull < 35 && this.mode === 'run') { const h = p.th + p.psi; this.fx.smokeTrail(p.x - Math.sin(h) * 2.6, p.y + 1.1, p.z + Math.cos(h) * 2.6, Math.sin(h) * p.v, -Math.cos(h) * p.v, dt, 1.4 - p.hull / 35); }
@@ -204,7 +218,7 @@ export class Game {
       const ev = this.vertical(c, c.vs, dt); if (ev === 'land') { this.fx.splash(c.x, c.z, 1.3, Math.sin(c.th) * c.vs, -Math.cos(c.th) * c.vs); this.water.addSplash(c.x, c.z, 3, .8); this.audio.splash(.4); } if (ev === 'launch') c.vs = Math.max(c.vs, 32);
       if (rel < -70 || rel > 260) { this.give('cop', c.obj); this.cops.splice(i, 1); continue; }
       const yaw = Math.atan2(c.vd, Math.max(10, c.vs)) * 1.25; c.yaw = damp(c.yaw, yaw + c.spin, 8, dt); c.roll = damp(c.roll, -c.vd * .022 - c.spin * .4, 6, dt); c.pitch = damp(c.pitch, c.air ? clamp(c.vy * .045, -.5, .75) : c.ramp ? Math.atan(c.slope) : .065 + Math.sin(this.time * 10 + i) * .012, c.air ? 3.4 : 8, dt);
-      this.place(c, .02); c.obj.rotation.set(c.pitch, -(c.th + c.yaw), c.roll);
+      const fl = this.float(c, 7.8, 2.4, 1.1, c.vs, dt); this.place(c, .02); c.obj.rotation.set(c.pitch + fl.p, -(c.th + c.yaw), c.roll + fl.r); const gear = c.obj.userData.body.userData.mats.u.uGear.value; gear.x = (gear.x + dt * (24 + c.vs * 2.2)) % 6.28318; gear.y = damp(gear.y, clamp(-c.vd * .05, -.4, .4), 8, dt);
       if (!c.air) { const h = c.th + c.yaw; this.fx.wake(c.x, c.y, c.z, Math.sin(h), -Math.cos(h), c.vs, c.vd * .05, dt, rel > 60 ? .4 : .8); }
       if (live && !this.bump(c)) continue;
       // near miss
@@ -224,15 +238,15 @@ export class Game {
       const n = Math.sign(dd) || 1, mine = (p.vd * n + (p.boosting ? 3 : 0)) * K + (K - 1) * .8, theirs = -c.vd * n; c.d += n * penD * .65; p.d -= n * penD * .35;
       if (mine + theirs > .4) {
         if (mine >= theirs - .5) { // we win the shove
-          const fresh = c.cool <= 0; thump(.7); if (fresh) { c.hp -= K > 1.5 ? 2 : 1; c.bumps++; this.award(60, null, false, false); this.addBoost(4); }
+          const fresh = c.cool <= 0; thump(.7); if (fresh) { c.hp -= K > 1.5 ? 2 : 1; c.bumps++; this.dent(c.obj, -n * 1.22, clamp(ds, -2.8, 2.8), .45); this.dent(p.obj, n * p.spec.wid * .5, clamp(-ds, -.35 * p.spec.len, .35 * p.spec.len), .16); this.award(60, null, false, false); this.addBoost(4); }
           c.vd = n * (6.2 + Math.abs(p.vd) * .75 + (p.boosting ? 4 : 0)) * (.55 + .45 * K); c.stun = .85; c.spin = n * rnd(.25, .5) * (ds > 0 ? 1 : -1); p.kick -= n * 1.6; c.st = 'recover'; c.t = 1; if (c.hp <= 0) { this.wreck(c, 'ram'); return false; }
-        } else { const fresh = c.cool <= 0; thump(.8); if (fresh) this.damage(4 + this.heat * .8, 'ram'); p.kick -= n * (4.5 + Math.abs(c.vd) * .45); c.vd = n * 2; c.st = 'recover'; c.t = 1.4; c.side = n; }
+        } else { const fresh = c.cool <= 0; thump(.8); if (fresh) this.damage(4 + this.heat * .8, 'ram', n, 0); p.kick -= n * (4.5 + Math.abs(c.vd) * .45); c.vd = n * 2; c.st = 'recover'; c.t = 1.4; c.side = n; }
       }
     } else if (ds > 0) { // nose into their transom
       const rel = p.v - c.vs; c.s += penS * .8; p.s -= penS * .2;
       if (p.boosting && rel > 3) { thump(1); this.wreck(c, 'boost'); return false; }
-      if (rel > .5) { thump(.65); c.vs += 7 + rel; c.stun = .7; c.vd += (R() < .5 ? -1 : 1) * rnd(4, 7.5); c.spin = rnd(-.6, .6); p.v -= 2.5; if (--c.hp <= 0) { this.wreck(c, 'ram'); return false; } }
-    } else { c.s -= penS * .8; p.s += penS * .2; const rel = c.vs - p.v; if (rel > 1) { const fresh = c.cool <= 0; thump(.6); if (fresh) this.damage(3 + this.heat * .5, 'rear'); p.v += 2; c.vs = p.v - 6; p.kick += rnd(-2, 2); c.st = 'recover'; c.t = 1; } }
+      if (rel > .5) { thump(.65); this.dent(c.obj, rnd(-.7, .7), 3.7, .6); this.dent(p.obj, rnd(-.4, .4), -p.spec.len * .44, .25); c.vs += 7 + rel; c.stun = .7; c.vd += (R() < .5 ? -1 : 1) * rnd(4, 7.5); c.spin = rnd(-.6, .6); p.v -= 2.5; if (--c.hp <= 0) { this.wreck(c, 'ram'); return false; } }
+    } else { c.s -= penS * .8; p.s += penS * .2; const rel = c.vs - p.v; if (rel > 1) { const fresh = c.cool <= 0; thump(.6); if (fresh) this.damage(3 + this.heat * .5, 'rear', rnd(-.6, .6), .46); p.v += 2; c.vs = p.v - 6; p.kick += rnd(-2, 2); c.st = 'recover'; c.t = 1; } }
     return true;
   }
   wreck(c, how) {
@@ -335,9 +349,9 @@ export class Game {
     if (p.dead) { this.endT += real; const w = this.wrecks.find(q => q.player); if (w) { p.x = w.x; p.z = w.z; } if (this.endT > 3 && this.mode === 'run') { this.mode = 'over'; this.hud.over(this); } }
     if (this.auto) { p.hull = 100; }
     // wakes for the water simulation
-    const L = []; const h = p.th + p.psi; if (!p.dead) L.push({ x: p.x, z: p.z, fx: Math.sin(h), fz: -Math.cos(h), len: p.spec.len, wid: p.spec.wid, speed: p.air || p.ramp ? 0 : p.v, trail: p.boosting ? 1.3 : 1 });
-    for (const c of this.cops) if (Math.abs(c.s - p.s) < 90) { const a = c.th + c.yaw; L.push({ x: c.x, z: c.z, fx: Math.sin(a), fz: -Math.cos(a), len: 7.8, wid: 2.4, speed: c.air || c.ramp ? 0 : c.vs, trail: 1 }); }
-    for (const q of this.props) if (q.moving && Math.abs(q.s - p.s) < 80 && L.length < 9) { const a = q.th + q.yaw; L.push({ x: q.x, z: q.z, fx: Math.sin(a), fz: -Math.cos(a), len: q.len, wid: q.wid, speed: Math.abs(q.vs), trail: .7 }); }
+    const L = []; const h = p.th + p.psi; if (!p.dead) L.push({ id: p, x: p.x, z: p.z, fx: Math.sin(h), fz: -Math.cos(h), len: p.spec.len, wid: p.spec.wid, speed: p.air || p.ramp ? 0 : p.v, trail: p.boosting ? 1.3 : 1 });
+    for (const c of this.cops) if (Math.abs(c.s - p.s) < 90) { const a = c.th + c.yaw; L.push({ id: c, x: c.x, z: c.z, fx: Math.sin(a), fz: -Math.cos(a), len: 7.8, wid: 2.4, speed: c.air || c.ramp ? 0 : c.vs, trail: 1 }); }
+    for (const q of this.props) if (q.moving && Math.abs(q.s - p.s) < 80 && L.length < 9) { const a = q.th + q.yaw; L.push({ id: q, x: q.x, z: q.z, fx: Math.sin(a), fz: -Math.cos(a), len: q.len, wid: q.wid, speed: Math.abs(q.vs), trail: .7 }); }
     this.wakes = L; this.copGap = this.cops.reduce((a, c) => Math.min(a, Math.abs(c.s - p.s)), 200);
     return dt;
   }

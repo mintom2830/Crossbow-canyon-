@@ -33,7 +33,7 @@ export class Particles {
         void main(){ vec4 k=texture(t,vUv); float a=k.a*vC.a*smoothstep(-.25,.35,vW.y+k.a*.2); if(a<.004) discard;
           vec2 n=k.rg*2.-1.; n=vec2(n.x*vR.x-n.y*vR.y,n.x*vR.y+n.y*vR.x); vec3 sv=mat3(viewMatrix)*uSunDir; float w=clamp(.62+.75*dot(n,normalize(sv.xy+1e-4)),0.,1.6);
           if(vE>.5){ float h=k.b*vC.r; vec3 c=vec3(4.6,1.02,.04)*pow(h,1.45)+vec3(1.5,1.15,.12)*smoothstep(.66,1.05,h); c*=vC.g; float al=a*vC.b; o=vec4(c*a,al); return; }
-          vec3 c=vC.rgb*(vL*w+vec3(.38,.45,.52)*(.75+.35*k.b)+pointLights(vW,normalize(vec3(n,.6)))*1.1); c=haze(c,vW); o=vec4(c*a,a); }`,
+          vec3 c=vC.rgb*(vL*w+uAmbT*vec3(.60,.54,.47)*(.75+.35*k.b)+pointLights(vW,normalize(vec3(n,.6)))*1.1); c=haze(c,vW); o=vec4(c*a,a); }`,
     });
     this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 10; this.mesh.userData.fx = true; scene.add(this.mesh);
   }
@@ -82,16 +82,16 @@ export class Particles {
   // ---- recipes. (fx,fz) forward, (rx,rz) right.
   wake(x, y, z, fx, fz, v, turn, dt, k = 1, quality = 1, half = 1.12, stern = 4.2) {
     const rx = -fz, rz = fx, s = clamp(v / 30, 0, 1.6); if (s < .15) return;
-    let n = dt * 46 * s * k * quality; n = Math.floor(n) + (Math.random() < n % 1 ? 1 : 0);
+    let n = dt * 74 * s * k * quality; n = Math.floor(n) + (Math.random() < n % 1 ? 1 : 0);
     for (let i = 0; i < n; i++) for (const sd of [-1, 1]) { // bow sheets
-      const lean = 1 + sd * turn * .8, al = rnd(-.6, 2.4), out = rnd(2.4, 5.6) * s * lean, up = rnd(1.0, 3.4) * s * lean; if (lean < .3) continue;
-      const px = x + fx * al + rx * sd * half, pz = z + fz * al + rz * sd * half, vf = v * rnd(.28, .55), drops = Math.random() < .55;
-      this.add(px, y + .15, pz, fx * vf + rx * sd * out, up, fz * vf + rz * sd * out, rnd(.35, .75), drops ? .20 : .22, drops ? .75 : 1.15, .95, .99, 1, drops ? .85 : .26, { frame: drops ? FRAME.DROPS + (Math.random() * 2 | 0) : undefined, grav: 9, drag: .9, stretch: drops ? .035 : 0 });
+      const lean = 1 + sd * turn * .8, al = rnd(-.6, 2.4), out = rnd(2.4, 5.6) * s * lean, up = rnd(1.2, 4.4) * s * lean; if (lean < .3) continue;
+      const px = x + fx * al + rx * sd * half, pz = z + fz * al + rz * sd * half, vf = v * rnd(.28, .60), drops = Math.random() < .80;
+      this.add(px, y + .15, pz, fx * vf + rx * sd * out, up, fz * vf + rz * sd * out, rnd(.35, .85), drops ? .10 : .22, drops ? rnd(.32, .80) : 1.10, .97, .99, 1, drops ? .95 : .17, { frame: drops ? FRAME.DROPS + (Math.random() * 2 | 0) : undefined, grav: 9, drag: .9, stretch: drops ? .035 : 0 });
     }
-    let m = dt * 38 * s * k * quality; m = Math.floor(m) + (Math.random() < m % 1 ? 1 : 0);
+    let m = dt * 56 * s * k * quality; m = Math.floor(m) + (Math.random() < m % 1 ? 1 : 0);
     for (let i = 0; i < m; i++) { // propeller wash
-      const w = rnd(-.8, .8) * half, vf = v * rnd(.08, .3), drops = Math.random() < .45;
-      this.add(x - fx * stern + rx * w, y + .05, z - fz * stern + rz * w, fx * vf + rx * w * 1.6, rnd(1.2, 3.8) * s, fz * vf + rz * w * 1.6, rnd(.4, .95), .28, drops ? 1.0 : 1.7, .95, .99, 1, drops ? .8 : .24, { frame: drops ? FRAME.DROPS + (Math.random() * 2 | 0) : undefined, grav: 7, drag: 1.4, stretch: drops ? .03 : 0 });
+      const w = rnd(-.8, .8) * half, vf = v * rnd(.08, .34), drops = Math.random() < .74;
+      this.add(x - fx * stern + rx * w, y + .05, z - fz * stern + rz * w, fx * vf + rx * w * 1.6, rnd(1.2, 4.4) * s, fz * vf + rz * w * 1.6, rnd(.4, 1.0), drops ? .12 : .28, drops ? rnd(.35, .95) : 1.5, .97, .99, 1, drops ? .92 : .16, { frame: drops ? FRAME.DROPS + (Math.random() * 2 | 0) : undefined, grav: 7, drag: 1.4, stretch: drops ? .03 : 0 });
     }
     if (Math.random() < dt * 9 * s * k * quality) this.add(x - fx * 6 + rx * rnd(-2, 2), .5, z - fz * 6 + rz * rnd(-2, 2), fx * v * .1, .5, fz * v * .1, rnd(1.2, 2.2), 1.1, 3.6, .92, .97, 1, .13, { drag: .7 });
   }

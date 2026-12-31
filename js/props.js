@@ -72,24 +72,26 @@ export function pole(g, r, x, z, h, striped) {
   g.pop();
 }
 // A row of washing: local x runs along the line between a and b.
-export function hang(g, r, pts, kind, wind = .8) {
+export function hang(g, r, pts, kind, wind = .8, flag = C.flag) {
   const a = pts[0], b = pts[pts.length - 1], len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
   const at = t => { const f = t * (pts.length - 1), i = Math.min(pts.length - 2, Math.floor(f)), k = f - i, p = pts[i], q = pts[i + 1]; return [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k, p[2] + (q[2] - p[2]) * k]; };
   if (kind === 'bunting') {
     const n = Math.floor(len / .55), off = r.int(0, 5);
     for (let i = 1; i < n; i++) {
       const p = at((i - .36) / n), q = at((i + .36) / n), m = at(i / n), ph = r();
-      g.tint(C.flag[(i + off) % C.flag.length]).mat(L.CLOTH, ANIM.CLOTH, 0, ph);
+      g.tint(flag[(i + off) % flag.length]).mat(L.CLOTH, ANIM.CLOTH, 0, ph);
       const j = g.vert(p[0], p[1], p[2], 0, 0, 1, 0, 0); g.vert(q[0], q[1], q[2], 0, 0, 1, .2, 0); g.wt = 90 * wind; g.vert(m[0], m[1] - .5, m[2], 0, 0, 1, .1, .2); g.face3(j, j + 2, j + 1);
     }
+  } else if (kind === 'lanterns') {
+    const n = Math.floor(len / 1.9); for (let i = 1; i < n; i++) { const p = at(i / n), s = r.range(.17, .27), y = p[1] - s * 1.3; g.tint(r.pick([hex(0xd8322a), hex(0xe8a02c), hex(0xe86a2a), hex(0xe8c84a), hex(0xd8322a), hex(0xd9476a)])).mat(L.CLOTH, ANIM.GLOW, .03); g.ball(p[0], y, p[2], s, s * .9, s, 9, 6); g.tint(hex(0xc89a3c)).mat(L.FLAT); g.ball(p[0], y + s * .92, p[2], s * .4, .03, s * .4, 6, 3); g.ball(p[0], y - s * .92, p[2], s * .4, .03, s * .4, 6, 3); g.rod([p[0], y - s, p[2]], [p[0], y - s * 1.9, p[2]], .012, 3); }
   } else if (kind === 'lights') {
     const n = Math.floor(len / 1.1); g.tint(hex(0xfff0cf)).mat(L.FLAT, ANIM.GLOW, .35);
     for (let i = 1; i < n; i++) { const p = at(i / n); g.ball(p[0], p[1] - .14, p[2], .07, .1, .07, 5, 3); }
   } else {
     let t = r.range(.06, .16);
     while (t < .9) {
-      const w = r.range(.7, 1.7), h = r.range(.9, 1.9), stripe = r.chance(.5), t1 = Math.min(.95, t + w / len), ph = r();
-      const c = stripe ? r.pick([hex(0x5f86b8), hex(0xcf5a52), hex(0xd7bb6e), hex(0x6fa48a)]) : r.pick([C.white, C.white, hex(0xf1e6cf), hex(0xbcd4e4), hex(0xe9b9a6)]);
+      const w = r.range(.7, 1.7), h = r.range(.9, 1.9), stripe = r.chance(.22), t1 = Math.min(.95, t + w / len), ph = r();
+      const c = stripe ? r.pick([hex(0x5f86b8), hex(0xcf5a52), hex(0xd7bb6e), hex(0x6fa48a)]) : r.pick([C.white, C.white, C.white, hex(0xf1e6cf), hex(0xe4e4de), hex(0xc3d3de), hex(0xd8c39a), r.chance(.4) ? hex(0x9c4038) : C.white]);
       const p = at(t), q = at(t1), rows = 3; let base = 0;
       for (let k = 0; k <= rows; k++) {
         const y = -h * k / rows; g.tint(c).mat(stripe ? L.STRIPE : L.CLOTH, ANIM.CLOTH, 0, ph); g.wt = 255 * wind * (k / rows) * (k / rows);

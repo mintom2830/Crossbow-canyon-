@@ -20,7 +20,7 @@ export class Pipeline {
     this.blurU = {
       tS: { value: null }, tB: { value: null }, uInvP: { value: new THREE.Matrix4() }, uCamM: { value: new THREE.Matrix4() }, uPrev: { value: new THREE.Matrix4() }, uAmt: { value: 1 }, uAsp: { value: 1 },
       uTime: U.uTime, uFlash: { value: 0 }, uDes: { value: 0 }, uHurt: { value: 0 }, uFocus: { value: 0 },
-      tO: { value: null }, uAoK: { value: 0 }, uGrade: { value: new THREE.Vector4(.70, .98, .10, .07) }, uCast: { value: new THREE.Vector3(1, 1, 1) },
+      tO: { value: null }, uAoK: { value: 0 }, uGrade: { value: new THREE.Vector4(.66, .96, .04, .07) }, uCast: { value: new THREE.Vector3(1, 1, 1) },
     };
     this.final = fsMaterial(/* glsl */`
       uniform sampler2D tS, tB, tO; uniform vec4 uGrade; uniform vec3 uCast; uniform float uAoK; uniform mat4 uInvP, uCamM, uPrev; uniform float uAmt, uAsp, uTime, uFlash, uDes, uHurt, uFocus;
@@ -64,6 +64,8 @@ export class Pipeline {
         o=vec4(pow(clamp(1.-s*2.1/float(AON),0.,1.),1.35)); }`, u, { AON: this.q.ao || 8 });
     this.aoB = fsMaterial('uniform sampler2D t; void main(){ vec2 px=1./vec2(textureSize(t,0)); float s=0.; for(int x=0;x<4;x++)for(int y=0;y<4;y++) s+=texture(t,vUv+(vec2(x,y)-1.5)*px).r; o=vec4(s/16.); }', { t: { value: null } });
   }
+  // graphics settings can change while the game runs
+  shadowSize(a, b) { if (this.sh[0].width === a && this.sh[1].width === b) return; for (const s of this.sh) { s.depthTexture?.dispose(); s.dispose(); } this.q.shadow = a; this.q.shadowFar = b; this.sh = [this.shadowRT(a), this.shadowRT(b)]; U.uSh0.value = this.sh[0].depthTexture; U.uSh1.value = this.sh[1].depthTexture; this.farAge = 9; this.farAt.set(1e9, 0, 0); }
   shadowRT(n) {
     const rt = new THREE.WebGLRenderTarget(n, n, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false });
     const d = new THREE.DepthTexture(n, n, THREE.UnsignedIntType); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; rt.depthTexture = d;
@@ -118,10 +120,10 @@ export class Pipeline {
     wu.uRefl.value = this.refl.texture; wu.uCam.value.copy(cam.position);
     const f = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion); wu.uYaw.value = Math.atan2(f.x, -f.z);
     // beauty
-    this.swap('main'); this.show(true, true); this.crowd?.show('main'); r.setRenderTarget(this.main); r.clear(); r.render(sc, cam);
+    this.swap(this.q.plain ? 'low' : 'main'); this.show(true, true); this.crowd?.show('main'); r.setRenderTarget(this.main); r.clear(); r.render(sc, cam);
     this.stats = { calls: r.info.render.calls, tris: r.info.render.triangles };
-    if (this.q.ao) { const u = this.aoU; u.t.value = this.main.texture; u.uInvP.value.copy(cam.projectionMatrixInverse); u.uP.value.copy(cam.projectionMatrix); fsPass(r, this.aoM, this.ao0); this.aoB.uniforms.t.value = this.ao0.texture; fsPass(r, this.aoB, this.ao1); }
-    this.blurU.uAoK.value = this.q.ao ? .85 : 0; this.blurU.tO.value = this.ao1.texture;
+    if (this.q.ao && !this.q.noAo) { const u = this.aoU; u.t.value = this.main.texture; u.uInvP.value.copy(cam.projectionMatrixInverse); u.uP.value.copy(cam.projectionMatrix); fsPass(r, this.aoM, this.ao0); this.aoB.uniforms.t.value = this.ao0.texture; fsPass(r, this.aoB, this.ao1); }
+    this.blurU.uAoK.value = this.q.ao && !this.q.noAo ? .85 : 0; this.blurU.tO.value = this.ao1.texture;
     // bloom
     let src = this.main; const d = this.down.uniforms, u = this.up.uniforms;
     this.mips.forEach((m, i) => { d.t.value = src.texture; d.uPx.value.set(1 / src.width, 1 / src.height); d.uFirst.value = i ? 0 : 1; fsPass(r, this.down, m); src = m; });
@@ -138,12 +140,12 @@ export class Pipeline {
 
 export function makeSky(scene) {
   const m = new THREE.Mesh(new THREE.SphereGeometry(880, 40, 20), new THREE.ShaderMaterial({
-    glslVersion: THREE.GLSL3, side: THREE.BackSide, depthWrite: false, uniforms: { uSky: U.uSky, uSunDir: U.uSunDir, uTime: U.uTime, uSkyK: U.uSkyK, uSunC: U.uSunC, uHazeC: U.uHazeC },
+    glslVersion: THREE.GLSL3, side: THREE.BackSide, depthWrite: false, uniforms: { uSky: U.uSky, uSunDir: U.uSunDir, uTime: U.uTime, uSkyK: U.uSkyK, uSunC: U.uSunC, uHazeC: U.uHazeC, uSkyA: U.uSkyA, uSkyB: U.uSkyB },
     vertexShader: 'out vec3 vD; void main(){ vD=position; vec4 p=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.); gl_Position=p.xyww; }',
     // The photograph drifts with the wind: two copies slide along and fade into each other, so clouds travel without ever tearing.
-    fragmentShader: /* glsl */`precision highp float; in vec3 vD; out vec4 o; uniform sampler2D uSky; uniform vec3 uSunDir, uSunC; uniform vec4 uHazeC; uniform float uTime, uSkyK;
+    fragmentShader: /* glsl */`precision highp float; in vec3 vD; out vec4 o; uniform sampler2D uSky; uniform vec3 uSunDir, uSunC; uniform vec4 uHazeC, uSkyB; uniform vec3 uSkyA; uniform float uTime, uSkyK;
       vec3 sk(vec3 d, float s){ vec3 q=normalize(vec3(d.x+s*d.y,d.y,d.z+s*.45*d.y)); float el=asin(clamp(q.y,-1.,1.))/1.5707963; vec2 g=vec2(atan(q.x,-q.z)/6.2831853+.5,sqrt(clamp(el,0.,1.))); return textureLod(uSky,g,0.).rgb; }
-      void main(){ vec3 d=normalize(vD); float t=uTime/70., a=fract(t), b=fract(t+.5); vec3 c=mix(sk(d,(a-.5)*.30),sk(d,(b-.5)*.30),abs(a*2.-1.)); c=c*c*1.75*uSkyK;
+      void main(){ vec3 d=normalize(vD); float t=uTime/70., a=fract(t), b=fract(t+.5); vec3 c=mix(sk(d,(a-.5)*.30),sk(d,(b-.5)*.30),abs(a*2.-1.)); c=c*c*1.75; float hi=max(c.r,max(c.g,c.b)), wh=min(c.r,min(c.g,c.b))/max(hi,1e-3); vec3 cl=mix(uSkyB.rgb,uSkyA,pow(clamp(d.y,0.,1.),.52)); c=mix(c,mix(cl,c*1.12,smoothstep(.58,.92,wh)*.85),uSkyB.w)*uSkyK;
         c=mix(c,uHazeC.rgb*1.05,smoothstep(.16,.0,d.y)*.55); float s=max(0.,dot(d,uSunDir)); c+=uSunC*(pow(s,1800.)*3.+pow(s,60.)*.05+pow(s,8.)*.012); o=vec4(c,900.); }`,
   }));
   m.frustumCulled = false; m.renderOrder = 5; m.userData.sky = true; scene.add(m);

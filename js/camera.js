@@ -8,7 +8,7 @@ export class CameraRig {
   setFov(v) { const a = this.cam.aspect; // widen in portrait so the canal still fits
     if (a < 1.25) { const h = 2 * Math.atan(Math.tan(v * Math.PI / 360) * 1.25); const lim = 2 * Math.atan(Math.tan(h / 2) / a) * 180 / Math.PI; v = Math.min(86, lerp(v, lim, .72)); } if (Math.abs(this.cam.fov - v) > .01) { this.cam.fov = v; this.cam.updateProjectionMatrix(); } }
   update(g, dt, sim) {
-    const p = g.player, tr = g.track, cam = this.cam; this.t += dt; const sh = g.shake * g.shake;
+    const p = g.player, tr = g.track, cam = this.cam; this.t += dt; const sh = this.calm ? 0 : g.shake * g.shake;
     let cut = g.cut;
     if (g.cine && g.cine.live && p.air) {
       const c = g.cine; if (!c.on) { c.on = true; cut = true; } const w = tr.at(c.s, c.d, {}); cam.position.set(w.x, c.y, w.z);
@@ -29,7 +29,7 @@ export class CameraRig {
     if (plan.bridge && p.y < 3) { const k = smooth(17, 7, Math.abs(sc + 2 - plan.sb)), x = Math.abs(this.d) / tr.base(plan.sb), ceil = plan.bridge === 'iron' ? 3.35 : 1.5 + 3.6 * Math.sqrt(Math.max(0, 1 - Math.pow(x, 2.3))) - .55; want = lerp(want, Math.min(want, ceil), k); }
     // the camera rides on its own spring and damper: it lags a hard landing, dips and settles
     if (this.fresh) { this.y = want; this.yv = 0; } else { const h = Math.min(dt, .05), n = h > .02 ? 3 : 1; for (let i = 0; i < n; i++) { this.yv = (this.yv || 0) + ((want - this.y) * 62 - (this.yv || 0) * 9.5) * h / n; this.y += this.yv * h / n; } this.y = Math.max(this.y, .7); }
-    const w = tr.at(sc, clamp(this.d, -tr.half(sc) + .9, tr.half(sc) - .9), {}), jx = noise1(this.t * 23) * sh * .5, jy = noise1(this.t * 27 + 9) * sh * .5, hum = speed * .012;
+    const w = tr.at(sc, clamp(this.d, -tr.half(sc) + .9, tr.half(sc) - .9), {}), jx = noise1(this.t * 23) * sh * .5, jy = noise1(this.t * 27 + 9) * sh * .5, hum = this.calm ? 0 : speed * .012;
     cam.position.set(w.x + jx + noise1(this.t * 31) * hum, this.y + jy + noise1(this.t * 37) * hum, w.z + jx);
     const l = tr.at(p.s + 7.5, p.d * .92, {}), yaw = this.yaw * 7; this.look.set(l.x + Math.cos(l.th) * yaw, 1.55 + b.high * .35 + p.y * .8 - clamp((this.yv || 0) * .05, -.25, .25), l.z + Math.sin(l.th) * yaw);
     // glance toward a takedown without losing the road

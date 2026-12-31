@@ -43,12 +43,30 @@
       <li>Shove launches into walls to sink them, and take every ramp</li>
     </ul>
   </div>
+  <div id="atlas">
+    <h2 id="pname"></h2>
+    <p id="pnote" aria-live="polite"></p>
+    <div id="places" role="group" aria-label="Choose where to race"></div>
+  </div>
 </main>
 
-<section id="paused" aria-label="Paused"><h2>Paused</h2><button id="resume" class="cta">Resume</button><button id="restart" class="plain">Restart run</button><button class="plain dock">Change boat</button></section>
+<section id="paused" aria-label="Paused"><h2>Paused</h2><button id="resume" class="cta">Resume</button><button id="restart" class="plain">Restart run</button><button id="psettings" class="plain">Settings</button><button class="plain dock">Change boat</button></section>
 
 <section id="over" aria-label="Run over"><h2>Affondato</h2><output id="oscore">0</output><p id="onote"></p><ul id="stats"></ul><button id="again" class="cta">Run again</button><button class="plain dock">Change boat</button></section>
 
+<section id="options" role="dialog" aria-modal="true" aria-labelledby="otitle">
+  <h2 id="otitle">Settings</h2>
+  <fieldset id="gfx"><legend>Graphics</legend>
+    <label><input type="radio" name="gfx" value="auto"><span>Automatic</span></label><label><input type="radio" name="gfx" value="low"><span>Low</span></label><label><input type="radio" name="gfx" value="medium"><span>Medium</span></label><label><input type="radio" name="gfx" value="high"><span>High</span></label><label><input type="radio" name="gfx" value="ultra"><span>Ultra</span></label>
+  </fieldset>
+  <p id="gnote">Automatic lowers the detail by itself when the game runs slowly.</p>
+  <div id="flicks"><label><input type="checkbox" id="oblur"><span>Motion blur</span></label><label><input type="checkbox" id="oshake"><span>Camera shake</span></label><label><input type="checkbox" id="ofps"><span>Show frame rate</span></label></div>
+  <button id="done" class="cta">Done</button>
+</section>
+
+<div id="veil" aria-hidden="true"></div>
+<output id="fps" hidden></output>
+<button id="gear" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button>
 <button id="mute" aria-label="Mute sound" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="w" d="M16 8.5a5 5 0 0 1 0 7M18.4 6a8.5 8.5 0 0 1 0 12"/><path class="x" d="M16.5 9.5l5 5M21.5 9.5l-5 5"/></svg></button>
 <script type="module" src="js/main.js"></script>
 </body>

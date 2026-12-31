@@ -16,7 +16,9 @@ import { CameraRig } from './camera.js';
 import { Hud } from './hud.js';
 import { Input } from './input.js';
 import { Sound } from './audio.js';
-import { Governor, STEPS } from './quality.js';
+import { Governor, STEPS, LEVELS } from './quality.js';
+import { MAPS, lightUp } from './towns.js';
+import { Weather } from './weather.js';
 
 const $ = id => document.getElementById(id), canvas = $('view');
 const nextFrame = () => new Promise(r => setTimeout(r, 0));
@@ -41,21 +43,23 @@ async function boot() {
 
   await say('Weathering the plaster');
   await Promise.all([document.fonts.load('40px Yesteryear'), document.fonts.load('italic 700 40px "Barlow Condensed"'), document.fonts.load('600 40px "Barlow Condensed"')]).catch(() => {});
-  progress.tell = (a, b) => { $('load').textContent = `Fetching Venice, ${Math.round(a / b * 100)}%`; }; want('sky_day.webp'); fetchSurfaces(); fetchPeople();
-  await loadSky('sky_day.webp'); await bakeSurfaces(renderer, Q.tex); progress.tell = null;
-  await say('Building Venice');
-  const scene = new THREE.Scene(), track = new Track(1 + Math.floor(Math.random() * 900)), city = new City(track, scene);
-  const crowd = await Crowd.load(renderer, scene, Q); city.onChunk = (i, f) => crowd.onChunk(i, f); city.onDrop = i => crowd.onDrop(i);
+  const keep = { get(k, d) { try { return localStorage.getItem('acqua-alta-' + k) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('acqua-alta-' + k, v); } catch { } } };
+  let place = MAPS.find(m => m.id === keep.get('map')) || MAPS[0];
+  progress.tell = (a, b) => { $('load').textContent = `Fetching the city, ${Math.round(a / b * 100)}%`; }; want(place.sky); fetchSurfaces(); fetchPeople();
+  await loadSky(place.sky); await bakeSurfaces(renderer, Q.tex); progress.tell = null;
+  await say(`Building ${place.name}`);
+  const scene = new THREE.Scene(), track = new Track(1 + Math.floor(Math.random() * 900)), city = new City(track, scene, place.town);
+  const crowd = await Crowd.load(renderer, scene, Q); crowd.visit(place.town); city.onChunk = (i, f) => crowd.onChunk(i, f); city.onDrop = i => crowd.onDrop(i);
   for (let i = 1; i <= 3 + city.ahead; i++) { city.buildNow(i); if (i % 2) await nextFrame(); }
   city.update(210, 1, 0);
   await say('Filling the canals');
-  const water = new Water(renderer, scene, Q), pipe = new Pipeline(renderer, scene, Q); makeSky(scene); pipe.crowd = crowd;
+  const water = new Water(renderer, scene, Q), pipe = new Pipeline(renderer, scene, Q); makeSky(scene); pipe.crowd = crowd; lightUp(place, water, pipe); const weather = new Weather(scene, small ? 1500 : 3200); weather.set(place.weather);
   const fx = new Particles(renderer, scene, Q.max), hud = new Hud(), audio = new Sound(), input = new Input($('pad'), $('dial')), rig = new CameraRig();
   for (const b of FLEET) { await say(`Launching ${b.name}`); takeOut(b.id); }
   let berth = 0; try { berth = Math.max(0, FLEET.findIndex(b => b.id === localStorage.getItem('acqua-alta-boat'))); } catch { }
   const game = new Game(scene, track, city, water, fx, audio, hud, FLEET[berth].id);
 
-  let scale = 1, paused = false, W = 0, H = 0;
+  let scale = 1, paused = false, W = 0, H = 0; const opts = { gfx: keep.get('graphics', 'auto'), blur: keep.get('blur', calm ? '0' : '1') === '1', shake: keep.get('shake', calm ? '0' : '1') === '1', fps: keep.get('fps', '0') === '1' }; if (opts.gfx !== 'auto' && !LEVELS[opts.gfx]) opts.gfx = 'auto'; rig.calm = !opts.shake;
   const resize = () => {
     const w = Math.max(2, innerWidth), h = Math.max(2, innerHeight), pr = Math.min(devicePixelRatio || 1, 2), k = Math.min(pr, Math.sqrt(Q.pixels / (w * h))) * scale;
     W = Math.max(2, Math.round(w * k)); H = Math.max(2, Math.round(h * k)); renderer.setSize(W, H, false); pipe.resize(W, H); rig.cam.aspect = w / h; rig.cam.updateProjectionMatrix();
@@ -66,11 +70,11 @@ async function boot() {
   function tick(dt, draw = true) {
     const sim = game.update(dt, input.read()), p = game.player; const cut = rig.update(game, dt, sim) || game.cut, c = rig.cam; c.updateMatrixWorld();
     city.update(p.s, dt, small ? 2.5 : 4);
-    const cine = game.cine?.live && p.air, ahead = game.mode === 'menu' ? 4 : cine ? 8 : 30; track.at(p.s + ahead, 0, o); water.u.uBank.value.set(track.base(p.s + 12), 0, 0, 0); { const k = track.at(p.s + 12, 0, {}); water.u.uBank.value.set(track.base(p.s + 12), k.x, k.z, k.th); } water.update(sim, o.x, o.z, game.wakes); fx.near.value = cine ? 9 : 3.2; fx.update(sim, c); crowd.update(sim, c, game, cut);
+    const cine = game.cine?.live && p.air, ahead = game.mode === 'menu' ? 4 : cine ? 8 : 30; track.at(p.s + ahead, 0, o); water.u.uBank.value.set(track.base(p.s + 12), 0, 0, 0); { const k = track.at(p.s + 12, 0, {}); water.u.uBank.value.set(track.base(p.s + 12), k.x, k.z, k.th); } water.update(sim, o.x, o.z, game.wakes); fx.near.value = cine ? 9 : 3.2; fx.update(sim, c); weather.update(sim, c, cut); crowd.update(sim, c, game, cut);
     if (draw) {
       track.at(p.s + (cine ? 6 : game.mode === 'menu' ? 2 : 17), 0, o); near.set(o.x, 3 + (cine ? p.y * .5 : 0), o.z); track.at(p.s + 125, 0, o); far.set(o.x, 0, o.z);
       const b = pipe.blurU; b.uDes.value = game.mode === 'over' || p.dead ? .55 : 0; b.uHurt.value = game.hurt; renderer.info.reset();
-      pipe.render(c, water, { focus: { near, far }, ball: ball.set(p.x, p.y + 1.5, p.z), hide: p.obj, dt, dirty: city.dirty, blur: (calm ? .1 : .34) * (game.mode === 'menu' ? .55 : cine ? .7 : 1), cut }); city.dirty = false;
+      pipe.render(c, water, { focus: { near, far }, ball: ball.set(p.x, p.y + 1.5, p.z), hide: p.obj, dt, dirty: city.dirty, blur: (opts.blur ? .34 : 0) * (game.mode === 'menu' ? .55 : cine ? .7 : 1), cut }); city.dirty = false;
     }
     hud.frame(game, p.v * KNOTS * (p.dead ? 0 : 1)); audio.frame(game);
   }
@@ -78,20 +82,34 @@ async function boot() {
   // Compile everything once behind the loading screen, including effects not yet seen.
   await say('Warming up'); fx.explode(0, -50, 0, .2); for (let i = 0; i < 3; i++) { tick(1 / 60); await nextFrame(); }
 
-  const full = { every: Q.envEvery, refl: Q.refl, msaa: Q.msaa, ahead: city.ahead };
-  const gov = new Governor(l => { scale = STEPS[l]; city.ahead = l >= 3 ? 5 : full.ahead; Q.refl = full.refl * (l >= 3 ? .75 : 1); Q.msaa = l >= 5 ? 0 : full.msaa; Q.envEvery = full.every * (l >= 5 ? 4 : l >= 2 ? 2 : 1); resize(); });
+  // graphics: a level sets the ceiling, and on Automatic the governor trims below it when frames run long
+  const auto = { ...LEVELS[small ? 'medium' : 'high'], msaa: 4 }, slots = Q.crowd; let full = auto;
+  const trim = l => { scale = STEPS[l]; city.ahead = l >= 3 ? Math.min(5, full.ahead) : full.ahead; Q.refl = full.refl * (l >= 3 ? .75 : 1); Q.msaa = l >= 5 ? 0 : full.msaa; Q.envEvery = full.envEvery * (l >= 5 ? 4 : l >= 2 ? 2 : 1); resize(); };
+  const gov = new Governor(trim);
+  const graphics = name => { opts.gfx = name; full = LEVELS[name] || auto; Q.pixels = full.pixels; Q.noAo = !full.ao; Q.plain = full.plain; pipe.shadowSize(full.shadow, full.shadowFar); crowd.max = Math.min(slots, full.crowd); crowd.hiMax = full.crowdHi; crowd.near = full.crowdNear; gov.level = 0; gov.trial = null; gov.done = name !== 'auto'; gov.rest(1500); trim(0); };
+  if (opts.gfx !== 'auto') graphics(opts.gfx);
+  let fpsN = 0, fpsT = 0; const fpsEl = $('fps'), clock = ms => { if (!opts.fps) return; fpsN++; fpsT += ms; if (fpsT > 500) { fpsEl.textContent = `${Math.round(fpsN * 1000 / fpsT)} fps`; fpsN = fpsT = 0; } };
   let last = performance.now();
   function loop(now) {
     requestAnimationFrame(loop); if (window.acqua.manual) return; const ms = now - last; last = now; if (paused || document.hidden || ms <= 0) return;
-    tick(clamp(ms / 1000, 1 / 240, 1 / 12));
+    tick(clamp(ms / 1000, 1 / 240, 1 / 12)); clock(ms);
     if (game.mode === 'run') gov.frame(ms); // the menu may be throttled by the browser, so only judge real play
   }
 
-  const setPause = v => { if (game.mode !== 'run' || game.player.dead) return; paused = v; hud.screen(v ? 'pause' : 'run'); audio.pause(v); last = performance.now(); if (v) $('resume').focus({ preventScroll: true }); };
+  const setPause = v => { if (document.body.dataset.screen === 'options' || game.mode !== 'run' || game.player.dead) return; paused = v; hud.screen(v ? 'pause' : 'run'); audio.pause(v); last = performance.now(); if (v) $('resume').focus({ preventScroll: true }); };
   const fresh = () => { track.seed = 1 + Math.floor(Math.random() * 900); track.off = (track.seed % 1000) * 13.7; track.x = [0]; track.z = [0]; track.th = [0]; track.plans.clear(); city.clear(); };
-  const start = () => {
+  const start = () => { if (moving) return;
     audio.init(); audio.pause(false); paused = false; fresh(); for (let i = 0; i <= city.ahead; i++) city.buildNow(i); game.start(); city.update(24, 1, 0); rig.fresh = true; hud.begin(); gov.rest(1500); document.activeElement?.blur?.(); last = performance.now();
     if (!start.told) { start.told = true; hud.callout(coarse ? 'Drag to steer, hold the dial to boost' : 'Arrow keys steer, space boosts', '', false); }
+  };
+  // where to: the city is taken down and rebuilt behind a dark curtain
+  const chips = MAPS.map((m, i) => { const b = document.createElement('button'), im = document.createElement('img'), s = document.createElement('span'); im.src = `assets/map_${m.id}.webp`; im.alt = ''; im.width = 240; im.height = 150; s.textContent = m.name; b.append(im, s); b.setAttribute('aria-label', `${m.name}: ${m.note}`); b.onclick = () => travel(i); $('places').append(b); return b; });
+  const mark = () => { chips.forEach((b, i) => b.setAttribute('aria-pressed', String(MAPS[i] === place))); $('pname').textContent = place.name; $('pnote').textContent = place.note; };
+  let moving = false; const travel = async i => {
+    const m = MAPS[i]; if (moving || m === place) return; moving = true; const veil = $('veil'); place = m; mark(); chips[i].scrollIntoView({ block: 'nearest', inline: 'nearest' }); veil.classList.add('on'); await new Promise(r => setTimeout(r, calm ? 0 : 260)); paused = true;
+    try { await loadSky(m.sky); } catch (e) { console.warn('sky', e); }
+    city.settle(m.town); crowd.visit(m.town); lightUp(m, water, pipe); weather.set(m.weather); keep.set('map', m.id); fresh(); for (let k = 1; k <= 3 + city.ahead; k++) { city.buildNow(k); if (k % 2) await nextFrame(); }
+    game.mode = 'menu'; game.reset(true); city.update(210, 1, 0); rig.fresh = true; pipe.face = 0; pick(berth, 0); paused = false; for (let k = 0; k < 7; k++) tick(1 / 60); last = performance.now(); veil.classList.remove('on'); moving = false;
   };
   // the boathouse
   const pick = (i, dir) => {
@@ -103,12 +121,18 @@ async function boot() {
   $('prev').onclick = () => step(-1); $('next').onclick = () => step(1); for (const b of document.querySelectorAll('.dock')) b.onclick = dock;
   let sx = null; $('menu').addEventListener('pointerdown', e => { sx = e.isPrimary ? e.clientX : null; }); $('menu').addEventListener('pointerup', e => { if (sx !== null && Math.abs(e.clientX - sx) > 44) step(e.clientX < sx ? 1 : -1); sx = null; });
   $('go').onclick = $('again').onclick = $('restart').onclick = start; $('resume').onclick = () => setPause(false); $('pause').onclick = () => setPause(true);
+  // the settings sheet opens over the menu or a paused run and hands back to whichever it was
+  let back = 'menu'; const sheet = v => { const s = document.body.dataset.screen; if (v) { if (s !== 'menu' && s !== 'pause') return; back = s; hud.screen('options'); $('done').focus({ preventScroll: true }); } else if (s === 'options') { hud.screen(back); $(back === 'menu' ? 'gear' : 'psettings').focus({ preventScroll: true }); } };
+  for (const e of document.querySelectorAll('[name=gfx]')) { e.checked = e.value === opts.gfx; e.onchange = () => { if (!e.checked) return; keep.set('graphics', e.value); graphics(e.value); if (back === 'pause') tick(1e-4); }; }
+  const flick = (id, k, fn) => { const e = $(id); e.checked = opts[k]; e.onchange = () => { opts[k] = e.checked; keep.set(k, e.checked ? '1' : '0'); fn?.(); }; };
+  const showFps = () => { fpsEl.hidden = !opts.fps; fpsEl.textContent = ''; fpsN = fpsT = 0; }; flick('oblur', 'blur'); flick('oshake', 'shake', () => { rig.calm = !opts.shake; }); flick('ofps', 'fps', showFps); showFps();
+  $('gear').onclick = $('psettings').onclick = () => sheet(true); $('done').onclick = () => sheet(false);
   const mute = $('mute'); mute.onclick = () => { audio.init(); const on = audio.toggle(); mute.setAttribute('aria-pressed', String(!on)); mute.classList.toggle('off', !on); };
-  addEventListener('keydown', e => { if (e.repeat) return; const s = document.body.dataset.screen; if (e.code === 'Escape' || e.code === 'KeyP') setPause(!paused); else if (e.code === 'KeyM') mute.click(); else if (s === 'menu' && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) { e.preventDefault(); step(e.code === 'ArrowLeft' ? -1 : 1); } else if ((e.code === 'Enter' || e.code === 'Space') && (s === 'menu' || s === 'over') && document.activeElement?.tagName !== 'BUTTON') { e.preventDefault(); start(); } });
+  addEventListener('keydown', e => { if (e.repeat) return; const s = document.body.dataset.screen; if (s === 'options') { if (e.code === 'Escape') sheet(false); } else if (e.code === 'Escape' || e.code === 'KeyP') setPause(!paused); else if (e.code === 'KeyM') mute.click(); else if (s === 'menu' && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) { e.preventDefault(); step(e.code === 'ArrowLeft' ? -1 : 1); } else if ((e.code === 'Enter' || e.code === 'Space') && (s === 'menu' || s === 'over') && document.activeElement?.tagName !== 'BUTTON') { e.preventDefault(); start(); } });
   document.addEventListener('visibilitychange', () => { if (document.hidden) setPause(true); last = performance.now(); });
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); fail('The graphics card reset. Reload the page to carry on.'); });
 
-  window.acqua = { crowd, game, tick, rig, city, track, pipe, renderer, start, input, hud, U, gov, pick, dock, manual: false };
-  pick(berth, 0); hud.screen('menu'); $('go').focus({ preventScroll: true }); last = performance.now(); requestAnimationFrame(loop);
+  window.acqua = { MAPS, travel, graphics, weather, water, crowd, game, tick, rig, city, track, pipe, renderer, start, input, hud, U, gov, pick, dock, manual: false };
+  mark(); pick(berth, 0); hud.screen('menu'); $('go').focus({ preventScroll: true }); last = performance.now(); requestAnimationFrame(loop);
 }
 boot().catch(e => { console.error(e); fail('Something went wrong while loading. Reload the page to try again.'); });
