@@ -1,5 +1,6 @@
 // Loads the packed 3D models: quantised meshes from JSON and their texture arrays.
 import { THREE } from './core.js';
+import { Clip } from './viewmodel.js';
 
 const bin = (s, T) => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new T(u.buffer); };
 export function unpack(d) {
@@ -7,6 +8,7 @@ export function unpack(d) {
   for (let i = 0; i < d.n; i++) { for (let k = 0; k < 3; k++) P[i * 3 + k] = d.lo[k] + (d.hi[k] - d.lo[k]) * p[i * 3 + k] / 65535; for (let k = 0; k < 2; k++) U[i * 2 + k] = d.u0[k] + (d.u1[k] - d.u0[k]) * u[i * 2 + k] / 65535; }
   return { ...d, P, U, N: bin(d.N, Int8Array), I: bin(d.I, Uint16Array), L: bin(d.L, Uint8Array), S: d.S ? bin(d.S, Uint8Array) : null };
 }
+export async function loadView(url) { const r = await fetch(url); if (!r.ok) throw new Error('Could not load ' + url); const { anim, ...j } = await r.json(), mesh = {}; for (const k in j) mesh[k] = unpack(j[k]); return { mesh, clip: new Clip(anim) }; }
 export async function loadMeshes(url) { const r = await fetch(url); if (!r.ok) throw new Error('Could not load ' + url); const j = await r.json(), o = {}; for (const k in j) o[k] = unpack(j[k]); return o; }
 
 // Packs <name>a (colour), <name>n (normal x | y) and <name>r (roughness | metal) into the same

@@ -5,7 +5,7 @@ export const SHELL = [0.50, 0.53, 0.46], DARK = [0.045, 0.048, 0.052], STEEL = [
 const arm = (g, t, rough = 0.42, metal = 0.35, uvs = 1.5) => g.set(L.ARMOR, t, { rough, metal, uvs });
 const pl = (g, t, rough = 0.5, metal = 0.2) => g.set(L.PLAIN, t, { rough, metal });
 
-export const RIPRAP = { grip: [0, -0.055, 0.012], fore: [0, -0.075, -0.235], muzzle: [0, 0.028, -0.47], sight: 0.0995, mag: [0, -0.045, -0.115], eject: [0.034, 0.03, -0.06] };
+export const RIPRAP = { grip: [0, -0.02, 0.02], fore: [0, 0.03, -0.27], muzzle: [0, 0.082, -0.434], sight: 0.152, mag: [0, -0.07, -0.146], eject: [0.03, 0.09, -0.14] };
 
 // The runner's SMG: pale stepped shell over a black frame, forked muzzle, orange bracket sight.
 export function riprap(g, accent, bones = null) {

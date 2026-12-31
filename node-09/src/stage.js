@@ -5,17 +5,18 @@ import { bakeTextures, surfaceFiles } from './bake.js';
 import { World } from './physics.js';
 import { GI } from './gi.js';
 import { Town, LEAFG, PROPG } from './town.js';
-import { loadMeshes, loadArray } from './models.js';
+import { loadMeshes, loadArray, loadView } from './models.js';
 import { makeWater } from './water.js';
 
 const nap = () => new Promise(r => setTimeout(r, 0));
 export async function makeStage(canvas, progress = () => {}, base = 'assets/') {
   const R = new Renderer(canvas), S = { R, scene: R.scene };
-  const tl = new THREE.TextureLoader(), files = surfaceFiles(), img = {}; let got = 0; const one = async u => { const t = await tl.loadAsync(base + u); t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; progress(0.01 + 0.24 * ++got / (files.length + 19), 'Loading stone, plaster and sky'); return t; };
-  const [sky, props] = await Promise.all([one('sky.jpg'), loadMeshes(base + 'props.json'), ...files.map(async n => { img[n] = await one(n + '.webp'); })]); sky.wrapS = THREE.RepeatWrapping; sky.minFilter = THREE.LinearMipmapLinearFilter; sky.generateMipmaps = true; sky.flipY = true; G.tSky.value = sky;
+  const tl = new THREE.TextureLoader(), files = surfaceFiles(), img = {}; let got = 0; const one = async u => { const t = await tl.loadAsync(base + u); t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; progress(0.01 + 0.24 * ++got / (files.length + 25), 'Loading stone, plaster and sky'); return t; };
+  const [sky, props, view] = await Promise.all([one('sky.jpg'), loadMeshes(base + 'props.json'), loadView(base + 'view.json'), ...files.map(async n => { img[n] = await one(n + '.webp'); })]); sky.wrapS = THREE.RepeatWrapping; sky.minFilter = THREE.LinearMipmapLinearFilter; sky.generateMipmaps = true; sky.flipY = true; G.tSky.value = sky;
   R.init(); progress(0.26, 'Laying the paving'); await nap();
   const it = bakeTextures(R.r, Q.tex, img); let x; while (!(x = it.next()).done) { progress(0.26 + 0.24 * x.value, 'Laying the paving'); await nap(); } G.tAlb.value = x.value.alb; G.tNrm.value = x.value.nrm; S.tex = x.value;
   progress(0.52, 'Raising the town'); await nap(); S.world = new World(); S.gi = new GI(); S.town = new Town(S.world, S.gi, props); const pm = S.propMat = worldMaterial('STATIC MODEL', await loadArray(R.r, one, 'p_', 6, Math.min(Q.tex, 1024)));
+  S.view = { ...view, tex: await loadArray(R.r, one, 'v_', 2, Math.min(Q.tex * 2, 2048)) };
   progress(0.72, 'Settling the light'); await nap(); const job = S.gi.solve(2); let n = 0; while (!job.next().done) if (++n % 8 === 0) { progress(0.72 + 0.2 * Math.min(1, n / 56), 'Settling the light'); await nap(); }
   S.gi.tex.forEach((t, i) => { G['tG' + i].value = t; }); G.uGMin.value.copy(S.gi.min); G.uGInv.value.copy(S.gi.inv);
   const mat = S.mat = worldMaterial('STATIC'), dm = depthMaterial('STATIC'), lm = S.leafMat = worldMaterial('STATIC LEAF'), ld = S.leafDm = depthMaterial('STATIC LEAF'); S.meshes = [];
