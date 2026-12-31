@@ -58,10 +58,10 @@ const SHINE = 'material.clearcoat=wet_*step(1.5,uStage)*smoothstep(.12,.62,vAO);
 export function fleshUniforms(skinU, act) { return { uN3: { value: noise3() }, uMarks: skinU.uMarks, uHit: skinU.uHit, uHitDir: skinU.uHitDir, uAct: { value: act }, uSplit: { value: new THREE.Vector2(0, 0) }, uPick: { value: new THREE.Vector2(-1, -1) }, uTuck: { value: new THREE.Vector4(0, 0, 0, 0) }, uLive: { value: 0 } }; }
 
 /** muscles, tendons and bones of the body */
-export function fleshMaterial(self, u) {
+export function fleshMaterial(self, u, sev = null) {
   const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: .48, clearcoat: .5, clearcoatRoughness: .2, specularIntensity: .8, side: THREE.DoubleSide });
   return patch(m, {
-    key: 'flesh', self, skin: true, uniforms: u,
+    key: 'flesh', sev, self, skin: true, uniforms: u,
     vertPars: `attribute vec4 look; attribute vec3 strand; attribute vec2 grp; varying vec3 vRest,vStr; varying vec4 vLk; varying float vAO; uniform float uAct[${NA}]; uniform vec4 uHit,uTuck; uniform vec3 uHitDir; uniform vec2 uSplit,uPick;`,
     vert: `vRest=position; vStr=strand; { float side=mod(look.x,2.), key=floor(look.x*.5); float act=uAct[int(grp.x)]; vAO=(side<.5?uSplit.x:uSplit.y)>.5?look.w:look.z; vAO/=255.; float ten=look.y/255.;
       float kit=uTuck.z*smoothstep(uTuck.x+.10,uTuck.x+.02,position.y)*step(uTuck.y,position.y)*step(abs(position.x),.33); transformed+=normal*(grp.y<0.?.0012-act*grp.y:act*(1.-ten)*grp.y)*(1.-kit); float d=distance(position,uHit.xyz), t=uHit.w; transformed+=uHitDir*exp(-d*d*70.)*exp(-t*8.)*.024+normal*sin(d*90.-t*42.)*exp(-d*9.)*exp(-t*10.)*.0085;

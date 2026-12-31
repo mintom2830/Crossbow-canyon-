@@ -68,22 +68,33 @@ const SKIN_BRDF = SC.lights_physical_pars_fragment.replace('vec3 irradiance = do
   vec3 sss_=pow(clamp((vec3(nl_)+w_)/(1.+w_),0.,1.),vec3(1.35,1.15,1.05)); vec3 irradiance=mix(vec3(dotNL),sss_,step(1.5,uStage))*directLight.color;`)
   .replace('reflectedLight.directSpecular += irradiance *', 'reflectedLight.directSpecular += dotNL * directLight.color *');
 
+/** a cut clean through: keep what is on one side of a plane in the rest pose, and paint the open end */
+export const sevUniforms = (k = 1) => ({ uSvP: { value: new THREE.Vector4(0, 0, 0, 0) }, uSvN: { value: new THREE.Vector4(0, -1, 0, .1) }, uSvW: { value: new THREE.Vector3() }, uSvD: { value: new THREE.Vector3(0, -1, 0) }, uSvK: { value: k } });
+const SEV_PARS = 'varying vec3 vSev; uniform vec4 uSvP,uSvN; uniform float uSvK;', SEV_CUT = 'float svh_=9.; bool svi_=false; if(uSvP.w>.5){ vec3 q=vSev-uSvP.xyz; float h=dot(q,uSvN.xyz); svi_=length(q-h*uSvN.xyz)<uSvN.w; h+=(sin(vSev.x*410.)+sin(vSev.y*520.+1.)+sin(vSev.z*370.))*.0008; svh_=h; if(uSvK>0.){ if(svi_&&h>0.) discard; } else if(!svi_||h<0.) discard; } else if(uSvK<0.) discard;';
+const SEV_COLOR = SEV_CUT + `
+  if(svi_){ if(!gl_FrontFacing&&abs(svh_)<.32){ vec3 wp=cameraPosition+(-vViewPosition)*mat3(viewMatrix), d=normalize(wp-cameraPosition); float k=dot(d,uSvD); vec3 X=cameraPosition+d*(abs(k)<.02?distance(wp,cameraPosition):dot(uSvW-cameraPosition,uSvD)/k)-uSvW; float r=length(X), n=sin(X.x*900.+X.y*700.)*sin(X.z*820.-X.y*640.)*.5+sin(X.x*260.+X.z*310.)*.5;
+      vec3 c=mix(vec3(.105,.006,.005),vec3(.30,.030,.022),.5+.5*n); c=mix(c,vec3(.50,.33,.17),smoothstep(.049,.056,r+n*.003)*.45); c=mix(c,vec3(.66,.55,.42),smoothstep(.0135,.0120,r+n*.0006)); c=mix(c,vec3(.24,.035,.025),smoothstep(.0068,.0055,r)); diffuseColor.rgb=c; cap_=1.; }
+    else diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.11,.005,.004),smoothstep(.050,.004,abs(svh_)+(sin(vSev.x*160.)+sin(vSev.y*130.)+sin(vSev.z*190.))*.010)*.94); }`;
+/** shadows must lose the limb too */
+export function sevDepth(u) { const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); m.onBeforeCompile = sh => { Object.assign(sh.uniforms, u); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSev;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSev=position;'); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + SEV_PARS).replace('#include <map_fragment>', '#include <map_fragment>\n' + SEV_CUT); }; m.customProgramCacheKey = () => 'sevdepth'; return m; }
+
 /** opt: {self:-1 arena | 0/1 fighter, skin:{sweat,...uniforms}, ao, floor, trunks} */
 export function patch(mat, opt = {}) {
-  const U = { ...G, uSelf: { value: opt.self ?? -1 }, ...(opt.uniforms || {}) }; mat.userData.u = U;
+  const U = { ...G, uSelf: { value: opt.self ?? -1 }, ...(opt.uniforms || {}), ...(opt.sev || {}) }; mat.userData.u = U;
   mat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);
     let v = sh.vertexShader, f = sh.fragmentShader;
     if (opt.ao) { v = v.replace('#include <common>', '#include <common>\nattribute vec4 color; varying float vAO;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAO=color.r;'); f = f.replace('#include <common>', '#include <common>\n#define BAKED_AO\nvarying float vAO;'); }
-    f = f.replace('#include <common>', '#include <common>\n' + PARS + (opt.fragPars || ''));
+    f = f.replace('#include <common>', '#include <common>\n' + PARS + (opt.sev ? SEV_PARS + 'uniform vec3 uSvW,uSvD; float cap_=0.;' : '') + (opt.fragPars || ''));
+    if (opt.sev) v = v.replace('#include <common>', '#include <common>\nvarying vec3 vSev;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSev=position;');
     if (opt.vertPars) v = v.replace('#include <common>', '#include <common>\n' + opt.vertPars);
     if (opt.vertNormal) v = v.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n' + opt.vertNormal);
     if (opt.vert) v = v.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + opt.vert);
     if (opt.vertWorld) v = v.replace('#include <skinning_vertex>', '#include <skinning_vertex>\n' + opt.vertWorld);
     if (opt.skin) f = f.replace('#include <lights_physical_pars_fragment>', SKIN_BRDF);
-    if (opt.color) f = f.replace('#include <color_fragment>', '#include <color_fragment>\n' + opt.color);
-    if (opt.rough) f = f.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + opt.rough);
-    if (opt.normal) f = f.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + opt.normal);
+    if (opt.color || opt.sev) f = f.replace('#include <color_fragment>', '#include <color_fragment>\n' + (opt.color || '') + (opt.sev ? SEV_COLOR : ''));
+    if (opt.rough || opt.sev) f = f.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + (opt.rough || '') + (opt.sev ? 'if(cap_>.5) roughnessFactor=.30;' : ''));
+    if (opt.normal || opt.sev) f = f.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (opt.normal || '') + (opt.sev ? 'if(cap_>.5) normal=normalize((viewMatrix*vec4(uSvD*uSvK,0.)).xyz);' : ''));
     f = f.replace('#include <lights_physical_fragment>', `
       if(uStage<1.5){ diffuseColor.rgb=vec3(.52); roughnessFactor=.85; metalnessFactor=0.; normal=normalize(vNormal)*(gl_FrontFacing?1.:-1.); }
       #include <lights_physical_fragment>
@@ -95,7 +106,7 @@ export function patch(mat, opt = {}) {
     if (opt.emissive) f = f.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + opt.emissive);
     sh.vertexShader = v; sh.fragmentShader = f;
   };
-  mat.customProgramCacheKey = () => opt.key || JSON.stringify([opt.skin ? 1 : 0, opt.ao ? 1 : 0, opt.color, opt.rough, opt.normal, opt.vert, opt.vertWorld, opt.mat, opt.after, opt.emissive].map(x => x || 0));
+  mat.customProgramCacheKey = () => (opt.sev ? 'V' : '') + (opt.key || JSON.stringify([opt.skin ? 1 : 0, opt.ao ? 1 : 0, opt.color, opt.rough, opt.normal, opt.vert, opt.vertWorld, opt.mat, opt.after, opt.emissive].map(x => x || 0)));
   return mat;
 }
 
@@ -110,6 +121,14 @@ export const SWELL_NORMAL = '{ vec3 g_; swOff_=swell_(position,normal,g_); objec
 export const SWELL_VERT = 'transformed+=swOff_;';
 
 // ---------- skin
+/** open wounds: skin gone, a rim of fat, wet muscle, bone on the skull. uGA centre + half width, uGB direction + half length, uGN outward + how far the blood has run */
+const GASH = `{ float n=sw_.r-.5; for(int i=0;i<8;i++){ vec4 a=uGA[i]; if(a.w<=0.) continue; vec4 b=uGB[i], g=uGN[i]; vec3 q=vRest-a.xyz; if(abs(dot(q,g.xyz))>.075) continue; vec3 s=cross(g.xyz,b.xyz); float al=dot(q,b.xyz), pe=dot(q,s), u=al/b.w, e=length(vec2(u,pe/a.w))+n*.30+sin(al*170.+float(i)*3.)*.07+sin(pe*330.+float(i))*.04;
+        c=mix(c,c*vec3(1.02,.42,.38),smoothstep(2.6,1.,e)*.6);
+        // spilled blood: smeared round the lips of the wound, then runs under it
+        float sm=smoothstep(.10,.34,(1.75-e)*.42+n*1.1); c=mix(c,vec3(.17,.007,.005),sm*.85); bl_=max(bl_,sm*.8);
+        vec3 h=normalize(cross(vec3(0.,1.,0.),g.xyz)+vec3(1e-4,0.,0.)); float hx=dot(q,h), hb=dot(b.xyz,h), hw=abs(hb)*b.w+a.w*.5, fx=clamp(hx/hw,-1.,1.), t=(abs(hb)>.2?hx*b.y/hb:0.)*step(abs(hx),hw)-q.y, w0=(texture2D(uSweatMap,vec2(float(i)*.13,t*1.6+hx*.6)).r-.5)*.020*smoothstep(0.,.05,t)+sin(t*31.+float(i))*.0022;
+        if(t>0.&&t<g.w*1.4&&abs(hx)<hw+.012) for(int k=0;k<3;k++){ float hs=fract(sin(float(k)*41.3+float(i)*17.1)*917.3), h2=fract(hs*57.31), LL=g.w*(.22+1.05*hs*hs), x0=hw*((float(k)+.15+.7*h2)/1.5-1.)*.85, wd=(.0019+.0052*h2*h2+a.w*.07)*(1.+.8*smoothstep(LL*.75,LL*.97,t)-.35*smoothstep(0.,LL*.5,t))*(.8+.5*sw_.g); if(t>LL) continue; float r=smoothstep(1.,.62,abs(hx-x0-w0*(.6+hs))/wd)*smoothstep(LL,LL-.0035,t); c=mix(c,mix(vec3(.12,.0045,.0035),vec3(.21,.009,.007),sw_.g),r*.95); bl_=max(bl_,r); }
+        float op=smoothstep(1.,.92,e); if(op>0.){ float f=texture2D(uSweatMap,vec2(pe*10.+al*1.7,al*1.1)+float(i)*.37).r, f2=texture2D(uSweatMap,vec2(pe*3.,al*3.)+float(i)*.21).g, big=smoothstep(.007,.013,a.w); vec3 fl=mix(vec3(.105,.007,.006),vec3(.37,.040,.030),clamp(f*1.3-.1+f2*.3,0.,1.)); fl=mix(fl,vec3(.52,.34,.17),smoothstep(.70,.82,e)*smoothstep(1.,.88,e)*.5*big); fl*=mix(.42,1.,smoothstep(0.,.6,e)); if(vRest.y>uGHd&&a.w>.0105) fl=mix(vec3(.60,.47,.34)*(.7+.5*f2),fl,smoothstep(.22,.46,e)); c=mix(c,fl,op); bl_=max(bl_,op*.75); gh_+=(min(e*e,1.)-1.)*min(a.w*.55,.010); } } }`;
 export const BLOOD = `uniform vec4 uBld[4],uCut[2]; float bl_=0.;
   // a run of blood: starts at s, falls with gravity in the rest pose, length grows with s.w
   float run_(vec3 p,vec4 s,float dx,float wd,float len,float sd){ float t=s.y-p.y, L=s.w*len; if(s.w<=.01||t<-.002||t>L) return 0.; float a=smoothstep(0.,.02,t), wob=(sin(t*52.+sd*7.)*.0026+sin(t*131.+sd*3.)*.0012)*a; float x=p.x-s.x-dx*smoothstep(0.,.045,t)-wob, w=wd*(.75+.4*sin(t*83.+sd*5.))*(.6+.4*smoothstep(L,L*.6,t)); return smoothstep(w,w*.5,abs(x))*step(s.z-.115,p.z)*smoothstep(L,L-.004,t); }
@@ -121,30 +140,28 @@ export const BLEED = `{ float n=texture2D(uSweatMap,vMapUv*2.,3.).r; vec3 p=vRes
       if(p.y<a.y-.17) b*=smoothstep(.30,.55,.5+.5*sin(p.y*170.+p.x*60.)*sin(p.y*61.)+.2*a.w);
       bl_=clamp(b,0.,1.); c=mix(c,mix(vec3(.105,.004,.003),vec3(.24,.010,.007),n),bl_*.94);
       for(int i=0;i<2;i++){ vec4 q=uCut[i]; vec3 d=p-q.xyz; float o=sign(q.x), y=d.y+o*d.x*.38+sin(d.x*430.)*.00016; float g=smoothstep(.0011+.0012*q.w,.0003,abs(y))*smoothstep(.006+.009*q.w,.003+.006*q.w,abs(d.x))*step(.02,q.w)*step(-.03,d.z); c=mix(c,vec3(.060,.003,.003),g); bl_=max(bl_,g); } }`;
-export function skinMaterial(map, normalMap, sweatMap, self, wound = woundUniforms(), relief = null, act = new Float32Array(36), def = 1) {
-  const u = { ...wound, uMus: { value: relief }, uAct: { value: act }, uDef: { value: def }, uBld: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, -9, 0, 0)) }, uCut: { value: [0, 1].map(() => new THREE.Vector4(0, -9, 0, 0)) }, uSlA: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -9, 0, 0)) }, uSlB: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -9, 0, 0)) }, uSweatMap: { value: sweatMap }, uSweat: { value: .25 }, uMarks: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, -9, 0, 0)) }, uHit: { value: new THREE.Vector4(0, -9, 0, 9) }, uHitDir: { value: new THREE.Vector3() }, uFlush: { value: 0 } };
-  const m = new THREE.MeshPhysicalMaterial({ map, normalMap, normalScale: new THREE.Vector2(.75, .75), roughness: .52, clearcoat: 1, clearcoatRoughness: .22, specularIntensity: .75, envMapIntensity: 1 });
+export function skinMaterial(map, normalMap, sweatMap, self, wound = woundUniforms(), relief = null, act = new Float32Array(36), def = 1, steel = null) {
+  const v8 = () => ({ value: Array.from({ length: 8 }, () => new THREE.Vector4(0, -9, 0, 0)) });
+  const u = { ...wound, uMus: { value: relief }, uAct: { value: act }, uDef: { value: def }, uBld: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, -9, 0, 0)) }, uCut: { value: [0, 1].map(() => new THREE.Vector4(0, -9, 0, 0)) }, ...(steel ? { uGA: v8(), uGB: v8(), uGN: v8(), uGHd: { value: 9 } } : {}), uSweatMap: { value: sweatMap }, uSweat: { value: .25 }, uMarks: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, -9, 0, 0)) }, uHit: { value: new THREE.Vector4(0, -9, 0, 9) }, uHitDir: { value: new THREE.Vector3() }, uFlush: { value: 0 } };
+  const m = new THREE.MeshPhysicalMaterial({ map, normalMap, normalScale: new THREE.Vector2(.75, .75), roughness: .52, clearcoat: 1, clearcoatRoughness: .22, specularIntensity: .75, envMapIntensity: 1, ...(steel ? { side: THREE.DoubleSide, shadowSide: THREE.BackSide } : {}) });
   return patch(m, {
-    key: 'skin', self, skin: true, ao: true, uniforms: u,
-    vertPars: 'varying vec3 vRest; varying vec2 vMus; attribute vec2 aMus; uniform float uAct[36]; uniform vec4 uHit; uniform vec3 uHitDir;' + SWELL_PARS, vertNormal: SWELL_NORMAL,
+    key: steel ? 'skinS' : 'skin', sev: steel, self, skin: true, ao: true, uniforms: u,
+    vertPars: 'varying vec3 vRest; varying vec2 vMus; attribute vec2 aMus; uniform float uAct[36]; uniform vec4 uHit; uniform vec3 uHitDir;' + (steel ? 'uniform vec4 uGA[8],uGB[8],uGN[8];' : '') + SWELL_PARS, vertNormal: SWELL_NORMAL,
     // flesh ripple travelling out from the last impact
-    vert: `vRest=position; vMus=vec2(uAct[int(aMus.x)],1.)*min(aMus.y*4.,1.); transformed+=normal*uAct[int(aMus.x)]*aMus.y*.0055; transformed+=swOff_; { float d=distance(position,uHit.xyz), t=uHit.w; float a=exp(-d*d*70.)*exp(-t*8.)*.020; transformed+=uHitDir*a*1.2; transformed+=normal*sin(d*90.-t*42.)*exp(-d*9.)*exp(-t*10.)*.0065; }`,
-    fragPars: 'varying vec3 vRest; varying vec2 vMus; uniform sampler2D uMus; uniform float uDef; uniform sampler2D uSweatMap; uniform float uSweat,uFlush; uniform vec4 uMarks[8],uSlA[6],uSlB[6];' + BLOOD,
+    vert: `vRest=position; vMus=vec2(uAct[int(aMus.x)],1.)*min(aMus.y*4.,1.); transformed+=normal*uAct[int(aMus.x)]*aMus.y*.0055; transformed+=swOff_; { float d=distance(position,uHit.xyz), t=uHit.w; float a=exp(-d*d*70.)*exp(-t*8.)*.020; transformed+=uHitDir*a*1.2; transformed+=normal*sin(d*90.-t*42.)*exp(-d*9.)*exp(-t*10.)*.0065; }` + (steel ? 'for(int i=0;i<8;i++){ vec4 a=uGA[i]; if(a.w<=.004) continue; vec3 q=position-a.xyz; if(abs(dot(q,uGN[i].xyz))>.07) continue; float e=length(vec2(dot(q,uGB[i].xyz)/uGB[i].w,dot(q,cross(uGN[i].xyz,uGB[i].xyz))/a.w)); transformed-=normal*min(a.w*.42,.009)*smoothstep(1.05,.3,e); }' : ''),
+    fragPars: 'varying vec3 vRest; varying vec2 vMus; uniform sampler2D uMus; uniform float uDef; uniform sampler2D uSweatMap; uniform float uSweat,uFlush; uniform vec4 uMarks[8];' + (steel ? 'uniform vec4 uGA[8],uGB[8],uGN[8]; uniform float uGHd; float gh_=0.;' : '') + BLOOD,
     color: `vec4 sw_=texture2D(uSweatMap,vMapUv*2.); vec3 mu_=texture2D(uMus,vMapUv).rgb; float md_=vMus.y*uDef*step(1.5,uStage); diffuseColor.rgb*=1.-clamp((.5-mu_.r)*2.,0.,1.)*md_*(.16+.22*vMus.x); { float br=0., cut=0.; for(int i=0;i<8;i++){ float d=distance(vRest,uMarks[i].xyz); float n=(sw_.r-.5)*.02; br=max(br,uMarks[i].w*smoothstep(.062+n,.012,d)); }
       vec3 c=diffuseColor.rgb; float l=dot(c,vec3(.3,.59,.11));
       c=mix(c,c*vec3(1.18,.62,.60)+vec3(l*.10,0.,0.),clamp(br*1.2,0.,.85)); c=mix(c,vec3(l*.52,l*.23,l*.36),smoothstep(.55,1.,br)*.66);
       c*=mix(vec3(1.),vec3(1.10,.90,.88),uFlush*.6);
       // blood: nostrils, brows, mouth; it runs down the face, drips from the chin and spots the chest
       ${BLEED}
-      // sword cuts on the chest and arms: a fine open line, reddened skin, a few runs of blood under it
-      for(int i=0;i<6;i++){ vec4 a=uSlA[i], b=uSlB[i]; if(a.w<=0.||vRest.z<-.03) continue; vec2 ab=b.xy-a.xy; float q=clamp(dot(vRest.xy-a.xy,ab)/dot(ab,ab),0.,1.), n=sw_.r-.5, d=distance(vRest.xy,a.xy+ab*q)+n*.0012, w=(.0010+.0026*sin(q*3.1416))*a.w;
-        c=mix(c,c*vec3(1.05,.50,.46),smoothstep(.017,.002,d)*.6*a.w); float g=smoothstep(w,w*.5,d); c=mix(c,vec3(.085,.004,.003),g); bl_=max(bl_,g*.8);
-        float fx=clamp((vRest.x-a.x)/(abs(ab.x)<.004?.004:ab.x),0.,1.), t=mix(a.y,b.y,fx)-vRest.y, id=floor(fx*7.), hs=fract(sin(id*41.3+float(i)*17.1)*917.3), L=b.w*(.25+hs), cx=abs(fract(fx*7.)-.5+sin(t*60.+hs*9.)*.05)*abs(ab.x)/7.; if(abs(ab.x)>.02&&t>0.&&t<L&&hs>.35){ float r=smoothstep(.0022,.0012,cx-.0006*hs+.0010*t/L)*smoothstep(L,L-.004,t); c=mix(c,vec3(.16,.007,.005),r*.92); bl_=max(bl_,r); } }
+      ${steel ? GASH : ''}
       diffuseColor.rgb=c; }`,
     rough: 'float wet_=clamp(uSweat*(.55+.9*sw_.r),0.,1.); roughnessFactor=mix(mix(.60,.36,wet_)-.05*sw_.r,.24,bl_);',
     // the muscles underneath: their edges always, their strands when they tighten
     normal: `if(md_>.01){ const float e=1.5/1024.; vec2 mx=texture2D(uMus,vMapUv+vec2(e,0.)).rb-texture2D(uMus,vMapUv-vec2(e,0.)).rb, my=texture2D(uMus,vMapUv+vec2(0.,e)).rb-texture2D(uMus,vMapUv-vec2(0.,e)).rb; vec2 k=md_*vec2(1.5+3.0*vMus.x,.02+.70*vMus.x*vMus.x); normal=normalize(normal-tbn*vec3(dot(mx,k),dot(my,k),0.)); }
-    { float e=1./1024.; float h0=sw_.b,hx=texture2D(uSweatMap,vMapUv*2.+vec2(e,0.)).b,hy=texture2D(uSweatMap,vMapUv*2.+vec2(0.,e)).b; normal=normalize(normal+tbn*vec3(h0-hx,h0-hy,0.)*uSweat*.55*step(1.5,uStage)); }`,
+    { float e=1./1024.; float h0=sw_.b,hx=texture2D(uSweatMap,vMapUv*2.+vec2(e,0.)).b,hy=texture2D(uSweatMap,vMapUv*2.+vec2(0.,e)).b; normal=normalize(normal+tbn*vec3(h0-hx,h0-hy,0.)*uSweat*.55*step(1.5,uStage)); }` + (steel ? '{ vec3 sx=dFdx(-vViewPosition), sy=dFdy(-vViewPosition), r1=cross(sy,normal), r2=cross(normal,sx); float dt=dot(sx,r1); vec3 gr=sign(dt)*(dFdx(gh_)*r1+dFdy(gh_)*r2); if(gh_<0.) normal=normalize(abs(dt)*normal-gr*1.2); }' : ''),
     mat: 'material.clearcoat=clamp(wet_*.34+sw_.g*uSweat*.75+bl_*.6,0.,1.); material.clearcoatRoughness=mix(.34,.10,sw_.g);',
   });
 }
