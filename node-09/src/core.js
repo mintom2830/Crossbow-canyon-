@@ -36,8 +36,8 @@ export const bus = {
 };
 
 // Texture-array layers and how many metres one tile covers.
-export const L = { STUCCO: 0, ASHLAR: 1, ROOF: 2, SLAB: 3, COBBLE: 4, BRICK: 5, WOOD: 6, SHUTTER: 7, FABRIC: 8, ARMOR: 9, SUIT: 10, RUBBLE: 11, LEAF: 12, GLASS: 13, EARTH: 14, PLAIN: 15 };
-export const TILE = [5, 4, 2.4, 5, 2.4, 2, 2, 0.9, 1, 0.5, 0.4, 2.5, 1, 1, 9, 3];
+export const L = { STUCCO: 0, ASHLAR: 1, ROOF: 2, SLAB: 3, COBBLE: 4, BRICK: 5, WOOD: 6, SHUTTER: 7, FABRIC: 8, ARMOR: 9, SUIT: 10, RUBBLE: 11, LEAF: 12, GLASS: 13, EARTH: 14, PLAIN: 15, FIELD: 16, PEEL: 17, DAMAGE: 18, PLAZA: 19, METAL: 20, IVY: 21, FLOWER: 22, CYPRESS: 23 };
+export const TILE = [4, 2.8, 3.6, 2.4, 1.5, 2.2, 1.4, 0.9, 1, 0.5, 0.4, 3, 1, 1, 6, 3, 2.6, 3, 3, 5, 1.2, 1, 1, 1];
 
 export const ORANGE = 0xff6a2b, BLUE = 0x4a6dff;
 

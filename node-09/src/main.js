@@ -9,7 +9,13 @@ import { Sound } from './audio.js';
 
 const $ = s => document.querySelector(s), stage = $('#stage'), hudEl = $('#hud'), touchEl = $('#touch'), menu = $('#menu'), url = new URLSearchParams(location.search), coarse = matchMedia('(pointer: coarse)').matches;
 const opt = { gfx: 'auto', level: 'normal', sens: 1, vol: 0.8, fov: 66, blur: true, shake: true, invert: false, assist: true, auto: true, fps: false }; try { Object.assign(opt, JSON.parse(localStorage.getItem('node09') || '{}')); } catch {} const save = () => { try { localStorage.setItem('node09', JSON.stringify(opt)); } catch {} };
-const PRE = { low: { hq: false, ssao: false, msaa: 0, blur: false, shadow: 2048, tex: 512, debris: 170, parts: 520, h: 560 }, medium: { hq: false, ssao: false, msaa: 4, blur: true, shadow: 2048, tex: 512, debris: 300, parts: 900, h: 720 }, high: { hq: true, ssao: true, msaa: 4, blur: true, shadow: 4096, tex: 1024, debris: 520, parts: 1400, h: 1080 }, ultra: { hq: true, ssao: true, msaa: 4, blur: true, shadow: 4096, tex: 1024, debris: 700, parts: 1800, h: 1440 } };
+// hq: soft shadows, relief and window interiors at full quality; pom: relief steps; ssr: reflections; vol: sunlit haze; h: tallest render height
+const PRE = {
+  low: { hq: false, ssao: false, msaa: 0, blur: false, ssr: false, vol: false, pom: 0, shadow: 2048, tex: 512, debris: 170, parts: 520, h: 560 },
+  medium: { hq: false, ssao: true, msaa: 4, blur: true, ssr: false, vol: false, pom: 0, shadow: 2048, tex: 512, debris: 300, parts: 900, h: 720 },
+  high: { hq: true, ssao: true, msaa: 4, blur: true, ssr: true, vol: true, pom: 12, shadow: 4096, tex: 1024, debris: 520, parts: 1400, h: 1080 },
+  ultra: { hq: true, ssao: true, msaa: 4, blur: true, ssr: true, vol: true, pom: 24, shadow: 8192, tex: 1024, debris: 700, parts: 1800, h: 1620 },
+};
 const level = url.get('gfx') || (opt.gfx === 'auto' ? (coarse ? 'medium' : 'high') : opt.gfx), P = PRE[level] || PRE.medium; const maxH = P.h; Object.assign(Q, P); if (url.get('tex')) Q.tex = +url.get('tex');
 let W0 = 1, H0 = 1, rot = false, scale = 1, S, g, hud, inp, snd, paused = false, screen = 'load';
 function layout() { const w = innerWidth, h = innerHeight; rot = coarse && h > w * 1.02; W0 = rot ? h : w; H0 = rot ? w : h; stage.style.width = W0 + 'px'; stage.style.height = H0 + 'px'; stage.style.transform = rot ? `translate(${w}px,0) rotate(90deg)` : ''; const u = Math.min(H0 / 658, W0 / 1000); stage.style.setProperty('--u', u + 'px'); if (inp) inp.rot = rot; size(); }
