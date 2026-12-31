@@ -17,7 +17,7 @@ Open `dist/index.html` in a browser.
 | Bonk, trap, jump | F, R, Space | buttons |
 | Ride or hop off | G | tap the animal at the bottom |
 | Do what the card says (train, take egg, open the store, upgrade, pat the dog) | E | tap the card |
-| Shops, pets, index, eggs, map | B, P, I, N, M | buttons |
+| Shops, pets, index, eggs, map, trade | B, P, I, N, M, T | buttons |
 
 ## The buttons
 
@@ -25,7 +25,7 @@ Open `dist/index.html` in a browser.
 
 ## The egg
 
-The sign over every egg shows its level (1 to 21), its XP and its mutations. Fruit gives XP at once. The **Nest Warmer**, a clay stove beside the nest, gives XP every second, wherever you are; its sign sells the next level. The board on the other side shows the chance of every rarity right now. From level 2 you can take the egg: it goes into your basket (12 fit), a new egg is laid, and you hatch it when you like. An egg keeps every kind of mutation you feed it. For up to an hour after you leave, the egg keeps getting half of its XP.
+The sign over every egg shows its level (1 to 21), its XP and its mutations. Fruit gives XP at once. The **egg machine** beside the nest gives XP every second, wherever you are; its sign sells the next level. Every level is another machine: 17 of them, from a candle to a little sun. The board on the other side shows the chance of every rarity right now. From level 2 you can take the egg: it goes into your basket (12 fit), a new egg is laid, and you hatch it when you like. An egg keeps every kind of mutation you feed it. For up to an hour after you leave, the egg keeps getting half of its XP.
 
 ## The workout
 
@@ -55,6 +55,8 @@ Bucky the beaver runs it and his dog Scout lives in front of it (`src/folk.js`).
 ## Chopping
 
 Every hit carves a real bite out of the trunk, at the height you aim at in first person, and you can see the rings of the wood inside. Some trees hide a surprise: cut about a third of the way through and they burst open as golden, candy and so on, with fruit to match. Every player meets a golden tree early on (about the 2nd they chop), then a candy one (about the 5th).
+
+Trees grow taller and thicker on every map: about 7 m in the first zone, about 21 m in the last.
 
 Every tree also has a rarity. The rarer it is, the bigger it grows and the more XP its fruit gives. It takes more chopping too, but always pays off:
 
@@ -103,6 +105,15 @@ A pet is made the same way, with `SPECS=petspec TRI=5000 TEX=768` in front of `p
 
 `tools/animals/trellis_cpu.py` says which downloads the first step needs. The original pictures are not in this repository because they are large.
 
+## Trading
+
+Open **Trade** on the left, or walk to the Trading Post beside the fountain. You can put up to 6 pets and eggs on the table.
+
+- **With people:** everybody who has the game page open at the same time is listed there, and walks about in your village with a name tag. Ask them, both put things on the table, and both say yes. If one side changes something, both yeses are taken back and the other side has to wait 3 seconds before saying yes again. This uses the page's `room` capability, so it works on the published page, for signed-in people who may open it. Opened as a plain file, the game still works, with villagers only.
+- **With villagers:** five of them, with new things every 10 minutes. They take a fair offer, and pay more for the pet they love.
+
+There is no server that checks trades: each page keeps its own save, and a page that somebody has changed could cheat. Trade with people you know.
+
 ## Christmas event
 
 Runs by itself from 1 December to 7 January, or any time from **Settings > Christmas event**. Snow covers the village and most zones, some trees turn to chocolate, and a sleigh drops presents. Feeding chocolate fruit to your egg and catching presents earns chocolate for the Christmas Shop: Santa Hat, Candy Cane, Gingerbread House, Holly Axe, Yule Reindeer and Gift Boxes with 4 Christmas pets. What you buy stays with you after the event.
@@ -113,7 +124,7 @@ Runs by itself from 1 December to 7 January, or any time from **Settings > Chris
 npm install
 npm run build            # src/ -> dist/
 npm run dev              # rebuilds as you edit, on http://localhost:8080
-npm test                 # plays the real game in a headless browser, in ten parts, three at a time
+npm test                 # plays the real game in a headless browser, in twelve parts, three at a time
 npm test -- screen       # one part (the list is at the top of tools/playtest.mjs)
 npm test -- pace 45      # a robot plays 45 game-minutes and prints the pace
 npm run balance          # quick economy simulation
@@ -133,6 +144,8 @@ npm run balance          # quick economy simulation
 | `src/hands.js` | first person: your hands, the tool and how it swings |
 | `src/market.js`, `src/stalls.js`, `src/shops.js` | the separate shops: rules, stalls in the village, screens and the welcome back card |
 | `src/trails.js` | the ribbon of light behind you |
+| `src/trade.js`, `src/tradeui.js` | trading: the rules both sides follow, and the screens |
+| `src/warmers.js` | the 17 egg machines |
 | `src/xmas.js` | the Christmas event: decorations, shop items, chocolate, sleigh |
 | `src/ui.js`, `src/style.css` | screen display, store, pets, map, settings |
 | `src/world.js`, `src/land.js`, `src/mats.js`, `src/pipeline.js` | ground, sky, water, grass, light and picture |

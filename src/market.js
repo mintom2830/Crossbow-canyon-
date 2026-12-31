@@ -5,6 +5,7 @@ export const SHOPS = {
   mounts: { name: 'Mount Shop', sign: 'MOUNTS', x: -9.7, z: 30, c: ['#e3322b', '#ffffff'], front: '#a8261f' },
   trails: { name: 'Speed Trails', sign: 'SPEED TRAILS', x: -9.7, z: 56, c: ['#1f9be8', '#ffffff'], front: '#1c78c4' },
   sell: { name: 'Sell Pets', sign: 'SELL PETS', x: 9.7, z: 56, c: ['#2fa548', '#ffffff'], front: '#2c8f3c' },
+  trade: { name: 'Trading Post', sign: 'TRADE', x: 9.7, z: 84, c: ['#8a4bd8', '#ffffff'], front: '#6a35b0' },
 };
 export const PAD = { out: 4.25, r: 1.3 }, padOf = (s) => ({ x: s.x - Math.sign(s.x) * PAD.out, z: s.z });
 /** the round stand beside the Mount Shop, and the board behind it */
