@@ -39,6 +39,8 @@ uniform sampler2DArray uAlb, uNrm; uniform vec3 uTint; uniform float uMask, uWet
 ${LIGHT_GLSL}
 float hsh(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 float ns(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hsh(i),hsh(i+vec2(1.,0.)),f.x),mix(hsh(i+vec2(0.,1.)),hsh(i+1.),f.x),f.y); }
+// shelves of bottles, boxes and bread
+vec3 shelf(vec2 w, float seed){ vec3 c; vec2 g=vec2(w.x*8.+seed*9.,w.y*3.1); vec2 id=floor(g), f=fract(g); float b=hsh(id+seed*50.), b2=hsh(vec2(floor(g.x/5.),id.y)+seed*9.); vec3 ware=vec3(.40,.34,.26)*(.55+.9*b)+.13*cos(6.28*(b2+vec3(0.,.33,.62))); float body_=smoothstep(.0,.04,.5-abs(f.x-.5)-.06-.10*b)*step(f.y,.42+.40*b); c=mix(vec3(.11,.075,.05)*(1.-.5*f.y),ware*(.7+.5*(1.-abs(f.x-.42)*2.)),body_); c=mix(c,vec3(.24,.16,.10),step(.93,f.y)); return c; }
 #ifndef LOW
 // A furnished room behind every pane, found by following the eye through the glass.
 // d is the view ray in window widths, window heights and metres per metre travelled.
@@ -47,11 +49,11 @@ vec3 room(vec2 uv, vec3 d, float seed, float lamp, float shop, vec3 day){
   vec3 p=vec3(uv,0.), t=max((lo-p)/d,(hi-p)/d); float k=min(t.x,min(t.y,t.z)); vec3 q=p+d*k; float s1=fract(seed*13.7), s2=fract(seed*37.1);
   vec3 wall=mix(vec3(.62,.55,.44),mix(vec3(.40,.46,.44),vec3(.58,.34,.26),s2),step(.45,s1)), c; float fall=1./(1.+q.z*q.z*.30);
   if(k==t.z){ c=wall; vec2 w=vec2(q.x*1.1,q.y*1.75);
-    if(shop>.5){ vec2 g=vec2(w.x*8.+seed*9.,w.y*3.1); vec2 id=floor(g), f=fract(g); float b=hsh(id+seed*50.), b2=hsh(vec2(floor(g.x/5.),id.y)+seed*9.); vec3 ware=vec3(.40,.34,.26)*(.55+.9*b)+.13*cos(6.28*(b2+vec3(0.,.33,.62))); float body_=smoothstep(.0,.04,.5-abs(f.x-.5)-.06-.10*b)*step(f.y,.42+.40*b); c=mix(vec3(.11,.075,.05)*(1.-.5*f.y),ware*(.7+.5*(1.-abs(f.x-.42)*2.)),body_); c=mix(c,vec3(.24,.16,.10),step(.93,f.y)); }
+    if(shop>.5) c=shelf(w,seed);
     else { vec2 a=abs(w-vec2(.35+s1*.6,1.15)); vec2 fr=vec2(.20+.16*s2,.17+.1*s1); float m=step(a.x,fr.x)*step(a.y,fr.y), in_=step(a.x,fr.x-.03)*step(a.y,fr.y-.03); c=mix(c,vec3(.34,.24,.12),m); c=mix(c,mix(vec3(.30,.36,.38),vec3(.55,.42,.26),ns(w*9.+seed*40.)),in_); float fur=step(w.y,.55+.25*step(.5,s2))*step(abs(w.x-s2*1.3),.42); c=mix(c,vec3(.16,.10,.065)*(.8+.4*step(.03,abs(fract(w.y*4.)-.5))),fur); } }
   else if(k==t.y){ c=d.y>0.?vec3(.60,.56,.50)*(.72+.28*smoothstep(.12,.2,abs(fract(q.z*1.6)-.5))):vec3(.30,.19,.11)*(.8+.35*hsh(vec2(floor(q.x*9.),floor(q.z*2.+hsh(vec2(floor(q.x*9.),1.))*3.)))); }
-  else c=wall*.82;
-  vec3 L=day*(.03+.62*fall*fall); float lm=shop>.5?1.:step(.80-uNight*.45,lamp); L+=vec3(1.,.62,.30)*lm*(mix(.32,.85,shop)+uNight*3.0)*(1.-.35*smoothstep(0.,D,q.z));
+  else { c=wall*.82; if(shop>.5){ float y=q.y*1.75; c=y<1.62?shelf(vec2(q.z*.9,y),seed+.37)*.9:mix(c,vec3(.16,.11,.07),.55); } else c*=.86+.14*smoothstep(.0,.12,q.y-lo.y); }
+  vec3 L=day*(.03+.62*fall*fall); float lm=shop>.5?1.:step(.80-uNight*.45,lamp); L+=vec3(1.,.62,.30)*lm*(mix(.32,.60,shop)+uNight*3.0)*(1.-.35*smoothstep(0.,D,q.z));
   return c*L;
 }
 #endif
@@ -135,7 +137,8 @@ void main(){
   if(!glass){ // GGX sun highlight
     vec3 H=normalize(V+uSunDir); float a=max(rough*rough,.02), a2=a*a, nh=max(0.,dot(N,H)), nv=max(.05,dot(N,V)), D=a2/(3.1416*pow(nh*nh*(a2-1.)+1.,2.)), k=a*.5, G=1./((nl*(1.-k)+k)*(nv*(1.-k)+k)*4.); c+=SUNC*sh*nl*min(D*G*.04,4.); }
 #else
-  if(glass) c=mix(c,ambient(N0)*.09+(layer==${L.SHOP}?vec3(.25,.15,.07)*(1.+uNight*5.):vec3(1.,.60,.28)*uNight*1.1*step(.80-uNight*.45,vM.z)),1.-t.a);
+  if(glass){ float f=.06+.70*pow(1.-max(0.,dot(N0,V)),4.); vec3 in_=layer==${L.SHOP}?shelf(vec2(vUv.x*.9,vUv.y*1.75),vM.w)*(ambient(N0)*.30+vec3(1.,.62,.30)*(.38+uNight*2.6)):ambient(N0)*.09+vec3(1.,.60,.28)*uNight*1.1*step(.80-uNight*.45,vM.z);
+    c=mix(c,in_*(1.-f)+envDir(reflect(-V,N0),2.)*f,1.-t.a); }
 #endif
   o=vec4(min(haze(c,vW),vec3(40.)),uMask>0.5?-vDepth:vDepth);
 }`;
@@ -188,7 +191,7 @@ export function* chunkBuilder(track, i, town = VENICE) {
       yield;
     }
     // rooftops behind
-    s = s0; if (!town.house || town.rear) while (s < s0 + CHUNK - 3) { const w = r.range(9, 15); const W = facade(s, Math.min(s + w, s0 + CHUNK), side, off + 12); if (r.chance(town.rear ? 1 : .85)) (town.rear || backBuilding)(g, r, W, r.range(...(town.back || [16, 22])), 0, town); s += w; }
+    s = s0; if (!town.house || town.rear) while (s < s0 + CHUNK - 3) { const w = r.range(9, 15); const W = facade(s, Math.min(s + w, s0 + CHUNK), side, off + 12); if (r.chance(town.rear ? 1 : .85)) (town.rear || backBuilding)(g, r, W, r.range(...(town.back || [16, 22])), 0, town); s += w; yield; }
     if (town.peaks) { g.stack.length = 0; g.basis(0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1); town.peaks(g, track, s0, side, off, ox, oz); yield; }
     if (quay) {
       // paving, coping and promenade life
@@ -209,7 +212,7 @@ export function* chunkBuilder(track, i, town = VENICE) {
       while (q < s0 + CHUNK - 2) { // reaches of café terrace, then breathing space
         if (r.chance(town.cafe ?? .74)) {
           const end = Math.min(s0 + CHUNK - 1.5, q + r.range(12, 24)), uc = r.pick(town.umb || C.umb), shade = r.chance(.8), hedge = r.chance(.5); let first = true;
-          for (; q < end; q += 3.3) { if (!clear(q)) continue; put(q, 2.55); if (shade) P.umbrella(g, r, 0, y, 0, uc, 1.5); P.table(g, r, r.range(-.2, .2), y, r.range(-.15, .15), stand); if (r.chance(.3)) stand(r.range(-.4, .4), y, -1.5, 'waiter', r.range(-.6, .6)); if (hedge || first) { put(q - 1.6, 2.4); P.planter(g, r, 0, y, .4, .24); } first = false; } q += r.range(1, 3); }
+          for (; q < end; q += 3.3) { if (!clear(q)) continue; put(q, 2.55); if (shade) P.umbrella(g, r, 0, y, 0, uc, 1.5); P.table(g, r, r.range(-.2, .2), y, r.range(-.15, .15), stand); if (r.chance(.3)) stand(r.range(-.4, .4), y, -1.5, 'waiter', r.range(-.6, .6)); yield; if (hedge || first) { put(q - 1.6, 2.4); P.planter(g, r, 0, y, .4, .24); } first = false; } q += r.range(1, 3); }
         else { const end = q + r.range(6, 13); for (; q < end && q < s0 + CHUNK - 2; q += r.range(2.4, 4.4)) { if (!clear(q)) continue; const k = r(); if (k < .2) { put(q, 2.4); (town.tree || P.tree)(g, r, 0, y, 0, town.tree ? r.range(6, 8.5) : r.range(3.8, 5)); g.tint(C.stone).mat(L.MARBLE).cyl(0, 0, y, y + .4, .7, .7, 10, true); } else if (k < .4) { put(q, .95); P.planter(g, r, -.6, y, 0); P.planter(g, r, .6, y, 0, .28); } else if (k < .6) { put(q, 1.3); crates(g, r, y); if (r.chance(.6)) stand(1.1, y, -.4, 'porter', r.range(-1, 1)); } else if (k < .75) { put(q, .85); bench(g, y); for (const x of [-.45, .4]) if (r.chance(.65)) stand(x, y, .02, 'sit', 0); } else { put(q, r.range(.75, 1.2)); const n = r.int(1, 3); if (n === 2) { stand(-.42, y, 0, 'chatA', .9); stand(.42, y, 0, 'chatB', -.9); } else for (let j = 0; j < n; j++) stand((j - (n - 1) / 2) * .75, y, r.range(-.15, .15), r.pick(['watch', 'watch', 'photo', 'fish', 'paint', 'music']), r.range(-.4, .4)); } } }
       }
       for (let k = s0 + r.range(4, 10); k < s0 + CHUNK; k += r.range(13, 19)) if (clear(k)) { put(k, .75); (town.lamp || P.lamp)(g, 0, y, 0, r); }
@@ -246,19 +249,20 @@ export function* chunkBuilder(track, i, town = VENICE) {
     const kind = town.span?.[plan.bridge] || plan.bridge, X = track.base(plan.sb) + .35; if (typeof kind === 'function') kind(g, r, X, stand); else bridge(g, r, kind, X, stand);
   }
   yield;
-  const geo = g.build(); yield; bySize(geo);
+  const geo = g.build(); yield; yield* bySize(geo);
   geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 9, 0), town.peaks ? 125 : 62);
   return { geo, ox, oz, folk };
 }
 
 // Orders a block's triangles from walls down to teaspoons, so a pass that can't show the small ones stops early.
 // userData.lod holds how many indices to draw: everything, without the tiny, only the large, only walls and roofs. Leaves count as large, or trees would go bald.
-function bySize(geo) {
+function* bySize(geo) {
   const I = geo.index.array, P = geo.attributes.position.array, M = geo.attributes.misc.array, n = I.length, tag = new Uint8Array(n / 3), cnt = [0, 0, 0, 0], sq = (a, b) => { const x = P[a] - P[b], y = P[a + 1] - P[b + 1], z = P[a + 2] - P[b + 2]; return x * x + y * y + z * z; };
-  for (let i = 0, t = 0; i < n; i += 3, t++) { const a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3, e = Math.max(sq(a, b), sq(b, c), sq(a, c)), leaf = M[I[i] * 4] === L.LEAF, k = e > (leaf ? .5 : 1.69) ? 0 : leaf || e > .42 * .42 ? 1 : e > .15 * .15 ? 2 : 3; tag[t] = k; cnt[k] += 3; }
+  for (let i = 0, t = 0; i < n; i += 3, t++) { const a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3, e = Math.max(sq(a, b), sq(b, c), sq(a, c)), leaf = M[I[i] * 4] === L.LEAF, k = e > (leaf ? .5 : 1.69) ? 0 : leaf || e > .42 * .42 ? 1 : e > .15 * .15 ? 2 : 3; tag[t] = k; cnt[k] += 3; if (t % 24000 === 23999) yield; }
+  yield;
   const out = new I.constructor(n), at0 = cnt[0] + cnt[1], at = [0, cnt[0], cnt[0] + cnt[1], cnt[0] + cnt[1] + cnt[2]];
   for (let i = 0, t = 0; i < n; i += 3, t++) { const k = tag[t], o = at[k]; out[o] = I[i]; out[o + 1] = I[i + 1]; out[o + 2] = I[i + 2]; at[k] = o + 3; }
-  geo.index.array = out; geo.userData.lod = [n, at0 + cnt[2], at0, cnt[0]];
+  yield; geo.index.array = out; geo.userData.lod = [n, at0 + cnt[2], at0, cnt[0]];
 }
 
 function crates(g, r, y) {
@@ -293,7 +297,7 @@ export class City {
   }
   buildNow(i) { const it = chunkBuilder(this.track, i, this.town); let s; while (!(s = it.next()).done); this.finish(i, s.value, true); }
   update(s, dt, budgetMs = 3) {
-    const c = Math.floor(s / CHUNK), lo = c - this.behind, hi = c + this.ahead;
+    const c = Math.floor(s / CHUNK), lo = c - this.behind, hi = c + this.ahead; if (!this.live.has(Math.min(hi, c + 4))) budgetMs *= 4; // falling behind: a dropped frame beats a hole in the city
     for (const [i, m] of this.live) { if (i < lo) { this.drop(m); this.live.delete(i); this.onDrop?.(i); } else { const u = m.userData.mats.u.uRise; if (u.value < 1) { u.value = Math.min(1, u.value + dt * .9); if (i - c < 5) this.dirty = true; } } }
     for (let i = c - 1; i <= c + 14; i++) if (i >= 0 && !this.towers.has(i) && this.track.plan(i).tower) {
       const p = this.track.plan(i), r = rng(i * 7 + 3), side = r.chance(.5) ? 1 : -1, w = this.track.at(p.s0 + 32, side * r.range(33, 40));

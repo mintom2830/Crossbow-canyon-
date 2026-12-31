@@ -6,7 +6,7 @@ import { swell, chop } from './water.js';
 import * as B from './boats.js';
 import { takeOut } from './fleet.js';
 import { solidMesh } from './city.js';
-import { Escape } from './escape.js';
+import { Escape, wares } from './escape.js';
 import { GAMES, Surprises } from './events.js';
 
 const R = Math.random, rnd = (a, b) => a + (b - a) * Math.random();
@@ -20,7 +20,7 @@ export class Game {
     Object.assign(this, { scene, track, city, water, fx, audio, hud });
     this.player = {}; this.board(boat);
     this.heli = { obj: B.helicopter(), s: 60, d: 0, bank: 0 }; scene.add(this.heli.obj);
-    this.pool = { cop: [], officer: [], debris: [] };
+    this.pool = { cop: [], officer: [] };
     this.offGeo = B.officerGeo();
     this.cops = []; this.props = []; this.wrecks = []; this.bodies = []; this.flash = 0; this.shake = 0; this.hurt = 0;
     this.mode = 'menu'; this.time = 0; this.play = 'chase'; this.esc = new Escape(this); this.fleeing = false; // the escape has rules of its own; everything else shares the open canal
@@ -31,10 +31,21 @@ export class Game {
     const p = this.player, o = takeOut(id); if (p.obj) { this.scene.remove(p.obj); o.position.copy(p.obj.position); o.rotation.copy(p.obj.rotation); }
     p.obj = o; p.spec = o.userData.spec; o.rotation.order = 'YXZ'; o.visible = true; o.userData.body.userData.mats.u.uChar.value = 0; this.scene.add(o);
   }
-  take(kind, make) { const o = this.pool[kind].pop() || make(); o.visible = true; o.userData.gone = false; if (o.userData.body) this.mend(o); o.rotation.order = 'YXZ'; this.scene.add(o); return o; }
+  // Everything a run can throw at you, built and shown to the graphics card once while the loading screen is still up,
+  // so that nothing has to be made in the middle of a chase. Yields after every piece; what it leaves in `shown` wants drawing.
+  *stock(shown) {
+    const show = (o, home) => { o.traverse(q => { if (q.isMesh && q.frustumCulled) { q.frustumCulled = false; q.userData.culled = true; } }); o.visible = true; this.scene.add(o); shown.push([o, home]); };
+    for (const [key, make] of wares()) { const o = make(); show(o, this.esc.pool[key] ||= []); yield; }
+    for (let k = 0; k < 3; k++) { show(B.policeBoat(), this.pool.cop); yield; }
+    for (let k = 0; k < 2; k++) show(solidMesh(this.offGeo), this.pool.officer); yield;
+    for (let v = 0; v < 4; v++) for (let k = 0; k < 3; k++) show(solidMesh(B.debrisGeo(v)), this.pool['bit' + v] ||= []); yield;
+    for (const f of [B.crateGeo, () => B.buoyGeo(true), () => B.buoyGeo(false), () => B.swimmerGeo(0), () => B.swimmerGeo(1)]) { show(solidMesh(f()), null); yield; }
+  }
+  unshow(shown) { for (const [o, home] of shown) { o.traverse(q => { if (q.userData.culled) { q.frustumCulled = true; delete q.userData.culled; } }); if (home) { this.scene.remove(o); home.push(o); } else this.kill(o); } shown.length = 0; }
+  take(kind, make) { const o = (this.pool[kind] ||= []).pop() || make(); o.visible = true; o.userData.gone = false; if (o.userData.body) this.mend(o); o.rotation.order = 'YXZ'; this.scene.add(o); return o; }
   kill(o) { this.scene.remove(o); const m = o.userData.mats; if (m) { m.main.dispose(); m.low.dispose(); m.depth.dispose(); } }
   toss(q) { q.pool ? this.give(q.pool, q.obj) : this.kill(q.obj); }
-  give(kind, o) { this.scene.remove(o); this.pool[kind].push(o); }
+  give(kind, o) { this.scene.remove(o); (this.pool[kind] ||= []).push(o); }
 
   reset(menu = false) {
     for (const c of this.cops) this.give('cop', c.obj); this.event?.end(); this.event = null; for (const p of this.props) this.toss(p); for (const w of this.wrecks) if (w.pool) this.give(w.pool, w.obj); for (const b of this.bodies) b.pool ? this.give(b.pool, b.obj) : this.kill(b.obj);
@@ -271,7 +282,7 @@ export class Game {
     const w = { obj: c.obj, pool: 'cop', x: c.x, y: Math.max(.6, c.y + .5), z: c.z, vx: fx * c.vs * .72 + rx * c.vd * .3, vy: rnd(6.5, 10), vz: fz * c.vs * .72 + rz * c.vd * .3, ax: rnd(2, 5) * (R() < .7 ? 1 : -1), ay: rnd(-2.5, 2.5), az: rnd(3, 6) * Math.sign(-c.vd || 1), t: 0, wet: 0, s: c.s };
     w.obj.userData.gone = true; w.obj.userData.body.userData.mats.u.uChar.value = .72; this.wrecks.push(w); this.boom(c.x, 1.0, c.z, 1.15, fx * c.vs * .5, fz * c.vs * .5);
     for (let k = 0; k < 2; k++) { const o = this.take('officer', () => solidMesh(this.offGeo)); this.bodies.push({ obj: o, pool: 'officer', x: c.x + rx * (k ? 1 : -1), y: 2.2, z: c.z + rz * (k ? 1 : -1), vx: fx * c.vs * .55 + rx * (k ? 5 : -5), vy: rnd(8, 12), vz: fz * c.vs * .55 + rz * (k ? 5 : -5), ax: rnd(-6, 6), ay: rnd(-3, 3), az: rnd(-4, 4), t: 0, float: true }); }
-    for (let k = 0; k < 9; k++) { const v = k % 4; const o = solidMesh(B.debrisGeo(v)); o.rotation.order = 'YXZ'; this.scene.add(o); this.bodies.push({ obj: o, pool: null, x: c.x, y: 1.2, z: c.z, vx: fx * c.vs * .5 + rnd(-9, 9), vy: rnd(5, 15), vz: fz * c.vs * .5 + rnd(-9, 9), ax: rnd(-9, 9), ay: rnd(-9, 9), az: rnd(-9, 9), t: 0 }); }
+    for (let k = 0; k < 9; k++) { const v = k % 4; const o = this.take('bit' + v, () => solidMesh(B.debrisGeo(v))); this.bodies.push({ obj: o, pool: 'bit' + v, x: c.x, y: 1.2, z: c.z, vx: fx * c.vs * .5 + rnd(-9, 9), vy: rnd(5, 15), vz: fz * c.vs * .5 + rnd(-9, 9), ax: rnd(-9, 9), ay: rnd(-9, 9), az: rnd(-9, 9), t: 0 }); }
     if (this.mode === 'run' && near) {
       this.takedowns++; this.addBoost(35); p.hull = Math.min(100, p.hull + 6 * p.spec.hurt); const text = { wall: 'Affondato!', ram: 'Affondato!', boost: 'Speronato!', stomp: 'Dal cielo!', traffic: 'Che botto!', mine: 'Fuoco amico!' }[how]; this.award(how === 'stomp' ? 2500 : how === 'boost' ? 1500 : 1000, text, true);
       this.focus = { w, t: 1.25 }; if (!this.cine) this.setSlow(.38, .95); p.safe = Math.max(p.safe, 1.1); this.heatXP++; const need = 1 + this.heat; if (this.heatXP >= need && this.heat < 5) { this.heat++; this.heatXP = 0; this.hud.heat(this.heat); this.audio.alarm(); }
@@ -285,7 +296,7 @@ export class Game {
   sinkPlayer() {
     const p = this.player; p.dead = true; this.endT = 0; this.boom(p.x, 1.2, p.z, 1.4, Math.sin(p.th) * 10, -Math.cos(p.th) * 10); this.setSlow(.4, 1.6); this.cine = null; this.audio.engineOff(); p.obj.userData.body.userData.mats.u.uChar.value = .55;
     this.wrecks.push({ obj: p.obj, pool: null, player: true, x: p.x, y: .8, z: p.z, vx: Math.sin(p.th) * p.v * .55, vy: 8.5, vz: -Math.cos(p.th) * p.v * .55, ax: 2.4, ay: 1.0, az: 3.2, t: 0, wet: 0, s: p.s });
-    for (let k = 0; k < 10; k++) { const o = solidMesh(B.debrisGeo(k % 2 ? 3 : 2)); o.rotation.order = 'YXZ'; this.scene.add(o); this.bodies.push({ obj: o, pool: null, x: p.x, y: 1.2, z: p.z, vx: rnd(-9, 9) + Math.sin(p.th) * 10, vy: rnd(5, 14), vz: rnd(-9, 9) - Math.cos(p.th) * 10, ax: rnd(-9, 9), ay: rnd(-9, 9), az: rnd(-9, 9), t: 0 }); }
+    for (let k = 0; k < 10; k++) { const v = k % 2 ? 3 : 2, o = this.take('bit' + v, () => solidMesh(B.debrisGeo(v))); this.bodies.push({ obj: o, pool: 'bit' + v, x: p.x, y: 1.2, z: p.z, vx: rnd(-9, 9) + Math.sin(p.th) * 10, vy: rnd(5, 14), vz: rnd(-9, 9) - Math.cos(p.th) * 10, ax: rnd(-9, 9), ay: rnd(-9, 9), az: rnd(-9, 9), t: 0 }); }
   }
 
   // ---------------------------------------------------------------- traffic, pickups, mines

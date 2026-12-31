@@ -129,7 +129,7 @@ export class Water {
           vec4 f0=FT(sp_*vec2(.034,.052)+.6,vec2(.034,.052),Xs,Ys); float gap=clamp(f0.b*.75+f0.r*.7+(f1.b-.5)*.5,0.,1.); float fm=raw*mix(.52,1.12,smoothstep(.22,.78,gap))+edge_; float lace=max(f1.r*.85,f2.r*.78), froth=f3.r*.55+f3.g*.45, mott=f1.b*.55+f2.b*.45; float pat=lace*.42+mott*.58+(froth-.5)*.30;
           float th=1.04-fm*.64; foam=smoothstep(th-.05,th+.15,pat)*smoothstep(.03,.2,fm); foam=max(foam,smoothstep(1.00,1.36,fm)*smoothstep(.10,.62,pat+froth*.25)*(.45+.55*froth)); float wash=smoothstep(.02,.9,fm)*.30*(1.-foam); // a veil of fine bubbles between the strings
           vec3 fN=normalize(vec3(-slope.x*2.4-(f3.r-.5)*.8-(f2.r-.5)*.5,1.,-slope.y*2.4-(f3.g-.5)*.8)); float fl=max(0.,dot(fN,uSunDir));
-          vec3 fc=vec3(.84,.88,.88)*(SUNC*sh*fl*.27+amb*.52)*(.50+.55*froth+.25*mott); c=mix(c,uGlow*1.5*(amb*.35+sunIn*.24)+refl*.15,wash); c=mix(c,fc,foam*.96); }
+          vec3 fc=vec3(.84,.88,.88)*(SUNC*sh*fl*.27+amb*.52)*(.50+.55*froth+.25*mott)*mix(1.,.66+.52*smoothstep(.18,.72,f1.b*.6+f0.r*.7),smoothstep(.9,1.25,fm)); c=mix(c,uGlow*1.5*(amb*.35+sunIn*.24)+refl*.15,wash); c=mix(c,fc,foam*.96); }
           vec3 PL=pointLights(vW,N); vec3 PF=PL-lamps(vW,N); c+=PL*(foam*.55+.012)+PF*(.023+pow(1.-nv,2.)*.12);
           o=vec4(min(haze(c,vW),vec3(40.)),vDepth);
         }`,

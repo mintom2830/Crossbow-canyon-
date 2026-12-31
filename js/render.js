@@ -20,20 +20,26 @@ export class Pipeline {
     this.blurU = {
       tS: { value: null }, tB: { value: null }, uInvP: { value: new THREE.Matrix4() }, uCamM: { value: new THREE.Matrix4() }, uPrev: { value: new THREE.Matrix4() }, uAmt: { value: 1 }, uAsp: { value: 1 },
       uTime: U.uTime, uFlash: { value: 0 }, uDes: { value: 0 }, uHurt: { value: 0 }, uFocus: { value: 0 },
-      tO: { value: null }, uAoK: { value: 0 }, uGrade: { value: new THREE.Vector4(.66, .96, .04, .07) }, uCast: { value: new THREE.Vector3(1, 1, 1) },
+      tO: { value: null }, uPx: { value: new THREE.Vector2() }, uCrisp: { value: .8 }, uAoK: { value: 0 }, uGrade: { value: new THREE.Vector4(.66, .96, .04, .07) }, uCast: { value: new THREE.Vector3(1, 1, 1) },
     };
     this.final = fsMaterial(/* glsl */`
-      uniform sampler2D tS, tB, tO; uniform vec4 uGrade; uniform vec3 uCast; uniform float uAoK; uniform mat4 uInvP, uCamM, uPrev; uniform float uAmt, uAsp, uTime, uFlash, uDes, uHurt, uFocus;
+      uniform sampler2D tS, tB, tO; uniform vec4 uGrade; uniform vec3 uCast; uniform vec2 uPx; uniform float uAoK, uCrisp; uniform mat4 uInvP, uCamM, uPrev; uniform float uAmt, uAsp, uTime, uFlash, uDes, uHurt, uFocus;
       vec3 aces(vec3 x){ return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
       // filmic shoulder on the luminance, with only part of the per-channel bleaching: keeps plaster from turning neon
       vec3 film(vec3 x){ float l=max(dot(x,vec3(.2126,.7152,.0722)),1e-4); vec3 a=aces(x); float t=aces(vec3(l)).r; vec3 b=x*(t/l); b=min(b,vec3(1.)+(b-1.)*.0); return mix(a,b,.35); }
       float hs(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
+      vec3 sq(vec3 c){ return c/(1.+max(c.r,max(c.g,c.b))); }
+      // The scene is painted smaller than the screen. Enlarging it alone would look soft, so each pixel is pushed away from its
+      // neighbours: a lot where the picture is flat, little where an edge is already strong, and never past what surrounds it.
+      vec3 crisp(vec3 c){ vec3 e=sq(c), a=sq(texture(tS,vUv+vec2(uPx.x,0.)).rgb), b=sq(texture(tS,vUv-vec2(uPx.x,0.)).rgb), d=sq(texture(tS,vUv+vec2(0.,uPx.y)).rgb), f=sq(texture(tS,vUv-vec2(0.,uPx.y)).rgb);
+        vec3 mn=min(e,min(min(a,b),min(d,f))), mx=max(e,max(max(a,b),max(d,f))); vec3 k=sqrt(clamp(min(mn,1.-mx)/max(mx,1e-3),0.,1.)); float w=-max(k.g,(k.r+k.b)*.5)*uCrisp*.2;
+        vec3 q=(e+(a+b+d+f)*w)/(1.+4.*w); vec3 pad=(mx-mn)*.10; q=clamp(q,max(mn-pad,0.),min(mx+pad,.985)); return q/(1.-max(q.r,max(q.g,q.b))); }
       void main(){
-        vec4 c0=texture(tS,vUv); vec3 col=c0.rgb;
+        vec4 c0=texture(tS,vUv); vec3 col=uCrisp>0.?crisp(c0.rgb):c0.rgb;
         if(c0.a>0. && uAmt>0.){
           float z=min(c0.a,900.); vec4 v=uInvP*vec4(vUv*2.-1.,1.,1.); vec3 vp=v.xyz/v.w; vp*=z/-vp.z; vec4 w=uCamM*vec4(vp,1.); vec4 q=uPrev*w; vec2 pu=q.xy/max(q.w,1e-3)*.5+.5;
           vec2 rim=(vUv-vec2(.5,.45))*vec2(uAsp*.62,1.); vec2 vel=(vUv-pu)*uAmt*smoothstep(.10,.75,length(rim)); float l=length(vel*vec2(uAsp,1.)); float mx=.050; if(l>mx) vel*=mx/l;
-          if(l>.0012){ float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5; vec3 s=c0.rgb; float n=1.;
+          if(l>.0024){ float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5; vec3 s=c0.rgb; float n=1.;
             for(int i=0;i<BL;i++){ float t=(float(i)+.5+j)/float(BL)-.5; vec4 k=texture(tS,vUv+vel*t); float ok=step(0.,k.a); s+=k.rgb*ok; n+=ok; } col=s/n; }
         }
         if(uAoK>0.&&c0.a<880.){ float oc=texture(tO,vUv).r; col*=mix(1.,oc,uAoK*smoothstep(260.,60.,abs(c0.a))); }
@@ -75,7 +81,7 @@ export class Pipeline {
     this.w = w; this.h = h;
     for (const t of [this.main, this.refl, this.ao0, this.ao1, ...(this.mips || [])]) t?.dispose();
     const hw = Math.max(2, w >> 1), hh = Math.max(2, h >> 1); [this.ao0, this.ao1] = [0, 1].map(() => makeRT(hw, hh, { type: THREE.UnsignedByteType }));
-    this.main = makeRT(w, h, { depthBuffer: true, samples: this.q.msaa });
+    this.main = makeRT(w, h, { depthBuffer: true, samples: this.q.msaa }); this.blurU.uPx.value.set(1 / w, 1 / h);
     const k = this.q.refl; this.refl = makeRT(Math.max(64, Math.round(w * k)), Math.max(64, Math.round(h * k)), { depthBuffer: true });
     this.mips = []; let a = w, b = h; for (let i = 0; i < 5; i++) { a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); this.mips.push(makeRT(a, b)); }
     this.hasPrev = false;

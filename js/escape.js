@@ -17,15 +17,15 @@ const size = (len, hw, yaw = 0) => { const c = Math.abs(Math.cos(yaw)), n = Math
 // lo..hi is the height it fills; soft things break and cost a stumble, the rest stop a boat dead; barriers come by the unit
 const KIND = {
   boom: { geo: B.boomGeo, unit: 4.1, len: .7, lo: -1, hi: .82, soft: 1 },
-  gate: { geo: B.gateGeo, unit: 1, len: .4, lo: 1.35, hi: 4, soft: 1, still: 1 },
-  row: { geo: v => B.rowGeo(v % 4), hw: .8, len: 4.5, lo: -1, hi: .8, soft: 1, wob: .1 },
+  gate: { geo: v => B.gateGeo(v * 2), unit: 2, len: .4, lo: 1.35, hi: 4, soft: 1, still: 1 },
+  row: { geo: B.rowGeo, n: 4, hw: .8, len: 4.5, lo: -1, hi: .8, soft: 1, wob: .1 },
   mine: { geo: B.mineGeo, hw: .55, len: 1.0, lo: -1, hi: .85, soft: 1 },
-  gondola: { geo: v => B.gondolaGeo(v % 2), hw: .75, len: 9.4, lo: -1, hi: 2.4, soft: 1, wob: .08 },
-  sampan: { geo: v => B.sampanGeo(v % 4), hw: .8, len: 6, lo: -1, hi: 2.2, soft: 1, wob: .1 },
-  barge: { geo: v => B.bargeGeo(v % 3), hw: 1.35, len: 9.0, lo: -1, hi: 1.7, wob: .05 },
+  gondola: { geo: B.gondolaGeo, n: 2, hw: .75, len: 9.4, lo: -1, hi: 2.4, soft: 1, wob: .08 },
+  sampan: { geo: B.sampanGeo, n: 4, hw: .8, len: 6, lo: -1, hi: 2.2, soft: 1, wob: .1 },
+  barge: { geo: B.bargeGeo, n: 3, hw: 1.35, len: 9.0, lo: -1, hi: 1.7, wob: .05 },
   taxi: { geo: B.taxiGeo, hw: 1.15, len: 8.2, lo: -1, hi: 1.9, wob: .04 },
-  rock: { geo: v => B.boulderGeo(v % 2), hw: 1.7, len: 3.4, lo: -1, hi: 2, scale: 1.75, still: 1 },
-  bus: { geo: v => B.busGeo(v % 3), hw: B.BUS.hw, len: B.BUS.len, lo: -1, hi: B.BUS.h, deck: B.BUS.h, still: .35 },
+  rock: { geo: B.boulderGeo, n: 2, hw: 1.7, len: 3.4, lo: -1, hi: 2, scale: 1.75, still: 1 },
+  bus: { geo: B.busGeo, n: 3, hw: B.BUS.hw, len: B.BUS.len, lo: -1, hi: B.BUS.h, deck: B.BUS.h, still: .35 },
   slip: { geo: () => B.rampGeo(11, 2.3, 3.0), hw: 2.3, len: 11, h: 3.0, ramp: 1, still: 1 },
   leap: { geo: () => B.rampGeo(17, 2.7, 3.1), hw: 2.7, len: 17, h: 3.1, ramp: 1, leap: 1, still: 1 },
   police: { make: () => B.policeBoat(), hw: 1.15, len: 7.4, lo: -1, hi: 2.4, wob: 0 },
@@ -34,6 +34,9 @@ const KIND = {
 export const POWER = { magnet: { name: 'Magnet', t: 11, say: 'Coins fly to you' }, star: { name: 'Double score', t: 13, say: 'Everything counts twice' }, ring: { name: 'Life ring', t: 0, say: 'Saves you from one crash' }, jet: { name: 'Prosecco power', t: 5.5, say: 'Smash through everything' } };
 // three small jobs at a time; finish them and every metre is worth more from then on
 const JOBS = [['coins', n => `Collect ${n} coins`, [40, 90, 160, 260, 400]], ['hops', n => `Hop over ${n} barriers`, [5, 10, 18, 28, 40]], ['dist', n => `Get ${n} metres away`, [600, 1200, 2000, 3000, 4500]], ['ducks', n => `Duck under ${n} beams`, [4, 9, 15, 24, 35]], ['roofs', n => `Drive over ${n} water buses`, [2, 5, 9, 14, 22]], ['powers', n => `Grab ${n} power-ups`, [2, 4, 7, 10, 14]], ['leaps', n => n > 1 ? `Jump over ${n} bridges` : 'Jump over a bridge', [1, 2, 3, 5, 7]], ['clean', n => `Go ${n} metres without a hit`, [400, 800, 1300, 2000, 3000]], ['near', n => `Slip past ${n} boats at the last moment`, [3, 6, 10, 16, 24]]];
+
+// one of everything, so nothing has to be built while the police are watching
+export const wares = () => Object.entries(KIND).filter(e => !e[1].make).flatMap(([kind, K]) => Array.from({ length: K.unit ? Math.ceil(27 / K.unit) : K.n || 1 }, (_, i) => { const v = K.unit ? i + 1 : i; return [kind + v, () => solidMesh(K.geo(v))]; }));
 
 export class Escape {
   constructor(g) { this.g = g; this.items = []; this.pool = {}; this.coins = new Coins(g.scene, g.track); this.bank = keep.num('coins'); this.level = keep.num('jobs'); this.done = keep.get('jobsdone', '000').split('').map(Number); this.trail = Array.from({ length: 64 }, () => [0, 0]); }
@@ -52,7 +55,7 @@ export class Escape {
   // ---------------------------------------------------------------- laying out the canal
   // s is the near end, except for pick-ups; yaw turns a thing across the canal, and ex, ed say how much of it that takes up
   put(kind, d, s, o = {}) {
-    const K = KIND[kind], T = this.g.city.town, v = o.v ?? (kind === 'rock' ? +(T.rocks === 'ice') : this.r.int(0, 11)), key = K.make ? kind : kind + v, obj = this.pool[key]?.pop() || (K.make ? K.make() : solidMesh(K.geo(v)));
+    const K = KIND[kind], T = this.g.city.town, v = o.v ?? (kind === 'rock' ? +(T.rocks === 'ice') : this.r.int(0, 11) % (K.n || 1)), key = K.make ? kind : kind + v, obj = this.pool[key]?.pop() || (K.make ? K.make() : solidMesh(K.geo(v)));
     obj.rotation.order = 'YXZ'; obj.visible = true; obj.rotation.set(0, 0, 0); obj.scale.setScalar(K.scale || 1); obj.scale.x *= o.sx || 1; this.g.scene.add(obj); const q = { kind, K, key, obj, len: K.len || 1.6, hw: K.hw || .8, d, y: 0, yaw: 0, ph: R() * 6, run: 0, ...o }; [q.ex, q.ed] = size(q.len, q.hw, q.yaw); q.s = q.s0 = s + (K.pick ? 0 : q.ex); this.items.push(q); return q;
   }
   // a barrier from one place across the canal to another, made to measure

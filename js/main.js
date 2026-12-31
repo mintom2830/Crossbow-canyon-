@@ -27,7 +27,7 @@ const nextFrame = () => new Promise(r => setTimeout(r, 0));
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const coarse = matchMedia('(pointer: coarse)').matches, small = coarse || Math.min(screen.width, screen.height) < 700;
 const Q = small
-  ? { fine: 1, tex: 512, sky: 2048, shadow: 1536, shadowFar: 1536, sim: 384, fanA: 116, fanR: 130, refl: .42, msaa: 2, blur: 8, ao: 6, env: 96, envEvery: 2, crowd: 72, crowdHi: 5, crowdNear: 9, crowdTex: 256, max: 900, pixels: 1.15e6 }
+  ? { fine: 1, tex: 512, sky: 2048, shadow: 1536, shadowFar: 1536, sim: 384, fanA: 116, fanR: 130, refl: .42, msaa: 2, blur: 8, ao: 6, env: 96, envEvery: 2, crowd: 72, crowdHi: 5, crowdNear: 9, crowdTex: 256, max: 900, pixels: 1.35e6 }
   : { fine: 2, tex: 1024, sky: 4096, shadow: 2048, shadowFar: 2048, sim: 512, fanA: 160, fanR: 180, refl: .5, msaa: 4, blur: 11, ao: 10, env: 160, envEvery: 1, crowd: 150, crowdHi: 16, crowdNear: 20, crowdTex: 512, max: 1500, pixels: 2.3e6 };
 
 if (small) { LOD.police = .5; LOD.traffic = .56; }
@@ -63,17 +63,18 @@ async function boot() {
   const game = new Game(scene, track, city, water, fx, audio, hud, FLEET[berth].id);
 
   Object.assign(game, { weather, map: place, relight() { lightUp(place, water, pipe); weather.set(place.weather); } });
-  let scale = 1, paused = false, W = 0, H = 0; const opts = { gfx: keep.get('graphics', 'auto'), blur: keep.get('blur', calm ? '0' : '1') === '1', shake: keep.get('shake', calm ? '0' : '1') === '1', fps: keep.get('fps', '0') === '1' }; if (opts.gfx !== 'auto' && !LEVELS[opts.gfx]) opts.gfx = 'auto'; rig.calm = !opts.shake;
+  let scale = 1, paused = false, W = 0, H = 0; const opts = { gfx: keep.get('graphics', 'auto'), blur: keep.get('blur', '0') === '1', shake: keep.get('shake', calm ? '0' : '1') === '1', fps: keep.get('fps', '0') === '1' }; if (opts.gfx !== 'auto' && !LEVELS[opts.gfx]) opts.gfx = 'auto'; rig.calm = !opts.shake;
   const resize = () => {
     const w = Math.max(2, innerWidth), h = Math.max(2, innerHeight), pr = Math.min(devicePixelRatio || 1, 2), k = Math.min(pr, Math.sqrt(Q.pixels / (w * h))) * scale;
-    W = Math.max(2, Math.round(w * k)); H = Math.max(2, Math.round(h * k)); renderer.setSize(W, H, false); pipe.resize(W, H); rig.cam.aspect = w / h; if (game) game.narrow = w / h < 1; rig.cam.updateProjectionMatrix();
+    W = Math.max(2, Math.round(w * k)); H = Math.max(2, Math.round(h * k)); const out = Math.max(k, Math.min(devicePixelRatio || 1, 3, Math.sqrt(Q.out * scale / (w * h)))); // the last pass sharpens at (nearly) the screen's own resolution
+    renderer.setSize(Math.round(w * out), Math.round(h * out), false); pipe.resize(W, H); rig.cam.aspect = w / h; if (game) game.narrow = w / h < 1; rig.cam.updateProjectionMatrix();
   };
   resize(); let rt = 0; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(resize, 120); });
 
   const near = new THREE.Vector3(), far = new THREE.Vector3(), ball = new THREE.Vector3(), o = {};
   function tick(dt, draw = true) {
     const sim = game.update(dt, input.read()), p = game.player; const cut = rig.update(game, dt, sim) || game.cut, c = rig.cam; c.updateMatrixWorld();
-    city.update(p.s, dt, small ? 2.5 : 4);
+    city.update(p.s, dt, small ? 1 : 2.5);
     const cine = game.cine?.live && p.air, ahead = game.mode === 'menu' ? 4 : cine ? 8 : 30; track.at(p.s + ahead, 0, o); water.u.uBank.value.set(track.base(p.s + 12), 0, 0, 0); { const k = track.at(p.s + 12, 0, {}); water.u.uBank.value.set(track.base(p.s + 12), k.x, k.z, k.th); } water.update(sim, o.x, o.z, game.wakes); fx.near.value = cine ? 9 : 3.2; fx.update(sim, c); weather.update(sim, c, cut); crowd.update(sim, c, game, cut);
     if (draw) {
       track.at(p.s + (cine ? 6 : game.mode === 'menu' ? 2 : 17), 0, o); near.set(o.x, 3 + (cine ? p.y * .5 : 0), o.z); track.at(p.s + 125, 0, o); far.set(o.x, 0, o.z);
@@ -84,6 +85,7 @@ async function boot() {
   }
 
   // Compile everything once behind the loading screen, including effects not yet seen.
+  await say('Calling the police'); { const shown = [], it = game.stock(shown); let t0 = performance.now(); while (!it.next().done) { if (shown.length > 9) { tick(1 / 60); game.unshow(shown); } if (performance.now() - t0 > 60) { await nextFrame(); t0 = performance.now(); } } tick(1 / 60); game.unshow(shown); }
   await say('Warming up'); fx.explode(0, -50, 0, .2); for (let i = 0; i < 3; i++) { tick(1 / 60); await nextFrame(); }
 
   // graphics: a level sets the ceiling, and on Automatic the governor trims below it when frames run long
@@ -91,7 +93,7 @@ async function boot() {
   const trim = l => { const t = STEPS[l], sh = n => Math.round(n * (t.shadow || 1) / 256) * 256; scale = t.scale; city.ahead = Math.min(t.ahead || 9, full.ahead); Q.refl = full.refl * (t.refl || 1); Q.msaa = t.msaa ?? full.msaa; Q.envEvery = full.envEvery * (t.env || 1); Q.lite = t.lite || 0; Q.noAo = !full.ao || t.ao === 0; Q.plain = full.plain || !!t.plain; crowd.max = Math.round(Math.min(slots, full.crowd) * (t.crowd || 1)); pipe.shadowSize(sh(full.shadow), sh(full.shadowFar)); resize(); if (opts.gfx === 'auto') keep.set('auto', l); };
   // what this device settled on last time is where it starts now
   const memory = navigator.deviceMemory || 8, gov = new Governor(trim, clamp(keep.num('auto', small && memory <= 2 ? 4 : small && memory <= 4 ? 2 : 0), 0, STEPS.length - 1)); gov.target = grid;
-  const graphics = name => { opts.gfx = name; full = LEVELS[name] || auto; Q.pixels = full.pixels; Q.fine = full.fine; crowd.hiMax = full.crowdHi; crowd.near = full.crowdNear; gov.off = name !== 'auto'; gov.trial = null; gov.done = false; gov.good = gov.ups = 0; gov.level = gov.off ? 0 : keep.num('auto', gov.level); gov.rest(1500); trim(gov.level); };
+  const graphics = name => { opts.gfx = name; full = LEVELS[name] || auto; Q.pixels = full.pixels; Q.out = Math.max(full.pixels, small ? 2.1e6 : 3.8e6); Q.fine = full.fine; crowd.hiMax = full.crowdHi; crowd.near = full.crowdNear; gov.off = name !== 'auto'; gov.trial = null; gov.done = false; gov.good = gov.ups = 0; gov.level = gov.off ? 0 : keep.num('auto', gov.level); gov.rest(1500); trim(gov.level); };
   graphics(opts.gfx);
   let fpsN = 0, fpsT = 0; const fpsEl = $('fps'), clock = ms => { if (!opts.fps) return; fpsN++; fpsT += ms; if (fpsT > 500) { fpsEl.textContent = `${Math.round(fpsN * 1000 / fpsT)} fps`; fpsN = fpsT = 0; } };
   let last = performance.now();

@@ -1,14 +1,15 @@
 // Trades detail for smoothness, but only when it helps. Every step lightens all kinds of load at once, pixels, triangles
 // and passes, because one phone runs out of one and the next of another. A phone in low-power mode is held at 30 fps
 // however little it draws: if even a big step wins no time, everything goes back to how it was.
-export const STEPS = [
+export const STEPS = [ // what nobody misses goes first; sharpness is given up last
   { scale: 1 },
-  { scale: .88, lite: 1, env: 2 },
-  { scale: .78, lite: 1, env: 2, refl: .8, shadow: .75 },
-  { scale: .70, lite: 2, env: 4, refl: .7, shadow: .67, ahead: 5, ao: 0 },
-  { scale: .62, lite: 2, env: 4, refl: .65, shadow: .67, ahead: 5, ao: 0, plain: true, crowd: .7 },
-  { scale: .54, lite: 3, env: 6, refl: .6, shadow: .5, ahead: 4, ao: 0, plain: true, crowd: .5, msaa: 0 },
-  { scale: .46, lite: 3, env: 8, refl: .55, shadow: .5, ahead: 4, ao: 0, plain: true, crowd: .35, msaa: 0 },
+  { scale: .95, lite: 1, env: 2, refl: .8, shadow: .75 },
+  { scale: .90, lite: 2, env: 4, refl: .7, shadow: .67, ahead: 5, ao: 0 },
+  { scale: .84, lite: 2, env: 4, refl: .6, shadow: .67, ahead: 5, ao: 0, plain: true, crowd: .7 },
+  { scale: .76, lite: 3, env: 6, refl: .55, shadow: .5, ahead: 4, ao: 0, plain: true, crowd: .55 },
+  { scale: .67, lite: 3, env: 6, refl: .5, shadow: .5, ahead: 4, ao: 0, plain: true, crowd: .45 },
+  { scale: .58, lite: 3, env: 8, refl: .5, shadow: .5, ahead: 4, ao: 0, plain: true, crowd: .35 },
+  { scale: .50, lite: 3, env: 8, refl: .5, shadow: .5, ahead: 4, ao: 0, plain: true, crowd: .3, msaa: 0 },
 ];
 const LAST = STEPS.length - 1;
 export class Governor {
@@ -32,8 +33,8 @@ export class Governor {
 
 // The graphics menu. Automatic starts from what suits the device and lets the governor trim it; the others are fixed.
 export const LEVELS = {
-  low: { fine: 0, pixels: .72e6, refl: .28, msaa: 0, envEvery: 4, shadow: 1024, shadowFar: 1024, ao: 0, plain: true, ahead: 5, crowd: 40, crowdHi: 3, crowdNear: 6 },
-  medium: { fine: 1, pixels: 1.15e6, refl: .42, msaa: 2, envEvery: 2, shadow: 1536, shadowFar: 1536, ao: 1, plain: false, ahead: 6, crowd: 72, crowdHi: 6, crowdNear: 9 },
+  low: { fine: 0, pixels: .85e6, refl: .28, msaa: 0, envEvery: 4, shadow: 1024, shadowFar: 1024, ao: 0, plain: true, ahead: 5, crowd: 40, crowdHi: 3, crowdNear: 6 },
+  medium: { fine: 1, pixels: 1.35e6, refl: .42, msaa: 2, envEvery: 2, shadow: 1536, shadowFar: 1536, ao: 1, plain: false, ahead: 6, crowd: 72, crowdHi: 6, crowdNear: 9 },
   high: { fine: 2, pixels: 2.3e6, refl: .5, msaa: 4, envEvery: 1, shadow: 2048, shadowFar: 2048, ao: 1, plain: false, ahead: 7, crowd: 150, crowdHi: 16, crowdNear: 20 },
   ultra: { fine: 3, pixels: 5.2e6, refl: .75, msaa: 4, envEvery: 1, shadow: 4096, shadowFar: 3072, ao: 1, plain: false, ahead: 9, crowd: 150, crowdHi: 26, crowdNear: 30 },
 };
