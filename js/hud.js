@@ -33,6 +33,11 @@ export class Hud {
     while (c.children.length > 1) c.firstChild.remove(); c.append(d); setTimeout(() => d.remove(), big ? 1700 : 1200);
   }
   hurt() { const h = $('hull'); h.classList.remove('jolt'); void h.offsetWidth; h.classList.add('jolt'); }
+  boat(b, dir) {
+    const n = $('bname'); n.textContent = b.name; n.className = ''; if (dir) { void n.offsetWidth; n.className = dir < 0 ? 'in back' : 'in'; }
+    const k = document.createElement('b'); k.textContent = b.kind + '.'; $('bnote').replaceChildren(k, ' ' + b.note);
+    $('traits').replaceChildren(...[['Speed', b.speed], ['Steering', b.steer], ['Strength', b.tough]].map(([t, v]) => { const d = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = t; dd.setAttribute('role', 'img'); dd.setAttribute('aria-label', `${v} of 5`); for (let i = 0; i < 5; i++) { const p = document.createElement('i'); if (i < v) p.className = 'on'; dd.append(p); } d.append(dt, dd); return d; }));
+  }
   screen(name) { document.body.dataset.screen = name; }
   begin() { this.screen('run'); this.heat(1); $('calls').textContent = ''; this.last = {}; }
   frame(g, knots) {

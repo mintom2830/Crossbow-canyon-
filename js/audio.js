@@ -36,8 +36,8 @@ export class Sound {
   pause(p) { if (this.master) this.master.gain.setTargetAtTime(p || !this.on ? 0 : .9, this.ctx.currentTime, .06); }
   frame(g) {
     const c = this.ctx; if (!c || c.state !== 'running') return; const t = c.currentTime, p = g.player, k = clamp(p.v / 45), slow = .45 + .55 * g.slow, live = g.mode === 'run' && !p.dead, amp = p.dead ? 0 : live ? 1 : .35;
-    const wob = 1 + .02 * Math.sin(g.time * 21), rev = (p.air ? 1.32 : 1) * (p.boosting ? 1.16 : 1); for (const o of this.osc) o.frequency.setTargetAtTime((44 + 62 * k) * rev * slow * o.m * wob, t, .05);
-    this.engF.frequency.setTargetAtTime((320 + 900 * k + (p.boosting ? 800 : 0)) * slow, t, .08); this.eng.gain.setTargetAtTime(amp * (.10 + .07 * k), t, .08);
+    const [E0, E1, Ew, Er] = p.spec.eng, wob = 1 + Ew * Math.sin(g.time * Er), rev = (p.air ? 1.32 : 1) * (p.boosting ? 1.16 : 1); for (const o of this.osc) o.frequency.setTargetAtTime((E0 + E1 * k) * rev * slow * o.m * wob, t, .05);
+    this.engF.frequency.setTargetAtTime((250 + E0 * 2 + (680 + E1 * 3.5) * k + (p.boosting ? 800 : 0)) * slow, t, .08); this.eng.gain.setTargetAtTime(amp * (.10 + .07 * k), t, .08);
     this.water.g.gain.setTargetAtTime(p.air ? .01 : amp * (.05 + .13 * k), t, .1); this.water.f.frequency.setTargetAtTime((600 + 900 * k + Math.abs(p.steer) * 500) * slow, t, .1); this.wind.g.gain.setTargetAtTime(p.air ? .10 : .012 * k, t, .15);
     this.rotor.g.gain.setTargetAtTime(.16 * (live ? 1 : .5), t, .3); this.rotorL.gain.setTargetAtTime(.15 * (live ? 1 : .5), t, .3);
     const near = clamp(1 - g.copGap / 70); this.sir.frequency.setTargetAtTime((Math.floor(g.time * 1.9) % 2 ? 466 : 622) * slow, t, .012); this.sirG.gain.setTargetAtTime(live ? .045 * near * near + .004 : 0, t, .1);

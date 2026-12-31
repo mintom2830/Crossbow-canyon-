@@ -8,9 +8,9 @@ export const F = { FRONT, BACK, LEFT, RIGHT, TOP, BOTTOM, ALL: 63, NOBACK: 61, N
 export const ANIM = { NONE: 0, CLOTH: 1, LEAF: 2, CHEER: 3, GLOW: 4, GLOSS: 6, FLASH: 7 };
 
 export class Geo {
-  constructor(cap = 60000) {
-    this.cap = cap;
-    this.pos = new Float32Array(cap * 3); this.nor = new Int8Array(cap * 4); this.uv = new Float32Array(cap * 2);
+  constructor(cap = 60000, fine = false) {
+    this.cap = cap; this.fine = fine; this.nk = fine ? 32767 : 127;
+    this.pos = new Float32Array(cap * 3); this.nor = new (fine ? Int16Array : Int8Array)(cap * 4); this.uv = new Float32Array(cap * 2);
     this.col = new Uint8Array(cap * 4); this.mis = new Uint8Array(cap * 4);
     this.idx = new Uint32Array(cap * 2);
     this.stack = [];
@@ -20,7 +20,7 @@ export class Geo {
     this.n = 0; this.i = 0; this.stack.length = 0;
     this.m = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0];
     this.r = this.g = this.b = 255; this.a = 255;
-    this.layer = L.FLAT; this.anim = 0; this.wt = 0; this.ph = 0;
+    this.layer = L.FLAT; this.anim = 0; this.wt = 0; this.ph = 0; this.lod = 1;
     return this;
   }
   grow() {
@@ -29,6 +29,8 @@ export class Geo {
       const o = this[k], n = new o.constructor(Math.floor(o.length * 1.6)); n.set(o); this[k] = n;
     }
   }
+  // Curves on far-away things get by with fewer sides (lod < 1).
+  few(n, floor = 6) { return this.lod < 1 && n > floor ? Math.max(floor, Math.round(n * this.lod)) : n; }
   // ---- state ----
   push() { this.stack.push(this.m.slice()); return this; }
   pop() { this.m = this.stack.pop(); return this; }
@@ -53,7 +55,7 @@ export class Geo {
     const m = this.m, n = this.n, p = n * 3, q = n * 4;
     this.pos[p] = m[0] * x + m[3] * y + m[6] * z + m[9]; this.pos[p + 1] = m[1] * x + m[4] * y + m[7] * z + m[10]; this.pos[p + 2] = m[2] * x + m[5] * y + m[8] * z + m[11];
     let a = m[0] * nx + m[3] * ny + m[6] * nz, b = m[1] * nx + m[4] * ny + m[7] * nz, c = m[2] * nx + m[5] * ny + m[8] * nz;
-    const l = 127 / (Math.sqrt(a * a + b * b + c * c) || 1);
+    const l = this.nk / (Math.sqrt(a * a + b * b + c * c) || 1);
     this.nor[q] = a * l; this.nor[q + 1] = b * l; this.nor[q + 2] = c * l;
     this.uv[n * 2] = u; this.uv[n * 2 + 1] = v;
     this.col[q] = this.r; this.col[q + 1] = this.g; this.col[q + 2] = this.b; this.col[q + 3] = this.a;
@@ -92,6 +94,7 @@ export class Geo {
   }
   // Lathe around local y. prof: [[r,y],...] bottom to top, smooth normals.
   lathe(prof, seg = 8, us = 1, vs = 1, arc = Math.PI * 2, a0 = 0) {
+    seg = this.few(seg);
     const w = seg + 1, base = this.n;
     for (let j = 0; j < prof.length; j++) {
       const p = prof[Math.max(0, j - 1)], q = prof[Math.min(prof.length - 1, j + 1)];
@@ -113,6 +116,7 @@ export class Geo {
     return this.pop();
   }
   ball(x, y, z, rx, ry = rx, rz = rx, seg = 8, rings = 5) {
+    seg = this.few(seg); rings = this.few(rings, 4);
     this.push().move(x, y, z).scale(1, 1, 1);
     const base = this.n, w = seg + 1;
     for (let j = 0; j <= rings; j++) { const p = -Math.PI / 2 + Math.PI * j / rings, cp = Math.cos(p), sp = Math.sin(p);
@@ -134,6 +138,12 @@ export class Geo {
     const pts = []; for (let i = 0; i <= seg; i++) { const t = i / seg; pts.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t), a[2] + (b[2] - a[2]) * t]); }
     for (let i = 0; i < seg; i++) this.rod(pts[i], pts[i + 1], r, 3);
     return pts;
+  }
+  // Lifts everything drawn since vertex n0 / index i0 out into its own geometry.
+  cut(n0, i0) {
+    const g = new THREE.BufferGeometry(), n = this.n, idx = new Uint32Array(this.i - i0); for (let k = 0; k < idx.length; k++) idx[k] = this.idx[i0 + k] - n0;
+    g.setAttribute('position', new THREE.BufferAttribute(this.pos.slice(n0 * 3, n * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(this.nor.slice(n0 * 4, n * 4), 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(this.uv.slice(n0 * 2, n * 2), 2)); g.setAttribute('color', new THREE.BufferAttribute(this.col.slice(n0 * 4, n * 4), 4, true)); g.setAttribute('misc', new THREE.BufferAttribute(this.mis.slice(n0 * 4, n * 4), 4, false));
+    g.setIndex(new THREE.BufferAttribute(idx, 1)); this.n = n0; this.i = i0; return g;
   }
   build() {
     const g = new THREE.BufferGeometry(), n = this.n;

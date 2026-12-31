@@ -14,7 +14,7 @@ export const QUAY_Y = 1.05, QUAY_D = 5.6;
 // ---------------------------------------------------------------- materials
 const VS = /* glsl */`
 in vec4 misc; in vec4 color;
-out vec3 vW; out vec3 vN; out vec2 vUv; out vec4 vCol; flat out vec3 vM; out float vDepth;
+out vec3 vW; out vec3 vN; out vec2 vUv; out vec4 vCol; flat out vec4 vM; out float vDepth;
 uniform float uTime; uniform float uRise;
 void main(){
   vec3 p=position; vec3 n=normal; float w=misc.z/255., ph=misc.w/255.*6.2832;
@@ -25,12 +25,12 @@ void main(){
   float a_=color.a;
   if(an==7){ float k=fract(uTime*2.3+misc.w/255.); a_=k<.5?step(.5,fract(k*8.)):0.; }
   p.y*=uRise;
-  vec4 q=modelMatrix*vec4(p,1.); vW=q.xyz; vN=mat3(modelMatrix)*n; vUv=uv; vCol=vec4(color.rgb,a_); vM=vec3(misc.xy,w);
+  vec4 q=modelMatrix*vec4(p,1.); vW=q.xyz; vN=mat3(modelMatrix)*n; vUv=uv; vCol=vec4(color.rgb,a_); vM=vec4(misc.xy,w,misc.w/255.);
   vec4 v=viewMatrix*q; vDepth=-v.z; gl_Position=projectionMatrix*v;
 }`;
 const FS = /* glsl */`
 precision highp float; precision highp sampler2DArray;
-in vec3 vW; in vec3 vN; in vec2 vUv; in vec4 vCol; flat in vec3 vM; in float vDepth;
+in vec3 vW; in vec3 vN; in vec2 vUv; in vec4 vCol; flat in vec4 vM; in float vDepth;
 out vec4 o;
 uniform sampler2DArray uAlb, uNrm; uniform vec3 uTint; uniform float uMask, uWet, uChar;
 ${LIGHT_GLSL}
@@ -82,8 +82,11 @@ void main(){
   vec3 R=reflect(-V,N); float fr=pow(1.-max(0.,dot(N,V)),5.);
   if(layer==${L.GLASS}||layer==${L.SHOP}){ float g=1.-smoothstep(.1,.4,rough); c+=envDir(normalize(R+vec3(0.,.12,0.)),2.)*(.10+.9*fr)*g*.9; }
   else if(an==6){ // varnish, gelcoat (weight = coat) or chrome (weight above .9)
-    vec3 e=envDir(R,1.); if(vM.z>.97) c=alb*(mix(vec3(dot(e,vec3(.3,.5,.2))),e,.42)*1.15+SUNC*sh*pow(max(0.,dot(R,uSunDir)),60.)*2.)*ao+alb*pointLights(vW,N);
-    else { float f=vM.z*(.045+.955*fr); e=mix(vec3(dot(e,vec3(.3,.5,.2))),e,.55); c=c*(1.-f*.6)+e*f*ao+SUNC*sh*pow(max(0.,dot(normalize(R+N*.0),uSunDir)),220.)*2.2*vM.z; } }
+    float ex=vM.w, sg=max(0.,dot(R,uSunDir)); // ex: metal flake in paint, or brushed roughness in bare metal
+    if(vM.z>.97){ vec3 e=env(R,.3+ex*5.); c=alb*(mix(vec3(dot(e,vec3(.3,.5,.2))),e,.62)*1.15+SUNC*sh*(pow(sg,mix(420.,14.,sqrt(ex)))*mix(7.,.5,ex)))*ao+alb*pointLights(vW,N); }
+    else {
+      if(ex>.01){ vec2 q=vUv*260.; vec2 id=floor(q); float s1=hsh(id), s2=hsh(id+17.3), k=smoothstep(9.,2.5,dist)*ex; vec3 fn=normalize(N+(vec3(s1,s2,hsh(id+5.1))-.5)*.9); c+=alb*SUNC*sh*pow(max(0.,dot(fn,normalize(V+uSunDir))),34.)*k*1.3+alb*pow(1.-max(0.,dot(N,V)),1.5)*ex*.22; }
+      float f=vM.z*(.045+.955*fr); vec3 e=env(R,rough>.5&&layer!=${L.FLAT}?2.2:.6); c=c*(1.-f*.6)+mix(vec3(dot(e,vec3(.3,.5,.2))),e,.75)*f*mix(1.,ao,.6)+SUNC*sh*(pow(sg,900.)*9.+pow(sg,90.)*.35)*vM.z*vM.z; } }
   else c+=ambient(R)*(.03+.35*fr*(1.-rough))*ao*(1.-rough);
   vec3 H=normalize(V+uSunDir); float a2=rough*rough*rough*rough+1e-3; float nh=max(0.,dot(N,H)); float D=a2/(3.1416*pow(nh*nh*(a2-1.)+1.,2.)); c+=SUNC*sh*nl*min(D*.05,3.)*(1.-rough*.7);
 #endif
@@ -92,7 +95,7 @@ void main(){
 }`;
 const FS_DEPTH = 'precision highp float; out vec4 o; void main(){ o=vec4(1.); }';
 
-const base = { uTime: U.uTime, uSunDir: U.uSunDir, uAlb: U.uAlb, uNrm: U.uNrm, uSky: U.uSky, uSh0: U.uSh0, uSh1: U.uSh1, uShM0: U.uShM0, uShM1: U.uShM1, uFlashP: U.uFlashP, uFlashC: U.uFlashC, uBlueP: U.uBlueP, uBlueC: U.uBlueC };
+const base = { uTime: U.uTime, uSunDir: U.uSunDir, uAlb: U.uAlb, uNrm: U.uNrm, uSky: U.uSky, uSh0: U.uSh0, uSh1: U.uSh1, uShM0: U.uShM0, uShM1: U.uShM1, uFlashP: U.uFlashP, uFlashC: U.uFlashC, uBlueP: U.uBlueP, uBlueC: U.uBlueC, uEnv: U.uEnv, uEnvOn: U.uEnvOn };
 // Every solid mesh gets three materials: beauty, cheap reflection and shadow depth.
 export function solidMaterials(extra = {}) {
   const u = { ...base, uRise: { value: 1 }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uMask: { value: 0 }, uWet: { value: 0 }, uChar: { value: 0 }, ...extra };

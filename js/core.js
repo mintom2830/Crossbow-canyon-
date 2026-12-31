@@ -42,6 +42,7 @@ export const U = {
   uTime: { value: 0 },
   uSunDir: { value: SUN },
   uAlb: { value: null }, uNrm: { value: null }, uSky: { value: null },
+  uEnv: { value: null }, uEnvOn: { value: 0 },
   uSh0: { value: null }, uSh1: { value: null },
   uShM0: { value: new THREE.Matrix4() }, uShM1: { value: new THREE.Matrix4() },
   uFlashP: { value: new THREE.Vector4(0, -999, 0, 1) }, uFlashC: { value: new THREE.Vector3() },
@@ -74,6 +75,14 @@ vec3 envDir(vec3 d, float blur){
   wall *= .75+.5*step(.5,fract(atan(d.x,-d.z)*3.1));
   c = mix(wall, c, smoothstep(.30,.42,d.y));
   return mix(vec3(.02,.075,.07), c, smoothstep(-.04,.03,d.y));
+}
+uniform samplerCube uEnv; uniform float uEnvOn;
+// What a polished surface mirrors: the live view around the boat once it exists.
+// Below the horizon the canal mirrors the same houses, darker and greener.
+vec3 env(vec3 d, float lod){
+  if(uEnvOn<.5) return envDir(d,lod);
+  vec3 c = min(textureLod(uEnv,vec3(d.x,abs(d.y)+.015,d.z),lod).rgb,vec3(24.));
+  return mix(c*.30+vec3(.010,.042,.038), c, smoothstep(-.10,.0,d.y));
 }
 vec3 ambient(vec3 n){
   float up = n.y*.5+.5;

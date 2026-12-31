@@ -80,21 +80,28 @@ export class Particles {
     for (const a of [this.aP, this.aC, this.aM, this.aV]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; }
   }
   // ---- recipes. (fx,fz) forward, (rx,rz) right.
-  wake(x, y, z, fx, fz, v, turn, dt, k = 1, quality = 1) {
+  wake(x, y, z, fx, fz, v, turn, dt, k = 1, quality = 1, half = 1.12, stern = 4.2) {
     const rx = -fz, rz = fx, s = clamp(v / 30, 0, 1.6); if (s < .15) return;
     let n = dt * 46 * s * k * quality; n = Math.floor(n) + (Math.random() < n % 1 ? 1 : 0);
     for (let i = 0; i < n; i++) for (const sd of [-1, 1]) { // bow sheets
       const lean = 1 + sd * turn * .8, al = rnd(-.6, 2.4), out = rnd(2.4, 5.6) * s * lean, up = rnd(1.0, 3.4) * s * lean; if (lean < .3) continue;
-      const px = x + fx * al + rx * sd * 1.12, pz = z + fz * al + rz * sd * 1.12, vf = v * rnd(.28, .55), drops = Math.random() < .55;
+      const px = x + fx * al + rx * sd * half, pz = z + fz * al + rz * sd * half, vf = v * rnd(.28, .55), drops = Math.random() < .55;
       this.add(px, y + .15, pz, fx * vf + rx * sd * out, up, fz * vf + rz * sd * out, rnd(.35, .75), drops ? .20 : .22, drops ? .75 : 1.15, .95, .99, 1, drops ? .85 : .26, { frame: drops ? FRAME.DROPS + (Math.random() * 2 | 0) : undefined, grav: 9, drag: .9, stretch: drops ? .035 : 0 });
     }
     let m = dt * 38 * s * k * quality; m = Math.floor(m) + (Math.random() < m % 1 ? 1 : 0);
     for (let i = 0; i < m; i++) { // propeller wash
-      const w = rnd(-.9, .9), vf = v * rnd(.08, .3), drops = Math.random() < .45;
-      this.add(x - fx * 4.2 + rx * w, y + .05, z - fz * 4.2 + rz * w, fx * vf + rx * w * 1.6, rnd(1.2, 3.8) * s, fz * vf + rz * w * 1.6, rnd(.4, .95), .28, drops ? 1.0 : 1.7, .95, .99, 1, drops ? .8 : .24, { frame: drops ? FRAME.DROPS + (Math.random() * 2 | 0) : undefined, grav: 7, drag: 1.4, stretch: drops ? .03 : 0 });
+      const w = rnd(-.8, .8) * half, vf = v * rnd(.08, .3), drops = Math.random() < .45;
+      this.add(x - fx * stern + rx * w, y + .05, z - fz * stern + rz * w, fx * vf + rx * w * 1.6, rnd(1.2, 3.8) * s, fz * vf + rz * w * 1.6, rnd(.4, .95), .28, drops ? 1.0 : 1.7, .95, .99, 1, drops ? .8 : .24, { frame: drops ? FRAME.DROPS + (Math.random() * 2 | 0) : undefined, grav: 7, drag: 1.4, stretch: drops ? .03 : 0 });
     }
     if (Math.random() < dt * 9 * s * k * quality) this.add(x - fx * 6 + rx * rnd(-2, 2), .5, z - fz * 6 + rz * rnd(-2, 2), fx * v * .1, .5, fz * v * .1, rnd(1.2, 2.2), 1.1, 3.6, .92, .97, 1, .13, { drag: .7 });
   }
+  // rooster tail thrown up behind a surface-running propeller or a jet
+  plume(x, y, z, fx, fz, v, dt, k) {
+    const s = clamp(v / 32, 0, 1.6); if (s < .5) return; let n = dt * 30 * s * Math.min(1.5, k); n = Math.floor(n) + (Math.random() < n % 1 ? 1 : 0);
+    for (let i = 0; i < n; i++) { const vf = v * rnd(.10, .42), dr = Math.random() < .55; this.add(x - fx * .8 + rnd(-.18, .18), y + .1, z - fz * .8 + rnd(-.18, .18), fx * vf - fz * rnd(-1, 1), rnd(2.0, 4.7) * Math.min(1.25, Math.sqrt(k)) * Math.min(1.2, s), fz * vf + fx * rnd(-1, 1), rnd(.45, .95), .20, (dr ? .9 : 1.5) * Math.min(1.2, Math.sqrt(k)), .95, .99, 1, dr ? .85 : .30, { frame: dr ? FRAME.DROPS + (Math.random() * 2 | 0) : undefined, grav: 10, drag: .7, stretch: dr ? .035 : 0 }); }
+  }
+  funnel(x, y, z, vx, vz, dt, k) { let n = dt * 13 * Math.sqrt(k); n = Math.floor(n) + (Math.random() < n % 1 ? 1 : 0); for (let i = 0; i < n; i++) { const c = rnd(.07, .16); this.add(x + rnd(-.08, .08), y, z + rnd(-.08, .08), vx * .70, rnd(4.2, 6.2), vz * .70, rnd(.6, 1.25), .22, rnd(.8, 1.35), c, c * .97, c * .94, .40, { grav: -1.4, drag: .7, spin: .7 }); } }
+  stub(x, y, z, vx, vz) { this.add(x, y, z, vx * .93 + rnd(-.4, .4), rnd(.6, 1.6), vz * .93 + rnd(-.4, .4), rnd(.06, .14), .09, rnd(.16, .34), 1.0, rnd(.7, 1.1), 1, .9, { fire: true, frame: FRAME.FLAME + (Math.random() * 2 | 0), drag: .4 }); }
   splash(x, z, k = 1, vx = 0, vz = 0) {
     const n = Math.round(26 * k);
     for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, r = rnd(1, 7) * Math.sqrt(k), c = Math.cos(a), s = Math.sin(a), dr = Math.random() < .6; this.add(x + c * k, .15, z + s * k, vx * .5 + c * r, rnd(3, 10) * Math.sqrt(k), vz * .5 + s * r, rnd(.6, 1.4), .3, (dr ? 1.2 : 2.4) * Math.sqrt(k), .95, .99, 1, dr ? .9 : .34, { frame: dr ? FRAME.DROPS + (Math.random() * 2 | 0) : undefined, grav: 11, drag: .8, stretch: dr ? .035 : 0 }); }

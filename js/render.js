@@ -13,6 +13,9 @@ export class Pipeline {
     this.shCam = [0, 1].map(() => new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 400));
     this.farAt = new THREE.Vector3(1e9, 0, 0); this.farAge = 9;
     this.mirror = new THREE.PerspectiveCamera();
+    // a small live cube map around the player, one face a frame, for paint, chrome and glass
+    this.cube = new THREE.CubeCamera(.6, 900, new THREE.WebGLCubeRenderTarget(q.env || 128, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }));
+    this.cube.coordinateSystem = renderer.coordinateSystem; this.cube.updateCoordinateSystem(); this.face = 0; this.beat = 0;
     this.prevVP = new THREE.Matrix4(); this.vp = new THREE.Matrix4(); this.hasPrev = false;
     this.blurU = {
       tS: { value: null }, tB: { value: null }, uInvP: { value: new THREE.Matrix4() }, uCamM: { value: new THREE.Matrix4() }, uPrev: { value: new THREE.Matrix4() }, uAmt: { value: 1 }, uAsp: { value: 1 },
@@ -74,6 +77,14 @@ export class Pipeline {
     this.farAge += dt;
     if (dirty || this.farAt.distanceTo(focus.far) > 14 || this.farAge > 1.2) { this.farAt.copy(focus.far); this.farAge = 0; doCam(1, focus.far, 175, this.q.shadowFar); }
   }
+  // Draws the next side of the cube map. The world must already wear its cheap materials.
+  mirrorBall(at, hide) {
+    // Two cubes take turns: one is read by every shiny surface while the other is being painted.
+    const { cube, r } = this, rt = this.balls || (this.balls = [cube.renderTarget, cube.renderTarget.clone()]), to = rt[this.turn = this.turn || 0], was = hide.visible; hide.visible = false; this.show(false, null);
+    if (this.face === 0) cube.position.copy(at); cube.updateMatrixWorld(true);
+    to.texture.generateMipmaps = this.face === 5; r.setRenderTarget(to, this.face); r.clear(); r.render(this.scene, cube.children[this.face]);
+    hide.visible = was; if (++this.face > 5) { this.face = 0; this.turn ^= 1; U.uEnv.value = to.texture; U.uEnvOn.value = 1; }
+  }
   render(cam, water, opts) {
     const r = this.r, sc = this.scene; r.autoClear = false;
     cam.updateMatrixWorld();
@@ -84,6 +95,8 @@ export class Pipeline {
     mc.projectionMatrix.copy(cam.projectionMatrix); mc.projectionMatrixInverse.copy(cam.projectionMatrixInverse); mc.updateMatrixWorld();
     const wu = water.u; wu.uReflM.value.copy(bias).multiply(mc.projectionMatrix).multiply(mc.matrixWorldInverse);
     if (cam.position.y > 0.05) { this.swap('low'); this.show(false, true); r.setRenderTarget(this.refl); r.clear(); r.render(sc, mc); }
+    else this.swap('low');
+    if (opts.ball && this.beat++ % (this.q.envEvery || 1) === 0) this.mirrorBall(opts.ball, opts.hide);
     wu.uRefl.value = this.refl.texture; wu.uCam.value.copy(cam.position);
     const f = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion); wu.uYaw.value = Math.atan2(f.x, -f.z);
     // beauty

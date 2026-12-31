@@ -5,9 +5,10 @@ import { U, fsMaterial, fsPass, makeRT } from './core.js';
 // Texture-array layers. Colours are painted light so vertex colours can tint them.
 export const L = {
   PLASTER: 0, BRICK: 1, STONE: 2, MARBLE: 3, ROOF: 4, SHUTTER: 5, WOOD: 6, GLASS: 7, GRILLE: 8, DOOR: 9,
-  LEAF: 10, STRIPE: 11, CLOTH: 12, PAVE: 13, FLAT: 14, RELIEF: 15, SHOP: 16, BARGE: 17, DECK: 18, WATER: 19,
+  LEAF: 10, STRIPE: 11, CLOTH: 12, PAVE: 13, FLAT: 14, RELIEF: 15, SHOP: 16, BARGE: 17, DECK: 18,
+  CARBON: 19, LEATHER: 20, METAL: 21, TEAK: 22, RUBBER: 23, WATER: 24, // water stays last: its bake triggers the mipmaps
 };
-const COUNT = 20;
+const COUNT = 25;
 
 export const NOISE_GLSL = /* glsl */`
 float hash(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
@@ -97,6 +98,29 @@ const LAYERS = {
     // varnished mahogany with cream caulking
     float c=uv.x*10.; float id=floor(c); float f=fract(c); float g=fbm(uv+vec2(id*.17,id*.29),vec2(64.,6.),4), g2=fbm(uv+vec2(id*.31,id*.43),vec2(40.,2.),4);
     a=mix(vec3(.42,.17,.07),vec3(.74,.38,.17),g*.65+g2*.45); a*=.80+.42*hash(vec2(id,2.)); float ca=line(f-.5,.075); a=mix(a,vec3(.86,.72,.52),ca*.8); h=ca*.25+g*.1; r=mix(.16,.5,ca); k=.35;`,
+  [L.CARBON]: `
+    // 2x2 twill: each tow is a tiny half-cylinder running along or across
+    vec2 c=uv*32.; vec2 id=floor(c), f=fract(c); float w=step(2.,mod(id.x+id.y,4.)); float x=mix(f.x,f.y,w); float cy=sqrt(max(0.,1.-pow(x*2.-1.,2.))); float along=mix(f.y,f.x,w);
+    float fib=vn(mix(uv*vec2(256.,32.),uv*vec2(32.,256.),w),mix(vec2(256.,32.),vec2(32.,256.),w));
+    a=mix(vec3(.155,.165,.18),vec3(.27,.28,.30),w)*(.62+.38*cy)*(.84+.32*fib); h=cy*.8+.1*fib; ao=.7+.3*cy; r=.30; k=.30;`,
+  [L.LEATHER]: `
+    // quilted hide: pillowed diamonds, stitching along the seams, fine grain
+    vec2 p=vec2(uv.x+uv.y,uv.x-uv.y)*4.; vec2 f=abs(fract(p)-.5); float e=.5-max(f.x,f.y); float pil=1.-pow(1.-min(1.,e*2.4),2.4); vec3 v=vor(uv*46.,46.); float grain=smoothstep(.0,.5,v.x);
+    float s=max(step(f.y,f.x)*step(.44,f.x)*step(f.x,.47)*step(.35,fract(p.y*7.)),step(f.x,f.y)*step(.44,f.y)*step(f.y,.47)*step(.35,fract(p.x*7.)));
+    float wear=fbm(uv,5.,4); a=vec3(.93)*(.80+.20*pil)*(.90+.18*wear)*(1.-.10*grain); a=mix(a,vec3(1.),s*.5); a*=mix(.62,1.,smoothstep(0.,.035,e)); h=pil*3.2-grain*.10+s*.25; ao=mix(.5,1.,smoothstep(0.,.10,e)); r=.46+.12*grain; k=.75;`,
+  [L.METAL]: `
+    // painted plate: lapped panels, rows of rivets, chips, rust weeping from the seams
+    vec2 q=uv*vec2(2.,2.); q.x+=.5*mod(floor(q.y),2.); vec2 id=mod(floor(q),2.), f=fract(q); vec2 e=min(f,1.-f); float seam=min(e.x,e.y);
+    vec2 rv=vec2(fract(f.x*16.)-.5,(min(f.y,1.-f.y)-.045)*16.), rh=vec2((min(f.x,1.-f.x)-.045)*16.,fract(f.y*16.)-.5); float rd=min(length(rv),length(rh)); float riv=smoothstep(.30,.12,rd);
+    float n=fbm(uv,18.,5), big=fbm(uv,3.,5), st=fbm(uv,vec2(46.,3.),4); float weep=smoothstep(.50,.78,st)*smoothstep(.55,.05,f.y)*.65; float chip=smoothstep(.665,.70,fbm(uv+.21,11.,6)+.10*smoothstep(.05,.0,seam));
+    a=vec3(.93)*(.82+.16*n)*(.86+.24*big); a=mix(a,vec3(.56,.33,.19)*(.7+.5*n),min(1.,weep*.62+chip*.85)); a*=mix(.50,1.,smoothstep(.0,.012,seam)); h=smoothstep(0.,.014,seam)*.55+riv*1.5+n*.10-chip*.18+(id.x+id.y)*.12*smoothstep(0.,.02,seam); ao=mix(.55,1.,smoothstep(0.,.03,seam))*(1.-.35*smoothstep(.5,.3,rd)*(1.-riv)); r=mix(.42,.85,min(1.,chip+weep)); k=.55;`,
+  [L.TEAK]: `
+    // scrubbed teak laid in narrow planks with black caulking and staggered butts
+    float c=uv.x*12.; float id=floor(c), f=fract(c); float y=uv.y*2.+hash(vec2(id,4.)); float b=floor(y); float g=fbm(uv+vec2(id*.17,b*.23),vec2(96.,8.),4), g2=fbm(uv+vec2(id*.37,b*.41),vec2(30.,3.),4);
+    a=mix(vec3(.58,.42,.26),vec3(.82,.66,.45),g*.55+g2*.5); a*=.82+.34*hash(vec2(id,mod(b,2.)+7.)); float ca=max(line(f-.5+.5*sign(.5-f),.0),0.); float gap=smoothstep(.0,.085,min(f,1.-f)); float bt=smoothstep(.0,.006,min(fract(y),1.-fract(y))); gap=min(gap,bt); a=mix(vec3(.075,.07,.065),a,gap); h=gap*.55+g*.22; ao=mix(.7,1.,gap); r=.70; k=.55;`,
+  [L.RUBBER]: `
+    // grooved non-slip foam
+    float d=fract((uv.x+uv.y)*12.); float gr=smoothstep(.0,.10,min(d,1.-d)); float n=fbm(uv,90.,2); a=vec3(.92)*(.86+.2*n)*mix(.55,1.,gr); h=gr*.9+n*.15; ao=mix(.6,1.,gr); r=.82; k=.6;`,
   [L.WATER]: `
     // tileable choppy water: rgb = lace-like foam pattern, normals from summed ridges
     vec2 w=vec2(fbm(uv,5.,4),fbm(uv+.43,5.,4))-.5; vec2 q=uv+w*.12;

@@ -40,13 +40,26 @@ svg{display:block}
 
 /* screens */
 #menu,#paused,#over{position:fixed;inset:0;display:none;padding:var(--t) var(--r) var(--b) var(--l)}
-[data-screen=load] #menu,[data-screen=fail] #menu,[data-screen=menu] #menu{display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;background:linear-gradient(#0b2a2a00 30%,#0b2a2ad9)}
+[data-screen=load] #menu,[data-screen=fail] #menu,[data-screen=menu] #menu{display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;background:linear-gradient(82deg,#0b2a2ae0,#0b2a2a99 24%,#0b2a2a00 52%)}
+@media(max-aspect-ratio:1/1){[data-screen=menu] #menu{background:linear-gradient(#0b2a2a00 42%,#0b2a2ad9 78%)}}
 [data-screen=load] #menu,[data-screen=fail] #menu{background:var(--red)}
 h1{font:400 clamp(76px,17vmin,176px)/.86 Yesteryear,cursive;color:var(--gold);-webkit-text-stroke:clamp(6px,1.4vmin,12px) var(--deep);paint-order:stroke fill;margin:0 0 .16em -.04em;filter:drop-shadow(0 8px 20px #0007)}
 #menu{padding-left:max(var(--l),5vw);padding-bottom:max(var(--b),5vh)}
 #load{font-size:22px;min-height:1.4em}
 #ready{display:none;max-width:560px}[data-screen=menu] #ready{display:block}[data-screen=menu] #load{display:none}
-.lede{font-size:clamp(20px,3.2vmin,26px);line-height:1.25;margin-bottom:18px;text-wrap:balance;text-shadow:0 1px 6px #0008}
+/* the boathouse: name between two steppers, a line about her, three gauges */
+#yard{display:flex;align-items:center;gap:6px;margin-left:-14px}
+#yard h2{font-size:clamp(46px,8.6vmin,76px);line-height:1.05;margin:0;color:var(--cream);-webkit-text-stroke:0;text-shadow:0 3px 14px #000a;white-space:nowrap}
+#yard h2.in{animation:berth .32s cubic-bezier(.2,.8,.3,1) both}#yard h2.in.back{animation-name:berthb}
+.step{width:48px;height:56px;display:grid;place-items:center;flex:none}
+.step svg{width:32px;fill:none;stroke:var(--gold);stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 2px 4px #000a)}
+.step:hover svg{stroke:#fff}.step:active svg{transform:scale(.86)}
+#bnote{font-size:clamp(19px,2.7vmin,23px);line-height:1.25;max-width:17em;min-height:2.5em;text-shadow:0 1px 6px #000a}
+@media(max-aspect-ratio:1/1){#bnote{max-width:26em}}
+#bnote b{color:var(--gold)}
+#traits{display:flex;gap:26px;margin:10px 0 20px;text-shadow:0 1px 5px #000a}
+#traits dt{font-size:18px;line-height:1.2}#traits dd{display:flex;gap:4px;margin-top:4px}
+#traits i{width:15px;height:9px;transform:skewX(-18deg);background:#0b1c1cb0;box-shadow:0 0 0 1px #f6efdc4d}#traits i.on{background:var(--gold);box-shadow:none}
 .cta{background:var(--red);color:var(--cream);font-style:italic;font-weight:700;font-size:26px;line-height:1;padding:17px 30px 18px;border-radius:999px;box-shadow:inset 0 0 0 3px var(--red),inset 0 0 0 5px var(--gold),0 8px 24px #0008}
 .cta:hover{background:#dc1f29}.cta:active{transform:translateY(2px)}
 #best{margin-top:14px;font-size:20px;color:var(--gold)}#best:empty{display:none}
@@ -62,10 +75,11 @@ h2{font:400 clamp(60px,13vmin,120px)/1 Yesteryear,cursive;color:var(--gold);-web
 #mute{position:fixed;right:var(--r);top:var(--t);width:48px;height:48px;display:grid;place-items:center;border-radius:50%;background:#0b2a2a80}
 [data-screen=run] #mute,[data-screen=load] #mute,[data-screen=fail] #mute{display:none}
 #mute .w,#mute .x{fill:none;stroke:var(--cream);stroke-width:2;stroke-linecap:round}#mute .x,#mute.off .w{display:none}#mute.off .x{display:block}
-@media(max-height:480px){h1{font-size:84px}.lede{margin-bottom:12px}#ready{max-width:400px}.how{margin-top:8px;font-size:16px}#best{margin-top:8px}#stats{margin:8px 0 14px}.call.big b{font-size:56px}#calls{top:12%}#menu{padding-bottom:max(var(--b),14px)}}
-@media(max-width:520px){#score{font-size:38px}#hull{width:46px;height:46px}#heat i{width:12px;height:18px}#heat{gap:4px}#tr{gap:6px}#calls{top:21%}}
+@media(max-height:480px){h1{font-size:84px}#menu h1{font-size:58px;margin-bottom:auto;-webkit-text-stroke-width:6px}#ready{max-width:430px}.how{display:none}#yard h2{font-size:44px}.step{height:48px}#bnote{font-size:18px;min-height:2.5em}#traits{margin:6px 0 12px;gap:20px}#traits dt{font-size:16px}#traits i{width:12px;height:8px}.cta{font-size:23px;padding:13px 26px 14px}#best{margin-top:8px}#stats{margin:8px 0 14px}.call.big b{font-size:56px}#calls{top:12%}#menu{padding-bottom:max(var(--b),14px)}}
+@media(max-width:520px){#score{font-size:38px}#hull{width:46px;height:46px}#heat i{width:12px;height:18px}#heat{gap:4px}#tr{gap:6px}#calls{top:21%}#menu h1{margin-bottom:auto;font-size:19vw}.how{font-size:17px}#traits{gap:22px}#yard h2{font-size:clamp(40px,13vw,56px)}}
+@keyframes berth{from{opacity:0;transform:translateX(34px)}}@keyframes berthb{from{opacity:0;transform:translateX(-34px)}}
 @keyframes call{0%{opacity:0;transform:scale(1.5)}12%{opacity:1;transform:scale(1)}75%{opacity:1}100%{opacity:0;transform:translateY(-14px)}}
 @keyframes lamp{0%{filter:brightness(1.5)}100%{filter:brightness(.75)}}
 @keyframes pulse{to{transform:scale(1.14)}}
 @keyframes jolt{0%,100%{transform:none}25%{transform:translateX(-7px) rotate(-14deg)}65%{transform:translateX(6px) rotate(10deg)}}
-@media(prefers-reduced-motion:reduce){#heat i.on,#hull.low,#hull.jolt{animation:none}.call{animation-name:fade}@keyframes fade{0%,100%{opacity:0}10%,85%{opacity:1}}}
+@media(prefers-reduced-motion:reduce){#heat i.on,#hull.low,#hull.jolt,#yard h2.in{animation:none}.call{animation-name:fade}@keyframes fade{0%,100%{opacity:0}10%,85%{opacity:1}}}

@@ -15,17 +15,17 @@ export class CameraRig {
       const lead = tr.at(p.s + 1.5, p.d, {}); this.look.set(lead.x, p.y + .5, lead.z); cam.up.set(0, 1, 0); cam.lookAt(this.look); const dist = cam.position.distanceTo(this.look); this.setFov(clamp(66 - dist * .32, 50, 62)); cam.rotateZ(.05 * c.side + noise1(this.t * 1.7) * .012); this.fresh = true; return cut;
     }
     if (g.mode === 'menu') {
-      const a = this.t * .16 + 2.5, r = 10.5; const w = tr.at(p.s + Math.cos(a) * -r, clamp(p.d + Math.sin(a) * r * .72, -tr.half(p.s) + 1.2, tr.half(p.s) - 1.2), {}); const x = lerp(p.x, w.x, 1), z = lerp(p.z, w.z, 1);
-      cam.position.set(x, 2.5 + Math.sin(this.t * .23) * .8, z); this.look.set(p.x + Math.sin(p.th) * 1.5, 1.25, p.z - Math.cos(p.th) * 1.5); cam.up.set(0, 1, 0); cam.lookAt(this.look); this.setFov(50); this.fresh = true;
-      if (cam.aspect > 1.25) { cam.rotateY(Math.atan(Math.tan(this.cam.fov * Math.PI / 360) * cam.aspect) * .42); cam.rotateZ(0); } return cut; // leave the left side to the title
+      const b = p.spec, tall = cam.aspect < 1.25, a = Math.PI + (tall ? .78 : 2.35) * Math.sin(this.t * (tall ? .3 : .13) + .45), side = Math.sin(a) ** 2, r = (cam.aspect < 1.25 ? 3.4 : 2.3) + b.len * .74; const w = tr.at(p.s + Math.cos(a) * -r, clamp(p.d + Math.sin(a) * r * .72, -tr.half(p.s) + 1.2, tr.half(p.s) - 1.2), {}); const x = lerp(p.x, w.x, 1), z = lerp(p.z, w.z, 1);
+      cam.position.set(x, 2.35 + b.high * .6 + Math.sin(this.t * .23) * .7 + (tall ? 1.2 : 3.9) * side * b.len / 7.6, z); this.look.set(p.x + Math.sin(p.th) * .4, 1.0 + b.high * .5, p.z - Math.cos(p.th) * .4); cam.up.set(0, 1, 0); cam.lookAt(this.look); this.setFov(50 + (tall ? 0 : 5 * side)); this.fresh = true;
+      if (cam.aspect > 1.25) { cam.rotateY(Math.atan(Math.tan(this.cam.fov * Math.PI / 360) * cam.aspect) * .36); } else cam.rotateX(-.17); return cut; // leave the left side to the title
     }
     if (p.dead) {
       this.deadA = (this.deadA ?? 0) + dt * .22; const c = tr.locate(p.x, p.z, p.s), r = 13; const w = tr.at(c.s - Math.cos(this.deadA) * r, clamp(c.d + Math.sin(this.deadA) * r * .6, -6, 6), {}); const q = 1 - Math.exp(-2.2 * dt); cam.position.lerp(new THREE.Vector3(w.x, 4.6, w.z), q); this.look.lerp(new THREE.Vector3(p.x, 1.4, p.z), 1 - Math.exp(-5 * dt)); cam.up.set(0, 1, 0); cam.lookAt(this.look); cam.rotateZ((Math.random() - .5) * sh * .05); this.setFov(58); return cut;
     }
     this.deadA = 0; const f = this.fresh ? 1e3 : 1;
-    const speed = clamp((p.v - 24) / 21), boost = p.boosting ? 1 : 0; this.back = damp(this.back, 9.2 + boost * 1.5 + (p.air ? 1.5 : 0), 3 * f, dt); this.d = damp(this.d, p.d * .86 + p.steer * -.35, 6.5 * f, dt);
+    const speed = clamp((p.v - 24) / 21), boost = p.boosting ? 1 : 0; const b = p.spec; this.back = damp(this.back, 9.2 * b.back + boost * 1.5 + (p.air ? 1.5 : 0), 3 * f, dt); this.d = damp(this.d, p.d * .86 + p.steer * -.35, 6.5 * f, dt);
     this.yaw = damp(this.yaw, p.psi * .42, 4.5 * f, dt); this.roll = damp(this.roll, p.steer * -.045 - p.kick * .006, 5 * f, dt);
-    const sc = p.s - this.back, plan = tr.plan(Math.floor(Math.max(0, sc + 8) / CHUNK)); let want = 3.45 + p.y * .86;
+    const sc = p.s - this.back, plan = tr.plan(Math.floor(Math.max(0, sc + 8) / CHUNK)); let want = 3.45 + b.high + p.y * .86;
     if (plan.bridge && p.y < 3) { const k = smooth(17, 7, Math.abs(sc + 2 - plan.sb)), x = Math.abs(this.d) / tr.base(plan.sb), ceil = plan.bridge === 'iron' ? 3.35 : 1.5 + 3.6 * Math.sqrt(Math.max(0, 1 - Math.pow(x, 2.3))) - .55; want = lerp(want, Math.min(want, ceil), k); }
     this.y = damp(this.y, want, 5 * f, dt);
     const w = tr.at(sc, clamp(this.d, -tr.half(sc) + .9, tr.half(sc) - .9), {}), jx = noise1(this.t * 23) * sh * .5, jy = noise1(this.t * 27 + 9) * sh * .5, hum = speed * .012;

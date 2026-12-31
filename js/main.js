@@ -8,6 +8,8 @@ import { Water } from './water.js';
 import { Particles } from './particles.js';
 import { Pipeline, makeSky } from './render.js';
 import { Game, KNOTS } from './game.js';
+import { FLEET, takeOut } from './fleet.js';
+import { LOD } from './boats.js';
 import { CameraRig } from './camera.js';
 import { Hud } from './hud.js';
 import { Input } from './input.js';
@@ -19,9 +21,10 @@ const nextFrame = () => new Promise(r => setTimeout(r, 0));
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const coarse = matchMedia('(pointer: coarse)').matches, small = coarse || Math.min(screen.width, screen.height) < 700;
 const Q = small
-  ? { tex: 512, sky: 2048, shadow: 1536, shadowFar: 1536, sim: 384, fanA: 116, fanR: 130, refl: .42, msaa: 4, blur: 8, max: 900, pixels: 1.15e6 }
-  : { tex: 1024, sky: 4096, shadow: 2048, shadowFar: 2048, sim: 512, fanA: 160, fanR: 180, refl: .5, msaa: 4, blur: 11, max: 1500, pixels: 2.3e6 };
+  ? { tex: 512, sky: 2048, shadow: 1536, shadowFar: 1536, sim: 384, fanA: 116, fanR: 130, refl: .42, msaa: 4, blur: 8, env: 96, envEvery: 2, max: 900, pixels: 1.15e6 }
+  : { tex: 1024, sky: 4096, shadow: 2048, shadowFar: 2048, sim: 512, fanA: 160, fanR: 180, refl: .5, msaa: 4, blur: 11, env: 160, envEvery: 1, max: 1500, pixels: 2.3e6 };
 
+if (small) { LOD.police = .5; LOD.traffic = .56; }
 function fail(msg) { $('load').textContent = msg; document.body.dataset.screen = 'fail'; }
 
 async function boot() {
@@ -45,8 +48,9 @@ async function boot() {
   await say('Filling the canals');
   const water = new Water(renderer, scene, Q), pipe = new Pipeline(renderer, scene, Q); makeSky(scene);
   const fx = new Particles(renderer, scene, Q.max), hud = new Hud(), audio = new Sound(), input = new Input($('pad'), $('dial')), rig = new CameraRig();
-  await say('Starting the engines');
-  const game = new Game(scene, track, city, water, fx, audio, hud);
+  for (const b of FLEET) { await say(`Launching ${b.name}`); takeOut(b.id); }
+  let berth = 0; try { berth = Math.max(0, FLEET.findIndex(b => b.id === localStorage.getItem('acqua-alta-boat'))); } catch { }
+  const game = new Game(scene, track, city, water, fx, audio, hud, FLEET[berth].id);
 
   let scale = 1, paused = false, W = 0, H = 0;
   const resize = () => {
@@ -55,7 +59,7 @@ async function boot() {
   };
   resize(); let rt = 0; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(resize, 120); });
 
-  const near = new THREE.Vector3(), far = new THREE.Vector3(), o = {};
+  const near = new THREE.Vector3(), far = new THREE.Vector3(), ball = new THREE.Vector3(), o = {};
   function tick(dt, draw = true) {
     const sim = game.update(dt, input.read()), p = game.player; const cut = rig.update(game, dt, sim) || game.cut, c = rig.cam; c.updateMatrixWorld();
     city.update(p.s, dt, small ? 2.5 : 4);
@@ -63,7 +67,7 @@ async function boot() {
     if (draw) {
       track.at(p.s + (cine ? 6 : game.mode === 'menu' ? 2 : 17), 0, o); near.set(o.x, 3 + (cine ? p.y * .5 : 0), o.z); track.at(p.s + 125, 0, o); far.set(o.x, 0, o.z);
       const b = pipe.blurU; b.uDes.value = game.mode === 'over' || p.dead ? .55 : 0; b.uHurt.value = game.hurt; renderer.info.reset();
-      pipe.render(c, water, { focus: { near, far }, dt, dirty: city.dirty, blur: (calm ? .3 : 1) * (game.mode === 'menu' ? .55 : cine ? .7 : 1), cut }); city.dirty = false;
+      pipe.render(c, water, { focus: { near, far }, ball: ball.set(p.x, p.y + 1.5, p.z), hide: p.obj, dt, dirty: city.dirty, blur: (calm ? .3 : 1) * (game.mode === 'menu' ? .55 : cine ? .7 : 1), cut }); city.dirty = false;
     }
     hud.frame(game, p.v * KNOTS * (p.dead ? 0 : 1)); audio.frame(game);
   }
@@ -71,8 +75,8 @@ async function boot() {
   // Compile everything once behind the loading screen, including effects not yet seen.
   await say('Warming up'); fx.explode(0, -50, 0, .2); for (let i = 0; i < 3; i++) { tick(1 / 60); await nextFrame(); }
 
-  const full = { refl: Q.refl, msaa: Q.msaa, ahead: city.ahead };
-  const gov = new Governor(l => { scale = STEPS[l]; city.ahead = l >= 3 ? 5 : full.ahead; Q.refl = full.refl * (l >= 3 ? .75 : 1); Q.msaa = l >= 5 ? 0 : full.msaa; resize(); });
+  const full = { every: Q.envEvery, refl: Q.refl, msaa: Q.msaa, ahead: city.ahead };
+  const gov = new Governor(l => { scale = STEPS[l]; city.ahead = l >= 3 ? 5 : full.ahead; Q.refl = full.refl * (l >= 3 ? .75 : 1); Q.msaa = l >= 5 ? 0 : full.msaa; Q.envEvery = full.every * (l >= 5 ? 4 : l >= 2 ? 2 : 1); resize(); });
   let last = performance.now();
   function loop(now) {
     requestAnimationFrame(loop); if (window.acqua.manual) return; const ms = now - last; last = now; if (paused || document.hidden || ms <= 0) return;
@@ -81,18 +85,27 @@ async function boot() {
   }
 
   const setPause = v => { if (game.mode !== 'run' || game.player.dead) return; paused = v; hud.screen(v ? 'pause' : 'run'); audio.pause(v); last = performance.now(); if (v) $('resume').focus({ preventScroll: true }); };
+  const fresh = () => { track.seed = 1 + Math.floor(Math.random() * 900); track.off = (track.seed % 1000) * 13.7; track.x = [0]; track.z = [0]; track.th = [0]; track.plans.clear(); city.clear(); };
   const start = () => {
-    audio.init(); audio.pause(false); paused = false; track.seed = 1 + Math.floor(Math.random() * 900); track.off = (track.seed % 1000) * 13.7; track.x = [0]; track.z = [0]; track.th = [0]; track.plans.clear();
-    city.clear(); for (let i = 0; i <= city.ahead; i++) city.buildNow(i); game.start(); city.update(24, 1, 0); rig.fresh = true; hud.begin(); gov.rest(1500); document.activeElement?.blur?.(); last = performance.now();
+    audio.init(); audio.pause(false); paused = false; fresh(); for (let i = 0; i <= city.ahead; i++) city.buildNow(i); game.start(); city.update(24, 1, 0); rig.fresh = true; hud.begin(); gov.rest(1500); document.activeElement?.blur?.(); last = performance.now();
     if (!start.told) { start.told = true; hud.callout(coarse ? 'Drag to steer, hold the dial to boost' : 'Arrow keys steer, space boosts', '', false); }
   };
+  // the boathouse
+  const pick = (i, dir) => {
+    berth = (i + FLEET.length) % FLEET.length; const b = FLEET[berth], p = game.player; hud.boat(b, dir); if (!dir) return; try { localStorage.setItem('acqua-alta-boat', b.id); } catch { }
+    game.board(b.id); if (!calm) { p.air = true; p.airT = 0; p.y = 1.3; p.vy = 0; } // she drops in off the slings
+  };
+  const step = d => { if (document.body.dataset.screen === 'menu') pick(berth + d, d); };
+  const dock = () => { paused = false; audio.pause(false); fresh(); for (let i = 1; i <= 3 + city.ahead; i++) city.buildNow(i); game.mode = 'menu'; game.reset(true); city.update(210, 1, 0); rig.fresh = true; pick(berth, 0); hud.screen('menu'); $('go').focus({ preventScroll: true }); last = performance.now(); };
+  $('prev').onclick = () => step(-1); $('next').onclick = () => step(1); for (const b of document.querySelectorAll('.dock')) b.onclick = dock;
+  let sx = null; $('menu').addEventListener('pointerdown', e => { sx = e.isPrimary ? e.clientX : null; }); $('menu').addEventListener('pointerup', e => { if (sx !== null && Math.abs(e.clientX - sx) > 44) step(e.clientX < sx ? 1 : -1); sx = null; });
   $('go').onclick = $('again').onclick = $('restart').onclick = start; $('resume').onclick = () => setPause(false); $('pause').onclick = () => setPause(true);
   const mute = $('mute'); mute.onclick = () => { audio.init(); const on = audio.toggle(); mute.setAttribute('aria-pressed', String(!on)); mute.classList.toggle('off', !on); };
-  addEventListener('keydown', e => { if (e.repeat) return; const s = document.body.dataset.screen; if (e.code === 'Escape' || e.code === 'KeyP') setPause(!paused); else if (e.code === 'KeyM') mute.click(); else if ((e.code === 'Enter' || e.code === 'Space') && (s === 'menu' || s === 'over') && document.activeElement?.tagName !== 'BUTTON') { e.preventDefault(); start(); } });
+  addEventListener('keydown', e => { if (e.repeat) return; const s = document.body.dataset.screen; if (e.code === 'Escape' || e.code === 'KeyP') setPause(!paused); else if (e.code === 'KeyM') mute.click(); else if (s === 'menu' && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) { e.preventDefault(); step(e.code === 'ArrowLeft' ? -1 : 1); } else if ((e.code === 'Enter' || e.code === 'Space') && (s === 'menu' || s === 'over') && document.activeElement?.tagName !== 'BUTTON') { e.preventDefault(); start(); } });
   document.addEventListener('visibilitychange', () => { if (document.hidden) setPause(true); last = performance.now(); });
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); fail('The graphics card reset. Reload the page to carry on.'); });
 
-  window.acqua = { game, tick, rig, city, track, pipe, renderer, start, input, hud, U, gov, manual: false };
-  hud.screen('menu'); $('go').focus({ preventScroll: true }); last = performance.now(); requestAnimationFrame(loop);
+  window.acqua = { game, tick, rig, city, track, pipe, renderer, start, input, hud, U, gov, pick, dock, manual: false };
+  pick(berth, 0); hud.screen('menu'); $('go').focus({ preventScroll: true }); last = performance.now(); requestAnimationFrame(loop);
 }
 boot().catch(e => { console.error(e); fail('Something went wrong while loading. Reload the page to try again.'); });

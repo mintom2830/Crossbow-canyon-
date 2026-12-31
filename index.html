@@ -28,7 +28,13 @@
   <h1>Acqua Alta</h1>
   <p id="load">Loading</p>
   <div id="ready">
-    <p class="lede">You borrowed the fastest boat in Venice. The police would like it back.</p>
+    <div id="yard" role="group" aria-label="Choose your boat">
+      <button id="prev" class="step" aria-label="Previous boat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 4.5L8 12l7.5 7.5"/></svg></button>
+      <h2 id="bname"></h2>
+      <button id="next" class="step" aria-label="Next boat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 4.5L16 12l-7.5 7.5"/></svg></button>
+    </div>
+    <p id="bnote" aria-live="polite"></p>
+    <dl id="traits"></dl>
     <button id="go" class="cta">Start the engines</button>
     <p id="best"></p>
     <ul class="how">
@@ -39,9 +45,9 @@
   </div>
 </main>
 
-<section id="paused" aria-label="Paused"><h2>Paused</h2><button id="resume" class="cta">Resume</button><button id="restart" class="plain">Restart run</button></section>
+<section id="paused" aria-label="Paused"><h2>Paused</h2><button id="resume" class="cta">Resume</button><button id="restart" class="plain">Restart run</button><button class="plain dock">Change boat</button></section>
 
-<section id="over" aria-label="Run over"><h2>Affondato</h2><output id="oscore">0</output><p id="onote"></p><ul id="stats"></ul><button id="again" class="cta">Run again</button></section>
+<section id="over" aria-label="Run over"><h2>Affondato</h2><output id="oscore">0</output><p id="onote"></p><ul id="stats"></ul><button id="again" class="cta">Run again</button><button class="plain dock">Change boat</button></section>
 
 <button id="mute" aria-label="Mute sound" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="w" d="M16 8.5a5 5 0 0 1 0 7M18.4 6a8.5 8.5 0 0 1 0 12"/><path class="x" d="M16.5 9.5l5 5M21.5 9.5l-5 5"/></svg></button>
 <script type="module" src="js/main.js"></script>

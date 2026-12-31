@@ -4,22 +4,30 @@ import { U, rng, clamp, lerp, damp, smooth, wrapPi } from './core.js';
 import { CHUNK } from './track.js';
 import { swell } from './water.js';
 import * as B from './boats.js';
+import { takeOut } from './fleet.js';
 import { solidMesh } from './city.js';
 
 const R = Math.random, rnd = (a, b) => a + (b - a) * Math.random();
-const CRUISE = 30, BOOST = 45, LEN = 7.0, WID = 2.35, GRAV = 11;
+const GRAV = 11;
+// bumper sizes of two boats side by side, given one boat's spec (police launches use the middle size)
+const LONG = b => 7.0 + (b.len - 7.6) / 2, WIDE = b => 2.35 + (b.wid - 2.3) / 2, LAUNCH = { len: 7.6, wid: 2.3 };
 export const KNOTS = 1.944;
 
 export class Game {
-  constructor(scene, track, city, water, fx, audio, hud) {
+  constructor(scene, track, city, water, fx, audio, hud, boat) {
     Object.assign(this, { scene, track, city, water, fx, audio, hud });
-    this.player = { obj: B.playerBoat() }; scene.add(this.player.obj);
+    this.player = {}; this.board(boat);
     this.heli = { obj: B.helicopter(), s: 60, d: 0, bank: 0 }; scene.add(this.heli.obj);
     this.pool = { cop: [], officer: [], debris: [] };
     this.offGeo = B.officerGeo();
     this.cops = []; this.props = []; this.wrecks = []; this.bodies = []; this.flash = 0; this.shake = 0; this.hurt = 0;
     this.mode = 'menu'; this.time = 0;
     this.reset(true);
+  }
+  // Step into another boat. Only ever done at the quay or on the menu.
+  board(id) {
+    const p = this.player, o = takeOut(id); if (p.obj) { this.scene.remove(p.obj); o.position.copy(p.obj.position); o.rotation.copy(p.obj.rotation); }
+    p.obj = o; p.spec = o.userData.spec; o.rotation.order = 'YXZ'; o.visible = true; o.userData.body.userData.mats.u.uChar.value = 0; this.scene.add(o);
   }
   take(kind, make) { const o = this.pool[kind].pop() || make(); o.visible = true; o.rotation.order = 'YXZ'; this.scene.add(o); return o; }
   kill(o) { this.scene.remove(o); const m = o.userData.mats; if (m) { m.main.dispose(); m.low.dispose(); m.depth.dispose(); } }
@@ -46,7 +54,7 @@ export class Game {
   addBoost(n) { this.player.boost = clamp(this.player.boost + n, 0, 100); }
   damage(n, why) {
     const p = this.player; if (this.mode !== 'run' || p.safe > 0 || p.dead) return;
-    p.hull -= n; this.hurt = Math.min(1, this.hurt + n / 22); p.safe = .35; if (n >= 8) { this.combo = 1; this.comboT = 0; }
+    const raw = n; n *= p.spec.hurt; p.hull -= n; this.hurt = Math.min(1, this.hurt + n / 22); p.safe = .35; if (raw >= 5) { this.combo = 1; this.comboT = 0; }
     this.hud.hurt(); if (p.hull <= 0) { p.hull = 0; this.sinkPlayer(); }
   }
   place(e, lift = 0) { // canal space -> world, riding the swell
@@ -97,24 +105,24 @@ export class Game {
 
   // ---------------------------------------------------------------- player
   updatePlayer(dt, input) {
-    const p = this.player, tr = this.track;
+    const p = this.player, tr = this.track, B0 = p.spec;
     p.safe = Math.max(0, p.safe - dt);
     if (p.dead) { p.v = damp(p.v, 0, 1.4, dt); p.s += p.v * dt; return; }
     let steer = input.steer, want = input.boost;
     if (this.mode === 'menu' || this.auto) { const a = this.autopilot(); steer = a.steer; want = a.boost; }
     p.steer = damp(p.steer, steer, 9, dt);
     p.boosting = want && p.boost > 0 && !p.dead && (p.boosting || p.boost > 6);
-    if (p.boosting) { p.boost = Math.max(0, p.boost - 24 * dt); } else p.boost = Math.min(100, p.boost + 2.2 * dt);
-    const top = p.boosting ? BOOST : CRUISE + Math.min(5, this.dist / 1800);
-    const acc = p.boosting ? 20 : p.v > top ? 7 : 12; p.v += clamp(top - p.v, -acc * dt, acc * dt);
+    if (p.boosting) { p.boost = Math.max(0, p.boost - 24 * B0.drain * dt); } else p.boost = Math.min(100, p.boost + 2.2 * dt);
+    const top = p.boosting ? B0.boost : B0.cruise + Math.min(5, this.dist / 1800);
+    const acc = (p.boosting ? 20 : p.v > top ? 7 : 12) * B0.accel; p.v += clamp(top - p.v, -acc * dt, acc * dt);
     if (input.brake && !p.air) p.v = Math.max(12, p.v - 24 * dt);
-    const grip = p.air ? .25 : 1, k = tr.curve(p.s), turn = 1.55 * (1 - .22 * clamp((p.v - 30) / 15));
+    const grip = p.air ? .25 : 1, k = tr.curve(p.s), turn = 1.55 * B0.turn * (1 - .22 * clamp((p.v - 30) / 15));
     p.psi += (p.steer * turn * grip - k * p.v) * dt - p.psi * (1.0 - Math.abs(p.steer) * .55) * 1.55 * dt * grip; p.psi = clamp(p.psi, -.85, .85);
     p.beta = damp(p.beta, p.psi, p.air ? .4 : 3.4, dt); p.kick = damp(p.kick, 0, 2.6, dt);
     p.vd = p.v * Math.sin(p.beta) + p.kick; const ds = p.v * Math.cos(p.beta) * dt / Math.max(.3, 1 - k * p.d);
     p.s += ds; p.d += p.vd * dt; if (this.mode === 'run') { this.dist += ds; this.score += ds * 1.0; }
     // canal walls
-    const lim = tr.half(p.s) - 1.25;
+    const lim = tr.half(p.s) - B0.wid / 2 - .1;
     if (p.air) { // a boat in flight stays over its canal
       const e = Math.abs(p.d) - (lim - 1.6), sd = Math.sign(p.d); if (e > 0) { p.d = sd * Math.min(lim, Math.abs(p.d) - e * Math.min(1, dt * 7)); p.beta = damp(p.beta, 0, 7, dt); p.psi = damp(p.psi, 0, 5, dt); p.kick = 0; }
     } else if (Math.abs(p.d) > lim) {
@@ -130,14 +138,21 @@ export class Game {
     if (ev === 'land') this.land();
     // attitude
     const accel = (p.boosting ? .055 : 0) + clamp((top - p.v) * .004, -.05, .05), chop = p.air ? 0 : Math.sin(this.time * 9.3) * .010 + Math.sin(this.time * 14.7) * .007;
-    const pt = p.air ? clamp(p.vy * .030, -.34, .30) : p.ramp ? Math.atan(p.slope) : .050 + accel + chop * clamp(p.v / 30);
-    p.pitch = damp(p.pitch, pt, p.air ? 3.2 : 8, dt); p.roll = damp(p.roll, -p.steer * .24 * grip - p.kick * .02 + (p.air ? Math.sin(p.airT * 2) * .05 : Math.sin(this.time * 6.1) * .014), 6, dt);
+    const pt = p.air ? clamp(p.vy * .030, -.34, .30) : p.ramp ? Math.atan(p.slope) : (.050 + accel) * B0.pitch + chop * clamp(p.v / 30) * (B0.lean > 1 ? 1.8 : 1);
+    p.pitch = damp(p.pitch, pt, p.air ? 3.2 : 8, dt); p.roll = damp(p.roll, -p.steer * .24 * B0.lean * grip - p.kick * .02 + (p.air ? Math.sin(p.airT * 2) * .05 : Math.sin(this.time * 6.1) * .014), 6, dt);
     this.place(p, .04); p.obj.rotation.set(p.pitch, -(p.th + p.psi), p.roll);
-    if (!p.air) { const h = p.th + p.psi; this.fx.wake(p.x, p.y, p.z, Math.sin(h), -Math.cos(h), p.v, p.steer, dt, p.ramp ? .4 : p.boosting ? 1.5 : 1); }
+    if (!p.air) { const h = p.th + p.psi; const X = Math.sin(h), Zz = -Math.cos(h); this.fx.wake(p.x, p.y, p.z, X, Zz, p.v, p.steer, dt, (p.ramp ? .4 : p.boosting ? 1.5 : this.mode === 'menu' ? .3 : 1) * (B0.spray || 1), 1, B0.wid / 2 - .03, B0.stern); if (B0.plume && !p.ramp) this.fx.plume(p.x - X * B0.stern, p.y, p.z - Zz * B0.stern, X, Zz, p.v, dt, B0.plume * (p.boosting ? 1.6 : this.mode === 'menu' ? .25 : .8)); }
+    this.engineFx(p, B0, dt);
     if (p.hull < 35 && this.mode === 'run') { const h = p.th + p.psi; this.fx.smokeTrail(p.x - Math.sin(h) * 2.6, p.y + 1.1, p.z + Math.cos(h) * 2.6, Math.sin(h) * p.v, -Math.cos(h) * p.v, dt, 1.4 - p.hull / 35); }
   }
+  // smoke from the tug's funnel, fire from the hydroplane's stub exhausts
+  engineFx(p, b, dt) {
+    const o = p.obj, q = this._v || (this._v = new THREE.Vector3()), vx = Math.sin(p.th) * p.v, vz = -Math.cos(p.th) * p.v;
+    if (b.funnel) { o.updateMatrixWorld(); q.set(...b.funnel).applyMatrix4(o.matrixWorld); this.fx.funnel(q.x, q.y, q.z, vx, vz, dt, p.boosting ? 2.2 : 1); }
+    if (b.stubs && (p.boosting || Math.random() < .10)) { o.updateMatrixWorld(); const n = dt * (p.boosting ? 170 : 26); for (let i = 0; i < Math.floor(n) + (Math.random() < n % 1); i++) { q.set((Math.random() < .5 ? -1 : 1) * .57, 1.11, -1.42 + .30 * Math.floor(Math.random() * 6)).applyMatrix4(o.matrixWorld); this.fx.stub(q.x, q.y, q.z, vx, vz); } }
+  }
   launch() {
-    const p = this.player, plan = this.track.plan(Math.floor((p.s + 16) / CHUNK)); this.audio.launch(); p.v = Math.max(p.v, 33);
+    const p = this.player, plan = this.track.plan(Math.floor((p.s + 16) / CHUNK)); this.audio.launch(); p.v = Math.max(p.v, 33); p.vy *= p.spec.fly;
     if (this.mode === 'run') {
       this.jumps++; const side = Math.sign(p.d) || 1, sb = plan.bridge ? plan.sb : p.s + 18;
       this.cine = { t: 0, s: sb + rnd(15, 18), d: clamp(p.d - side * 5.2, -6, 6), y: rnd(1.1, 1.5), at: sb - 9, side, live: false }; this.setSlow(.62, 9);
@@ -202,15 +217,15 @@ export class Game {
   }
   bump(c) { // returns false if the cop was destroyed
     const p = this.player, ds = c.s - p.s, dd = c.d - p.d; if (Math.abs(c.y - p.y) > 1.7) { if (p.air && Math.abs(ds) < 4 && Math.abs(dd) < 2.2 && p.vy < 0 && c.y < p.y && p.y < 2.8) { p.vy = 6; this.wreck(c, 'stomp'); return false; } return true; }
-    if (Math.abs(ds) > LEN || Math.abs(dd) > WID) return true;
+    const LEN = LONG(p.spec), WID = WIDE(p.spec), K = p.spec.shove; if (Math.abs(ds) > LEN || Math.abs(dd) > WID) return true;
     const penS = LEN - Math.abs(ds), penD = WID - Math.abs(dd), mid = { x: (c.x + p.x) / 2, z: (c.z + p.z) / 2 }, fx = Math.sin(p.th) * p.v, fz = -Math.cos(p.th) * p.v;
     const thump = k => { if (c.cool > 0) return; c.cool = .28; this.audio.crash(k); this.shake = Math.max(this.shake, k * .6); this.fx.scrape(mid.x, .9, mid.z, fx, fz, 2 * k); this.fx.splash(mid.x, mid.z, .7 * k, fx * .6, fz * .6); };
     if (penD < penS * .55) {
-      const n = Math.sign(dd) || 1, mine = p.vd * n + (p.boosting ? 3 : 0), theirs = -c.vd * n; c.d += n * penD * .65; p.d -= n * penD * .35;
+      const n = Math.sign(dd) || 1, mine = (p.vd * n + (p.boosting ? 3 : 0)) * K + (K - 1) * .8, theirs = -c.vd * n; c.d += n * penD * .65; p.d -= n * penD * .35;
       if (mine + theirs > .4) {
         if (mine >= theirs - .5) { // we win the shove
-          const fresh = c.cool <= 0; thump(.7); if (fresh) { c.hp--; c.bumps++; this.award(60, null, false, false); this.addBoost(4); }
-          c.vd = n * (6.2 + Math.abs(p.vd) * .75 + (p.boosting ? 4 : 0)); c.stun = .85; c.spin = n * rnd(.25, .5) * (ds > 0 ? 1 : -1); p.kick -= n * 1.6; c.st = 'recover'; c.t = 1; if (c.hp <= 0) { this.wreck(c, 'ram'); return false; }
+          const fresh = c.cool <= 0; thump(.7); if (fresh) { c.hp -= K > 1.5 ? 2 : 1; c.bumps++; this.award(60, null, false, false); this.addBoost(4); }
+          c.vd = n * (6.2 + Math.abs(p.vd) * .75 + (p.boosting ? 4 : 0)) * (.55 + .45 * K); c.stun = .85; c.spin = n * rnd(.25, .5) * (ds > 0 ? 1 : -1); p.kick -= n * 1.6; c.st = 'recover'; c.t = 1; if (c.hp <= 0) { this.wreck(c, 'ram'); return false; }
         } else { const fresh = c.cool <= 0; thump(.8); if (fresh) this.damage(4 + this.heat * .8, 'ram'); p.kick -= n * (4.5 + Math.abs(c.vd) * .45); c.vd = n * 2; c.st = 'recover'; c.t = 1.4; c.side = n; }
       }
     } else if (ds > 0) { // nose into their transom
@@ -228,7 +243,7 @@ export class Game {
     for (let k = 0; k < 2; k++) { const o = this.take('officer', () => solidMesh(this.offGeo)); this.bodies.push({ obj: o, pool: 'officer', x: c.x + rx * (k ? 1 : -1), y: 2.2, z: c.z + rz * (k ? 1 : -1), vx: fx * c.vs * .55 + rx * (k ? 5 : -5), vy: rnd(8, 12), vz: fz * c.vs * .55 + rz * (k ? 5 : -5), ax: rnd(-6, 6), ay: rnd(-3, 3), az: rnd(-4, 4), t: 0, float: true }); }
     for (let k = 0; k < 9; k++) { const v = k % 4; const o = solidMesh(B.debrisGeo(v)); o.rotation.order = 'YXZ'; this.scene.add(o); this.bodies.push({ obj: o, pool: null, x: c.x, y: 1.2, z: c.z, vx: fx * c.vs * .5 + rnd(-9, 9), vy: rnd(5, 15), vz: fz * c.vs * .5 + rnd(-9, 9), ax: rnd(-9, 9), ay: rnd(-9, 9), az: rnd(-9, 9), t: 0 }); }
     if (this.mode === 'run' && near) {
-      this.takedowns++; this.addBoost(35); p.hull = Math.min(100, p.hull + 6); const text = { wall: 'Affondato!', ram: 'Affondato!', boost: 'Speronato!', stomp: 'Dal cielo!', traffic: 'Che botto!', mine: 'Fuoco amico!' }[how]; this.award(how === 'stomp' ? 2500 : how === 'boost' ? 1500 : 1000, text, true);
+      this.takedowns++; this.addBoost(35); p.hull = Math.min(100, p.hull + 6 * p.spec.hurt); const text = { wall: 'Affondato!', ram: 'Affondato!', boost: 'Speronato!', stomp: 'Dal cielo!', traffic: 'Che botto!', mine: 'Fuoco amico!' }[how]; this.award(how === 'stomp' ? 2500 : how === 'boost' ? 1500 : 1000, text, true);
       this.focus = { w, t: 1.25 }; if (!this.cine) this.setSlow(.38, .95); p.safe = Math.max(p.safe, 1.1); this.heatXP++; const need = 1 + this.heat; if (this.heatXP >= need && this.heat < 5) { this.heat++; this.heatXP = 0; this.hud.heat(this.heat); this.audio.alarm(); }
     }
   }
@@ -265,7 +280,7 @@ export class Game {
       }
       // solid traffic
       const hit = (e, vs, vd, isP) => {
-        const ds = q.s - e.s, dd = q.d - e.d, L = (LEN + q.len) / 2 - .4, Wd = (WID + q.wid) / 2 - .1; if (Math.abs(ds) > L || Math.abs(dd) > Wd || e.y > 1.3 + q.wid * .2) return false;
+        const b = isP ? p.spec : LAUNCH, ds = q.s - e.s, dd = q.d - e.d, L = (b.len - .6 + q.len) / 2 - .4, Wd = (b.wid + .05 + q.wid) / 2 - .1; if (Math.abs(ds) > L || Math.abs(dd) > Wd || e.y > 1.3 + q.wid * .2) return false;
         const penS = L - Math.abs(ds), penD = Wd - Math.abs(dd), n = Math.sign(dd) || 1, rel = Math.abs(vs - q.vs), fresh = !q.cool || this.time - q.cool > .5; q.cool = this.time; const mx = (q.x + e.x) / 2, mz = (q.z + e.z) / 2, X = Math.sin(e.th) * vs, Z = -Math.cos(e.th) * vs, heavy = q.mass > 3;
         const side = penD < penS * .5 || Math.abs(dd) > Wd * .62; const f = 1 / (1 + q.mass * .5);
         if (heavy) { e.d -= n * penD; if (!side) e.s -= Math.min(penS, .6); } else { q.d += n * penD * .8; e.d -= n * penD * .2; }
@@ -275,7 +290,7 @@ export class Game {
           if (isP) { this.shake = Math.max(this.shake, .75 * k); this.damage(side ? (heavy ? 7 : 3) : heavy ? 24 : 7, 'traffic'); p.v *= side ? .93 : heavy ? .5 : .84; p.kick -= n * (heavy ? 6 : 2.5); } }
         return true;
       };
-      if (Math.abs(rel) < 14) { if (hit(p, p.v, p.vd, true)) q.touched = true; if (live && q.prev > 0 && rel <= 0 && !q.touched && p.y < 2 && p.v > 24) { const gap = Math.abs(q.d - p.d) - (WID + q.wid) / 2; if (gap < 1.35 && (q.kind !== 'row' || gap < .7)) this.nearMiss(); } }
+      if (Math.abs(rel) < 14) { if (hit(p, p.v, p.vd, true)) q.touched = true; if (live && q.prev > 0 && rel <= 0 && !q.touched && p.y < 2 && p.v > 24) { const gap = Math.abs(q.d - p.d) - (p.spec.wid + .05 + q.wid) / 2; if (gap < 1.35 && (q.kind !== 'row' || gap < .7)) this.nearMiss(); } }
       q.prev = rel; for (const c of this.cops) if (Math.abs(q.s - c.s) < 12 && !c.air) { if (hit(c, c.vs, c.vd, false)) { if (q.mass > 3 || c.stun > 0) { this.wreck(c, 'traffic'); break; } c.stun = Math.max(c.stun, .5); } }
     }
   }
@@ -320,7 +335,7 @@ export class Game {
     if (p.dead) { this.endT += real; const w = this.wrecks.find(q => q.player); if (w) { p.x = w.x; p.z = w.z; } if (this.endT > 3 && this.mode === 'run') { this.mode = 'over'; this.hud.over(this); } }
     if (this.auto) { p.hull = 100; }
     // wakes for the water simulation
-    const L = []; const h = p.th + p.psi; if (!p.dead) L.push({ x: p.x, z: p.z, fx: Math.sin(h), fz: -Math.cos(h), len: 7.6, wid: 2.3, speed: p.air || p.ramp ? 0 : p.v, trail: p.boosting ? 1.3 : 1 });
+    const L = []; const h = p.th + p.psi; if (!p.dead) L.push({ x: p.x, z: p.z, fx: Math.sin(h), fz: -Math.cos(h), len: p.spec.len, wid: p.spec.wid, speed: p.air || p.ramp ? 0 : p.v, trail: p.boosting ? 1.3 : 1 });
     for (const c of this.cops) if (Math.abs(c.s - p.s) < 90) { const a = c.th + c.yaw; L.push({ x: c.x, z: c.z, fx: Math.sin(a), fz: -Math.cos(a), len: 7.8, wid: 2.4, speed: c.air || c.ramp ? 0 : c.vs, trail: 1 }); }
     for (const q of this.props) if (q.moving && Math.abs(q.s - p.s) < 80 && L.length < 9) { const a = q.th + q.yaw; L.push({ x: q.x, z: q.z, fx: Math.sin(a), fz: -Math.cos(a), len: q.len, wid: q.wid, speed: Math.abs(q.vs), trail: .7 }); }
     this.wakes = L; this.copGap = this.cops.reduce((a, c) => Math.min(a, Math.abs(c.s - p.s)), 200);
