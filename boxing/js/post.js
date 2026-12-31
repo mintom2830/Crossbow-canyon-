@@ -48,16 +48,30 @@ export class Post {
     this.up = new Pass(`uniform sampler2D t,t2; uniform vec2 px; void main(){ vec3 s=vec3(0.); for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++) s+=texture2D(t,vUv+vec2(x,y)*px*1.2).rgb*(2.-abs(float(x)))*(2.-abs(float(y))); gl_FragColor=vec4(s/16.*.92+texture2D(t2,vUv).rgb,1.); }`, { t: u(null), t2: u(null), px: u(new THREE.Vector2()) });
     this.comp = new Pass(`
       #include <tonemapping_pars_fragment>
-      uniform sampler2D t,tB,tV; uniform float uStage,uTime,uHurt,uCA,uFade,uExp,uSat,uGrain,uBloom,uVig; uniform vec2 px; uniform vec3 uFlashC;
+      uniform sampler2D t,tB,tV; uniform float uStage,uTime,uHurt,uCA,uFade,uExp,uSat,uGrain,uBloom,uVig; uniform vec2 px; uniform vec3 uFlashC; uniform vec4 uSide; uniform float uLid,uDbl,uTear,uTun,uDes;
       float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
-      void main(){ vec2 c=vUv-.5; float cam=step(6.5,uStage), r2=dot(c,c); vec2 o=c*r2*(.005+uCA*.022)*cam; vec3 col; vec3 e=texture2D(t,vUv).rgb; if(cam>.5) col=vec3(texture2D(t,vUv+o).r,e.g,texture2D(t,vUv-o).b); else col=e;
-        if(uStage>5.5){ vec4 v=texture2D(tV,vUv); col=col*v.a+v.rgb; }
-        col*=uExp; if(cam>.5){ vec3 b=texture2D(tB,vUv).rgb; col+=b*uBloom*vec3(.95,1.,1.08); } col+=uFlashC; col=AgXToneMapping(col); 
+      float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y); }
+      // blood running into an eye from the brow: q.x = distance from that side, q.y = down from the top
+      float film(vec2 q,float s){ return smoothstep(0.,.32,s*1.05-length(q*vec2(1.5,.80))+(vn(q*vec2(13.,3.)+vec2(0.,-uTime*.12))-.5)*.42)*step(.01,s); }
+      void main(){ vec2 c=vUv-.5; float cam=step(6.5,uStage), r2=dot(c,c); vec2 uv=vUv;
+        if(uTear>.002){ vec2 q=vUv*vec2(6.,3.6); uv+=vec2(sin(q.y*2.7+uTime*1.7+sin(q.x*2.1+uTime)),cos(q.x*2.3-uTime*1.3+sin(q.y*3.1)))*.0050*uTear; }
+        vec2 o=c*r2*(.005+uCA*.022)*cam; vec3 col; vec3 e=texture2D(t,uv).rgb; if(cam>.5) col=vec3(texture2D(t,uv+o).r,e.g,texture2D(t,uv-o).b); else col=e;
+        if(uTear>.002){ vec3 s=col; for(int i=0;i<8;i++){ float a=float(i)*2.39996, r=sqrt((float(i)+.5)/8.); s+=min(texture2D(t,uv+vec2(cos(a),sin(a))*r*px*10.*uTear).rgb,vec3(20.)); } col=s/9.; }
+        // concussion: the two eyes stop agreeing
+        if(uDbl>.002){ vec2 d=vec2(.017+.008*sin(uTime*1.3),.006*sin(uTime*.9))*uDbl; col=mix(col,.5*(texture2D(t,uv+d).rgb+texture2D(t,uv-d).rgb),min(1.,uDbl*1.4)); }
+        if(uStage>5.5){ vec4 v=texture2D(tV,uv); col=col*v.a+v.rgb; }
+        col*=uExp; if(cam>.5){ vec3 b=texture2D(tB,uv).rgb; col+=b*uBloom*(1.+uTear*1.2)*vec3(.95,1.,1.08); } col+=uFlashC; col=AgXToneMapping(col); 
         // print look: more contrast, cool shadows, warm highlights
         float l=dot(col,vec3(.2126,.7152,.0722)); col=mix(vec3(l),col,uSat); if(uStage>1.5){ col=mix(col,col*col*(3.-2.*col),.42); if(cam>.5){ l=dot(col,vec3(.2126,.7152,.0722)); col*=mix(vec3(.93,1.,1.08),vec3(1.05,1.,.94),smoothstep(.05,.6,l)); } }
         col=mix(12.92*col,1.055*pow(max(col,vec3(0.)),vec3(1./2.4))-.055,step(.0031308,col));
         if(cam>.5){ col*=1.-smoothstep(.12,.62,r2)*uVig; col=mix(col,vec3(dot(col,vec3(.333)))*vec3(1.05,.42,.38),uHurt*smoothstep(.08,.45,r2)); float g=h(gl_FragCoord.xy*.731+fract(uTime)*91.)-.5; col+=g*uGrain*(1.-.6*l); }
-        gl_FragColor=vec4(col*uFade,1.); }`, { t: u(null), tB: u(null), tV: u(null), uStage: G.uStage, uTime: G.uTime, uHurt: u(0), uCA: u(0), uFade: u(1), uExp: u(1), uSat: u(1.12), uGrain: u(.040), uBloom: u(.085), uVig: u(.55), px: u(new THREE.Vector2()), uFlashC: u(new THREE.Vector3()), toneMappingExposure: u(1) });
+        if(uDes>.001) col=mix(col,vec3(dot(col,vec3(.3,.59,.11)))*vec3(.97,1.,1.03),uDes);
+        // swollen lids close in from their own side (x left, y right), blood films (z, w)
+        if(uSide.x+uSide.y+uSide.z+uSide.w>.002){ float w=.045*sin(vUv.y*5.+.6)+.10*(vUv.y-.45)*(vUv.y-.45); vec2 q=vec2(vUv.x,1.-vUv.x)-w, s=uSide.xy; vec2 m=smoothstep(s*.35,s*.35-.19,q)*smoothstep(0.,.25,s); float a=max(m.x,m.y); col=mix(col,vec3(.045,.012,.010)*(.6+.4*vUv.y),a*.97);
+          float b=max(film(vec2(vUv.x,1.-vUv.y),uSide.z),film(vec2(1.-vUv.x,1.-vUv.y),uSide.w)); col=mix(col,col*vec3(.62,.05,.04)+vec3(.075,.002,.002),b*.86); }
+        if(uTun>.001) col*=1.-uTun*smoothstep(.62-.42*uTun,.86-.30*uTun,length(c*vec2(1.25,1.05)));
+        if(uLid>.002){ float bow=c.x*c.x*.55, yt=mix(1.16,.47,uLid)-bow*uLid, yb=mix(-.14,.47,uLid)+bow*.7*uLid; col*=smoothstep(yt,yt-.15,vUv.y)*smoothstep(yb,yb+.11,vUv.y)*(1.-.25*uLid); }
+        gl_FragColor=vec4(col*uFade,1.); }`, { t: u(null), tB: u(null), tV: u(null), uStage: G.uStage, uTime: G.uTime, uHurt: u(0), uCA: u(0), uFade: u(1), uExp: u(1), uSat: u(1.12), uGrain: u(.040), uBloom: u(.085), uVig: u(.55), px: u(new THREE.Vector2()), uFlashC: u(new THREE.Vector3()), uSide: u(new THREE.Vector4()), uLid: u(0), uDbl: u(0), uTear: u(0), uTun: u(0), uDes: u(0), toneMappingExposure: u(1) });
     this.prev = new THREE.Matrix4(); this.vp = new THREE.Matrix4(); this.fr = 0; this.hasPrev = false;
   }
   resize(w, h) {
@@ -70,7 +84,7 @@ export class Post {
     if (this.q.smoke && st > 5.5) { const p = this.vol, k0 = A.key.shadow, k1 = A.fill.shadow; p.u.tD.value = this.scene.depthTexture; p.u.uInv.value.copy(inv); p.u.uCam.value.copy(cam.position); p.u.tS0.value = k0.map?.texture ?? null; p.u.tS1.value = k1.map?.texture ?? null; p.u.uM0.value.copy(k0.matrix); p.u.uM1.value.copy(k1.matrix); p.u.uFr.value = this.fr; p.u.uSteps.value = this.q.smoke > 1 ? 26 : 16; p.u.uK.value = o.smoke ?? 1; p.render(r, this.v1); this.volB.u.t.value = this.v1.texture; this.volB.u.px.value.set(1 / this.v1.width, 1 / this.v1.height); this.volB.render(r, this.v2); }
     let src = this.scene; if (this.q.lens && st > 6.5) { const p = this.lens, x = p.u; x.t.value = this.scene.texture; x.tD.value = this.scene.depthTexture; x.uInv.value.copy(inv); x.uPrev.value.copy(this.prev); x.px.value.set(1 / this.w, 1 / this.h); x.uFocus.value = o.focus; x.uAp.value = o.aperture * this.h / 1080; x.uMax.value = 13 * this.h / 1080; x.uN.value = cam.near; x.uF.value = cam.far; x.uFr.value = this.fr; o.gloves?.forEach((g, i) => { x.uG.value[i].copy(g.p); x.uGv.value[i].copy(g.v); }); p.render(r, this.lensRT); src = this.lensRT; }
     if (this.q.bloom && st > 6.5) { let s = src; this.bl.forEach((b, i) => { this.down.u.t.value = s.texture; this.down.u.px.value.set(.5 / b.width, .5 / b.height).multiplyScalar(i ? 1 : 1); this.down.u.uFirst.value = i ? 0 : 1; this.down.render(r, b); s = b; }); for (let i = 4; i >= 0; i--) { this.up.u.t.value = s.texture; this.up.u.t2.value = this.bl[i].texture; this.up.u.px.value.set(1 / s.width, 1 / s.height); this.up.render(r, this.bu[i]); s = this.bu[i]; } this.comp.u.tB.value = s.texture; }
-    const c = this.comp.u; c.t.value = src.texture; c.tV.value = this.v2.texture; c.uHurt.value = o.hurt || 0; c.uCA.value = o.ca || 0; c.uFade.value = o.fade ?? 1; c.uExp.value = EXPO * (o.exposure ?? 1); c.uSat.value = o.sat ?? 1.12; c.uBloom.value = this.q.bloom ? .085 : 0; c.uFlashC.value.setScalar(o.flash || 0); this.comp.render(r, null); this.prev.copy(this.vp);
+    const c = this.comp.u; c.t.value = src.texture; c.tV.value = this.v2.texture; c.uHurt.value = o.hurt || 0; c.uCA.value = o.ca || 0; c.uFade.value = o.fade ?? 1; c.uExp.value = EXPO * (o.exposure ?? 1); c.uSat.value = o.sat ?? 1.12; c.uBloom.value = this.q.bloom ? .085 : 0; c.uFlashC.value.setScalar(o.flash || 0); const z = o.eyes || {}; c.uSide.value.set(z.sl || 0, z.sr || 0, z.bl || 0, z.br || 0); c.uLid.value = z.lid || 0; c.uDbl.value = z.dbl || 0; c.uTear.value = z.tear || 0; c.uTun.value = z.tun || 0; c.uDes.value = z.des || 0; c.px.value.set(1 / this.w, 1 / this.h); this.comp.render(r, null); this.prev.copy(this.vp);
   }
 }
 /** planar reflection of the fighters in the canvas */

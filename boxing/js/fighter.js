@@ -1,7 +1,7 @@
 // Boxer view: turns the simulation state into motion.  Everything here is procedural.
 import * as THREE from 'three';
 import { Rig, V, Q, X, Y, Z, orth, clamp, lerp, smooth } from './rig.js';
-import { G, NS, skinMaterial, gloveMaterial, trunksMaterial, std } from './materials.js';
+import { G, NS, skinMaterial, gloveMaterial, trunksMaterial, std, woundUniforms, SWELL_PARS, SWELL_NORMAL, SWELL_VERT } from './materials.js';
 import { PUNCH } from './combat.js';
 import { FONT } from './arena.js';
 const qx = new Q(), qy = new Q(), qz = new Q(), qt = new Q(), v1 = new V(), v2 = new V(), v3 = new V(), UP = new V(0, 1, 0);
@@ -53,7 +53,7 @@ export class Body {
   legs(S, yaw, heel = [0, 0], lift = 0) { const f = this.feet.f; S2.forEach((s, k) => { placeFoot(this.rig, S, k, f[k].p, f[k].yaw, heel[k] + f[k].lift * 4, f[k].lift + lift); S.kp[k].set(Math.sin(f[k].yaw * .6 + yaw * .4), .05, Math.cos(f[k].yaw * .6 + yaw * .4)); }); }
 }
 
-const D = Math.PI / 180;
+const v4c = new THREE.Color(), D = Math.PI / 180;
 // body mechanics: wind-up and impact offsets, per punching hand (0 = left/lead, 1 = right/rear)
 const MECH = {
   jab: [{ w: { sy: .10, hz: -.02 }, h: { hy: -.14, sy: -.34, sp: .12, hz: .10, hh: -.015, hdp: .06 } }],
@@ -74,8 +74,9 @@ export class BoxerView extends Body {
   }
   build(tx) {
     const c = this.cfg, L = c.look, self = this.idx, M = {}; this.mats = M;
-    M.skin = skinMaterial(tx[L.skin], tx['skin_normal.jpg'], tx['sweat.jpg'], self); this.uSkin = M.skin.userData.u;
-    M.eyes = std({ map: tx[L.eye], color: /blue/.test(L.eye) ? 0x8f8b86 : 0xd0ccc8, roughness: .08 }, { self, key: 'eye' }); M.brows = std({ map: tx[L.brow], transparent: true, roughness: .8, polygonOffset: true, polygonOffsetFactor: -2, depthWrite: false }, { self, key: 'brow' }); M.lashes = std({ map: tx['lashes.png'], transparent: true, side: 2, roughness: .9, depthWrite: false }, { self, key: 'brow2' });
+    const W = this.uW = woundUniforms(), sw = { uniforms: W, vertPars: SWELL_PARS, vertNormal: SWELL_NORMAL, vert: SWELL_VERT };
+    M.skin = skinMaterial(tx[L.skin], tx['skin_normal.jpg'], tx['sweat.jpg'], self, W); this.uSkin = M.skin.userData.u;
+    M.eyes = std({ map: tx[L.eye], color: /blue/.test(L.eye) ? 0x8f8b86 : 0xd0ccc8, roughness: .08 }, { self, key: 'eye' }); this.eyeCol = M.eyes.color.clone(); M.brows = std({ map: tx[L.brow], transparent: true, roughness: .8, polygonOffset: true, polygonOffsetFactor: -2, depthWrite: false }, { self, key: 'fbrow', ...sw }); M.lashes = std({ map: tx['lashes.png'], transparent: true, side: 2, roughness: .9, depthWrite: false }, { self, key: 'fbrow2', ...sw });
     if (L.hair) M.hair = std({ map: tx[L.hair], color: L.hairColor, alphaTest: .38, side: 2, roughness: .78 }, { self, key: 'hair' });
     M.trunks = trunksMaterial(this.trunksTex(c.trunks, c.short), self); this.uTr = M.trunks.userData.u;
     M.boots = std({ map: this.bootTex(c.boot, c.trunks[0]), roughness: .36, side: 2 }, { self, key: 'boot' }); M.shoes = std({ map: tx['boot.jpg'], roughness: .36 }, { self, key: 'shoe', uniforms: { uBoot: { value: new THREE.Color(c.boot) } }, fragPars: 'uniform vec3 uBoot;', color: '{ vec3 t=diffuseColor.rgb; diffuseColor.rgb=mix(vec3(t.r)*vec3(1.,.94,.84),uBoot*t.r*1.12,smoothstep(.2,.8,t.g)); }' });
@@ -83,7 +84,27 @@ export class BoxerView extends Body {
     const by = { body: M.skin, face: M.skin, eyes: M.eyes, brows: M.brows, lashes: M.lashes, hair: M.hair, trunks: M.trunks, boots: M.boots, shoes: M.shoes };
     this.meshes = {}; this.rig.scene.traverse(o => { if (!o.isMesh) return; const m = by[o.name]; if (!m) { o.visible = false; return; } o.material = m; this.meshes[o.name] = o; o.castShadow = !['brows', 'lashes', 'eyes'].includes(o.name); o.receiveShadow = true; o.layers.enable(1); });
     this.gloves = S2.map(s => { const g = new THREE.Mesh(tx.glove, M.glove); g.castShadow = g.receiveShadow = true; g.matrixAutoUpdate = false; g.frustumCulled = false; g.layers.enable(1); this.scene.add(g); return g; });
+    this.landmarks();
     this.morphs = ['face', 'brows', 'lashes'].map(n => this.meshes[n]).filter(m => m?.morphTargetInfluences); this.skinCol = c.skinCol || new THREE.Color(.5, .34, .26); this.trCol = new THREE.Color(c.trunks[0]);
+  }
+  /** find the features on this particular head (rest pose), and split the blink so each eye can close on its own */
+  landmarks() {
+    const P = n => this.meshes[n].geometry.attributes.position, f = P('face'), e = P('eyes'), pick = (ok, best) => { let b = null, bv = -1e9; for (let i = 0; i < f.count; i++) { const x = f.getX(i), y = f.getY(i), z = f.getZ(i); if (ok(x, y, z)) { const v = best(x, y, z); if (v > bv) { bv = v; b = new V(x, y, z); } } } return b; }, near = (x, y) => pick((a, b, z) => z > 0, (a, b, z) => -Math.hypot(a - x, b - y) * 40 + z).setX(x).setY(y);
+    const eye = [1, -1].map(s => { const c = new V(); let n = 0, z = -9; for (let i = 0; i < e.count; i++) if (e.getX(i) * s > 0) { c.x += e.getX(i); c.y += e.getY(i); z = Math.max(z, e.getZ(i)); n++; } return c.multiplyScalar(1 / n).setZ(z); }), ey = eye[0].y;
+    const nose = pick((x, y) => Math.abs(x) < .012 && y < ey - .015 && y > ey - .075, (x, y, z) => z), lip = pick((x, y) => Math.abs(x) < .012 && y < nose.y - .018 && y > nose.y - .05, (x, y, z) => z), chin = pick((x, y) => Math.abs(x) < .014 && y < lip.y - .025 && y > lip.y - .06, (x, y, z) => z);
+    this.lm = { eye, nose, lip, chin, nostril: nose.clone().add(new V(0, -.010, -.006)), cheek: [1, -1].map(s => near(s * (Math.abs(eye[0].x) + .012), ey - .032)), brow: [1, -1].map(s => near(s * (Math.abs(eye[0].x) + .008), ey + .024)), jaw: [1, -1].map(s => near(s * .040, lip.y - .02)), temple: [1, -1].map(s => { const y = ey + .02, q = pick((x, b, z) => x * s > 0 && Math.abs(b - y) < .02 && z > .02, (x, b, z) => Math.abs(x) - Math.abs(z - .06)); return q || near(s * .06, y); }) };
+    for (const n of ['face', 'lashes']) { const m = this.meshes[n], A = m.geometry.morphAttributes, D = m.morphTargetDictionary, k = D.blink; for (const [name, s] of [['blinkL', 1], ['blinkR', -1]]) { D[name] = A.position.length; for (const key in A) { const src = A[key][k], a = new Float32Array(src.count * 3), p = m.geometry.attributes.position; for (let i = 0; i < src.count; i++) if (p.getX(i) * s > 0) { a[i * 3] = src.getX(i); a[i * 3 + 1] = src.getY(i); a[i * 3 + 2] = src.getZ(i); } A[key] = [...A[key], new THREE.BufferAttribute(a, 3)]; } m.morphTargetInfluences.push(0); } }
+  }
+  /** a rest-pose point on the head, in the world right now */
+  at(p, out = new V()) { const r = this.rig; return out.copy(p).sub(r.rest[r.i.head]).applyQuaternion(r.R('head')).add(r.P('head')); }
+  /** first person: my own head must cast a shadow and show in the canvas, but not block my eyes */
+  showHead(on) { const M = this.mats; for (const k of ['eyes', 'hair', 'brows', 'lashes']) if (M[k]) M[k].colorWrite = on; for (const k of ['eyes', 'hair']) if (M[k]) M[k].depthWrite = on; this.meshes.face.material = on ? M.skin : (this.ghost ??= new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); }
+  /** copy the simulation's injuries onto the body */
+  wounds(m, dt) {
+    const I = m.inj, l = this.lm, W = this.uW.uSw.value, B = this.uSkin.uBld.value, C = this.uSkin.uCut.value, M = this.uSkin.uMarks.value, put = (v, p, w) => { v.set(p.x, p.y, p.z, v.y < -5 ? w : v.w + (w - v.w) * Math.min(1, dt * 6)); };
+    for (const k of [0, 1]) { const e = I.eye[k]; put(W[k], v1.copy(l.eye[k]).add(v2.set((k ? -1 : 1) * .004, -.004, .004)), .0072 * smooth(e * 1.05)); put(W[2 + k], l.cheek[k], .0058 * smooth(e * 1.2)); put(W[6 + k], l.brow[k], .0034 * Math.min(1, I.cut[k] * 1.6)); put(B[1 + k], l.brow[k], I.wet[1 + k]); put(C[k], v1.copy(l.brow[k]).add(v2.set(0, -.0065, 0)), I.cut[k]); M[6 + k].set(l.eye[k].x, l.eye[k].y - .006, l.eye[k].z, Math.max(e * .95, I.noseB ? .42 : 0)); }
+    put(W[4], v1.copy(l.nose).add(v2.set(0, .012, -.006)), .0036 * Math.min(1, I.nose * .7 + (I.noseB ? .5 : 0))); put(W[5], l.lip, .0040 * Math.min(1, I.jaw * .8)); this.uW.uNose.value.set(l.nose.x, l.nose.y, l.nose.z, I.noseB ? I.noseDir : 0); put(B[0], l.nostril, I.wet[0]); put(B[3], v1.copy(l.lip).add(v2.set(0, -.008, 0)), I.wet[3]);
+    const red = Math.max(I.eye[0], I.eye[1], I.noseB ? .4 : 0); this.mats.eyes.color.copy(this.eyeCol).lerp(v4c.setRGB(.95, .42, .36), red * .55);
   }
   trunksTex([a, b], name) {
     const c = document.createElement('canvas'); c.width = 2048; c.height = 1024; const g = c.getContext('2d'); g.fillStyle = a; g.fillRect(0, 0, 2048, 1024);
@@ -116,8 +137,9 @@ export class BoxerView extends Body {
     else { H.p.v -= 13.5 * k; H.r.v -= s * 2 * k; C.p.v -= 3.2 * k; C.z.v -= .3 * k; }
     // bruise + flesh ripple in rest space
     const hr = this.rig.rest[this.rig.i.head], top = this.rig.info.headTop[1], j = () => (Math.random() - .5) * .022, u = this.uSkin; let p;
+    const l = this.lm, hs = e.hs ?? (e.side ? 0 : 1);
     if (e.body) p = new V(-s * (kind === 'hook' ? .13 : .05) + j(), this.rig.rest[this.rig.i.spine2].y + .06 + j(), kind === 'hook' ? .08 : .13);
-    else { const y = top - .125; p = kind === 'hook' ? new V(-s * .068 + j() * .4, y - .035 + j(), .085 + hr.z + j()) : kind === 'upper' ? new V(-s * .02 + j(), y - .085, .115 + hr.z) : new V(-s * .03 + j(), y - .01 + j() * 1.4, .125 + hr.z); }
+    else p = (e.zone === 'nose' ? l.nose : e.zone === 'eye' ? l.cheek[hs] : e.zone === 'brow' ? l.brow[hs] : e.zone === 'temple' ? l.temple[hs] : kind === 'upper' ? l.chin : l.jaw[hs]).clone().add(v1.set(j() * .4, j() * .4, 0));
     u.uHit.value.set(p.x, p.y, p.z, 0); u.uHitDir.value.copy(kind === 'hook' ? new V(s, 0, -.3) : kind === 'upper' ? new V(0, .9, -.4) : new V(0, 0, -1)).multiplyScalar(clamp(k, .3, 1.6));
     const lo = e.body ? 4 : 0, hi = e.body ? 6 : 4, M = u.uMarks.value; let best = -1, bd = .045; for (let i = lo; i < hi; i++) { const d = M[i].w > 0 ? Math.hypot(M[i].x - p.x, M[i].y - p.y, M[i].z - p.z) : 9; if (d < bd) { bd = d; best = i; } } if (best < 0) { best = lo; for (let i = lo; i < hi; i++) if (M[i].w < M[best].w) best = i; if (M[best].w > .3) { M[best].w = Math.min(1, M[best].w + e.dmg * .02); best = -1; } else M[best].set(p.x, p.y, p.z, 0); } if (best >= 0) M[best].w = Math.min(1, M[best].w + e.dmg * (e.body ? .035 : .060));
   }
@@ -138,7 +160,8 @@ export class BoxerView extends Body {
     // ---- defence
     if (a?.type === 'slip') { const k = smooth(a.t / .11) * (1 - smooth((a.t - .24) / .20)); o.hx += a.dir * .13 * k; o.sr -= a.dir * .46 * k; o.sp += .20 * k; o.sy += a.dir * -.22 * k; o.hh -= .07 * k; o.hdr += a.dir * .20 * k; }
     if (a?.type === 'duck') { const k = smooth(a.t / .13) * (1 - smooth((a.t - .32) / .22)); const s = Math.sin(clamp(a.t / .54) * Math.PI * 2 - .8); o.hh -= .27 * k; o.sp += .52 * k; o.hx += s * .09 * k; o.sr -= s * .18 * k; o.hdp += -.18 * k; }
-    if (a?.type === 'stagger') { const k = Math.sin(clamp(a.t / a.dur) * Math.PI); o.hh -= .025 * k; if (a.broken) { o.sp -= .12 * k; } }
+    if (a?.type === 'stagger') { const k = Math.sin(clamp(a.t / a.dur) * Math.PI); o.hh -= .025 * k; if (a.broken) { o.sp -= .12 * k; } if (a.fold) { const q = smooth(a.t / .28) * (1 - smooth((a.t - .72) / .33)); o.hh -= .13 * q; o.sp += .52 * q; o.sr += .16 * q; o.hdp += .22 * q; w.low = Math.max(w.low, q * .9); this.pain = Math.max(this.pain, q); } }
+    for (const k of [0, 1]) if (m.inj.ribB[k]) { o.sr += (k ? 1 : -1) * .055 * act; o.sp += .03 * act; }
     // ---- punches (each arm keeps its own clock so combinations overlap)
     const pw = [0, 0];
     this.arms.forEach((r, i) => {
@@ -174,6 +197,7 @@ export class BoxerView extends Body {
     const drop = w.rock * .10 + w.tired * .045 + (m.act?.type === 'stagger' ? .05 : 0), sway = Math.sin(t * 5.6 + .6) * .008;
     S2.forEach((s, k) => {
       const g = sgn(s), G0 = k ? [-.115, .015, .175] : [.135, .005, .315], Bk = [g * .072, .085, k ? .165 : .185], Lo = [g * .135, -.235, k ? .20 : .25], Rx = [g * .245, -.455, .10], Wn = [g * .27, .46, .06 + Math.sin(t * 6 + k) * .02];
+      if (this.fp) { G0[0] += g * .045; G0[1] -= .065; G0[2] += .03; Bk[0] = g * .150; Bk[1] = .010; Bk[2] += .10; }
       const mix = (i) => { let v = lerp(G0[i], Bk[i], w.block); v = lerp(v, Lo[i], w.low); v = lerp(v, Rx[i], w.relax * (1 - w.win)); return lerp(v, Wn[i], w.win); };
       const tgt = put(v1, mix(0), mix(1) - drop * (1 - w.relax) + sway * (1 - w.relax), mix(2) + this.recoil[k].step(dt) * .06, dyaw * .72);
       // lag a little behind the body so the hands feel heavy
@@ -209,9 +233,9 @@ export class BoxerView extends Body {
     // trunks swing
     const hv = v1.copy(r.P('hips')).sub(this.lastHip).divideScalar(Math.max(dt, .004)); this.lastHip.copy(r.P('hips')); if (hv.length() > 6) hv.set(0, 0, 0); this.swingV.addScaledVector(hv, -dt * 3.2).addScaledVector(this.swing, -dt * 95).multiplyScalar(Math.exp(-dt * 6)); this.swing.addScaledVector(this.swingV, dt).clampLength(0, .065); this.uTr.uSwing.value.copy(this.swing);
     // face
-    this.pain = Math.max(0, this.pain - dt * 2.2); this.jawHit = Math.max(0, this.jawHit - dt * 2.6); this.blinkT -= dt; if (this.blinkT < -.13) this.blinkT = 1.2 + Math.random() * 3.2; const out = m.down && !(ctx.risen), bl = out ? .92 : this.blinkT < 0 ? Math.sin(-this.blinkT / .13 * Math.PI) : this.w.rock * .35, breath = (Math.sin(this.t * (2 + this.w.tired * 2.2)) * .5 + .5) * (.10 + this.w.tired * .35), val = { blink: bl, pain: Math.min(1, this.pain), focus: out ? 0 : .65 * (1 - this.pain) * (1 - this.w.win), jaw: clamp(this.jawHit + breath + (out ? .45 : 0) + this.w.win * .5) };
+    this.pain = Math.max(0, this.pain - dt * 2.2); this.jawHit = Math.max(0, this.jawHit - dt * 2.6); this.blinkT -= dt; if (this.blinkT < -.13) this.blinkT = 1.2 + Math.random() * 3.2; const out = m.down && !(ctx.risen), shut = k => .94 * smooth((m.inj.eye[k] - .30) / .62), cold = out && !!ctx.cold, bl = out ? (cold ? .93 : .45) : this.blinkT < 0 ? Math.sin(-this.blinkT / .13 * Math.PI) : this.w.rock * .35, breath = (Math.sin(this.t * (2 + this.w.tired * 2.2)) * .5 + .5) * (.10 + this.w.tired * .35 + (m.inj.noseB ? .18 : 0)), val = { blink: 0, blinkL: Math.max(bl, shut(0)), blinkR: Math.max(bl, shut(1)), pain: Math.min(1, this.pain), focus: out ? 0 : .65 * (1 - this.pain) * (1 - this.w.win), jaw: clamp(this.jawHit + breath + (out ? .45 : 0) + this.w.win * .5) };
     for (const M of this.morphs) for (const k in M.morphTargetDictionary) M.morphTargetInfluences[M.morphTargetDictionary[k]] = val[k];
-    this.uSkin.uHit.value.w += dt; this.uSkin.uSweat.value = this.sweat; this.uSkin.uFlush.value = clamp((this.sweat - .2) * .9 + this.w.tired * .3);
+    this.wounds(m, dt); this.uSkin.uHit.value.w += dt; this.uSkin.uSweat.value = this.sweat; this.uSkin.uFlush.value = clamp((this.sweat - .2) * .9 + this.w.tired * .3);
     this.spheres(ctx.dim);
   }
   placeGloves() {
@@ -228,7 +252,7 @@ export class BoxerView extends Body {
   set visible(v) { this.rig.scene.visible = v; for (const g of this.gloves) g.visible = v; }
 
   // ------------------------------------------------------------------ knockdown
-  fall(e, atk) { this.arms = [null, null]; this.ext = [0, 0]; const F = atk.fwd, kind = PUNCH[e.name].kind, s = e.side ? -1 : 1, La = new V(Math.cos(atk.m.face), 0, -Math.sin(atk.m.face)); const imp = F.clone().multiplyScalar(kind === 'hook' ? 1.5 : 2.5).addScaledVector(La, kind === 'hook' ? -s * 2.6 : 0); imp.y = kind === 'upper' ? 1.9 : .2; if (e.body) imp.multiplyScalar(-.25).setY(-.6); if (e.name === 'haymaker') imp.multiplyScalar(1.35); this.rag = new Ragdoll(this, imp, e.body); this.riseT = null; this.pain = 1; this.jawHit = 1; }
+  fall(e, atk) { this.arms = [null, null]; this.ext = [0, 0]; const F = atk.fwd, kind = PUNCH[e.name].kind, s = e.side ? -1 : 1, La = new V(Math.cos(atk.m.face), 0, -Math.sin(atk.m.face)); const imp = F.clone().multiplyScalar(kind === 'hook' ? 1.5 : 2.5).addScaledVector(La, kind === 'hook' ? -s * 2.6 : 0); imp.y = kind === 'upper' ? 1.9 : .2; if (e.body) imp.multiplyScalar(-.25).setY(-.6); if (e.name === 'haymaker') imp.multiplyScalar(1.35); this.rag = new Ragdoll(this, imp, e.body, e.out); this.riseT = null; this.pain = 1; this.jawHit = 1; }
   updateDown(m, dt, ctx, F, L) {
     const S = this.S, R = this.R; if (this.riseT == null) { this.rag.step(dt); this.rag.pose(R); S.copy(R); if (ctx.risen) { this.riseT = 0; const c = this.rag.p.pelvis; m.x = clamp(c.x, -2.4, 2.4); m.z = clamp(c.z, -2.4, 2.4); this.feet.init = false; } }
     else {
@@ -246,7 +270,8 @@ function solveTorso(r, S) { r.P('hips').copy(S.hp); r.R('hips').copy(S.hq); let 
 
 /** verlet ragdoll seeded from the current pose */
 class Ragdoll {
-  constructor(view, imp, body) {
+  constructor(view, imp, body, out) {
+    this.slack = out ? .08 : .55;   // unconscious: every muscle lets go at once
     const r = view.rig; this.r = r; this.v = view; const p = this.p = {}, src = { pelvis: 'hips', neck: 'neck', head: 'head', shL: 'uaL', shR: 'uaR', elL: 'laL', elR: 'laR', wrL: 'handL', wrR: 'handR', hpL: 'thighL', hpR: 'thighR', knL: 'calfL', knR: 'calfR', anL: 'footL', anR: 'footR' };
     this.rad = { pelvis: .105, neck: .085, head: .10, shL: .10, shR: .10, elL: .05, elR: .05, wrL: .075, wrR: .075, hpL: .10, hpR: .10, knL: .062, knR: .062, anL: .075, anR: .075 };
     const dt = 1 / 120; this.o = {}; this.names = Object.keys(src); for (const n of this.names) { p[n] = r.P(src[n]).clone(); if (n === 'head') p[n].y += .07; this.o[n] = p[n].clone(); }
@@ -259,7 +284,7 @@ class Ragdoll {
   }
   step(dt) { this.acc += Math.min(dt, .05); while (this.acc > 1 / 120) { this.acc -= 1 / 120; this.sub(1 / 120); } }
   sub(h) {
-    this.t += h; const { p, o, rad } = this, tone = clamp(1 - this.t / .45);
+    this.t += h; const { p, o, rad } = this, tone = clamp(1 - this.t / this.slack);
     for (const n of this.names) { const a = p[n], b = o[n], g = a.y < rad[n] + .004, f = g ? .86 : .9975; v1.copy(a).sub(b); b.copy(a); a.x += v1.x * f; a.z += v1.z * f; a.y += v1.y * (g ? .3 : .9985) - 9.6 * h * h * (1 - tone * .35); }
     // knees fold forward, elbows back
     v1.copy(p.hpL).sub(p.hpR).normalize(); v2.copy(p.neck).sub(p.pelvis).normalize(); v3.crossVectors(v1, v2).normalize();
@@ -288,8 +313,8 @@ export class Referee extends Body {
   }
   update(dt, A, B, cam, ctx) {
     this.t += dt; const mid = v1.set((A.x + B.x) / 2, 0, (A.z + B.z) / 2).clone(); let tx, tz, look = mid;
-    if (ctx.count) { const d = ctx.downPos, c = v2.copy(cam.position).sub(d).setY(0).normalize(), side = new V(-c.z, 0, c.x); tx = d.x - c.x * .55 + side.x * .95; tz = d.z - c.z * .55 + side.z * .95; look = d; }
-    else { const ax = new V(B.x - A.x, 0, B.z - A.z).normalize(), n = new V(-ax.z, 0, ax.x); if (n.dot(v2.copy(cam.position).sub(mid)) > 0) n.negate(); const r = ctx.win != null ? .75 : 1.45, o = ctx.win != null ? .35 : 1.25; tx = mid.x + n.x * r + ax.x * o; tz = mid.z + n.z * r + ax.z * o; }
+    if (ctx.count) { const d = ctx.downPos, c = v2.copy(cam.position).sub(d).setY(0).normalize(), side = new V(-c.z, 0, c.x); const far = ctx.fp ? 1.35 : 1; tx = d.x - c.x * .55 * far + side.x * .95 * far; tz = d.z - c.z * .55 * far + side.z * .95 * far; look = d; }
+    else { const ax = new V(B.x - A.x, 0, B.z - A.z).normalize(), n = new V(-ax.z, 0, ax.x); if (ctx.fp ? n.dot(v2.copy(this.pos).sub(mid)) < 0 : n.dot(v2.copy(cam.position).sub(mid)) > 0) n.negate(); const r = ctx.win != null ? .75 : 1.45, o = ctx.win != null ? .35 : 1.25; tx = mid.x + n.x * r + ax.x * o; tz = mid.z + n.z * r + ax.z * o; }
     if (!ctx.count && ctx.win == null) for (const q of [A, B]) { const dx = tx - q.x, dz = tz - q.z, l = Math.hypot(dx, dz) || 1; if (l < 1.35) { tx = q.x + dx / l * 1.35; tz = q.z + dz / l * 1.35; } } tx = clamp(tx, -2.6, 2.6); tz = clamp(tz, -2.6, 2.6); const e = v2.set(tx - this.pos.x, 0, tz - this.pos.z), far = e.length(); const sp = far > .30 || this.go ? Math.min(1.9, far * 2.2) : 0; this.go = far > .12 && (this.go || far > .30); this.vel.lerp(e.normalize().multiplyScalar(sp), 1 - Math.exp(-dt * 6)); this.pos.addScaledVector(this.vel, dt);
     const ty = Math.atan2(look.x - this.pos.x, look.z - this.pos.z); this.yaw += ang(ty - this.yaw) * (1 - Math.exp(-dt * 6)); const F = new V(Math.sin(this.yaw), 0, Math.cos(this.yaw)), L = new V(Math.cos(this.yaw), 0, -Math.sin(this.yaw)), S = this.S, r = this.rig;
     this.feet.step([...[.12, -.12].map((l, i) => ({ x: this.pos.x + L.x * l + F.x * (i ? -.06 : .06), z: this.pos.z + L.z * l + F.z * (i ? -.06 : .06), yaw: this.yaw + (i ? -.2 : .2) })), L], this.vel, dt, .22, .11, .17);

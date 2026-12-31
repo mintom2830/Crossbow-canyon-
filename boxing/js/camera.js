@@ -1,15 +1,31 @@
 // Camera operator: follows the action with a little human lag, reframes, shakes on impact, and cuts for the big moments.
 import * as THREE from 'three';
-const V = THREE.Vector3, ang = a => Math.atan2(Math.sin(a), Math.cos(a)), lerp = (a, b, t) => a + (b - a) * t, clamp = (x, a, b) => x < a ? a : x > b ? b : x;
+const V = THREE.Vector3, Q = THREE.Quaternion, X = new V(1, 0, 0), Y = new V(0, 1, 0), Z = new V(0, 0, 1), FLIP = new Q().setFromAxisAngle(Y, Math.PI), q1 = new Q(), q2 = new Q(), qh = new Q(), qi = new Q(), m4 = new THREE.Matrix4(), ang = a => Math.atan2(Math.sin(a), Math.cos(a)), lerp = (a, b, t) => a + (b - a) * t, clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 export class Operator {
   constructor() { this.cam = new THREE.PerspectiveCamera(32, 1, .12, 90); this.pos = new V(0, 1.7, 5); this.look = new V(0, 1.1, 0); this.fov = 32; this.az = 0; this.mode = 'menu'; this.view = 'broadcast'; this.trauma = 0; this.kick = new V(); this.t = 0; this.cutNow = true; this.mt = 0; this.focus = 4; this.aperture = 18; this.zoom = 0; this.side = 1; this.shakeOn = true; this.near = 0; }
   set(mode, o = {}) { this.mode = mode; this.mt = 0; this.o = o; if (o.cut !== false) this.cutNow = true; }
   hit(k, dir) { this.trauma = Math.min(1, this.trauma + k * .30); if (dir) this.kick.addScaledVector(dir, k * .05); this.zoom = Math.max(this.zoom, k * .5); }
+  get first() { return this.view === 'first' && this.mode === 'fight'; }
+  /** behind the player's own eyes. Position is the real animated head; the gaze holds the opponent the way eyes do, and punches knock it off him */
+  eyes(dt, rdt, s) {
+    this.t += rdt; this.mt += rdt; const t = this.t, c = this.cam, asp = c.aspect, v = s.me, r = v.rig, f = s.foe.rig, D = s.down, mine = D && D.who === 0, lay = !!v.rag, cut = this.cutNow || !this.wasFirst, sh = this.shakeOn ? 1 : .35;
+    const e = new V(0, .085, .030).applyQuaternion(r.R('head')).add(r.P('head')), k = 1 - Math.exp(-dt * (lay ? 22 : 34)); if (cut) this.pos.copy(e); else this.pos.lerp(e, k);
+    const T = f.P('head').clone(); if (s.foe.rag) T.lerp(f.P('hips'), .5); else T.y += .035; if (cut) this.look.copy(T); else this.look.lerp(T, 1 - Math.exp(-dt * 11));
+    this.trauma = Math.max(0, this.trauma - rdt * 2.4); this.zoom *= Math.exp(-dt * 5); this.kick.multiplyScalar(Math.exp(-rdt * 9)); const S = this.trauma ** 2 * sh, N = (a, b) => Math.sin(t * a + b) * .6 + Math.sin(t * a * 1.93 + b * 2.1) * .4;
+    c.position.copy(this.pos).addScaledVector(this.kick, .4); if (c.position.y < .13) c.position.y = .13; qh.setFromRotationMatrix(m4.lookAt(c.position, this.look, Y));
+    // the punch turns the head: springs from the body animation, in the neck's own axes
+    const h = v.hr, lim = (x, m) => m * Math.tanh(x / m), rk = v.w.rock; qi.setFromAxisAngle(Y, lim(h.y.x * .62, .6) * sh + Math.sin(t * 2.1) * .05 * rk).multiply(q1.setFromAxisAngle(X, -lim(h.p.x * .60, .55) * sh - v.sm.sp * .10 + Math.sin(t * 2.7) * .035 * rk + N(33, 3) * S * .03)).multiply(q1.setFromAxisAngle(Z, -(lim(h.r.x * .7, .5) * sh + v.sm.sr * .42 + v.sm.hdr * .35) + Math.sin(t * 1.7) * .09 * rk + N(27, 6) * S * .03)); qh.multiply(qi);
+    // on the floor: first wherever the head rolls, then round to the referee
+    const up = mine && D.risen, fall = lay && !up ? 1 : 0; this.fl = cut ? fall : (this.fl ?? 0) + (fall - (this.fl ?? 0)) * (1 - Math.exp(-dt * (fall ? 14 : 2.6))); if (this.fl > .002) { q1.copy(r.R('head')).multiply(FLIP); const R = s.ref.rig.P('head'); if (lay && !up && v.rag.t > 1.5) this.sett = Math.min(1, (this.sett || 0) + rdt * .8); if (this.sett) { q2.setFromRotationMatrix(m4.lookAt(c.position, new V(R.x, R.y - .35, R.z), Y)).multiply(qi.setFromAxisAngle(Z, .62 + N(.7, 2) * .05)); q1.slerp(q2, this.sett * this.sett * (3 - 2 * this.sett)); } qh.slerp(q1, this.fl); } else this.sett = 0;
+    c.quaternion.copy(qh); const base = asp >= 1.25 ? 60 : clamp(60 * Math.sqrt(1.25 / asp), 60, 84), dist = this.look.distanceTo(c.position), fov = base - (s.foe.rag ? clamp((dist - 1.4) * 7, 0, 20) : 0) - this.zoom * 2.5; this.fov = cut ? fov : this.fov + (fov - this.fov) * (1 - Math.exp(-dt * 6)); c.fov = this.fov; c.near = .045; c.updateProjectionMatrix(); c.updateMatrixWorld();
+    const wf = mine && lay ? 1.6 : Math.max(.45, dist); this.focus += (wf - this.focus) * (cut ? 1 : 1 - Math.exp(-dt * 7)); this.aperture = 2.6; this.wasCut = cut; this.cutNow = false; this.wasFirst = true; this.az = null;
+  }
   update(dt, rdt, A, B, s = {}) {
+    if (this.first && s.me) return this.eyes(dt, rdt, s); if (this.wasFirst) { this.wasFirst = false; this.cutNow = true; this.cam.near = .12; }
     this.t += rdt; this.mt += rdt; const t = this.t, c = this.cam, asp = c.aspect, tall = asp < 1.25 ? clamp(1.25 / asp, 1, 2.4) : 1; let p = new V(), l = new V(), fov = 32, k = 5, kl = 7, ap = 16, f = null; const mid = new V((A.x + B.x) / 2, 0, (A.z + B.z) / 2), ax = new V(B.x - A.x, 0, B.z - A.z), dist = ax.length() || 1; ax.divideScalar(dist); const n = new V(-ax.z, 0, ax.x);
     if (this.mode === 'fight') {
       // stay square to the line between the fighters; A is always screen-left
-      const want = Math.atan2(n.x, n.z) + (this.view === 'shoulder' ? -.98 : -.16); if (this.cutNow) this.az = want; const e = ang(want - this.az); this.az += e * (1 - Math.exp(-dt * (2.0 + Math.abs(e) * 2.6)));
+      const want = Math.atan2(n.x, n.z) + (this.view === 'shoulder' ? -.98 : -.16); if (this.cutNow || this.az == null) this.az = want; const e = ang(want - this.az); this.az += e * (1 - Math.exp(-dt * (2.0 + Math.abs(e) * 2.6)));
       const wide = clamp(dist - 1.1, 0, 2.6), d = (this.view === 'shoulder' ? 2.75 : 3.55) + wide * .82 - this.near * .25, dir = new V(Math.sin(this.az), 0, Math.cos(this.az)); p.copy(mid).addScaledVector(dir, d * tall); p.y = (this.view === 'shoulder' ? 1.72 : 1.50) + wide * .10 + Math.sin(t * .23) * .05; l.copy(mid).addScaledVector(ax, this.view === 'shoulder' ? .22 : 0); l.y = this.view === 'shoulder' ? 1.26 : 1.17 - (tall - 1) * .18; fov = 35 - this.zoom * 2.6; ap = 17; k = 5.5;
     } else if (this.mode === 'menu') { const a = .42 + Math.sin(t * .11) * .30, d = 2.55 * tall ** .6; p.set(A.x + Math.sin(a) * d, 1.40 + Math.sin(t * .17) * .06, A.z + Math.cos(a) * d); l.set(A.x + (asp > 1.1 ? -.50 : 0), 1.30 - (tall - 1) * .22, A.z); fov = 34; ap = 30; f = p.distanceTo(new V(A.x, 1.5, A.z)); k = 3; }
     else if (this.mode === 'face') { const q = this.o.who ? B : A, o = this.o.who ? A : B, d = new V(o.x - q.x, 0, o.z - q.z).normalize(), s1 = new V(-d.z, 0, d.x); p.set(q.x, 0, q.z).addScaledVector(d, .95 * tall ** .4 - this.mt * .05).addScaledVector(s1, (this.o.who ? .75 : -.75) - this.mt * .05); p.y = 1.56; l.set(q.x, (q.eye || 1.62) - .10, q.z); fov = 30; ap = 34; k = 4; }

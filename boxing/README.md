@@ -1,6 +1,6 @@
 # Final Bell
 
-A 3D boxing game for the browser. Five fights to the title, with knockdowns, a ten count, slow-motion replays, a corner between rounds and judges' cards.
+A first-person 3D boxing game for the browser. You see the fight through your own eyes, and both bodies take real damage. Five fights to the title, with knockdowns, a ten count, slow-motion replays, a corner between rounds and judges' cards.
 
 ## Play
 
@@ -12,7 +12,8 @@ There is no build step. Any static file server works; opening `index.html` strai
 
 | Key | Does |
 | --- | --- |
-| W A S D or arrows | Move in, out and around |
+| W, S | Step in, step back |
+| A, D | Circle left, circle right |
 | J, K | Jab, cross |
 | L, I | Hook, uppercut (short range) |
 | Shift | Hold with a punch to hit the body |
@@ -20,10 +21,28 @@ There is no build step. Any static file server works; opening `index.html` strai
 | Q, E | Slip left, slip right |
 | C | Duck |
 | F | Haymaker, when the bar is full |
-| V | Switch camera |
+| V | First person, over the shoulder, TV camera |
 | Esc | Pause |
 
-Phones and tablets get on-screen controls.
+Phones and tablets get on-screen controls. In the two outside cameras, movement follows the screen instead: D goes right, W goes away from you.
+
+## Getting hurt
+
+Every clean punch lands somewhere: nose, eye, brow, temple, jaw, ribs, liver or stomach. Damage adds up there, and it lasts.
+
+| Injury | What it does |
+| --- | --- |
+| Broken nose | Eyes water, blood runs, wind comes back slower |
+| Cut brow | Bleeds into the eye. The doctor stops the fight if it gets bad enough |
+| Swollen eye | Closes that side's view. An opponent stops seeing punches from there |
+| Broken jaw | Head shots daze faster |
+| Cracked rib | Less wind, and body shots hurt more |
+| Cracked skull | One more clean shot can end it |
+| Concussion | Double vision and ringing ears. Enough of it, and a knockdown means passing out |
+
+If you pass out, the screen goes black while the referee counts. You wake up part way through and have to get up from there. An opponent who is out cold is not counted; the referee waves it off. Between rounds you can pick ice, the cutman, water or rib work.
+
+All of the rules are in `js/combat.js`. How it looks on the body is in `wounds()` in `js/fighter.js` and the skin shader in `js/materials.js`. What it is like from inside is `senses()` in `js/main.js`.
 
 ## The picture
 
@@ -44,7 +63,8 @@ Quality is automatic by default: it lowers the resolution first, then the qualit
 `js/combat.js` is the whole fight simulation. It runs at a fixed 60 steps a second and knows nothing about graphics, so it can be tested on its own. `js/ai.js` holds the opponents' decisions and `js/roster.js` their stats.
 
 ```
-node test/balance.mjs 40   # simulates bouts, prints win rates for each opponent
+node test/balance.mjs 40   # simulates bouts, prints win rates for each opponent (add "injuries" for how often each one happens)
+node test/injuries.mjs      # checks the injury rules, in a second or so
 node test/smoke.mjs        # plays the game in Chromium through its own buttons and keys (needs Playwright)
 ```
 

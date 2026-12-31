@@ -19,10 +19,10 @@ export const OPPONENTS = [
     stats: { power: .90, speed: 1.10, chin: .95, stamina: 1.15, reach: 1.09 }, style: { aggression: .56, range: 1.58, block: .30, evade: .22, counter: .45, react: .165, body: .15, close: .12, circle: .95, read: .3, tempo: 1.1 } },
   { id: 'dragan', name: 'Viktor Dragan', nick: 'Cold Iron', home: 'Novi Sad', record: '27–0, 25 KOs', rounds: 4, trunks: ['#5b0d14', '#c9ccd1'], glove: '#5b0d14', boot: '#1a1a1c',
     note: 'Slow hands. You will only need to be wrong once.', tip: 'Duck his hooks and counter. Never trade with him.',
-    stats: { power: 1.34, speed: .88, chin: 1.22, stamina: .92, reach: 1.03 }, style: { aggression: .60, range: 1.3, block: .42, evade: .05, counter: .35, react: .19, body: .3, close: .7, circle: .2, read: .3, tempo: .9 } },
+    stats: { power: 1.24, speed: .88, chin: 1.18, stamina: .92, reach: 1.03 }, style: { aggression: .60, range: 1.3, block: .42, evade: .05, counter: .35, react: .19, body: .3, close: .7, circle: .2, read: .3, tempo: .9 } },
   { id: 'cole', name: 'Isaiah Cole', nick: 'Midnight', home: 'Baltimore', record: '33–0, 29 KOs', rounds: 5, trunks: ['#0c0d10', '#cfa349'], glove: '#0c0d10', boot: '#0c0d10', champ: true,
     note: 'Unbeaten champion. Reads habits and punishes them.', tip: 'Mix your punches. Anything you repeat, he will time.',
-    stats: { power: 1.14, speed: 1.14, chin: 1.10, stamina: 1.15, reach: 1.03 }, style: { aggression: .66, range: 1.36, block: .40, evade: .26, counter: .75, react: .145, body: .28, close: .5, circle: .7, read: .75, tempo: 1.15 } },
+    stats: { power: 1.17, speed: 1.14, chin: 1.14, stamina: 1.15, reach: 1.03 }, style: { aggression: .66, range: 1.36, block: .40, evade: .26, counter: .75, react: .145, body: .28, close: .5, circle: .7, read: .75, tempo: 1.15 } },
 ];
 export const PLAYER_BASE = { power: 1, speed: 1, chin: 1, stamina: 1, reach: 1 };
 export const UPGRADES = { power: ['Power', 'Every punch hurts more', .07], speed: ['Hand speed', 'Faster punches and footwork', .05], chin: ['Chin', 'You take less damage', .07], stamina: ['Engine', 'Recover wind faster', .10] };

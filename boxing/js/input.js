@@ -11,8 +11,9 @@ export class Input {
   }
   press(c) { if (PK[c]) this.q.push(PK[c]); else if (c === 'KeyU' || c === 'KeyF') this.q.push('special'); else if (c === 'KeyQ') this.q.push('slipL'); else if (c === 'KeyE') this.q.push('slipR'); else if (c === 'KeyC' || c === 'KeyR') this.q.push('duck'); if (c === 'KeyA' || c === 'ArrowLeft') this.q.push('mashL'); if (c === 'KeyD' || c === 'ArrowRight') this.q.push('mashR'); if (this.q.length > 6) this.q.shift(); }
   /** one intent per simulation tick; at most one queued action is consumed */
-  read(phase) {
+  read(phase, first) {
     const k = this.k, h = (...c) => c.some(x => k.has(x)), low = h('ShiftLeft', 'ShiftRight') || this.t.body, s = this.stick; const I = { mx: (h('KeyD', 'ArrowRight') ? 1 : 0) - (h('KeyA', 'ArrowLeft') ? 1 : 0) + (Math.abs(s.x) > .22 ? s.x : 0), mz: (h('KeyW', 'ArrowUp') ? 1 : 0) - (h('KeyS', 'ArrowDown') ? 1 : 0) - (Math.abs(s.y) > .22 ? s.y : 0), block: h('Space') || this.t.guard, low, body: low };
+    if (first) { const f = I.mz; I.mz = -I.mx; I.mx = f; }   // behind the eyes: up is forward, left and right circle
     while (this.q.length) { const a = this.q.shift(); if (phase === 'down') { if (a === 'mashL' || a === 'jab' || a === 'slipL') { I.mashL = true; break; } if (a === 'mashR' || a === 'cross' || a === 'slipR') { I.mashR = true; break; } continue; } if (a.startsWith('mash')) continue; if (a === 'special') I.special = true; else if (a === 'slipL') I.slip = 1; else if (a === 'slipR') I.slip = -1; else if (a === 'slip') I.slip = Math.random() < .5 ? 1 : -1; else if (a === 'duck') I.duck = true; else I.punch = a; break; }
     return I;
   }

@@ -146,7 +146,7 @@ export class Arena {
   }
 
   lights() {
-    const spot = (col, I, x, y, z, ang, size, cast) => { const l = new THREE.SpotLight(col, I, 0, ang, .62, 1.6); l.position.set(x, y, z); l.target.position.set(0, .4, 0); l.layers.enable(1); this.scene.add(l, l.target); if (cast) { l.castShadow = true; l.shadow.mapSize.set(size, size); l.shadow.camera.near = 2.5; l.shadow.camera.far = 13; l.shadow.bias = -.0006; l.shadow.normalBias = .012; l.shadow.radius = 11; } return l; };
+    const spot = (col, I, x, y, z, ang, size, cast) => { const l = new THREE.SpotLight(col, I, 0, ang, .62, 1.6); l.position.set(x, y, z); l.target.position.set(0, .4, 0); l.layers.enable(1); this.scene.add(l, l.target); if (cast) { l.castShadow = true; l.shadow.mapSize.set(size, size); l.shadow.camera.near = 2.5; l.shadow.camera.far = 13; l.shadow.bias = -.0014; l.shadow.normalBias = .024; l.shadow.radius = 11; } return l; };
     this.key = spot(0xfff2e2, 262, 1.2, 6.8, 2.0, .74, 2048, true);
     this.fill = spot(0xdfe9ff, 96, -3.0, 6.2, -1.9, .74, 1536, true);
     this.rimA = spot(0xbcd3ff, 34, 4.0, 5.4, -4.6, .72, 0, false); this.rimB = spot(0xffd9b0, 16, -4.6, 5.0, 4.4, .72, 0, false);

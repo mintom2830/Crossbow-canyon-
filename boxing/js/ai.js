@@ -18,7 +18,8 @@ export class Brain {
     if (p && p.id !== this.seen && p.t < p.start) {
       this.seen = p.id; const key = p.name + (p.body ? '_b' : ''), same = o.history.filter(h => h === key).length / Math.max(6, o.history.length);
       const read = s.read * Math.max(0, same - .3) * 2.2 + (o.combo ? 0 : 0) + (m.combo > 1 ? .25 : 0);
-      const x = r(), eb = s.block + read + (hurt ? .12 : 0), ee = (s.evade + read * .5) * (m.sta > 20 ? 1 : .3), P = PUNCH[p.name];
+      const hs = p.side ? 0 : 1, blind = Math.max(m.inj.eye[hs], m.inj.wet[1 + hs] * .5, m.tears > 0 ? .5 : 0);   // a closed or bloody eye does not see it coming
+      const x = r(), eb = (s.block + read + (hurt ? .12 : 0)) * (1 - .55 * blind), ee = (s.evade + read * .5) * (m.sta > 20 ? 1 : .3) * (1 - .65 * blind), P = PUNCH[p.name];
       let what = null; if (dist < P.reach * o.reach + .25) { if (x < ee && !p.body) what = P.kind === 'hook' ? 'duck' : P.kind === 'upper' ? 'back' : 'slip'; else if (x < ee + eb) what = p.body ? 'low' : 'high'; else if (x < ee + eb + .1) what = 'back'; }
       if (what) this.resp = { what, at: this.t + s.react * (.8 + r() * .5) * (p.name === 'haymaker' ? 1.3 : 1) };
     }
@@ -41,7 +42,7 @@ export class Brain {
     if (this.queue.length) {
       const [n, body] = this.queue[0].split('_'), P = PUNCH[n], reach = P.reach * m.reach * .97, free = !m.act || (m.act.type === 'punch' && m.act.t > m.act.start + m.act.hold + m.act.rec * .45);
       if (dist < reach + .16) { if (free && this.gap <= 0) { I.punch = n; I.body = !!body; this.queue.shift(); this.gap = .05 + r() * .06 / s.tempo; } } else { I.mx = 1; if ((this.chase = (this.chase || 0) + dt) > .9) { this.queue.length = 0; this.chase = 0; } }
-      if (m.act?.type === 'stagger') { if (r() < .5) this.queue.length = 0; }
+      if (m.act?.type === 'stagger') { if (m.act.fold || r() < .5) this.queue.length = 0; }
     } else this.chase = 0;
     this.gap -= dt;
     // ---- footwork

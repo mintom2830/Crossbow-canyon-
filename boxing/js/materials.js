@@ -74,6 +74,7 @@ export function patch(mat, opt = {}) {
     if (opt.ao) { v = v.replace('#include <common>', '#include <common>\nattribute vec4 color; varying float vAO;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAO=color.r;'); f = f.replace('#include <common>', '#include <common>\n#define BAKED_AO\nvarying float vAO;'); }
     f = f.replace('#include <common>', '#include <common>\n' + PARS + (opt.fragPars || ''));
     if (opt.vertPars) v = v.replace('#include <common>', '#include <common>\n' + opt.vertPars);
+    if (opt.vertNormal) v = v.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n' + opt.vertNormal);
     if (opt.vert) v = v.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + opt.vert);
     if (opt.vertWorld) v = v.replace('#include <skinning_vertex>', '#include <skinning_vertex>\n' + opt.vertWorld);
     if (opt.skin) f = f.replace('#include <lights_physical_pars_fragment>', SKIN_BRDF);
@@ -95,36 +96,58 @@ export function patch(mat, opt = {}) {
   return mat;
 }
 
+// ---------- flesh that swells and a nose that breaks. Works in the rest pose, so it is shared by skin, brows and lashes
+const SW = 8;   // 0,1 eyelids L R   2,3 cheekbones L R   4 nose   5 lip   6,7 brows L R; w = height of the swelling in metres
+export const woundUniforms = () => ({ uSw: { value: Array.from({ length: SW }, () => new THREE.Vector4(0, -9, 0, 0)) }, uNose: { value: new THREE.Vector4(0, -9, 0, 0) } });
+export const SWELL_PARS = `uniform vec4 uSw[${SW}]; uniform vec4 uNose; vec3 swOff_;
+  float swS_(int i){ return i<2?.0145:i<4?.021:i==4?.013:i==5?.011:.013; }
+  vec3 swell_(vec3 p,vec3 n,out vec3 g){ g=vec3(0.); float h=0.; for(int i=0;i<${SW};i++){ if(uSw[i].w<=0.) continue; vec3 d=p-uSw[i].xyz; float s=swS_(i), e=uSw[i].w*exp(-dot(d,d)/(s*s)); h+=e; g-=2.*d/(s*s)*e; }
+    vec3 o=n*h; if(uNose.w!=0.){ vec3 d=p-uNose.xyz; float f=exp(-(d.x*d.x)/.00030)*exp(-max(uNose.z-.022-p.z,0.)*60.)*step(uNose.z-.05,p.z); float up=smoothstep(.034,.004,d.y)*smoothstep(-.030,-.012,d.y); o.x+=uNose.w*f*(up*.0135-.006*smoothstep(-.012,.0,d.y)*smoothstep(.03,.012,d.y)); o.z-=abs(uNose.w)*f*up*.0030; } return o; }`;
+export const SWELL_NORMAL = '{ vec3 g_; swOff_=swell_(position,normal,g_); objectNormal=normalize(objectNormal-(g_-objectNormal*dot(g_,objectNormal))); }';
+export const SWELL_VERT = 'transformed+=swOff_;';
+
 // ---------- skin
-export function skinMaterial(map, normalMap, sweatMap, self) {
-  const u = { uSweatMap: { value: sweatMap }, uSweat: { value: .25 }, uMarks: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -9, 0, 0)) }, uHit: { value: new THREE.Vector4(0, -9, 0, 9) }, uHitDir: { value: new THREE.Vector3() }, uFlush: { value: 0 } };
+const BLOOD = `uniform vec4 uBld[4],uCut[2]; float bl_=0.;
+  // a run of blood: starts at s, falls with gravity in the rest pose, length grows with s.w
+  float run_(vec3 p,vec4 s,float dx,float wd,float len,float sd){ float t=s.y-p.y, L=s.w*len; if(s.w<=.01||t<-.002||t>L) return 0.; float a=smoothstep(0.,.02,t), wob=(sin(t*52.+sd*7.)*.0026+sin(t*131.+sd*3.)*.0012)*a; float x=p.x-s.x-dx*smoothstep(0.,.045,t)-wob, w=wd*(.75+.4*sin(t*83.+sd*5.))*(.6+.4*smoothstep(L,L*.6,t)); return smoothstep(w,w*.5,abs(x))*step(s.z-.115,p.z)*smoothstep(L,L-.004,t); }
+  float smear_(vec3 p,vec4 s,float r,float n){ return smoothstep(0.,.35,s.w*1.5-distance(p,s.xyz)/r+(n-.5)*1.9-.35)*step(.05,s.w); }`;
+export function skinMaterial(map, normalMap, sweatMap, self, wound = woundUniforms()) {
+  const u = { ...wound, uBld: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, -9, 0, 0)) }, uCut: { value: [0, 1].map(() => new THREE.Vector4(0, -9, 0, 0)) }, uSweatMap: { value: sweatMap }, uSweat: { value: .25 }, uMarks: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, -9, 0, 0)) }, uHit: { value: new THREE.Vector4(0, -9, 0, 9) }, uHitDir: { value: new THREE.Vector3() }, uFlush: { value: 0 } };
   const m = new THREE.MeshPhysicalMaterial({ map, normalMap, normalScale: new THREE.Vector2(.75, .75), roughness: .52, clearcoat: 1, clearcoatRoughness: .22, specularIntensity: .75, envMapIntensity: 1 });
   return patch(m, {
     key: 'skin', self, skin: true, ao: true, uniforms: u,
-    vertPars: 'varying vec3 vRest; uniform vec4 uHit; uniform vec3 uHitDir;',
+    vertPars: 'varying vec3 vRest; uniform vec4 uHit; uniform vec3 uHitDir;' + SWELL_PARS, vertNormal: SWELL_NORMAL,
     // flesh ripple travelling out from the last impact
-    vert: `vRest=position; { float d=distance(position,uHit.xyz), t=uHit.w; float a=exp(-d*d*70.)*exp(-t*8.)*.020; transformed+=uHitDir*a*1.2; transformed+=normal*sin(d*90.-t*42.)*exp(-d*9.)*exp(-t*10.)*.0065; }`,
-    fragPars: 'varying vec3 vRest; uniform sampler2D uSweatMap; uniform float uSweat,uFlush; uniform vec4 uMarks[6];',
-    color: `vec4 sw_=texture2D(uSweatMap,vMapUv*2.); { float br=0., cut=0.; for(int i=0;i<6;i++){ float d=distance(vRest,uMarks[i].xyz); float n=(sw_.r-.5)*.02; br=max(br,uMarks[i].w*smoothstep(.062+n,.012,d)); }
+    vert: `vRest=position; transformed+=swOff_; { float d=distance(position,uHit.xyz), t=uHit.w; float a=exp(-d*d*70.)*exp(-t*8.)*.020; transformed+=uHitDir*a*1.2; transformed+=normal*sin(d*90.-t*42.)*exp(-d*9.)*exp(-t*10.)*.0065; }`,
+    fragPars: 'varying vec3 vRest; uniform sampler2D uSweatMap; uniform float uSweat,uFlush; uniform vec4 uMarks[8];' + BLOOD,
+    color: `vec4 sw_=texture2D(uSweatMap,vMapUv*2.); { float br=0., cut=0.; for(int i=0;i<8;i++){ float d=distance(vRest,uMarks[i].xyz); float n=(sw_.r-.5)*.02; br=max(br,uMarks[i].w*smoothstep(.062+n,.012,d)); }
       vec3 c=diffuseColor.rgb; float l=dot(c,vec3(.3,.59,.11));
-      c=mix(c,c*vec3(1.18,.62,.60)+vec3(l*.10,0.,0.),clamp(br*1.2,0.,.85)); c=mix(c,vec3(l*.62,l*.30,l*.40),smoothstep(.55,1.,br)*.55);
-      c*=mix(vec3(1.),vec3(1.10,.90,.88),uFlush*.6); diffuseColor.rgb=c; }`,
-    rough: 'float wet_=clamp(uSweat*(.55+.9*sw_.r),0.,1.); roughnessFactor=mix(.60,.36,wet_)-.05*sw_.r;',
+      c=mix(c,c*vec3(1.18,.62,.60)+vec3(l*.10,0.,0.),clamp(br*1.2,0.,.85)); c=mix(c,vec3(l*.52,l*.23,l*.36),smoothstep(.55,1.,br)*.66);
+      c*=mix(vec3(1.),vec3(1.10,.90,.88),uFlush*.6);
+      // blood: nostrils, brows, mouth; it runs down the face, drips from the chin and spots the chest
+      float n=texture2D(uSweatMap,vMapUv*2.,3.).r; vec3 p=vRest; vec4 a=uBld[0]; float b=max(run_(p,a+vec4(.0065,0.,0.,0.),.004,.0036,.40,1.),run_(p,a+vec4(-.0065,0.,0.,-a.w*.25),-.003,.0032,.40,4.)); b=max(b,run_(p,a,.012,.0022,.33,9.)*step(.4,a.w)); b=max(b,smear_(p,a+vec4(0.,-.010,0.,-.2*a.w),.027,n)*.9);
+      for(int i=1;i<3;i++){ vec4 q=uBld[i]; float o=sign(q.x); b=max(b,max(run_(p,q,o*.011,.0034,.34,float(i)*2.),run_(p,q+vec4(-o*.007,0.,0.,-q.w*.35),-o*.004,.0024,.26,float(i)*5.))); b=max(b,smear_(p,q+vec4(0.,-.007,0.,-.25*q.w),.0185,n)*.85); }
+      vec4 m=uBld[3]; b=max(b,max(run_(p,m+vec4(.011,0.,0.,0.),.004,.0030,.22,3.),smear_(p,m,.018,n)));
+      if(p.y<a.y-.17) b*=smoothstep(.30,.55,.5+.5*sin(p.y*170.+p.x*60.)*sin(p.y*61.)+.2*a.w);
+      bl_=clamp(b,0.,1.); c=mix(c,mix(vec3(.105,.004,.003),vec3(.24,.010,.007),n),bl_*.94);
+      for(int i=0;i<2;i++){ vec4 q=uCut[i]; vec3 d=p-q.xyz; float o=sign(q.x), y=d.y+o*d.x*.38+sin(d.x*430.)*.00016; float g=smoothstep(.0011+.0012*q.w,.0003,abs(y))*smoothstep(.006+.009*q.w,.003+.006*q.w,abs(d.x))*step(.02,q.w)*step(-.03,d.z); c=mix(c,vec3(.060,.003,.003),g); bl_=max(bl_,g); }
+      diffuseColor.rgb=c; }`,
+    rough: 'float wet_=clamp(uSweat*(.55+.9*sw_.r),0.,1.); roughnessFactor=mix(mix(.60,.36,wet_)-.05*sw_.r,.24,bl_);',
     normal: `{ float e=1./1024.; float h0=sw_.b,hx=texture2D(uSweatMap,vMapUv*2.+vec2(e,0.)).b,hy=texture2D(uSweatMap,vMapUv*2.+vec2(0.,e)).b; normal=normalize(normal+tbn*vec3(h0-hx,h0-hy,0.)*uSweat*.55*step(1.5,uStage)); }`,
-    mat: 'material.clearcoat=clamp(wet_*.34+sw_.g*uSweat*.75,0.,1.); material.clearcoatRoughness=mix(.34,.10,sw_.g);',
+    mat: 'material.clearcoat=clamp(wet_*.34+sw_.g*uSweat*.75+bl_*.6,0.,1.); material.clearcoatRoughness=mix(.34,.10,sw_.g);',
   });
 }
 
 export function gloveMaterial(color, trim, self) {
   const m = new THREE.MeshPhysicalMaterial({ color, roughness: .34, clearcoat: .55, clearcoatRoughness: .18, sheen: 0 });
   return patch(m, {
-    key: 'glove', self, uniforms: { uTrim: { value: new THREE.Color(trim) }, uSquash: { value: new THREE.Vector4(0, 0, 0, 0) } },
+    key: 'glove', self, uniforms: { uTrim: { value: new THREE.Color(trim) }, uSquash: { value: new THREE.Vector4(0, 0, 0, 0) }, uStain: { value: 0 } },
     vertPars: 'attribute vec4 color; varying vec4 vC; varying vec3 vG; uniform vec4 uSquash;',
     vert: 'vC=color; vG=position; { float k=uSquash.w*smoothstep(.02,.18,position.z); transformed.z-=k*.045*smoothstep(.05,.19,position.z); transformed.xy*=1.+k*.16; }',
-    fragPars: `varying vec4 vC; varying vec3 vG; uniform vec3 uTrim; float gh_(vec2 p){ return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5); }
+    fragPars: `varying vec4 vC; varying vec3 vG; uniform vec3 uTrim; uniform float uStain; float bl_=0.; float gh_(vec2 p){ return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5); }
       float gn_(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(gh_(i),gh_(i+vec2(1,0)),f.x),mix(gh_(i+vec2(0,1)),gh_(i+1.),f.x),f.y); }`,
-    color: `{ vec3 base=diffuseColor.rgb; diffuseColor.rgb=mix(base,uTrim,smoothstep(.45,.55,vC.b)); diffuseColor.rgb=mix(diffuseColor.rgb,uTrim,smoothstep(.0035,.0025,abs(vG.y+.012))*step(.01,vG.z)*.0); }`,
-    rough: 'float grain_=gn_(vG.xz*420.)*.6+gn_(vG.yz*300.)*.4; roughnessFactor=mix(.30,.46,grain_)+.12*vC.b;',
+    color: `{ vec3 base=diffuseColor.rgb; diffuseColor.rgb=mix(base,uTrim,smoothstep(.45,.55,vC.b)); diffuseColor.rgb=mix(diffuseColor.rgb,uTrim,smoothstep(.0035,.0025,abs(vG.y+.012))*step(.01,vG.z)*.0); float n=gn_(vG.xz*46.+vG.y*30.)*.65+gn_(vG.xy*120.)*.35; bl_=smoothstep(1.02,.90,1.48-uStain*.58*smoothstep(.02,.13,vG.z)-n*.42); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.005,.004),bl_*.85); }`,
+    rough: 'float grain_=gn_(vG.xz*420.)*.6+gn_(vG.yz*300.)*.4; roughnessFactor=mix(mix(.30,.46,grain_)+.12*vC.b,.22,bl_);',
     normal: '{ float g=gn_(vG.xz*520.+vG.y*300.)-.5, h=gn_(vG.zy*480.+7.)-.5; normal=normalize(normal+vec3(g,h,0.)*.10*step(1.5,uStage)); }',
   });
 }

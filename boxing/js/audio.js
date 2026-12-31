@@ -2,7 +2,9 @@
 export class Sound {
   constructor() { this.vol = .8; this.on = false; this.level = .15; }
   start() {
-    if (this.on) { this.c.resume?.(); return; } const C = window.AudioContext || window.webkitAudioContext; if (!C) return; try { const c = this.c = new C(); this.on = true; const m = this.m = c.createDynamicsCompressor(); m.threshold.value = -14; m.ratio.value = 5; this.g = c.createGain(); this.g.gain.value = this.vol; m.connect(this.g).connect(c.destination);
+    if (this.on) { this.c.resume?.(); return; } const C = window.AudioContext || window.webkitAudioContext; if (!C) return; try { const c = this.c = new C(); this.on = true; const m = this.m = c.createDynamicsCompressor(); m.threshold.value = -14; m.ratio.value = 5; this.g = c.createGain(); this.g.gain.value = this.vol; this.lp = c.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.frequency.value = 19000; this.lp.Q.value = .4; m.connect(this.lp).connect(this.g).connect(c.destination);
+      // ringing ears: bypasses the muffling
+      this.rg = c.createGain(); this.rg.gain.value = 0; for (const [f, g] of [[4180, .6], [6270, .25], [3120, .15]]) { const o = c.createOscillator(), a = c.createGain(); o.frequency.value = f; a.gain.value = g; o.connect(a).connect(this.rg); o.start(); } this.rg.connect(this.g);
       const n = c.sampleRate * 4, b = this.nb = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
       // hall reverb
       const r = c.createBuffer(2, c.sampleRate * 1.8, c.sampleRate); for (let k = 0; k < 2; k++) { const q = r.getChannelData(k); for (let i = 0; i < q.length; i++) q[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / q.length, 3.2); } this.rv = c.createConvolver(); this.rv.buffer = r; const rg = c.createGain(); rg.gain.value = .22; this.rv.connect(rg).connect(m);
@@ -11,6 +13,12 @@ export class Sound {
       this.crowd(.12); this.murmur(); } catch { this.on = false; } }
   volume(v) { this.vol = v; if (this.on) this.g.gain.setTargetAtTime(v, this.c.currentTime, .05); }
   crowd(x) { if (!this.on) return; this.level = x; const t = this.c.currentTime; this.cr.forEach((k, i) => { k.a.setTargetAtTime(k.g * (.05 + x * (i > 1 ? .62 : .42)), t, x > .4 ? .12 : .8); k.f.setTargetAtTime(k.base * (1 + x * .28), t, .3); }); }
+  /** hearing through a concussed head: 0..1 each */
+  sense(muffle, ring) { if (!this.on) return; const t = this.c.currentTime; this.lp.frequency.setTargetAtTime(19000 * Math.pow(.016, Math.min(1, muffle)), t, .06); this.rg.gain.setTargetAtTime(ring * .05, t, .08); }
+  /** my own breathing */
+  breath(k, nose) { if (!this.on) return; const t = this.c.currentTime, d = .42 - k * .12; this.noise(t, d, nose ? 900 : 1500, 1.1, .025 + k * .06, false, nose ? 700 : 2100); this.noise(t + d + .06, d * 1.2, 900, .9, .035 + k * .09, false, 420); if (nose) this.noise(t + .05, d * .7, 260, 5, .05, false, 340); }
+  /** bone: a few hard clicks a hair apart over a dull crunch */
+  crack(k = 1) { if (!this.on) return; const t = this.c.currentTime; [0, .007, .019, .034].forEach((o, i) => { this.noise(t + o, .010 + i * .003, 3300 - i * 620, 4, (.95 - i * .17) * k, i < 2); this.thump(t + o, 520 - i * 90, 170, .022, .4 * k); }); this.noise(t + .012, .075, 780, 1.2, .5 * k, true); this.thump(t, 150, 48, .13, .7 * k, true); }
   murmur() { if (!this.on) return; if (this.c.state === 'running' && !document.hidden) { const x = this.level; for (let i = 0; i < 1 + x * 5; i++) this.voice(.4 + Math.random() * .8, x); if (Math.random() < .25 + x * .4) this.claps(4 + x * 26); } setTimeout(() => this.murmur(), 380 + Math.random() * 500); }
   voice(at, x) { const c = this.c, t = c.currentTime + at * .4, o = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain(), p = 130 + Math.random() * 190, d = .25 + Math.random() * .5; o.type = 'sawtooth'; o.frequency.setValueAtTime(p, t); o.frequency.linearRampToValueAtTime(p * (1.1 + x * .5), t + d * .4); o.frequency.linearRampToValueAtTime(p * .85, t + d); f.type = 'bandpass'; f.frequency.value = 500 + Math.random() * 700; f.Q.value = 2.5; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.010 + x * .022, t + .06); g.gain.exponentialRampToValueAtTime(.0004, t + d); o.connect(f).connect(g); g.connect(this.rv); o.start(t); o.stop(t + d + .05); }
   claps(n) { const t = this.c.currentTime; for (let i = 0; i < n; i++) this.noise(t + Math.random() * .7, .018, 1100 + Math.random() * 1500, 1.2, .012 + Math.random() * .02, true); }
