@@ -1,0 +1,39 @@
+// Four cameras: the chase, the ramp-jump tracking shot, the takedown glance and the menu orbit.
+import * as THREE from 'three';
+import { clamp, damp, lerp, smooth, wrapPi, noise1 } from './core.js';
+import { CHUNK } from './track.js';
+
+export class CameraRig {
+  constructor() { this.cam = new THREE.PerspectiveCamera(62, 1, .12, 1000); this.look = new THREE.Vector3(); this.yaw = 0; this.roll = 0; this.fov = 62; this.y = 4.2; this.d = 0; this.back = 10; this.t = 0; this.fresh = true; this.focusK = 0; }
+  setFov(v) { const a = this.cam.aspect; // widen in portrait so the canal still fits
+    if (a < 1.25) { const h = 2 * Math.atan(Math.tan(v * Math.PI / 360) * 1.25); const lim = 2 * Math.atan(Math.tan(h / 2) / a) * 180 / Math.PI; v = Math.min(86, lerp(v, lim, .72)); } if (Math.abs(this.cam.fov - v) > .01) { this.cam.fov = v; this.cam.updateProjectionMatrix(); } }
+  update(g, dt, sim) {
+    const p = g.player, tr = g.track, cam = this.cam; this.t += dt; const sh = g.shake * g.shake;
+    let cut = g.cut;
+    if (g.cine && g.cine.live && p.air) {
+      const c = g.cine; if (!c.on) { c.on = true; cut = true; } const w = tr.at(c.s, c.d, {}); cam.position.set(w.x, c.y, w.z);
+      const lead = tr.at(p.s + 1.5, p.d, {}); this.look.set(lead.x, p.y + .5, lead.z); cam.up.set(0, 1, 0); cam.lookAt(this.look); const dist = cam.position.distanceTo(this.look); this.setFov(clamp(66 - dist * .32, 50, 62)); cam.rotateZ(.05 * c.side + noise1(this.t * 1.7) * .012); this.fresh = true; return cut;
+    }
+    if (g.mode === 'menu') {
+      const a = this.t * .16 + 2.5, r = 10.5; const w = tr.at(p.s + Math.cos(a) * -r, clamp(p.d + Math.sin(a) * r * .72, -tr.half(p.s) + 1.2, tr.half(p.s) - 1.2), {}); const x = lerp(p.x, w.x, 1), z = lerp(p.z, w.z, 1);
+      cam.position.set(x, 2.5 + Math.sin(this.t * .23) * .8, z); this.look.set(p.x + Math.sin(p.th) * 1.5, 1.25, p.z - Math.cos(p.th) * 1.5); cam.up.set(0, 1, 0); cam.lookAt(this.look); this.setFov(50); this.fresh = true;
+      if (cam.aspect > 1.25) { cam.rotateY(Math.atan(Math.tan(this.cam.fov * Math.PI / 360) * cam.aspect) * .42); cam.rotateZ(0); } return cut; // leave the left side to the title
+    }
+    if (p.dead) {
+      this.deadA = (this.deadA ?? 0) + dt * .22; const c = tr.locate(p.x, p.z, p.s), r = 13; const w = tr.at(c.s - Math.cos(this.deadA) * r, clamp(c.d + Math.sin(this.deadA) * r * .6, -6, 6), {}); const q = 1 - Math.exp(-2.2 * dt); cam.position.lerp(new THREE.Vector3(w.x, 4.6, w.z), q); this.look.lerp(new THREE.Vector3(p.x, 1.4, p.z), 1 - Math.exp(-5 * dt)); cam.up.set(0, 1, 0); cam.lookAt(this.look); cam.rotateZ((Math.random() - .5) * sh * .05); this.setFov(58); return cut;
+    }
+    this.deadA = 0; const f = this.fresh ? 1e3 : 1;
+    const speed = clamp((p.v - 24) / 21), boost = p.boosting ? 1 : 0; this.back = damp(this.back, 9.2 + boost * 1.5 + (p.air ? 1.5 : 0), 3 * f, dt); this.d = damp(this.d, p.d * .86 + p.steer * -.35, 6.5 * f, dt);
+    this.yaw = damp(this.yaw, p.psi * .42, 4.5 * f, dt); this.roll = damp(this.roll, p.steer * -.045 - p.kick * .006, 5 * f, dt);
+    const sc = p.s - this.back, plan = tr.plan(Math.floor(Math.max(0, sc + 8) / CHUNK)); let want = 3.45 + p.y * .86;
+    if (plan.bridge && p.y < 3) { const k = smooth(17, 7, Math.abs(sc + 2 - plan.sb)), x = Math.abs(this.d) / tr.base(plan.sb), ceil = plan.bridge === 'iron' ? 3.35 : 1.5 + 3.6 * Math.sqrt(Math.max(0, 1 - Math.pow(x, 2.3))) - .55; want = lerp(want, Math.min(want, ceil), k); }
+    this.y = damp(this.y, want, 5 * f, dt);
+    const w = tr.at(sc, clamp(this.d, -tr.half(sc) + .9, tr.half(sc) - .9), {}), jx = noise1(this.t * 23) * sh * .5, jy = noise1(this.t * 27 + 9) * sh * .5, hum = speed * .012;
+    cam.position.set(w.x + jx + noise1(this.t * 31) * hum, this.y + jy + noise1(this.t * 37) * hum, w.z + jx);
+    const l = tr.at(p.s + 7.5, p.d * .92, {}), yaw = this.yaw * 7; this.look.set(l.x + Math.cos(l.th) * yaw, 1.1 + p.y * .8, l.z + Math.sin(l.th) * yaw);
+    // glance toward a takedown without losing the road
+    const F = g.focus; this.focusK = damp(this.focusK, F ? .42 : 0, F ? 7 : 3, dt); if (F) (this.foc ||= new THREE.Vector3()).set(F.w.x, Math.max(1, F.w.y), F.w.z); if (this.focusK > .01 && this.foc) { const q = this.foc.clone().sub(cam.position), fw = this.look.clone().sub(cam.position); if (q.dot(fw) > 0) { q.setLength(fw.length()); this.look.lerp(cam.position.clone().add(q), this.focusK); } }
+    cam.up.set(0, 1, 0); cam.lookAt(this.look); cam.rotateZ(this.roll + noise1(this.t * 19) * sh * .06);
+    this.fov = damp(this.fov, 58 + speed * 5 + boost * 9 - this.focusK * 14, 4 * f, dt); this.setFov(this.fov); if (this.fresh) cut = true; this.fresh = false; return cut;
+  }
+}
