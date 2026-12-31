@@ -1,0 +1,8 @@
+<!DOCTYPE html><script type="importmap">{"imports":{"three":"../vendor/three.module.min.js"}}</script><body style="margin:0"><script type="module">
+import {THREE} from '../src/core.js'; import {bakeTextures} from '../src/bake.js';
+const r=new THREE.WebGLRenderer({preserveDrawingBuffer:true});r.setSize(1600,1600);document.body.append(r.domElement);
+const it=bakeTextures(r,512);let x;while(!(x=it.next()).done);const T=x.value;
+const s=new THREE.Scene(),c=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
+const m=new THREE.ShaderMaterial({uniforms:{a:{value:T.alb},n:{value:T.nrm}},vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:`varying vec2 u;uniform sampler2DArray a,n;void main(){vec2 p=u*4.;p.y=4.-p.y;vec2 i=floor(p);vec2 q=fract(p);q.y=1.-q.y;vec4 A=texture(a,vec3(q,i.x+i.y*4.));vec4 N=texture(n,vec3(q,i.x+i.y*4.));vec3 nn=vec3(N.xy*2.-1.,0.);nn.z=sqrt(max(0.,1.-dot(nn.xy,nn.xy)));float l=max(0.,dot(nn,normalize(vec3(-.6,.5,.7))));vec3 col=A.rgb*A.rgb*(l*1.5+.25*N.a);gl_FragColor=vec4(pow(col,vec3(.4545)),1.);}`});
+s.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),m));r.render(s,c);window.done=1;
+</script>

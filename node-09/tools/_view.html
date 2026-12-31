@@ -1,0 +1,7 @@
+<!DOCTYPE html><script type="importmap">{"imports":{"three":"../vendor/three.module.min.js"}}</script><body style="margin:0;background:#000"><canvas id="c" style="width:100vw;height:100vh;display:block"></canvas><script type="module">
+import {THREE,W} from '../src/core.js'; import {makeStage} from '../src/stage.js'; import {G,Q} from '../src/render.js';
+const q=new URLSearchParams(location.search); Q.tex=+(q.get('tex')||512); Q.shadow=+(q.get('sh')||4096); if(q.get('lo')){Q.hq=false;Q.ssao=false;Q.blur=false;Q.msaa=0;} Q.blur=false;
+const S=await makeStage(document.getElementById('c'),()=>{},'../assets/');
+window.S=S;window.shoot=(x,y,z,tx,ty,tz,fov=80)=>{const R=S.R;R.resize(innerWidth,innerHeight,1);R.cam.fov=fov;R.cam.position.set(x,y,z);R.cam.lookAt(tx,ty,tz);G.uTime.value+=1;const t=performance.now();R.render(0.016,R.cam.position);const px=new Uint8Array(4);R.r.getContext().readPixels(0,0,1,1,6408,5121,px);return {ms:performance.now()-t|0,tris:R.r.info.render.triangles,calls:R.r.info.render.calls}};
+window.done=1;
+</script>
