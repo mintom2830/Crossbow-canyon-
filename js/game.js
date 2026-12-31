@@ -64,6 +64,7 @@ export class Game {
   }
   // Buoyancy: four corners of the hull feel the water; weight, damping and speed decide how she answers.
   float(e, len, wid, mass, v, dt) {
+    if (e.x === undefined) this.place(e); // first moment afloat
     const f = e.ride || (e.ride = { y: 0, vy: 0, p: 0, r: 0, vp: 0, vr: 0 }), t = U.uTime.value, h = e.th + (e.psi ?? e.yaw ?? 0), fx = Math.sin(h), fz = -Math.cos(h), at = (a, b) => chop(e.x + fx * a - fz * b, e.z + fz * a + fx * b, t, this.wakes, e);
     if (e.air || e.ramp) { f.y = damp(f.y, 0, 6, dt); f.p = damp(f.p, 0, 3, dt); f.r = damp(f.r, 0, 3, dt); f.vy = f.vp = f.vr = 0; return f; }
     const B = at(len * .40, 0), S = at(-len * .38, 0), Lf = at(0, -wid * .55), Rt = at(0, wid * .55), q = clamp(v / 30, 0, 1.4), n = dt > .012 ? 2 : 1, d = dt / n, k = 150 / mass, c = (8.5 - 2.8 * q) / Math.sqrt(mass); // planing hulls are stiff and lightly damped: they skip

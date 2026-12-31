@@ -25,8 +25,8 @@ const nextFrame = () => new Promise(r => setTimeout(r, 0));
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const coarse = matchMedia('(pointer: coarse)').matches, small = coarse || Math.min(screen.width, screen.height) < 700;
 const Q = small
-  ? { tex: 512, sky: 2048, shadow: 1536, shadowFar: 1536, sim: 384, fanA: 116, fanR: 130, refl: .42, msaa: 4, blur: 8, ao: 6, env: 96, envEvery: 2, crowd: 72, crowdHi: 5, crowdNear: 9, crowdTex: 256, max: 900, pixels: 1.15e6 }
-  : { tex: 1024, sky: 4096, shadow: 2048, shadowFar: 2048, sim: 512, fanA: 160, fanR: 180, refl: .5, msaa: 4, blur: 11, ao: 10, env: 160, envEvery: 1, crowd: 150, crowdHi: 16, crowdNear: 20, crowdTex: 512, max: 1500, pixels: 2.3e6 };
+  ? { fine: 1, tex: 512, sky: 2048, shadow: 1536, shadowFar: 1536, sim: 384, fanA: 116, fanR: 130, refl: .42, msaa: 4, blur: 8, ao: 6, env: 96, envEvery: 2, crowd: 72, crowdHi: 5, crowdNear: 9, crowdTex: 256, max: 900, pixels: 1.15e6 }
+  : { fine: 2, tex: 1024, sky: 4096, shadow: 2048, shadowFar: 2048, sim: 512, fanA: 160, fanR: 180, refl: .5, msaa: 4, blur: 11, ao: 10, env: 160, envEvery: 1, crowd: 150, crowdHi: 16, crowdNear: 20, crowdTex: 512, max: 1500, pixels: 2.3e6 };
 
 if (small) { LOD.police = .5; LOD.traffic = .56; }
 function fail(msg) { $('load').textContent = msg; document.body.dataset.screen = 'fail'; }
@@ -86,7 +86,7 @@ async function boot() {
   const auto = { ...LEVELS[small ? 'medium' : 'high'], msaa: 4 }, slots = Q.crowd; let full = auto;
   const trim = l => { scale = STEPS[l]; city.ahead = l >= 3 ? Math.min(5, full.ahead) : full.ahead; Q.refl = full.refl * (l >= 3 ? .75 : 1); Q.msaa = l >= 5 ? 0 : full.msaa; Q.envEvery = full.envEvery * (l >= 5 ? 4 : l >= 2 ? 2 : 1); resize(); };
   const gov = new Governor(trim);
-  const graphics = name => { opts.gfx = name; full = LEVELS[name] || auto; Q.pixels = full.pixels; Q.noAo = !full.ao; Q.plain = full.plain; pipe.shadowSize(full.shadow, full.shadowFar); crowd.max = Math.min(slots, full.crowd); crowd.hiMax = full.crowdHi; crowd.near = full.crowdNear; gov.level = 0; gov.trial = null; gov.done = name !== 'auto'; gov.rest(1500); trim(0); };
+  const graphics = name => { opts.gfx = name; full = LEVELS[name] || auto; Q.pixels = full.pixels; Q.fine = full.fine; Q.noAo = !full.ao; Q.plain = full.plain; pipe.shadowSize(full.shadow, full.shadowFar); crowd.max = Math.min(slots, full.crowd); crowd.hiMax = full.crowdHi; crowd.near = full.crowdNear; gov.level = 0; gov.trial = null; gov.done = name !== 'auto'; gov.rest(1500); trim(0); };
   if (opts.gfx !== 'auto') graphics(opts.gfx);
   let fpsN = 0, fpsT = 0; const fpsEl = $('fps'), clock = ms => { if (!opts.fps) return; fpsN++; fpsT += ms; if (fpsT > 500) { fpsEl.textContent = `${Math.round(fpsN * 1000 / fpsT)} fps`; fpsN = fpsT = 0; } };
   let last = performance.now();
@@ -103,7 +103,7 @@ async function boot() {
     if (!start.told) { start.told = true; hud.callout(coarse ? 'Drag to steer, hold the dial to boost' : 'Arrow keys steer, space boosts', '', false); }
   };
   // where to: the city is taken down and rebuilt behind a dark curtain
-  const chips = MAPS.map((m, i) => { const b = document.createElement('button'), im = document.createElement('img'), s = document.createElement('span'); im.src = `assets/map_${m.id}.webp`; im.alt = ''; im.width = 240; im.height = 150; s.textContent = m.name; b.append(im, s); b.setAttribute('aria-label', `${m.name}: ${m.note}`); b.onclick = () => travel(i); $('places').append(b); return b; });
+  const chips = MAPS.map((m, i) => { const b = document.createElement('button'), im = document.createElement('img'), s = document.createElement('span'); im.src = `assets/map_${m.id}.webp`; im.alt = ''; im.width = 240; im.height = 150; s.textContent = m.chip || m.name; b.append(im, s); b.setAttribute('aria-label', `${m.name}: ${m.note}`); b.onclick = () => travel(i); $('places').append(b); return b; });
   const mark = () => { chips.forEach((b, i) => b.setAttribute('aria-pressed', String(MAPS[i] === place))); $('pname').textContent = place.name; $('pnote').textContent = place.note; };
   let moving = false; const travel = async i => {
     const m = MAPS[i]; if (moving || m === place) return; moving = true; const veil = $('veil'); place = m; mark(); chips[i].scrollIntoView({ block: 'nearest', inline: 'nearest' }); veil.classList.add('on'); await new Promise(r => setTimeout(r, calm ? 0 : 260)); paused = true;

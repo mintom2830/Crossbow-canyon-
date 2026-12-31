@@ -17,8 +17,8 @@ export class Governor {
 
 // The graphics menu. Automatic starts from what suits the device and lets the governor trim it; the others are fixed.
 export const LEVELS = {
-  low: { pixels: .72e6, refl: .28, msaa: 0, envEvery: 4, shadow: 1024, shadowFar: 1024, ao: 0, plain: true, ahead: 5, crowd: 48, crowdHi: 3, crowdNear: 6 },
-  medium: { pixels: 1.15e6, refl: .42, msaa: 2, envEvery: 2, shadow: 1536, shadowFar: 1536, ao: 1, plain: false, ahead: 6, crowd: 72, crowdHi: 6, crowdNear: 9 },
-  high: { pixels: 2.3e6, refl: .5, msaa: 4, envEvery: 1, shadow: 2048, shadowFar: 2048, ao: 1, plain: false, ahead: 7, crowd: 150, crowdHi: 16, crowdNear: 20 },
-  ultra: { pixels: 5.2e6, refl: .75, msaa: 4, envEvery: 1, shadow: 4096, shadowFar: 3072, ao: 1, plain: false, ahead: 9, crowd: 150, crowdHi: 26, crowdNear: 30 },
+  low: { fine: 0, pixels: .72e6, refl: .28, msaa: 0, envEvery: 4, shadow: 1024, shadowFar: 1024, ao: 0, plain: true, ahead: 5, crowd: 40, crowdHi: 3, crowdNear: 6 },
+  medium: { fine: 1, pixels: 1.15e6, refl: .42, msaa: 2, envEvery: 2, shadow: 1536, shadowFar: 1536, ao: 1, plain: false, ahead: 6, crowd: 72, crowdHi: 6, crowdNear: 9 },
+  high: { fine: 2, pixels: 2.3e6, refl: .5, msaa: 4, envEvery: 1, shadow: 2048, shadowFar: 2048, ao: 1, plain: false, ahead: 7, crowd: 150, crowdHi: 16, crowdNear: 20 },
+  ultra: { fine: 3, pixels: 5.2e6, refl: .75, msaa: 4, envEvery: 1, shadow: 4096, shadowFar: 3072, ao: 1, plain: false, ahead: 9, crowd: 150, crowdHi: 26, crowdNear: 30 },
 };

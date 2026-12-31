@@ -94,7 +94,7 @@ function runabout(root) {
 
 // ============================================================ 2. offshore racer
 function racer(root) {
-  const BLU = hex(0x0a37b8), ORA = hex(0xff5a12), len = 8.8, beam = t => t < .35 ? 1.15 * (1 - .04 * ((.35 - t) / .35) ** 2) : 1.15 * pow(max(0, 1 - pow((t - .35) / .65, 2.15)), .88) + .014, sheer = t => .84 + .05 * (1 - t) + .15 * pow(t, 2);
+  const BLU = hex(0x173f8f), ORA = hex(0xff5a12), len = 8.8, beam = t => t < .35 ? 1.15 * (1 - .04 * ((.35 - t) / .35) ** 2) : 1.15 * pow(max(0, 1 - pow((t - .35) / .65, 2.15)), .88) + .014, sheer = t => .84 + .05 * (1 - t) + .15 * pow(t, 2);
   const H = hull({ len, beam, sheer, chineB: t => beam(t) * lerp(.88, .30, smooth(.35, 1, t)), chineY: t => .06 + .70 * pow(t, 3.4), keel: t => -.30 + 1.10 * pow(t, 7), rake: .9, bulge: .03, col: BLU, flake: .45, bottom: hex(0xf2f4f7), coat: 1 * .96, nu: 52, nv: 10, rails: [.30, .56, .80], bands: [[ORA, .0, .06, .8]] });
   const Z = t => H.z(t, 1), crown = curve([0, .10], [.20, .13], [.46, .15], [.60, .27], [.80, .20], [1, .04]), y = (x, t) => { const k = clamp(1 - (x / max(.1, beam(t))) ** 2); return sheer(t) + crown(t) * pow(k, .75) * min(1, beam(t) * 1.6); }, Y = (x, z) => y(x, clamp((len / 2 - z) / len, 0, 1));
   const T0 = .185, T1 = .450, ck = .80, full = t => beam(t), paint = () => g.tint(BLU).mat(L.FLAT, GL, .96, .45), uv = (u, v, p) => [p[0], p[2]];

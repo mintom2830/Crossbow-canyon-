@@ -212,5 +212,5 @@ export function bridge(g, r, kind, X, folk) { // local x across the canal, y up,
   }
   slab(under, -hz, hz, tex, C.warm, sc, .5, true); slab(dk, -hz, hz, L.PAVE, C.white, .3, .9);
   for (const s of [-1, 1]) g.tint(trim).mat(L.SEASTONE).box(s * X - 1.3, -1.5, -hz - .25, s * X + 1.3, 1.9, hz + .25, .3).tint(trim).mat(L.MARBLE).box(s * X - 1.4, 1.9, -hz - .35, s * X + 1.4, 2.06, hz + .35, .32);
-  if (!U.uSnow.value) P.vine(g, r, X * .55, 2.6, 2.6, 1.6, null, hz + .05); crowd(r.int(16, 22), dk, () => r.chance(.80) ? hz - .62 : r.range(-1.3, .8));
+  crowd(r.int(16, 22), dk, () => r.chance(.80) ? hz - .62 : r.range(-1.3, .8));
 }

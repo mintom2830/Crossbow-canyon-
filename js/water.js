@@ -57,7 +57,7 @@ export class Water {
           h+=k*(bow*.030-hull*.020-ast*.030);
           foam=max(foam,k*bow*(.50+.45*rnd)*str); aer=max(aer,k*bow*.55); foam=max(foam,k*tr*exp(-pow((a+len*.62)/(len*.26),2.))*smoothstep(wid*.75,wid*.25,abs(abs(b)-wid*.16))*(.55+.45*rnd)*str); aer=max(aer,k*tr*exp(-pow((a+len*.7)/(len*.35),2.)-pow(b/(wid*.9),2.)));
         }
-        for(int i=0;i<uNS;i++){ float q=length(w-uS[i].xy)/uS[i].z; if(q<2.2){ float g2=exp(-q*q*2.); h+=uS[i].w*(g2*1.4-exp(-pow((q-1.1)*2.6,2.))*.9)*.32; foam=max(foam,min(1.3,abs(uS[i].w)*1.4)*smoothstep(1.5,.2,q)*(.6+.8*rnd)); aer=max(aer,g2); } }
+        for(int i=0;i<uNS;i++){ float q=length(w-uS[i].xy)/uS[i].z; if(q<2.2){ float g2=exp(-q*q*2.); vec2 sd=w-uS[i].xy; float an=atan(sd.y,sd.x), ray=.5+.28*sin(an*7.+uS[i].x)+.22*sin(an*17.+uS[i].y*3.); h+=uS[i].w*(g2*1.1-exp(-pow((q-1.1)*2.6,2.))*.8)*(.10+.10*ray); foam=max(foam,min(1.,abs(uS[i].w))*smoothstep(.75+.9*ray,.15,q)*(.38+.72*rnd)*(.72+.28*ray)); aer=max(aer,g2); } }
         h=clamp(h,-.85,.85); vec2 b0=min(vUv,1.-vUv); float edge=smoothstep(0.,.03,min(b0.x,b0.y));
         foam+=smoothstep(.05,.16,length(g))*.05;
         o=vec4(h*edge,c.x*edge,clamp(foam,0.,1.4)*edge,clamp(aer,0.,1.)*edge);
@@ -120,7 +120,7 @@ export class Water {
           // foam: solid by the propellers, tearing into strings and bubbles as it ages
           vec2 hd=vec2(sin(uBank.w),-cos(uBank.w)), sp_=vec2(dot(p,vec2(-hd.y,hd.x)),dot(p,hd)*.42); // strings are drawn out along the canal by everything that has raced through
           vec2 wq=sp_+(texture(uAlb,vec3(p*.045+uTime*.006,${L.WATER}.)).bg-.5)*1.5+slope*.5; vec4 f1=texture(uAlb,vec3(wq*.105,${L.WATER}.)), f2=texture(uAlb,vec3(wq.yx*vec2(.29,.33)+.3,${L.WATER}.)), f3=texture(uAlb,vec3(p*.83+.7,${L.WATER}.));
-          float fm=clamp(s.z,0.,1.25)+smoothstep(.25,.6,length(g))*.12; float lace=max(f1.r*.85,f2.r*.78), froth=f3.r*.55+f3.g*.45, mott=f1.b*.55+f2.b*.45; float pat=lace*.42+mott*.58+(froth-.5)*.30;
+          vec4 f0=texture(uAlb,vec3(sp_*vec2(.034,.052)+.6,${L.WATER}.)); float gap=clamp(f0.b*.75+f0.r*.7+(f1.b-.5)*.5,0.,1.); float fm=clamp(s.z,0.,1.25)*mix(.52,1.12,smoothstep(.22,.78,gap))+smoothstep(.25,.6,length(g))*.12; float lace=max(f1.r*.85,f2.r*.78), froth=f3.r*.55+f3.g*.45, mott=f1.b*.55+f2.b*.45; float pat=lace*.42+mott*.58+(froth-.5)*.30;
           float th=1.04-fm*.64; float foam=smoothstep(th-.05,th+.15,pat)*smoothstep(.03,.2,fm); foam=max(foam,smoothstep(1.00,1.36,fm)*smoothstep(.10,.62,pat+froth*.25)*(.45+.55*froth)); float wash=smoothstep(.02,.9,fm)*.30*(1.-foam); // a veil of fine bubbles between the strings
           vec3 fN=normalize(vec3(-slope.x*2.4-(f3.r-.5)*.8-(f2.r-.5)*.5,1.,-slope.y*2.4-(f3.g-.5)*.8)); float fl=max(0.,dot(fN,uSunDir));
           vec3 fc=vec3(.84,.88,.88)*(SUNC*sh*fl*.27+amb*.52)*(.50+.55*froth+.25*mott); c=mix(c,uGlow*1.5*(amb*.35+sunIn*.24)+refl*.15,wash); c=mix(c,fc,foam*.96);

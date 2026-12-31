@@ -26,6 +26,7 @@ export class CameraRig {
     const speed = clamp((p.v - 24) / 21), boost = p.boosting ? 1 : 0; const b = p.spec; this.back = damp(this.back, 7.7 * b.back + boost * 1.1 + (p.air ? 1.5 : 0), 3 * f, dt); this.d = damp(this.d, p.d * .86 + p.steer * -.35, 6.5 * f, dt);
     this.yaw = damp(this.yaw, p.psi * .42, 4.5 * f, dt); this.roll = damp(this.roll, p.steer * -.045 - p.kick * .006, 5 * f, dt);
     const sc = p.s - this.back, plan = tr.plan(Math.floor(Math.max(0, sc + 8) / CHUNK)); let want = 2.55 + b.high * .9 + p.y * .86;
+    if (p.y < 3) { let over = 0; for (const q of g.cops) if (q.y < 3) over = Math.max(over, smooth(14, 6, Math.abs(q.s - sc + 1)) * smooth(4.2, 2.6, Math.abs(q.d - this.d))); want = lerp(want, Math.max(want, 5.1), over); } // rise over a launch coming through from behind
     if (plan.bridge && p.y < 3) { const k = smooth(17, 7, Math.abs(sc + 2 - plan.sb)), x = Math.abs(this.d) / tr.base(plan.sb), ceil = plan.bridge === 'iron' ? 3.35 : 1.5 + 3.6 * Math.sqrt(Math.max(0, 1 - Math.pow(x, 2.3))) - .55; want = lerp(want, Math.min(want, ceil), k); }
     // the camera rides on its own spring and damper: it lags a hard landing, dips and settles
     if (this.fresh) { this.y = want; this.yv = 0; } else { const h = Math.min(dt, .05), n = h > .02 ? 3 : 1; for (let i = 0; i < n; i++) { this.yv = (this.yv || 0) + ((want - this.y) * 62 - (this.yv || 0) * 9.5) * h / n; this.y += this.yv * h / n; } this.y = Math.max(this.y, .7); }

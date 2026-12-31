@@ -105,7 +105,7 @@ void main(){
   if(uSnow>0.&&uWet>.5&&layer!=${L.GLASS}){ float tr=layer==${L.PAVE}?.35+.65*smoothstep(.35,.62,ns(vW.xz*.9)):1.; float sn=smoothstep(.42,.80,N.y+(ns(vW.xz*2.3+vW.y)-.5)*.55)*smoothstep(.7,1.05,vW.y)*tr; sn=max(sn,leaf?.55*smoothstep(-.1,.6,N.y):0.); alb=mix(alb,vec3(.84,.88,.95)*(.9+.2*ns(vW.xz*7.)),sn*uSnow); rough=mix(rough,.75,sn); }
   vec3 sun=SUNC*nl*sh, amb=ambient(N);
   if(uWet>.5 && vW.y<7.){ // sunlight thrown up by the ripples, crawling over walls and arches
-    vec2 q=vec2(dot(vW.xz,vec2(N0.z,-N0.x)),vW.y+dot(vW.xz,N0.xz))*.16+N0.y*vW.xz*.16; float a=texture(uAlb,vec3(q+vec2(uTime*.035,-uTime*.021),${L.WATER}.)).r, b=texture(uAlb,vec3(q*1.37+vec2(-uTime*.028,uTime*.025)+.4,${L.WATER}.)).r; amb+=SUNC*pow(a*b,1.2)*.55*exp(-max(vW.y-.4,0.)*.38)*(.65-.45*N0.y)*(1.-sh*.6);
+    vec2 q=vec2(dot(vW.xz,vec2(N0.z,-N0.x)),vW.y+dot(vW.xz,N0.xz))*.16+N0.y*vW.xz*.16; float a=texture(uAlb,vec3(q+vec2(uTime*.035,-uTime*.021),${L.WATER}.)).r, b=texture(uAlb,vec3(q*1.37+vec2(-uTime*.028,uTime*.025)+.4,${L.WATER}.)).r; amb+=SUNC*pow(a*b,1.2)*(layer==${L.CLOTH}||layer==${L.STRIPE}?.16:.42)*exp(-max(vW.y-.4,0.)*.38)*(.65-.45*N0.y)*(1.-sh*.6);
   }
   vec3 c=alb*(sun+(amb*ao+pointLights(vW,N)));
   bool glass=(layer==${L.GLASS}||layer==${L.SHOP}) && an==0;
@@ -207,7 +207,7 @@ export function* chunkBuilder(track, i, town = VENICE) {
       }
       for (let k = s0 + r.range(4, 10); k < s0 + CHUNK; k += r.range(13, 19)) if (clear(k)) { put(k, .75); P.lamp(g, 0, y, 0); }
       if (town.extra) for (let k = s0 + r.range(2, 5); k < s0 + CHUNK - 2; k += r.range(1.6, 7)) if (clear(k)) { put(k, .52); town.extra(g, r, y); }
-      for (let k = r.int(4, 7); k > 0; k--) folk.push({ kind: 'walk', s: r.range(s0, s0 + CHUNK), side, d: r.pick([r.range(.75, 1.15), r.range(4.1, 4.9)]), y, dir: r.chance(.5) ? 1 : -1, clear });
+      for (let k = r.int(4, 7); k > 0; k--) folk.push({ kind: 'walk', s: r.range(s0, s0 + CHUNK), side, d: r.pick([r.range(.75, 1.15), r.range(4.05, 4.5)]), y, dir: r.chance(.5) ? 1 : -1, clear });
       for (let q = s0 + 2; q < s0 + CHUNK; q += 8) { put(q, .3); g.tint(C.iron).mat(L.FLAT).cyl(0, 0, QUAY_Y, QUAY_Y + .4, .13, .17, 7, true); }
       yield;
     }
@@ -239,9 +239,19 @@ export function* chunkBuilder(track, i, town = VENICE) {
     bridge(g, r, town.span?.[plan.bridge] || plan.bridge, track.base(plan.sb) + .35, stand);
   }
   yield;
-  const geo = g.build();
+  const geo = g.build(); yield; bySize(geo);
   geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 9, 0), 62);
   return { geo, ox, oz, folk };
+}
+
+// Orders a block's triangles from walls down to teaspoons, so a pass that can't show the small ones stops early.
+// userData.lod holds how many indices to draw: everything, without the tiny, only the large. Leaves count as large, or trees would go bald.
+function bySize(geo) {
+  const I = geo.index.array, P = geo.attributes.position.array, M = geo.attributes.misc.array, n = I.length, tag = new Uint8Array(n / 3), cnt = [0, 0, 0], sq = (a, b) => { const x = P[a] - P[b], y = P[a + 1] - P[b + 1], z = P[a + 2] - P[b + 2]; return x * x + y * y + z * z; };
+  for (let i = 0, t = 0; i < n; i += 3, t++) { const a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3, e = Math.max(sq(a, b), sq(b, c), sq(a, c)), k = M[I[i] * 4] === L.LEAF || e > .42 * .42 ? 0 : e > .15 * .15 ? 1 : 2; tag[t] = k; cnt[k] += 3; }
+  const out = new I.constructor(n), at = [0, cnt[0], cnt[0] + cnt[1]];
+  for (let i = 0, t = 0; i < n; i += 3, t++) { const k = tag[t], o = at[k]; out[o] = I[i]; out[o + 1] = I[i + 1]; out[o + 2] = I[i + 2]; at[k] = o + 3; }
+  geo.index.array = out; geo.userData.lod = [n, cnt[0] + cnt[1], cnt[0]];
 }
 
 function crates(g, r, y) {

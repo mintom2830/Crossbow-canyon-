@@ -14,18 +14,19 @@ export const fetchPeople = () => ['people.bin', 'people.json', 'moves.bin', 'mov
 // ------------------------------------------------------------ shaders
 const VS = /* glsl */`
 in vec4 aP, aN, aB; in vec2 aU; in float iSlot; uniform highp sampler2D uPose;
-out vec3 vW, vN, vR; out vec2 vUv; flat out ivec2 vK; flat out int vS; out float vDepth;
+out vec3 vW, vN, vR; out vec2 vUv; flat out ivec2 vK; flat out int vS; out float vDepth, vArm, vLeg;
 vec4 P(int x){ return texelFetch(uPose,ivec2(x,int(iSlot+.5)),0); }
 void main(){
   ivec3 b=ivec3(aB.xyz+.5)*3; float w0=(aN.w<0.?aN.w+256.:aN.w)/255., w1=aB.w/255., w2=max(0.,1.-w0-w1); if(w2<.012) w2=0.; float ws=1./(w0+w1+w2); w0*=ws; w1*=ws; w2*=ws;
   vec4 r0=P(b.x)*w0+P(b.y)*w1, r1=P(b.x+1)*w0+P(b.y+1)*w1, r2=P(b.x+2)*w0+P(b.y+2)*w1; if(w2>0.){ r0+=P(b.z)*w2; r1+=P(b.z+1)*w2; r2+=P(b.z+2)*w2; }
+  vArm=vLeg=0.; for(int i=0;i<3;i++){ int q=(i==0?b.x:i==1?b.y:b.z)/3; float w=i==0?w0:i==1?w1:w2; if(q==7||q==8||q==12||q==13) vArm+=w; else if(q==16||q==17||q==20||q==21) vLeg+=w; }
   vR=aP.xyz/14000.; vec4 p=vec4(vR,1.); vec3 n=aN.xyz/127.; vW=vec3(dot(r0,p),dot(r1,p),dot(r2,p)); vN=vec3(dot(r0.xyz,n),dot(r1.xyz,n),dot(r2.xyz,n));
   int c=int(aP.w+.5); vK=ivec2(c&255,c>>8); vUv=aU*2.; vS=int(iSlot+.5);
   vec4 v=viewMatrix*vec4(vW,1.); vDepth=-v.z; gl_Position=projectionMatrix*v;
 }`;
 const FSP = /* glsl */`
 precision highp float; precision highp sampler2DArray; precision highp int;
-in vec3 vW, vN, vR; in vec2 vUv; flat in ivec2 vK; flat in int vS; in float vDepth; out vec4 o;
+in vec3 vW, vN, vR; in vec2 vUv; flat in ivec2 vK; flat in int vS; in float vDepth, vArm, vLeg; out vec4 o;
 uniform sampler2DArray uPpl; uniform highp sampler2D uPose;
 ${LIGHT_GLSL}
 float hsh(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
@@ -33,7 +34,8 @@ vec4 D(int x){ return texelFetch(uPose,ivec2(72+x,vS),0); }
 void main(){
   int r=vK.y; vec4 t=texture(uPpl,vec3(vUv,float(vK.x))); if(r==4){ float e=max(fwidth(t.a),.02); if(t.a<.42) discard; }
   vec4 top=D(0), bot=D(1); vec3 a=lin(t.rgb); float lu=dot(a,vec3(.3,.55,.15)); float rough=.85, sss=0.; vec3 N=normalize(gl_FrontFacing?vN:-vN), V=normalize(cameraPosition-vW);
-  if(r==0){ vec4 h=D(2); a*=h.w; rough=.48; sss=1.; }
+  if(r==0&&uSnow>0.&&D(5).w<.5&&max(vArm,vLeg)>.5){ a=(vLeg>.5?vec3(.018,.018,.022):top.rgb*.8)*(.75+lu*.5); } // nobody goes bare-armed in the snow: sleeves and stockings
+  else if(r==0){ vec4 h=D(2); a*=h.w; rough=.48; sss=1.; }
   else if(r==1||r==6){ vec3 c=top.rgb, c2=D(4).rgb; int p=int(top.w+.5); if(r==6) c=c2; else {
       float px=fwidth(vR.y)*1.2; vec2 q=vec2(vR.x,vR.y);
       if(p==1){ float f=abs(fract(q.y*17.)-.5); c=mix(c,c2,smoothstep(.25+px*17.,.25-px*17.,f)); }

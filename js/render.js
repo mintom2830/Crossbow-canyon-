@@ -81,6 +81,8 @@ export class Pipeline {
     this.hasPrev = false;
   }
   swap(kind) { this.scene.traverse(o => { const m = o.userData.mats; if (m) o.material = m[kind]; }); }
+  // City blocks beyond `a` metres lose their tiny triangles, beyond `b` metres all but the large ones.
+  detail(at, a, b) { for (const o of this.scene.children) { const n = o.geometry?.userData.lod; if (n) { const d = Math.hypot(o.position.x - at.x, o.position.z - at.z) - 34; o.geometry.setDrawRange(0, n[d > b ? 2 : d > a ? 1 : 0]); } } }
   show(water, fx) { this.scene.traverse(o => { if (o.userData.water) o.visible = water; else if (o.userData.fx) o.visible = fx; else if (o.userData.sky) o.visible = fx || !water && fx === null; }); }
   shadows(focus, dt, dirty) {
     const r = this.r, cr = this.crowd; this.swap('depth'); this.show(false, false);
@@ -91,7 +93,7 @@ export class Pipeline {
       const t = 2 * ext / n, m = cam.matrixWorldInverse, o = new THREE.Vector3().applyMatrix4(m), rx = (Math.round(o.x / t) * t - o.x), ry = (Math.round(o.y / t) * t - o.y);
       cam.position.add(new THREE.Vector3(-rx, -ry, 0).applyQuaternion(cam.quaternion)); cam.updateMatrixWorld();
       cr?.show(i ? 'none' : 'all'); (i ? U.uShM1 : U.uShM0).value.copy(bias).multiply(cam.projectionMatrix).multiply(cam.matrixWorldInverse);
-      r.setRenderTarget(this.sh[i]); r.clear(); r.render(this.scene, cam);
+      this.detail(c, -99, i ? -99 : 999); r.setRenderTarget(this.sh[i]); r.clear(); r.render(this.scene, cam);
     };
     doCam(0, focus.near, 34, this.q.shadow);
     this.farAge += dt;
@@ -114,12 +116,14 @@ export class Pipeline {
     mc.position.copy(cam.position); mc.position.y *= -1; fwd.y *= -1; up.y *= -1; mc.up.copy(up); mc.lookAt(mc.position.clone().add(fwd));
     mc.projectionMatrix.copy(cam.projectionMatrix); mc.projectionMatrixInverse.copy(cam.projectionMatrixInverse); mc.updateMatrixWorld();
     const wu = water.u; wu.uReflM.value.copy(bias).multiply(mc.projectionMatrix).multiply(mc.matrixWorldInverse);
+    this.detail(cam.position, -99, this.q.fine ? 20 : -99);
     if (cam.position.y > 0.05) { this.swap('low'); this.show(false, true); this.crowd?.show('all'); r.setRenderTarget(this.refl); r.clear(); r.render(sc, mc); }
     else this.swap('low');
     this.crowd?.show('none'); if (opts.ball && this.beat++ % (this.q.envEvery || 1) === 0) this.mirrorBall(opts.ball, opts.hide);
     wu.uRefl.value = this.refl.texture; wu.uCam.value.copy(cam.position);
     const f = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion); wu.uYaw.value = Math.atan2(f.x, -f.z);
     // beauty
+    const fine = this.q.fine || 0; this.detail(cam.position, [10, 26, 60, 110][fine], [58, 92, 150, 240][fine]);
     this.swap(this.q.plain ? 'low' : 'main'); this.show(true, true); this.crowd?.show('main'); r.setRenderTarget(this.main); r.clear(); r.render(sc, cam);
     this.stats = { calls: r.info.render.calls, tris: r.info.render.triangles };
     if (this.q.ao && !this.q.noAo) { const u = this.aoU; u.t.value = this.main.texture; u.uInvP.value.copy(cam.projectionMatrixInverse); u.uP.value.copy(cam.projectionMatrix); fsPass(r, this.aoM, this.ao0); this.aoB.uniforms.t.value = this.ao0.texture; fsPass(r, this.aoB, this.ao1); }
