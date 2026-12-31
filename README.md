@@ -4,9 +4,9 @@ It about towel defense
 
 ## Acqua Alta
 
-A speedboat chase that runs in the browser. Run from the police down three
-lanes of water until they catch you, or pick one of five other games. There are
-ten places to race through and six boats to drive.
+A speedboat chase that runs in the browser. Run from the police along a
+canal until they catch you, or pick one of five other games. There are ten places
+to race through and six boats to drive.
 
 ### The games
 
@@ -15,7 +15,7 @@ score for each.
 
 | Game | What you do |
 |---|---|
-| Escape | Change lane, hop over barriers and duck under beams. Drive over water buses, take ramps over bridges, collect coins and power-ups. One hit brings the police close, a second ends the run |
+| Escape | Steer anywhere on the water, hop over barriers and duck under beams. Drive over water buses, take ramps over bridges, collect coins and power-ups. One hit brings the police close, a second ends the run |
 | Free chase | The original game: steer freely, sink police launches, jump the iron bridges |
 | Boat race | Beat five rivals to the finish line |
 | Smugglers | Ram the fast boat until it stops, before the time runs out |
@@ -45,9 +45,10 @@ In Escape:
 
 | | Phone | Keyboard | Gamepad |
 |---|---|---|---|
-| Change lane | Swipe left or right | Left and right arrows, or A and D | D-pad or left stick |
-| Hop | Swipe up | Up arrow, W or Space | Up or A |
-| Duck | Swipe down | Down arrow or S | Down or B |
+| Steer | Drag left or right | Left and right arrows, or A and D | Left stick |
+| Hop | Flick up | Up arrow or W | Up or A |
+| Duck | Flick down | Down arrow or S | Down or B |
+| Boost | Hold the dial | Space or Shift | Right trigger |
 
 In every other game:
 
@@ -100,8 +101,8 @@ The sliders button on the title screen, or Settings in the pause menu.
 
 - **Graphics:** Automatic, Low, Medium, High or Ultra. Automatic starts from
   what suits the device and lowers the detail when the game runs slowly.
-- **Motion blur**, **Camera shake** and **Show frame rate** can be switched on
-  or off.
+- **Motion blur** (off unless you switch it on), **Camera shake** and **Show
+  frame rate** can be switched on or off.
 
 ### How it is put together
 
@@ -113,7 +114,7 @@ and their movements come from files in `assets/`. Every sound is generated.
 |---|---|
 | `js/main.js` | Start-up, menu, settings and the frame loop |
 | `js/game.js` | Boat handling, floating, damage, police, traffic, pickups, scoring |
-| `js/escape.js`, `js/coins.js` | The endless escape: lanes, obstacles, coins, power-ups, jobs |
+| `js/escape.js`, `js/coins.js` | The endless escape: obstacles, coins, power-ups, jobs |
 | `js/events.js` | Race, smugglers, rescue, slalom, and the surprises |
 | `js/plays.js`, `js/save.js` | The list of games, best scores and saved choices |
 | `js/camera.js` | Chase, jump, takedown and menu cameras |

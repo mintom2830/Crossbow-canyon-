@@ -118,16 +118,16 @@ export class Water {
           vec3 Nr=normalize(vec3(-slope.x*.8,1.,-slope.y*.8)); float fr=.02+.98*pow(1.-max(0.,dot(Nr,V)),5.); fr=min(1.,fr*1.02+.012)*(1.-.40*churn); fr=mix(fr,min(fr,.72),smoothstep(20.,120.,dist));
           vec3 c=mix(body,refl,fr);
           // the sun in ten thousand facets
-          vec3 H=normalize(V+uSunDir); vec3 Ng=normalize(vec3(-slope.x*1.25,1.,-slope.y*1.25)); float nh=max(0.,dot(Ng,H)); c+=SUNC*sh*(pow(nh,900.)*9.+pow(nh,160.)*.35)*(1.-churn*.5);
+          vec3 H=normalize(V+uSunDir); vec3 Ng=normalize(vec3(-slope.x*1.25,1.,-slope.y*1.25)); float nh=max(0.,dot(Ng,H)); c+=SUNC*sh*(pow(nh,mix(620.,240.,smoothstep(10.,70.,dist)))*mix(6.,2.2,smoothstep(10.,70.,dist))+pow(nh,160.)*.35)*(1.-churn*.5);
           // foam: solid by the propellers, tearing into strings and bubbles as it ages
           float foam=0.;
           vec2 hd=vec2(sin(uBank.w),-cos(uBank.w)), sp_=vec2(dot(p,vec2(-hd.y,hd.x)),dot(p,hd)*.42); // strings are drawn out along the canal by everything that has raced through
           float raw=clamp(s.z,0.,1.25), edge_=smoothstep(.25,.6,length(g))*.12; vec2 X=dFdx(p), Y=dFdy(p), Xs=dFdx(sp_), Ys=dFdy(sp_);
           if(raw+edge_>.012){ // most of the canal has none, and is spared the work
-          #define FT(q,k,a,b) textureGrad(uAlb,vec3(q,${L.WATER}.),(a)*k,(b)*k)
+          #define FT(q,k,a,b) textureGrad(uAlb,vec3(q,${L.WATER}.),(a)*k*1.5,(b)*k*1.5)
           vec2 wq=sp_+(FT(p*.045+uTime*.006,.045,X,Y).bg-.5)*1.5+slope*.5; vec4 f1=FT(wq*.105,.105,Xs,Ys), f2=FT(wq.yx*vec2(.29,.33)+.3,vec2(.29,.33),Xs.yx,Ys.yx), f3=FT(p*.83+.7,.83,X,Y);
           vec4 f0=FT(sp_*vec2(.034,.052)+.6,vec2(.034,.052),Xs,Ys); float gap=clamp(f0.b*.75+f0.r*.7+(f1.b-.5)*.5,0.,1.); float fm=raw*mix(.52,1.12,smoothstep(.22,.78,gap))+edge_; float lace=max(f1.r*.85,f2.r*.78), froth=f3.r*.55+f3.g*.45, mott=f1.b*.55+f2.b*.45; float pat=lace*.42+mott*.58+(froth-.5)*.30;
-          float th=1.04-fm*.64; foam=smoothstep(th-.05,th+.15,pat)*smoothstep(.03,.2,fm); foam=max(foam,smoothstep(1.00,1.36,fm)*smoothstep(.10,.62,pat+froth*.25)*(.45+.55*froth)); float wash=smoothstep(.02,.9,fm)*.30*(1.-foam); // a veil of fine bubbles between the strings
+          float th=1.04-fm*.64; foam=smoothstep(th-.10,th+.19,pat)*smoothstep(.03,.2,fm); foam=max(foam,smoothstep(1.00,1.36,fm)*smoothstep(.10,.62,pat+froth*.25)*(.45+.55*froth)); float wash=smoothstep(.02,.9,fm)*.30*(1.-foam); // a veil of fine bubbles between the strings
           vec3 fN=normalize(vec3(-slope.x*2.4-(f3.r-.5)*.8-(f2.r-.5)*.5,1.,-slope.y*2.4-(f3.g-.5)*.8)); float fl=max(0.,dot(fN,uSunDir));
           vec3 fc=vec3(.84,.88,.88)*(SUNC*sh*fl*.27+amb*.52)*(.50+.55*froth+.25*mott)*mix(1.,.66+.52*smoothstep(.18,.72,f1.b*.6+f0.r*.7),smoothstep(.9,1.25,fm)); c=mix(c,uGlow*1.5*(amb*.35+sunIn*.24)+refl*.15,wash); c=mix(c,fc,foam*.96); }
           vec3 PL=pointLights(vW,N); vec3 PF=PL-lamps(vW,N); c+=PL*(foam*.55+.012)+PF*(.023+pow(1.-nv,2.)*.12);

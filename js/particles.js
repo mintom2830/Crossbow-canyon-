@@ -86,14 +86,14 @@ export class Particles {
     for (let i = 0; i < n; i++) for (const sd of [-1, 1]) { // bow sheets
       const lean = 1 + sd * turn * .8, al = rnd(-.6, 2.4), out = rnd(2.4, 5.6) * s * lean, up = rnd(1.2, 4.4) * s * lean; if (lean < .3) continue;
       const px = x + fx * al + rx * sd * half, pz = z + fz * al + rz * sd * half, vf = v * rnd(.28, .60), drops = Math.random() < .80;
-      this.add(px, y + .15, pz, fx * vf + rx * sd * out, up, fz * vf + rz * sd * out, rnd(.35, .85), drops ? .10 : .22, drops ? rnd(.32, .80) : 1.10, .97, .99, 1, drops ? .95 : .17, { frame: drops ? FRAME.DROPS + (Math.random() * 2 | 0) : undefined, grav: 9, drag: .9, stretch: drops ? .035 : 0 });
+      this.add(px, y + .15, pz, fx * vf + rx * sd * out, up, fz * vf + rz * sd * out, rnd(.35, .85), drops ? .10 : .22, drops ? rnd(.32, .80) : .95, .97, .99, 1, drops ? .95 : .11, { frame: drops ? FRAME.DROPS + (Math.random() * 2 | 0) : undefined, grav: 9, drag: .9, stretch: drops ? .035 : 0 });
     }
     let m = dt * 56 * s * k * quality; m = Math.floor(m) + (Math.random() < m % 1 ? 1 : 0);
     for (let i = 0; i < m; i++) { // propeller wash
       const w = rnd(-.8, .8) * half, vf = v * rnd(.08, .34), drops = Math.random() < .74;
-      this.add(x - fx * stern + rx * w, y + .05, z - fz * stern + rz * w, fx * vf + rx * w * 1.6, rnd(1.2, 4.4) * s, fz * vf + rz * w * 1.6, rnd(.4, 1.0), drops ? .12 : .28, drops ? rnd(.35, .95) : 1.5, .97, .99, 1, drops ? .92 : .16, { frame: drops ? FRAME.DROPS + (Math.random() * 2 | 0) : undefined, grav: 7, drag: 1.4, stretch: drops ? .03 : 0 });
+      this.add(x - fx * stern + rx * w, y + .05, z - fz * stern + rz * w, fx * vf + rx * w * 1.6, rnd(1.2, 4.4) * s, fz * vf + rz * w * 1.6, rnd(.4, 1.0), drops ? .12 : .28, drops ? rnd(.35, .95) : 1.2, .97, .99, 1, drops ? .92 : .10, { frame: drops ? FRAME.DROPS + (Math.random() * 2 | 0) : undefined, grav: 7, drag: 1.4, stretch: drops ? .03 : 0 });
     }
-    if (Math.random() < dt * 9 * s * k * quality) this.add(x - fx * 6 + rx * rnd(-2, 2), .5, z - fz * 6 + rz * rnd(-2, 2), fx * v * .1, .5, fz * v * .1, rnd(1.2, 2.2), 1.1, 3.6, .92, .97, 1, .13, { drag: .7 });
+    if (Math.random() < dt * 9 * s * k * quality) this.add(x - fx * 6 + rx * rnd(-2, 2), .5, z - fz * 6 + rz * rnd(-2, 2), fx * v * .1, .5, fz * v * .1, rnd(1.0, 1.8), 1.0, 2.8, .92, .97, 1, .08, { drag: .7 });
   }
   // rooster tail thrown up behind a surface-running propeller or a jet
   plume(x, y, z, fx, fz, v, dt, k) {
@@ -104,7 +104,7 @@ export class Particles {
   stub(x, y, z, vx, vz) { this.add(x, y, z, vx * .93 + rnd(-.4, .4), rnd(.6, 1.6), vz * .93 + rnd(-.4, .4), rnd(.06, .14), .09, rnd(.16, .34), 1.0, rnd(.7, 1.1), 1, .9, { fire: true, frame: FRAME.FLAME + (Math.random() * 2 | 0), drag: .4 }); }
   splash(x, z, k = 1, vx = 0, vz = 0) {
     const n = Math.round(26 * k);
-    for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, r = rnd(1, 7) * Math.sqrt(k), c = Math.cos(a), s = Math.sin(a), dr = Math.random() < .6; this.add(x + c * k, .15, z + s * k, vx * .5 + c * r, rnd(3, 10) * Math.sqrt(k), vz * .5 + s * r, rnd(.6, 1.4), .3, (dr ? 1.2 : 2.4) * Math.sqrt(k), .95, .99, 1, dr ? .9 : .34, { frame: dr ? FRAME.DROPS + (Math.random() * 2 | 0) : undefined, grav: 11, drag: .8, stretch: dr ? .035 : 0 }); }
+    for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, r = rnd(1, 7) * Math.sqrt(k), c = Math.cos(a), s = Math.sin(a), dr = Math.random() < .78; this.add(x + c * k, .15, z + s * k, vx * .5 + c * r, rnd(3, 10) * Math.sqrt(k), vz * .5 + s * r, rnd(.6, 1.4), .3, (dr ? 1.2 : 1.9) * Math.sqrt(k), .95, .99, 1, dr ? .9 : .20, { frame: dr ? FRAME.DROPS + (Math.random() * 2 | 0) : undefined, grav: 11, drag: .8, stretch: dr ? .035 : 0 }); }
   }
   scrape(x, y, z, vx, vz, k = 1) {
     for (let i = 0; i < 5 * k; i++) this.add(x, y + rnd(0, .5), z, vx * rnd(.3, .9) + rnd(-3, 3), rnd(0, 4), vz * rnd(.3, .9) + rnd(-3, 3), rnd(.2, .5), .035, .02, 1.3, 1.6, .2, 1, { fire: true, frame: 6, grav: 9, stretch: .03, drag: .5 });

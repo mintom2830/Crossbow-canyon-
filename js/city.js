@@ -41,6 +41,10 @@ float hsh(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); retur
 float ns(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hsh(i),hsh(i+vec2(1.,0.)),f.x),mix(hsh(i+vec2(0.,1.)),hsh(i+1.),f.x),f.y); }
 // shelves of bottles, boxes and bread
 vec3 shelf(vec2 w, float seed){ vec3 c; vec2 g=vec2(w.x*8.+seed*9.,w.y*3.1); vec2 id=floor(g), f=fract(g); float b=hsh(id+seed*50.), b2=hsh(vec2(floor(g.x/5.),id.y)+seed*9.); vec3 ware=vec3(.40,.34,.26)*(.55+.9*b)+.13*cos(6.28*(b2+vec3(0.,.33,.62))); float body_=smoothstep(.0,.04,.5-abs(f.x-.5)-.06-.10*b)*step(f.y,.42+.40*b); c=mix(vec3(.11,.075,.05)*(1.-.5*f.y),ware*(.7+.5*(1.-abs(f.x-.42)*2.)),body_); c=mix(c,vec3(.24,.16,.10),step(.93,f.y)); return c; }
+// a bar: panelling below, a mirror and bottles above, a row of small lamps
+vec3 bar(vec2 w, float seed){ vec3 c=mix(vec3(.17,.075,.04)*(.8+.3*step(.08,fract(w.x*3.4))),vec3(.33,.15,.10),step(.72,w.y)); vec2 g=vec2(w.x*13.,(w.y-.92)*3.2); float b=hsh(floor(g)+seed*40.); if(g.y>0.&&g.y<2.) { vec2 f=fract(g); c=mix(vec3(.10,.07,.05),mix(vec3(.10,.22,.10),vec3(.48,.28,.10),b),step(abs(f.x-.5),.24)*step(f.y,.45+.4*b)); } float l=length(vec2(fract(w.x*1.5+seed)-.5,(w.y-1.62)*1.5)); return c+vec3(1.,.72,.38)*(1.6*smoothstep(.085,.05,l)+.22*exp(-l*5.)); }
+// clothes on a rail under pictures
+vec3 wear(vec2 w, float seed){ vec3 c=vec3(.52,.49,.43)*(.9+.1*w.y); float x=w.x*11.+seed*30., b=hsh(vec2(floor(x),3.)+seed*20.), f=abs(fract(x)-.5); vec3 k=mix(vec3(.10,.14,.24),vec3(.55,.20,.15),step(.5,b)); k=mix(k,vec3(.62,.57,.48),step(.74,fract(b*7.3))); c=mix(c,k*(.72+.5*(.5-f)),step(f,.30+.17*smoothstep(1.02,.5,w.y))*step(w.y,1.04)*step(.30+.24*b,w.y)); c=mix(c,vec3(.09,.08,.075),step(abs(w.y-1.07),.012)); vec2 p=vec2(fract(w.x*1.1+seed)-.5,w.y-1.42); return mix(c,vec3(.20,.24,.27)+.16*b,step(abs(p.x),.17)*step(abs(p.y),.13)); }
 #ifndef LOW
 // A furnished room behind every pane, found by following the eye through the glass.
 // d is the view ray in window widths, window heights and metres per metre travelled.
@@ -48,11 +52,12 @@ vec3 room(vec2 uv, vec3 d, float seed, float lamp, float shop, vec3 day){
   d.z=max(d.z,.02); float D=mix(2.6,4.6,seed); vec3 lo=vec3(-.45-seed*.9,shop>.5?.0:-.42,0.), hi=vec3(1.35+fract(seed*7.)*.9,shop>.5?1.12:1.28,D);
   vec3 p=vec3(uv,0.), t=max((lo-p)/d,(hi-p)/d); float k=min(t.x,min(t.y,t.z)); vec3 q=p+d*k; float s1=fract(seed*13.7), s2=fract(seed*37.1);
   vec3 wall=mix(vec3(.62,.55,.44),mix(vec3(.40,.46,.44),vec3(.58,.34,.26),s2),step(.45,s1)), c; float fall=1./(1.+q.z*q.z*.30);
+  float sk=fract(seed*19.3); if(shop>.5) wall=sk<.42?wall:sk<.72?vec3(.30,.13,.085):vec3(.50,.47,.41);
   if(k==t.z){ c=wall; vec2 w=vec2(q.x*1.1,q.y*1.75);
-    if(shop>.5) c=shelf(w,seed);
+    if(shop>.5) c=sk<.42?shelf(w,seed):sk<.72?bar(w,seed):wear(w,seed);
     else { vec2 a=abs(w-vec2(.35+s1*.6,1.15)); vec2 fr=vec2(.20+.16*s2,.17+.1*s1); float m=step(a.x,fr.x)*step(a.y,fr.y), in_=step(a.x,fr.x-.03)*step(a.y,fr.y-.03); c=mix(c,vec3(.34,.24,.12),m); c=mix(c,mix(vec3(.30,.36,.38),vec3(.55,.42,.26),ns(w*9.+seed*40.)),in_); float fur=step(w.y,.55+.25*step(.5,s2))*step(abs(w.x-s2*1.3),.42); c=mix(c,vec3(.16,.10,.065)*(.8+.4*step(.03,abs(fract(w.y*4.)-.5))),fur); } }
   else if(k==t.y){ c=d.y>0.?vec3(.60,.56,.50)*(.72+.28*smoothstep(.12,.2,abs(fract(q.z*1.6)-.5))):vec3(.30,.19,.11)*(.8+.35*hsh(vec2(floor(q.x*9.),floor(q.z*2.+hsh(vec2(floor(q.x*9.),1.))*3.)))); }
-  else { c=wall*.82; if(shop>.5){ float y=q.y*1.75; c=y<1.62?shelf(vec2(q.z*.9,y),seed+.37)*.9:mix(c,vec3(.16,.11,.07),.55); } else c*=.86+.14*smoothstep(.0,.12,q.y-lo.y); }
+  else { c=wall*.82; if(shop>.5){ float y=q.y*1.75; vec2 w=vec2(q.z*.9,y); c=sk<.42?(y<1.62?shelf(w,seed+.37)*.9:mix(c,vec3(.16,.11,.07),.55)):sk<.72?mix(vec3(.12,.06,.035),wall,step(.75,y))*(.9+.1*step(.06,fract(w.x*2.6))):wear(w,seed+.21)*.9; } else c*=.86+.14*smoothstep(.0,.12,q.y-lo.y); }
   vec3 L=day*(.03+.62*fall*fall); float lm=shop>.5?1.:step(.80-uNight*.45,lamp); L+=vec3(1.,.62,.30)*lm*(mix(.32,.60,shop)+uNight*3.0)*(1.-.35*smoothstep(0.,D,q.z));
   return c*L;
 }
@@ -100,15 +105,16 @@ void main(){
     alb=mix(alb,alb*vec3(.52,.50,.44),wet); alb=mix(alb,vec3(.12,.145,.085)*(.6+.8*ns(vW.xz*9.+vW.y*7.)),alg*.86); rough=mix(rough,.25,wet);
   }
   alb=lin(alb); alb=mix(alb,vec3(.018,.016,.015)*(.6+ns(vUv*9.)),uChar);
-  if(an==4){ o=vec4(mix(alb,alb*vec3(1.,.70,.40),uNight*.8)*(.55+uNight*.9+vM.z*(9.+uNight*16.)),vDepth); return; }
-  if(an==5){ float fl=vM.w>.92?.35+.65*step(.3,fract(sin(floor(uTime*11.)*12.99)*43758.5)):1.; o=vec4(haze(alb*(.35+uNight*.75+vM.z*(1.5+uNight*9.))*fl,vW),vDepth); return; } // neon: its own colour, day or night; a few tubes are on their way out
+  if(an==4){ if(layer==${L.CLOTH}){ float nv=max(0.,dot(N,V)); alb*=(.50+.72*nv*nv)*(.88+.16*smoothstep(.25,.6,abs(fract(vW.y*17.)-.5)*2.)); } o=vec4(mix(alb,alb*vec3(1.,.70,.40),uNight*.8)*(.55+uNight*.9+vM.z*(9.+uNight*16.)),vDepth); return; }
+  if(an==5){ alb*=1./(1.+max(0.,dot(alb,vec3(.30,.55,.15))-.22)*(1.1+uNight*2.6)); float fl=vM.w>.92?.35+.65*step(.3,fract(sin(floor(uTime*11.)*12.99)*43758.5)):1.; o=vec4(haze(alb*(.35+uNight*.75+vM.z*(1.5+uNight*9.))*fl,vW),vDepth); return; } // neon: its own colour, day or night; a few tubes are on their way out
   if(an==8){ // falling water: ropes of foam sliding down a glassy sheet
     vec2 q=vec2(vUv.x*.9,vUv.y*.22+uTime*.62); float a=texture(uAlb,vec3(q,${L.WATER}.)).r, b=texture(uAlb,vec3(q*vec2(2.3,1.4)+vec2(.3,uTime*.35),${L.WATER}.)).g, st=ns(vec2(vUv.x*14.,vUv.y*.5+uTime*3.1)); float w=smoothstep(.16,.75,a*.7+b*.5+st*.45)*vCol.a; if(w<.10) discard;
     float s8=shadowFar(vW,N); vec3 c8=vec3(.80,.88,.90)*(SUNC*(.35+.4*max(0.,dot(N,uSunDir)))*s8+ambient(vec3(0.,1.,0.))*.75+pointLights(vW,N))*mix(.45,1.,w); o=vec4(min(haze(c8,vW),vec3(40.)),vDepth); return; }
   if(an==7){ o=vec4(alb*(.25+vCol.a*(6.+vM.z*20.)),uMask>.5?-vDepth:vDepth); return; }
   float nl=max(0.,dot(N,uSunDir)); if(leaf||layer==${L.CLOTH}||layer==${L.STRIPE}) nl=mix(nl,.55+.25*dot(N,uSunDir),leaf?.6:.45);
   if(vDmg>.06){ vec2 e=vec2(dot(vW,vec3(.6,.1,.8)),vW.y); float q=ns(e*vec2(9.,34.))*.5+ns(e*vec2(23.,90.))*.5, bare=smoothstep(.92-vDmg*.60,1.0-vDmg*.60,q); alb=mix(alb,mix(vec3(.42,.41,.38),vec3(.045,.04,.036),smoothstep(.42,.7,ns(e*14.+4.))),bare); alb*=1.-.4*smoothstep(.35,1.2,vDmg); if(bare>.5&&an==6) an=0; }
-  if(uSnow>0.&&uWet>.5&&layer!=${L.GLASS}){ float tr=layer==${L.PAVE}?.35+.65*smoothstep(.35,.62,ns(vW.xz*.9)):1.; float sn=smoothstep(.42,.80,N.y+(ns(vW.xz*2.3+vW.y)-.5)*.55)*smoothstep(.7,1.05,vW.y)*tr; sn=max(sn,leaf?.55*smoothstep(-.1,.6,N.y):0.); alb=mix(alb,vec3(.84,.88,.95)*(.9+.2*ns(vW.xz*7.)),sn*uSnow); rough=mix(rough,.75,sn); }
+  float thin=1.-smoothstep(.25,.9,fwidth(vN.y)); // no snow on wires thinner than a pixel, it would only sparkle
+  if(uSnow>0.&&uWet>.5&&layer!=${L.GLASS}){ float tr=layer==${L.PAVE}?.35+.65*smoothstep(.35,.62,ns(vW.xz*.9)):1.; float sn=smoothstep(.42,.80,N.y+(ns(vW.xz*2.3+vW.y)-.5)*.55)*smoothstep(.7,1.05,vW.y)*tr; sn=max(sn*thin*smoothstep(.0,.35,abs(vN.y)),leaf?.55*smoothstep(-.1,.6,N.y):0.); alb=mix(alb,vec3(.84,.88,.95)*(.9+.2*ns(vW.xz*7.)),sn*uSnow); rough=mix(rough,.75,sn); }
   float slick=0.; if(uRain>0.&&uWet>.5&&layer!=${L.GLASS}&&layer!=${L.SHOP}&&!leaf){ float up=smoothstep(.55,.95,N0.y); alb*=mix(1.,mix(.80,.50,up),uRain); slick=up*uRain*smoothstep(.30,.62,ns(vW.xz*.55)*.7+ns(vW.xz*2.1)*.3); rough=mix(rough,mix(.42,.07,slick),uRain); N=normalize(mix(N,N0,slick*.9)); }
   vec3 sun=SUNC*nl*sh, amb=ambient(N);
   if(uWet>.5 && vW.y<7.){ // sunlight thrown up by the ripples, crawling over walls and arches
@@ -137,7 +143,7 @@ void main(){
   if(!glass){ // GGX sun highlight
     vec3 H=normalize(V+uSunDir); float a=max(rough*rough,.02), a2=a*a, nh=max(0.,dot(N,H)), nv=max(.05,dot(N,V)), D=a2/(3.1416*pow(nh*nh*(a2-1.)+1.,2.)), k=a*.5, G=1./((nl*(1.-k)+k)*(nv*(1.-k)+k)*4.); c+=SUNC*sh*nl*min(D*G*.04,4.); }
 #else
-  if(glass){ float f=.06+.70*pow(1.-max(0.,dot(N0,V)),4.); vec3 in_=layer==${L.SHOP}?shelf(vec2(vUv.x*.9,vUv.y*1.75),vM.w)*(ambient(N0)*.30+vec3(1.,.62,.30)*(.38+uNight*2.6)):ambient(N0)*.09+vec3(1.,.60,.28)*uNight*1.1*step(.80-uNight*.45,vM.z);
+  if(glass){ float f=.06+.70*pow(1.-max(0.,dot(N0,V)),4.); vec3 in_=layer==${L.SHOP}?(fract(vM.w*19.3)<.42?shelf(vec2(vUv.x*.9,vUv.y*1.75),vM.w):fract(vM.w*19.3)<.72?bar(vec2(vUv.x*.9,vUv.y*1.75),vM.w):wear(vec2(vUv.x*.9,vUv.y*1.75),vM.w))*(ambient(N0)*.30+vec3(1.,.62,.30)*(.38+uNight*2.6)):ambient(N0)*.09+vec3(1.,.60,.28)*uNight*1.1*step(.80-uNight*.45,vM.z);
     c=mix(c,in_*(1.-f)+envDir(reflect(-V,N0),2.)*f,1.-t.a); }
 #endif
   o=vec4(min(haze(c,vW),vec3(40.)),uMask>0.5?-vDepth:vDepth);
@@ -256,9 +262,12 @@ export function* chunkBuilder(track, i, town = VENICE) {
 
 // Orders a block's triangles from walls down to teaspoons, so a pass that can't show the small ones stops early.
 // userData.lod holds how many indices to draw: everything, without the tiny, only the large, only walls and roofs. Leaves count as large, or trees would go bald.
+// On the way it turns round every triangle wound against the way it says it faces; those would be lit from behind. Leaves and cloth have no wrong side.
 function* bySize(geo) {
-  const I = geo.index.array, P = geo.attributes.position.array, M = geo.attributes.misc.array, n = I.length, tag = new Uint8Array(n / 3), cnt = [0, 0, 0, 0], sq = (a, b) => { const x = P[a] - P[b], y = P[a + 1] - P[b + 1], z = P[a + 2] - P[b + 2]; return x * x + y * y + z * z; };
-  for (let i = 0, t = 0; i < n; i += 3, t++) { const a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3, e = Math.max(sq(a, b), sq(b, c), sq(a, c)), leaf = M[I[i] * 4] === L.LEAF, k = e > (leaf ? .5 : 1.69) ? 0 : leaf || e > .42 * .42 ? 1 : e > .15 * .15 ? 2 : 3; tag[t] = k; cnt[k] += 3; if (t % 24000 === 23999) yield; }
+  const I = geo.index.array, P = geo.attributes.position.array, V = geo.attributes.normal.array, M = geo.attributes.misc.array, n = I.length, tag = new Uint8Array(n / 3), cnt = [0, 0, 0, 0], sq = (a, b) => { const x = P[a] - P[b], y = P[a + 1] - P[b + 1], z = P[a + 2] - P[b + 2]; return x * x + y * y + z * z; };
+  for (let i = 0, t = 0; i < n; i += 3, t++) { const a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3, e = Math.max(sq(a, b), sq(b, c), sq(a, c)), l = M[I[i] * 4], leaf = l === L.LEAF, k = e > (leaf ? .5 : 1.69) ? 0 : leaf || e > .42 * .42 ? 1 : e > .15 * .15 ? 2 : 3; tag[t] = k; cnt[k] += 3;
+    if (!leaf && l !== L.FLOWER && l !== L.CLOTH && l !== L.STRIPE) { const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2], A = I[i] * 4, B = I[i + 1] * 4, D = I[i + 2] * 4; if ((uy * vz - uz * vy) * (V[A] + V[B] + V[D]) + (uz * vx - ux * vz) * (V[A + 1] + V[B + 1] + V[D + 1]) + (ux * vy - uy * vx) * (V[A + 2] + V[B + 2] + V[D + 2]) < 0) { const q = I[i + 1]; I[i + 1] = I[i + 2]; I[i + 2] = q; } }
+    if (t % 24000 === 23999) yield; }
   yield;
   const out = new I.constructor(n), at0 = cnt[0] + cnt[1], at = [0, cnt[0], cnt[0] + cnt[1], cnt[0] + cnt[1] + cnt[2]];
   for (let i = 0, t = 0; i < n; i += 3, t++) { const k = tag[t], o = at[k]; out[o] = I[i]; out[o + 1] = I[i + 1]; out[o + 2] = I[i + 2]; at[k] = o + 3; }
@@ -271,7 +280,7 @@ function crates(g, r, y) {
 function bench(g, y) { g.tint(hex(0xb0a48e)).mat(L.WOOD); for (let i = 0; i < 4; i++) g.box(-.9, y + .43, -.2 + i * .105, .9, y + .46, -.11 + i * .105, 1); for (let i = 0; i < 3; i++) g.box(-.9, y + .58 + i * .12, -.25, .9, y + .66 + i * .12, -.22, 1); g.tint(C.iron).mat(L.FLAT); for (const x of [-.75, .75]) g.box(x - .03, y, -.24, x + .03, y + .9, -.2, 1).box(x - .03, y, .16, x + .03, y + .43, .2, 1).box(x - .03, y + .40, -.22, x + .03, y + .43, .2, 1); }
 
 function towerGeo(town) {
-  if (town.tower) return [town.tower].flat().map(f => { const g = new Geo(3000); f(g); return g.build(); });
+  if (town.tower) return [town.tower].flat().map(f => { const g = new Geo(3000); f(g); const q = g.build(); for (const _ of bySize(q)); return q; });
   const g = new Geo(3000), w = 3.2;
   g.tint(C.white).mat(L.BRICK).box(-w, 0, -w, w, 30, w, .25, 15);
   g.tint(C.warm); for (const x of [-1.6, 0, 1.6]) for (const [rx] of [[0], [1], [2], [3]]) { g.push().rot(1, rx * Math.PI / 2); g.tint(hex(0xc9805e), .8).mat(L.BRICK).box(x - .35, 4, w, x + .35, 28, w + .12, .25, 13); g.pop(); }

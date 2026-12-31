@@ -49,14 +49,14 @@ export const U = {
   uBlueP: { value: new THREE.Vector4(0, -999, 0, 1) }, uBlueC: { value: new THREE.Vector3() },
   // the weather: every theme sets these
   uSunC: { value: new THREE.Vector3(4.3, 3.8, 3.05) }, uAmbT: { value: new THREE.Vector3(.80, .96, 1.22) }, uAmbB: { value: new THREE.Vector3(.27, .29, .27) }, uBounce: { value: new THREE.Vector3(.46, .35, .25) },
-  uHazeC: { value: new THREE.Vector4(.62, .76, .92, .72) }, uHazeS: { value: new THREE.Vector4(.35, .25, .12, .0030) }, uSkyK: { value: 1 }, uNight: { value: 0 }, uSnow: { value: 0 },
+  uHazeC: { value: new THREE.Vector4(.62, .76, .92, .72) }, uHazeS: { value: new THREE.Vector4(.35, .25, .12, .0030) }, uSkyK: { value: 1 }, uStorm: { value: 0 }, uNight: { value: 0 }, uSnow: { value: 0 },
   uLampC: { value: new THREE.Vector3(1.30, .60, .21) }, uLampD: { value: new THREE.Vector3(1.30, .60, .21) }, // street light: two colours that take turns along the quay
   uRain: { value: 0 }, uGrime: { value: 1 }, uDrops: { value: 0 }, uSea: { value: 1 }, uAurora: { value: 0 },
   uSkyA: { value: new THREE.Vector3(.17, .37, .80) }, uSkyB: { value: new THREE.Vector4(.70, .90, 1.12, .62) }, // clear-sky colours overhead and at the horizon, and how much they thin the photographed clouds
 };
 // What LIGHT_GLSL reads. Shaders spread this into their own uniforms.
 const pickU = (...k) => Object.fromEntries(k.map(n => [n, U[n]]));
-export const LIT = pickU('uTime', 'uSunDir', 'uAlb', 'uNrm', 'uSky', 'uSh0', 'uSh1', 'uShM0', 'uShM1', 'uFlashP', 'uFlashC', 'uBlueP', 'uBlueC', 'uEnv', 'uEnvOn', 'uSunC', 'uAmbT', 'uAmbB', 'uBounce', 'uHazeC', 'uHazeS', 'uSkyK', 'uNight', 'uSnow', 'uLampC', 'uLampD', 'uRain', 'uGrime');
+export const LIT = pickU('uTime', 'uSunDir', 'uAlb', 'uNrm', 'uSky', 'uSh0', 'uSh1', 'uShM0', 'uShM1', 'uFlashP', 'uFlashC', 'uBlueP', 'uBlueC', 'uEnv', 'uEnvOn', 'uSunC', 'uAmbT', 'uAmbB', 'uBounce', 'uHazeC', 'uHazeS', 'uSkyK', 'uStorm', 'uNight', 'uSnow', 'uLampC', 'uLampD', 'uRain', 'uGrime');
 
 export const LIGHT_GLSL = /* glsl */`
 uniform float uTime;
@@ -66,20 +66,22 @@ uniform highp sampler2DShadow uSh0, uSh1;
 uniform mat4 uShM0, uShM1;
 uniform vec4 uFlashP, uBlueP;
 uniform vec3 uFlashC, uBlueC;
-uniform vec3 uSunC, uAmbT, uAmbB, uBounce; uniform vec4 uHazeC, uHazeS; uniform float uSkyK, uNight, uSnow, uRain, uGrime; uniform vec3 uLampC, uLampD;
+uniform vec3 uSunC, uAmbT, uAmbB, uBounce; uniform vec4 uHazeC, uHazeS; uniform float uSkyK, uStorm, uNight, uSnow, uRain, uGrime; uniform vec3 uLampC, uLampD;
 #define SUNC uSunC
 vec3 lin(vec3 c){ return c*(c*(c*.305306+.682171)+.012523); }
+// under a storm the photographed sky keeps its clouds but loses its colour and glare
+vec3 stormy(vec3 c){ float l=dot(c,vec3(.3,.59,.11)); return mix(c,mix(vec3(.44,.50,.58),vec3(.030,.036,.050),uNight)*(.62+.85*l/(l+.6)),uStorm); }
 vec3 skyDir(vec3 d){
   float el = asin(clamp(d.y,-1.,1.))/1.5707963;
   vec2 uv = vec2(atan(d.x,-d.z)/6.2831853+.5, sqrt(clamp(el,0.,1.)));
   vec3 c = textureLod(uSky, uv, 0.).rgb;
-  return c*c*1.75*uSkyK;
+  return stormy(c*c*1.75)*uSkyK;
 }
 // Sky as a lit canyon sees it: rows of sunlit houses hide the horizon.
 vec3 envDir(vec3 d, float blur){
   float el = asin(clamp(d.y,-1.,1.))/1.5707963;
   vec2 uv = vec2(atan(d.x,-d.z)/6.2831853+.5, sqrt(clamp(el,0.,1.)));
-  vec3 c = textureLod(uSky, uv, blur).rgb; c = c*c*1.75*uSkyK;
+  vec3 c = textureLod(uSky, uv, blur).rgb; c = stormy(c*c*1.75)*uSkyK;
   float side = max(0., dot(normalize(d.xz+1e-4), -normalize(uSunDir.xz)));
   vec3 wall = mix(uAmbT*vec3(.14,.105,.08), uSunC*vec3(.17,.115,.085), side*.75);
   wall *= .75+.5*step(.5,fract(atan(d.x,-d.z)*3.1));
