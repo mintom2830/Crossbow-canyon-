@@ -11,7 +11,8 @@ Open `dist/index.html` in a browser.
 | | Computer | Phone |
 |---|---|---|
 | Move | WASD or arrows | drag on the left side |
-| Look | move the mouse (drag it in third person), wheel to zoom | drag on the right side |
+| Look | move the mouse (drag it in third person) | drag on the right side |
+| Zoom in and out | wheel, − and +, or the − and + buttons | pinch with two fingers, or the − and + buttons |
 | First or third person | V, the eye button, or zoom all the way in | the eye button |
 | Chop | hold click (or J) | hold the axe button |
 | Bonk, trap, jump | F, R, Space | buttons |
@@ -124,7 +125,7 @@ Runs by itself from 1 December to 7 January, or any time from **Settings > Chris
 npm install
 npm run build            # src/ -> dist/
 npm run dev              # rebuilds as you edit, on http://localhost:8080
-npm test                 # plays the real game in a headless browser, in twelve parts, three at a time
+npm test                 # plays the real game in a headless browser, in thirteen parts, three at a time
 npm test -- screen       # one part (the list is at the top of tools/playtest.mjs)
 npm test -- pace 45      # a robot plays 45 game-minutes and prints the pace
 npm run balance          # quick economy simulation

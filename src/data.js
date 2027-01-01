@@ -185,6 +185,8 @@ export const XITEMS = priced([
   { id: 'holly', name: 'Holly Axe', cost: 70, text: 'Always 25% stronger than your best axe' }, { id: 'yule', name: 'Yule Reindeer', cost: 100, text: 'Always 25% stronger than your best mount, and faster' },
 ]);
 
+/** how near and how far the camera goes, in metres (`fresh` in save.js starts in between) */
+export const ZOOM = [4.5, 22];
 export const START_CASH = 0;
 export const hitDamage = (str) => 5 + str;
 export const swingGain = (zone, axe, mount) => ZONES[zone].gain * axe.x * (mount ? mount.x : 1);

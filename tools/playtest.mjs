@@ -1,6 +1,6 @@
 // Plays the real game in a headless browser, much faster than real time.
-//   npm test            quick check of every feature, in twelve parts, three at a time
-//   npm test -- robot   one part only: robot, features, village, workout, shops, growth, trade, christmas, screen, upright, sideways or big
+//   npm test            quick check of every feature, in thirteen parts, three at a time
+//   npm test -- robot   one part only: robot, features, village, workout, shops, growth, trade, christmas, zoom, screen, upright, sideways or big
 //   npm test -- pace 60 a robot plays 60 game-minutes and prints when each zone opens
 import { createRequire } from 'node:module';
 import { execSync, spawn } from 'node:child_process';
@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const req = createRequire(import.meta.url); let pw; try { pw = req('playwright'); } catch { pw = req(path.join(execSync('npm root -g').toString().trim(), 'playwright')); }
 const page_ = 'file://' + path.join(path.dirname(path.dirname(fileURLToPath(import.meta.url))), 'dist/index.html'), [mode = 'check', mins = '60', seed = '1'] = process.argv.slice(2);
-const PARTS = ['robot', 'features', 'village', 'workout', 'shops', 'growth', 'trade', 'christmas', 'screen', 'upright', 'sideways', 'big'];
+const PARTS = ['robot', 'features', 'village', 'workout', 'shops', 'growth', 'trade', 'christmas', 'zoom', 'screen', 'upright', 'sideways', 'big'];
 if (mode === 'check') {
   const todo = [...PARTS], res = [], part = (k) => new Promise((done) => { let out = ''; const c = spawn(process.execPath, [fileURLToPath(import.meta.url), k]); c.stdout.on('data', (d) => (out += d)); c.stderr.on('data', (d) => (out += d)); c.on('close', (code) => { console.log(`-- ${k}\n${out.trimEnd()}`); res.push(code); done(); }); });
   await Promise.all([0, 1, 2].map(async () => { while (todo.length) await part(todo.shift()); }));
@@ -173,6 +173,29 @@ else if (mode === 'robot') {
   ok('Christmas save round trip', await E("const b=eggwood.save.fromCode(eggwood.save.toCode(S));return JSON.stringify(b.ev)===JSON.stringify(S.ev)&&b.pets.filter(p=>p.b).length===6"));
   ok('Christmas off: no chocolate, you keep what you bought', await E("S.set.xmas='off';G.X.check();step(6);const c=S.ev.c;return !G.xmas&&!G.trees.list.some(t=>t.mut==='choco')&&!G.X.buy('gift')&&S.ev.c===c&&G.X.on('yule')&&G.X.mount().id==='yule'"));
   }
+} else if (mode === 'zoom') {
+  // real fingers: what the browser sends when two of them touch the glass
+  const t = await open('#test,play', { hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } }), c = await t.context().newCDPSession(t), Q = (e) => t.evaluate(e); await Q("eggwood.pipe.render=()=>{};eggwood.stop();eggwood.S.goal=9");
+  const touch = (type, ...p) => c.send('Input.dispatchTouchEvent', { type, touchPoints: p.map(([id, x, y]) => ({ id, x, y })) }); let down = {};
+  const fingers = async (from, to, { gap = 0, steps = 8 } = {}) => { down = {}; for (const [k, p] of from.entries()) { down[k] = p; await touch('touchStart', ...Object.entries(down).map(([id, [x, y]]) => [+id, x, y])); if (gap) await t.waitForTimeout(gap); } for (let n = 1; n <= steps; n++) await touch('touchMove', ...from.map(([x, y], k) => [k, x + ((to[k][0] - x) * n) / steps, y + ((to[k][1] - y) * n) / steps])); }, lift = () => touch('touchEnd');
+  const at = () => Q("(()=>{const {G,S}=eggwood;return {d:G.dist,v:S.set.view,mx:G.inp.mx,mz:G.inp.mz,yaw:G.yaw,stick:!document.querySelector('.stick').classList.contains('hide')}})()"), reset = (d = 8.4) => Q(`(()=>{const {G,S,step}=eggwood;G.setView('third');G.dist=${d};G.yaw=0;G.inp.mx=G.inp.mz=0;step(.2)})()`);
+  let a, b; await reset(); await fingers([[250, 300], [330, 420]], [[210, 250], [370, 470]]); a = await at(); await lift(); await reset(); await fingers([[210, 250], [370, 470]], [[260, 330], [320, 400]]); b = await at(); await lift();
+  ok('two fingers apart come nearer, together go further away, and the view does not turn', a.d < 6 && a.v === 'third' && b.d > 14 && Math.abs(a.yaw) < 0.03 && Math.abs(b.yaw) < 0.03, [a, b]);
+  await reset(); await fingers([[120, 400], [270, 420]], [[60, 390], [330, 430]]); a = await at(); await lift(); b = await at();
+  ok('a pinch in the middle of the screen works too, and does not make you walk', a.d < 6 && !a.stick && !a.mx && !a.mz && !b.stick, [a, b]);
+  await reset(); await fingers([[90, 560], [300, 420]], [[90, 500], [240, 400]], { gap: 20 }); a = await at(); await lift(); await reset(); await fingers([[90, 560], [300, 420]], [[130, 560], [360, 420]], { gap: 20 }); b = await at(); await lift(); const e1 = await at();
+  ok('two thumbs that walk and look at once do not zoom', a.d === 8.4 && a.mz < -0.5 && a.stick && Math.abs(a.yaw) > 0.1 && b.d === 8.4 && b.mx > 0.5 && !e1.mx && !e1.stick, [a, b, e1]);
+  await reset(); await touch('touchStart', [0, 90, 560]); await touch('touchMove', [0, 90, 500]); await t.waitForTimeout(60); await touch('touchStart', [0, 90, 500], [1, 250, 300]); await touch('touchStart', [0, 90, 500], [1, 250, 300], [2, 330, 420]); for (let n = 1; n < 8; n++) await touch('touchMove', [0, 90, 500], [1, 250 + n * 4, 300 + n * 6], [2, 330 - n * 4, 420 - n * 6]); a = await at(); await lift(); b = await at();
+  ok('you can zoom with two other fingers while you walk', a.d > 12 && a.mz < -0.5 && !b.mz, [a, b]);
+  await reset(5); for (let n = 0; n < 2; n++) { await fingers([[280, 340], [310, 380]], [[215, 250], [375, 470]]); await lift(); } a = await at(); await fingers([[215, 250], [375, 470]], [[280, 340], [310, 380]]); b = await at(); await lift();
+  ok('all the way in is first person, and a pinch brings you back out', a.v === 'first' && b.v === 'third' && b.d >= 6, [a, b]);
+  await reset(); const bt = (k) => Q(`(()=>{const r=document.querySelector('.zm .wb:${k}').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2,Math.min(r.width,r.height)]})()`), out = await bt('first-child'), inn = await bt('last-child'); await touch('touchStart', [0, out[0], out[1]]); await lift(); a = await at(); await touch('touchStart', [0, out[0], out[1]]); await t.waitForTimeout(1500); await lift(); b = await at(); const end = await Q("(()=>{for(let i=0;i<3;i++)eggwood.ui.tick();return document.querySelector('.zm .wb').classList.contains('end')})()"); await t.waitForTimeout(200); const still = await at(); await touch('touchStart', [0, inn[0], inn[1]]); await lift(); const back_ = await at();
+  ok('the buttons: a tap is one step, holding goes on to the end, letting go stops', Math.abs(a.d - 10.5) < 0.01 && b.d === 22 && end && still.d === 22 && Math.abs(back_.d - 17.6) < 0.01 && Math.min(out[2], inn[2]) >= 30, [a.d, b.d, end, back_.d, out[2]]);
+  await Q("eggwood.ui.open('map')"); await fingers([[250, 300], [330, 420]], [[210, 250], [370, 470]]); await lift(); const shut = await at(); await Q("eggwood.ui.close()"); ok('nothing zooms behind an open screen', shut.d === back_.d, [shut.d, back_.d]);
+  ok('the game remembers how far away you like it, and repairs a broken number', await Q("(()=>{const {G,S,save}=eggwood;G.dist=8.4;G.zoom(2);const k=(z)=>save.clean({...JSON.parse(save.pack(S)),set:{...S.set,zoom:z}}).set.zoom;return Math.abs(S.set.zoom-16.8)<.01&&Math.abs(save.clean(JSON.parse(save.pack(S))).set.zoom-16.8)<.01&&k(999)===22&&k(-5)===4.5&&k('x')===8.4&&k(undefined)===8.4||[S.set.zoom,k(999),k(-5),k('x')]})()")); await t.context().close();
+  const m = await open('#test,play', { viewport: { width: 1280, height: 720 } }), M = (e) => m.evaluate(e), d = () => M('[eggwood.G.dist,eggwood.S.set.view]'); await M("eggwood.pipe.render=()=>{};eggwood.stop();eggwood.S.goal=9;eggwood.step(.2)"); await m.mouse.move(640, 400); const w = []; await m.mouse.wheel(0, 100); await m.waitForTimeout(80); w.push(await d()); for (let i = 0; i < 14; i++) await m.mouse.wheel(0, 100); await m.waitForTimeout(80); w.push(await d()); for (let i = 0; i < 24; i++) await m.mouse.wheel(0, -100); await m.waitForTimeout(80); await M('eggwood.step(.1)'); w.push(await d()); for (let i = 0; i < 3; i++) await m.mouse.wheel(0, 100); await m.waitForTimeout(80); await M('eggwood.step(.1)'); w.push(await d()); await m.keyboard.press('Minus'); w.push(await d()); await m.keyboard.press('Equal'); w.push(await d());
+  ok('computer: the wheel and the - and + keys zoom, all the way in and out', w[0][0] > 9 && w[0][0] < 9.5 && w[1][0] === 22 && w[2][1] === 'first' && w[3][1] === 'third' && w[3][0] >= 6 && w[4][0] > w[3][0] && Math.abs(w[5][0] - w[3][0]) < 0.01, w);
+  ok('far out, a gate sign between you and the camera turns to glass', await M("(()=>{const {G,S,step,cam}=eggwood,g=G.village.gates[4];S.zone=16;G.setView('third');G.dist=22;G.yaw=0;G.pitch=.3;G.lookT=99;let low=1;for(let z=g.z-3;z>g.z-20;z-=1){G.P.x=G.pathX(z);G.P.z=z;G.yaw=0;G.lookT=99;step(.7);low=Math.min(low,g.b.material.opacity)}G.P.z=g.z+12;G.lookT=99;step(2);return low<.3&&g.b.material.opacity>.9||[low,g.b.material.opacity]})()")); await m.context().close();
 } else if (mode === 'screen') {
   // sharpness: the canvas has to match the screen's own pixels, whatever the quality
   for (const [n, vw, vh, d, mobile] of [['phone', 390, 844, 3, true], ['laptop', 1280, 720, 2, false], ['computer', 1920, 1080, 1, false]]) {
