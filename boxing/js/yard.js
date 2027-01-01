@@ -1,6 +1,7 @@
 // The dockside yard where the gun fights happen: containers, barriers, crates, wet concrete, two flood masts and the harbour beyond.
 import * as THREE from 'three';
 import { G, patch, std } from './materials.js';
+import { fuse } from './fuse.js';
 import { COVER, YARD } from './gun.js';
 import { FONT } from './arena.js';
 const V = THREE.Vector3, PI = Math.PI; let seed = 11; const R = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -19,7 +20,7 @@ function sideTex(base, text, code, dark) {
 function corr(len, h, pitch = .275, dep = .036) { const n = Math.round(len / pitch), P = [], U = [], q = len / n, pts = []; for (let i = 0; i < n; i++) for (const [t, z] of [[0, 0], [.25, 0], [.34, -dep], [.86, -dep], [.95, 0]]) pts.push([-len / 2 + (i + t) * q, z]); pts.push([len / 2, 0]); for (let i = 0; i < pts.length - 1; i++) { const [a, za] = pts[i], [b, zb] = pts[i + 1], f = (x, y, z) => { P.push(x, y, z); U.push(x / len + .5, y / h); }; f(a, 0, za); f(b, 0, zb); f(b, h, zb); f(a, 0, za); f(b, h, zb); f(a, h, za); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.computeVertexNormals(); return g; }
 
 export class Yard {
-  constructor(scene) { this.scene = scene; this.group = new THREE.Group(); this.group.visible = false; scene.add(this.group); this.ground(); this.stock(); this.edges(); this.beyond(); this.masts(); this.group.traverse(o => { if (o.isMesh && !o.userData.noRef) o.layers.enable(1); }); }
+  constructor(scene) { this.scene = scene; this.group = new THREE.Group(); this.group.visible = false; scene.add(this.group); this.ground(); this.stock(); this.edges(); this.beyond(); this.masts(); this.group.traverse(o => { if (o.isMesh && !o.userData.noRef) o.layers.enable(1); }); fuse(this.group); this.floor && this.group.traverse(o => { if (o.material === this.floor) o.renderOrder = 4; }); }
   add(geo, mat, x = 0, y = 0, z = 0, o = {}) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); if (o.r) m.rotation.set(...o.r); m.castShadow = o.cast !== false; m.receiveShadow = true; (o.to || this.group).add(m); return m; }
   ground() {
     const [c, g] = cv(1024, 1024); g.fillStyle = '#6c6d6c'; g.fillRect(0, 0, 1024, 1024); speck(g, 1024, 1024, 700, ['40,40,40', '150,150,146', '90,84,76'], .02, .09, 10, 90); speck(g, 1024, 1024, 9000, ['30,30,30', '170,168,160', '110,100,88'], .06, .30, .6, 2.2); for (let i = 0; i < 9; i++) { g.strokeStyle = 'rgba(24,24,24,.55)'; g.lineWidth = 1.4; g.beginPath(); let x = R() * 1024, y = R() * 1024, a = R() * 6; g.moveTo(x, y); for (let k = 0; k < 26; k++) { a += (R() - .5) * 1.1; x += Math.cos(a) * 14; y += Math.sin(a) * 14; g.lineTo(x, y); } g.stroke(); } g.fillStyle = 'rgba(18,18,18,.85)'; g.fillRect(0, 0, 1024, 7); g.fillRect(0, 0, 7, 1024);

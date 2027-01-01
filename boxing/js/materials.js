@@ -6,7 +6,7 @@ const v4 = n => Array.from({ length: n }, () => new THREE.Vector4(0, -99, 0, .00
 export const NS = 14;                         // light-blocking / light-bouncing spheres (7 per fighter)
 export const G = {
   uStage: { value: 7 }, uTime: { value: 0 }, uFloorE: { value: new THREE.Vector3(1, .97, .93) }, uFloorH: { value: 3.1 }, uMuz: { value: new THREE.Vector4(0, 0, 0, 0) }, uSph: { value: v4(NS) }, uSphC: { value: v3(NS) },
-  uKey: { value: new THREE.Vector3(1, 1, 1) }, uMirror: { value: null }, uMirrorOn: { value: 0 }, uMirrorM: { value: new THREE.Matrix4() }, uRes: { value: new THREE.Vector2(1, 1) }, uXr: { value: [0, 1].map(() => new THREE.Vector4(0, -99, 0, 0)) }, uSoft: { value: 1 }, uTaps: { value: 16 }, uPass: { value: 0 },
+  uKey: { value: new THREE.Vector3(1, 1, 1) }, uMirror: { value: null }, uMirrorOn: { value: 0 }, uMirrorM: { value: new THREE.Matrix4() }, uRes: { value: new THREE.Vector2(1, 1) }, uXr: { value: [0, 1].map(() => new THREE.Vector4(0, -99, 0, 0)) }, uSoft: { value: 1 }, uTaps: { value: 16 },
 };
 
 // ---- PCSS: blocker search, then a penumbra-sized Poisson filter. Replaces three's getShadow().
@@ -14,30 +14,37 @@ const SC = THREE.ShaderChunk;
 SC.shadowmap_pars_fragment = SC.shadowmap_pars_fragment.replace('float getShadow(', `
   uniform float uSoft; uniform int uTaps;
   float ign_(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); }
-  vec2 vogel_(int i,float n,float a){ float r=sqrt((float(i)+.5)/n), t=float(i)*2.39996323+a; return r*vec2(cos(t),sin(t)); }
+  // each tap turns the last one by the golden angle, which saves a sine and a cosine per tap
+  const mat2 GA_=mat2(-.73736888,.67549029,-.67549029,-.73736888); vec2 spin_(float a){ return vec2(cos(a),sin(a)); }
   float pcss_(sampler2D m, vec2 size, vec3 c, float radius){
     float a=ign_(gl_FragCoord.xy)*6.2831853, rs=radius/size.x, bl=0., n=0.;
     // follow the slope of the surface being lit, or curved skin speckles itself
     vec3 px=dFdx(c), py=dFdy(c); float dt=px.x*py.y-px.y*py.x; vec2 g=abs(dt)<1e-12?vec2(0.):vec2(px.z*py.y-py.z*px.y,py.z*px.x-px.z*py.x)/dt;
-    for(int i=0;i<12;i++){ vec2 o=vogel_(i,12.,a)*rs*3.2; float d=unpackRGBAToDepth(texture2D(m,c.xy+o)); if(d<c.z+clamp(dot(o,g),-.003,.003)){bl+=d;n+=1.;} }
-    if(n<.5) return 1.;
+    int nb=uTaps<7?6:uTaps<10?8:12; float fb=float(nb); vec2 v=spin_(a);
+    for(int i=0;i<nb;i++){ vec2 o=v*(sqrt((float(i)+.5)/fb)*rs*3.2); v=GA_*v; float d=unpackRGBAToDepth(texture2D(m,c.xy+o)); if(d<c.z+clamp(dot(o,g),-.003,.003)){bl+=d;n+=1.;} }
+    if(n<.5) return 1.; if(n>fb-.5) return 0.;   // all clear, or all dark
     // spot depth is non-linear: compare in linear units
     // (near 2.5 m, far 13 m)
-    float zr=1./(1.2381-c.z), zb=1./(1.2381-bl/n), pen=clamp((zr-zb)/zr*5.2,.055,1.)*rs*3.2*uSoft;
-    float s=0., T=float(uTaps); for(int i=0;i<uTaps;i++){ vec2 o=vogel_(i,T,a+1.3)*pen; s+=clamp((unpackRGBAToDepth(texture2D(m,c.xy+o))-c.z-clamp(dot(o,g),-.003,.003))*4000.+1.,0.,1.); }
-    return mix(1.,s/T,min(n/3.,1.));   // a pixel that finds few blockers is nearly lit, not suddenly lit
+    float zr=1./(1.2381-c.z), zb=1./(1.2381-bl/n), pk=clamp((zr-zb)/zr*5.2,.055,1.), pen=pk*rs*3.2*uSoft;
+    // a sharp edge needs few taps, a soft one all of them
+    int nt=pk<.16?min(uTaps,8):uTaps; float s=0., T=float(nt); v=spin_(a+1.3); for(int i=0;i<nt;i++){ vec2 o=v*(sqrt((float(i)+.5)/T)*pen); v=GA_*v; s+=clamp((unpackRGBAToDepth(texture2D(m,c.xy+o))-c.z-clamp(dot(o,g),-.003,.003))*4000.+1.,0.,1.); }
+    return mix(1.,s/T,min(n/fb*4.,1.));   // a pixel that finds few blockers is nearly lit, not suddenly lit
   }
   float getShadow(`).replace(/bool frustumTest[^;]*;/, m => m + `
     if(frustumTest){ return mix(1., pcss_(shadowMap, shadowMapSize, shadowCoord.xyz, shadowRadius), shadowIntensity); }`);
 
+// what faces away from a light gets none of it (skin wraps to -.34), so its shadow need not be worked out
+{ const a = 'directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( spotShadowMap[ i ]'; if (!SC.lights_fragment_begin.includes(a)) console.warn('shadow short cut not applied'); SC.lights_fragment_begin = SC.lights_fragment_begin.replace(a, a.replace('receiveShadow )', 'receiveShadow && dot( geometryNormal, directLight.direction ) > -.35 )')); }
+
 const PARS = `
-uniform float uStage,uTime,uMirrorOn,uPass,uFloorH; uniform vec4 uMuz; uniform vec3 uFloorE,uKey; uniform vec4 uSph[${NS}]; uniform vec3 uSphC[${NS}]; uniform int uSelf; uniform vec4 uXr[2]; uniform sampler2D uMirror; uniform mat4 uMirrorM; uniform vec2 uRes;
+uniform float uStage,uTime,uMirrorOn,uFloorH; uniform vec4 uMuz; uniform vec3 uFloorE,uKey; uniform vec4 uSph[${NS}]; uniform vec3 uSphC[${NS}]; uniform int uSelf; uniform vec4 uXr[2]; uniform sampler2D uMirror; uniform mat4 uMirrorM; uniform vec2 uRes;
 // where the flesh turns to glass (js/inside.js): 0 inside the window, 1 outside it or when there is none
 float xrT_(vec3 p){ vec4 x=uXr[uSelf]; return x.w>.001?smoothstep(.60,1.,distance(p,x.xyz)/x.w+(sin(p.x*61.)+sin(p.y*73.+1.)+sin(p.z*67.+2.))*.012):1.; }
-vec3 ed_(vec3 a,vec3 b){ float t=acos(clamp(dot(a,b),-.9999,.9999)); return cross(a,b)*t/sin(t); }
+// t/sin t over two pi, fitted (Hill and Heitz)
+vec3 ed_(vec3 a,vec3 b){ float x=dot(a,b), y=abs(x), v=(.8543985+(.4965155+.0145206*y)*y)/(3.4175940+(4.1616724+y)*y); return cross(a,b)*(x>0.?v:.5*inversesqrt(max(1.-x*x,1e-7))-v); }
 // exact diffuse form factor of the lit ring canvas (a 6.2 m square) seen from p along n
 float canvasFF(vec3 p,vec3 n){ float h=uFloorH; p.y=max(p.y,.02); vec3 a=normalize(vec3(-h,0.,-h)-p),b=normalize(vec3(h,0.,-h)-p),c=normalize(vec3(h,0.,h)-p),d=normalize(vec3(-h,0.,h)-p);
-  vec3 F=(ed_(a,b)+ed_(b,c)+ed_(c,d)+ed_(d,a))/6.2831853; if(F.y>0.)F=-F; float l=length(F), z=dot(n,F)/max(l,1e-5); return max((l*l+z)/(l+1.),0.); }
+  vec3 F=ed_(a,b)+ed_(b,c)+ed_(c,d)+ed_(d,a); if(F.y>0.)F=-F; float l=length(F), z=dot(n,F)/max(l,1e-5); return max((l*l+z)/(l+1.),0.); }
 void bounce_(vec3 p,vec3 n,out vec3 E,out float ao){ E=vec3(0.); ao=1.; float fl=1.;
   for(int j=0;j<${NS};j++){ int who=j/7; if(who==uSelf) continue; vec4 s=uSph[j]; vec3 d=s.xyz-p; float r2=dot(d,d), l=sqrt(r2), k=min(s.w*s.w/r2,1.), c=dot(n,d)/l;
     ao*=1.-clamp(k*clamp(c*.8+.2,0.,1.)*1.05,0.,.92); E+=uSphC[j]*k*clamp(c*.7+.3,0.,1.); }
@@ -85,7 +92,7 @@ export function sevDepth(u) { const m = new THREE.MeshDepthMaterial({ depthPacki
 
 /** opt: {self:-1 arena | 0/1 fighter, skin:{sweat,...uniforms}, ao, floor, trunks} */
 export function patch(mat, opt = {}) {
-  const glass = opt.self >= 0 && !opt.solid, soft = mat.transparent; if (glass && !soft) { mat.blending = THREE.CustomBlending; mat.blendSrc = THREE.SrcAlphaFactor; mat.blendDst = THREE.OneMinusSrcAlphaFactor; }
+  const glass = opt.self >= 0 && !opt.solid, soft = mat.transparent; if (glass && !soft) { mat.userData.glass = true; mat.blending = THREE.NoBlending; mat.blendSrc = THREE.SrcAlphaFactor; mat.blendDst = THREE.OneMinusSrcAlphaFactor; }
   const U = { ...G, uSelf: { value: opt.self ?? -1 }, ...(opt.uniforms || {}), ...(opt.sev || {}) }; mat.userData.u = U;
   mat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);

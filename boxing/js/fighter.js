@@ -167,7 +167,8 @@ export class BoxerView extends Body {
   face(m) { return { F: new V(Math.sin(m.face), 0, Math.cos(m.face)), L: new V(Math.cos(m.face), 0, -Math.sin(m.face)) }; }
 
   // ------------------------------------------------------------------ events
-  onPunch(act) { if (PUNCH[act.name].kick) { this.kickA = { a: act, t: 0, k: act.side, aim: null, cut: -1, c0: 0 }; return; } this.arms[act.side] = { a: act, t: 0, aim: null, ext0: this.ext[act.side], from: null, dead: false }; }
+  onPunch(act) { if (act?.type !== 'punch') return;   // he was hit in the same instant and never threw it
+    if (PUNCH[act.name].kick) { this.kickA = { a: act, t: 0, k: act.side, aim: null, cut: -1, c0: 0 }; return; } this.arms[act.side] = { a: act, t: 0, aim: null, ext0: this.ext[act.side], from: null, dead: false }; }
   /** e: hit event, atk: attacking view */
   onHit(e, atk) {
     if (e.gun) { this.hitT = 0; this.pain = 1; this.jawHit = .8; gunHit(this, e); return; }

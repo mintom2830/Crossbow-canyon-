@@ -1,6 +1,7 @@
 // Ring, ropes, light rig, crowd and hall.  World: y = 0 is the canvas, ring centre at the origin.
 import * as THREE from 'three';
 import { G, patch, std } from './materials.js';
+import { fuse } from './fuse.js';
 export const ROPE = 3.05, POST = 3.18, FLOOR = -1.15;
 const V = THREE.Vector3, C = THREE.Color;
 export const FONT = '"League Gothic","Arial Narrow",sans-serif';
@@ -29,7 +30,9 @@ function canvasTextures() {
   g.strokeStyle = 'rgba(60,60,60,.16)'; g.lineWidth = 3; for (const x of [.335, .665]) { g.beginPath(); g.moveTo(S * x, 0); g.lineTo(S * x, S); g.stroke(); }
   // gloss (r) + height (g)
   const N = 1024, [n, h] = cv(N, N), im = h.createImageData(N, N), wr = []; for (let i = 0; i < 26; i++) wr.push([R() * 6.28, 2 + R() * 9, R() * 6.28, .3 + R()]);
-  const H = new Float32Array(N * N); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let k = 0; const u = x / N * 6.283, w = y / N * 6.283; for (const [a, f, p, s] of wr) k += Math.sin((Math.round(Math.cos(a) * f)) * u + (Math.round(Math.sin(a) * f)) * w + p + Math.sin(u * 2 + w * 3 + p) * .8) * s / f; H[y * N + x] = k * .9 + ((x & 1) ^ (y & 1) ? .05 : -.05) + (R() - .5) * .09; }
+  // the wrinkles are whole numbers of waves across the sheet, so every sine can come out of a table
+  const M = 8192, sine = Float32Array.from({ length: M }, (_, i) => Math.sin(i / M * Math.PI * 2)), K = new Float32Array(N * N); for (const [a, f, p, s] of wr) { const cx = Math.round(Math.cos(a) * f), cy = Math.round(Math.sin(a) * f), q = s / f, bend = Int32Array.from({ length: N }, (_, i) => Math.round((Math.sin(i / N * Math.PI * 2 + p) * .8 + p) / (Math.PI * 2) * M)); for (let y = 0, o = 0; y < N; y++) for (let x = 0; x < N; x++, o++) K[o] += sine[(cx * x + cy * y) * (M / N) + bend[(x * 2 + y * 3) & (N - 1)] & (M - 1)] * q; }
+  const H = new Float32Array(N * N); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const k = K[y * N + x]; H[y * N + x] = k * .9 + ((x & 1) ^ (y & 1) ? .05 : -.05) + (R() - .5) * .09; }
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x, dx = H[y * N + (x + 1) % N] - H[i], dy = H[((y + 1) % N) * N + x] - H[i]; im.data[i * 4] = 128 + dx * 300; im.data[i * 4 + 1] = 128 + dy * 300; im.data[i * 4 + 2] = 255; im.data[i * 4 + 3] = 255; } h.putImageData(im, 0, 0);
   return [tex(c, true, 16), tex(n, false, 8)];
 }
@@ -42,6 +45,8 @@ export class Arena {
   constructor(scene, crowdTex) {
     this.scene = scene; this.excite = .12; this.flash = 0; this.group = new THREE.Group(); scene.add(this.group); this.ropes = []; this.lit = []; this.crowdLevel = .12;
     this.ring(); this.rig(); this.hall(crowdTex); this.lights();
+    for (const c of this.corners) fuse(c.g); const own = new Set(); for (const c of this.corners) c.g.traverse(o => own.add(o)); fuse(this.group, o => own.has(o));
+    this.canvas.renderOrder = -5; this.group.traverse(o => { if (o.isMesh && !o.renderOrder && !own.has(o) && !o.material.transparent && !o.castShadow) o.renderOrder = 4; }); this.crowd.renderOrder = 5;   // the hall behind last: most of it is hidden
   }
   add(geo, mat, x = 0, y = 0, z = 0, o = {}) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = !!o.cast; m.receiveShadow = o.recv !== false; (o.to || this.group).add(m); return m; }
 
