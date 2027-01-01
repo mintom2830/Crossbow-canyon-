@@ -6,7 +6,7 @@ const v4 = n => Array.from({ length: n }, () => new THREE.Vector4(0, -99, 0, .00
 export const NS = 14;                         // light-blocking / light-bouncing spheres (7 per fighter)
 export const G = {
   uStage: { value: 7 }, uTime: { value: 0 }, uFloorE: { value: new THREE.Vector3(1, .97, .93) }, uFloorH: { value: 3.1 }, uMuz: { value: new THREE.Vector4(0, 0, 0, 0) }, uSph: { value: v4(NS) }, uSphC: { value: v3(NS) },
-  uKey: { value: new THREE.Vector3(1, 1, 1) }, uMirror: { value: null }, uMirrorOn: { value: 0 }, uMirrorM: { value: new THREE.Matrix4() }, uRes: { value: new THREE.Vector2(1, 1) }, uXr: { value: [0, 1].map(() => new THREE.Vector4(0, -99, 0, 0)) }, uSoft: { value: 1 }, uTaps: { value: 16 },
+  uKey: { value: new THREE.Vector3(1, 1, 1) }, uMirror: { value: null }, uMirrorOn: { value: 0 }, uMirrorM: { value: new THREE.Matrix4() }, uRes: { value: new THREE.Vector2(1, 1) }, uXr: { value: [0, 1].map(() => new THREE.Vector4(0, -99, 0, 0)) }, uSoft: { value: 1 }, uTaps: { value: 16 }, uFine: { value: null },
 };
 
 // ---- PCSS: blocker search, then a penumbra-sized Poisson filter. Replaces three's getShadow().
@@ -17,10 +17,14 @@ SC.shadowmap_pars_fragment = SC.shadowmap_pars_fragment.replace('float getShadow
   // each tap turns the last one by the golden angle, which saves a sine and a cosine per tap
   const mat2 GA_=mat2(-.73736888,.67549029,-.67549029,-.73736888); vec2 spin_(float a){ return vec2(cos(a),sin(a)); }
   float pcss_(sampler2D m, vec2 size, vec3 c, float radius){
+    // plainest: four neighbours, blended. Clean edges for very little
+    if(uTaps<5){ vec2 q=c.xy*size-.5, f=fract(q), t=1./size, b=(floor(q)+.5)*t; float z=c.z-.0007; vec4 s=step(vec4(z),vec4(unpackRGBAToDepth(texture2D(m,b)),unpackRGBAToDepth(texture2D(m,b+vec2(t.x,0.))),unpackRGBAToDepth(texture2D(m,b+vec2(0.,t.y))),unpackRGBAToDepth(texture2D(m,b+t)))); return mix(mix(s.x,s.y,f.x),mix(s.z,s.w,f.x),f.y); }
     float a=ign_(gl_FragCoord.xy)*6.2831853, rs=radius/size.x, bl=0., n=0.;
     // follow the slope of the surface being lit, or curved skin speckles itself
     vec3 px=dFdx(c), py=dFdy(c); float dt=px.x*py.y-px.y*py.x; vec2 g=abs(dt)<1e-12?vec2(0.):vec2(px.z*py.y-py.z*px.y,py.z*px.x-px.z*py.x)/dt;
-    int nb=uTaps<7?6:uTaps<10?8:12; float fb=float(nb); vec2 v=spin_(a);
+    // low: an even edge, three texels wide. Scattered taps this few would show as speckle
+    if(uTaps<9){ vec2 q=c.xy*size-.5, k=floor(q+.5), f=q-k+.5; float W=0.; for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ vec2 o=(k+.5+vec2(x,y))/size-c.xy; float w=(x<0?1.-f.x:x>0?f.x:1.)*(y<0?1.-f.y:y>0?f.y:1.); W+=w*clamp((unpackRGBAToDepth(texture2D(m,c.xy+o))-c.z-clamp(dot(o,g),-.003,.003))*4000.+1.,0.,1.); } return W*.25; }
+    int nb=12; float fb=float(nb); vec2 v=spin_(a);
     for(int i=0;i<nb;i++){ vec2 o=v*(sqrt((float(i)+.5)/fb)*rs*3.2); v=GA_*v; float d=unpackRGBAToDepth(texture2D(m,c.xy+o)); if(d<c.z+clamp(dot(o,g),-.003,.003)){bl+=d;n+=1.;} }
     if(n<.5) return 1.; if(n>fb-.5) return 0.;   // all clear, or all dark
     // spot depth is non-linear: compare in linear units
@@ -46,7 +50,7 @@ vec3 ed_(vec3 a,vec3 b){ float x=dot(a,b), y=abs(x), v=(.8543985+(.4965155+.0145
 float canvasFF(vec3 p,vec3 n){ float h=uFloorH; p.y=max(p.y,.02); vec3 a=normalize(vec3(-h,0.,-h)-p),b=normalize(vec3(h,0.,-h)-p),c=normalize(vec3(h,0.,h)-p),d=normalize(vec3(-h,0.,h)-p);
   vec3 F=ed_(a,b)+ed_(b,c)+ed_(c,d)+ed_(d,a); if(F.y>0.)F=-F; float l=length(F), z=dot(n,F)/max(l,1e-5); return max((l*l+z)/(l+1.),0.); }
 void bounce_(vec3 p,vec3 n,out vec3 E,out float ao){ E=vec3(0.); ao=1.; float fl=1.;
-  for(int j=0;j<${NS};j++){ int who=j/7; if(who==uSelf) continue; vec4 s=uSph[j]; vec3 d=s.xyz-p; float r2=dot(d,d), l=sqrt(r2), k=min(s.w*s.w/r2,1.), c=dot(n,d)/l;
+  if(uSelf>=0||distance(p,uSph[0].xyz)<4.5||distance(p,uSph[7].xyz)<4.5) for(int j=0;j<${NS};j++){ int who=j/7; if(who==uSelf) continue; vec4 s=uSph[j]; vec3 d=s.xyz-p; float r2=dot(d,d), l=sqrt(r2), k=min(s.w*s.w/r2,1.), c=dot(n,d)/l;
     ao*=1.-clamp(k*clamp(c*.8+.2,0.,1.)*1.05,0.,.92); E+=uSphC[j]*k*clamp(c*.7+.3,0.,1.); }
   if(uSelf>=0) fl=mix(.55,1.,smoothstep(.0,.55,p.y));
   if(uSelf!=-2) E+=uFloorE*canvasFF(p,n)*fl;
@@ -163,8 +167,10 @@ export function skinMaterial(map, normalMap, sweatMap, self, wound = woundUnifor
     vertPars: 'varying vec3 vRest; varying vec2 vMus; attribute vec2 aMus; uniform float uAct[36]; uniform vec4 uHit; uniform vec3 uHitDir;' + (steel ? 'uniform vec4 uGA[8],uGB[8],uGN[8];' : '') + SWELL_PARS, vertNormal: SWELL_NORMAL,
     // flesh ripple travelling out from the last impact
     vert: `vRest=position; vMus=vec2(uAct[int(aMus.x)],1.)*min(aMus.y*4.,1.); transformed+=normal*uAct[int(aMus.x)]*aMus.y*.0055; transformed+=swOff_; { float d=distance(position,uHit.xyz), t=uHit.w; float a=exp(-d*d*70.)*exp(-t*8.)*.020; transformed+=uHitDir*a*1.2; transformed+=normal*sin(d*90.-t*42.)*exp(-d*9.)*exp(-t*10.)*.0065; }` + (steel ? 'for(int i=0;i<8;i++){ vec4 a=uGA[i]; if(a.w<=.004) continue; vec3 q=position-a.xyz; if(abs(dot(q,uGN[i].xyz))>.07) continue; float e=length(vec2(dot(q,uGB[i].xyz)/uGB[i].w,dot(q,cross(uGN[i].xyz,uGB[i].xyz))/a.w)); transformed-=normal*min(a.w*.42,.009)*smoothstep(1.05,.3,e); }' : ''),
-    fragPars: 'varying vec3 vRest; varying vec2 vMus; uniform sampler2D uMus; uniform float uDef; uniform sampler2D uSweatMap; uniform float uSweat,uFlush; uniform vec4 uMarks[8];' + (steel ? 'uniform vec4 uGA[8],uGB[8],uGN[8]; uniform float uGHd; float gh_=0.;' : '') + BLOOD,
-    color: `vec4 sw_=texture2D(uSweatMap,vMapUv*2.); vec3 mu_=texture2D(uMus,vMapUv).rgb; float md_=vMus.y*uDef*step(1.5,uStage); diffuseColor.rgb*=1.-clamp((.5-mu_.r)*2.,0.,1.)*md_*(.16+.22*vMus.x); { float br=0., cut=0.; for(int i=0;i<8;i++){ float d=distance(vRest,uMarks[i].xyz); float n=(sw_.r-.5)*.02; br=max(br,uMarks[i].w*smoothstep(.062+n,.012,d)); }
+    fragPars: 'varying vec3 vRest; varying vec2 vMus; uniform sampler2D uMus,uFine; uniform float uDef; uniform sampler2D uSweatMap; uniform float uSweat,uFlush; uniform vec4 uMarks[8];' + (steel ? 'uniform vec4 uGA[8],uGB[8],uGN[8]; uniform float uGHd; float gh_=0.;' : '') + BLOOD,
+    // pores and creases, only there to be seen from up close
+    color: `vec3 rx_=dFdx(vRest), ry_=dFdy(vRest); vec2 ux_=dFdx(vMapUv), uy_=dFdy(vMapUv); float dn_=sqrt((dot(ux_,ux_)+dot(uy_,uy_))/max(dot(rx_,rx_)+dot(ry_,ry_),1e-12));   // the picture of the skin is stretched further over the arms than over the face
+      vec3 fi_=mix(vec3(.5),mix(texture2D(uFine,vMapUv*52.).rgb,texture2D(uFine,vMapUv*24.).rgb,smoothstep(.45,.85,dn_)),step(1.5,uStage)); diffuseColor.rgb*=1.+(fi_.b-.5)*.62; vec4 sw_=texture2D(uSweatMap,vMapUv*2.); vec3 mu_=texture2D(uMus,vMapUv).rgb; float md_=vMus.y*uDef*step(1.5,uStage); diffuseColor.rgb*=1.-clamp((.5-mu_.r)*2.,0.,1.)*md_*(.16+.22*vMus.x); { float br=0., cut=0.; for(int i=0;i<8;i++){ float d=distance(vRest,uMarks[i].xyz); float n=(sw_.r-.5)*.02; br=max(br,uMarks[i].w*smoothstep(.062+n,.012,d)); }
       vec3 c=diffuseColor.rgb; float l=dot(c,vec3(.3,.59,.11));
       c=mix(c,c*vec3(1.18,.62,.60)+vec3(l*.10,0.,0.),clamp(br*1.2,0.,.85)); c=mix(c,vec3(l*.52,l*.23,l*.36),smoothstep(.55,1.,br)*.66);
       c*=mix(vec3(1.),vec3(1.10,.90,.88),uFlush*.6);
@@ -175,7 +181,7 @@ export function skinMaterial(map, normalMap, sweatMap, self, wound = woundUnifor
     rough: 'float wet_=clamp(uSweat*(.55+.9*sw_.r),0.,1.); roughnessFactor=mix(mix(.60,.36,wet_)-.05*sw_.r,.24,bl_);',
     // the muscles underneath: their edges always, their strands when they tighten
     normal: `if(md_>.01){ const float e=1.5/1024.; vec2 mx=texture2D(uMus,vMapUv+vec2(e,0.)).rb-texture2D(uMus,vMapUv-vec2(e,0.)).rb, my=texture2D(uMus,vMapUv+vec2(0.,e)).rb-texture2D(uMus,vMapUv-vec2(0.,e)).rb; vec2 k=md_*vec2(1.5+3.0*vMus.x,.02+.70*vMus.x*vMus.x); normal=normalize(normal-tbn*vec3(dot(mx,k),dot(my,k),0.)); }
-    { float e=1./1024.; float h0=sw_.b,hx=texture2D(uSweatMap,vMapUv*2.+vec2(e,0.)).b,hy=texture2D(uSweatMap,vMapUv*2.+vec2(0.,e)).b; normal=normalize(normal+tbn*vec3(h0-hx,h0-hy,0.)*uSweat*.55*step(1.5,uStage)); }` + (steel ? '{ vec3 sx=dFdx(-vViewPosition), sy=dFdy(-vViewPosition), r1=cross(sy,normal), r2=cross(normal,sx); float dt=dot(sx,r1); vec3 gr=sign(dt)*(dFdx(gh_)*r1+dFdy(gh_)*r2); if(gh_<0.) normal=normalize(abs(dt)*normal-gr*1.2); }' : ''),
+    { float e=1./1024.; float h0=sw_.b,hx=texture2D(uSweatMap,vMapUv*2.+vec2(e,0.)).b,hy=texture2D(uSweatMap,vMapUv*2.+vec2(0.,e)).b; normal=normalize(normal+tbn*vec3(h0-hx,h0-hy,0.)*uSweat*.55*step(1.5,uStage)); normal=normalize(normal+tbn*vec3(fi_.xy*2.-1.,0.)*.27*(1.-bl_)); }` + (steel ? '{ vec3 sx=dFdx(-vViewPosition), sy=dFdy(-vViewPosition), r1=cross(sy,normal), r2=cross(normal,sx); float dt=dot(sx,r1); vec3 gr=sign(dt)*(dFdx(gh_)*r1+dFdy(gh_)*r2); if(gh_<0.) normal=normalize(abs(dt)*normal-gr*1.2); }' : ''),
     mat: 'material.clearcoat=clamp(wet_*.34+sw_.g*uSweat*.75+bl_*.6,0.,1.); material.clearcoatRoughness=mix(.34,.10,sw_.g);',
   });
 }
@@ -186,11 +192,13 @@ export function gloveMaterial(color, trim, self) {
     key: 'glove', self, uniforms: { uTrim: { value: new THREE.Color(trim) }, uSquash: { value: new THREE.Vector4(0, 0, 0, 0) }, uStain: { value: 0 } },
     vertPars: 'attribute vec4 color; varying vec4 vC; varying vec3 vG; uniform vec4 uSquash;',
     vert: 'vC=color; vG=position; { float k=uSquash.w*smoothstep(.02,.18,position.z); transformed.z-=k*.045*smoothstep(.05,.19,position.z); transformed.xy*=1.+k*.16; }',
-    fragPars: `varying vec4 vC; varying vec3 vG; uniform vec3 uTrim; uniform float uStain; float bl_=0.; float gh_(vec2 p){ return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5); }
+    fragPars: `varying vec4 vC; varying vec3 vG; uniform vec3 uTrim; uniform float uStain; uniform sampler2D uFine; float bl_=0.; vec3 lg_=vec3(.5); float gh_(vec2 p){ return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5); }
       float gn_(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(gh_(i),gh_(i+vec2(1,0)),f.x),mix(gh_(i+vec2(0,1)),gh_(i+1.),f.x),f.y); }`,
-    color: `{ vec3 base=diffuseColor.rgb; diffuseColor.rgb=mix(base,uTrim,smoothstep(.45,.55,vC.b)); diffuseColor.rgb=mix(diffuseColor.rgb,uTrim,smoothstep(.0035,.0025,abs(vG.y+.012))*step(.01,vG.z)*.0); float n=gn_(vG.xz*46.+vG.y*30.)*.65+gn_(vG.xy*120.)*.35; bl_=smoothstep(1.02,.90,1.48-uStain*.58*smoothstep(.02,.13,vG.z)-n*.42); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.005,.004),bl_*.85); }`,
-    rough: 'float grain_=gn_(vG.xz*420.)*.6+gn_(vG.yz*300.)*.4; roughnessFactor=mix(mix(.30,.46,grain_)+.12*vC.b,.22,bl_);',
-    normal: '{ float g=gn_(vG.xz*520.+vG.y*300.)-.5, h=gn_(vG.zy*480.+7.)-.5; normal=normalize(normal+vec3(g,h,0.)*.10*step(1.5,uStage)); }',
+    // leather grain, laid on from three sides so that it is never drawn out into streaks
+    color: `{ vec3 f=abs(normalize(cross(dFdx(vG),dFdy(vG))+1e-12)); f*=f; f*=f; f/=f.x+f.y+f.z; lg_=mix(vec3(.5),texture2D(uFine,vG.yz*19.).rgb*f.x+texture2D(uFine,vG.zx*19.+.37).rgb*f.y+texture2D(uFine,vG.xy*19.+.71).rgb*f.z,step(1.5,uStage)); }
+    { vec3 base=diffuseColor.rgb; diffuseColor.rgb=mix(base,uTrim,smoothstep(.45,.55,vC.b)); diffuseColor.rgb*=1.+(lg_.b-.5)*.55; diffuseColor.rgb=mix(diffuseColor.rgb,uTrim,smoothstep(.0035,.0025,abs(vG.y+.012))*step(.01,vG.z)*.0); float n=gn_(vG.xz*46.+vG.y*30.)*.65+gn_(vG.xy*120.)*.35; bl_=smoothstep(1.02,.90,1.48-uStain*.58*smoothstep(.02,.13,vG.z)-n*.42); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.005,.004),bl_*.85); }`,
+    rough: 'float grain_=clamp(.5+(lg_.b-.5)*2.2,0.,1.); roughnessFactor=mix(mix(.30,.46,grain_)+.12*vC.b,.22,bl_);',
+    normal: 'normal=normalize(normal+vec3(lg_.xy*2.-1.,0.)*.16);',
   });
 }
 

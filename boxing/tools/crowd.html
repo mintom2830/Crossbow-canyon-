@@ -2,7 +2,7 @@
 <script type="module">
 // Renders the clothed people built by build_fighters.py into one sprite atlas (used by build_crowd.js)
 import * as THREE from 'three'; import {GLTFLoader} from '/vendor/GLTFLoader.js'; import {Rig,V} from '/js/rig.js';
-const PEOPLE=window.PEOPLE, CW=256,CH=384,COLS=8,ROWS=3;   // 12 people x 2 poses
+const PEOPLE=window.PEOPLE, K=window.SCALE||1, CW=256*K,CH=384*K,COLS=8,ROWS=3;   // 12 people x 2 poses
 const r=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});r.setSize(COLS*CW,ROWS*CH);r.setClearColor(0,0);document.body.append(r.domElement);r.toneMapping=THREE.ACESFilmicToneMapping;r.autoClear=false;r.setScissorTest(true);
 const s=new THREE.Scene(),cam=new THREE.OrthographicCamera(-.60,.60,2.27,.47,.1,20);cam.position.set(0,0,8);
 const add=(c,i,x,y,z)=>{const l=new THREE.DirectionalLight(c,i);l.position.set(x,y,z);s.add(l)};add(0xfff1e0,2.6,.6,1.6,3);add(0x9fc4ff,2.2,-3,3,-2.5);add(0xffc090,1.4,3,2,-2);s.add(new THREE.HemisphereLight(0xffffff,0x554438,.7));

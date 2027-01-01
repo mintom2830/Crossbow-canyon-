@@ -10,11 +10,13 @@ const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; 
 const tex = (c, srgb = true, aniso = 8) => { const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; return t; };
 const track = (g, t, x, y, s) => { let w = 0; for (const c of t) w += g.measureText(c).width + s; let p = x - (w - s) / 2; g.textAlign = 'left'; for (const c of t) { g.fillText(c, p, y); p += g.measureText(c).width + s; } g.textAlign = 'center'; };
 
-function canvasTextures() {
-  const S = 2048, [c, g] = cv(S, S), m = S / 7.6;
+/** k: how many dots to each unit of the drawing. Twice as fine where there is room for it, so the lettering is sharp underfoot */
+function canvasTextures(k_) {
+  const S = 2048, [c, g] = cv(S * k_, S * k_), m = S / 7.6; g.scale(k_, k_);
   g.fillStyle = '#cdd0cf'; g.fillRect(0, 0, S, S);
   // stretched-canvas mottling
-  for (let i = 0; i < 900; i++) { const x = R() * S, y = R() * S, r = 30 + R() * 150; const k = g.createRadialGradient(x, y, 0, x, y, r); const d = R() < .5; k.addColorStop(0, d ? 'rgba(110,108,104,.035)' : 'rgba(255,255,252,.05)'); k.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = k; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
+  const [sc, s] = cv(S / 2, S / 2); s.drawImage(c, 0, 0, S / 2, S / 2); s.scale(.5, .5);
+  for (let i = 0; i < 900; i++) { const x = R() * S, y = R() * S, r = 30 + R() * 150; const k = s.createRadialGradient(x, y, 0, x, y, r); const d = R() < .5; k.addColorStop(0, d ? 'rgba(110,108,104,.035)' : 'rgba(255,255,252,.05)'); k.addColorStop(1, 'rgba(0,0,0,0)'); s.fillStyle = k; s.fillRect(x - r, y - r, 2 * r, 2 * r); } g.drawImage(sc, 0, 0, S, S);
   // coloured corners
   const corner = (x, y, col) => { g.save(); g.translate(x, y); g.fillStyle = col; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, m * 1.55, 0, Math.PI * 2); g.fill(); g.restore(); };
   g.globalAlpha = .86; const o = .62 * m; corner(o, o, '#a3161d'); corner(S - o, S - o, '#173f8f'); g.globalAlpha = 1;
@@ -42,8 +44,8 @@ function bannerTex(text, bg, fg, w = 2048, h = 256, rep = 3) {
 }
 
 export class Arena {
-  constructor(scene, crowdTex) {
-    this.scene = scene; this.excite = .12; this.flash = 0; this.group = new THREE.Group(); scene.add(this.group); this.ropes = []; this.lit = []; this.crowdLevel = .12;
+  constructor(scene, crowdTex, fine = 1) {
+    this.fine = fine; this.scene = scene; this.excite = .12; this.flash = 0; this.group = new THREE.Group(); scene.add(this.group); this.ropes = []; this.lit = []; this.crowdLevel = .12;
     this.ring(); this.rig(); this.hall(crowdTex); this.lights();
     for (const c of this.corners) fuse(c.g); const own = new Set(); for (const c of this.corners) c.g.traverse(o => own.add(o)); fuse(this.group, o => own.has(o));
     this.canvas.renderOrder = -5; this.group.traverse(o => { if (o.isMesh && !o.renderOrder && !own.has(o) && !o.material.transparent && !o.castShadow) o.renderOrder = 4; }); this.crowd.renderOrder = 5;   // the hall behind last: most of it is hidden
@@ -51,7 +53,7 @@ export class Arena {
   add(geo, mat, x = 0, y = 0, z = 0, o = {}) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = !!o.cast; m.receiveShadow = o.recv !== false; (o.to || this.group).add(m); return m; }
 
   ring() {
-    const [map, nrm] = canvasTextures(); nrm.wrapS = nrm.wrapT = THREE.RepeatWrapping; nrm.repeat.set(3, 3);
+    const [map, nrm] = canvasTextures(this.fine); nrm.wrapS = nrm.wrapT = THREE.RepeatWrapping; nrm.repeat.set(3, 3);
     this.mat = patch(new THREE.MeshStandardMaterial({ map, color: 0xc3c8ce, normalMap: nrm, normalScale: new THREE.Vector2(.55, .55), roughness: .72 }), {
       key: 'canvas', self: -2,
       rough: 'vec3 al_=diffuseColor.rgb; float ink_=1.-smoothstep(.25,.6,dot(al_,vec3(.33))); roughnessFactor=mix(.74,.40,ink_);',
