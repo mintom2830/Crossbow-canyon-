@@ -29,7 +29,7 @@ There is no build step. Any static file server works; opening `index.html` strai
 
 Phones and tablets get on-screen controls. In the two outside cameras, movement follows the screen instead: D goes right, W goes away from you.
 
-The kind of fight and the camera are picked on the main menu, and each kind has its own ladder. Menu > Controls lists the keys for all three.
+The kind of fight and the camera are picked on the main menu. The camera, first person to begin with, is the same for all three, and V or the Camera button changes it during a fight. Each kind of fight has its own ladder. Menu > Controls lists the keys for all three.
 
 ## Swords
 

@@ -33,7 +33,7 @@ function take(S, W, k, p, b, e, plain) { const h = W.hold[k], q = basisQuat(new 
 const slerpDir = (o, a, b, t) => { const c = clamp(a.dot(b), -1, 1), w = Math.acos(c); if (w < 1e-3) return o.copy(b); if (w > 3.1) return o.copy(a).lerp(b, t).normalize(); const s = Math.sin(w); return o.copy(a).multiplyScalar(Math.sin((1 - t) * w) / s).addScaledVector(a3.copy(b), Math.sin(t * w) / s).normalize(); };
 
 // grip position from the base of the neck and blade direction, both as [own left, up, forward]
-const GUARD = { eye: [[-.21, -.20, .44], [.40, .74, .54], [.70, -.45, .2]], mid: [[-.07, -.42, .33], [.16, .66, .73], [0, -.7, .7]], high: [[-.21, -.02, .36], [.90, .36, .22], [-.1, .5, .8]], low: [[-.17, -.33, .36], [.46, -.80, .38], [.5, .1, .8]], rest: [[-.27, -.60, .13], [.05, -.62, .78], [0, -.8, -.6]], win: [[-.24, .44, .06], [.05, 1, .10], [0, 0, 1]] };
+const GUARD = { eye: [[-.25, -.22, .44], [.05, .80, .58], [.70, -.45, .2]], mid: [[-.07, -.42, .33], [.16, .66, .73], [0, -.7, .7]], high: [[-.21, -.02, .36], [.90, .36, .22], [-.1, .5, .8]], low: [[-.17, -.33, .36], [.46, -.80, .38], [.5, .1, .8]], rest: [[-.27, -.60, .13], [.05, -.62, .78], [0, -.8, -.6]], win: [[-.24, .44, .06], [.05, 1, .10], [0, 0, 1]] };
 const SWING = {
   cut:    { w: [[-.25, .03, .06], [-.42, .72, -.55]], s: [-.02, -.18, .43], f: [[.13, -.45, .33], [.80, -.32, .50]], len: .72 },
   back:   { w: [[.14, .00, .12], [.55, .70, -.46]], s: [-.02, -.18, .43], f: [[-.25, -.45, .28], [-.82, -.30, .48]], len: .72 },
