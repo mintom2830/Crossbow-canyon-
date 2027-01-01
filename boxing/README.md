@@ -1,6 +1,6 @@
 # Final Bell
 
-A 3D fighting game for the browser, in first or third person. Box your way through five opponents, or meet the same five with swords or guns. Both bodies take real damage, knockouts play in slow motion, and winning pays prize money to spend in the shop.
+A 3D fighting game for the browser, in first or third person. Box your way through five opponents, or meet the same five with swords or guns. Both bodies take real damage, a knockout stops time and shows what broke inside, and winning pays prize money to spend in the shop.
 
 ## Play
 
@@ -71,6 +71,18 @@ Every opponent has real muscles, tendons and bones. Menu > Muscles is an anatomy
 - `js/muscles.js` works out how hard each muscle is pulling from the pose. Working muscles swell and redden, and on normal skin they show through as ridges and strands.
 - The muscles are a separate download of about 5 MB, fetched the first time they are shown.
 
+## What broke inside
+
+When an opponent goes down, time almost stops, his flesh turns to glass round the place that was hit, and you see the bone give way. It happens in all three kinds of fight.
+
+- **Fists and feet** crack or cave in what they land on: skull, nose, jaw, teeth, ribs or thigh bone. An ordinary knockdown leaves hairline cracks. The blow that ends the fight breaks the bone.
+- **Blades** part the bone along the line of the cut, and a severed limb comes away with its bones in it.
+- **Bullets** are followed from the muzzle. His head or chest is laid open so you can watch the bullet go through, then you see the hole it left on the way out.
+
+Enter or a tap skips it. Settings > Slow-motion look inside turns it off.
+
+The shot is in `js/inside.js`. It finds the struck bone under the blow and breaks it there and then, so no two fractures are alike. The skeletons are made by `tools/build_skeleton.py` from the same atlas as the muscles and fitted inside each opponent. They are about 1.3 MB for each fight, fetched while the fighters walk out.
+
 ## The picture
 
 Menu > Graphics builds the image up one layer at a time (keys 1 to 7).
@@ -87,7 +99,7 @@ Blur is off by default and can be turned on under Settings. Quality is automatic
 
 ## Code
 
-`js/combat.js` is the whole fight simulation. It runs at a fixed 60 steps a second and knows nothing about graphics, so it can be tested on its own. `js/ai.js` holds the opponents' decisions and `js/roster.js` their stats. `js/sword.js` and `js/gun.js` are the other two simulations, built the same way. `js/armed.js` holds weapons and stances, `js/gore.js` wounds and severed limbs, `js/gunplay.js` aiming, tracers and bullet holes, and `js/yard.js` the container yard.
+`js/combat.js` is the whole fight simulation. It runs at a fixed 60 steps a second and knows nothing about graphics, so it can be tested on its own. `js/ai.js` holds the opponents' decisions and `js/roster.js` their stats. `js/sword.js` and `js/gun.js` are the other two simulations, built the same way. `js/armed.js` holds weapons and stances, `js/gore.js` wounds and severed limbs, `js/inside.js` the slow-motion view of what broke, `js/gunplay.js` aiming, tracers and bullet holes, and `js/yard.js` the container yard.
 
 ```
 node test/balance.mjs 40   # simulates bouts, prints win rates for each opponent (add "injuries" for how often each one happens)

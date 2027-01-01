@@ -57,11 +57,12 @@ export class Operator {
     }
     else if (this.mode === 'show') { const a = this.mt * .22 + .5, d = 3.4 * tall; p.set(mid.x + Math.sin(a) * d, 1.35 + Math.sin(this.mt * .3) * .35, mid.z + Math.cos(a) * d); l.copy(mid).setY(1.1); if (asp > 1.1) { const o = asp > 1.9 ? .85 : .62; p.x += Math.cos(a) * o; p.z -= Math.sin(a) * o; l.x += Math.cos(a) * o; l.z -= Math.sin(a) * o; } else l.y -= .45; fov = 34; ap = 16; k = 8; }
     else if (this.mode === 'quay') { const u = clamp(this.mt / (this.o.dur || 4), 0, 1), e = u * u * (3 - 2 * u); p.set(lerp(9.4, 5.6, e), lerp(6.4, 4.3, e), lerp(6.9, 6.2, e)); l.set(lerp(1.5, -1.2, e), lerp(.2, .9, e), lerp(-1.5, -.8, e)); fov = lerp(50, 44, e); ap = 6; k = kl = 30; }
-    if (this.clear && this.mode !== 'quay' && this.mode !== 'ko') this.clear(l, p);
+    else if (this.mode === 'inside') { const o = this.o; p.copy(o.p); l.copy(o.l); fov = o.fov; ap = o.ap ?? 18; f = o.f; k = kl = 90; }      // placed by js/inside.js
+    if (this.clear && !['quay', 'ko', 'inside'].includes(this.mode)) this.clear(l, p);
     if (this.cutNow) { this.pos.copy(p); this.look.copy(l); this.fov = fov; } else { const q = 1 - Math.exp(-dt * k), q2 = 1 - Math.exp(-dt * kl); this.pos.lerp(p, q); this.look.lerp(l, q2); this.fov += (fov - this.fov) * (1 - Math.exp(-dt * 9)); }
-    this.zoom *= Math.exp(-dt * 5); this.trauma = Math.max(0, this.trauma - rdt * 1.9); this.kick.multiplyScalar(Math.exp(-rdt * 9)); const T = this.shakeOn ? this.trauma ** 2 : 0, N = (a, b) => Math.sin(t * a + b) * .6 + Math.sin(t * a * 1.93 + b * 2.1) * .4, hh = this.shakeOn ? 1 : .3;
+    this.zoom *= Math.exp(-dt * 5); this.trauma = Math.max(0, this.trauma - rdt * 1.9); this.kick.multiplyScalar(Math.exp(-rdt * 9)); const T0_ = this.shakeOn ? this.trauma ** 2 : 0, N = (a, b) => Math.sin(t * a + b) * .6 + Math.sin(t * a * 1.93 + b * 2.1) * .4, close = this.mode === 'inside', hh = (this.shakeOn ? 1 : .3) * (close ? .35 : 1), T = T0_ * (close ? .35 : 1);
     c.position.copy(this.pos).add(this.kick); c.position.x += N(1.1, 0) * .014 * hh + N(31, 1) * T * .055; c.position.y += N(.9, 2) * .012 * hh + N(37, 3) * T * .055; c.position.z += N(1.3, 4) * .012 * hh; if (c.position.y < .16) c.position.y = .16;
-    c.up.set(Math.sin(N(.7, 5) * .006 * hh + N(29, 6) * T * .035), 1, 0).normalize(); c.lookAt(this.look.x + N(.8, 7) * .012 * hh, this.look.y + N(1.05, 8) * .010 * hh, this.look.z); c.fov = this.fov; c.updateProjectionMatrix(); c.updateMatrixWorld();
+    c.up.set(Math.sin(N(.7, 5) * .006 * hh + N(29, 6) * T * .035), 1, 0).normalize(); c.lookAt(this.look.x + N(.8, 7) * .012 * hh, this.look.y + N(1.05, 8) * .010 * hh, this.look.z); c.fov = this.fov; c.near = close ? .03 : .12; c.updateProjectionMatrix(); c.updateMatrixWorld();
     const wf = f ?? Math.max(.5, c.position.distanceTo(this.mode === 'fight' ? new V(mid.x, 1.2, mid.z) : this.look)); this.focus += (wf - this.focus) * (this.cutNow ? 1 : 1 - Math.exp(-dt * 6)); this.aperture = ap; this.wasCut = this.cutNow; this.cutNow = false;
   }
 }

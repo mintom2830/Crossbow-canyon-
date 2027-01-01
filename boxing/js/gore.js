@@ -44,7 +44,7 @@ export class Gore {
     const wp = this.at(mesh, best), wn = n.clone().applyQuaternion(q), fly = way.clone().multiplyScalar(1.0).addScaledVector(wn, .9).addScaledVector(F, thrust ? -.5 : .1).normalize();
     this.leaks = this.leaks.filter(x => x.s !== s); this.leaks.push({ s, mesh, i: best, n, b, t: 0, k: full ? k : k * .4, a: 0 });
     if (full) { const m = thrust || head ? 1 : k > 1 ? 3 : 2; for (let i = 0; i < m; i++) this.fx.chunk(wp, fly, (i ? .5 : 1) * clamp(l * (head ? .62 : .72), .014, .045), v.skinCol); }
-    return { p: wp, n: wn, fly, zone, k };
+    return { p: wp, n: wn, way, fly, zone, k };
   }
   boneOf(mesh, i) { const g = mesh.geometry, I = g.attributes.skinIndex, S = g.attributes.skinWeight; let b = 0, w = -1; for (let k = 0; k < 4; k++) { const x = S.getComponent(i, k); if (x > w) { w = x; b = I.getComponent(i, k); } } const j = this.v.rig.bones.indexOf(mesh.skeleton.bones[b]); return j < 0 ? 0 : j; }
 

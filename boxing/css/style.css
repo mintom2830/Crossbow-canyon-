@@ -92,7 +92,7 @@ label,.lab{display:block;font-weight:600;margin:14px 0 7px}input[type=text]{font
 
 /* slow-motion knockout */
 body::before,body::after{content:"";position:fixed;left:0;right:0;height:11vh;background:#000;z-index:3;pointer-events:none;transform:scaleY(0);transition:transform .22s}body::before{top:0;transform-origin:50% 0}body::after{bottom:0;transform-origin:50% 100%}.cine::before,.cine::after{transform:none}.cine #hud,.cine #touch,.cine #count,.cine #hint{opacity:0!important;pointer-events:none}.cine #touch *{pointer-events:none!important}
-.cine #call{top:auto;bottom:14vh}
+.cine #call{top:auto;bottom:14vh}.ins #call{bottom:13vh;text-align:left;padding:0 max(5vw,20px);font-size:clamp(30px,4.4vw,64px)}.ins #call small{font-size:clamp(15px,1.4vw,20px);margin-top:4px}
 
 /* gun fight */
 .gun #view{cursor:default}.gun .sub{display:none}#cross{position:fixed;left:50%;top:50%;width:0;height:0;z-index:2;pointer-events:none;--g:8px;color:#efece4}#cross i{position:absolute;background:currentColor;box-shadow:0 0 0 1px #0009;transition:transform .05s}#cross i:nth-child(-n+2){width:2px;height:10px;left:-1px}#cross i:nth-child(n+3){width:10px;height:2px;top:-1px}#cross i:nth-child(1){bottom:0;transform:translateY(calc(-1*var(--g)))}#cross i:nth-child(2){top:0;transform:translateY(var(--g))}#cross i:nth-child(3){right:0;transform:translateX(calc(-1*var(--g)))}#cross i:nth-child(4){left:0;transform:translateX(var(--g))}#cross u{position:absolute;width:3px;height:3px;left:-1.5px;top:-1.5px;background:currentColor;box-shadow:0 0 0 1px #0009}#cross.on{color:#ff4a3a}

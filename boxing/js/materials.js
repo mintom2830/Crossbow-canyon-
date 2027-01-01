@@ -6,7 +6,7 @@ const v4 = n => Array.from({ length: n }, () => new THREE.Vector4(0, -99, 0, .00
 export const NS = 14;                         // light-blocking / light-bouncing spheres (7 per fighter)
 export const G = {
   uStage: { value: 7 }, uTime: { value: 0 }, uFloorE: { value: new THREE.Vector3(1, .97, .93) }, uFloorH: { value: 3.1 }, uMuz: { value: new THREE.Vector4(0, 0, 0, 0) }, uSph: { value: v4(NS) }, uSphC: { value: v3(NS) },
-  uKey: { value: new THREE.Vector3(1, 1, 1) }, uMirror: { value: null }, uMirrorOn: { value: 0 }, uMirrorM: { value: new THREE.Matrix4() }, uRes: { value: new THREE.Vector2(1, 1) }, uSoft: { value: 1 }, uTaps: { value: 16 }, uPass: { value: 0 },
+  uKey: { value: new THREE.Vector3(1, 1, 1) }, uMirror: { value: null }, uMirrorOn: { value: 0 }, uMirrorM: { value: new THREE.Matrix4() }, uRes: { value: new THREE.Vector2(1, 1) }, uXr: { value: [0, 1].map(() => new THREE.Vector4(0, -99, 0, 0)) }, uSoft: { value: 1 }, uTaps: { value: 16 }, uPass: { value: 0 },
 };
 
 // ---- PCSS: blocker search, then a penumbra-sized Poisson filter. Replaces three's getShadow().
@@ -31,7 +31,9 @@ SC.shadowmap_pars_fragment = SC.shadowmap_pars_fragment.replace('float getShadow
     if(frustumTest){ return mix(1., pcss_(shadowMap, shadowMapSize, shadowCoord.xyz, shadowRadius), shadowIntensity); }`);
 
 const PARS = `
-uniform float uStage,uTime,uMirrorOn,uPass,uFloorH; uniform vec4 uMuz; uniform vec3 uFloorE,uKey; uniform vec4 uSph[${NS}]; uniform vec3 uSphC[${NS}]; uniform int uSelf; uniform sampler2D uMirror; uniform mat4 uMirrorM; uniform vec2 uRes;
+uniform float uStage,uTime,uMirrorOn,uPass,uFloorH; uniform vec4 uMuz; uniform vec3 uFloorE,uKey; uniform vec4 uSph[${NS}]; uniform vec3 uSphC[${NS}]; uniform int uSelf; uniform vec4 uXr[2]; uniform sampler2D uMirror; uniform mat4 uMirrorM; uniform vec2 uRes;
+// where the flesh turns to glass (js/inside.js): 0 inside the window, 1 outside it or when there is none
+float xrT_(vec3 p){ vec4 x=uXr[uSelf]; return x.w>.001?smoothstep(.60,1.,distance(p,x.xyz)/x.w+(sin(p.x*61.)+sin(p.y*73.+1.)+sin(p.z*67.+2.))*.012):1.; }
 vec3 ed_(vec3 a,vec3 b){ float t=acos(clamp(dot(a,b),-.9999,.9999)); return cross(a,b)*t/sin(t); }
 // exact diffuse form factor of the lit ring canvas (a 6.2 m square) seen from p along n
 float canvasFF(vec3 p,vec3 n){ float h=uFloorH; p.y=max(p.y,.02); vec3 a=normalize(vec3(-h,0.,-h)-p),b=normalize(vec3(h,0.,-h)-p),c=normalize(vec3(h,0.,h)-p),d=normalize(vec3(-h,0.,h)-p);
@@ -70,16 +72,20 @@ const SKIN_BRDF = SC.lights_physical_pars_fragment.replace('vec3 irradiance = do
 
 /** a cut clean through: keep what is on one side of a plane in the rest pose, and paint the open end */
 export const sevUniforms = (k = 1) => ({ uSvP: { value: new THREE.Vector4(0, 0, 0, 0) }, uSvN: { value: new THREE.Vector4(0, -1, 0, .1) }, uSvW: { value: new THREE.Vector3() }, uSvD: { value: new THREE.Vector3(0, -1, 0) }, uSvK: { value: k } });
-const SEV_PARS = 'varying vec3 vSev; uniform vec4 uSvP,uSvN; uniform float uSvK;\n', SEV_CUT = 'float svh_=9.; bool svi_=false; if(uSvP.w>.5){ vec3 q=vSev-uSvP.xyz; float h=dot(q,uSvN.xyz); svi_=length(q-h*uSvN.xyz)<uSvN.w; h+=(sin(vSev.x*410.)+sin(vSev.y*520.+1.)+sin(vSev.z*370.))*.0008; svh_=h; if(uSvK>0.){ if(svi_&&h>0.) discard; } else if(!svi_||h<0.) discard; } else if(uSvK<0.) discard;';
+export const SEV_PARS = 'varying vec3 vSev; uniform vec4 uSvP,uSvN; uniform float uSvK;\n', SEV_CUT = 'float svh_=9.; bool svi_=false; if(uSvP.w>.5){ vec3 q=vSev-uSvP.xyz; float h=dot(q,uSvN.xyz); svi_=length(q-h*uSvN.xyz)<uSvN.w; h+=(sin(vSev.x*410.)+sin(vSev.y*520.+1.)+sin(vSev.z*370.))*.0008; svh_=h; if(uSvK>0.){ if(svi_&&h>0.) discard; } else if(!svi_||h<0.) discard; } else if(uSvK<0.) discard;';
 const SEV_COLOR = SEV_CUT + `
   if(svi_){ if(!gl_FrontFacing&&abs(svh_)<.32){ vec3 wp=cameraPosition+(-vViewPosition)*mat3(viewMatrix), d=normalize(wp-cameraPosition); float k=dot(d,uSvD); vec3 X=cameraPosition+d*(abs(k)<.02?distance(wp,cameraPosition):dot(uSvW-cameraPosition,uSvD)/k)-uSvW; float r=length(X), n=sin(X.x*900.+X.y*700.)*sin(X.z*820.-X.y*640.)*.5+sin(X.x*260.+X.z*310.)*.5;
       vec3 c=mix(vec3(.105,.006,.005),vec3(.30,.030,.022),.5+.5*n); c=mix(c,vec3(.50,.33,.17),smoothstep(.049,.056,r+n*.003)*.45); c=mix(c,vec3(.66,.55,.42),smoothstep(.0135,.0120,r+n*.0006)); c=mix(c,vec3(.24,.035,.025),smoothstep(.0068,.0055,r)); diffuseColor.rgb=c; cap_=1.; }
     else diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.11,.005,.004),smoothstep(.050,.004,abs(svh_)+(sin(vSev.x*160.)+sin(vSev.y*130.)+sin(vSev.z*190.))*.010)*.94); }`;
+/** skin, cloth and leather that can turn to glass: what is left of them there is an edge and a sheen */
+const GLASS = k => `#include <opaque_fragment>
+  { float t_=xrT_(cameraPosition+(-vViewPosition)*mat3(viewMatrix)); ${k ? 'gl_FragColor.a*=t_;' : `if(t_<1.){ float f_=pow(1.-abs(dot(normalize(vViewPosition),normal)),2.2); gl_FragColor.rgb*=mix(vec3(.62,.24,.19),vec3(1.),t_); gl_FragColor.a=mix(.05+.50*f_,1.,t_); } else gl_FragColor.a=1.;`} }`;
 /** shadows must lose the limb too */
 export function sevDepth(u) { const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); m.onBeforeCompile = sh => { Object.assign(sh.uniforms, u); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSev;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSev=position;'); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + SEV_PARS).replace('#include <map_fragment>', '#include <map_fragment>\n' + SEV_CUT); }; m.customProgramCacheKey = () => 'sevdepth'; return m; }
 
 /** opt: {self:-1 arena | 0/1 fighter, skin:{sweat,...uniforms}, ao, floor, trunks} */
 export function patch(mat, opt = {}) {
+  const glass = opt.self >= 0 && !opt.solid, soft = mat.transparent; if (glass && !soft) { mat.blending = THREE.CustomBlending; mat.blendSrc = THREE.SrcAlphaFactor; mat.blendDst = THREE.OneMinusSrcAlphaFactor; }
   const U = { ...G, uSelf: { value: opt.self ?? -1 }, ...(opt.uniforms || {}), ...(opt.sev || {}) }; mat.userData.u = U;
   mat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);
@@ -104,9 +110,10 @@ export function patch(mat, opt = {}) {
       #endif`);
     f = f.replace('#include <lights_fragment_end>', BOUNCE + (opt.after || ''));
     if (opt.emissive) f = f.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + opt.emissive);
+    if (glass) f = f.replace('#include <opaque_fragment>', GLASS(soft));
     sh.vertexShader = v; sh.fragmentShader = f;
   };
-  mat.customProgramCacheKey = () => (opt.sev ? 'V' : '') + (opt.key || JSON.stringify([opt.skin ? 1 : 0, opt.ao ? 1 : 0, opt.color, opt.rough, opt.normal, opt.vert, opt.vertWorld, opt.mat, opt.after, opt.emissive].map(x => x || 0)));
+  mat.customProgramCacheKey = () => (opt.sev ? 'V' : '') + (glass ? soft ? 'g' : 'G' : '') + (opt.key || JSON.stringify([opt.skin ? 1 : 0, opt.ao ? 1 : 0, opt.color, opt.rough, opt.normal, opt.vert, opt.vertWorld, opt.mat, opt.after, opt.emissive].map(x => x || 0)));
   return mat;
 }
 

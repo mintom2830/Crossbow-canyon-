@@ -91,7 +91,7 @@ export class BoxerView extends Body {
     const c = this.cfg, L = c.look, self = this.idx, M = {}; this.mats = M;
     const W = this.uW = woundUniforms(), sw = { uniforms: W, vertPars: SWELL_PARS, vertNormal: SWELL_NORMAL, vert: SWELL_VERT };
     this.effort = new Effort(); M.skin = skinMaterial(tx[L.skin], tx['skin_normal.jpg'], tx['sweat.jpg'], self, W, tx['muscle_relief.webp'], this.effort.a, c.def ?? 1, this.sevU = c.steel ? sevUniforms(1) : null); this.uSkin = M.skin.userData.u;
-    M.eyes = std({ map: tx[L.eye], color: /blue/.test(L.eye) ? 0x8f8b86 : 0xd0ccc8, roughness: .08 }, { self, key: 'eye' }); this.eyeCol = M.eyes.color.clone(); M.brows = std({ map: tx[L.brow], transparent: true, roughness: .8, polygonOffset: true, polygonOffsetFactor: -2, depthWrite: false }, { self, key: 'fbrow', ...sw }); M.lashes = std({ map: tx['lashes.png'], transparent: true, side: 2, roughness: .9, depthWrite: false }, { self, key: 'fbrow2', ...sw });
+    M.eyes = std({ map: tx[L.eye], color: /blue/.test(L.eye) ? 0x8f8b86 : 0xd0ccc8, roughness: .08 }, { self, solid: true, key: 'eye' }); this.eyeCol = M.eyes.color.clone(); M.brows = std({ map: tx[L.brow], transparent: true, roughness: .8, polygonOffset: true, polygonOffsetFactor: -2, depthWrite: false }, { self, key: 'fbrow', ...sw }); M.lashes = std({ map: tx['lashes.png'], transparent: true, side: 2, roughness: .9, depthWrite: false }, { self, key: 'fbrow2', ...sw });
     if (L.hair) M.hair = std({ map: tx[L.hair], color: L.hairColor, alphaTest: .38, side: 2, roughness: .78 }, { self, key: 'hair' });
     M.trunks = trunksMaterial(this.trunksTex(c.trunks, c.short), self); this.uTr = M.trunks.userData.u;
     const bt = this.bootTex(c.boot, c.trunks[0]), feet = sev => [std({ map: bt, roughness: .36, side: 2 }, { self, key: 'boot', sev }), std({ map: tx['boot.jpg'], roughness: .36, side: sev ? 2 : 0 }, { self, key: 'shoe', sev, uniforms: { uBoot: { value: new THREE.Color(c.boot) } }, fragPars: 'uniform vec3 uBoot;', color: '{ vec3 t=diffuseColor.rgb; diffuseColor.rgb=mix(vec3(t.r)*vec3(1.,.94,.84),uBoot*t.r*1.12,smoothstep(.2,.8,t.g)); }' })]; [M.boots, M.shoes] = feet(this.sevU);
@@ -163,7 +163,7 @@ export class BoxerView extends Body {
     for (const o of [0, 1024]) { g.fillStyle = 'rgba(12,12,14,.82)'; g.fillRect(o - 46, 0, 92, 470); g.strokeStyle = '#f4f2ec'; g.lineWidth = 13; for (let i = 0; i < 9; i++) { const y = i * 52; g.beginPath(); g.moveTo(o - 48, y); g.lineTo(o + 48, y + 44); g.moveTo(o + 48, y); g.lineTo(o - 48, y + 44); g.stroke(); } }
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.wrapS = THREE.RepeatWrapping; t.flipY = false; return t;
   }
-  dispose() { this.gore?.dispose(); unequip(this); this.scene.remove(this.rig.scene, ...this.gloves); }
+  dispose() { this.inside?.dispose(); this.gore?.dispose(); unequip(this); this.scene.remove(this.rig.scene, ...this.gloves); }
   face(m) { return { F: new V(Math.sin(m.face), 0, Math.cos(m.face)), L: new V(Math.cos(m.face), 0, -Math.sin(m.face)) }; }
 
   // ------------------------------------------------------------------ events
