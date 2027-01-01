@@ -27,7 +27,8 @@ export class Input {
     addEventListener('mouseup', e => { if (e.button === 0) this.mb.fire = false; if (e.button === 2) this.mb.aim = false; }); addEventListener('mousemove', e => { if (!this.gun || !this.game) return; this.mouse = { x: e.clientX / innerWidth, y: e.clientY / innerHeight }; if (Math.abs(e.movementX) < 260) { this.dx += e.movementX; this.dy += e.movementY; } }); document.addEventListener('mouseleave', () => { this.mouse = null; });
   }
   lock(c = document.getElementById('view')) { if (this.locked || matchMedia('(pointer:coarse)').matches) return; try { const p = c.requestPointerLock?.(); p?.catch?.(() => {}); } catch { } }
-  unlock() { if (document.pointerLockElement) document.exitPointerLock(); }
+  /** letting go on purpose is not losing the mouse: the browser reports it late, often after the game has moved on */
+  unlock() { this.locked = false; if (document.pointerLockElement) document.exitPointerLock(); }
   readGun() {
     const k = this.k, h = (...c) => c.some(x => k.has(x)), s = this.stick, r = { f: (h('KeyW') ? 1 : 0) - (h('KeyS') ? 1 : 0) - (Math.abs(s.y) > .15 ? s.y : 0), r: (h('KeyD') ? 1 : 0) - (h('KeyA') ? 1 : 0) + (Math.abs(s.x) > .15 ? s.x : 0), run: h('ShiftLeft', 'ShiftRight') || s.y < -.93, aim: this.mb.aim || h('KeyK') || this.t.aim, fire: this.tap || this.mb.fire || h('KeyJ') || this.t.fire, tap: this.tap };
     this.tap = false; for (const a of this.q.splice(0)) { if (a === 'reload') r.reload = true; else if (a === 'special') r.special = true; else if (a === 'crouch') this.crouch = !this.crouch; } r.crouch = this.crouch || h('Space'); return r;

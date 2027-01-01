@@ -1,6 +1,6 @@
 # Final Bell
 
-A first-person 3D boxing game for the browser. You see the fight through your own eyes, and both bodies take real damage. Five fights to the title, with knockdowns, a ten count, slow-motion replays, a corner between rounds and judges' cards.
+A 3D fighting game for the browser, in first or third person. Box your way through five opponents, or meet the same five with swords or guns. Both bodies take real damage, knockouts play in slow motion, and winning pays prize money to spend in the shop.
 
 ## Play
 
@@ -20,12 +20,30 @@ There is no build step. Any static file server works; opening `index.html` strai
 | Space | Guard (add Shift for a low guard) |
 | Q, E | Slip left, slip right |
 | C | Duck |
+| H | High kick. Shift + H kicks the leg |
+| O | Push kick |
 | F | Haymaker, when the bar is full |
-| V | First person, over the shoulder, TV camera |
+| V | First person, third person, TV camera |
 | M | See the opponent's muscles, or put the skin back on |
 | Esc | Pause |
 
 Phones and tablets get on-screen controls. In the two outside cameras, movement follows the screen instead: D goes right, W goes away from you.
+
+The kind of fight and the camera are picked on the main menu, and each kind has its own ladder. Menu > Controls lists the keys for all three.
+
+## Swords
+
+J and K cut from either side, L is an overhead, I a thrust, and Shift aims low. Space guards, and a guard raised just in time parries. Nobody gets up from a sword fight.
+
+Every hit opens a wound where it lands: a piece of skin comes away, the muscle shows, and it bleeds. The last cut can take off an arm or a lower leg. Settings > Sword wounds > Cuts only keeps the limbs on.
+
+## Guns
+
+Mouse to aim, left click to fire, right click for the sights, Space to duck behind cover, Shift to run, R to reload, F to slow time when the bar is full. Best of three rounds of 90 seconds, in a container yard at night. Without a mouse, the arrow keys aim, J fires and K uses the sights.
+
+## Money
+
+Purses run from $50,000 to $5 million, more with weapons, with bonuses for knockouts and for finishing early. The shop sells training, gear, swords, guns and gloves. Prices and payouts are in `js/shop.js`.
 
 ## Getting hurt
 
@@ -65,19 +83,21 @@ Menu > Graphics builds the image up one layer at a time (keys 1 to 7).
 6. **Smoke**: ray-marched haze with light shafts that fighters block (`js/post.js`)
 7. **Camera**: depth of field, shutter blur, glare, film response, and a hand-held operator (`js/post.js`, `js/camera.js`)
 
-Quality is automatic by default: it lowers the resolution first, then the quality level, when frames take too long.
+Blur is off by default and can be turned on under Settings. Quality is automatic by default: it lowers the resolution first, then the quality level, when frames take too long.
 
 ## Code
 
-`js/combat.js` is the whole fight simulation. It runs at a fixed 60 steps a second and knows nothing about graphics, so it can be tested on its own. `js/ai.js` holds the opponents' decisions and `js/roster.js` their stats.
+`js/combat.js` is the whole fight simulation. It runs at a fixed 60 steps a second and knows nothing about graphics, so it can be tested on its own. `js/ai.js` holds the opponents' decisions and `js/roster.js` their stats. `js/sword.js` and `js/gun.js` are the other two simulations, built the same way. `js/armed.js` holds weapons and stances, `js/gore.js` wounds and severed limbs, `js/gunplay.js` aiming, tracers and bullet holes, and `js/yard.js` the container yard.
 
 ```
 node test/balance.mjs 40   # simulates bouts, prints win rates for each opponent (add "injuries" for how often each one happens)
 node test/injuries.mjs      # checks the injury rules, in a second or so
-node test/smoke.mjs        # plays the game in Chromium through its own buttons and keys (needs Playwright)
+node test/money.mjs         # checks prize money and the shop's rules
+node test/smoke.mjs        # plays a boxing match in Chromium through its own buttons and keys (needs Playwright)
+node test/weapons.mjs      # the same for swords, guns and the shop (add a folder, then sword, gun or shop, for one part)
 ```
 
-`node tools/pack_web.mjs` writes `dist/`, the same game with its models stored as JSON, for hosts that refuse `.glb` files. `node test/smoke.mjs dist` tests that copy.
+`node tools/pack_web.mjs` writes `dist/`, the same game with its models stored as JSON, for hosts that refuse `.glb` files. `node test/smoke.mjs dist` and `node test/weapons.mjs dist` test that copy.
 
 ## Assets
 

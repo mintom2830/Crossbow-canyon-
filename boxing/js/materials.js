@@ -70,7 +70,7 @@ const SKIN_BRDF = SC.lights_physical_pars_fragment.replace('vec3 irradiance = do
 
 /** a cut clean through: keep what is on one side of a plane in the rest pose, and paint the open end */
 export const sevUniforms = (k = 1) => ({ uSvP: { value: new THREE.Vector4(0, 0, 0, 0) }, uSvN: { value: new THREE.Vector4(0, -1, 0, .1) }, uSvW: { value: new THREE.Vector3() }, uSvD: { value: new THREE.Vector3(0, -1, 0) }, uSvK: { value: k } });
-const SEV_PARS = 'varying vec3 vSev; uniform vec4 uSvP,uSvN; uniform float uSvK;', SEV_CUT = 'float svh_=9.; bool svi_=false; if(uSvP.w>.5){ vec3 q=vSev-uSvP.xyz; float h=dot(q,uSvN.xyz); svi_=length(q-h*uSvN.xyz)<uSvN.w; h+=(sin(vSev.x*410.)+sin(vSev.y*520.+1.)+sin(vSev.z*370.))*.0008; svh_=h; if(uSvK>0.){ if(svi_&&h>0.) discard; } else if(!svi_||h<0.) discard; } else if(uSvK<0.) discard;';
+const SEV_PARS = 'varying vec3 vSev; uniform vec4 uSvP,uSvN; uniform float uSvK;\n', SEV_CUT = 'float svh_=9.; bool svi_=false; if(uSvP.w>.5){ vec3 q=vSev-uSvP.xyz; float h=dot(q,uSvN.xyz); svi_=length(q-h*uSvN.xyz)<uSvN.w; h+=(sin(vSev.x*410.)+sin(vSev.y*520.+1.)+sin(vSev.z*370.))*.0008; svh_=h; if(uSvK>0.){ if(svi_&&h>0.) discard; } else if(!svi_||h<0.) discard; } else if(uSvK<0.) discard;';
 const SEV_COLOR = SEV_CUT + `
   if(svi_){ if(!gl_FrontFacing&&abs(svh_)<.32){ vec3 wp=cameraPosition+(-vViewPosition)*mat3(viewMatrix), d=normalize(wp-cameraPosition); float k=dot(d,uSvD); vec3 X=cameraPosition+d*(abs(k)<.02?distance(wp,cameraPosition):dot(uSvW-cameraPosition,uSvD)/k)-uSvW; float r=length(X), n=sin(X.x*900.+X.y*700.)*sin(X.z*820.-X.y*640.)*.5+sin(X.x*260.+X.z*310.)*.5;
       vec3 c=mix(vec3(.105,.006,.005),vec3(.30,.030,.022),.5+.5*n); c=mix(c,vec3(.50,.33,.17),smoothstep(.049,.056,r+n*.003)*.45); c=mix(c,vec3(.66,.55,.42),smoothstep(.0135,.0120,r+n*.0006)); c=mix(c,vec3(.24,.035,.025),smoothstep(.0068,.0055,r)); diffuseColor.rgb=c; cap_=1.; }
@@ -85,7 +85,7 @@ export function patch(mat, opt = {}) {
     Object.assign(sh.uniforms, U);
     let v = sh.vertexShader, f = sh.fragmentShader;
     if (opt.ao) { v = v.replace('#include <common>', '#include <common>\nattribute vec4 color; varying float vAO;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAO=color.r;'); f = f.replace('#include <common>', '#include <common>\n#define BAKED_AO\nvarying float vAO;'); }
-    f = f.replace('#include <common>', '#include <common>\n' + PARS + (opt.sev ? SEV_PARS + 'uniform vec3 uSvW,uSvD; float cap_=0.;' : '') + (opt.fragPars || ''));
+    f = f.replace('#include <common>', '#include <common>\n' + PARS + (opt.sev ? SEV_PARS + 'uniform vec3 uSvW,uSvD; float cap_=0.;\n' : '') + (opt.fragPars || ''));
     if (opt.sev) v = v.replace('#include <common>', '#include <common>\nvarying vec3 vSev;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSev=position;');
     if (opt.vertPars) v = v.replace('#include <common>', '#include <common>\n' + opt.vertPars);
     if (opt.vertNormal) v = v.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n' + opt.vertNormal);
